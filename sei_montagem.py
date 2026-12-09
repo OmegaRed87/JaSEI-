@@ -2223,11 +2223,12 @@ def pedir_sugestoes(dir_rev, data_base):
     return dir_rev / "sugestoes.json"
 
 
-def validar_sugestoes(sug, data_base):
+def validar_sugestoes(sug, data_base, *, modalidade=None):
     """Código sugerido só fica se existir no índice da data-base; senão vira "sem código — cotação ou composição
     própria". Acrescenta o preço e a descrição da tabela para conferência."""
     import sei_tabelas
-    from sei_catalogo_edificacao import referencia_sugerida, sugestao_civil
+    if modalidade == "retomada_edificacao":
+        from sei_catalogo_edificacao import referencia_sugerida
 
     meses = {nome: mes for f, mes in data_base.items() for nome in FONTES_INDICE.get(f.upper(), (f.upper(),))}
     indices_civis = {}
@@ -2238,8 +2239,12 @@ def validar_sugestoes(sug, data_base):
                       "un_tabela", "preco_onerado", "preco_desonerado"):
             it.pop(campo, None)
         cod = str(it.get("cod") or "").strip()
-        if sugestao_civil(it, data_base):
-            ref, motivo = referencia_sugerida(it, data_base, indices_civis) if cod else (None, "sem código")
+        if modalidade == "retomada_edificacao":
+            if not cod:
+                situacao = it.get("situacao")
+                it.update(cod=None, situacao=situacao if isinstance(situacao, str) and situacao else "sem código")
+                continue
+            ref, motivo = referencia_sugerida(it, data_base, indices_civis)
             if ref:
                 preco = next((p for p in ref["precos"].values() if p is not None), None)
                 it.update(cod=ref["codigo"], fonte_validada=ref["fonte"], mes_validado=ref["mes"],
@@ -2247,7 +2252,7 @@ def validar_sugestoes(sug, data_base):
                           descricao_tabela=ref["descricao"], un_tabela=ref["un"],
                           situacao=motivo or f"código conferido em {ref['fonte']} {ref['mes']}")
             else:
-                it.update(cod=None, situacao=motivo)
+                it.update(cod=None, situacao=f"{motivo} (sugerido {cod})")
             continue
         if tab in ("SICRO", "DNIT") and cod.isdigit():
             cod = cod.zfill(7)                      # a tabela do SICRO guarda o zero à esquerda

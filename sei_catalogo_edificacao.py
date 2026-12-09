@@ -2,6 +2,7 @@
 from contextlib import closing
 from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
 import hashlib
+from itertools import groupby
 import json
 import os
 from pathlib import Path
@@ -91,7 +92,8 @@ def _referencia(fonte, mes, dados, categoria, codigo):
         return None
     _, desc, un = principal
     origens = dados.get("_proveniencia", {}).get(categoria, {}).get(codigo, {})
-    base = {"indice": f"{fonte}_{mes}.json", "origem": dados.get("_origem")}
+    nome_indice = "SINAPI_CIVIL" if fonte == "SINAPI" and dados.get("_descricoes_integrais") else fonte
+    base = {"indice": f"{nome_indice}_{mes}.json", "origem": dados.get("_origem")}
     bdi = (dados.get("_bdi_servico") or {}).get(codigo, dados.get("_bdi") or {})
     precos, proveniencia = dict.fromkeys(REGIMES), {}
     for regime, reg in por_regime.items():
@@ -107,6 +109,8 @@ def _referencia(fonte, mes, dados, categoria, codigo):
         proveniencia[regime] = {**base, **({"arquivo": arq} if arq else {}), **origens.get(regime, {})}
     ref = {"fonte": fonte, "mes": mes, "categoria": categoria, "codigo": codigo, "descricao": desc, "un": un,
            "precos": precos, "proveniencia": {**base, "por_regime": proveniencia}}
+    if fonte != "ORSE" and len(desc) == 160 and not dados.get("_descricoes_integrais"):
+        ref["descricao_truncada"] = True
     if publicado:
         ref["publicado"] = {"custo": publicado[0], "descricao": publicado[1], "un": publicado[2],
                             **origens.get("publicado", {})}
@@ -119,15 +123,21 @@ def _categorias(dados, fonte, codigo):
 
 
 def _carregar_indice(fonte, mes):
-    dados = U.garantir(fonte, mes) or {}
-    return dados if dados.get("_mes", mes) == mes else {}
-
-
-def sugestao_civil(item, data_base):
-    tabela = _descricao(item.get("fonte") or item.get("tabela"))
-    return (tabela.startswith(("orse", "goinfra_civi", "goinfra civil"))
-            or ("GOINFRA_CIVIS" in data_base or "ORSE" in data_base)
-            and not any(f in data_base for f in ("GOINFRA", "GOINFRA_INFRA", "SICRO")))
+    dados = (U.garantir_sinapi_civil(mes) if fonte == "SINAPI" else U.garantir(fonte, mes)) or {}
+    if not dados:
+        return {}
+    conflitos = [aviso for aviso in dados.get("_alertas", [])
+                 if re.search(r"o arquivo é de \d{2}/\d{4}, a edição é \d{2}/\d{4}|"
+                              r"o título diz .+, a pasta diz |a pasta indica .+, mas o cabeçalho declara",
+                              aviso)]
+    conflitos.extend(dados.get("_falhas") or [])
+    if dados.get("_mes", mes) != mes:
+        conflitos.append(f"índice declara a competência {dados['_mes']} para a edição {mes}")
+    if conflitos:
+        U.MOTIVO[fonte, mes] = "; ".join(conflitos)
+        return {}
+    U.MOTIVO.pop((fonte, mes), None)
+    return dados
 
 
 def referencia_sugerida(item, data_base, indices):
@@ -163,11 +173,16 @@ def referencia_sugerida(item, data_base, indices):
             return None, "código ambíguo: informe a categoria"
         categoria = next(iter(categorias), None)
     if categoria not in categorias:
-        return None, f"código ausente em {fonte} {mes} na categoria indicada"
+        return None, (U.MOTIVO.get((fonte, mes)) if not dados else None) or (
+            f"código ausente em {fonte} {mes} na categoria indicada")
     ref = _referencia(fonte, mes, dados, categoria, _codigo_civil(fonte, codigo, categoria))
     un = unidade_civil(item.get("un") or item.get("unidade"))
-    if un and un != unidade_civil(ref["un"]):
+    if not un or un != unidade_civil(ref["un"]):
         return None, "unidade do código civil incompatível"
+    if ref.get("descricao_truncada"):
+        return None, "descrição oficial truncada: confirme o serviço"
+    if not _descricao(item.get("descricao")) or _descricao(item["descricao"]) != _descricao(ref["descricao"]):
+        return None, "descrição do código civil requer confirmação"
     return ref, _motivo_preco(ref)
 
 
@@ -295,7 +310,7 @@ def _modelos(arquivos):
         yield blocos, usos
 
 
-def _precos_modelo(bloco, locais, dados, edicoes, pilha):
+def _precos_modelo(bloco, locais, banco, edicoes, pilha):
     if "precos" in bloco:
         return bloco["precos"]
     if bloco["id"] in pilha:
@@ -313,11 +328,16 @@ def _precos_modelo(bloco, locais, dados, edicoes, pilha):
                 comp["composicao_id"] = local["id"]
                 if unidade_civil(local["un"]) == unidade_civil(comp["un"]):
                     ref = local
-                    precos = _precos_modelo(ref, locais, dados, edicoes, pilha)
-        elif fonte in dados and categoria:
-            ref = _referencia(fonte, edicoes[fonte], dados[fonte], categoria, codigo)
+                    precos = _precos_modelo(ref, locais, banco, edicoes, pilha)
+        elif fonte in edicoes and categoria:
+            registro = banco.execute("""
+                SELECT dados FROM referencias WHERE codigo=? AND fonte=? AND mes=? AND categoria=?
+                  AND json_extract(dados, '$.codigo')=?
+            """, (_codigo_civil(fonte, codigo, None), fonte, edicoes[fonte], categoria, codigo)).fetchone()
+            ref = json.loads(registro[0]) if registro else None
             if ref and (
-                not comp["un"] or unidade_civil(ref["un"]) != unidade_civil(comp["un"])
+                ref.get("descricao_truncada")
+                or not comp["un"] or unidade_civil(ref["un"]) != unidade_civil(comp["un"])
                 or not comp["descricao"] or _descricao(ref["descricao"]) != _descricao(comp["descricao"])
             ):
                 ref = None
@@ -360,19 +380,27 @@ def _selecionar_edicoes(data_base):
     return edicoes
 
 
+def _caminhos_indice(fonte, mes):
+    yield T.INDICE / f"{fonte}_{mes}.json"
+    if fonte == "SINAPI":
+        yield T.INDICE / f"SINAPI_CIVIL_{mes}.json"
+
+
+def _estado_arquivo(caminho):
+    try:
+        st = caminho.stat()
+        return [st.st_ino, st.st_size, st.st_mtime_ns, st.st_ctime_ns]
+    except FileNotFoundError:
+        return None
+
+
 def _estado(arquivos, edicoes):
-    caminhos = [*arquivos, *(T.INDICE / f"{f}_{m}.json" for f, m in edicoes.items())]
-    fontes = {}
-    for p in caminhos:
-        try:
-            st = p.stat()
-            fontes[str(p)] = [st.st_ino, st.st_size, st.st_mtime_ns, st.st_ctime_ns]
-        except FileNotFoundError:
-            fontes[str(p)] = None
-    return {"versao": 2, "edicoes": edicoes, "arquivos": fontes,
+    indices = [p for fonte, mes in edicoes.items() for p in _caminhos_indice(fonte, mes)]
+    return {"versao": 3, "edicoes": edicoes,
+            "arquivos": {str(p): _estado_arquivo(p) for p in [*arquivos, *indices]},
+            "sinapi": U.entradas_sinapi_civil(edicoes["SINAPI"]) if "SINAPI" in edicoes else {},
             "goinfra_civis": U.entradas_civis(edicoes["GOINFRA_CIVIS"]) if "GOINFRA_CIVIS" in edicoes else {},
             "orse": U.entradas_orse(edicoes["ORSE"]) if "ORSE" in edicoes else {}}
-
 
 def _assinatura(estado):
     return hashlib.sha256(json.dumps(estado, sort_keys=True).encode()).hexdigest()
@@ -393,37 +421,52 @@ def _inserir(banco, ref):
     un = unidade_civil(ref["un"])
     chave = _codigo_civil(ref["fonte"], ref["codigo"], None)
     linha = banco.execute(
-        "INSERT INTO referencias(fonte, mes, categoria, codigo, descricao, unidade, dados) VALUES (?,?,?,?,?,?,?)",
-        (ref["fonte"], ref["mes"], ref["categoria"], chave, descricao, un,
+        "INSERT INTO referencias(fonte, mes, categoria, codigo, descricao, unidade, truncada, dados) VALUES (?,?,?,?,?,?,?,?)",
+        (ref["fonte"], ref["mes"], ref["categoria"], chave, descricao, un, bool(ref.get("descricao_truncada")),
          json.dumps(ref, ensure_ascii=False)),
     ).lastrowid
     banco.execute("INSERT INTO termos(rowid, descricao) VALUES (?,?)", (linha, descricao))
 
 
-def _indexar(banco, modelos, edicoes, dados, estado):
+def _importar_fonte(banco, fonte, mes, estado_indices):
+    indice = _carregar_indice(fonte, mes)
+    for caminho in _caminhos_indice(fonte, mes):
+        estado_indices[str(caminho)] = _estado_arquivo(caminho)
+    chaves = {(tipo, codigo) for regime in (*REGIMES, "_publicado")
+              for tipo, itens in (indice.get(regime) or {}).items() for codigo in itens}
+    for tipo, codigo in sorted(chaves):
+        ref = _referencia(fonte, mes, indice, tipo, codigo)
+        if ref:
+            _inserir(banco, ref)
+    return bool(indice)
+
+
+def _indexar(banco, modelos, edicoes, estado):
     banco.executescript("""
         CREATE TABLE metadados(chave TEXT PRIMARY KEY, valor TEXT NOT NULL);
         CREATE TABLE referencias(id INTEGER PRIMARY KEY, fonte TEXT, mes TEXT, categoria TEXT,
-                                 codigo TEXT, descricao TEXT, unidade TEXT, dados TEXT);
+                                 codigo TEXT, descricao TEXT, unidade TEXT, truncada INTEGER, dados TEXT);
         CREATE INDEX por_descricao ON referencias(descricao, unidade);
         CREATE INDEX por_codigo ON referencias(codigo, fonte, mes, categoria);
+        CREATE INDEX por_descricao_truncada ON referencias(unidade, descricao) WHERE truncada=1;
         CREATE VIRTUAL TABLE termos USING fts5(descricao);
         CREATE TABLE usos_modelo(fonte TEXT, categoria TEXT, codigo TEXT, descricao TEXT, unidade TEXT, dados TEXT);
         CREATE INDEX uso_por_descricao ON usos_modelo(descricao, unidade);
     """)
+    pendencias = {}
+    for fonte, mes in edicoes.items():
+        if not _importar_fonte(banco, fonte, mes, estado["arquivos"]):
+            pendencias[fonte] = U.MOTIVO.get((fonte, mes), "edição indisponível")
     banco.executemany("INSERT INTO metadados VALUES (?,?)", (
         ("assinatura", _assinatura(estado)), ("edicoes", json.dumps(edicoes)),
         ("fontes", json.dumps(estado, ensure_ascii=False)),
-        ("pendencias", json.dumps({f: U.MOTIVO.get((f, m), "edição indisponível")
-                                   for f, m in edicoes.items() if not dados[f]}, ensure_ascii=False)),
+        ("pendencias", json.dumps(pendencias, ensure_ascii=False)),
     ))
-    usos_oficiais = {}
     for blocos, usos in _modelos(modelos):
         locais = {}
         for bloco in blocos:
             locais.setdefault(bloco["codigo"], []).append(bloco)
         for uso in usos:
-            chave = (uso["fonte"], uso["categoria"], uso["codigo"])
             banco.execute("INSERT INTO usos_modelo VALUES (?,?,?,?,?,?)",
                           (uso["fonte"], uso["categoria"], _codigo_civil(uso["fonte"], uso["codigo"], None),
                            _descricao(uso["descricao"]), unidade_civil(uso["un"]),
@@ -431,24 +474,21 @@ def _indexar(banco, modelos, edicoes, dados, estado):
             if uso["fonte"] == "propria":
                 for bloco in locais.get(uso["codigo"], []):
                     bloco["usos"].append(uso["proveniencia"])
-            elif uso["fonte"] in FONTES:
-                usos_oficiais.setdefault(chave, []).append(uso)
         for bloco in blocos:
-            _precos_modelo(bloco, locais, dados, edicoes, set())
+            _precos_modelo(bloco, locais, banco, edicoes, set())
             _inserir(banco, bloco)
-    for fonte, indice in dados.items():
-        chaves = {(tipo, codigo) for regime in (*REGIMES, "_publicado")
-                  for tipo, itens in (indice.get(regime) or {}).items() for codigo in itens}
-        for tipo, codigo in sorted(chaves):
-            ref = _referencia(fonte, edicoes[fonte], indice, tipo, codigo)
-            if ref:
-                usos = usos_oficiais.get((fonte, tipo, codigo), [])
-                if usos:
-                    ref["usos"] = [uso["proveniencia"] for uso in usos
-                                   if _descricao(uso["descricao"]) == _descricao(ref["descricao"])
-                                   and unidade_civil(uso["un"]) == unidade_civil(ref["un"])]
-                _inserir(banco, ref)
-
+    # As referências dos componentes são consultadas antes de acrescentar os usos dos modelos.
+    usos_oficiais = banco.execute("""
+        SELECT r.id, json_extract(u.dados, '$.proveniencia') FROM usos_modelo u JOIN referencias r
+        ON r.codigo=u.codigo AND r.fonte=u.fonte AND r.categoria=u.categoria
+          AND r.descricao=u.descricao AND r.unidade=u.unidade AND r.truncada=0
+          AND json_extract(r.dados, '$.codigo')=json_extract(u.dados, '$.codigo')
+        WHERE u.fonte<>'propria' ORDER BY r.id, u.rowid
+    """)
+    for ref_id, usos in groupby(usos_oficiais, key=lambda linha: linha[0]):
+        origens = [json.loads(origem) for _, origem in usos]
+        banco.execute("UPDATE referencias SET dados=json_set(dados, '$.usos', json(?)) WHERE id=?",
+                      (json.dumps(origens, ensure_ascii=False), ref_id))
 
 def preparar_catalogo(destino: Path, modelos: list[Path], data_base: dict[str, str]) -> Path:
     """Publica o SQLite no arquivo indicado ou como catalogo.sqlite em um diretório existente."""
@@ -457,16 +497,15 @@ def preparar_catalogo(destino: Path, modelos: list[Path], data_base: dict[str, s
         destino /= "catalogo.sqlite"
     arquivos = sorted({Path(p).resolve(strict=True) for p in modelos})
     edicoes = _selecionar_edicoes(data_base)
-    if _atual(destino.resolve(), _assinatura(_estado(arquivos, edicoes))):
-        return destino
-    dados = {f: _carregar_indice(f, m) for f, m in edicoes.items()}
     estado = _estado(arquivos, edicoes)
+    if _atual(destino.resolve(), _assinatura(estado)):
+        return destino
     destino.parent.mkdir(parents=True, exist_ok=True)
     with NamedTemporaryFile(dir=destino.parent, prefix=f".{destino.name}-", delete=False) as tmp:
         caminho = Path(tmp.name)
     try:
         with closing(sqlite3.connect(caminho)) as banco, banco:
-            _indexar(banco, arquivos, edicoes, dados, estado)
+            _indexar(banco, arquivos, edicoes, estado)
         if estado != _estado(arquivos, edicoes):
             raise RuntimeError("As fontes do catálogo mudaram durante a importação")
         os.replace(caminho, destino)
@@ -493,6 +532,10 @@ def buscar_servico(catalogo: Path, servico: dict) -> dict:
             ON r.fonte=u.fonte AND r.categoria=u.categoria AND r.codigo=u.codigo
             WHERE u.descricao=? AND u.unidade=? AND r.unidade=u.unidade AND u.fonte<>'propria'
         """, (descricao, un)))
+        linhas.update(banco.execute("""
+            SELECT id, dados FROM referencias WHERE truncada=1 AND unidade=?
+              AND substr(?, 1, length(descricao))=descricao
+        """, (un, descricao)))
         homonimos = set(banco.execute("""
             SELECT DISTINCT r.fonte, r.codigo FROM referencias r JOIN referencias h
             ON h.codigo=r.codigo AND h.fonte=r.fonte AND h.categoria<>r.categoria
@@ -510,6 +553,7 @@ def buscar_servico(catalogo: Path, servico: dict) -> dict:
                 WHERE termos MATCH ? ORDER BY (r.unidade = ?) DESC, rank, r.id LIMIT 12
             """, (consulta, un)))
     refs = [json.loads(ref) for ref in linhas.values()]
+
     def chave_ok(ref):
         return (
             (not fonte or ref["fonte"].upper() == fonte)
@@ -526,8 +570,15 @@ def buscar_servico(catalogo: Path, servico: dict) -> dict:
         resultado["motivo"] = "serviço ou unidade genérica requer decisão"
         return resultado
     for f, tipo in FONTES.items():
-        candidatas = [ref for ref in refs if ref["fonte"] == f and chave_ok(ref) and equivalente(ref)
-                      and ref["categoria"] == (categoria or tipo)]
+        da_fonte = [ref for ref in refs if ref["fonte"] == f and chave_ok(ref)
+                    and ref["categoria"] == (categoria or tipo)]
+        truncadas = [ref for ref in da_fonte if ref.get("descricao_truncada") and unidade_civil(ref["un"]) == un
+                     and (codigo or descricao.startswith(_descricao(ref["descricao"])))]
+        if truncadas:
+            resultado["candidatos"] = (truncadas + [ref for ref in refs if ref not in truncadas])[:12]
+            resultado["motivo"] = f"descrição oficial truncada em {f}: confirme a referência"
+            return resultado
+        candidatas = [ref for ref in da_fonte if equivalente(ref)]
         if not categoria and any((f, _codigo_civil(f, ref["codigo"], None)) in homonimos for ref in candidatas):
             resultado["motivo"] = "código ambíguo: informe a categoria"
             return resultado

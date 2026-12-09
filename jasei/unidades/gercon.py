@@ -681,7 +681,7 @@ def gravar_info_obra(digitos, texto):
     menu_orcar(digitos)
 
 
-def sugestoes_do_claude(dir_rev, data_base):
+def sugestoes_do_claude(dir_rev, data_base, *, modalidade=None):
     """Itens e códigos que a planilha-modelo não cobre (.claude/commands/orcar-projeto.md), validados no índice."""
     M = _montagem()
     alvo = M.pedir_sugestoes(dir_rev, data_base)
@@ -693,7 +693,7 @@ def sugestoes_do_claude(dir_rev, data_base):
         pasta = AN.pasta_do_processo(numero) if AN.piloto.no_piloto("orcamento") else None
         with AN.admitir_ia("orcamento", interativo=True, pasta=pasta, item=numero) as d:
             sug = _sugestoes_orcamento(dir_rev, painel, **({"decisao": d} if d else {}))
-            sug = _validar_sugestoes_orcamento(M, sug, data_base)
+            sug = _validar_sugestoes_orcamento(M, sug, data_base, modalidade=modalidade)
             sug.update(AN.metadados_ia_avulsa())
             N._gravar_json_atomico(alvo, sug, indent=1)
             publicado = True
@@ -711,7 +711,7 @@ def sugestoes_do_claude(dir_rev, data_base):
             vigente.restaurar()
 
 
-def _validar_sugestoes_orcamento(M, sug, data_base):
+def _validar_sugestoes_orcamento(M, sug, data_base, *, modalidade=None):
     if isinstance(sug, dict):
         for k in ("premissas", "pranchas", "resumo"):
             if sug.get(k) is None:
@@ -724,7 +724,8 @@ def _validar_sugestoes_orcamento(M, sug, data_base):
             or not isinstance(sug.get("resumo", ""), str)
             or N.tarefa_interrompida()):
         raise ValueError("A tarefa terminou sem gravar sugestões válidas para o orçamento.")
-    return _precos_por_regime(M.validar_sugestoes(sug, data_base), data_base)
+    opcoes = {"modalidade": modalidade} if modalidade else {}
+    return _precos_por_regime(M.validar_sugestoes(sug, data_base, **opcoes), data_base, **opcoes)
 
 
 def _ler_json_orcamento(arquivo):
@@ -790,15 +791,18 @@ def _brl(v):
     return "—" if v is None else f"R$ {v:,.2f}".replace(",", "X").replace(".", ",").replace("X", ".")
 
 
-def _precos_por_regime(sug, data_base):
+def _precos_por_regime(sug, data_base, *, modalidade=None):
     """Preço onerado e desonerado de cada código sugerido, na data-base da planilha. Sem preço desonerado
     (composição SICRO só publicada onerada), fica "sem referência desonerada": o onerado não vale no desonerado."""
+    if modalidade == "retomada_edificacao":
+        return _precos_civis_por_regime(sug, data_base)
+
     import sei_orcamento as O
     import sei_tabelas as T
-    from sei_catalogo_edificacao import referencia_sugerida, sugestao_civil
+
     itens = sug.get("itens_sugeridos") or []
     oficiais = {}
-    if any(it.get("cod") and "fonte_validada" not in it and not sugestao_civil(it, data_base) for it in itens):
+    if any(it.get("cod") and "fonte_validada" not in it for it in itens):
         try:
             ref, _ = O.referencias_padrao()
         except Exception:
@@ -810,20 +814,8 @@ def _precos_por_regime(sug, data_base):
                 if idx:
                     oficiais[f] = idx
     indices_validados = {}
-    indices_civis = {}
     for it in itens:
         if not it.get("cod"):
-            continue
-        if sugestao_civil(it, data_base):
-            consulta = dict(it)
-            if it.get("fonte_validada"):
-                consulta.update(fonte=it["fonte_validada"], mes=it.get("mes_validado"),
-                                categoria=it.get("categoria_validada"))
-            ref, motivo = referencia_sugerida(consulta, data_base, indices_civis)
-            for regime in ("onerado", "desonerado"):
-                it[f"preco_{regime}"] = ref["precos"][regime] if ref else None
-            if motivo:
-                it["situacao"] = motivo
             continue
         fonte = it.get("fonte_validada")
         categoria = it.get("categoria_validada")
@@ -843,6 +835,30 @@ def _precos_por_regime(sug, data_base):
             it[f"preco_{regime}"] = round(o[0][0], 2) if o else None
         if it["preco_onerado"] is not None and it["preco_desonerado"] is None:
             it["situacao"] = (it.get("situacao") or "") + "; sem referência desonerada (cotação ou composição no desonerado)"
+    return sug
+
+
+def _precos_civis_por_regime(sug, data_base):
+    from sei_catalogo_edificacao import REGIMES, referencia_sugerida
+
+    indices = {}
+    for item in sug.get("itens_sugeridos") or []:
+        if not item.get("cod"):
+            continue
+        consulta = dict(item)
+        if item.get("fonte_validada"):
+            consulta.update(fonte=item["fonte_validada"], mes=item["mes_validado"],
+                            categoria=item["categoria_validada"])
+        ref, motivo = referencia_sugerida(consulta, data_base, indices)
+        for regime in REGIMES:
+            item[f"preco_{regime}"] = ref["precos"][regime] if ref else None
+        if motivo:
+            item["situacao"] = motivo
+        if ref is None:
+            for campo in ("fonte_validada", "mes_validado", "categoria_validada", "preco_tabela",
+                          "descricao_tabela", "un_tabela"):
+                item.pop(campo, None)
+            item.update(cod=None, situacao=f"{motivo} (sugerido {consulta['cod']})")
     return sug
 
 
@@ -1214,7 +1230,8 @@ def _sugestoes_pendentes(dir_rev, r):
     # 2026-12-09 (dono): a revisão já montada fica disponível enquanto as sugestões aguardam cota.
     pendente = dir_rev / "_sugestoes_pendentes.json"
     try:
-        sug = sugestoes_do_claude(dir_rev, data_base_atual(r["planilhas"]["onerado"]))
+        opcoes = {"modalidade": r["modalidade"]} if r.get("modalidade") else {}
+        sug = sugestoes_do_claude(dir_rev, data_base_atual(r["planilhas"]["onerado"]), **opcoes)
     except AN.EsperaIA as espera:
         N._gravar_json_atomico(pendente, {"motivo": espera.motivo, "espera_ate": str(espera.espera_ate or "")})
         return {}
@@ -1309,14 +1326,14 @@ def _conferir_fontes_orcamento(arquivos, estado):
         raise ValueError("As fontes do orçamento mudaram durante a conferência. Peça o orçamento novamente.")
 
 
-def _revalidar_sugestoes_salvas(M, sug, db):
+def _revalidar_sugestoes_salvas(M, sug, db, *, modalidade=None):
     # 2026-12-09 (dono): recompõe os preços do índice. Preserva a explicação de um código já descartado.
     itens = sug.get("itens_sugeridos") if isinstance(sug, dict) else None
     situacoes = [
         i.get("situacao") if isinstance(i, dict) and i.get("cod") is None else None
         for i in (itens if isinstance(itens, list) else [])
     ]
-    sug = _validar_sugestoes_orcamento(M, sug, db)
+    sug = _validar_sugestoes_orcamento(M, sug, db, modalidade=modalidade)
     for item, situacao in zip(sug["itens_sugeridos"], situacoes):
         if isinstance(situacao, str) and situacao.startswith(item["situacao"] + " (sugerido "):
             item["situacao"] = situacao
@@ -1354,6 +1371,7 @@ def _sugestoes_por_etapas(M, dir_rev, r, montagem):
     if not levantamento:
         raise ValueError("A revisão está sem levantamento válido.")
     db = data_base_atual(r["planilhas"]["onerado"])
+    modalidade = r.get("modalidade")
     pasta = AN.pasta_do_processo(numero)
     entradas = AN.entradas_processo_avulso(numero, pasta)
     arquivos = {"processo": pasta} if pasta else {}
@@ -1380,8 +1398,9 @@ def _sugestoes_por_etapas(M, dir_rev, r, montagem):
     adotar_legado = mesmo_pedido and all(s.st_mtime_ns <= instante_legado for s in estado_fontes.values())
     fontes = {nome: _hash_arquivo(arquivo, n=40) for nome, arquivo in arquivos.items() if arquivo.is_file()}
     assinatura = {"revisao": montagem["assinatura_final"], "escopo_efetivo": montagem["escopo"], "data_base": db}
+    chave_sugestoes = [2] if modalidade != "retomada_edificacao" else [2, modalidade]
     grupos = {
-        f"{nome}-{_hash_json_orcamento([2, grupo, db, fontes])}": dict(grupo, entradas=entradas + indices, indices=indices)
+        f"{nome}-{_hash_json_orcamento([*chave_sugestoes, grupo, db, fontes])}": dict(grupo, entradas=entradas + indices, indices=indices)
         for nome, grupo in _grupos_sugestoes(pedido, r, montagem["escopo"])
     }
     _conferir_fontes_orcamento(arquivos, estado_fontes)
@@ -1396,7 +1415,7 @@ def _sugestoes_por_etapas(M, dir_rev, r, montagem):
         return publicada
     if adotar_legado:
         try:
-            legado = _revalidar_sugestoes_salvas(M, legado, db)
+            legado = _revalidar_sugestoes_salvas(M, legado, db, modalidade=modalidade)
         except (TypeError, ValueError):
             legado = {}
         if legado:
@@ -1421,7 +1440,7 @@ def _sugestoes_por_etapas(M, dir_rev, r, montagem):
             decisao = None
             if dados.get("chave") == chave:
                 try:
-                    conferida = _revalidar_sugestoes_salvas(M, dados.get("sugestoes"), db)
+                    conferida = _revalidar_sugestoes_salvas(M, dados.get("sugestoes"), db, modalidade=modalidade)
                     if dados.get("hash_sugestoes") == _hash_json_orcamento(conferida):
                         sug = conferida
                 except (TypeError, ValueError):
@@ -1430,7 +1449,7 @@ def _sugestoes_por_etapas(M, dir_rev, r, montagem):
                 try:
                     with AN.admitir_ia(tarefa, interativo=True, pasta=pasta, item=numero, etapa=chave) as decisao:
                         sug = _sugestoes_orcamento(dir_rev, painel, decisao=decisao, grupo=grupo)
-                        sug = _validar_sugestoes_orcamento(M, sug, db)
+                        sug = _validar_sugestoes_orcamento(M, sug, db, modalidade=modalidade)
                         _conferir_fontes_orcamento(arquivos, estado_fontes)
                         dados = {"chave": chave, "sugestoes": sug, "hash_sugestoes": _hash_json_orcamento(sug),
                                  "conta": (decisao or {}).get("conta"),

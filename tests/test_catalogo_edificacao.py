@@ -3,6 +3,7 @@ import re
 import sqlite3
 import tempfile
 import unittest
+import weakref
 from contextlib import closing
 from decimal import Decimal
 from io import BytesIO
@@ -15,9 +16,11 @@ import openpyxl
 
 import sei_tabelas as T
 import sei_tabelas_unidade as U
+import sei_catalogo_edificacao as C
 from sei_catalogo_edificacao import buscar_servico, preparar_catalogo
 from sei_montagem import validar_sugestoes
-from jasei.unidades.gercon import _precos_por_regime
+from jasei.unidades import gercon as G
+import sei_montagem as M
 
 
 FIXTURES = Path(__file__).resolve().parent / "fixtures" / "catalogo_edificacao"
@@ -67,6 +70,7 @@ class TestCatalogoEdificacao(unittest.TestCase):
         self.raiz = Path(pasta.name)
         for variavel, caminho in (
             ("INDICE", self.raiz / "indice"),
+            ("DL", self.raiz / "downloads"),
             ("PASTA_UNIDADE", self.raiz / "unidade"),
             ("BIBLIOTECA", self.raiz / "biblioteca"),
         ):
@@ -93,6 +97,140 @@ class TestCatalogoEdificacao(unittest.TestCase):
         for regime, preco in zip(REGIMES, (self.preco_esgoto, 8.25)):
             dados.setdefault(regime, {}).setdefault(categoria, {})[codigo] = [preco, descricao, un]
         T._gravar_indice(fonte, mes, dados)
+
+    def test_civil_exige_unidade_e_descricao_compativeis(self):
+        self.indice("GOINFRA_CIVIS", "servico", "021399", "CONSUMO DE ESGOTO", "m³")
+        base = dict(tabela="GOINFRA_CIVIS", cod="021399", descricao="CONSUMO DE ESGOTO")
+        for item, motivo in [(base, "unidade"), (dict(base, descricao="CONSUMO DE ÁGUA", un="m³"), "descrição")]:
+            with self.subTest(item=item):
+                ref, situacao = C.referencia_sugerida(item, EDICOES, {})
+                self.assertIsNone(ref)
+                self.assertIn(motivo, situacao)
+        ref, _ = C.referencia_sugerida(dict(base, un="m³"), EDICOES, {})
+        self.assertEqual(ref["codigo"], "021399")
+
+    def test_modalidade_em_gercon_isola_orse_e_valida_sinapi_civil(self):
+        self.indice("ORSE", "composicao", "258", "Barra", "m")
+        self.indice("SINAPI", "composicao", "258", "Barra", "m")
+        db = {"SINAPI": "2026-08"}
+        base = dict(cod="258", descricao="Barra", un="kg")
+        infra = G._validar_sugestoes_orcamento(M, {"itens_sugeridos": [dict(base, tabela="ORSE", un="m")]}, db)
+        item_infra, = infra["itens_sugeridos"]
+        self.assertEqual(item_infra["fonte_validada"], "SINAPI")
+        self.assertEqual(item_infra["preco_onerado"], self.preco_esgoto)
+        civil = G._validar_sugestoes_orcamento(M, {"itens_sugeridos": [dict(base, tabela="SINAPI")]},
+                                               db, modalidade="retomada_edificacao")
+        item, = civil["itens_sugeridos"]
+        self.assertIsNone(item["cod"])
+        self.assertIn("unidade", item["situacao"])
+
+    def test_orse_nota_negativa_nao_declara_regime(self):
+        arquivo = self.orse()
+        with closing(openpyxl.load_workbook(arquivo)) as wb:
+            wb["ORSE"]["A1"] = "Preço onerado indisponível"
+            wb.save(arquivo)
+        dados = U.garantir("ORSE", "2026-08")
+        self.assertNotIn("onerado", dados)
+        self.assertEqual(dados["_publicado"]["composicao"]["258"][0], 27.29)
+
+    def test_goinfra_civil_rejeita_regime_conflitante_novo_e_em_cache(self):
+        pasta = T.PASTA_UNIDADE / "3-GOINFRA_CIVIL" / "GO_CIV_2026_06" / "ONERADA"
+        pasta.mkdir(parents=True)
+        arquivo = pasta / "CIVIL_SER.xlsx"
+        with closing(openpyxl.Workbook()) as wb:
+            wb.active.append(["COM DESONERAÇÃO", "DATA BASE: 01/06/2026"])
+            wb.active.append(["Código", "Serviço", "Unidade", "Total"])
+            wb.active.append([21399, "CONSUMO DE ESGOTO", "M3", 9.43])
+            wb.save(arquivo)
+        for cache in (False, True):
+            with self.subTest(cache=cache):
+                if cache:
+                    self.indice("GOINFRA_CIVIS", "servico", "021399", "CONSUMO DE ESGOTO", "M3")
+                    dados = T.indice("GOINFRA_CIVIS", "2026-06")
+                    dados["_alertas"] = [f"{arquivo.name}: o título diz desonerado, a pasta diz onerado; vale a pasta"]
+                    T._gravar_indice("GOINFRA_CIVIS", "2026-06", dados)
+                self.assertFalse(C._carregar_indice("GOINFRA_CIVIS", "2026-06"))
+
+    def test_goinfra_civil_le_desonerada_no_titulo(self):
+        pasta = T.PASTA_UNIDADE / "3-GOINFRA_CIVIL" / "GO_CIV_2026_06" / "ONERADA"
+        pasta.mkdir(parents=True)
+        with closing(openpyxl.Workbook()) as wb:
+            wb.active.append(["TABELA DE OBRAS CIVIS - DESONERADA"])
+            wb.active.append(["Código", "Serviço", "Unidade", "Total"])
+            wb.active.append([21399, "CONSUMO DE ESGOTO", "M3", 9.43])
+            wb.save(pasta / "CIVIL_SER.xlsx")
+        self.assertFalse(C._carregar_indice("GOINFRA_CIVIS", "2026-06"))
+        self.assertIn("desonerado", U.MOTIVO["GOINFRA_CIVIS", "2026-06"])
+
+    def test_sinapi_civil_rejeita_competencia_de_planilha_e_indice_legado(self):
+        pasta = T.PASTA_UNIDADE / "6-SINAPI" / "SINAPI_2024_06"
+        pasta.mkdir(parents=True)
+        with closing(openpyxl.Workbook()) as wb:
+            wb.active.append(["DATA DE PREÇO: 05/2024", "ENCARGOS SOCIAIS SOBRE PREÇOS"])
+            wb.active.append(["Código da composição", "Descrição da composição", "Unidade", "Custo total"])
+            wb.active.append([123, "Teste", "M", 10])
+            wb.save(pasta / "SINAPI_ONE_SINTETICO.xlsx")
+        legado = U.garantir("SINAPI", "2024-06")
+        self.assertIn("123", legado["onerado"]["composicao"])
+        self.assertFalse(C._carregar_indice("SINAPI", "2024-06"))
+        (pasta / "SINAPI_ONE_SINTETICO.xlsx").unlink()
+        self.assertFalse(C._carregar_indice("SINAPI", "2024-06"))
+
+    def test_descricao_sinapi_integral_e_pendencia_no_indice_truncado(self):
+        descricao = ("FORNECIMENTO E INSTALAÇÃO DE REVESTIMENTO DE PAREDE COM MATERIAL E ESPESSURA "
+                     "ESPECIFICADOS EM PROJETO, INCLUSIVE PREPARAÇÃO DA SUPERFÍCIE E FIXAÇÃO COM JUNTA "
+                     "ALINHADA E ACABAMENTO POLIDO")
+        parametros = {"descricao": descricao, "un": "m2"}
+        sinapi = {"SINAPI": "2026-08"}
+        self.indice("SINAPI", "composicao", "105000", descricao[:160], "m2")
+        amostra = self.modelos()[1]
+        with closing(openpyxl.load_workbook(amostra)) as wb:
+            wb["Composições"]["C10"] = descricao
+            wb["Composições"]["D10"] = "M2"
+            wb.save(amostra)
+        preparar_catalogo(self.catalogo, [amostra], sinapi)
+        resultado = buscar_servico(self.catalogo, parametros)
+        self.assertIsNone(resultado["propria"])
+        self.assertIsNone(resultado["oficial"])
+        self.assertIn("truncada", resultado["motivo"])
+        pasta = T.PASTA_UNIDADE / "6-SINAPI" / "SINAPI_2026_08"
+        pasta.mkdir(parents=True)
+        with closing(openpyxl.Workbook()) as wb:
+            ws = wb.active
+            ws.title = "CCD"
+            row = [None] * (T.UF_COL["composicao"] + 1)
+            row[1:4] = ["105000", descricao, "M2"]
+            row[T.UF_COL["composicao"]] = 10
+            for _ in range(10):
+                ws.append([])
+            ws.append(row)
+            wb.save(pasta / "SINAPI_REFERÊNCIA_2026_08.xlsx")
+        preparar_catalogo(self.catalogo, [amostra], sinapi)
+        resultado = buscar_servico(self.catalogo, parametros)
+        self.assertEqual(resultado["oficial"]["descricao"], descricao)
+        self.assertIsNone(resultado["propria"])
+
+    def test_importacao_libera_cada_indice_antes_da_proxima_fonte_e_dos_modelos(self):
+        class Indice(dict):
+            pass
+
+        vivos = []
+        fontes = []
+
+        def carregar(fonte, mes):
+            self.assertTrue(all(ref() is None for ref in vivos))
+            dados = Indice(onerado={"composicao": {"1": [10, "Serviço", "m"]}})
+            vivos.append(weakref.ref(dados))
+            fontes.append(fonte)
+            return dados
+
+        def modelos(_):
+            self.assertEqual(fontes, list(EDICOES))
+            self.assertTrue(all(ref() is None for ref in vivos))
+            return iter(())
+
+        with patch.object(C, "_carregar_indice", side_effect=carregar), patch.object(C, "_modelos", side_effect=modelos):
+            preparar_catalogo(self.catalogo, [], EDICOES)
 
     def test_orse_le_aba_e_competencia_da_propria_tabela(self):
         agosto = self.orse()
@@ -126,11 +264,14 @@ class TestCatalogoEdificacao(unittest.TestCase):
         preparar_catalogo(self.catalogo, [], {"ORSE": "2026-08"})
         ref = buscar_servico(self.catalogo, servico)["oficial"]
         self.assertEqual(ref["precos"], {"onerado": 27.29, "desonerado": None})
-        sug = {"itens_sugeridos": [{"tabela": "ORSE", "cod": "258", "un": "m"}]}
-        it = _precos_por_regime(validar_sugestoes(sug, EDICOES), EDICOES)["itens_sugeridos"][0]
+        item = {"tabela": "ORSE", "cod": "258", "un": "m", "descricao": servico["descricao"]}
+        sug = {"itens_sugeridos": [dict(item)]}
+        it = G._validar_sugestoes_orcamento(M, sug, EDICOES,
+                                            modalidade="retomada_edificacao")["itens_sugeridos"][0]
         self.assertEqual((it["fonte_validada"], it["preco_onerado"], it["preco_desonerado"]), ("ORSE", 27.29, None))
-        sem_edicao = {"itens_sugeridos": [{"tabela": "ORSE", "cod": "258", "un": "m"}]}
-        self.assertEqual(validar_sugestoes(sem_edicao, {})["itens_sugeridos"][0]["mes_validado"], "2026-08")
+        sem_edicao = {"itens_sugeridos": [item]}
+        validada = validar_sugestoes(sem_edicao, {}, modalidade="retomada_edificacao")
+        self.assertEqual(validada["itens_sugeridos"][0]["mes_validado"], "2026-08")
 
     def test_banco_importa_blocos_de_composicao_e_isola_codigos_locais(self):
         modelos = self.modelos()
@@ -168,10 +309,12 @@ class TestCatalogoEdificacao(unittest.TestCase):
         self.assertEqual(componentes(buena), originais)
         self.assertEqual(buena["componentes"][2]["formula_consumo"], "=0.9*0.4*2")
         self.assertEqual(buena["precos"], {"onerado": 21.83, "desonerado": 18.32})
-        preparar_catalogo(self.catalogo, modelos, EDICOES)
-        reimportada = buscar_servico(self.catalogo, {"descricao": amostra["C10"], "un": "un"})["propria"]
-        self.assertEqual(componentes(reimportada), componentes(buena))
-        self.assertEqual(reimportada["id"], buena["id"])
+        reimportado = self.raiz / "catalogo-reimportado.sqlite"
+        preparar_catalogo(reimportado, modelos, EDICOES)
+        reimportadas = [buscar_servico(reimportado, {"descricao": desc, "un": un})["propria"]
+                       for desc, un in servicos]
+        self.assertEqual([r["id"] for r in reimportadas], [r["id"] for r in refs])
+        self.assertEqual([r["componentes"] for r in reimportadas], [r["componentes"] for r in refs])
 
     def test_busca_prioriza_oficial_adequado(self):
         modelos = self.modelos()
@@ -227,7 +370,10 @@ class TestCatalogoEdificacao(unittest.TestCase):
             {"tabela": "SINAPI INS.", "categoria": "composicao", "cod": cod, "un": un},
         ]}
         self.indice("ORSE", "composicao", "258", desc, "m")
-        itens = _precos_por_regime(validar_sugestoes(sug, EDICOES), EDICOES)["itens_sugeridos"]
+        for item in sug["itens_sugeridos"]:
+            item["descricao"] = desc
+        itens = G._validar_sugestoes_orcamento(M, sug, EDICOES,
+                                               modalidade="retomada_edificacao")["itens_sugeridos"]
         self.assertEqual((itens[0]["fonte_validada"], itens[0]["cod"]), ("GOINFRA_CIVIS", cod))
         self.assertEqual(itens[0]["preco_onerado"], self.preco_esgoto)
         self.assertIsNone(itens[1]["cod"])

@@ -114,7 +114,7 @@ def garantir(fonte, mes):
         pasta = _achar_em(base, f"{sub}/{prefixo}_{mes.replace('-', '_')}")
         if not pasta or not pasta.is_dir():
             continue
-        if rastreado and d["_entradas"] == _entradas_civis(pasta, base):
+        if rastreado and d.get("_descricoes_integrais") and d["_entradas"] == _entradas_civis(pasta, base):
             MOTIVO.pop((fonte, mes), None)
             return d
         rel = pasta.relative_to(base).as_posix()
@@ -130,6 +130,44 @@ def garantir(fonte, mes):
             motivo = f"{rel}: nenhum preço aproveitável"
     MOTIVO[(fonte, mes)] = motivo
     return None
+
+
+def _pastas_sinapi_civil(mes):
+    sub, prefixo = PASTAS["SINAPI"]
+    relativo = f"{sub}/{prefixo}_{mes.replace('-', '_')}"
+    for base in (T.DL, T.BIBLIOTECA, T.PASTA_UNIDADE):
+        rel = f"sinapi/{mes}/extraido-xlsx" if base == T.DL else relativo
+        pasta = _achar_em(base, rel)
+        if pasta and pasta.is_dir() and pasta.resolve().is_relative_to(Path(base).resolve()):
+            entradas = _entradas_civis(pasta, base)
+            if entradas:
+                yield base, pasta, entradas
+
+
+def entradas_sinapi_civil(mes):
+    return {arq: assinatura for _, _, entradas in _pastas_sinapi_civil(mes)
+            for arq, assinatura in entradas.items()}
+
+
+def garantir_sinapi_civil(mes):
+    """Usa o índice civil integral quando a edição está disponível em planilha."""
+    for base, pasta, entradas in _pastas_sinapi_civil(mes):
+        dados = T.indice("SINAPI_CIVIL", mes)
+        if dados and dados.get("_entradas") == entradas:
+            return dados
+        dados = _ler_em_segundo_plano("SINAPI_CIVIL", base, pasta.relative_to(base).as_posix(), mes)
+        if dados.get("_falhas"):
+            MOTIVO["SINAPI", mes] = "; ".join(dados["_falhas"])
+            return None
+        if any(v for k, v in dados.items() if not k.startswith("_")):
+            MOTIVO.pop(("SINAPI", mes), None)
+            return dados
+        MOTIVO["SINAPI", mes] = f"{pasta}: nenhum preço aproveitável"
+        return None
+    dados = T.indice("SINAPI", mes)
+    if not dados:
+        MOTIVO["SINAPI", mes] = f"Não há planilha ou índice SINAPI para {mes}"
+    return dados
 
 
 def _ler_em_segundo_plano(fonte, base, rel, mes):
@@ -284,11 +322,16 @@ def _cabecalho_orse(ws):
     if len(meses) != 1:
         return None
     regimes = set()
+    rotulos_regime = {"ONERADO": "onerado", "ONERADA": "onerado", "SEM DESONERACAO": "onerado",
+                      "DESONERADO": "desonerado", "DESONERADA": "desonerado", "COM DESONERACAO": "desonerado"}
     for t in topo:
-        if re.search(r"\b(?:SEM DESONERACAO|NAO DESONERAD[OA]|ONERAD[OA])\b", t):
-            regimes.add("onerado")
-        if re.search(r"(?<!SEM )(?<!NAO )\b(?:COM DESONERACAO|DESONERAD[OA])\b", t):
-            regimes.add("desonerado")
+        declaracao = re.fullmatch(r"(?:REGIME(?: DA TABELA)?\s*[:=-]\s*|TABELA ORSE\s*[:=-]?\s*)(.+)", t)
+        if declaracao and declaracao[1] in rotulos_regime:
+            regimes.add(rotulos_regime[declaracao[1]])
+    custo = re.fullmatch(r"CUSTO UNIT(?:ARIO)?\.?\s*(?:\(R\$\)\s*)?[:=-]?\s*\(?([^()]+?)\)?",
+                         campos[colunas[3]])
+    if custo and custo[1] in rotulos_regime:
+        regimes.add(rotulos_regime[custo[1]])
     return meses.pop(), next(iter(regimes)) if len(regimes) == 1 else None, linha, colunas
 
 
@@ -339,7 +382,7 @@ def _garantir_orse(mes):
         if not entradas:
             continue
         encontrou = True
-        if dados and dados.get("_entradas") == entradas:
+        if dados and dados.get("_entradas") == entradas and dados.get("_regime_confirmado"):
             MOTIVO.pop(("ORSE", mes), None)
             return dados
         pasta = _achar_em(base, PASTA_ORSE)
@@ -358,7 +401,7 @@ def _garantir_orse(mes):
 def _ler_orse(pasta, base, mes, entradas):
     import openpyxl
     dados = {"_publicado": {"composicao": {}}, "_proveniencia": {}, "_alertas": [], "_falhas": [],
-             "_entradas": entradas}
+             "_entradas": entradas, "_regime_confirmado": True}
     for arquivo in entradas:
         arq = Path(arquivo)
         if not arq.is_relative_to(pasta):
@@ -403,7 +446,7 @@ def _ler_orse(pasta, base, mes, entradas):
     return dados
 
 
-def _ler_tabela(xlsx, rel, rotulos):
+def _ler_tabela(xlsx, rel, rotulos, *, descricao_integral=False):
     """Primeira aba; cabeçalho achado pelo nome das colunas (rotulos: campo → começos aceitos, em ordem de
     preferência; codigo e preco obrigatórios). Devolve ({código: [preço, descrição, unidade]}, alertas, topo),
     topo = texto das linhas acima do cabeçalho."""
@@ -432,7 +475,9 @@ def _ler_tabela(xlsx, rel, rotulos):
             if preco is None:
                 ruins.append(f"célula {get_column_letter(cols['preco'] + 1)}{i} = {str(bruto)[:15]!r}")
                 continue
-            itens[cod] = [preco, str(g("descricao") or "").strip()[:160], str(g("unidade") or "").strip()]
+            descricao = str(g("descricao") or "").strip()
+            itens[cod] = [preco, descricao if descricao_integral else descricao[:160],
+                          str(g("unidade") or "").strip()]
     if cols is None:
         return {}, [f"{rel}: cabeçalho com código e preço não encontrado; arquivo ignorado"], topo
     return itens, _alerta_precos(rel, ruins), topo
@@ -452,19 +497,16 @@ def _encargos(topo):
     return regime, m and (m[1] or m[2])
 
 
-def _ler_sinapi(pasta, base, mes):
+def _ler_sinapi(pasta, base, mes, *, civil=False):
     ref = [a for d in (pasta, pasta / "Arquivos") if d.is_dir() for a in sorted(d.iterdir())
            if _planilha(a) and T._sem_acento(a.stem).startswith("sinapi_referencia")]
     if ref:                                                   # formato novo (2025_02 em diante)
-        indice, tmp = T.INDICE, tempfile.mkdtemp()
+        rel = ref[0].relative_to(base).as_posix()
         try:
-            T.INDICE = Path(tmp)                              # indexar_sinapi grava: aqui só se aproveita a leitura
-            return dict(json.loads(Path(T.indexar_sinapi(ref[0], "x")).read_text(encoding="utf-8")), _alertas=[])
-        except Exception:
-            return {"_alertas": [], "_falhas": [f"{ref[0].relative_to(base).as_posix()}: o arquivo não pôde ser lido"]}
-        finally:
-            T.INDICE = indice
-            shutil.rmtree(tmp, ignore_errors=True)
+            return dict(T._ler_referencia_sinapi(ref[0], mes_civil=mes if civil else None), _alertas=[])
+        except Exception as erro:
+            detalhe = str(erro) if civil and isinstance(erro, ValueError) else "o arquivo não pôde ser lido"
+            return {"_alertas": [], "_falhas": [f"{rel}: {detalhe}"]}
     arqs = [(a, r) for a, r in _arquivos(pasta, base)
             if "CATALOGO" not in _txt(a.name) and "FAMILIA" not in _txt(a.name)
             and ("SINTETIC" in _txt(a.stem) or "INSUMO" in _txt(a.stem))]
@@ -477,13 +519,24 @@ def _ler_sinapi(pasta, base, mes):
                 continue
             sint = "SINTETIC" in _txt(a.stem)
             try:
-                itens, al, topo = _ler_tabela(xlsx[a], rel, SINAPI_SINTETICO if sint else SINAPI_INSUMO)
+                itens, al, topo = _ler_tabela(xlsx[a], rel, SINAPI_SINTETICO if sint else SINAPI_INSUMO,
+                                              descricao_integral=civil)
             except Exception:
                 falhas.append(f"{rel}: o arquivo não pôde ser lido")
                 continue
-            m = re.search(r"(?:DATA DE PRECO|MES DE COLETA)\s*:\s*(\d\d)/(\d{4})", " ".join(topo))
-            alertas += al + _mes_diferente(rel, m and f"{m[2]}-{m[1]}", mes)
+            meses = re.findall(r"(?:DATA DE PRECO|MES DE COLETA)\s*:\s*(\d\d)/(\d{4})", " ".join(topo))
+            divergencias = _mes_diferente(rel, f"{meses[0][1]}-{meses[0][0]}", mes) if meses else []
+            if civil:
+                divergencias = [aviso for m, ano in meses for aviso in _mes_diferente(rel, f"{ano}-{m}", mes)]
+                if divergencias:
+                    falhas.extend(divergencias)
+                    continue
+            alertas += al + divergencias
             regime, pct = _encargos(topo)
+            pasta_regime = _regime_pasta(rel)
+            if civil and pasta_regime and regime and pasta_regime != regime:
+                falhas.append(f"{rel}: o cabeçalho diz {regime}, a pasta diz {pasta_regime}")
+                continue
             if not sint:
                 insumos.append((rel, itens, regime, pct))
                 continue
@@ -500,6 +553,9 @@ def _ler_sinapi(pasta, base, mes):
         reg = regime or (next(iter(reg)) if len(reg) == 1 else None)
         if not reg:
             alertas.append(f"{rel}: encargos de {pct}% não batem com nenhum sintético da edição; arquivo ignorado")
+            continue
+        if civil and _regime_pasta(rel) not in (None, reg):
+            falhas.append(f"{rel}: os encargos indicam {reg}, a pasta diz {_regime_pasta(rel)}")
             continue
         _guardar(dados, de, reg, "insumo", itens, rel, alertas)
     for regime in ("onerado", "desonerado"):
@@ -579,17 +635,26 @@ def _ler_goinfra(pasta, base, civil, mes):
                 falhas.append(_nao_converteu(rel))
                 continue
             try:
-                meta, itens = T.ler_goinfra(xlsx[a])
+                meta, itens = T.ler_goinfra(xlsx[a], civil=civil)
                 # ler_goinfra descarta em silêncio o preço que não é número: segunda passada só para o alerta
                 # shortcut: se o cabeçalho não casar com GOINFRA_ROTULOS, o negativo sai do índice sem alerta
                 alertas += _ler_tabela(xlsx[a], rel, GOINFRA_ROTULOS)[1][:1] if itens else []
-            except Exception:
-                falhas.append(f"{rel}: o arquivo não pôde ser lido")
+            except Exception as erro:
+                detalhe = str(erro) if civil and isinstance(erro, ValueError) else "o arquivo não pôde ser lido"
+                falhas.append(f"{rel}: {detalhe}")
                 continue
             alertas = [x for x in alertas if not x.startswith(f"{rel}: cabeçalho")]
             regime = _regime_pasta(rel)                       # as cópias regravadas perdem regime e data no título
+            pasta_regime = _regime_pasta(Path(rel).parent.as_posix()) if civil else None
+            if pasta_regime and regime != pasta_regime:
+                falhas.append(f"{rel}: o nome do arquivo diz {regime}, a pasta diz {pasta_regime}")
+                continue
             if regime and meta["regime"] and meta["regime"] != regime:
-                alertas.append(f"{rel}: o título diz {meta['regime']}, a pasta diz {regime}; vale a pasta")
+                conflito = f"{rel}: o título diz {meta['regime']}, a pasta diz {regime}"
+                if civil:
+                    falhas.append(conflito)
+                    continue
+                alertas.append(conflito + "; vale a pasta")
             alertas += _mes_diferente(rel, meta["mes"], mes)
             if civil and meta["mes"] and meta["mes"] != mes:
                 falhas.extend(_mes_diferente(rel, meta["mes"], mes))
@@ -621,6 +686,12 @@ def _ler_edicao(fonte, base, rel, mes):
     pasta, base = Path(base) / rel, Path(base)
     if fonte == "SINAPI":
         return _ler_sinapi(pasta, base, mes)
+    if fonte == "SINAPI_CIVIL":
+        entradas = _entradas_civis(pasta, base)
+        dados = _ler_sinapi(pasta, base, mes, civil=True)
+        if entradas != _entradas_civis(pasta, base):
+            dados["_falhas"].append(f"{rel}: os arquivos mudaram durante a indexação")
+        return dict(dados, _entradas=entradas, _descricoes_integrais=True, _mes=mes)
     if fonte == "SICRO":
         return _ler_sicro(pasta, base)
     if fonte == "ORSE":
@@ -634,6 +705,7 @@ def _ler_edicao(fonte, base, rel, mes):
     dados = _ler_goinfra(pasta, base, civil, mes)
     if civil:
         dados["_entradas"] = entradas
+        dados["_descricoes_integrais"] = True
         if entradas != _entradas_civis(pasta, base):
             dados["_falhas"].append(f"{rel}: os arquivos mudaram durante a indexação")
     return dados
@@ -643,10 +715,12 @@ if __name__ == "__main__" and sys.argv[1:2] == ["--ler"]:
     _f, _base, _rel, _mes, _saida, _indice = sys.argv[2:8]
     T.INDICE = Path(_indice)
     _dados = T.indice(_f, _mes)
-    if _f == "ORSE" and (_dados or {}).get("_entradas") != entradas_orse(_mes, (Path(_base),)):
+    if _f == "ORSE" and (not (_dados or {}).get("_regime_confirmado")
+                         or _dados["_entradas"] != entradas_orse(_mes, (Path(_base),))):
         _dados = None
-    if _f == "GOINFRA_CIVIS" and "_entradas" in (_dados or {}):
-        if _dados["_entradas"] != _entradas_civis(Path(_base) / _rel, Path(_base)):
+    if _f in ("GOINFRA_CIVIS", "SINAPI_CIVIL") and "_entradas" in (_dados or {}):
+        if (not _dados.get("_descricoes_integrais")
+                or _dados["_entradas"] != _entradas_civis(Path(_base) / _rel, Path(_base))):
             _dados = None
     if not _dados:
         _dados = _ler_edicao(_f, _base, _rel, _mes)

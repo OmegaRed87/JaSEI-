@@ -26,7 +26,6 @@ _IMAGEM_PAGINA = re.compile(r"(.+)_img_p([1-9]\d*)(?:_.*)?$")
 _ORDINAL = re.compile(r"^(\d{3})_")
 _NUMERO_BR = re.compile(r"[+-]?(?:\d+|\d{1,3}(?:\.\d{3})+),\d+")
 _NUMERO = re.compile(r"[+-]?\d+(?:\.\d+)?")
-_INTERVALO_LINHAS = re.compile(r"(\d{1,8})(?:-(\d{1,8}))?")
 _COLUNAS_RESIDUAIS = {"a concluir", "residual", "a executar", "remanescente"}
 _TRACOS = {"-", "–", "—"}
 _UNIDADES = {"und": "un", "unid": "un", "unidade": "un", "pç": "un", "pc": "un",
@@ -110,17 +109,20 @@ def _medida(linhas, resultado):
     """Calcula uma quantidade por residual ou memória, com as alternativas declaradas."""
     valores, parcelas = [], []
     incompleta = False
+    elegiveis, linhas_parcelas = [], []
     for linha in linhas:
         try:
             tipo = linha["tipo"]
             if tipo == "parcela":
                 parcela = _parcela(linha)
                 parcelas.append(parcela)
+                linhas_parcelas.append(linha)
                 try:
                     declarado = _decimal(linha.get("valor"))
                 except ValueError:
                     continue
                 if declarado != parcela["quant"]:
+                    incompleta |= linha.get("remanescente") is True
                     resultado["divergencias"].append({
                         "linhas": [linha["id"]],
                         "valores": [_valor("parcela_calculada", parcela["quant"], [linha]),
@@ -131,10 +133,15 @@ def _medida(linhas, resultado):
                 quant = _decimal(linha.get("valor"))
                 if quant < 0:
                     raise ValueError("total negativo")
-                valores.append(_valor("total_declarado", quant, [linha]))
+                total = _valor("total_declarado", quant, [linha])
+                valores.append(total)
+                if linha.get("remanescente") is True:
+                    elegiveis.append(total)
             elif tipo == "residual":
                 quant = _decimal(linha.get("valor"))
-                valores.append(_valor("residual", quant, [linha]))
+                residual = _valor("residual", quant, [linha])
+                valores.append(residual)
+                elegiveis.append(residual)
                 parcelas.append(dict(id=linha["id"], origem=_origem(linha),
                                      ambiente=_texto(linha.get("ambiente")), un=linha["un"],
                                      operacao="valor", operandos=[linha["valor"]],
@@ -150,18 +157,16 @@ def _medida(linhas, resultado):
             incompleta = True
             resultado["pendencias"].append(_registro(linha, str(erro)))
 
-    residual = linhas[0]["tipo"] == "residual"
-    if not residual and parcelas:
-        ids = {p["id"] for p in parcelas}
-        valores.insert(0, _valor("soma_ambientes", sum(p["quant"] for p in parcelas),
-                                 [linha for linha in linhas if linha["id"] in ids]))
-    autorizado = residual or any(linha.get("remanescente") is True for linha in linhas)
-    # Uma memória parcial não é uma quantidade executável. Seus valores ainda servem à conferência.
-    apta = autorizado and not incompleta and valores and len({
-        v["quant"] for v in valores if v["tipo"] == valores[0]["tipo"]
-    }) == 1
+    if linhas_parcelas:
+        soma = _valor("soma_ambientes", sum(p["quant"] for p in parcelas), linhas_parcelas)
+        valores.insert(0, soma)
+        if all(linha.get("remanescente") is True for linha in linhas_parcelas):
+            elegiveis.insert(0, soma)
+    quantidades = {v["quant"] for v in elegiveis}
+    apta = not incompleta and len(quantidades) == 1
     return {"linhas": linhas, "valores": valores, "parcelas": parcelas,
-            "escolha": valores[0] if apta else None}
+            "conflito": len(quantidades) > 1 or (incompleta and bool(elegiveis)),
+            "escolha": elegiveis[0] if apta else None}
 
 
 def _conciliar_local(identidade, local, medidas, resultado, bloqueada):
@@ -173,8 +178,9 @@ def _conciliar_local(identidade, local, medidas, resultado, bloqueada):
     escolhas.sort(key=lambda v: ordem[v["tipo"]])
     escolha = escolhas[0] if escolhas else None
     if escolha:
-        quantidades = {max(v["quant"], Decimal(0)) for v in escolhas if v["tipo"] == escolha["tipo"]}
-        if len(quantidades) > 1:
+        quantidades = {max(v["quant"], Decimal(0)) for v in escolhas
+                       if (v["tipo"] == "residual") == (escolha["tipo"] == "residual")}
+        if len(quantidades) > 1 or (escolha["tipo"] != "residual" and any(m["conflito"] for m in medidas)):
             escolha = None
     if len({v["quant"] for v in valores}) > 1:
         resultado["divergencias"].append({
@@ -370,44 +376,38 @@ def _linhas_da_pagina(resposta, pedido):
         raise ValueError("Referência de linha repetida.")
     referencia = {campo: pedido[campo] for campo in ("documento", "pagina", "arquivo", "aba")
                   if campo in pedido}
-    numeros_texto = {int(n) for linha in pedido["texto"].splitlines()
+    numeros_texto = {int(n): conteudo for linha in pedido["texto"].splitlines()
                      for n, _, conteudo in [linha.partition("\t")] if conteudo.strip()}
+    descobertas = set(numeros_texto)
     resultado = []
     for pos in dict.fromkeys(coordenadas):
         linha = transcritas.get(pos)
         dados = {k: v for k, v in (linha or {}).items() if k in _CAMPOS_LINHA}
         if not linha:
             dados = {"tipo": "pendente", "motivo": "linha inventariada sem destino"}
-        elif pedido["texto"] and not pedido["imagens"]:
-            ancora = pos.partition(":")[0]
-            if not ancora.isdecimal() or int(ancora) not in numeros_texto:
-                dados = {"tipo": "pendente", "motivo": "referência ausente no texto da página"}
+        elif dados.get("tipo") in ("excluir", "projeto", "subtotal") and not _texto(dados.get("motivo")):
+            dados = {"tipo": "pendente", "motivo": "destino da linha sem justificativa"}
+        ancora = pos.partition(":")[0]
+        if ancora.isdecimal() and int(ancora) in numeros_texto:
+            descobertas.discard(int(ancora))
+        elif numeros_texto and not pedido["imagens"]:
+            dados = {"tipo": "pendente", "motivo": "referência ausente no texto da página"}
         for campo, valor in dados.items():
             if campo not in ("operandos", "remanescente") and valor is not None and not isinstance(valor, str):
                 raise ValueError(f"Campo {campo} deve ser transcrito como texto.")
         resultado.append(dict(dados, **referencia, linha=pos))
-    if resposta["estado"] == "legivel" and numeros_texto:
-        cobertura = resposta.get("cobertura_texto", [])
-        if not isinstance(cobertura, list):
-            raise ValueError("Cobertura do texto inválida.")
-        descobertas = numeros_texto.copy()
-        primeira, ultima = min(numeros_texto), max(numeros_texto)
-        for trecho in cobertura:
-            m = _INTERVALO_LINHAS.fullmatch(_texto(trecho))
-            if not m:
-                raise ValueError("Intervalo de cobertura inválido.")
-            inicio, fim = int(m[1]), int(m[2] or m[1])
-            if not primeira <= inicio <= fim <= ultima:
-                raise ValueError("Intervalo de cobertura fora da página.")
-            descobertas.difference_update(range(inicio, fim + 1))
-        for n in sorted(descobertas):
-            resultado.append(dict(referencia, linha=f"texto:{n}", tipo="pendente",
-                                  motivo="trecho do texto sem cobertura declarada"))
-    if resposta["estado"] == "ilegivel" or (resposta["estado"] == "legivel" and not resultado):
+    if resposta["estado"] == "sem_levantamento" and linhas:
+        if any(linha.get("tipo") != "excluir" for linha in linhas):
+            raise ValueError("Página sem levantamento só admite exclusões justificadas.")
+    for n in sorted(descobertas):
+        resultado.append(dict(referencia, linha=f"texto:{n}", tipo="pendente",
+                              descricao=numeros_texto[n], motivo="trecho do texto sem destino ou justificativa"))
+    if pedido["imagens"] and not numeros_texto and resposta["estado"] != "ilegivel":
+        resultado.append(dict(referencia, linha="página", tipo="pendente",
+                              motivo="página sem texto numerado para conferir a cobertura da imagem"))
+    elif resposta["estado"] == "ilegivel" or (resposta["estado"] == "legivel" and not resultado):
         resultado.append(dict(referencia, linha="página", tipo="pendente",
                               motivo="página ilegível ou sem inventário de linhas"))
-    if resposta["estado"] == "sem_levantamento" and coordenadas:
-        raise ValueError("Página sem levantamento não pode conter linhas inventariadas.")
     return resultado
 
 

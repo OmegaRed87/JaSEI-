@@ -4,7 +4,7 @@ Leia `pedido.json`, que identifica o documento, a página ou aba e contém o tex
 
 Faça primeiro o inventário `linhas_fonte`, com a referência de cada linha de serviço, parcela, subtotal, total, trecho ilegível ou outra linha pertinente que precise de destino. Em texto, use o número impresso no início da linha de referência. Para várias células na mesma linha, acrescente a coluna, como `58:C`. Em imagem sem texto, discrimine a tabela e a posição da linha, como `tabela2:linha4`. Use as mesmas referências em `linhas`. Copie os rótulos de coluna legíveis em `rotulos_coluna`. Cabeçalhos dão contexto às linhas, sem criar serviços.
 
-Em páginas legíveis com texto numerado, declare em `cobertura_texto` quais números revisou. Use números ou intervalos inclusivos, como `["2-7", "8-11", "12"]`. Cubra cabeçalhos, células de cada linha inventariada e continuações. Deixe de fora qualquer trecho cuja leitura ainda precise de revisão. O Python identifica as lacunas no texto.
+Dê destino individual a cada linha não vazia do texto numerado, inclusive cabeçalhos, unidades, células e continuações. Para uma linha que apenas complementa uma referência já transcrita, use `excluir` e indique em `motivo` a referência que a aproveitou. Justifique também cabeçalhos e conteúdo alheio ao levantamento. Para texto de leitura ou destino incerto, use `pendente`.
 
 Para cada referência, grave uma entrada em `linhas`, com `linha`, `tipo` e, quando legíveis, `bloco`, `grupo`, `descricao`, `un` e `localizacao`. Use o bloco e a localização que o documento identifica para todo o serviço. Preserve especificações e dimensões. Deixe campos incertos vazios. Em `ambiente`, registre o local da parcela individual da memória. Use a mesma descrição de serviço e o mesmo identificador textual em `memoria` para as parcelas e o total do mesmo quadro, inclusive quando o quadro continua noutra página. Preserve o rótulo da linha ou da coluna que contém a quantidade.
 
@@ -19,13 +19,14 @@ Grave somente `transcricao.json` no diretório de trabalho, neste formato:
 {
   "estado": "legivel",
   "rotulos_coluna": ["DESCRIÇÃO DOS SERVIÇOS", "UNID.", "PROJ", "EXECUTADO", "RESIDUAL"],
-  "cobertura_texto": ["2-7", "8-11", "12"],
-  "linhas_fonte": ["8", "12:C"],
+  "linhas_fonte": ["7", "8", "9", "12:C"],
   "linhas": [
+    {"linha": "7", "tipo": "excluir", "motivo": "cabeçalho da tabela"},
     {"linha": "8", "tipo": "residual", "bloco": "Administrativo", "grupo": "Elétrica", "descricao": "Caixa de passagem 4 x 2 PVC", "un": "un", "localizacao": "Instalações internas do bloco", "coluna": "RESIDUAL", "valor": "24,00"},
+    {"linha": "9", "tipo": "excluir", "motivo": "unidade da linha 8"},
     {"linha": "12:C", "tipo": "pendente", "motivo": "descrição ilegível"}
   ]
 }
 ```
 
-Use `estado: "ilegivel"` se houver trecho ilegível sem referência de linha identificável. Preserve as linhas legíveis. Use `estado: "sem_levantamento"` com listas vazias quando a página estiver legível e contiver somente conteúdo alheio ao levantamento, como um catálogo de preços. As contas e a conciliação serão feitas em Python.
+Use `estado: "ilegivel"` se houver trecho ilegível sem referência de linha identificável. Preserve as linhas legíveis. Use `estado: "sem_levantamento"` quando a página estiver legível e contiver somente conteúdo alheio ao levantamento, como um catálogo de preços. Registre as exclusões justificadas. Em imagem sem texto, use a referência `imagem` com justificativa se toda a página estiver fora do escopo. As contas e a conciliação serão feitas em Python.

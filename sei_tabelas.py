@@ -554,12 +554,27 @@ def _gravar_indice(fonte, mes, dados):
 def indexar_sinapi(xlsx, mes):
     """SINAPI_Referência: ISD/ICD (insumos) e CSD/CCD (composições), preço de GO. Nas composições o código
     está só na fórmula HYPERLINK (o valor gravado é 0): lê-se com data_only=False e tira-se do MATCH(…)."""
+    return _gravar_indice("SINAPI", mes, _ler_referencia_sinapi(xlsx))
+
+
+def _ler_referencia_sinapi(xlsx, *, mes_civil=None):
     import openpyxl
     with closing(openpyxl.load_workbook(xlsx, read_only=True, data_only=False)) as wb:
         dados = {}
         for aba, (regime, tipo) in ABAS_SINAPI.items():
             if aba not in wb.sheetnames:
                 continue
+            if mes_civil:
+                topo = " ".join(_sem_acento(str(v)) for row in wb[aba].iter_rows(max_row=10, values_only=True)
+                                for v in row if v is not None)
+                meses = {f"{ano}-{mes}" for mes, ano in re.findall(
+                    r"mes de referencia\s*:\s*(\d{2})/(\d{4})", topo)}
+                if meses - {mes_civil}:
+                    raise ValueError(f"{aba}: competência SINAPI {', '.join(sorted(meses))} diverge de {mes_civil}")
+                regimes = {"onerado" if prefixo == "sem" else "desonerado"
+                           for prefixo in re.findall(r"\b(sem|com) desoneracao\b", topo)}
+                if regimes - {regime}:
+                    raise ValueError(f"{aba}: regime SINAPI {', '.join(sorted(regimes))} diverge de {regime}")
             alvo = dados.setdefault(regime, {}).setdefault(tipo, {})
             col = UF_COL[tipo]
             for i, row in enumerate(wb[aba].iter_rows(min_row=11, values_only=True)):
@@ -572,8 +587,10 @@ def indexar_sinapi(xlsx, mes):
                 preco = row[col]
                 if cod in (None, "", 0) or not isinstance(preco, (int, float)):
                     continue
-                alvo[str(cod).strip()] = [round(float(preco), 4), str(row[2] or "")[:160], str(row[3] or "")]
-    return _gravar_indice("SINAPI", mes, dados)
+                descricao = str(row[2] or "")
+                alvo[str(cod).strip()] = [round(float(preco), 4), descricao if mes_civil else descricao[:160],
+                                          str(row[3] or "")]
+    return dados
 
 
 def indexar_sicro(pasta, mes):
@@ -632,7 +649,7 @@ ROTULOS_GOINFRA = {"preco": ("PREÇO UNIT", "CUSTO UNIT", "VALOR COM ENCARGOS", 
                    "descricao": ("DESCRI", "SERVIÇO"), "unidade": ("UNID",)}
 
 
-def ler_goinfra(xlsx):
+def ler_goinfra(xlsx, *, civil=False):
     """Relatório 'Crystal' da GOINFRA convertido: (meta, {código: [preço, descrição, unidade]}).
     O cabeçalho ("Código Auxiliar") se repete no meio do relatório; linhas de grupo (sem preço) ficam de fora.
     meta: regime (onerado/desonerado/None), mes (AAAA-MM), bdi (fração, só nos SERVIÇOS)."""
@@ -640,6 +657,7 @@ def ler_goinfra(xlsx):
     with closing(openpyxl.load_workbook(xlsx, read_only=True, data_only=True)) as wb:
         ws = wb.worksheets[0]
         meta, itens, cols = {"regime": None, "mes": None, "bdi": None}, {}, None
+        regimes, competencias = set(), set()
         for i, row in enumerate(ws.iter_rows(values_only=True), 1):
             txt = [str(v).upper() if v is not None else "" for v in row]
             junto = " ".join(txt)
@@ -651,6 +669,12 @@ def ler_goinfra(xlsx):
                 m = re.search(r"DATA BASE:\s*\d\d/(\d\d)/(\d{4})", junto)
                 if m:
                     meta["mes"] = f"{m[2]}-{m[1]}"
+                if civil:
+                    for termo in re.findall(r"\b(?:COM DESONERAÇÃO|SEM DESONERAÇÃO|DESONERAD[AO]|ONERAD[AO])\b",
+                                            junto):
+                        regimes.add("desonerado" if termo.startswith(("COM ", "DESONERAD")) else "onerado")
+                    competencias.update(f"{ano}-{mes}" for mes, ano in
+                                        re.findall(r"DATA BASE:\s*\d\d/(\d\d)/(\d{4})", junto))
                 m = re.search(r"BDI:\s*([\d,]+)%", junto)
                 if m:
                     meta["bdi"] = float(m[1].replace(",", ".")) / 100
@@ -669,7 +693,13 @@ def ler_goinfra(xlsx):
             if cod in (None, "") or not isinstance(preco, (int, float)):
                 continue
             g = lambda c: str(row[cols[c]] or "").strip() if c in cols and len(row) > cols[c] else ""
-            itens[str(cod).strip()] = [round(float(preco), 4), g("descricao")[:160], g("unidade")]
+            descricao = g("descricao")
+            itens[str(cod).strip()] = [round(float(preco), 4), descricao if civil else descricao[:160],
+                                        g("unidade")]
+    if civil:
+        if len(regimes) > 1 or len(competencias) > 1:
+            raise ValueError("regimes ou competências divergentes no cabeçalho civil")
+        meta["regime"] = next(iter(regimes), meta["regime"])
     return meta, itens
 
 

@@ -108,6 +108,42 @@ class LevantamentoEdificacaoTest(unittest.TestCase):
         self.assertEqual(len(memoria["origens"]), 2)
         self.assertEqual(len(memoria["parcelas"]), 2)
 
+    def test_cobertura_em_intervalo_nao_quita_postes_omitidos(self):
+        amostra = (FIXTURES / "037_eletrica.txt").read_text()
+        pagina, texto = next(L._paginas_texto(amostra))
+        pedido = dict(documento="037", pagina=pagina, texto=texto, imagens=[])
+        resposta = dict(estado="legivel", linhas_fonte=["8", "12"],
+                        linhas=[{"linha": n, "tipo": "excluir", "motivo": "exemplo"} for n in ("8", "12")],
+                        cobertura_texto=["2-20"])
+        resultado = L.conciliar_linhas(L._linhas_da_pagina(resposta, pedido))
+        self.assertIn("037:1:texto:16", {p["id"] for p in resultado["pendencias"] if isinstance(p, dict)})
+
+    def test_imagem_sem_texto_deixa_cobertura_pendente(self):
+        pedido = dict(documento="037", pagina=1, texto="", imagens=["037_img_p1.png"])
+        resposta = dict(estado="legivel", linhas_fonte=["tabela1:linha1"],
+                        linhas=[{"linha": "tabela1:linha1", "tipo": "excluir", "motivo": "cabeçalho"}])
+        resultado = L.conciliar_linhas(L._linhas_da_pagina(resposta, pedido))
+        self.assertIn("037:1:página", {p["id"] for p in resultado["pendencias"] if isinstance(p, dict)})
+
+    def test_total_residual_nao_autoriza_parcelas_de_projeto(self):
+        base = dict(memoria="pintura", localizacao="Parede A")
+        parcelas = [linha("043", n, "parcela", "Pintura", valor=v, **base)
+                    for n, v in [(1, "60"), (2, "40")]]
+        total = linha("043", 3, "total", "Pintura", valor="30", remanescente=True, **base)
+        resultado = L.conciliar_linhas([*parcelas, total])
+        self.assertEqual(resultado["servicos"][0]["quant"], Decimal("30"))
+        self.assertEqual({v["quant"] for v in resultado["divergencias"][0]["valores"]},
+                         {Decimal("100"), Decimal("30")})
+
+    def test_duas_medidas_remanescentes_divergentes_ficam_pendentes(self):
+        base = dict(memoria="pintura", localizacao="Parede A", remanescente=True)
+        resultado = L.conciliar_linhas([
+            linha("043", 1, "parcela", "Pintura", valor="100", **base),
+            linha("043", 2, "total", "Pintura", valor="30", **base),
+        ])
+        self.assertEqual(resultado["servicos"], [])
+        self.assertEqual(len([p for p in resultado["pendencias"] if isinstance(p, dict)]), 2)
+
     def test_cobertura_e_retomada_por_pagina(self):
         chamadas = []
         dados = [{"linha": "8", "tipo": "residual", "descricao": "Lâmpada LED", "un": "pç", "bloco": "Implantação",
@@ -130,8 +166,14 @@ class LevantamentoEdificacaoTest(unittest.TestCase):
             chamadas.append(pagina)
             if pagina == 1:
                 self.assertIn("Lâmpada LED", pedido["texto"])
-                resposta = dict(estado="legivel", linhas_fonte=["8", "12", "16"], linhas=dados,
-                                cobertura_texto=["2-7", "8-11", "12-15", "16-19"])
+                contexto = [{"linha": str(n), "tipo": "excluir", "motivo": destino}
+                            for numeros, destino in ((range(2, 8), "cabeçalhos"),
+                                                       (range(9, 12), "células da linha 8"),
+                                                       (range(13, 16), "células da linha 12"),
+                                                       (range(17, 20), "células da linha 16"))
+                            for n in numeros]
+                resposta = dict(estado="legivel", linhas_fonte=["8", "12", "16"],
+                                linhas=dados + contexto)
             elif chamadas.count(2) == 1:
                 raise RuntimeError("queda")
             else:
@@ -167,7 +209,8 @@ class LevantamentoEdificacaoTest(unittest.TestCase):
         ids = {p["id"] for p in resultado["pendencias"] if isinstance(p, dict)}
         ids.update(i for s in resultado["servicos"] for i in s["linhas"])
         ids.update(e["id"] for e in resultado["excluidas"])
-        self.assertEqual(ids, {"037:1:8", "037:1:12", "037:1:16", "037:1:texto:20", "037:2:página"})
+        self.assertEqual(ids, {*(f"037:1:{n}" for n in range(2, 20)), "037:1:texto:20", "037:2:página"})
+        self.assertIn("037:1:16", {p["id"] for p in resultado["pendencias"] if isinstance(p, dict)})
 
     def test_sem_levantamento_legivel(self):
         amostra = FIXTURES / "orcamento_r12_e_orse.txt"
@@ -176,12 +219,19 @@ class LevantamentoEdificacaoTest(unittest.TestCase):
         def admitir(*args, **kwargs):
             yield {"ok": True, "conta": "teste", "id_cli": "modelo"}
 
-        vazio = json.dumps(dict(estado="sem_levantamento", linhas_fonte=[], linhas=[]))
+        def executar(*args, insumos_json, **kwargs):
+            texto = insumos_json["pedido.json"]["texto"]
+            referencias = [n for linha in texto.splitlines()
+                           for n, _, conteudo in [linha.partition("\t")] if conteudo.strip()]
+            exclusoes = [dict(linha=n, tipo="excluir", motivo="catálogo ou modelo de orçamento")
+                         for n in referencias]
+            return {"transcricao.json": json.dumps(dict(estado="sem_levantamento",
+                                                        linhas_fonte=referencias, linhas=exclusoes))}
         with (TemporaryDirectory() as tmp,
               patch.object(L.sei_unidades, "estado", side_effect=lambda caminho: Path(tmp) / caminho),
               patch.object(L.N, "BASE", FIXTURES.parents[2]),
               patch.object(L.AN, "acesso_processo_avulso", return_value=True),
-              patch.object(L.AN, "executar_arquivos_avulsos", return_value={"transcricao.json": vazio}),
+              patch.object(L.AN, "executar_arquivos_avulsos", side_effect=executar),
               patch.object(L.piloto, "chamada", side_effect=admitir)):
             resultado = L.transcrever_remanescentes(PROCESSO, [amostra], Path(tmp) / "R1")
         self.assertEqual(resultado["pendencias"], ["falta o levantamento do que resta executar"])
