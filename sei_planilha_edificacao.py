@@ -173,13 +173,23 @@ def _tipo_bdi(item, comp):
     tipo = item.get("bdi_tipo")
     if tipo in ("normal", "reduzido"):
         return tipo
-    descricao = _normal(item["descricao"])
-    instalado = bool(re.search(r"\b(instalacao|montagem|instalado|instalada)\b", descricao))
-    if item.get("fornecimento_relevante") is True or (not comp and re.match(
-            r"fornecimento (?:de |do |da )?(?:equipamentos?|subestacao)\b", descricao) and not instalado):
+    relevante = item.get("fornecimento_relevante")
+    if relevante is True:
         return "reduzido"
-    if item.get("fornecimento_relevante") is not False and (
-            (not instalado and re.search(r"\bfornecimento\b", descricao)) or item.get("classe_bdi") in ("equipamento", "material_relevante")):
+    if relevante is False:
+        return "normal"
+    classe = item.get("classe_bdi")
+    if classe == "normal":
+        return "normal"
+    descricao = _normal(item["descricao"])
+    instalado = bool(re.search(
+        r"\b(instalac\w*|montag\w*|instalad[oa]s?|montad[oa]s?|assentad[oa]s?|assentamento)\b", descricao))
+    equipamento = bool(re.match(r"fornecimento (?:de |do |da )?(?:equipamentos?|subestacao)\b", descricao))
+    if equipamento and not comp and not instalado:
+        return "reduzido"
+    if ((equipamento and instalado)
+            or (not instalado and re.search(r"\bfornecimento\b", descricao))
+            or classe in ("equipamento", "material_relevante")):
         return "a decidir"
     return "normal"
 
@@ -226,10 +236,18 @@ def _decisao_pendente(decisoes, item, tipo, motivo):
     decisoes[id_] = {"id": id_, "servico_id": item["id"], "servico": item, "motivo": motivo}
 
 
+def _ordem_alteracao(registro, empate):
+    return (int(registro.get("rev") or 0), str(registro.get("quando") or ""), empate)
+
+
 def _aplicar_devolucoes(info, itens, cotacoes):
     aprovadas = {}
-    for dev in info.get("devolucoes", []):
+    versoes = defaultdict(dict)
+    ordenadas = sorted(enumerate(info.get("devolucoes", [])),
+                       key=lambda x: _ordem_alteracao(x[1], (1, x[0])))
+    for idx, dev in ordenadas:
         papel = dev["papel"]
+        ordem_dev = _ordem_alteracao(dev, (1, idx))
         aprovadas[papel] = {"origem": dev.get("origem", "devolução")}
         for id_, pesquisa in dev["cotacoes"].items():
             if (id_ in cotacoes and isinstance(pesquisa, dict)
@@ -240,8 +258,10 @@ def _aplicar_devolucoes(info, itens, cotacoes):
             if not item or mudancas["base"] != _base_item(item):
                 continue
             campos = mudancas["campos"]
-            item.update({k: v for k, v in campos.items() if k not in
-                         ("preco_revisado", "memoria_preco", "aprovacao_preco")})
+            for k, v in campos.items():
+                if k not in ("preco_revisado", "memoria_preco", "aprovacao_preco"):
+                    item[k] = v
+                    versoes[id_][k] = ordem_dev
             if ("preco_revisado" in campos and campos.get("memoria_preco") and campos.get("aprovacao_preco")
                     and mudancas.get("base_preco") == _base_preco(item, papel)):
                 novo = _numero(campos["preco_revisado"])
@@ -255,7 +275,7 @@ def _aplicar_devolucoes(info, itens, cotacoes):
                         "memoria": campos["memoria_preco"], "aprovacao": campos["aprovacao_preco"],
                         "justificativa": campos["justificativa"]}
             item["origem_correcao"] = f"Devolução {papel} R{dev['rev']}"
-    return aprovadas
+    return aprovadas, versoes
 
 
 def _base_item(item):
@@ -308,7 +328,7 @@ def _preparar(levantamento, grupos, info, data_base):
                              "motivo": motivo, "origem": _json(p.get("origem"))}
     for cot in cotacoes.values():
         cot["base_pesquisa"] = assinatura([cot["referencia"], cot["regimes"], origem.get("tipo"), data_base])
-    aprovadas = _aplicar_devolucoes(info, itens, cotacoes)
+    aprovadas, versoes = _aplicar_devolucoes(info, itens, cotacoes)
     for cot in cotacoes.values():
         cot.setdefault("pesquisa", dict.fromkeys(PARAMETROS))
         cot.update(avaliar_cotacao(cot, info.get("data_edital")))
@@ -348,8 +368,15 @@ def _preparar(levantamento, grupos, info, data_base):
             elif id_.startswith("bdi-"):
                 continue
             elif aceita["decisao"] == "alterar":
-                item["quant"] = _numero(aceita["novo_valor"])
-                item["justificativa"] = aceita["justificativa"]
+                ordem_dec = _ordem_alteracao(aceita, (0, 0))
+                campos_item = versoes.get(item["id"], {})
+                if ordem_dec >= campos_item.get("quant", (-1, "", (0, 0))):
+                    item["quant"] = _numero(aceita["novo_valor"])
+                    if ordem_dec >= campos_item.get("justificativa", (-1, "", (0, 0))):
+                        item["justificativa"] = aceita["justificativa"]
+                    item["origem_correcao"] = f"Decisão R{aceita.get('rev') or 1}"
+                elif "justificativa" not in campos_item and not item.get("justificativa"):
+                    item["justificativa"] = aceita["justificativa"]
             d.update(aceita)
             if aceita["decisao"] == "manter" and d.get("composicao_id"):
                 d["estado"] = "confirmada"
@@ -694,10 +721,13 @@ def _auditoria(wb, levantamento, decisoes, alertas, edicoes):
     for a in levantamento.get("avisos", []):
         if isinstance(a, dict):
             _linha(ws, (a.get("mensagem") or a.get("motivo"), a.get("origens") or a.get("origem")))
-    ws = _aba(wb, "DECISÕES", ("ID", "Serviço", "Motivo", "Decisão", "Justificativa", "Servidor", "Data", "Revisão"),
-              (26, 42, 55, 14, 44, 22, 22, 12))
+    ws = _aba(wb, "DECISÕES",
+              ("ID", "Serviço", "Motivo", "Decisão", "Justificativa", "Servidor", "Data", "Revisão", "Serviço ID"),
+              (26, 42, 55, 14, 44, 22, 22, 12, 24))
+    ws.column_dimensions["I"].hidden = True
     for d in decisoes.values():
-        _linha(ws, [d.get(k) for k in ("id", "descricao", "motivo", "decisao", "justificativa", "servidor", "quando", "rev")])
+        _linha(ws, [d.get(k) for k in ("id", "descricao", "motivo", "decisao", "justificativa",
+                                       "servidor", "quando", "rev", "servico_id")])
 
 
 def _identificacao(wb, numero, papel, rev, lote):
@@ -727,6 +757,15 @@ def planilha_civil(arquivo):
         wb.close()
 
 
+def _pendencia_preco_ou_escopo(decisao, ids_itens):
+    if decisao.get("decisao") != "a decidir":
+        return False
+    id_ = str(decisao.get("id") or "")
+    servico_id = decisao.get("servico_id")
+    return (bool(servico_id) and servico_id not in ids_itens
+            or id_.startswith(("levantamento-", "linha-", "edicao-", "bdi-")))
+
+
 def _checagem(arquivo, papel):
     w = load_workbook(arquivo, read_only=True, data_only=True, keep_links=False)
     try:
@@ -752,9 +791,20 @@ def _checagem(arquivo, papel):
                     or total != _numero(abc[-1][2]) or valores_abc != sorted((p or Decimal(0) for p in parciais), reverse=True)
                     or (len(cronograma[1]) > 2 and cronograma[1][2] and [_dinheiro(v) for v in cron] != subtotal)):
                 raise ValueError("Os totais de orçamento, ABC e cronograma não fecham.")
+            bdi_pendente = sum(1 for r in orc[2:-1] if r[0] and r[11] not in ("normal", "reduzido"))
+            ids_orc = {r[0] for r in orc[2:-1] if r[0]}
+            pendencias_escopo = 0
+            if "DECISÕES" in w:
+                for row in list(w["DECISÕES"].values)[1:]:
+                    if not row or row[0] is None:
+                        continue
+                    dec_reg = {"id": row[0], "decisao": row[3], "servico_id": row[8] if len(row) > 8 else None}
+                    if _pendencia_preco_ou_escopo(dec_reg, ids_orc):
+                        pendencias_escopo += 1
             dados.update(total=float(total), abc=float(_numero(abc[-1][2])),
                          entradas=[(r[0], *r[2:7], r[11]) for r in orc[2:-1] if r[0]],
-                         sem_preco=parciais.count(None))
+                         sem_preco=parciais.count(None), bdi_pendente=bdi_pendente,
+                         pendencias_escopo=pendencias_escopo)
         return dados
     finally:
         w.close()
@@ -938,7 +988,7 @@ def montar_edificacao(dir_rev: Path, levantamento: dict, grupos: list[dict], inf
                 _memorial(wb, levantamento, itens)
                 _abc(wb, linhas)
                 _cronograma(wb, por_grupo, info.get("prazo"))
-                wb._sheets = [wb[n] for n in ABAS_PDF]
+                wb._sheets = [wb[n] for n in ABAS_PDF] + ([wb["ORIGEM"]] if "ORIGEM" in wb else [])
                 totais[papel], completos[papel] = float(total), completo
             _auditoria(wb, levantamento, decisoes, alertas, edicoes)
             _identificacao(wb, numero, papel, rev, lote)
@@ -955,8 +1005,10 @@ def montar_edificacao(dir_rev: Path, levantamento: dict, grupos: list[dict], inf
         for papel, arquivo in arquivos.items():
             arquivo.replace(planilhas[papel])
 
+    ids_itens = {i["id"] for i in itens}
     comparaveis = (bool(itens) and not abertas and all(completos.values())
-                    and not any(i["bdi_tipo"] == "a decidir" for i in itens))
+                    and not any(i["bdi_tipo"] == "a decidir" for i in itens)
+                    and not any(_pendencia_preco_ou_escopo(d, ids_itens) for d in decisoes.values()))
     vantajoso = None
     if comparaveis and len(set(totais.values())) > 1:
         vantajoso = min(totais, key=totais.get)
@@ -1109,6 +1161,10 @@ def conferir_final_civil(planilhas):
                 conferidas[papel] = conf
                 if conf.get("sem_preco"):
                     erros.append(f"{papel}: {conf['sem_preco']} item(ns) sem preço ou BDI.")
+                if conf.get("bdi_pendente"):
+                    erros.append(f"{papel}: {conf['bdi_pendente']} item(ns) com BDI a decidir.")
+                if conf.get("pendencias_escopo"):
+                    erros.append(f"{papel}: {conf['pendencias_escopo']} pendência(s) que afetam preço ou escopo em Decisões.")
             except (ValueError, RuntimeError, OSError, BadZipFile, InvalidFileException, IndexError) as erro:
                 erros.append(f"{papel}: {erro}")
     coerentes = len(conferidas) == len(M.PAPEIS)

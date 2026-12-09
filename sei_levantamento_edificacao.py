@@ -441,6 +441,8 @@ def _transcrever_pagina(numero, chave, pagina, instrucao, parcial):
     entradas = [(imagem, imagem.name) for imagem in pagina["imagens"]]
     tamanho = {"paginas": 1, "arquivos": 1 + len(entradas),
                "bytes": len(pedido["texto"].encode()) + sum(arq.stat().st_size for arq, _ in entradas)}
+    if not piloto.no_piloto("orcamento"):
+        raise AN.EsperaIA({"motivo": "Piloto desligado para a tarefa orcamento."}, item=numero, etapa=chave)
     with piloto.chamada("orcamento", interativo=True, tamanho=tamanho) as decisao:
         if not decisao["ok"]:
             raise AN.EsperaIA(decisao, item=numero, etapa=chave)

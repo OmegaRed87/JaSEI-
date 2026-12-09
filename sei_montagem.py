@@ -1220,6 +1220,15 @@ def ler_dados_civis(texto):
     return info, erros
 
 
+def _normalizar_modalidade_bdi(valor):
+    limpo = re.sub(r"[.\s_-]", "", norm_rotulo(valor))
+    if limpo in ("pu", "epu", "precounitario", "empreitadaporprecounitario"):
+        return "P.U."
+    if limpo in ("global", "epg", "precoglobal", "empreitadaporprecoglobal"):
+        return "GLOBAL"
+    return None
+
+
 def ler_info(texto, *, civil=False):
     """Linhas "chave: valor" da resposta do formulário → ({chave: valor}, [erros]). Valor vazio = usar o modelo."""
     from sei_levantamento import numero
@@ -1230,6 +1239,14 @@ def ler_info(texto, *, civil=False):
         k, v = (x.strip() for x in linha.split(":", 1))
         chave = INFO_CHAVES.get(norm_rotulo(k))
         if civil and norm_rotulo(k) in ("equipe", "canteiro"):
+            continue
+        if civil and norm_rotulo(k) in ("modalidade bdi", "modalidade_bdi", "bdi modalidade", "modalidade"):
+            if not v or v in ("-", "—"):
+                info["modalidade_bdi"] = None
+            elif (modo := _normalizar_modalidade_bdi(v)):
+                info["modalidade_bdi"] = modo
+            else:
+                erros.append(f"{k}: informe P.U. ou GLOBAL")
             continue
         if civil and norm_rotulo(k) in ("data do edital", "data da autorizacao"):
             from sei_normas_edificacao import data_iso
@@ -1810,7 +1827,7 @@ import json  # noqa: E402
 import shutil  # noqa: E402
 import tempfile  # noqa: E402
 import zipfile  # noqa: E402
-from datetime import date  # noqa: E402
+from datetime import date, datetime  # noqa: E402
 from urllib.parse import quote, unquote  # noqa: E402
 
 import sei_tabelas_unidade  # noqa: E402
@@ -2120,7 +2137,8 @@ def marcar_aprovada(dig, arquivo, papel, origem):
             raise ValueError("O papel escolhido difere do papel da planilha devolvida.")
         dev["origem"] = origem
         devolucoes = est.setdefault("devolucoes", [])
-        if dev not in devolucoes:
+        if not any({k: v for k, v in d.items() if k != "quando"} == dev for d in devolucoes):
+            dev["quando"] = datetime.now().isoformat(timespec="seconds")
             devolucoes.append(dev)
             gravar_estado_obra(dig, est)
         return

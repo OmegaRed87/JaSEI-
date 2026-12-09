@@ -651,8 +651,15 @@ def _fontes_civis(digitos, numero, est):
         (analise, "classificacao"), (analise, "pedido"), (analise, "objeto"), (analise, "tipo_obra"),
         (demanda, "peca"), (demanda, "o_que_entra"), (demanda, "natureza"),
         (demanda, "tipo_obra"), (demanda, "objeto"))))
+    objetos = [M.norm_rotulo(d.get(k)) for d, k in (
+        (analise, "objeto"), (analise, "tipo_obra"), (demanda, "objeto"), (demanda, "tipo_obra")) if d.get(k)]
+    alvo = " ".join(objetos) if objetos else contexto
+    alvo_limpo = re.sub(
+        r"\b(?:acesso|entorno|frente|imedia\w+|proxim\w+)\s+(?:a|ao|as|aos|da|do|das|dos|de)\s+(?:\w+\s+){0,2}?"
+        r"(?:edificac\w*|cmei|escola|pec|unidade de saude|ubs|creche)\b", " ", alvo)
     if (not classificacao.startswith("orcamento") or escopo in ("tudo", "parcial", "a confirmar")
-            or not re.search(r"\b(edificac\w*|cmei|escola|pec|unidade de saude|ubs|creche)\b", contexto)
+            or not re.search(r"\b(edificac\w*|cmei|escola|pec|unidade de saude|ubs|creche)\b", alvo_limpo)
+            or re.search(r"\b(pavimentac\w*|recape\w*|drenag\w*|terraplenag\w*|asfalt\w*|infraestrutura|bueiro\w*|galeria\w*|rodovi\w*)\b", contexto)
             or not (escopo == "remanescente" or re.search(r"\b(conclusao|remanescente|retomada)\b", contexto))
             or re.search(r"\b(reforma|ampliacao|obra mista|obra nova)\b", contexto)):
         return None
@@ -823,7 +830,7 @@ FORM_INFO_CIVIL = (
     "📝 <b>Dados da retomada de edificação</b>\n"
     "Preencha prazo em meses. Repita as linhas de equipe e canteiro para cada recurso. "
     "As tabelas usam a edição mais recente. Competência anterior exige justificativa em Decisões.\n"
-    "<code>obra: \nprazo: \ndata-base: \ndata do edital: \nescopo: remanescente\n"
+    "<code>obra: \nprazo: \ndata-base: \ndata do edital: \nmodalidade bdi: \nescopo: remanescente\n"
     "equipe: Engenheiro civil | 40 | 1\ncanteiro: Locação mensal de contêiner | 1</code>\n"
     "Equipe: descrição | horas por mês | pessoas. Canteiro: descrição | unidades por mês."
 )
@@ -1436,6 +1443,45 @@ def _modelos_civis():
     return sorted(p for p in candidatos if not p.name.startswith("~$"))
 
 
+def _modalidade_bdi_civil(modelos, info):
+    import openpyxl
+    from zipfile import BadZipFile
+    from openpyxl.utils.exceptions import InvalidFileException
+
+    M = _montagem()
+    for chave in ("modalidade_bdi", "bdi_modalidade", "modalidade"):
+        if modo := M._normalizar_modalidade_bdi(info.get(chave)):
+            return modo
+    modos = set()
+    for arquivo in modelos or ():
+        try:
+            wb = openpyxl.load_workbook(arquivo, read_only=True, data_only=True, keep_links=False)
+        except (OSError, ValueError, BadZipFile, InvalidFileException):
+            continue
+        try:
+            modos_wb = set()
+            for ws in wb.worksheets:
+                titulo = M.norm_rotulo(ws.title)
+                if "bdi" in titulo and re.search(r"\bglobal\b", titulo):
+                    modos_wb.add("GLOBAL")
+                elif "bdi" in titulo and re.search(r"\bp\.?\s*u\.?\b", titulo):
+                    modos_wb.add("P.U.")
+                if any(k in titulo for k in ("bdi", "capa", "resumo", "orcamento")):
+                    for row in ws.iter_rows(max_row=40, max_col=12, values_only=True):
+                        texto = M.norm_rotulo(" ".join(str(v) for v in row if v is not None))
+                        if not texto:
+                            continue
+                        if re.search(r"\b(?:modalidade|bdi)\b.*\bglobal\b|\bempreitada por preco global\b", texto):
+                            modos_wb.add("GLOBAL")
+                        if re.search(r"\b(?:modalidade|bdi)\b.*\bp\.?\s*u\.?\b|\bempreitada por preco unitario\b", texto):
+                            modos_wb.add("P.U.")
+            if len(modos_wb) == 1:
+                modos.update(modos_wb)
+        finally:
+            wb.close()
+    return next(iter(modos)) if len(modos) == 1 else "P.U."
+
+
 def _insumos_civis(modelos, info):
     from contextlib import closing
     import sqlite3
@@ -1492,7 +1538,8 @@ def _insumos_civis(modelos, info):
                                         {str(p): _hash_arquivo(p, n=40) for p in analiticos if p.is_file()}])
     mes = max(db.values(), default=None)
     raiz_bdi = Path.home() / "40_Tabelas Atuais" / "11-BDI CIVIL"
-    taxas = {r: ler_bdi_civil(raiz_bdi, mes, r, "P.U.") for r in C.REGIMES}
+    modalidade_bdi = _modalidade_bdi_civil(modelos, info)
+    taxas = {r: ler_bdi_civil(raiz_bdi, mes, r, modalidade_bdi) for r in C.REGIMES}
     fontes_bdi = {d["arquivo"]: _hash_arquivo(d["arquivo"], n=40) for d in taxas.values() if d}
     encargos = ler_encargos_sinapi(db["SINAPI"]) if "SINAPI" in db else {}
     return catalogo, db, taxas, {"mes_planilha": mes, "catalogo": identificacao_catalogo, "encargos": encargos,

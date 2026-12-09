@@ -541,6 +541,106 @@ class TestOrcarRetomadaCivil(Base):
         sei_bot.G._orcar_projeto(DIG)
         self.assertIn("falta o levantamento do que resta executar", self.msgs[-1][0])
 
+    def test_civil_piloto_desligado_nao_chama_ia_e_registra_espera(self):
+        from jasei.ia import etapas, piloto
+        import sei_levantamento_edificacao as LE
+
+        self.processo_civil()
+        with patch.object(sei_bot.G, "_insumos_civis", return_value=(self.p / "cat.sqlite", {"SINAPI": "2026-08"}, {}, {})), \
+             patch.object(sei_bot.G, "_modelos_civis", return_value=[]), \
+             patch.object(sei_bot.N, "BASE", Path(__file__).resolve().parents[1]), \
+             patch.object(sei_bot.G.AN, "acesso_processo_avulso", return_value=True), \
+             patch.object(LE.piloto, "no_piloto", return_value=False), \
+             patch.object(piloto, "chamada", side_effect=AssertionError("chamou piloto.chamada com piloto desligado")):
+            sei_bot.G._orcar_projeto(DIG)
+        manifesto = etapas.ler(NUM, "levantamento_edificacao")
+        self.assertIsNotNone(manifesto, self.msgs)
+        self.assertEqual(manifesto["sem_avanco"], 0)
+        self.assertEqual(manifesto["etapa"], "em_andamento")
+        self.assertTrue(manifesto["ultima_tentativa"])
+        self.assertIn("orcamento", manifesto["motivo"])
+        self.assertIn("aguardando IA", self.msgs[-1][0])
+
+    def test_pavimentacao_de_acesso_a_escola_segue_fluxo_de_infraestrutura(self):
+        pasta = self.p / "coleta_infra"
+        pasta.mkdir(parents=True)
+        (pasta / "analise.json").write_text(json.dumps({
+            "classificacao": "Orçamento: elaboração a partir de projeto",
+            "objeto": "Conclusão da pavimentação de acesso à escola",
+            "demanda": {"escopo": "remanescente", "peca": "Conclusão da pavimentação de acesso à escola"},
+        }), encoding="utf-8")
+        with patch.object(sei_bot.G.AN, "pasta_do_processo", return_value=pasta), \
+             patch.object(sei_bot.G, "arquivos_do_projeto", return_value=[Path("a.dwg")]), \
+             patch.object(sei_bot.G, "modelos_para_orcar", return_value={p: Path("m.xls") for p in M.PAPEIS}), \
+             patch.object(sei_bot.G, "numero_do_processo", return_value=NUM), \
+             patch.object(sei_bot.G, "_orcar_civil_por_etapas") as civil, \
+             patch.object(M, "estado_obra", return_value={}), \
+             patch.object(M, "montar_orcamento", return_value=self.obra()) as infra, \
+             patch.object(sei_bot.G, "sugestoes_do_claude", return_value={}), \
+             patch.object(sei_bot.G.AN.piloto, "no_piloto", return_value=False):
+            self.assertIsNone(sei_bot.G._fontes_civis(DIG, NUM, {}))
+            sei_bot.G.menu_orcar(DIG)
+            self.assertIn("Orçar projeto", self.msgs[-1][0])
+            sei_bot.G._orcar_projeto(DIG)
+            civil.assert_not_called()
+            infra.assert_called_once()
+
+    def test_insumos_civis_usa_modalidade_bdi_do_modelo_ou_dados_da_obra(self):
+        from decimal import Decimal
+        import sqlite3
+        from openpyxl import Workbook
+        import sei_catalogo_edificacao as CE
+        import sei_composicoes
+        import sei_goinfra_comp
+        import sei_normas_edificacao as NE
+
+        raiz_bdi = self.p / "40_Tabelas Atuais" / "11-BDI CIVIL" / "07. JULHO-26"
+        for regime, pasta_reg, pu, gl in (
+            ("onerado", "BDI ONERADO", 1.2319, 1.25),
+            ("desonerado", "BDI DESONERADO", 1.27, 1.29),
+        ):
+            d = raiz_bdi / pasta_reg
+            d.mkdir(parents=True)
+            wb = Workbook()
+            for aba, fator in ((wb.active, pu), (wb.create_sheet(), gl)):
+                aba.title = f"BDI {regime.capitalize()} " + ("P.U." if fator == pu else "GLOBAL")
+                aba["F26"], aba["H26"] = f"BDI {regime.upper()}", fator
+                aba["N26"], aba["P26"] = f"BDI REDUZIDO {regime.upper()}", 1.1865
+            wb.save(d / "BDI.xlsx")
+            wb.close()
+
+        modelo_global = self.p / "modelo_global.xlsx"
+        wb_m = Workbook()
+        wb_m.active.title = "BDI"
+        wb_m.active.append(["Modalidade", "GLOBAL"])
+        wb_m.save(modelo_global)
+        wb_m.close()
+
+        cat = self.p / "cat.sqlite"
+        with sqlite3.connect(cat) as con:
+            con.execute("CREATE TABLE metadados(chave TEXT PRIMARY KEY, valor TEXT)")
+            con.executemany("INSERT INTO metadados VALUES (?, ?)", (
+                ("edicoes", json.dumps({"SINAPI": "2026-08"})),
+                ("assinatura", "abc"),
+                ("pendencias", "{}"),
+            ))
+
+        with patch.object(Path, "home", return_value=self.p), \
+             patch.object(CE, "_selecionar_edicoes", return_value={"SINAPI": "2026-08"}), \
+             patch.object(CE, "preparar_catalogo", return_value=cat), \
+             patch.object(sei_composicoes, "garantir"), \
+             patch.object(sei_goinfra_comp, "garantir"), \
+             patch.object(NE, "ler_encargos_sinapi", return_value={}):
+            _, _, taxas_modelo, _ = sei_bot.G._insumos_civis([modelo_global], {})
+            self.assertEqual(taxas_modelo["onerado"]["modalidade"], "GLOBAL")
+            self.assertEqual(taxas_modelo["onerado"]["normal"], Decimal("0.25"))
+            _, _, taxas_info, _ = sei_bot.G._insumos_civis([modelo_global], {"modalidade_bdi": "P.U."})
+            self.assertEqual(taxas_info["onerado"]["modalidade"], "P.U.")
+            self.assertEqual(taxas_info["onerado"]["normal"], Decimal("0.2319"))
+        info_lida, erros = M.ler_info("modalidade bdi: GLOBAL\nobra: Teste", civil=True)
+        self.assertEqual(erros, [])
+        self.assertEqual(info_lida["modalidade_bdi"], "GLOBAL")
+
     def test_decisao_devolucao_e_juntada_respeitam_revisao(self):
         from test_planilha_edificacao import TestPlanilhaEdificacao
         from openpyxl import load_workbook

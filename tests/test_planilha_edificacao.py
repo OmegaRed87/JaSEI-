@@ -221,3 +221,85 @@ class TestPlanilhaEdificacao(unittest.TestCase):
         for fornecedor in fornecedores:
             fornecedor.update(decisao_preco="manter", analise_preco="Escopo e condições conferidos")
         self.assertEqual(avaliar_cotacao(cotacao, "2026-12-09")["preco"], 12)
+
+    def test_pendencia_de_escopo_ou_bdi_bloqueia_vantajoso_e_juntada(self):
+        self.grupo["decididos"] = [{
+            "id": "dec-gen", "servico_id": "s_gen",
+            "servico": {**self.item, "id": "s_gen", "un": "cj", "descricao": "Conjunto de bombas"},
+            "motivo": "Serviço ou unidade genérica requer decisão",
+        }]
+        r = self.montar()
+        self.assertFalse(r["comparaveis"])
+        self.assertIsNone(r["vantajoso"])
+        self.assertGreater(C.conferir_final_civil(r["planilhas"])["erros"], 0)
+
+        r_ret = self.montar(2, decisoes=[{"id": "dec-gen", "decisao": "retirar", "justificativa": "Excluído"}])
+        self.assertTrue(r_ret["comparaveis"])
+        self.assertEqual(r_ret["vantajoso"], "desonerado")
+        self.assertEqual(C.conferir_final_civil(r_ret["planilhas"])["erros"], 0)
+
+        self.grupo["decididos"] = []
+        self.item["descricao"] = "Fornecimento de material elétrico"
+        r_bdi = self.montar(3)
+        self.assertFalse(r_bdi["comparaveis"])
+        self.assertIsNone(r_bdi["vantajoso"])
+        self.assertGreater(C.conferir_final_civil(r_bdi["planilhas"])["erros"], 0)
+
+    def test_ordem_entre_decisao_e_devolucao_por_revisao_e_confirmacao(self):
+        self.grupo["decididos"] = [{"id": "d1", "servico_id": "s1", "servico": self.item, "motivo": "Conferir"}]
+        dec_r1 = {"id": "d1", "decisao": "alterar", "novo_valor": 8, "justificativa": "Medido 8 na R1",
+                  "rev": 1, "quando": "2026-12-09T10:00:00", "valor_robo": 2}
+        r2 = self.montar(2, decisoes=[dec_r1])
+        self.assertEqual(r2["itens"][0]["quant"], 8)
+        arq = self.pasta / "dev_r2.xlsx"
+        w = load_workbook(r2["planilhas"]["onerado"])
+        w["Orçamento"]["G4"] = 10
+        w["Orçamento"]["M4"] = "Ajustado para 10 na R2"
+        w.save(arq)
+        w.close()
+        dev_r2 = C.ler_devolucao_civil(arq, r2)
+        dev_r2["quando"] = "2026-12-09T11:00:00"
+        r3 = self.montar(3, decisoes=[dec_r1], devolucoes=[dev_r2])
+        self.assertEqual(r3["itens"][0]["quant"], 10)
+
+        # Decisão posterior na R2 deve prevalecer sobre devolução da R1.
+        r1 = self.montar(4)
+        arq1 = self.pasta / "dev_r1.xlsx"
+        w1 = load_workbook(r1["planilhas"]["onerado"])
+        w1["Orçamento"]["G4"] = 7
+        w1["Orçamento"]["M4"] = "Devolução R1"
+        w1.save(arq1)
+        w1.close()
+        dev_r1 = C.ler_devolucao_civil(arq1, r1)
+        dev_r1["rev"] = 1
+        dev_r1["quando"] = "2026-12-09T10:00:00"
+        dec_r2 = {"id": "d1", "decisao": "alterar", "novo_valor": 12, "justificativa": "Atualizado na R2",
+                  "rev": 2, "quando": "2026-12-09T11:00:00", "valor_robo": 2}
+        r5 = self.montar(5, decisoes=[dec_r2], devolucoes=[dev_r1])
+        self.assertEqual(r5["itens"][0]["quant"], 12)
+
+    def test_classificacao_bdi_precedencia_e_descricao_ambigua(self):
+        self.assertEqual(C._tipo_bdi({"descricao": "Fornecimento de equipamentos instalados"}, None), "a decidir")
+        self.assertEqual(C._tipo_bdi({"descricao": "Fornecimento de equipamento", "fornecimento_relevante": False}, None),
+                         "normal")
+        self.assertEqual(C._tipo_bdi({"descricao": "Fornecimento de equipamentos instalados",
+                                      "fornecimento_relevante": True}, None), "reduzido")
+        self.assertEqual(C._tipo_bdi({"descricao": "Instalação de tomada", "bdi_tipo": "reduzido"}, None), "reduzido")
+        self.assertEqual(C._tipo_bdi({"descricao": "Fornecimento e instalação de tomada elétrica"}, None), "normal")
+        self.assertEqual(C._tipo_bdi({"descricao": "Fornecimento de equipamento"}, None), "reduzido")
+
+    def test_aba_origem_preserva_rastreabilidade_dos_itens(self):
+        r = C.montar_edificacao(
+            self.pasta / "R1",
+            {"excluidas": [{"id": "ex1", "motivo": "Fora do escopo", "origem": "034:1:1"}]},
+            [self.grupo], self.info, self.base, self.bdi,
+        )
+        w = load_workbook(r["planilhas"]["onerado"])
+        self.addCleanup(w.close)
+        linhas = list(w["ORIGEM"].values)
+        self.assertEqual(linhas[0], ("Serviço ID", "Descrição", "Origem da quantidade", "Origem do preço", "Correção"))
+        linha_s1 = next((row for row in linhas[1:] if row[0] == "s1"), None)
+        self.assertIsNotNone(linha_s1)
+        self.assertIn("123", str(linha_s1[3]))
+        self.assertTrue(any(row[0] == "SINAPI" and row[1] == "Edição da referência" for row in linhas[1:]))
+        self.assertTrue(any(row[0] == "ex1" for row in linhas[1:]))

@@ -186,6 +186,7 @@ class LevantamentoEdificacaoTest(unittest.TestCase):
               patch.object(L.N, "BASE", FIXTURES.parents[2]),
               patch.object(L.AN, "acesso_processo_avulso", return_value=True),
               patch.object(L.AN, "executar_arquivos_avulsos", side_effect=executar),
+              patch.object(L.piloto, "no_piloto", return_value=True),
               patch.object(L.piloto, "chamada", side_effect=admitir)):
             rev = Path(tmp) / "R1"
             fontes = [FIXTURES / "037_eletrica.txt"]
@@ -232,6 +233,7 @@ class LevantamentoEdificacaoTest(unittest.TestCase):
               patch.object(L.N, "BASE", FIXTURES.parents[2]),
               patch.object(L.AN, "acesso_processo_avulso", return_value=True),
               patch.object(L.AN, "executar_arquivos_avulsos", side_effect=executar),
+              patch.object(L.piloto, "no_piloto", return_value=True),
               patch.object(L.piloto, "chamada", side_effect=admitir)):
             resultado = L.transcrever_remanescentes(PROCESSO, [amostra], Path(tmp) / "R1")
         self.assertEqual(resultado["pendencias"], ["falta o levantamento do que resta executar"])
@@ -263,6 +265,7 @@ class LevantamentoEdificacaoTest(unittest.TestCase):
               patch.object(L.N, "BASE", FIXTURES.parents[2]),
               patch.object(L.AN, "acesso_processo_avulso", return_value=True),
               patch.object(L.AN, "executar_arquivos_avulsos", side_effect=executar),
+              patch.object(L.piloto, "no_piloto", return_value=True),
               patch.object(L.piloto, "chamada", side_effect=admitir)):
             pasta = Path(tmp)
             arquivo_pdf = pasta / "034_original.pdf"

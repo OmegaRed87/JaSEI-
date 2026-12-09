@@ -619,6 +619,8 @@ def _propor(numero, contexto, pendentes, dir_rev):
         except (OSError, ValueError):
             pass
         tamanho = {"arquivos": 1, "bytes": len(serializado.encode())}
+        if not piloto.no_piloto("orcamento"):
+            raise AN.EsperaIA({"motivo": "Piloto desligado para a tarefa orcamento."}, item=numero, etapa=chave)
         with piloto.chamada("orcamento", interativo=True, tamanho=tamanho) as decisao:
             if not decisao["ok"]:
                 raise AN.EsperaIA(decisao, item=numero, etapa=chave)
