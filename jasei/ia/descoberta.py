@@ -4,6 +4,7 @@ from datetime import datetime
 import json
 import os
 from pathlib import Path
+import subprocess
 import tempfile
 
 from jasei import antigravity as AG
@@ -61,12 +62,26 @@ def _ler_cfg() -> dict:
         return {}
 
 
+def _eh_conta_claude(conta: str, cfg: dict | None = None) -> bool:
+    if conta in CONTAS_CLAUDE:
+        return True
+    if cfg:
+        info = cfg.get("contas", {}).get(conta)
+        if isinstance(info, dict) and info.get("fabricante") == "claude":
+            return True
+    try:
+        from jasei import contas_claude as CC
+        return any(isinstance(p, dict) and p.get("id") == conta for p in (CC.ler().get("perfis") or []))
+    except Exception:
+        return False
+
+
 def _fabricante_conta(conta: str, cfg: dict | None = None) -> str:
     if cfg:
         info = cfg.get("contas", {}).get(conta)
         if isinstance(info, dict) and info.get("fabricante"):
             return info["fabricante"]
-    if conta in CONTAS_CLAUDE:
+    if _eh_conta_claude(conta, cfg):
         return "claude"
     perfil = AG.CONTAS.get(conta)
     if perfil:
@@ -93,23 +108,7 @@ def _modelos_gemini_cadastrados(cfg: dict) -> list[str]:
     return saida
 
 
-def descobrir(conta: str, *, listar=None) -> list[str]:
-    """Retorna os IDs de modelo do CLI para a conta; [] em caso de falha ou conta desconhecida.
-
-    Formato assumido para Gemini (``agy models`` via ``AG.modelos_disponiveis``):
-    linhas ``slug\\tNome Exibido``; retorna o nome exibido (ex.: ``"Gemini 4 Hydrogen (High)"``).
-    Para Codex, ``AG.modelos_disponiveis`` lê ``models_cache.json`` do perfil e retorna os slugs.
-    Para Claude, retorna a lista fixa ``["opus", "sonnet", "haiku"]``.
-    """
-    if conta in CONTAS_CLAUDE:
-        return list(MODELOS_CLAUDE)
-    if conta not in AG.CONTAS:
-        return []
-    fn = AG.modelos_disponiveis if listar is None else listar
-    try:
-        brutos = fn(conta)
-    except Exception:
-        return []
+def _limpar_lista_modelos(brutos) -> list[str]:
     if not isinstance(brutos, list):
         return []
     vistos = set()
@@ -121,6 +120,56 @@ def descobrir(conta: str, *, listar=None) -> list[str]:
                 vistos.add(nome)
                 saida.append(nome)
     return saida
+
+
+def descobrir(conta: str, *, listar=None, cfg=None) -> list[str]:
+    """Retorna os IDs de modelo do CLI para a conta; [] em caso de falha ou conta desconhecida.
+
+    Formato assumido para Gemini (``agy models`` via ``AG.modelos_disponiveis``):
+    linhas ``slug\\tNome Exibido``; retorna o nome exibido (ex.: ``"Gemini 4 Hydrogen (High)"``).
+    Para Codex, ``AG.modelos_disponiveis`` lê ``models_cache.json`` do perfil e retorna os slugs.
+    Para Claude, retorna a lista fixa ``["opus", "sonnet", "haiku"]``.
+    """
+    if _fabricante_conta(conta, cfg) == "claude":
+        return list(MODELOS_CLAUDE)
+    if conta not in AG.CONTAS and listar is None:
+        return []
+    fn = AG.modelos_disponiveis if listar is None else listar
+    try:
+        brutos = fn(conta)
+    except Exception:
+        return []
+    return _limpar_lista_modelos(brutos)
+
+
+def descobrir_perfil(fabricante: str, home, estado_cli, bin_path=None, *, listar=None) -> list[str]:
+    """2026-12-08 (dono): descobre modelos de um perfil local antes de ele entrar em AG.CONTAS ou CC."""
+    if fabricante == "claude":
+        return list(MODELOS_CLAUDE)
+    if listar is not None:
+        try:
+            return _limpar_lista_modelos(listar(fabricante, home, estado_cli))
+        except Exception:
+            return []
+    if fabricante == "codex":
+        try:
+            dados = json.loads((Path(estado_cli) / "models_cache.json").read_text(encoding="utf-8"))
+            brutos = [m["slug"] for m in dados.get("models", []) if m.get("visibility") == "list" and m.get("slug")]
+        except (OSError, ValueError, TypeError, KeyError, AttributeError):
+            return []
+        return _limpar_lista_modelos(brutos)
+    if fabricante == "gemini":
+        binario = str(bin_path or (Path.home() / ".local/bin/agy"))
+        env = {**os.environ, "HOME": str(home), "DBUS_SESSION_BUS_ADDRESS": "disabled:"}
+        try:
+            r = subprocess.run([binario, "models"], capture_output=True, text=True, timeout=60, env=env)
+        except Exception:
+            return []
+        if r.returncode != 0:
+            return []
+        brutos = [c[1].strip() for c in (l.split("\t") for l in r.stdout.splitlines()) if len(c) == 2 and c[1].strip()]
+        return _limpar_lista_modelos(brutos)
+    return []
 
 
 def ler_inventario() -> dict:
@@ -170,7 +219,7 @@ def atualizar_inventario(
         if fab == "claude":
             descobertos = list(MODELOS_CLAUDE)
         else:
-            descobertos = descobrir(conta, listar=listar)
+            descobertos = descobrir(conta, listar=listar, cfg=cfg_efetiva)
 
         # Se a descoberta falhou (lista vazia), preserva o último inventário bom da conta.
         if not descobertos:

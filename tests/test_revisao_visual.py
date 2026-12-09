@@ -59,7 +59,7 @@ class MenusVisuaisTests(unittest.TestCase):
             "acompanhar": ([2, 2], [1, 2]),
             "desempenho": ([2, 1, 2], [2, 1]),
             # Sete ações comuns antecedem a parada isolada e o rodapé.
-            "admin": ([2, 2, 2, 1, 1, 1], [1]),
+            "admin": ([2, 2, 2, 2, 1, 1], [1]),
             "sistema": ([2, 2, 2, 1, 2], None),
             "ajuda": ([2, 2, 2], [2, 2, 2]),
             "acoes": ([2, 2, 2, 2], [2, 2, 2]),

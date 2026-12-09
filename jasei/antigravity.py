@@ -578,7 +578,8 @@ def ler_saida_tarefa(area, nome, *, limite=None):
 
 def executar_tarefa(conta, numero, finalidade, prompt, entradas, *, saidas=(), texto_final=False,
                     iniciais=None, painel=None, fundo=False, subpasta_saida=None, acesso_ok=None,
-                    modelo_configurado=None, troca_so_antes=False):
+                    modelo_configurado=None, troca_so_antes=False, modelo_pedido=None,
+                    decisao_piloto=None, parar_extra=None, timeout_s=None):
     """Devolve texto e arquivos candidatos. O chamador valida antes da publicação."""
     with tempfile.TemporaryDirectory(prefix="jasei-") as tmp:
         raiz = Path(tmp)
@@ -593,9 +594,12 @@ def executar_tarefa(conta, numero, finalidade, prompt, entradas, *, saidas=(), t
             if Path(subpasta_saida).name != subpasta_saida or subpasta_saida in (".", ".."):
                 raise ValueError("Pasta de saída inválida.")
             (area / subpasta_saida).mkdir()
+        # 2026-12-08 (dono): nos avulsos do piloto o modelo explícito tem prioridade.
+        opcoes = {k: v for k, v in dict(modelo_pedido=modelo_pedido, decisao_piloto=decisao_piloto,
+                                        parar_extra=parar_extra, timeout_s=timeout_s).items() if v is not None}
         codigo, texto, _ = rodar(numero, area, finalidade, conta=conta, painel=painel, fundo=fundo,
                                  avulsa=(prompt, entradas, texto_final), acesso_ok=acesso_ok,
-                                 modelo_configurado=modelo_configurado, troca_so_antes=troca_so_antes)
+                                 modelo_configurado=modelo_configurado, troca_so_antes=troca_so_antes, **opcoes)
         if codigo or N.tarefa_interrompida():
             raise ValueError(texto if codigo else "Tarefa interrompida.")
         if texto_final and eh_codex(conta):
@@ -781,15 +785,17 @@ def _consumo_semanal(antes, depois, inicio=None):
 
 
 def rodar(numero, pasta, roteiro, *, conta="agy", painel=None, modelo_pedido=None, modelo_configurado=None,
-          esforco=None, continuacao="", fundo=False, avulsa=None, acesso_ok=None, troca_so_antes=False, instrucao=None):
+          esforco=None, continuacao="", fundo=False, avulsa=None, acesso_ok=None, troca_so_antes=False, instrucao=None,
+          decisao_piloto=None, parar_extra=None, timeout_s=None):
     from jasei import contas_claude as CC
+    from jasei.ia import piloto
 
     cli = "Codex" if eh_codex(conta) else "Antigravity"
     tarefa = N.tarefa_atual()
     prazo = tarefa.prazo_claude or float("inf")
 
     def parar():
-        return tarefa.parar or N.KILL["ativo"] or time.time() >= prazo
+        return tarefa.parar or N.KILL["ativo"] or (parar_extra is not None and parar_extra()) or time.time() >= prazo
 
     area = None
     inicio, inicio_real, motivo, resultado = None, None, "", "erro"
@@ -825,7 +831,7 @@ def rodar(numero, pasta, roteiro, *, conta="agy", painel=None, modelo_pedido=Non
             tipo_sombra = "fundo" if fundo else "minuciosa" if roteiro == "analisar-minucioso.md" else finalidade
             processo = f"{sei_unidades.ativa()}:{numero}"
             escopo = "fixa" if modelo_pedido and not fundo else "todas" if N.AGY_MODO == "rodizio" else conta
-            if avulsa:
+            if avulsa and not decisao_piloto:
                 from jasei import analise as AN
                 if not AN.slot_avulso_permitido(conta):
                     raise SlotIndisponivel("Conta sem cota disponível agora.")
@@ -867,6 +873,8 @@ def rodar(numero, pasta, roteiro, *, conta="agy", painel=None, modelo_pedido=Non
             if roteiro == "analisar-minucioso.md" and not avulsa:   # 2026-12-08.6: teto pelo tamanho, como no Claude
                 from jasei import analise as AN
                 prazo_local = max(prazo_local, AN.teto_profunda_min(pasta) * 60)
+            if timeout_s is not None:
+                prazo_local = timeout_s
             env = {k: os.environ[k] for k in ("PATH", "LANG", "LC_ALL", "XDG_RUNTIME_DIR",
                                                "DBUS_SESSION_BUS_ADDRESS") if k in os.environ}
             env.setdefault("XDG_RUNTIME_DIR", f"/run/user/{os.getuid()}")
@@ -891,6 +899,7 @@ def rodar(numero, pasta, roteiro, *, conta="agy", painel=None, modelo_pedido=Non
                     if acesso_ok is not None and not acesso_ok():
                         raise AcessoRevogado()
                     try:
+                        piloto.preparar_tentativa(decisao_piloto)
                         proc = subprocess.Popen(argv, cwd=area, env=env, stdin=subprocess.DEVNULL,
                                                 stdout=captura or subprocess.PIPE,
                                                 stderr=diagnostico or subprocess.STDOUT, text=True,
@@ -900,6 +909,7 @@ def rodar(numero, pasta, roteiro, *, conta="agy", painel=None, modelo_pedido=Non
                             raise SlotIndisponivel(f"Não consegui iniciar o {cli}.") from erro
                         raise
                     tarefa.proc = proc
+                    piloto.iniciar(decisao_piloto)
                     if inicio is None:
                         inicio = time.monotonic()
                         inicio_real = time.time()
@@ -912,7 +922,8 @@ def rodar(numero, pasta, roteiro, *, conta="agy", painel=None, modelo_pedido=Non
                         painel.atualizar(etapa=f"🧠 {N.esc(CC.rotulo_ia(conta, escolhido))} {acao}", forcar=True)
                     while True:
                         if parar() or time.time() >= limite:
-                            if time.time() >= limite and not (tarefa.parar or N.KILL["ativo"]):
+                            if (time.time() >= limite and not (tarefa.parar or N.KILL["ativo"])
+                                    and not (parar_extra and parar_extra())):
                                 motivo = "passou do prazo"
                                 mensagem = f"O {cli} excedeu o prazo."
                             else:
@@ -964,6 +975,8 @@ def rodar(numero, pasta, roteiro, *, conta="agy", painel=None, modelo_pedido=Non
                          segundos=round(time.monotonic() - inicio))
                 _avisar_chamada(inicio_real, tipo_uso, conta, escolhido, numero)
                 inicio = None
+                if decisao_piloto:
+                    piloto.concluir(decisao_piloto)
                 # A próxima tentativa parte dos mesmos arquivos de entrada, sem aproveitar saídas incompletas.
                 area = preparar_area(numero, pasta, roteiro, sei_unidades.ativa())
                 if continuacao:
@@ -975,6 +988,8 @@ def rodar(numero, pasta, roteiro, *, conta="agy", painel=None, modelo_pedido=Non
                 motivo = "passou do prazo"
                 return proc.returncode or 1, f"O {cli} excedeu o prazo.", area
             if classe == "cota":
+                if decisao_piloto:
+                    decisao_piloto["resultado"] = "limite"
                 motivo = "limite do plano"
                 volta = agora + timedelta(seconds=detalhe or 300)
                 if not detalhe and cli == "Codex":

@@ -305,6 +305,11 @@ def main():
     threading.Thread(target=PG.laco_aquecimento, daemon=True).start()   # 30/11: pergunta pronta para começar logo
     threading.Thread(target=PJ.laco_pendentes, daemon=True).start()
     CC.ler(criar=True)                           # registro das contas do Claude (liga a troca automática)
+    try:                                         # 2026-12-08 (dono): aplica perfis dinâmicos de IA cadastrados
+        from jasei.ia import perfis as IA_PF
+        IA_PF.aplicar()
+    except Exception as e:
+        print(f"(perfis IA na inicialização: {e})")
     threading.Thread(target=Q.relogio_conta, daemon=True).start()
     try:                                         # nome oficial do robô no Telegram
         if N.api("getMyName", {}, timeout=15).get("result", {}).get("name") != RT.NOME_ROBO:

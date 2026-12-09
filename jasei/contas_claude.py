@@ -156,12 +156,16 @@ def _padrao(pid):
     return bool(p) and _pasta(p["dir"]) == Path.home() / ".claude"
 
 
-def env_do_perfil(pid, base_env):
+def env_do_perfil(pid, base_env, *, exigir_perfil=False):
     """Conta 1 usa a pasta padrão do Claude Code: sem CLAUDE_CONFIG_DIR. As outras apontam para a própria pasta."""
+    pasta_perfil = pasta(pid)
+    # 2026-12-08 (dono): um perfil removido durante a espera não cai no diretório padrão.
+    if exigir_perfil and (pasta_perfil is None or not pasta_perfil.is_dir()):
+        raise ValueError("Perfil do Claude indisponível.")
     env = dict(base_env)
     env.pop("CLAUDE_CONFIG_DIR", None)
-    if pasta(pid) and not _padrao(pid):
-        env["CLAUDE_CONFIG_DIR"] = str(pasta(pid))
+    if pasta_perfil and pasta_perfil != Path.home() / ".claude":
+        env["CLAUDE_CONFIG_DIR"] = str(pasta_perfil)
     return env
 
 
@@ -1188,6 +1192,12 @@ def tela(msg_id=None, escolher=None):
             botoes.append([N.b(rotulo, f"ccl:mod:{escolher}:{k}")])
         botoes.append([N.b("◀️ Voltar", "ccl:ver")])
     else:
+        from jasei import usuarios as US
+        from jasei.ia import piloto
+
+        # 2026-12-08 (dono): o administrador pode voltar ao rodízio antigo pela tela Contas de IA.
+        if US.nivel_de(N.chat_atual()) == "admin":
+            botoes.append([N.b("🎠 Carrossel " + ("✅" if piloto.ligado() else "❌"), "ccl:piloto")])
         botoes += [[N.b("🔄 Ler uso", "ccl:ler"), N.b("🔄 " + ("Desligar troca" if d.get("auto") else "Ligar troca"), "ccl:auto")],
                    [N.b("◀️ Admin", "aj:admin"), N.b("🏠 Início", "aj:inicio")]]
     markup = {"inline_keyboard": botoes}
@@ -1233,6 +1243,13 @@ def tratar_botao(resto, msg_id):
             tela(msg_id)
             ler_todas(msg_id)                    # troca feita: o quadro volta com o uso de todas as contas
             return
+    elif acao == "piloto":
+        from jasei import usuarios as US
+        from jasei.ia import piloto
+
+        if US.nivel_de(N.chat_atual()) != "admin":
+            return
+        piloto.alternar()
     elif acao == "auto":
         with TRAVA:
             d = ler(criar=True)

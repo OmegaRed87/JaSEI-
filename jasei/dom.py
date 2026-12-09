@@ -23,6 +23,8 @@ from pathlib import Path
 
 import jasei.nucleo as N  # noqa: E402,F401
 import jasei.avisos_norma as AV
+from jasei import antigravity as AG
+from jasei.ia import piloto
 
 
 PASTA_DOM_CLAUDE = Path.home() / ".cache" / "sei_dom_claude"   # fora de ~/sei_coleta: o CLAUDE.md do SEI não entra
@@ -68,29 +70,72 @@ def dom_claude(instrucao, texto, modelo=None, acum=None, *, chat=None):
     Respeita o limite do plano (cota_permite, sem o teto da janela de 5 h) e registra o consumo como "dom"."""
     if DOM["parar"] or N.KILL["ativo"]:
         return False, "parado a pedido"
+    # 2026-12-08 (dono): cada parte do Diário recebe uma oferta; /domteste fixa o próprio modelo.
+    if modelo is not None or not piloto.no_piloto("dom"):
+        return _dom_claude(instrucao, texto, modelo, acum, chat=chat)
+    chat = N.chat_de_ia() if chat is None else chat
+    with piloto.chamada("dom", interativo=bool(chat)) as d:
+        if not d["ok"]:
+            return False, d["motivo"]
+        if d["fabricante"] == "claude":
+            with AN.usar_claude_pedido({"slot": d["conta"], "piloto": d}):
+                ok, resposta = _dom_claude(instrucao, texto, d["id_cli"], acum, chat=chat, decisao_piloto=d)
+        else:
+            ok, resposta = _dom_ag(instrucao, texto, d, fundo=chat == 0)
+        if ok and "resultado" in d:
+            d["resultado"] = "ok"
+        return ok, resposta
+
+
+def _dom_ag(instrucao, texto, d, *, fundo):
+    try:
+        # O texto inteiro da parte vai como arquivo, pois pode ultrapassar o limite de um argumento do CLI.
+        with tempfile.TemporaryDirectory(prefix="jasei-dom-") as tmp:
+            parte = Path(tmp) / "diario.txt"
+            parte.write_text(texto, encoding="utf-8")
+            resposta, _ = AG.executar_tarefa(
+                d["conta"], "", "dom", instrucao + "\nLeia o texto em diario.txt em vez da entrada padrão.",
+                [(parte, parte.name)], texto_final=True, modelo_pedido=d["id_cli"], decisao_piloto=d,
+                parar_extra=lambda: DOM["parar"], timeout_s=N.DOM_TIMEOUT_MIN * 60, fundo=fundo)
+    except (OSError, ValueError, AG.SlotIndisponivel) as erro:
+        return False, "parado a pedido" if DOM["parar"] else str(erro)[:300]
+    return (False, "parado a pedido") if DOM["parar"] else (True, resposta)
+
+
+def _dom_claude(instrucao, texto, modelo, acum, *, chat, decisao_piloto=None):
     claude = AN.achar_claude()
     if not claude:
         return False, "o Claude não está disponível neste computador"
     # regra do dono (24/11/2026): o Diário não entra no teto de 70 % da janela de 5 h; limite real e semanal valem
-    pode, motivo = CC.permite_com_troca(previsto=Q.custo_previsto("dom"), ignorar_janela=True)
-    if not pode:
-        N.evento("claude_reservado", motivo=motivo, finalidade="dom", conta=CC.ativo(),
-                 chat=N.chat_de_ia() if chat is None else chat)
-        return False, f"COTA_RESERVADA: {motivo}"
+    if not decisao_piloto:
+        pode, motivo = CC.permite_com_troca(previsto=Q.custo_previsto("dom"), ignorar_janela=True)
+        if not pode:
+            N.evento("claude_reservado", motivo=motivo, finalidade="dom", conta=CC.ativo(),
+                     chat=N.chat_de_ia() if chat is None else chat)
+            return False, f"COTA_RESERVADA: {motivo}"
     PASTA_DOM_CLAUDE.mkdir(parents=True, exist_ok=True)
     modelo = modelo or N.DOM_MODELO or N.CLAUDE_MODELO
     AN.USO_MODELO.nome = modelo
     cmd = ([claude, "-p", instrucao, "--output-format", "json", "--tools", "",
             "--disallowedTools", ",".join(DOM_SEM_FERRAMENTAS)]
            + N.CLAUDE_ENXUTO
-           + (["--model", modelo] if modelo else []))
+           + (["--model", modelo] if modelo else [])
+           + (["--no-session-persistence"] if decisao_piloto else []))
     inicio = time.time()
     try:
-        with N.vez_do_claude(lambda: DOM["parar"]) as livre:
+        with N.vez_do_claude(lambda: DOM["parar"] or (decisao_piloto and N.KILL["ativo"])) as livre:
             if not livre:
                 return False, "Leitura interrompida."
+            if decisao_piloto:
+                if DOM["parar"] or N.KILL["ativo"]:
+                    return False, "parado a pedido"
+                motivo = piloto.validar_claude(decisao_piloto["conta"])
+                if motivo:
+                    return False, motivo
+            piloto.preparar_tentativa(decisao_piloto)
             DOM["proc"] = subprocess.Popen(cmd, cwd=PASTA_DOM_CLAUDE, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
                                            stderr=subprocess.STDOUT, text=True, env=AN.ambiente_claude())
+            piloto.iniciar(decisao_piloto)
             try:
                 saida, _ = DOM["proc"].communicate(texto, timeout=N.DOM_TIMEOUT_MIN * 60)
                 codigo = DOM["proc"].returncode
@@ -112,7 +157,10 @@ def dom_claude(instrucao, texto, modelo=None, acum=None, *, chat=None):
         acum["saida"] = acum.get("saida", 0) + int(tk.get("tk_saida") or 0)
         acum["segundos"] = acum.get("segundos", 0.0) + (time.time() - inicio)
         acum["chamadas"] = acum.get("chamadas", 0) + 1
-    Q.registrar_uso_claude(inicio, resposta, lim, custo, "dom", detalhado=True)
+    if decisao_piloto and lim:
+        decisao_piloto["resultado"] = "limite"
+    Q.registrar_uso_claude(inicio, resposta, lim, custo, "dom", detalhado=True,
+                           **({"perfil": decisao_piloto["conta"]} if decisao_piloto else {}))
     # 2026-12-06.8 (dono): cada parte do Diário recebe a autoria do pedido.
     N.evento("claude", finalidade="dom", chat=N.chat_de_ia() if chat is None else chat, segundos=round(time.time() - inicio), codigo=codigo, limite=lim, chamada="dom",
            consumo=custo, modelo=modelo or "", conta=getattr(AN.USO_MODELO, "conta", ""), **AN.tokens_ultimos())
@@ -1083,7 +1131,7 @@ def dom_avisar_nova(dm, dia, eds, e):
 
 
 def dom_le_sozinho():
-    return bool(N.DOM_LER_SOZINHO and N.ANALISE_ATIVA and AN.achar_claude())
+    return bool(N.DOM_LER_SOZINHO and N.ANALISE_ATIVA and (piloto.no_piloto("dom") or AN.achar_claude()))
 
 
 def dom_retomar_automatica(dm, e, agora):

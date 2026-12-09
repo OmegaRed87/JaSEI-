@@ -151,9 +151,7 @@ def _amostra_valida(ev: dict, modelo: str, tarefa: str) -> bool:
     if not (_eh_numero(aj) and _eh_numero(as_) and _eh_numero(dj) and _eh_numero(ds)):
         return False
     # Se o uso diminuiu entre antes e depois, houve virada de janela nesse intervalo.
-    if dj < aj or ds < as_:
-        return False
-    return True
+    return dj >= aj and ds >= as_
 
 
 def _percentil(valores: list[float], p: float) -> float:
@@ -165,6 +163,16 @@ def _percentil(valores: list[float], p: float) -> float:
         return ordenados[inf]
     frac = pos - inf
     return ordenados[inf] + frac * (ordenados[sup] - ordenados[inf])
+
+
+def _estimar(amostras, semente):
+    n = len(amostras)
+    if n < _MIN_AMOSTRAS_P80:
+        return semente
+    previsto = _percentil(amostras, 0.80)
+    if n < _AMOSTRAS_SEM_TRAVA:
+        previsto = min(max(previsto, semente * (1.0 - _MARGEM_TRAVA)), semente * (1.0 + _MARGEM_TRAVA))
+    return previsto
 
 
 def custo_previsto(modelo: str, tarefa: str, conta: str, capacidade: float, *, agora=None) -> dict[str, float]:
@@ -185,20 +193,16 @@ def custo_previsto(modelo: str, tarefa: str, conta: str, capacidade: float, *, a
         cap_ev = ev.get("capacidade")
         if not (_eh_numero(cap_ev) and cap_ev > 0):
             cap_ev = caps.get(ev.get("conta"), 1.0)
-        deltas_j.append((ev["depois"]["janela"] - ev["antes"]["janela"]) * cap_ev)
-        deltas_s.append((ev["depois"]["semana"] - ev["antes"]["semana"]) * cap_ev)
-
-    n = len(deltas_j)
-    if n < _MIN_AMOSTRAS_P80:
-        j_1, s_1 = semente_j, semente_s
-    else:
-        j_1 = _percentil(deltas_j, 0.80)
-        s_1 = _percentil(deltas_s, 0.80)
-        if n < _AMOSTRAS_SEM_TRAVA:
-            j_1 = min(max(j_1, semente_j * (1.0 - _MARGEM_TRAVA)), semente_j * (1.0 + _MARGEM_TRAVA))
-            s_1 = min(max(s_1, semente_s * (1.0 - _MARGEM_TRAVA)), semente_s * (1.0 + _MARGEM_TRAVA))
+        # 2026-12-08 (dono): o painel pode arredondar o delta de um período a zero.
+        # Aproveita o período medido e mantém a semente onde não há amostras positivas suficientes.
+        janela = ev["depois"]["janela"] - ev["antes"]["janela"]
+        semana = ev["depois"]["semana"] - ev["antes"]["semana"]
+        if janela > 0:
+            deltas_j.append(janela * cap_ev)
+        if semana > 0:
+            deltas_s.append(semana * cap_ev)
 
     return {
-        "janela": round(j_1 / capacidade, 6),
-        "semana": round(s_1 / capacidade, 6),
+        "janela": round(_estimar(deltas_j, semente_j) / capacidade, 6),
+        "semana": round(_estimar(deltas_s, semente_s) / capacidade, 6),
     }

@@ -229,5 +229,72 @@ class CatalogoTests(unittest.TestCase):
             self.assertIsNone(catalogo.ultimo_erro)
 
 
+class SeletorRestricoesTests(unittest.TestCase):
+    def setUp(self):
+        self.agora = AGORA
+        self.cfg = deepcopy(catalogo.PADRAO)
+        for conta, dados in self.cfg["contas"].items():
+            dados["ligada"] = conta in ("conta1", "conta3")
+        self.leituras = {
+            conta: {
+                "janela": janela,
+                "janela_vira": self.agora + timedelta(hours=3),
+                "semana": 0.0,
+                "semana_vira": self.agora + timedelta(days=5),
+                "lido_em": self.agora,
+                "valida": True,
+                "motivo": "",
+            }
+            for conta, janela in (("conta1", 0.10), ("conta3", 0.30))
+        }
+
+    def _escolher(self, tarefa="minuciosa"):
+        return seletor.escolher(
+            tarefa,
+            interativo=True,
+            agora=self.agora,
+            cfg=self.cfg,
+            leituras=self.leituras,
+            inventario={},
+            custo=lambda m, t, c: {"janela": 0.10, "semana": 0.02},
+        )
+
+    def test_configuracao_antiga_sem_campos_novos_continua_valida(self):
+        antiga = deepcopy(catalogo.PADRAO)
+        antiga.pop("ofertas_desligadas", None)
+        self.assertEqual([], catalogo.validar(antiga))
+        self.cfg.pop("ofertas_desligadas", None)
+        self.assertTrue(self._escolher()["ok"])
+
+    def test_ofertas_desligadas_sao_ignoradas(self):
+        primeira = self._escolher()["conta"]
+        outra = "conta3" if primeira == "conta1" else "conta1"
+        self.cfg["ofertas_desligadas"] = [f"{primeira}/opus"]
+        self.assertEqual([], catalogo.validar(self.cfg))
+        escolha = self._escolher()
+        self.assertEqual((outra, "opus"), (escolha["conta"], escolha["modelo"]))
+        self.assertNotIn((primeira, "opus"), catalogo.ofertas(self.cfg, "minuciosa", {}))
+
+        invalida = deepcopy(self.cfg)
+        invalida["ofertas_desligadas"] = ["sem_barra"]
+        self.assertTrue(any("oferta" in e for e in catalogo.validar(invalida)))
+
+    def test_modelos_por_conta_limita_ofertas(self):
+        self.cfg["contas"]["conta3"]["modelos"] = ["sonnet", "haiku"]
+        self.assertEqual([], catalogo.validar(self.cfg))
+        escolha = self._escolher("minuciosa")
+        self.assertEqual(("conta1", "opus"), (escolha["conta"], escolha["modelo"]))
+
+        invalida = deepcopy(self.cfg)
+        invalida["contas"]["conta3"]["modelos"] = ["modelo_que_nao_existe"]
+        self.assertTrue(any("modelo_que_nao_existe" in e for e in catalogo.validar(invalida)))
+
+    def test_alias_diario_para_dom(self):
+        self.assertEqual("complexa", catalogo.camada_da_tarefa(self.cfg, "diario"))
+        self.assertEqual(["complexa"], list(catalogo.camadas_da_tarefa(self.cfg, "diario")))
+        escolha = self._escolher("diario")
+        self.assertEqual(("complexa", "opus"), (escolha["camada"], escolha["modelo"]))
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -267,6 +267,12 @@ def tratar(msg):
     if comando == "/contas":
         CC.tela()
         return
+    if comando == "/ia":
+        IA_ADM.tela()
+        return
+    if comando == "/nova_conta":
+        IA_ONB.iniciar()
+        return
     if comando == "/painel":
         US.cmd_painel()
         return
@@ -464,6 +470,9 @@ def tratar_botao(cq):
         return
     if acao == "ccl":
         CC.tratar_botao(resto, msg_id)
+        return
+    if acao == "gia":
+        IA_ADM.tratar_botao(resto, msg_id)
         return
     if dado == "go:usuarios":
         US.cmd_usuarios(msg_id)
@@ -852,3 +861,5 @@ import jasei.contas_claude as CC  # noqa: E402
 import jasei.pensar as PJ  # noqa: E402
 import jasei.pensar_modelos as PM  # noqa: E402
 import jasei.pensar_ponto as PZ  # noqa: E402
+import jasei.ia.admin as IA_ADM  # noqa: E402
+import jasei.ia.onboarding as IA_ONB  # noqa: E402

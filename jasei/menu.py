@@ -138,7 +138,7 @@ EMOJIS_PERMITIDOS = frozenset({
     "✅", "⚠️", "❌", "❔", "⏳", "🛑", "🔒", "🔑", "🏠", "◀️", "▶️", "✖️",
     "📥", "🗂️", "📎", "📋", "🆕", "👤", "📍", "🔎", "🔄", "🧠", "🔬", "📝",
     "✏️", "✍️", "📤", "💬", "📊", "📰", "📅", "🌙", "📐", "🧮", "💰", "⚖️",
-    "ℹ️", "🔴", "🟡", "🟢", "📌", "🏷️",
+    "ℹ️", "🔴", "🟡", "🟢", "📌", "🏷️", "🎠",
 })
 
 
@@ -183,8 +183,8 @@ MENUS = {
     "admin": ("🔒 <b>Administração</b>\n\nGerencie o acesso e acompanhe o trabalho.",
               [[N.b("👤 Usuários", "go:usuarios"), N.b("📊 Relatórios", "rl:tela")],
                [N.b("📊 Desempenho", "aj:desempenho"), N.b("🔎 Revisões", "go:revisoes")],
-               [N.b("🧠 Contas IA", "go:contas_claude"), N.b("🌙 Rotina da noite", "go:rotina")],
-               [N.b("🔒 Sistema", "aj:sistema")],
+               [N.b("🧠 Contas IA", "go:contas_claude"), N.b("🎠 IAs", "gia:ver")],
+               [N.b("🌙 Rotina da noite", "go:rotina"), N.b("🔒 Sistema", "aj:sistema")],
                [N.b("🛑 Parar TUDO", "ks:pedir")],
                [N.b("🏠 Início", "aj:inicio")]]),
     "sistema": ("🔒 <b>Sistema</b>\n\nGerencie o navegador, os acessos e as regras de uso.",
@@ -265,6 +265,7 @@ MENUS = {
                  "/dom + <i>palavra</i> · /dom - <i>nº</i> · suas palavras monitoradas do Diário\n"
                  "/novo · criar processo no SEI com os seus arquivos (administrador)\n"
                  "/cota · regras de uso do Claude · /arvore <i>nº</i> · situação dos documentos (administrador)\n"
+                 "/ia · painel das IAs e carrossel (administrador)\n"
                  "/relatorio · relatório semanal em PDF · /relatorio enviar · manda a todos que recebem (administrador)\n"
                  "/relatorio dia · relatório diário (chegadas, saídas, o que foi feito) · /relatorio dia AAAA-MM-DD\n"
                  "/relatorio mes [AAAA-MM] · relatório mensal em PDF · /relatorio ano [AAAA] · anual\n\n"
@@ -499,7 +500,7 @@ def responder_pergunta(texto):
     unidade = espera.get("unidade")
     # O cadastro e o Diário são acessíveis mesmo antes da atribuição de uma caixa.
     acao = espera.get("acao", "")
-    if acao.startswith("dom_") or acao in {
+    if acao.startswith(("dom_", "gia_")) or acao in {
         "cad_nome", "gerencia", "orgao", "matricula", "pergunta", "processo",
     }:
         unidade = None
@@ -561,6 +562,9 @@ def _responder_pergunta(texto):
     if acao.startswith("novo_"):
         PN.responder_novo(acao, extra, texto)
         return True
+    if acao.startswith("gia_"):
+        from jasei.ia import onboarding as IA_ONB
+        return IA_ONB.responder_texto(acao, extra, texto)
     if acao == "painel_nome":
         US.criar_convite_painel(extra, re.sub(r"\s+", " ", texto).strip()[:80])
         return True
@@ -922,7 +926,8 @@ MENU = [("caixa", "Painel e lista da caixa"), ("pendencias", "Pendências: prazo
         ("log", "Registro do funcionamento (administrador)"),
         ("acompanhar", "Acompanhamento processual (administrador)"), ("cota", "Limite de uso do Claude à noite (administrador)"),
         ("arvore", "Situação dos documentos na árvore do SEI (administrador)"),
-        ("usuarios", "Usuários e convites (administrador)"), ("contas", "Contas IA (administrador)")]
+        ("usuarios", "Usuários e convites (administrador)"), ("contas", "Contas IA (administrador)"),
+        ("ia", "IAs e carrossel (administrador)")]
 
 
 # --- importações em ciclo, no fim de propósito: só são usadas dentro das funções ---

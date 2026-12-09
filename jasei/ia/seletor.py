@@ -16,7 +16,7 @@ def _folgas(leitura, tetos, adicional):
     }
 
 
-def _proxima_virada(leitura, agora, adicional, interativo, lote_dia):
+def _proxima_virada(leitura, agora, adicional, interativo, lote_dia, *, dados_conta=None):
     viradas = sorted({leitura[f"{periodo}_vira"] for periodo in _PERIODOS
                       if leitura[f"{periodo}_vira"] is not None and leitura[f"{periodo}_vira"] > agora})
     futura = leitura.copy()
@@ -27,6 +27,8 @@ def _proxima_virada(leitura, agora, adicional, interativo, lote_dia):
                 futura[f"{periodo}_vira"] = None
         limites = cotas.tetos(futura, virada, noite=cotas.noite(virada),
                              interativo=interativo, lote_dia=lote_dia)
+        if catalogo.em_teste(dados_conta, virada):
+            limites = {**limites, "janela": min(limites["janela"], 0.70)}
         if min(_folgas(futura, limites, adicional).values()) >= 0:
             return virada
     return None
@@ -53,7 +55,7 @@ def escolher(tarefa, *, interativo, agora, cfg, leituras, inventario, custo, res
     descartes, bloqueadas = {}, []
     for camada in catalogo.camadas_da_tarefa(cfg, tarefa):
         aprovadas = []
-        for conta, modelo in catalogo._ofertas_da_camada(cfg, camada, inventario):
+        for conta, modelo in catalogo._ofertas_da_camada(cfg, camada, inventario, agora=agora):
             oferta = f"{conta}/{modelo}"
             leitura = leituras.get(conta)
             if not leitura or not leitura["valida"]:
@@ -63,6 +65,10 @@ def escolher(tarefa, *, interativo, agora, cfg, leituras, inventario, custo, res
                 leitura = {**leitura, "janela": 0.0}
 
             limite = cotas.tetos(leitura, agora, noite=noite, interativo=interativo, lote_dia=lote_dia)
+            dados_conta = cfg["contas"][conta]
+            # 2026-12-08 (dono): conta em período de teste limita a janela a 70 % em qualquer horário.
+            if catalogo.em_teste(dados_conta, agora):
+                limite = {**limite, "janela": min(limite["janela"], 0.70)}
             previsto = custo(modelo, tarefa, conta)
             reserva = reservas.get(conta, {})
             adicional = {periodo: previsto[periodo] + reserva.get(periodo, 0.0) for periodo in _PERIODOS}
@@ -70,10 +76,10 @@ def escolher(tarefa, *, interativo, agora, cfg, leituras, inventario, custo, res
             excedidos = [periodo for periodo in _PERIODOS if folgas[periodo] < 0]
             if excedidos:
                 descartes[oferta] = "uso projetado acima do teto: " + ", ".join(excedidos)
-                bloqueadas.append((leitura, adicional))
+                bloqueadas.append((leitura, adicional, dados_conta))
                 continue
 
-            uso_proporcional = uso_recente.get(conta, 0) / cfg["contas"][conta]["capacidade"]
+            uso_proporcional = uso_recente.get(conta, 0) / dados_conta["capacidade"]
             chave = _chave(leitura, agora, limite, folgas, uso_proporcional)
             aprovadas.append((chave, conta, modelo))
 
@@ -86,8 +92,8 @@ def escolher(tarefa, *, interativo, agora, cfg, leituras, inventario, custo, res
                 "descartes": descartes,
             }
 
-    viradas = (_proxima_virada(leitura, agora, adicional, interativo, lote_dia)
-               for leitura, adicional in bloqueadas)
+    viradas = (_proxima_virada(leitura, agora, adicional, interativo, lote_dia, dados_conta=dados_conta)
+               for leitura, adicional, dados_conta in bloqueadas)
     espera = min((virada for virada in viradas if virada is not None), default=None)
     return {
         "ok": False, "espera_ate": espera,

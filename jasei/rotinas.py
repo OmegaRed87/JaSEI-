@@ -2083,6 +2083,19 @@ def economica_relogio(agora):
                 return
 
 
+_ultimo_teste_ia = None
+
+
+def teste_ia_relogio(agora):
+    """2026-12-08 (dono): de 15 em 15 min, avisa o admin quando o período de teste de uma conta nova acaba."""
+    global _ultimo_teste_ia
+    if _ultimo_teste_ia is not None and agora - _ultimo_teste_ia < timedelta(minutes=15):
+        return
+    _ultimo_teste_ia = agora
+    from jasei.ia import onboarding
+    onboarding.verificar_testes(agora)
+
+
 def relogio_da_rotina():
     """Thread que dispara a rotina no horário (uma vez por noite), a abertura opcional da janela do
     Claude e as verificações do acompanhamento processual."""
@@ -2105,7 +2118,7 @@ def relogio_da_rotina():
 
     relogios = (_disparar_uso_noite, noturna_relogio, recuperacao, so_destravado(CC.plano_noite_relogio), so_destravado(Q.abrir_janela_se_preciso),
                 so_destravado(R.acomp_relogio), so_destravado(conferencia_leve_relogio),
-                so_destravado(leitura_uso_relogio), so_destravado(economica_relogio),
+                so_destravado(leitura_uso_relogio), so_destravado(economica_relogio), teste_ia_relogio,
                 so_destravado(melhoria_relogio), so_destravado(E.portal_relogio), R.relatorio_relogio, R.relatorio_diario_relogio,
                 MD.mensagem_do_dia_relogio, sem_agora(R.relacionados_relogio), sem_agora(R.afastamentos_relogio))
     while True:

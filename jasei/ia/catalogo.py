@@ -1,6 +1,7 @@
 """Configuração e ofertas de conta e modelo para cada tarefa."""
-import json
 from copy import deepcopy
+from datetime import datetime
+import json
 
 from jasei import nucleo as N
 
@@ -44,10 +45,36 @@ PADRAO = {
         "plano": "planejamento", "melhoria": "planejamento",
     },
     "economica_liberada": [],
+    "ofertas_desligadas": [],
     "tetos": {"lote_dia": 0.55},
     "novos": [],
 }
 ultimo_erro = None
+
+_ALIASES_TAREFAS = {"diario": "dom"}  # 2026-12-08 (dono): o catálogo usa "dom"
+
+
+def _parse_iso(valor):
+    if not isinstance(valor, str) or not valor.strip():
+        return None
+    try:
+        dt = datetime.fromisoformat(valor.strip())
+    except ValueError:
+        return None
+    if dt.tzinfo is not None:
+        return dt.astimezone().replace(tzinfo=None)
+    return dt
+
+
+def em_teste(dados_conta, agora=None):
+    """2026-12-08 (dono): indica se a conta está em período de teste no instante informado."""
+    ate = _parse_iso((dados_conta or {}).get("teste_ate"))
+    if ate is None:
+        return False
+    agora_dt = agora or datetime.now()
+    if getattr(agora_dt, "tzinfo", None) is not None:
+        agora_dt = agora_dt.astimezone().replace(tzinfo=None)
+    return ate > agora_dt
 
 
 def _mesclar(padrao, dados):
@@ -81,6 +108,20 @@ def validar(cfg):
     liberadas = cfg.get("economica_liberada")
     if not isinstance(liberadas, list) or any(not isinstance(tarefa, str) for tarefa in liberadas):
         erros.append("economica_liberada deve ser uma lista de tarefas")
+    # 2026-12-08 (dono): campos opcionais de ofertas desligadas e modelos novos ignorados.
+    if "ofertas_desligadas" in cfg and cfg["ofertas_desligadas"] is not None:
+        desligadas = cfg["ofertas_desligadas"]
+        if not isinstance(desligadas, list):
+            erros.append("ofertas_desligadas deve ser uma lista")
+        else:
+            for oferta in desligadas:
+                conta_o, sep, modelo_o = oferta.partition("/") if isinstance(oferta, str) else ("", "", "")
+                if not isinstance(oferta, str) or not sep or not conta_o.strip() or not modelo_o.strip() or "/" in modelo_o:
+                    erros.append(f"oferta desligada inválida: {oferta!r}")
+    if "novos_ignorados" in cfg and cfg["novos_ignorados"] is not None:
+        ignorados = cfg["novos_ignorados"]
+        if not isinstance(ignorados, list) or any(not isinstance(item, str) for item in ignorados):
+            erros.append("novos_ignorados deve ser uma lista de textos")
     if not _fracao(cfg["tetos"].get("lote_dia"), 1):
         erros.append("teto lote_dia deve ficar em (0, 1]")
 
@@ -97,6 +138,18 @@ def validar(cfg):
             erros.append(f"capacidade da conta {conta} deve ficar em (0, 2]")
         if not isinstance(dados.get("ligada"), bool):
             erros.append(f"ligada deve ser booleano na conta {conta}")
+        # 2026-12-08 (dono): prazo do período de teste e lista opcional de modelos por conta.
+        if "teste_ate" in dados and dados["teste_ate"] is not None:
+            if _parse_iso(dados["teste_ate"]) is None:
+                erros.append(f"teste_ate inválido na conta {conta}")
+        if "modelos" in dados and dados["modelos"] is not None:
+            modelos_c = dados["modelos"]
+            if not isinstance(modelos_c, list):
+                erros.append(f"modelos da conta {conta} deve ser uma lista")
+            else:
+                for m_chave in modelos_c:
+                    if not isinstance(m_chave, str) or m_chave not in cfg["modelos"]:
+                        erros.append(f"conta {conta} cita modelo inexistente: {m_chave}")
 
     for modelo, dados in cfg["modelos"].items():
         if not isinstance(dados, dict):
@@ -161,8 +214,9 @@ def ler_inventario():
     return dados if isinstance(dados, dict) else {}
 
 
-def _ofertas_da_camada(cfg, camada, inventario):
+def _ofertas_da_camada(cfg, camada, inventario, agora=None):
     contas_inventariadas = (inventario or {}).get("contas") or {}
+    desligadas = set(cfg.get("ofertas_desligadas") or ())
     for modelo in cfg["camadas"][camada]:
         dados_modelo = cfg["modelos"][modelo]
         if not dados_modelo["ligado"]:
@@ -170,25 +224,38 @@ def _ofertas_da_camada(cfg, camada, inventario):
         for conta, dados_conta in cfg["contas"].items():
             if not dados_conta["ligada"] or dados_conta["fabricante"] != dados_modelo["fabricante"]:
                 continue
+            # 2026-12-08 (dono): respeita ofertas desligadas, modelos da conta e período de teste.
+            if f"{conta}/{modelo}" in desligadas:
+                continue
+            modelos_conta = dados_conta.get("modelos")
+            if modelos_conta is not None and modelo not in modelos_conta:
+                continue
+            if camada not in ("economica", "dia") and em_teste(dados_conta, agora):
+                continue
             registro = contas_inventariadas.get(conta) if isinstance(contas_inventariadas, dict) else None
             ids = registro.get("modelos") if isinstance(registro, dict) else None
             if not isinstance(ids, list) or dados_modelo["id_cli"] in ids:
                 yield conta, modelo
 
 
+def _chave_tarefa(tarefa):
+    return _ALIASES_TAREFAS.get(tarefa, tarefa)
+
+
 def camada_da_tarefa(cfg, tarefa):
-    return cfg["tarefas"].get(tarefa, "dia")
+    return cfg["tarefas"].get(_chave_tarefa(tarefa), "dia")
 
 
 def camadas_da_tarefa(cfg, tarefa):
-    camada = camada_da_tarefa(cfg, tarefa)
+    tarefa_norm = _chave_tarefa(tarefa)
+    camada = camada_da_tarefa(cfg, tarefa_norm)
     yield camada
-    if camada != "economica" and tarefa in cfg["economica_liberada"]:
+    if camada != "economica" and (tarefa_norm in cfg["economica_liberada"] or tarefa in cfg["economica_liberada"]):
         yield "economica"
 
 
-def ofertas(cfg, tarefa, inventario):
+def ofertas(cfg, tarefa, inventario, agora=None):
     """Lista as ofertas da camada própria e, se liberada, as da econômica."""
     return [(conta, modelo)
             for camada in camadas_da_tarefa(cfg, tarefa)
-            for conta, modelo in _ofertas_da_camada(cfg, camada, inventario)]
+            for conta, modelo in _ofertas_da_camada(cfg, camada, inventario, agora=agora)]

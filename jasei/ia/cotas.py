@@ -50,8 +50,23 @@ def leituras(agora=None):
             "janela": janela, "janela_vira": janela_vira,
             "semana": semana, "semana_vira": semana_vira,
             "lido_em": lido_em, "valida": not motivo, "motivo": motivo,
+            "grupo": uso.get("grupo"),
         }
     return resultado
+
+
+def medidas_da_chamada(antes, depois, inicio, fim):
+    # 2026-12-08 (dono): o cache repetido não mede consumo; uma virada invalida o delta.
+    periodos = ("janela", "semana")
+    inicial = {p: antes[p] for p in periodos if antes.get(p) is not None}
+    final = {p: depois[p] for p in periodos if depois.get(p) is not None}
+    virada = any((p in inicial and p in final and final[p] < inicial[p])
+                 or (antes.get(f"{p}_vira") is not None and inicio < antes[f"{p}_vira"] <= fim)
+                 for p in periodos)
+    if "lido_em" in depois and (depois["lido_em"] is None
+                               or (antes.get("lido_em") and depois["lido_em"] <= antes["lido_em"])):
+        final = {}
+    return {"antes": inicial, "depois": final, "virada": virada}
 
 
 def noite(agora):
