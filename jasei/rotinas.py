@@ -159,6 +159,18 @@ def gravar_rotina(**campos):
     """Guarda em estado/_rotina.json a noite, se a rotina está em curso e em que etapa: é o que permite retomá-la
     quando o robô reinicia (reinstalação, queda de energia, serviço reiniciado)."""
     with ROTINA_TRAVA:
+        if not ROTINA.get("_carregado"):
+            # 2026-12-09 (dono): depois de reiniciar, parte do que está no arquivo (noite recuperada, etapa "fim").
+            # Sem isso, a primeira gravação do dia (ex.: espera do fundo) apagava esses campos e o robô perguntava
+            # de novo pela noite já terminada a cada reinício.
+            try:
+                salvo = json.loads((N.BASE / "estado" / "_rotina.json").read_text(encoding="utf-8"))
+            except Exception:
+                salvo = {}
+            for k, v in salvo.items():
+                if k not in campos and ROTINA.get(k) in (None, "", False):
+                    ROTINA[k] = v
+            ROTINA["_carregado"] = True
         ROTINA.update(campos)
         try:
             (N.BASE / "estado").mkdir(parents=True, exist_ok=True)
