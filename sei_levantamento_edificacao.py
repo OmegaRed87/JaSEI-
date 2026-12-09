@@ -1,0 +1,517 @@
+"""Transcrição local e conciliação do levantamento de remanescentes da edificação."""
+
+from collections import defaultdict
+from contextlib import nullcontext
+from decimal import Decimal, DecimalException
+import fcntl
+from hashlib import file_digest, sha256
+import json
+from pathlib import Path
+import re
+from shutil import copyfile
+from tempfile import TemporaryDirectory
+
+import sei_unidades
+from jasei import analise as AN, nucleo as N
+from jasei.ia import etapas, piloto
+from sei_busca import normalizar
+from sei_texto import so_digitos
+
+
+_TAREFA = "levantamento_edificacao"
+_COMANDO = "transcrever-remanescentes.md"
+_FALTA_LEVANTAMENTO = "falta o levantamento do que resta executar"
+_MARCA_PAGINA = re.compile(r"^--- página (\d+)\b.*---\s*$")
+_IMAGEM_PAGINA = re.compile(r"(.+)_img_p([1-9]\d*)(?:_.*)?$")
+_ORDINAL = re.compile(r"^(\d{3})_")
+_NUMERO_BR = re.compile(r"[+-]?(?:\d+|\d{1,3}(?:\.\d{3})+),\d+")
+_NUMERO = re.compile(r"[+-]?\d+(?:\.\d+)?")
+_INTERVALO_LINHAS = re.compile(r"(\d{1,8})(?:-(\d{1,8}))?")
+_COLUNAS_RESIDUAIS = {"a concluir", "residual", "a executar", "remanescente"}
+_TRACOS = {"-", "–", "—"}
+_UNIDADES = {"und": "un", "unid": "un", "unidade": "un", "pç": "un", "pc": "un",
+             "m²": "m2", "m³": "m3"}
+_CAMPOS_LINHA = {
+    "tipo", "descricao", "bloco", "grupo", "un", "localizacao", "ambiente", "memoria",
+    "operacao", "operandos", "desconto", "multiplicador", "valor", "coluna", "projeto",
+    "executado", "remanescente", "motivo",
+}
+
+
+def _texto(valor):
+    return valor.strip() if isinstance(valor, str) else ""
+
+
+def _normal(valor):
+    return normalizar(_texto(valor))
+
+
+def _decimal(valor):
+    if isinstance(valor, (int, Decimal)) and not isinstance(valor, bool):
+        valor = str(valor)
+    valor = _texto(valor).replace("−", "-")
+    if _NUMERO_BR.fullmatch(valor):
+        return Decimal(valor.replace(".", "").replace(",", "."))
+    if _NUMERO.fullmatch(valor):
+        return Decimal(valor)
+    raise ValueError("valor ilegível ou ausente")
+
+
+def _origem(linha):
+    return {campo: linha[campo] for campo in ("documento", "pagina", "linha", "arquivo", "aba")
+            if campo in linha}
+
+
+def _registro(linha, motivo):
+    return {"id": linha["id"], "origem": _origem(linha), "motivo": motivo,
+            "linha_transcrita": linha}
+
+
+def _identidade(linha):
+    un = _normal(linha.get("un")).rstrip(".")
+    return (_normal(linha.get("descricao")), _normal(linha.get("bloco")), _UNIDADES.get(un, un))
+
+
+def _parcela(linha):
+    operacao = linha.get("operacao", "valor")
+    operandos = linha.get("operandos", [linha.get("valor")])
+    if not isinstance(operandos, list) or not operandos:
+        raise ValueError("faltam operandos")
+    numeros = [_decimal(v) for v in operandos]
+    if operacao == "valor" and len(numeros) == 1:
+        quant = numeros[0]
+    elif operacao == "produto":
+        quant = Decimal(1)
+        for numero in numeros:
+            quant *= numero
+    elif operacao == "soma":
+        quant = sum(numeros, Decimal(0))
+    elif operacao == "subtracao" and len(numeros) >= 2:
+        quant = numeros[0] - sum(numeros[1:])
+    else:
+        raise ValueError("operação ou operandos inválidos")
+    if linha.get("desconto") is not None:
+        quant -= _decimal(linha["desconto"])
+    if linha.get("multiplicador") is not None:
+        quant *= _decimal(linha["multiplicador"])
+    if quant < 0:
+        raise ValueError("parcela calculada negativa")
+    return {"id": linha["id"], "origem": _origem(linha), "ambiente": _texto(linha.get("ambiente")),
+            "un": linha["un"], "operacao": operacao, "operandos": operandos,
+            "desconto": linha.get("desconto"), "multiplicador": linha.get("multiplicador"),
+            "valor_transcrito": linha.get("valor"), "quant": quant}
+
+
+def _valor(tipo, quant, linhas):
+    return {"tipo": tipo, "quant": quant, "origens": [_origem(linha) for linha in linhas]}
+
+
+def _medida(linhas, resultado):
+    """Calcula uma quantidade por residual ou memória, com as alternativas declaradas."""
+    valores, parcelas = [], []
+    incompleta = False
+    for linha in linhas:
+        try:
+            tipo = linha["tipo"]
+            if tipo == "parcela":
+                parcela = _parcela(linha)
+                parcelas.append(parcela)
+                try:
+                    declarado = _decimal(linha.get("valor"))
+                except ValueError:
+                    continue
+                if declarado != parcela["quant"]:
+                    resultado["divergencias"].append({
+                        "linhas": [linha["id"]],
+                        "valores": [_valor("parcela_calculada", parcela["quant"], [linha]),
+                                    _valor("parcela_transcrita", declarado, [linha])],
+                        "motivo": "parcela calculada diverge do valor transcrito",
+                    })
+            elif tipo == "total":
+                quant = _decimal(linha.get("valor"))
+                if quant < 0:
+                    raise ValueError("total negativo")
+                valores.append(_valor("total_declarado", quant, [linha]))
+            elif tipo == "residual":
+                quant = _decimal(linha.get("valor"))
+                valores.append(_valor("residual", quant, [linha]))
+                parcelas.append(dict(id=linha["id"], origem=_origem(linha),
+                                     ambiente=_texto(linha.get("ambiente")), un=linha["un"],
+                                     operacao="valor", operandos=[linha["valor"]],
+                                     valor_transcrito=linha["valor"], quant=max(quant, Decimal(0))))
+                if quant < 0:
+                    resultado["avisos"].append({
+                        "id": linha["id"], "origem": _origem(linha),
+                        "mensagem": f'Residual {linha["valor"]} convertido em zero.',
+                    })
+            else:
+                raise ValueError(linha.get("motivo") or "parcela da memória sem transcrição legível")
+        except (ValueError, DecimalException) as erro:
+            incompleta = True
+            resultado["pendencias"].append(_registro(linha, str(erro)))
+
+    residual = linhas[0]["tipo"] == "residual"
+    if not residual and parcelas:
+        ids = {p["id"] for p in parcelas}
+        valores.insert(0, _valor("soma_ambientes", sum(p["quant"] for p in parcelas),
+                                 [linha for linha in linhas if linha["id"] in ids]))
+    autorizado = residual or any(linha.get("remanescente") is True for linha in linhas)
+    # Uma memória parcial não é uma quantidade executável. Seus valores ainda servem à conferência.
+    apta = autorizado and not incompleta and valores and len({
+        v["quant"] for v in valores if v["tipo"] == valores[0]["tipo"]
+    }) == 1
+    return {"linhas": linhas, "valores": valores, "parcelas": parcelas,
+            "escolha": valores[0] if apta else None}
+
+
+def _conciliar_local(identidade, local, medidas, resultado, bloqueada):
+    linhas = [linha for medida in medidas for linha in medida["linhas"]]
+    valores = [valor for medida in medidas for valor in medida["valores"]]
+    ids = [linha["id"] for linha in linhas]
+    escolhas = [m["escolha"] for m in medidas if m["escolha"]] if not bloqueada else []
+    ordem = {"residual": 0, "soma_ambientes": 1, "total_declarado": 2}
+    escolhas.sort(key=lambda v: ordem[v["tipo"]])
+    escolha = escolhas[0] if escolhas else None
+    if escolha:
+        quantidades = {max(v["quant"], Decimal(0)) for v in escolhas if v["tipo"] == escolha["tipo"]}
+        if len(quantidades) > 1:
+            escolha = None
+    if len({v["quant"] for v in valores}) > 1:
+        resultado["divergencias"].append({
+            "linhas": ids, "localizacao": local, "valores": valores,
+            "escolhido": escolha,
+            "motivo": "quantidades diferentes para o mesmo serviço e localização",
+        })
+    if escolha is None:
+        pendentes = {p.get("id") for p in resultado["pendencias"] if isinstance(p, dict)}
+        for linha in linhas:
+            if linha["id"] not in pendentes:
+                resultado["pendencias"].append(_registro(linha, "quantidade a concluir sem confirmação"))
+        return
+
+    # Usa a descrição e unidade transcritas da fonte escolhida.
+    principal = next(linha for linha in linhas if _origem(linha) == escolha["origens"][0])
+    if len(medidas) > 1:
+        resultado["avisos"].append({
+            "mensagem": "Medições da mesma localização conciliadas em um único serviço.",
+            "origens": [_origem(linha) for linha in linhas],
+        })
+    chave = [*identidade, local]
+    if not local:
+        chave.append(ids[0])
+    resultado["servicos"].append({
+        "id": _hash(chave)[:20], "linhas": ids, "localizacao": _texto(principal.get("localizacao")),
+        **{campo: _texto(principal.get(campo)) for campo in ("bloco", "grupo", "descricao", "un")},
+        "quant": max(escolha["quant"], Decimal(0)), "origem_quantidade": escolha,
+        "origens": [_origem(linha) for linha in linhas],
+        "parcelas": [parcela for medida in medidas for parcela in medida["parcelas"]],
+    })
+
+
+def conciliar_linhas(linhas: list[dict]) -> dict:
+    """Concilia linhas transcritas. As quantidades retornadas são Decimal."""
+    resultado = {chave: [] for chave in ("servicos", "excluidas", "pendencias", "divergencias", "avisos")}
+    agrupadas = defaultdict(lambda: defaultdict(lambda: defaultdict(list)))
+    bloqueadas = set()
+    for original in linhas:
+        linha = dict(original)
+        linha.setdefault("id", f'{linha["documento"]}:{linha["pagina"]}:{linha["linha"]}')
+        tipo = linha.get("tipo")
+        identidade = _identidade(linha)
+        local = _normal(linha.get("localizacao"))
+        if tipo in ("excluir", "subtotal", "projeto"):
+            resultado["excluidas"].append(_registro(linha, linha.get("motivo") or tipo))
+            continue
+        if tipo == "residual" and _normal(linha.get("coluna")) in _COLUNAS_RESIDUAIS:
+            try:
+                _decimal(linha.get("valor"))
+            except ValueError:
+                bloqueadas.add((identidade, local))
+                if _texto(linha.get("valor")) in _TRACOS:
+                    resultado["excluidas"].append(_registro(linha, "traço na coluna a concluir"))
+                else:
+                    resultado["pendencias"].append(_registro(linha, "residual ilegível ou ausente"))
+                continue
+        elif tipo == "residual":
+            resultado["pendencias"].append(_registro(linha, "coluna a concluir sem identificação"))
+            continue
+
+        memoria = _texto(linha.get("memoria"))
+        na_memoria = tipo == "pendente" and memoria
+        if ((tipo not in ("residual", "parcela", "total") and not na_memoria)
+                or not all(identidade)
+                or not _texto(linha.get("grupo")) or identidade[2] in {"vb", "vg", "verba", "genérica", "generica"}
+                or "verba" in identidade[0].split()):
+            resultado["pendencias"].append(_registro(linha, linha.get("motivo") or
+                                                     "linha sem serviço ou unidade identificável"))
+            continue
+        chave = (linha["documento"], memoria) if memoria and tipo != "residual" else (linha["id"],)
+        agrupadas[identidade][local][chave].append(linha)
+
+    for identidade, locais in agrupadas.items():
+        for local, memorias in locais.items():
+            if not local and (len(locais) > 1 or len(memorias) > 1):
+                for medida in memorias.values():
+                    for linha in medida:
+                        resultado["pendencias"].append(_registro(linha, "possível duplicidade sem localização comum comprovada"))
+                continue
+            medidas = [_medida(medida, resultado) for medida in memorias.values()]
+            bloqueada = bool({(identidade, local), (identidade, "")} & bloqueadas) and not any(
+                medida["escolha"] and medida["escolha"]["tipo"] == "residual" for medida in medidas)
+            _conciliar_local(identidade, local, medidas, resultado, bloqueada)
+
+    if not resultado["servicos"]:
+        resultado["pendencias"].insert(0, _FALTA_LEVANTAMENTO)
+    return resultado
+
+
+def _hash(dados):
+    texto = json.dumps(dados, ensure_ascii=False, sort_keys=True, default=str)
+    return sha256(texto.encode()).hexdigest()
+
+
+def _numerar(linhas, inicio=1):
+    return "\n".join(f"{n}\t{linha}" for n, linha in enumerate(linhas, inicio))
+
+
+def _paginas_texto(texto):
+    linhas = texto.splitlines()
+    marcas = [(n, int(marca[1])) for n, linha in enumerate(linhas)
+              if (marca := _MARCA_PAGINA.fullmatch(linha))]
+    if not marcas:
+        yield 1, _numerar(linhas)
+    for (inicio, pagina), (fim, _) in zip(marcas, [*marcas[1:], (len(linhas), None)]):
+        yield pagina, _numerar(linhas[inicio + 1:fim], inicio + 2)
+
+
+def _paginas_pdf(arq, pasta):
+    import pymupdf
+
+    with pymupdf.open(arq) as pdf:
+        for n, pagina in enumerate(pdf, 1):
+            texto = _numerar(pagina.get_text().splitlines())
+            imagem = pasta / f"{arq.stem}_pdf_p{n}.png"
+            pagina.get_pixmap(dpi=145).save(imagem)
+            yield n, texto, imagem
+
+
+def _paginas_planilha(arq):
+    from openpyxl import load_workbook
+    from sei_levantamento import _para_xlsx
+
+    with (_para_xlsx(arq) if arq.suffix.lower() == ".xls" else nullcontext(arq)) as xlsx:
+        livro = load_workbook(xlsx, read_only=True, data_only=True)
+        try:
+            for n, aba in enumerate(livro.worksheets, 1):
+                linhas = ("\t".join("" if v is None else " ".join(str(v).splitlines()) for v in row).rstrip("\t")
+                          for row in aba.values)
+                yield n, aba.title, _numerar(linhas)
+        finally:
+            livro.close()
+
+
+def _ler_fontes(fontes, pasta):
+    paginas = {}
+    for i, arq in enumerate(sorted(set(map(Path, fontes)))):
+        AN._validar_origem_recorte(arq)
+        if not arq.is_file():
+            raise ValueError(f"Fonte deve ser um arquivo: {arq.name}")
+        ordinal = _ORDINAL.match(arq.name)
+        imagem = _IMAGEM_PAGINA.fullmatch(arq.stem)
+        documento = ordinal[1] if ordinal else (imagem[1] if imagem else arq.stem)
+        extensao = arq.suffix.lower()
+
+        def incluir(n, **dados):
+            pagina = paginas.setdefault((documento, n), {"documento": documento, "pagina": n,
+                                                         "texto": "", "imagens": []})
+            pagina.update(dados)
+            return pagina
+
+        if extensao in {".txt", ".csv", ".tsv"}:
+            for n, texto in _paginas_texto(arq.read_text(encoding="utf-8-sig", errors="replace")):
+                incluir(n, texto=texto, arquivo=arq.name)
+        elif extensao in {".png", ".jpg", ".jpeg", ".webp"}:
+            copia = pasta / f"fonte{i}" / arq.name
+            copia.parent.mkdir()
+            copyfile(arq, copia)
+            incluir(int(imagem[2]) if imagem else 1)["imagens"].append(copia)
+        elif extensao == ".pdf":
+            pasta_pdf = pasta / f"fonte{i}"
+            pasta_pdf.mkdir()
+            for n, texto, png in _paginas_pdf(arq, pasta_pdf):
+                pagina = incluir(n)
+                if not pagina.get("texto"):
+                    incluir(n, texto=texto, arquivo=arq.name)
+                pagina["imagens"].append(png)
+        elif extensao in {".xlsx", ".xlsm", ".xls"}:
+            for n, aba, texto in _paginas_planilha(arq):
+                incluir(n, texto=texto, aba=aba, arquivo=arq.name)
+        else:
+            incluir(1, erro=f"formato de fonte sem leitor local: {arq.name}")
+    return [paginas[chave] for chave in sorted(paginas)]
+
+
+def _linhas_da_pagina(resposta, pedido):
+    if not isinstance(resposta, dict) or resposta.get("estado") not in ("legivel", "ilegivel", "sem_levantamento"):
+        raise ValueError("Estado da página ausente ou inválido.")
+    inventario, linhas = resposta.get("linhas_fonte"), resposta.get("linhas")
+    rotulos = resposta.get("rotulos_coluna", [])
+    if (not isinstance(inventario, list) or not isinstance(linhas, list)
+            or any(not isinstance(linha, dict) for linha in linhas)
+            or not isinstance(rotulos, list) or any(not _texto(rotulo) for rotulo in rotulos)):
+        raise ValueError("Inventário ou transcrição da página inválido.")
+    coordenadas = [*inventario, *(linha.get("linha") for linha in linhas)]
+    if any(not _texto(pos) or pos != pos.strip() or pos == "página" or pos.startswith("texto:") or len(pos) > 100
+           or any(c in pos for c in "\n\r")
+           for pos in coordenadas):
+        raise ValueError("Referência de linha inválida.")
+    transcritas = {linha["linha"]: linha for linha in linhas}
+    if len(transcritas) != len(linhas):
+        raise ValueError("Referência de linha repetida.")
+    referencia = {campo: pedido[campo] for campo in ("documento", "pagina", "arquivo", "aba")
+                  if campo in pedido}
+    numeros_texto = {int(n) for linha in pedido["texto"].splitlines()
+                     for n, _, conteudo in [linha.partition("\t")] if conteudo.strip()}
+    resultado = []
+    for pos in dict.fromkeys(coordenadas):
+        linha = transcritas.get(pos)
+        dados = {k: v for k, v in (linha or {}).items() if k in _CAMPOS_LINHA}
+        if not linha:
+            dados = {"tipo": "pendente", "motivo": "linha inventariada sem destino"}
+        elif pedido["texto"] and not pedido["imagens"]:
+            ancora = pos.partition(":")[0]
+            if not ancora.isdecimal() or int(ancora) not in numeros_texto:
+                dados = {"tipo": "pendente", "motivo": "referência ausente no texto da página"}
+        for campo, valor in dados.items():
+            if campo not in ("operandos", "remanescente") and valor is not None and not isinstance(valor, str):
+                raise ValueError(f"Campo {campo} deve ser transcrito como texto.")
+        resultado.append(dict(dados, **referencia, linha=pos))
+    if resposta["estado"] == "legivel" and numeros_texto:
+        cobertura = resposta.get("cobertura_texto", [])
+        if not isinstance(cobertura, list):
+            raise ValueError("Cobertura do texto inválida.")
+        descobertas = numeros_texto.copy()
+        primeira, ultima = min(numeros_texto), max(numeros_texto)
+        for trecho in cobertura:
+            m = _INTERVALO_LINHAS.fullmatch(_texto(trecho))
+            if not m:
+                raise ValueError("Intervalo de cobertura inválido.")
+            inicio, fim = int(m[1]), int(m[2] or m[1])
+            if not primeira <= inicio <= fim <= ultima:
+                raise ValueError("Intervalo de cobertura fora da página.")
+            descobertas.difference_update(range(inicio, fim + 1))
+        for n in sorted(descobertas):
+            resultado.append(dict(referencia, linha=f"texto:{n}", tipo="pendente",
+                                  motivo="trecho do texto sem cobertura declarada"))
+    if resposta["estado"] == "ilegivel" or (resposta["estado"] == "legivel" and not resultado):
+        resultado.append(dict(referencia, linha="página", tipo="pendente",
+                              motivo="página ilegível ou sem inventário de linhas"))
+    if resposta["estado"] == "sem_levantamento" and coordenadas:
+        raise ValueError("Página sem levantamento não pode conter linhas inventariadas.")
+    return resultado
+
+
+def _ler_parcial(parcial, chave, pedido):
+    try:
+        dados = json.loads(parcial.read_text(encoding="utf-8"))
+        if dados["chave"] == chave and dados["hash"] == _hash(dados["resposta"]):
+            return dados, _linhas_da_pagina(dados["resposta"], pedido)
+    except (FileNotFoundError, ValueError, KeyError, TypeError):
+        pass
+    return None, None
+
+
+def _pedido(pagina):
+    return dict(pagina, imagens=[imagem.name for imagem in pagina["imagens"]])
+
+
+def _transcrever_pagina(numero, chave, pagina, instrucao, parcial):
+    pedido = _pedido(pagina)
+    dados, linhas = _ler_parcial(parcial, chave, pedido)
+    if linhas is not None:
+        return dados, linhas
+    if pagina.get("erro"):
+        resposta = {"estado": "ilegivel", "linhas_fonte": ["arquivo"],
+                    "linhas": [{"linha": "arquivo", "tipo": "pendente", "motivo": pagina["erro"]}]}
+        linhas = _linhas_da_pagina(resposta, pedido)
+        dados = {"chave": chave, "hash": _hash(resposta), "resposta": resposta}
+        N._gravar_json_atomico(parcial, dados)
+        return dados, linhas
+
+    entradas = [(imagem, imagem.name) for imagem in pagina["imagens"]]
+    tamanho = {"paginas": 1, "arquivos": 1 + len(entradas),
+               "bytes": len(pedido["texto"].encode()) + sum(arq.stat().st_size for arq, _ in entradas)}
+    with piloto.chamada("orcamento", interativo=True, tamanho=tamanho) as decisao:
+        if not decisao["ok"]:
+            raise AN.EsperaIA(decisao, item=numero, etapa=chave)
+        try:
+            arquivos = AN.executar_arquivos_avulsos(
+                numero, instrucao, "orcamento", entradas, ("transcricao.json",),
+                insumos_json={"pedido.json": pedido}, **AN.opcoes_ia_avulsa(decisao))
+        except AN.EsperaIA:
+            raise
+        except (ValueError, AN.AG.SlotIndisponivel) as erro:
+            if decisao.get("resultado") == "limite" or isinstance(erro, AN.AG.SlotIndisponivel):
+                raise AN.EsperaIA({"motivo": str(erro), "espera_ate": decisao.get("bloqueado_ate")},
+                                  item=numero, etapa=chave) from erro
+            raise
+        resposta = json.loads(arquivos["transcricao.json"])
+        linhas = _linhas_da_pagina(resposta, pedido)
+        dados = {"chave": chave, "hash": _hash(resposta), "resposta": resposta,
+                 "conta": decisao.get("conta"), "modelo": decisao.get("id_cli")}
+        N._gravar_json_atomico(parcial, dados)
+        AN.marcar_ia_ok(decisao)
+    return dados, linhas
+
+
+def transcrever_remanescentes(numero: str, fontes: list[Path], dir_rev: Path) -> dict:
+    """Lê exclusivamente os arquivos selecionados pelo chamador e publica levantamento.json."""
+    if not AN.acesso_processo_avulso(numero):
+        raise ValueError(AN.US.NEGADO_RESTRITO)
+    digitos = so_digitos(numero)
+    if not digitos:
+        raise ValueError("Número de processo inválido.")
+    dir_rev = Path(dir_rev).resolve()
+    dir_rev.mkdir(parents=True, exist_ok=True)
+    trava = sei_unidades.estado(f"ia_etapas/{digitos}/{_TAREFA}.lock")
+    trava.parent.mkdir(parents=True, exist_ok=True)
+    with trava.open("a") as arquivo_trava, TemporaryDirectory(prefix=".levantamento-", dir=dir_rev) as tmp:
+        fcntl.flock(arquivo_trava, fcntl.LOCK_EX)
+        if not AN.acesso_processo_avulso(numero):
+            raise ValueError(AN.US.NEGADO_RESTRITO)
+        paginas = _ler_fontes(fontes, Path(tmp))
+        instrucao = AN.instrucao_de(_COMANDO, "pedido.json transcricao.json", recorte=True)
+        recortes = {}
+        for pagina in paginas:
+            hashes = []
+            for imagem in pagina["imagens"]:
+                with imagem.open("rb") as arquivo:
+                    hashes.append(file_digest(arquivo, "sha256").hexdigest())
+            chave = _hash([1, str(dir_rev), instrucao, _pedido(pagina), hashes])
+            recortes[chave] = pagina
+        manifesto = etapas.abrir(numero, _TAREFA, assinatura={"rev": str(dir_rev), "paginas": list(recortes)},
+                                 pendentes=recortes)
+        linhas = []
+        try:
+            for chave, pagina in recortes.items():
+                parcial = dir_rev / "_transcricoes_remanescentes" / f"{chave}.json"
+                dados, transcritas = _transcrever_pagina(numero, chave, pagina, instrucao, parcial)
+                ref = str(parcial.relative_to(dir_rev))
+                anterior = manifesto["concluidos"].get(chave, {})
+                meta = {"ref": ref, "conta": dados.get("conta"), "modelo": dados.get("modelo")}
+                if chave in manifesto["pendentes"] or any(anterior.get(k) != v for k, v in meta.items()):
+                    etapas.confirmar(numero, _TAREFA, chave, **meta)
+                    etapas.registrar_tentativa(numero, _TAREFA, avancou=True)
+                linhas.extend(transcritas)
+        except AN.EsperaIA as espera:
+            etapas.registrar_tentativa(numero, _TAREFA, avancou=None, espera_ate=espera.espera_ate, motivo=espera.motivo)
+            raise
+        except (ValueError, OSError) as erro:
+            etapas.registrar_tentativa(numero, _TAREFA, avancou=False, motivo=str(erro))
+            raise
+        if not AN.acesso_processo_avulso(numero) or N.tarefa_interrompida():
+            raise ValueError("A tarefa terminou sem publicar o levantamento.")
+        resultado = conciliar_linhas(linhas)
+        N._gravar_texto_atomico(dir_rev / "levantamento.json",
+                               json.dumps(resultado, ensure_ascii=False, default=str, indent=2))
+        return resultado

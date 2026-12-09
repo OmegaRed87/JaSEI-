@@ -1,0 +1,6 @@
+--- página 1 ---
+PLANILHA RESUMO DO ORÇAMENTO
+ITEM | DISCRIMINAÇÃO DOS SERVIÇOS | UD | QUANT. | CUSTO PARCIAL | %
+--- página 2 ---
+Código | Descrição da Composição | Unid | Custo Unit. | Agosto/2026-1
+258 | Barra chata de ferro 2" x 1/4" (2,53 kg/m) | m | 27,29

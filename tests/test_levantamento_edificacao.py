@@ -1,0 +1,236 @@
+"""Recortes do Barravento e, para a ausência de levantamento, cabeçalhos do
+Jardim Petrópolis R12 (RESUMO) e do SINAPI ORSE 08-2026 (aba ORSE).
+As fichas de transcrição simulam a IA, sem acesso à coleta ou aos catálogos.
+"""
+from contextlib import contextmanager
+from decimal import Decimal
+import json
+from pathlib import Path
+from tempfile import TemporaryDirectory
+import unittest
+from unittest.mock import patch
+
+import sei_levantamento_edificacao as L
+
+
+FIXTURES = Path(__file__).resolve().parent / "fixtures" / "levantamento_edificacao"
+PROCESSO = "25.24.000019313-3"
+
+
+def linha(documento, numero, tipo, descricao, *, bloco="Implantação", grupo="Serviços",
+          un="m²", pagina=1, **dados):
+    return dict(id=f"{documento}:{pagina}:{numero}", documento=documento, pagina=pagina,
+                linha=str(numero), tipo=tipo, descricao=descricao, bloco=bloco,
+                grupo=grupo, un=un, **dados)
+
+
+class LevantamentoEdificacaoTest(unittest.TestCase):
+    def test_034_soma_parcelas_da_limpeza(self):
+        texto = (FIXTURES / "034_limpeza.txt").read_text().splitlines()
+        parcelas = [
+            linha("034", n, "parcela", texto[5], memoria="limpeza", ambiente=texto[n - 1],
+                  operacao="produto", operandos=[texto[n + deslocamento], "1"],
+                  valor=texto[n + deslocamento + 2], remanescente=True)
+            for n, deslocamento in [(15, 1), (21, 0), (26, 0), (31, 0)]
+        ]
+        total = linha("034", 36, "total", texto[5], memoria="limpeza", valor=texto[36])
+        resultado = L.conciliar_linhas(parcelas + [total])
+        item, = resultado["servicos"]
+        self.assertEqual(item["quant"], Decimal("2015.65"))
+        self.assertEqual(len(item["parcelas"]), 4)
+        self.assertEqual([p["origem"]["linha"] for p in item["parcelas"]], ["15", "21", "26", "31"])
+        self.assertEqual(item["parcelas"][0]["operandos"], ["87,70", "1"])
+        self.assertEqual(item["parcelas"][0]["valor_transcrito"], "87,70")
+        self.assertEqual(resultado["divergencias"], [])
+
+    def test_036_traco_e_celula_ilegivel(self):
+        texto = (FIXTURES / "036_hidrossanitario.txt").read_text().splitlines()
+        # A quantidade de projeto sentinela e a marca "ilegível" exercitam
+        # os dois destinos sem presumir valores em células vazias do recorte.
+        traco = linha("036", 7, "residual", texto[6], un="UN", coluna=texto[3],
+                      valor=texto[9], projeto="99")
+        ilegivel = linha("036", 15, "residual", texto[14], un="UN", coluna=texto[3],
+                         valor="ilegível", projeto="99")
+        resultado = L.conciliar_linhas([traco, ilegivel])
+        self.assertIn(traco["id"], {x.get("id") for x in resultado["excluidas"]})
+        self.assertIn(ilegivel["id"], {x.get("id") for x in resultado["pendencias"] if isinstance(x, dict)})
+        self.assertEqual(resultado["servicos"], [])
+
+    def test_038_residual_negativo_nao_compensa_vizinho(self):
+        texto = (FIXTURES / "038_caixas.txt").read_text().splitlines()
+        linhas = [linha("038", n, "residual", texto[n - 1], un=texto[n], coluna="RESIDUAL",
+                        projeto=texto[n + 1], executado=texto[n + 2], valor=texto[n + 3])
+                  for n in (4, 9)]
+        resultado = L.conciliar_linhas(linhas)
+        self.assertEqual([i["quant"] for i in resultado["servicos"]], [Decimal("0"), Decimal("24")])
+        self.assertIn("-19,00", resultado["avisos"][0]["mensagem"])
+
+    def test_remanescente_prevalece_sobre_total_e_memoria_043(self):
+        texto = (FIXTURES / "043_chapisco.txt").read_text().splitlines()
+        ambientes = ["Ed. infantil A,B", "Lactário", "Bebês", "Ed. infantil C", "B. inf. fem.",
+                     "B. inf. masc.", "Repouso", "Repouso", "Ed. infantil D", "Circ. ext."]
+        base = dict(bloco="Educação infantil A,B,C,D", grupo="Revestimentos",
+                    localizacao="Paredes do bloco")
+        parcelas = [linha("043", n, "parcela", texto[23], pagina=6, memoria="chapisco", ambiente=ambiente,
+                          operacao="valor", operandos=[texto[n - 1]], valor=texto[n - 1], **base)
+                    for n, ambiente in enumerate(ambientes, 26)]
+        total = linha("043", 36, "total", texto[23], pagina=6, memoria="chapisco", valor=texto[35], **base)
+        # Residual sentinela para a mesma localização, não transcrito do 043.
+        residual = linha("034", 10, "residual", "Chapisco", coluna="A CONCLUIR", valor="350,00", **base)
+        resultado = L.conciliar_linhas([*parcelas, total, residual])
+        item, = resultado["servicos"]
+        self.assertEqual(item["quant"], Decimal("350"))
+        self.assertEqual({v["quant"] for d in resultado["divergencias"] for v in d["valores"]},
+                         {Decimal("350"), Decimal("514.44"), Decimal("514.43")})
+        self.assertEqual([p["ambiente"] for p in item["parcelas"] if p["origem"]["documento"] == "043"],
+                         ambientes)
+
+    def test_duplicata_preserva_origens_e_blocos_distintos(self):
+        base = dict(localizacao="Forro do corredor", coluna="RESIDUAL", valor="12,50")
+        a = linha("034", 8, "residual", "Pintura", bloco="A", **base)
+        repetida = linha("043", 5, "residual", "PINTURA", bloco="A", **base)
+        b = linha("043", 6, "residual", "Pintura", bloco="B", **base)
+        incerta = linha("038", 7, "residual", "Pintura", bloco="B", coluna="RESIDUAL", valor="12,50")
+        resultado = L.conciliar_linhas([a, repetida, b, incerta])
+        item, outro = resultado["servicos"]
+        self.assertEqual(len(item["origens"]), 2)
+        self.assertEqual(item["quant"], Decimal("12.50"))
+        self.assertNotEqual(item["id"], outro["id"])
+        self.assertIn(incerta["id"], {p["id"] for p in resultado["pendencias"]})
+
+        # A mesma memória também pode estar reproduzida em outro documento.
+        parcelas = [linha(doc, 3, "parcela", "Pintura", localizacao="Forro do corredor", memoria=doc,
+                          operacao="produto", operandos=["2,40", "3,50"], desconto="0,25",
+                          multiplicador="2", valor="16,30", remanescente=True)
+                    for doc in ("034", "043")]
+        memoria, = L.conciliar_linhas(parcelas)["servicos"]
+        self.assertEqual(memoria["quant"], Decimal("16.30"))
+        self.assertEqual(len(memoria["origens"]), 2)
+        self.assertEqual(len(memoria["parcelas"]), 2)
+
+    def test_cobertura_e_retomada_por_pagina(self):
+        chamadas = []
+        dados = [{"linha": "8", "tipo": "residual", "descricao": "Lâmpada LED", "un": "pç", "bloco": "Implantação",
+                  "grupo": "Iluminação", "coluna": "RESIDUAL", "valor": "14"},
+                 {"linha": "12", "tipo": "residual", "descricao": "Luminária", "un": "pç", "bloco": "Implantação",
+                  "grupo": "Iluminação", "coluna": "RESIDUAL", "valor": "14"}]
+
+        @contextmanager
+        def admitir(tarefa, *, interativo, tamanho):
+            self.assertEqual(tarefa, "orcamento")
+            yield {"ok": True, "conta": "teste", "id_cli": "modelo"}
+
+        def executar(numero, instrucao, finalidade, entradas, saidas, *, insumos_json, **opcoes):
+            pedido = insumos_json["pedido.json"]
+            pagina = pedido["pagina"]
+            self.assertEqual(pedido["documento"], "037")
+            self.assertEqual(entradas, [])
+            self.assertEqual(finalidade, "orcamento")
+            self.assertEqual(opcoes["decisao_piloto"]["conta"], "teste")
+            chamadas.append(pagina)
+            if pagina == 1:
+                self.assertIn("Lâmpada LED", pedido["texto"])
+                resposta = dict(estado="legivel", linhas_fonte=["8", "12", "16"], linhas=dados,
+                                cobertura_texto=["2-7", "8-11", "12-15", "16-19"])
+            elif chamadas.count(2) == 1:
+                raise RuntimeError("queda")
+            else:
+                self.assertNotIn("Lâmpada LED", pedido["texto"])
+                resposta = dict(estado="ilegivel", linhas_fonte=[], linhas=[])
+            return {saidas[0]: json.dumps(resposta)}
+
+        with (TemporaryDirectory() as tmp,
+              patch.object(L.sei_unidades, "estado", side_effect=lambda caminho: Path(tmp) / caminho),
+              patch.object(L.N, "BASE", FIXTURES.parents[2]),
+              patch.object(L.AN, "acesso_processo_avulso", return_value=True),
+              patch.object(L.AN, "executar_arquivos_avulsos", side_effect=executar),
+              patch.object(L.piloto, "chamada", side_effect=admitir)):
+            rev = Path(tmp) / "R1"
+            fontes = [FIXTURES / "037_eletrica.txt"]
+            with self.assertRaisesRegex(RuntimeError, "queda"):
+                L.transcrever_remanescentes(PROCESSO, fontes, rev)
+            self.assertEqual(chamadas, [1, 2])
+            self.assertFalse((rev / "levantamento.json").exists())
+            manifesto = L.etapas.ler(PROCESSO, "levantamento_edificacao")
+            ref, = (v["ref"] for v in manifesto["concluidos"].values())
+            self.assertTrue((rev / ref).is_file())
+            # A segunda página chega ao disco, mas a confirmação da etapa é interrompida.
+            with patch.object(L.etapas, "confirmar", side_effect=RuntimeError("queda antes de confirmar")):
+                with self.assertRaisesRegex(RuntimeError, "queda antes de confirmar"):
+                    L.transcrever_remanescentes(PROCESSO, fontes, rev)
+            self.assertEqual(chamadas, [1, 2, 2])
+            self.assertEqual(len(list((rev / "_transcricoes_remanescentes").glob("*.json"))), 2)
+            resultado = L.transcrever_remanescentes(PROCESSO, fontes, rev)
+            self.assertEqual(chamadas[2:], [2])
+            self.assertEqual(json.loads((rev / "levantamento.json").read_text())["servicos"][0]["quant"], "14")
+
+        ids = {p["id"] for p in resultado["pendencias"] if isinstance(p, dict)}
+        ids.update(i for s in resultado["servicos"] for i in s["linhas"])
+        ids.update(e["id"] for e in resultado["excluidas"])
+        self.assertEqual(ids, {"037:1:8", "037:1:12", "037:1:16", "037:1:texto:20", "037:2:página"})
+
+    def test_sem_levantamento_legivel(self):
+        amostra = FIXTURES / "orcamento_r12_e_orse.txt"
+        self.assertIn("CUSTO PARCIAL", amostra.read_text())
+        @contextmanager
+        def admitir(*args, **kwargs):
+            yield {"ok": True, "conta": "teste", "id_cli": "modelo"}
+
+        vazio = json.dumps(dict(estado="sem_levantamento", linhas_fonte=[], linhas=[]))
+        with (TemporaryDirectory() as tmp,
+              patch.object(L.sei_unidades, "estado", side_effect=lambda caminho: Path(tmp) / caminho),
+              patch.object(L.N, "BASE", FIXTURES.parents[2]),
+              patch.object(L.AN, "acesso_processo_avulso", return_value=True),
+              patch.object(L.AN, "executar_arquivos_avulsos", return_value={"transcricao.json": vazio}),
+              patch.object(L.piloto, "chamada", side_effect=admitir)):
+            resultado = L.transcrever_remanescentes(PROCESSO, [amostra], Path(tmp) / "R1")
+        self.assertEqual(resultado["pendencias"], ["falta o levantamento do que resta executar"])
+        self.assertEqual(resultado["servicos"], [])
+
+    def test_originais_entram_no_recorte_por_pagina_ou_aba(self):
+        import pymupdf
+        from openpyxl import Workbook
+
+        @contextmanager
+        def admitir(*args, **kwargs):
+            yield {"ok": True, "conta": "teste", "id_cli": "modelo"}
+
+        lidos = []
+
+        def executar(numero, instrucao, finalidade, entradas, saidas, *, insumos_json, **opcoes):
+            pedido = insumos_json["pedido.json"]
+            lidos.append((pedido["documento"], pedido["pagina"], pedido.get("aba"), pedido["texto"]))
+            self.assertEqual(pedido["imagens"], [nome for _, nome in entradas])
+            if pedido["documento"] == "034":
+                imagem, = entradas
+                self.assertTrue(imagem[0].read_bytes().startswith(b"\x89PNG"))
+            else:
+                self.assertEqual(entradas, [])
+            return {saidas[0]: json.dumps(dict(estado="sem_levantamento", linhas_fonte=[], linhas=[]))}
+
+        with (TemporaryDirectory() as tmp,
+              patch.object(L.sei_unidades, "estado", side_effect=lambda caminho: Path(tmp) / caminho),
+              patch.object(L.N, "BASE", FIXTURES.parents[2]),
+              patch.object(L.AN, "acesso_processo_avulso", return_value=True),
+              patch.object(L.AN, "executar_arquivos_avulsos", side_effect=executar),
+              patch.object(L.piloto, "chamada", side_effect=admitir)):
+            pasta = Path(tmp)
+            arquivo_pdf = pasta / "034_original.pdf"
+            arquivo_xlsx = pasta / "038_original.xlsx"
+            (pasta / "066_fora_da_selecao.txt").write_text("fora da seleção")
+            with pymupdf.open() as pdf:
+                for texto in ("Primeira folha", "Segunda folha"):
+                    pdf.new_page().insert_text((55, 55), texto)
+                pdf.save(arquivo_pdf)
+            livro = Workbook()
+            livro.active.title = "Elétrica"
+            livro.active.append(["Caixa de passagem", "RESIDUAL", 24])
+            livro.save(arquivo_xlsx)
+            livro.close()
+            L.transcrever_remanescentes(PROCESSO, [arquivo_pdf, arquivo_xlsx], pasta / "R1")
+
+        self.assertEqual(lidos, [
+            ("034", 1, None, "1\tPrimeira folha"),
+            ("034", 2, None, "1\tSegunda folha"),
+            ("038", 1, "Elétrica", "1\tCaixa de passagem\tRESIDUAL\t24"),
+        ])
