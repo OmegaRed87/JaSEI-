@@ -244,4 +244,28 @@ def tetos(leitura, agora, *, noite, interativo, lote_dia=None):
     reta = vira is not None and agora >= Q.inicio_reta_final(vira)
     # 2026-12-09 (dono): pedido de dia também respeita o teto diário da semana (antes podia ir até LIMITE_REAL).
     semana = Q.teto_ate_virada(agora, vira) if vira is not None else 1.0
+    if vira is not None and not interativo and not noite and not reta:
+        semana = _teto_sem_rotina(agora, vira, semana)
     return {"janela": janela, "semana": semana, "reta": reta}
+
+
+def _teto_sem_rotina(agora, vira, base):
+    """2026-12-09 (dono): trabalho automático no fim de semana. Conta que já passou da última noite de rotina antes
+    da reta final (degrau = TETO_ULTIMA_NOITE) e está em dias sem rotina (sexta/sábado) sobe aos poucos até TETO_RETA
+    em 48 h, para não chegar à reta com sobra demais. Pedidos de servidor (interativo) seguem o degrau."""
+    if base < N.TETO_ULTIMA_NOITE:
+        return base
+    fim = None
+    for d in range(8):                     # fim da última noite de rotina já terminada
+        dia = agora.date() - timedelta(days=d)
+        termino = datetime.combine(dia + timedelta(days=1), N._hm(N.ROTINA_FIM))
+        if termino <= agora and Q.noite_com_rotina(dia):
+            fim = termino
+            break
+    if fim is None:
+        return base
+    alvo = min(Q.inicio_reta_final(vira), fim + timedelta(hours=48))
+    if alvo <= fim:
+        return base
+    fracao = min(1.0, (agora - fim) / (alvo - fim))
+    return round(max(base, base + (N.TETO_RETA - base) * fracao), 4)
