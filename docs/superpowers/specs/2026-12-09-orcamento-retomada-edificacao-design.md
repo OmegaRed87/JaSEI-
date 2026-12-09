@@ -304,3 +304,35 @@ Fora do escopo desta entrega. Se o processo trouxer matriz de riscos, fica uma p
 
 **11.8 Reajuste (Lei 14.133, art. 25, § 7º):** o cartão lembra que o edital precisa do índice de reajuste com
 data-base vinculada à data do orçamento. O robô informa a data-base usada.
+
+## 12. A mesma base legal no orçamento de infraestrutura (dono, 09/12/2026)
+
+O dono mandou aplicar ao 📐 Orçar de infraestrutura (drenagem e pavimentação) o que for pertinente da seção 11.
+Vale no fluxo de infraestrutura que já existe (`jasei/unidades/gercon.py`, `sei_montagem.py`,
+`.claude/commands/orcar-projeto.md`). A montagem das abas L. GAP / L. PAV continua como está.
+
+**Pertinente e aplicado:**
+- **12.1 Origem do recurso e ordem das fontes (Lei 14.133, art. 23, §§ 2º e 3º; IN 004, arts. 15 e 16):** igual
+  à 11.1. A diferença está no parâmetro I:
+  - SICRO para infraestrutura de transportes, que inclui pavimentação viária;
+  - SINAPI para as demais obras e serviços, como a drenagem urbana.
+
+  A classificação de cada grupo fica registrada. Na dúvida, o item vai para Decisões **(minha escolha)**.
+  - Com recurso da União, misto ou não identificado: GOINFRA e as tabelas da SEINFRA não entram como parâmetro I;
+    o item vai para Decisões com o mesmo aviso.
+  - Sem recurso da União: SICRO ou SINAPI, depois GOINFRA (art. 15, § 1º), depois outros sistemas oficiais com
+    justificativa (art. 16, § 1º).
+- **12.2 Cotação subsidiária:** igual à 11.2.
+- **12.3 Edição das tabelas:** igual à 11.3. A atualização por índice usa preferencialmente o índice do DNIT na
+  infraestrutura de transportes (IN 004, art. 18, § 1º).
+- **12.4 Planilha:** igual à 11.4 (campos, verba, aviso de BDI só pelo ISS, ART como pendência).
+- **12.5 Preço:** SICRO ou SINAPI até a mediana, e nada de elevar o preço (11.5).
+- **12.6 Rascunho da Justificativa do Preço Referencial:** igual à 11.6.
+- **12.7 Lembrete do índice de reajuste:** igual à 11.8.
+
+**Não pertinente agora:** taxa de risco (11.7), salvo matriz de riscos no processo, que vira pendência.
+
+**Regra máxima:** a montagem de infraestrutura não muda de resultado quando a origem do recurso é municipal e as
+fontes já seguem a ordem. Muda só o que a Lei exige: avisos, Decisões, mapa de cotações e rascunho da JPR. Os
+testes atuais de infraestrutura continuam passando sem alteração de expectativa, a não ser onde a regra nova
+obriga a mudar, com justificativa.
