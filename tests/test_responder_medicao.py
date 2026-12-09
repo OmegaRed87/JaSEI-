@@ -22,7 +22,7 @@ class ResponderMedicao(unittest.TestCase):
 
     def test_resposta_automatica_de_medicao_vai_ao_modelo(self):
         with patch.object(AN, "pasta_do_processo", return_value=self.pasta), \
-             patch.object(AN, "e_modelo_de_ponta", return_value=True), \
+             patch.object(AN, "e_medicao", return_value=True), \
              patch.object(RD.sei_unidades, "ativa", return_value="GERAAM"), \
              patch.object(AN, "responder_medicao") as rm, patch.object(RD, "nova_minuta") as nm:
             RD.responder_automatico("26180000038403", 5)

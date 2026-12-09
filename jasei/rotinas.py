@@ -361,6 +361,19 @@ def _mesma_folha(nome, indisponiveis):
         for i in indisponiveis)
 
 
+def chave_item_minuciosa(nome):
+    sei = re.search(r"\((?:SEI\s+)?(\d{6,})\)|\bSEI\s+(\d{6,})\b", nome, re.I)
+    folha = re.search(r",\s*folha\s+(.+)$", nome, re.I)
+    pag = re.search(r"p[áa]g\.?\s*(\d+)", folha[1], re.I) if folha else None
+    carimbo = re.match(r"0*(\d+)\s*(?:/|$)", folha[1]) if folha else None
+    doc = (sei[1] or sei[2]) if sei else " ".join((nome[:folha.start()] if folha else nome).casefold().split())
+    if pag:
+        return f"{doc}/pág. {int(pag[1])}"
+    if folha:
+        return f"{doc}/folha {int(carimbo[1]) if carimbo else ' '.join(folha[1].casefold().split())}"
+    return doc
+
+
 def itens_da_parcial(pasta, analise):
     """2026-11-30: inventário de retomada. Os motivos não identificam itens."""
     cobertura = analise.get("cobertura")
@@ -368,32 +381,20 @@ def itens_da_parcial(pasta, analise):
     pendentes, conferidos = {}, {}
     reg, _ = _documentos_da_pasta(pasta)
 
-    def chave(nome):
-        sei = re.search(r"\((?:SEI\s+)?(\d{6,})\)|\bSEI\s+(\d{6,})\b", nome, re.I)
-        folha = re.search(r",\s*folha\s+(.+)$", nome, re.I)
-        pag = re.search(r"p[áa]g\.?\s*(\d+)", folha[1], re.I) if folha else None
-        carimbo = re.match(r"0*(\d+)\s*(?:/|$)", folha[1]) if folha else None
-        doc = (sei[1] or sei[2]) if sei else " ".join((nome[:folha.start()] if folha else nome).casefold().split())
-        if pag:
-            return f"{doc}/pág. {int(pag[1])}"
-        if folha:
-            return f"{doc}/folha {int(carimbo[1]) if carimbo else ' '.join(folha[1].casefold().split())}"
-        return doc
-
     lacunas = {}
     nao_lidos = cobertura.get("nao_lidos")
     for item in nao_lidos if isinstance(nao_lidos, list) else []:
         if not isinstance(item, dict) or not item.get("documento"):
             continue
         nome, motivo = str(item["documento"]), str(item.get("motivo") or "motivo não registrado")
-        lacunas[chave(nome)] = (nome, motivo)
+        lacunas[chave_item_minuciosa(nome)] = (nome, motivo)
         if not re.match(r"indispon[ií]vel:\s*\S", motivo, re.I):
-            pendentes[chave(nome)] = f"{nome}: {motivo}"
+            pendentes[chave_item_minuciosa(nome)] = f"{nome}: {motivo}"
 
-    docs = {chave(nome): nome for d in (reg or {}).get("documentos", [])
+    docs = {chave_item_minuciosa(nome): nome for d in (reg or {}).get("documentos", [])
             if d.get("tipo") != "cancelado" and (nome := d.get("nome"))}
     registro = cobertura.get("documentos_conferidos")
-    lidos = {chave(n) for n in registro if isinstance(n, str)} if isinstance(registro, list) else set()
+    lidos = {chave_item_minuciosa(n) for n in registro if isinstance(n, str)} if isinstance(registro, list) else set()
     # 2026-11-30: só deduz leituras antigas quando o inventário e as contagens fecham.
     por_ler = {k.split("/", 1)[0] for k in lacunas}
     if ("documentos_conferidos" not in cobertura and cobertura.get("documentos_total") == len(docs)
@@ -414,12 +415,12 @@ def itens_da_parcial(pasta, analise):
     indisponiveis = {nome.casefold() for k, (nome, _) in lacunas.items() if k not in pendentes}
     for nome in sorted(reabrir):
         if not _mesma_folha(nome, indisponiveis):
-            pendentes.setdefault(chave(nome), f"{nome}: reabrir com os recortes e o texto do CAD")
+            pendentes.setdefault(chave_item_minuciosa(nome), f"{nome}: reabrir com os recortes e o texto do CAD")
     for linha in pranchas:
         if not isinstance(linha, dict) or not linha.get("documento") or not linha.get("folha"):
             continue
         nome = f"{linha['documento']}, folha {linha['folha']}"
-        k = chave(nome)
+        k = chave_item_minuciosa(nome)
         resultado = str(linha.get("resultado") or "").strip().casefold()
         if nome not in reabrir and k not in lacunas and resultado in ("confere", "atenção", "não confere"):
             conferidos[k] = f"{nome}: {linha.get('conferido') or resultado}"
@@ -430,13 +431,13 @@ def itens_da_parcial(pasta, analise):
         if falta.get("carimbos"):
             for folha in falta["carimbos"]:
                 nome = f"{desenho}, folha {folha}"
-                pendentes.setdefault(chave(nome), f"{nome}: falta a linha em pranchas")
+                pendentes.setdefault(chave_item_minuciosa(nome), f"{nome}: falta a linha em pranchas")
             continue
         encontrados = set()
         for doc, fontes in falta.get("fontes", []):
             for folha, arquivo in fontes.items():
                 nome = f"{doc}, {folha}" if folha.startswith("folha ") else f"{doc}, folha {folha}"
-                k = chave(nome)
+                k = chave_item_minuciosa(nome)
                 if k not in conferidos and k not in lacunas:
                     encontrados.add(k)
                     pendentes.setdefault(k, f"{nome} ({arquivo}): conciliar com o carimbo e registrar a prancha")
@@ -484,6 +485,353 @@ def cobertura_suficiente(a, pasta):
     return (len(reabrir) <= pran - conferidas
             and all(_mesma_folha(nome, indisponiveis) for nome in reabrir)
             and not relatorio.pranchas_faltando(pasta, a))
+
+
+TAREFA_MINUCIOSA = "minuciosa"
+
+
+def inventario_minuciosa(pasta):
+    """2026-12-09 (dono): vincula cada confirmação ao ID SEI e à versão das fontes da coleta."""
+    reg, _ = _documentos_da_pasta(pasta)
+    itens, docs, versoes = {}, {}, {}
+
+    def versao(nome):
+        if nome not in versoes:
+            arq = pasta / "documentos" / nome
+            try:
+                if Path(nome).name != nome or arq.is_symlink() or not arq.is_file():
+                    versoes[nome] = None
+                else:
+                    with arq.open("rb") as f:
+                        versoes[nome] = hashlib.file_digest(f, "sha256").hexdigest()
+            except FileNotFoundError:
+                versoes[nome] = None
+        return versoes[nome]
+
+    for posicao, doc in enumerate((reg or {}).get("documentos", []), 1):
+        if doc.get("tipo") == "cancelado":
+            continue
+        ident = doc.get("id")
+        ordem = doc.get("ordem") or posicao
+        nome = doc.get("nome") or f"Documento SEI {ident or ordem}"
+        chave = f"doc/{ident}" if ident else f"coleta/{ordem}"
+        arquivo = doc.get("arquivo")
+        anexos = list(doc.get("imagens") or [])
+        if doc.get("formato") in ("dwg", "dxf"):
+            anexos.extend(f.name for f in (pasta / "documentos").glob(f"{int(doc.get('ordem') or 0):03d}_dwg*"))
+        fontes = {f: versao(f) for f in sorted(set([arquivo, *anexos]) - {None, ""})}
+        itens[chave] = {"documento": nome, "id": ident, "fonte": arquivo, "versoes": fontes}
+        docs.setdefault(nome, []).append(chave)
+
+    rel = CM.modulo_conferencia()
+    for falta in rel.pranchas_faltando(pasta, {}, detalhar=True):
+        # O relatório agrupa PDF e DWG equivalentes. As fontes mais completas dão a numeração.
+        desenho = falta["desenho"]
+        doc, folhas = max(falta.get("fontes", []),
+                          key=lambda fonte: (len(fonte[1]), any("_img_p" in f for f in fonte[1].values())),
+                          default=(desenho, {}))
+        folhas = {folha.removeprefix("folha "): fonte for folha, fonte in folhas.items()}
+        for n in range(len(folhas) + 1, falta["esperado"] + 1):
+            folhas[f"? (inventário {n}/{falta['esperado']})"] = None
+        textos_cad = {arq: digest for nome, _ in falta.get("fontes", []) for k in docs.get(nome, [])
+                      for arq, digest in itens[k]["versoes"].items() if arq.endswith("_dwg.txt")}
+        for folha, fonte in folhas.items():
+            candidatos = docs.get(doc, [])
+            chave_doc = next((k for k in candidatos if fonte in itens[k]["versoes"]),
+                             candidatos[0] if candidatos else None)
+            sufixo = chave_item_minuciosa(f"doc, folha {folha}").removeprefix("doc/")
+            chave = f"{chave_doc or chave_item_minuciosa(doc)}/{sufixo}"
+            if chave in itens:
+                chave = f"{chave}/{fonte or folha}"
+            arquivo_doc = itens[chave_doc]["fonte"] if chave_doc else None
+            fontes = {**textos_cad, **{f: versao(f) for f in (fonte, arquivo_doc) if f}}
+            if chave_doc and fonte:
+                prefixo = Path(fonte).stem + "_q"
+                fontes.update({f: digest for f, digest in itens[chave_doc]["versoes"].items()
+                               if f.startswith(prefixo)})
+            itens[chave] = {"documento": doc, "folha": folha, "fonte": fonte, "versoes": fontes}
+    return itens
+
+
+def estado_minuciosa(numero, pasta, ids):
+    if AN.piloto.no_piloto(TAREFA_MINUCIOSA):
+        from jasei.ia import etapas
+
+        manifesto = etapas.ler(numero, TAREFA_MINUCIOSA)
+        if manifesto:
+            if manifesto.get("assinatura_insumos") != inventario_minuciosa(pasta):
+                return "documento_novo"
+            return "esgotada" if manifesto.get("sem_avanco", 0) >= CONTINUACOES_SEM_AVANCO else "continuar"
+    return estado_parcial(numero, ids)
+
+
+def _ler_objeto(arq, *, limite=None):
+    try:
+        dados = json.loads(AG.ler_saida_tarefa(arq.parent, arq.name, limite=limite))
+    except (OSError, ValueError):
+        return {}
+    return dados if isinstance(dados, dict) else {}
+
+
+class EtapasMinuciosa:
+    """Artefatos locais vinculados às chaves do manifesto. O chamador tem a trava do processo."""
+
+    def __init__(self, numero, pasta):
+        from jasei.ia import etapas
+
+        self.etapas = etapas
+        self.numero, self.pasta = numero, pasta
+        self.itens = inventario_minuciosa(pasta)
+        pai = sei_unidades.estado(f"ia_etapas/{so_digitos(numero)}").resolve()
+        self.registros = pai / "minuciosa_itens"
+        ident = hashlib.sha256(os.fsencode(pai)).hexdigest()
+        # O Claude avulso bloqueia a leitura da instalação. A área privada fica em disco, ao lado dela.
+        self.rodada = N.BASE.resolve().parent / f".jasei-minuciosa-{ident}"
+        self.area = self.rodada / "trabalho"
+        anterior = self.manifesto()
+        etapas.abrir(numero, TAREFA_MINUCIOSA, assinatura=self.itens, pendentes=list(self.itens))
+        if not anterior:
+            if self.registros.is_dir():
+                shutil.rmtree(self.registros)
+        # 2026-12-09 (dono): a parcial legada serve de contexto; só o artefato da versão atual comprova leitura.
+        # Uma chave pode permanecer no inventário depois de a fonte mudar.
+        concluidos = self.manifesto().get("concluidos") or {}
+        invalidos = concluidos.keys() - self.confirmados().keys()
+        if invalidos:
+            validos = {chave: item for chave, item in self.itens.items() if chave not in invalidos}
+            etapas.abrir(numero, TAREFA_MINUCIOSA, assinatura=validos, pendentes=list(validos))
+            etapas.abrir(numero, TAREFA_MINUCIOSA, assinatura=self.itens, pendentes=list(self.itens))
+        self.recolher()
+
+    def manifesto(self):
+        return self.etapas.ler(self.numero, TAREFA_MINUCIOSA) or {}
+
+    def faltam(self):
+        return [chave for chave in self.etapas.faltam(self.numero, TAREFA_MINUCIOSA) if chave in self.itens]
+
+    @staticmethod
+    def nome_item(chave):
+        return hashlib.sha256(chave.encode("utf-8")).hexdigest() + ".json"
+
+    def registrar(self, avancou, espera_ate=None, motivo=""):
+        self.etapas.registrar_tentativa(self.numero, TAREFA_MINUCIOSA, avancou=avancou,
+                                        espera_ate=espera_ate, motivo=motivo)
+
+    def pedido(self, *, interativo, restricoes=None):
+        arq = self.registros / "pedido.json"
+        if interativo:
+            N._gravar_json_atomico(arq, {"interativo": True, "restricoes": restricoes})
+            return interativo, restricoes
+        salvo = _ler_objeto(arq)
+        return bool(salvo.get("interativo")), restricoes or salvo.get("restricoes")
+
+    def _confirmar(self, chave, achado, conta=None, modelo=None):
+        arq = self.registros / self.nome_item(chave)
+        N._gravar_json_atomico(arq, {**achado, "insumo": self.itens[chave]})
+        self.etapas.confirmar(self.numero, TAREFA_MINUCIOSA, chave,
+                             ref=f"{self.registros.name}/{arq.name}", conta=conta, modelo=modelo)
+
+    def _valido(self, chave, dado):
+        def texto(valor):
+            return isinstance(valor, str) and bool(valor.strip())
+
+        if dado.get("chave") != chave or not texto(dado.get("achado")):
+            return False
+        if "indisponivel" in dado and not texto(dado["indisponivel"]):
+            return False
+        item = self.itens[chave]
+        prancha = dado.get("prancha")
+        evidencia = dado.get("evidencia")
+        if "folha" not in item:
+            # 2026-12-09 (dono): nome do documento e contagem legada não são evidência de leitura.
+            fontes = {f"processo/documentos/{f}" for f, versao in item["versoes"].items() if versao}
+            if not fontes or dado.get("indisponivel"):
+                fontes.add("processo/dados.json")
+            return (prancha is None and isinstance(evidencia, dict) and texto(evidencia.get("fonte"))
+                    and evidencia["fonte"] in fontes and texto(evidencia.get("localizacao"))
+                    and dado["achado"].strip().casefold().rstrip(".") not in {
+                        "conferido", "lido", "ok", "conferência registrada na análise parcial anterior"})
+        if not texto(evidencia):
+            return False
+        if dado.get("indisponivel") and prancha is None:
+            return True
+        if not isinstance(prancha, dict) or not all(
+                texto(prancha.get(k)) for k in ("documento", "folha", "titulo", "conferido")):
+            return False
+        fonte = chave_item_minuciosa(f"{prancha['documento']}, folha {prancha['folha']}")
+        if fonte != chave_item_minuciosa(f"{item['documento']}, folha {item['folha']}"):
+            return False
+        return (prancha.get("resultado") == "não verificada" if dado.get("indisponivel")
+                else prancha.get("resultado") in ("confere", "atenção", "não confere")
+                and not CM.modulo_conferencia().pranchas_a_reabrir(self.pasta, {"pranchas": [prancha]}))
+
+    def recolher(self, *, executou=None, motivo=""):
+        # Na volta de uma queda, sobra o inventário da rodada. Aceita somente os arquivos completos dessa versão.
+        if not self.rodada.is_dir() or self.rodada.is_symlink():
+            return False
+        registro = _ler_objeto(self.rodada / "tentativa.json")
+        pedidos = registro.get("itens") or {}
+        if not self.area.is_symlink():
+            for chave in self.faltam():
+                if pedidos.get(chave) != self.itens[chave]:
+                    continue
+                dado = _ler_objeto(self.area / "itens" / self.nome_item(chave))
+                if self._valido(chave, dado):
+                    self._confirmar(chave, dado, registro.get("conta"), registro.get("modelo"))
+        faltam = set(self.faltam())
+        avancou = bool((pedidos.keys() & self.itens.keys()) - faltam)
+        mesma_coleta = registro.get("assinatura") == self.itens
+        completa = mesma_coleta and not self.area.is_symlink() and self._guardar_saidas(registro, faltam)
+        avancou = avancou or completa
+        if (executou if executou is not None else registro.get("iniciada")):
+            antes = registro.get("sem_avanco", 0)
+            if avancou or (mesma_coleta and self.manifesto().get("sem_avanco", 0) <= antes):
+                self.registrar(avancou, motivo=motivo or "rodada interrompida")
+        shutil.rmtree(self.rodada)
+        return avancou
+
+    def confirmados(self, *, copiar_para=None):
+        concluidos = self.manifesto().get("concluidos") or {}
+        achados = {}
+        # 2026-12-09 (dono): limita o texto acumulado por processo; o manifesto aponta para o arquivo integral.
+        limite = min(2048, 256 * 1024 // max(1, 8 * len(concluidos)))
+
+        def resumo(valor):
+            return valor[:limite] if isinstance(valor, str) else ""
+
+        for chave in self.itens:
+            if chave not in concluidos:
+                continue
+            arq = self.registros / self.nome_item(chave)
+            dado = _ler_objeto(arq)
+            item = self.itens[chave]
+            if dado.get("insumo") != item or not self._valido(chave, dado):
+                continue
+            evidencia = dado["evidencia"]
+            if isinstance(evidencia, dict):
+                evidencia = {"fonte": evidencia["fonte"], "localizacao": resumo(evidencia["localizacao"])}
+            else:
+                evidencia = resumo(evidencia)
+            achado = {"chave": chave, "evidencia": evidencia, "achado": resumo(dado["achado"])}
+            if dado.get("indisponivel"):
+                achado["indisponivel"] = resumo(dado["indisponivel"]) or "ver achado do item"
+            if prancha := dado.get("prancha"):
+                linha = {"documento": item["documento"], "folha": item["folha"], "resultado": prancha["resultado"]}
+                linha.update({k: resumo(prancha[k]) for k in ("titulo", "conferido", "observacao") if k in prancha})
+                achado["prancha"] = linha
+            if copiar_para is not None:
+                shutil.copyfile(arq, copiar_para / arq.name)
+                achado["ref"] = f"{copiar_para.name}/{arq.name}"
+            achados[chave] = achado
+        return achados
+
+    def diario(self, confirmados):
+        linhas = ["# Pranchas conferidas na análise aprofundada"]
+        for chave, dado in confirmados.items():
+            item = self.itens[chave]
+            if "folha" in item:
+                linhas.append(f"- {item['documento']}, folha {item['folha']} — {dado['evidencia']} — {dado['achado']}")
+        return "\n".join(linhas) + "\n"
+
+    def preparar_rodada(self, decisao):
+        self.rodada.mkdir(mode=0o700)
+        for pasta in (self.area, self.area / "itens", self.rodada / "home", self.rodada / "sessions"):
+            pasta.mkdir(mode=0o700)
+        faltam = {chave: self.itens[chave] for chave in self.faltam()}
+        registro = {"itens": faltam, "assinatura": self.itens, "conta": decisao["conta"], "modelo": decisao["id_cli"],
+                    "decisao": {k: decisao.get(k) for k in ("conta", "fabricante", "id_cli", "esforco")},
+                    "sem_avanco": self.manifesto().get("sem_avanco", 0)}
+        N._gravar_json_atomico(self.rodada / "tentativa.json", registro)
+        integrais = self.area / "itens_confirmados"
+        integrais.mkdir(mode=0o700)
+        confirmados = self.confirmados(copiar_para=integrais)
+        N._gravar_json_atomico(self.area / "itens_confirmados.json", confirmados)
+        N._gravar_json_atomico(self.area / "itens_pendentes.json", {
+            chave: dict(item, saida=f"itens/{self.nome_item(chave)}") for chave, item in faltam.items()})
+        N._gravar_texto_atomico(self.area / "pranchas_conferidas.md", self.diario(confirmados))
+        parcial = self.parcial()
+        if parcial.get("analise"):
+            N._gravar_json_atomico(self.area / "minuciosa_parcial.json", parcial["analise"])
+        if parcial.get("calculos"):
+            N._gravar_json_atomico(self.area / "calculos_parciais.json", parcial["calculos"])
+        return registro
+
+    def iniciar(self, registro):
+        N._gravar_json_atomico(self.rodada / "tentativa.json", {**registro, "iniciada": True})
+
+    def executou(self):
+        return _ler_objeto(self.rodada / "tentativa.json").get("iniciada", False)
+
+    def parcial(self):
+        parcial = _ler_objeto(self.registros / "parcial.json", limite=4 * AG.LIMITE_SAIDA)
+        return parcial if parcial.get("assinatura") == self.itens else {}
+
+    def _guardar_saidas(self, registro, faltam):
+        # 2026-12-09 (dono): guarda a síntese e os cálculos em disco antes de descartar a rodada.
+        candidata = _ler_objeto(self.area / "analise.json")
+        calculos = _ler_objeto(self.area / "calculos_entrada.json")
+        tem_sintese = (candidata.get("profundidade") in ("minuciosa", "minuciosa parcial")
+                       and isinstance(candidata.get("pedido"), str) and bool(candidata["pedido"].strip()))
+        if not tem_sintese and not calculos:
+            return False
+        parcial = self.parcial()
+        atual = self.consolidar(candidata) if tem_sintese and not faltam else None
+        if tem_sintese:
+            conta, modelo = registro.get("conta"), registro.get("modelo")
+            decisao = registro.get("decisao") or {}
+            parcial.update(analise=atual if atual is not None else candidata, completa=atual is not None,
+                           decisao={**decisao, "conta": conta, "id_cli": modelo,
+                                    "fabricante": decisao.get("fabricante") or AG.CONTAS.get(conta, {}).get("tipo", "claude")})
+        if calculos:
+            parcial["calculos"] = calculos
+        N._gravar_json_atomico(self.registros / "parcial.json", {**parcial, "assinatura": self.itens})
+        return atual is not None
+
+    def consolidar(self, candidata):
+        achados = self.confirmados()
+        if achados.keys() != self.itens.keys() or not self.etapas.concluido(self.numero, TAREFA_MINUCIOSA):
+            return None
+        lidos, nao_lidos, pranchas = [], [], []
+        nomes_docs = Counter(item["documento"].strip().casefold() for item in self.itens.values() if "folha" not in item)
+        total_pranchas = conferidas = 0
+        for chave, dado in achados.items():
+            item = self.itens[chave]
+            documento, folha = item["documento"], item.get("folha")
+            indisponivel = dado.get("indisponivel")
+            if indisponivel:
+                nome = f"{documento}, folha {folha}" if folha else documento
+                if not folha and nomes_docs[documento.strip().casefold()] > 1:
+                    nome = f"{nome} ({chave})"
+                nao_lidos.append({"documento": nome, "motivo": "indisponível: " + indisponivel})
+            if folha:
+                total_pranchas += 1
+                conferidas += not indisponivel
+                pranchas.append(dado.get("prancha") or {"documento": documento, "folha": folha,
+                                                        "resultado": "não verificada", "observacao": indisponivel})
+            elif not indisponivel:
+                lidos.append(documento)
+        # Em documentos mistos, preserve a linha de texto sem contá-la como prancha.
+        docs_lidos = {chave_item_minuciosa(nome) for nome in lidos}
+        textos = {}
+        linhas = candidata.get("pranchas")
+        for linha in linhas if isinstance(linhas, list) else []:
+            if not isinstance(linha, dict) or linha.get("tipo") != "texto":
+                continue
+            doc = linha.get("documento")
+            if isinstance(doc, str) and chave_item_minuciosa(doc) in docs_lidos:
+                textos[chave_item_minuciosa(doc)] = linha
+        pranchas.extend(textos.values())
+        atual = {**candidata, "profundidade": "minuciosa", "pranchas": pranchas, "achados_por_item": achados,
+                 "cobertura": {"documentos_total": len(self.itens) - total_pranchas, "documentos_lidos": len(lidos),
+                               "documentos_conferidos": lidos, "pranchas_total": total_pranchas,
+                               "pranchas_conferidas": conferidas, "nao_lidos": nao_lidos}}
+        return atual if cobertura_suficiente(atual, self.pasta) else None
+
+    def encerrar(self):
+        self.etapas.encerrar(self.numero, TAREFA_MINUCIOSA)
+        limpar_parcial(self.numero)
+        if self.registros.is_dir():
+            shutil.rmtree(self.registros)
 
 
 class _ArquivoVigente:
@@ -663,7 +1011,7 @@ def _minuciosa_de_fundo_com_vaga(numero, origem, *, so_gemini=False):
         except Exception:
             atual = {}
         reg, ids = _documentos_da_pasta(pasta)
-        estado = estado_parcial(numero, ids)
+        estado = estado_minuciosa(numero, pasta, ids)
         reapresentado = reg and bool(projeto_novo(reg, ler_profundas())) if r.profundidade_de(atual) == "minuciosa" else False
         if (estado == "esgotada" or not atual
                 or (r.profundidade_de(atual) == "minuciosa" and not (estado or reapresentado))):
@@ -1006,6 +1354,7 @@ def _fundo_pelo_piloto(falhas):
     # 2026-12-09 (dono): preserva a prioridade da triagem e consulta a cota por candidato.
     espera = ROTINA.get("espera_fundo_ia") or {}
     agora = datetime.now()
+    origem = "fundo"                            # 2026-12-09 (dono): a oferta do piloto já considera as viradas.
     if espera and espera["noite"] and espera["noite"] != f"noite {AN.data_da_noite(agora).isoformat()}":
         gravar_rotina(espera_fundo_ia=None)
         espera = {}
@@ -1013,7 +1362,6 @@ def _fundo_pelo_piloto(falhas):
         if _hora_espera(espera) > agora or espera["noite"] and not AN.dentro_da_rotina(agora=agora):
             return
         unidade, numero = espera["unidade"], espera["item"]
-        origem = espera["etapa"]
         ler_uso_de_todas(frescas=True)
     else:
         if AN.piloto.no_piloto("triagem"):
@@ -1031,7 +1379,6 @@ def _fundo_pelo_piloto(falhas):
         if not fila:
             return
         unidade, numero = fila[0]
-        origem = "virada" if Q.virada_permite()[0] else "fundo"
     with sei_unidades.usar(unidade):
         if espera and (unidade, numero) not in candidatos_minuciosa():
             gravar_rotina(espera_fundo_ia=None)
@@ -1358,6 +1705,17 @@ def candidatos_minuciosa():
     return fila
 
 
+# 2026-12-09 (dono): elegibilidade pela natureza do trabalho, independente do modelo.
+CLASSES_PROFUNDA_AUTO = (
+    "Análise/aprovação de projeto", "Vistoria / laudo técnico",
+    "Diligência de órgão de controle", "Aditivo / reprogramação contratual",
+    "Orçamento: elaboração a partir de projeto", "Orçamento: análise/aprovação",
+    "Orçamento: atualização de data-base / revisão",
+    "TR / ETP / ECO / Projeto Básico / instrução de licitação",
+    "Elaboração de estudo, projeto ou termo de referência",
+)
+
+
 def _candidatos_da_unidade():
     """Processos da caixa com análise que ainda pode melhorar, do mais urgente ao menos.
     Na frente, os que têm correção do servidor ainda fora da análise; logo atrás, os que receberam documento de
@@ -1381,7 +1739,7 @@ def _candidatos_da_unidade():
         corrigida = so_digitos(reg.get("numero", "")) in corrigidos
         recente = recentes.get(so_digitos(reg.get("numero", "")))
         reg_recente, ids = _documentos_da_pasta(recente or pasta)
-        estado = estado_parcial(reg.get("numero", ""), ids)
+        estado = estado_minuciosa(reg.get("numero", ""), recente or pasta, ids)
         if estado == "esgotada":
             continue
         reapresentado = r.profundidade_de(a) == "minuciosa" and bool(projeto_novo(reg_recente or reg, profundas))
@@ -1390,7 +1748,7 @@ def _candidatos_da_unidade():
             continue                              # M-20261107-5: passou do teto; só com pedido manual
         if not a or (r.profundidade_de(a) == "minuciosa" and not volta) or reg.get("em_caixa") is False:
             continue
-        if not volta and a.get("classificacao") and a["classificacao"] not in N.CLASSES_PROFUNDA_AUTO:
+        if not volta and a.get("classificacao") and a["classificacao"] not in CLASSES_PROFUNDA_AUTO:
             continue                              # 2026-11-09: a profunda automática só onde a profundidade vale
         if recente and recente != pasta:                  # pode ser mais nova que a do estado/: confere a análise dela
             a2 = r.ler_json(recente / "analise.json") if (recente / "analise.json").exists() else {}
@@ -1497,7 +1855,7 @@ def aprofundar_ate_o_fim(painel):
             if resultado == "parcial":
                 pasta = AN.pasta_do_processo(numero)
                 _, ids = _documentos_da_pasta(pasta) if pasta else (None, [])
-                if estado_parcial(numero, ids) == "continuar":
+                if pasta and estado_minuciosa(numero, pasta, ids) == "continuar":
                     tentados.discard(candidato)
                 continue
             if not ok and "budget" in (erro or "").lower():

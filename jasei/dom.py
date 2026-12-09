@@ -70,14 +70,16 @@ def dom_claude(instrucao, texto, modelo=None, acum=None, *, chat=None):
     Respeita o limite do plano (cota_permite, sem o teto da janela de 5 h) e registra o consumo como "dom"."""
     if DOM["parar"] or N.KILL["ativo"]:
         return False, "parado a pedido"
-    # 2026-12-08 (dono): cada parte do Diário recebe uma oferta; /domteste fixa o próprio modelo.
-    if modelo is not None or not piloto.no_piloto("dom"):
+    # 2026-12-09 (dono): também no teste, o modelo pedido precisa de uma oferta autorizada.
+    if not piloto.no_piloto("dom"):
         return _dom_claude(instrucao, texto, modelo, acum, chat=chat)
     chat = N.chat_de_ia() if chat is None else chat
-    with piloto.chamada("dom", interativo=bool(chat)) as d:
+    opcoes = {"restricoes": {"modelos": [modelo]}} if modelo is not None else {}
+    with piloto.chamada("dom", interativo=bool(chat), **opcoes) as d:
         if not d["ok"]:
             quando = Q.quando_tentar(d.get("espera_ate"))
-            return False, d["motivo"] + (f" Previsão da conta: {quando}." if quando else "")
+            aviso = f"Sem oferta autorizada para o modelo {modelo}. " if modelo is not None else ""
+            return False, aviso + d["motivo"] + (f" Previsão da conta: {quando}." if quando else "")
         if d["fabricante"] == "claude":
             with AN.usar_claude_pedido({"slot": d["conta"], "piloto": d}):
                 ok, resposta = _dom_claude(instrucao, texto, d["id_cli"], acum, chat=chat, decisao_piloto=d)

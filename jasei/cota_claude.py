@@ -37,7 +37,12 @@ import jasei.sei_chrome as SC  # noqa: E402,F401
 
 
 ARQ_COTA = N.BASE / "estado" / "_cota_claude.json"
+_ARQ_COTA_INICIAL = ARQ_COTA
 COTA_TRAVA = threading.Lock()
+
+
+def _arq_cota():
+    return ARQ_COTA if ARQ_COTA != _ARQ_COTA_INICIAL else (N.BASE / "estado" / "_cota_claude.json")
 NOMES_DIAS = ["segunda", "terça", "quarta", "quinta", "sexta", "sábado", "domingo"]
 DIAS_CURTOS = ["seg", "ter", "qua", "qui", "sex", "sab", "dom"]
 MESES_EN = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"]
@@ -60,7 +65,7 @@ def proxima(hora_txt, agora=None):
 
 def ler_cota():
     try:
-        return json.loads(ARQ_COTA.read_text(encoding="utf-8"))
+        return json.loads(_arq_cota().read_text(encoding="utf-8"))
     except Exception:
         return {}
 
@@ -78,7 +83,7 @@ def gravar_cota(d):
         if troca:
             d = {**d, _TROCA_COTA: troca}
     try:
-        N._gravar_json_atomico(ARQ_COTA, d)        # nunca deixa o arquivo pela metade (ler_cota devolveria {} e apagaria o histórico)
+        N._gravar_json_atomico(_arq_cota(), d)        # nunca deixa o arquivo pela metade (ler_cota devolveria {} e apagaria o histórico)
     except OSError:                              # 2026-11-22.5: sinaliza sem relançar
         N.evento("erro", onde="gravar_cota", erro="falha_gravacao_cota")
         return False
@@ -257,6 +262,170 @@ def _limite_lido(agora, c):
     return "", None
 
 
+def _mesma_identidade(a, b):
+    if not isinstance(a, dict) or not isinstance(b, dict):
+        return False
+    email_a = (a.get("email") or "").strip().lower()
+    email_b = (b.get("email") or "").strip().lower()
+    if not email_a or email_a != email_b:
+        return False
+    org_a = (a.get("org") or "").strip().lower()
+    org_b = (b.get("org") or "").strip().lower()
+    return not (org_a and org_b and org_a != org_b)
+
+
+def _arq_cota_perfil_fallback(pid):
+    nome = re.sub(r"[^\w.-]+", "_", str(pid or "claude"))
+    return _pasta_cotas() / f"_perfil_{nome}.json"
+
+
+def _arquivos_cota_identidade(ident):
+    base = arq_cota_de({**ident, "plano": ""})
+    return list(base.parent.glob(base.stem + "*.json"))
+
+
+def _arq_cota_da_identidade(ident):
+    arqs = _arquivos_cota_identidade(ident)
+    return max(arqs, key=lambda f: f.stat().st_mtime) if arqs else arq_cota_de(ident)
+
+
+def _arq_cota_do_perfil(pid):
+    ident = CC.identidade(pid) or {}
+    if not ident.get("email"):
+        return _arq_cota_perfil_fallback(pid)
+    salva = _identidade_cota_global(ler_cota())
+    return _arq_cota_da_identidade(_completar_identidade(ident, salva))
+
+
+def _ler_cotas(arqs, agora):
+    dados = []
+    for arq in dict.fromkeys(arqs):
+        try:
+            cota = json.loads(arq.read_text(encoding="utf-8"))
+            if isinstance(cota, dict):
+                dados.append((arq.stat().st_mtime, cota))
+        except (OSError, ValueError):
+            continue
+    base = dict(max(dados, key=lambda d: d[0])[1]) if dados else {}
+    # 2026-12-09 (dono): a cópia mais recente pode desconhecer um bloqueio ainda válido.
+    campos = ("bloqueado_ate", "bloqueio", "bloqueio_sem_horario")
+    mais_tarde = agora
+    for _, cota in dados:
+        ate = CC._hora(cota.get("bloqueado_ate"))
+        if ate and not ate.tzinfo and ate > mais_tarde:
+            mais_tarde = ate
+            for campo in campos:
+                base.pop(campo, None)
+                if campo in cota:
+                    base[campo] = cota[campo]
+    return base
+
+
+def _identidade_cota_global(cota):
+    # O legado grava a cota nova antes de concluir a troca do registro de login.
+    troca = cota.get(_TROCA_COTA) if isinstance(cota, dict) else None
+    nova = troca.get("nova") if isinstance(troca, dict) else None
+    conta = nova or ler_conta()
+    return conta if isinstance(conta, dict) else {}
+
+
+def _completar_identidade(local, salva):
+    return {**local, **{k: v for k, v in salva.items() if v}} if _mesma_identidade(local, salva) else local
+
+
+def reconciliar_cota_ativa(*, para_piloto):
+    """2026-12-09 (dono): transfere a cota ativa ao alternar a chave; com COTA_TRAVA."""
+    pid = CC.ativo()
+    global_ = ler_cota()
+    salva = _identidade_cota_global(global_)
+    local = CC.identidade(pid) or {}
+    if salva.get("email") and local.get("email") and not _mesma_identidade(salva, local):
+        # Um login já mudou. A cópia global ainda pertence à conta identificada no registro.
+        if para_piloto:
+            _arquivar_cota_piloto(salva)
+        else:
+            arqs = _arquivos_cota_identidade(local) + [_arq_cota_perfil_fallback(pid)]
+            nova = _ler_cotas(arqs, datetime.now())
+            N._gravar_json_atomico(_arq_cota(), nova)
+            N._gravar_json_atomico(_arq_conta(), local)
+        return
+    ident = _completar_identidade(local, salva) if local.get("email") else salva
+    fb = _arq_cota_perfil_fallback(pid)
+    if para_piloto:
+        if global_:
+            if ident.get("email"):
+                _arquivar_cota_piloto(ident, extras=(fb,))
+                if not salva.get("email"):
+                    N._gravar_json_atomico(_arq_conta(), ident)
+            else:
+                N._gravar_json_atomico(fb, _ler_cotas([fb, _arq_cota()], datetime.now()))
+        return
+    arqs = _arquivos_cota_identidade(ident) if ident.get("email") else []
+    if any(arq.exists() for arq in (*arqs, fb)):
+        N._gravar_json_atomico(_arq_cota(), _ler_cotas([*arqs, fb, _arq_cota()], datetime.now()))
+        if ident.get("email") and not salva.get("email"):
+            N._gravar_json_atomico(_arq_conta(), ident)
+
+
+def _arquivar_cota_piloto(ident, *, extras=()):
+    arq = _arq_cota_da_identidade(ident)
+    cota = _ler_cotas([*_arquivos_cota_identidade(ident), *extras, _arq_cota()], datetime.now())
+    cota.pop(_TROCA_COTA, None)
+    N._gravar_json_atomico(arq, cota)
+
+
+def cota_por_identidade(pid, agora=None, cfg=None):
+    """2026-12-09 (dono): lê cota e bloqueios do perfil por identidade/grupo, sem depender de CC.ativo()."""
+    from jasei.ia import catalogo, cotas
+
+    agora = agora or datetime.now()
+    cfg = catalogo.ler() if cfg is None else cfg
+    membros = list(cotas.membros_grupo(cfg, pid))
+    if pid not in membros:
+        membros.append(pid)
+    arqs, idents = [], []
+    arq_legado = _arq_cota()
+    conta_global = _identidade_cota_global(ler_cota()) if arq_legado.exists() else {}
+    for membro in membros:
+        ident = CC.identidade(membro) or {}
+        if ident.get("email"):
+            idents.append(ident)
+            arqs.extend(_arquivos_cota_identidade(_completar_identidade(ident, conta_global)))
+        arqs.append(_arq_cota_perfil_fallback(membro))
+    if arq_legado.exists():
+        if conta_global.get("email"):
+            if any(_mesma_identidade(conta_global, ident) for ident in idents):
+                arqs.append(arq_legado)
+        elif CC.ativo() in membros:
+            arqs.append(arq_legado)
+    return _ler_cotas(arqs, agora)
+
+
+def _uso_do_perfil(pid, agora=None, cfg=None):
+    from jasei.ia import catalogo, cotas
+
+    cfg = catalogo.ler() if cfg is None else cfg
+    membros = list(cotas.membros_grupo(cfg, pid))
+    if pid not in membros:
+        membros.append(pid)
+    reg = CC.ler()
+    usos = reg.get("uso") or {}
+    melhor = None
+    melhor_lido = datetime.min
+    for membro in membros:
+        u = usos.get(membro)
+        if not isinstance(u, dict) or not u:
+            continue
+        ident = CC.identidade(membro) or {}
+        if ident.get("email") and u.get("email") and not _mesma_identidade(u, ident):
+            continue
+        lido = CC._hora(u.get("lido_em")) or datetime.min
+        if melhor is None or lido >= melhor_lido:
+            melhor = u
+            melhor_lido = lido
+    return melhor or {}
+
+
 def cota_permite(agora=None, previsto=0.0, ignorar_janela=False, regra_manha=True, so_limite_real=False, *, perfil=None):
     """(True, "") se o robô pode chamar o Claude agora.
     1) Limite esgotado com horário de reinício conhecido: não chama até lá.
@@ -269,16 +438,33 @@ def cota_permite(agora=None, previsto=0.0, ignorar_janela=False, regra_manha=Tru
     Com so_limite_real=True (/profunda, decisão 2 de 27/11): ignora tetos de janela/semana e pausa semanal, mas
     verifica limite real e, quando regra_manha=True, respeita a reserva da manhã (COTA_LIVRE_FRACAO).
     Antes de tudo: pausado pelo limite semanal que apareceu (pausa_semanal), não chama, nem com PROTEGER_COTA False."""
+    from jasei.ia import catalogo, cotas, piloto
+
+    # 2026-12-09 (dono): uma chamada avulsa também conserva a política legada com a chave desligada.
+    por_identidade = piloto.ligado()
     conta = perfil or CC.ativo()
     outra = perfil is not None and perfil != CC.ativo()
-    motivo_r = CC.restricao(conta, agora) if CC.arq().exists() else ""
-    if motivo_r:                                 # 2026-11-27.12: regra temporária da conta vale até para /profunda
-        return False, motivo_r
+    if CC.arq().exists():
+        if por_identidade:
+            membros = list(cotas.membros_grupo(catalogo.ler(), conta))
+            if conta not in membros:
+                membros.insert(0, conta)
+            for membro in membros:
+                motivo_r = CC.restricao(membro, agora)
+                if motivo_r:                     # 2026-11-27.12: regra temporária da conta vale até para /profunda
+                    return False, motivo_r
+        else:
+            motivo_r = CC.restricao(conta, agora)
+            if motivo_r:                         # 2026-11-27.12: regra temporária da conta vale até para /profunda
+                return False, motivo_r
     if CC.arq().exists() and CC.livre(conta, agora):   # 2026-11-28.6: conta liberada pelo dono = só o limite real
         so_limite_real = True
     if N.pedido_do_admin():                      # 2026-12-01.5 (dono): pedido do administrador pelo Telegram ignora
         so_limite_real, regra_manha = True, False  # teto, pausa semanal e manhã; limite real e regra da conta valem
-    c = CC._cota_salva(conta) if outra else ler_cota()
+    if por_identidade:
+        c = cota_por_identidade(conta, agora=agora)
+    else:
+        c = CC._cota_salva(conta) if outra else ler_cota()
     if not so_limite_real:
         pausa = pausa_semanal(c)
         if pausa:
@@ -294,7 +480,10 @@ def cota_permite(agora=None, previsto=0.0, ignorar_janela=False, regra_manha=Tru
     if (ignorar_janela or so_limite_real) and (not bloq or bloq <= agora):
         tipo, bloq = _limite_lido(agora, c)
     if (not bloq or bloq <= agora) and so_limite_real:
-        d_pl = ((CC.ler().get("uso") or {}).get(conta) if outra else PLANO.get("dados")) or {}
+        if por_identidade:
+            d_pl = _uso_do_perfil(conta, agora)
+        else:
+            d_pl = ((CC.ler().get("uso") or {}).get(conta) if outra else PLANO.get("dados")) or {}
         for chave_p in ("semana", "sessao"):
             pct_p, quando_p = d_pl.get(f"{chave_p}_pct"), d_pl.get(f"{chave_p}_reinicia")
             try:
@@ -420,6 +609,10 @@ _TITULO_SEM_PROCESSO = {
 
 
 def _cota_da_conta(pid=None):
+    from jasei.ia import piloto
+
+    if pid and piloto.ligado():
+        return cota_por_identidade(pid)
     if not pid or pid == CC.ativo():
         return ler_cota()
     return CC._cota_salva(pid)
@@ -632,7 +825,8 @@ def avisar_uso_ia(inicio_ts, tipo, conta, modelo, tokens, limite, *, custo=None,
 
 
 def registrar_uso_claude(inicio_ts, saida="", limite=False, custo=None, tipo="outro", *, detalhado=False, perfil=None):
-    if perfil is None:
+    from jasei.ia import piloto
+    if perfil is None and not piloto.ligado():
         return _registrar_uso_claude(inicio_ts, saida, limite, custo, tipo, detalhado)
     with CC.TROCA:
         return _registrar_uso_claude(inicio_ts, saida, limite, custo, tipo, detalhado, perfil)
@@ -641,14 +835,20 @@ def registrar_uso_claude(inicio_ts, saida="", limite=False, custo=None, tipo="ou
 def _registrar_uso_claude(inicio_ts, saida, limite, custo, tipo, detalhado, perfil=None):
     """Anota o consumo da chamada e a janela do plano: pela mensagem de limite (exata) ou pela 1ª chamada
     do robô (estimada). No limite: bloqueia novas chamadas até o reinício e mede o tamanho da janela/semana."""
-    if perfil is None and CC.ultima_troca() > inicio_ts:                 # a chamada começou na conta anterior: não suja a cota da nova
+    from jasei.ia import piloto
+
+    por_identidade = piloto.ligado()
+    if not por_identidade and perfil is None and CC.ultima_troca() > inicio_ts:                 # a chamada começou na conta anterior: não suja a cota da nova
         N.evento("cota", etapa="uso_de_conta_anterior_descartado", conta=CC.ativo(), chamada=tipo, consumo=custo, limite=limite)
         return
-    ativa = perfil is None or perfil == CC.ativo()
+    conta_alvo = (perfil or CC.ativo()) if por_identidade else perfil
+    ativa = (not por_identidade) and (perfil is None or perfil == CC.ativo())
     if ativa:
         registrar_consumo(custo, tipo, detalhado=detalhado)
     try:
-        if perfil is None:
+        if por_identidade:
+            avisar_uso_claude(inicio_ts, tipo, custo, limite, perfil=conta_alvo)
+        elif perfil is None:
             avisar_uso_claude(inicio_ts, tipo, custo, limite)
         else:
             avisar_uso_claude(inicio_ts, tipo, custo, limite, perfil=perfil)
@@ -660,17 +860,18 @@ def _registrar_uso_claude(inicio_ts, saida, limite, custo, tipo, detalhado, perf
     if ativa and N.PLANO_APOS_ANALISE and N.PLANO_AUTO_MIN and tipo in TIPOS_LER_DEPOIS and (perto or plano_idade_min() >= N.PLANO_DEPOIS_MIN):
         threading.Thread(target=ler_plano_auto, kwargs={"depois": tipo, "consumo": custo}, daemon=True).start()
     agora = datetime.now()
+    valor = None
     with COTA_TRAVA:
         if ativa:
             c = ler_cota()
         else:
             try:
-                arq = _arq_cota_da_conta(perfil)
+                arq = _arq_cota_do_perfil(conta_alvo) if por_identidade else _arq_cota_da_conta(perfil)
             except OSError as erro:
-                N.evento("erro", onde="registrar_uso_claude", conta=perfil, etapa="ler_cota", erro=type(erro).__name__)
+                N.evento("erro", onde="registrar_uso_claude", conta=conta_alvo, etapa="ler_cota", erro=type(erro).__name__)
                 return
             if arq is None:
-                N.evento("erro", onde="registrar_uso_claude", conta=perfil, erro="conta_sem_cota")
+                N.evento("erro", onde="registrar_uso_claude", conta=conta_alvo, erro="conta_sem_cota")
                 return
             try:
                 c = json.loads(arq.read_text(encoding="utf-8"))
@@ -683,7 +884,7 @@ def _registrar_uso_claude(inicio_ts, saida, limite, custo, tipo, detalhado, perf
             except FileNotFoundError:
                 c = {}
             except (OSError, ValueError) as erro:
-                N.evento("erro", onde="registrar_uso_claude", conta=perfil, etapa="ler_cota", erro=type(erro).__name__)
+                N.evento("erro", onde="registrar_uso_claude", conta=conta_alvo, etapa="ler_cota", erro=type(erro).__name__)
                 return
             if custo is not None:
                 valor = round(float(custo), 4)
@@ -722,12 +923,13 @@ def _registrar_uso_claude(inicio_ts, saida, limite, custo, tipo, detalhado, perf
             gravar_cota(c)
         else:
             try:
+                arq.parent.mkdir(parents=True, exist_ok=True)
                 N._gravar_json_atomico(arq, c)
             except OSError as erro:
-                N.evento("erro", onde="registrar_uso_claude", conta=perfil, etapa="gravar_cota", erro=type(erro).__name__)
+                N.evento("erro", onde="registrar_uso_claude", conta=conta_alvo, etapa="gravar_cota", erro=type(erro).__name__)
                 return
             if custo is not None:
-                N.evento("cota", etapa="consumo", conta=perfil, chamada=tipo, consumo=valor, detalhado=detalhado)
+                N.evento("cota", etapa="consumo", conta=conta_alvo, chamada=tipo, consumo=valor, detalhado=detalhado)
 
 
 # --- minuciosas de fundo pelo teto diário da semana, nas viradas de janela e na reta final
@@ -1042,12 +1244,15 @@ def fundo_permite(agora=None):
 def reta_de_alguma_conta(agora):
     """Nome da conta (Claude, Gemini ou Codex) em reta final que ainda pode trabalhar agora, ou "". Uma conta do
     Claude nessa situação passa a ser a ativa, para o trabalho ir para ela."""
+    from jasei.ia import piloto
+
     if not CC.arq().exists():
         return ""
     a = next((a for a in CC.ordem(agora, incluir_gemini=AN.gemini_no_rodizio(), noite=False) if a["pode"] and a["reta"]), None)
     if not a:
         return ""
-    if a["pid"] not in CC.AG.CONTAS and a["pid"] != CC.ativo():
+    # 2026-12-09 (dono): com carrossel ligado não troca a conta global.
+    if not piloto.ligado() and a["pid"] not in CC.AG.CONTAS and a["pid"] != CC.ativo():
         CC.usar(a["pid"], por="reta final")
     return CC.nome(a["pid"])
 
@@ -1529,22 +1734,25 @@ def _aplicar_leitura_no_dict(c, d, fonte, agora, conta=None, checar_pausa=True):
 def _arq_cota_da_conta(pid):
     """Arquivo de cota de um perfil: ARQ_COTA para o ativo; PASTA_COTAS para os demais."""
     if pid == CC.ativo():
-        return ARQ_COTA
+        return _arq_cota()
     i = CC.identidade(pid)
     if not i.get("email"):
         return None
     base = arq_cota_de({"email": i["email"], "org": i.get("org", ""), "plano": ""})
-    arqs = sorted(PASTA_COTAS.glob(base.stem + "*.json"), key=lambda f: f.stat().st_mtime) if PASTA_COTAS.exists() else []
+    pasta = _pasta_cotas()
+    arqs = sorted(pasta.glob(base.stem + "*.json"), key=lambda f: f.stat().st_mtime) if pasta.exists() else []
     return arqs[-1] if arqs else base
 
 
 def registrar_leitura_da_conta(pid, d, fonte="lida no Claude Code"):
     """2026-11-27.6 (Pedido 4): grava leitura no histórico da conta pid (ativa ou secundária em _cotas/)."""
-    if pid == CC.ativo():
+    from jasei.ia import piloto
+
+    if not piloto.ligado() and pid == CC.ativo():
         return registrar_leitura_plano(d, fonte=fonte)
     agora = datetime.now()
     with COTA_TRAVA:
-        arq = _arq_cota_da_conta(pid)
+        arq = _arq_cota_do_perfil(pid) if piloto.ligado() else _arq_cota_da_conta(pid)
         if not arq:
             return False
         try:
@@ -1553,7 +1761,7 @@ def registrar_leitura_da_conta(pid, d, fonte="lida no Claude Code"):
             c = {}
         _aplicar_leitura_no_dict(c, d, fonte, agora, conta=pid, checar_pausa=False)
         try:
-            PASTA_COTAS.mkdir(parents=True, exist_ok=True)
+            arq.parent.mkdir(parents=True, exist_ok=True)
             N._gravar_json_atomico(arq, c)
             return True
         except OSError:
@@ -1563,6 +1771,10 @@ def registrar_leitura_da_conta(pid, d, fonte="lida no Claude Code"):
 
 def registrar_leitura_plano(d, fonte="lida no claude.ai"):
     """Grava uma leitura da página de uso: janela (fim e %), semana (% e reinício) e o bloqueio, se 100%."""
+    from jasei.ia import piloto
+
+    if piloto.ligado():
+        return registrar_leitura_da_conta(CC.ativo(), d, fonte=fonte)
     agora = datetime.now()
     with COTA_TRAVA:
         c = ler_cota()
@@ -1672,6 +1884,8 @@ def ler_plano_auto(forcar=False, depois="", consumo=None):
 
 
 def _ler_plano_auto(depois, consumo):
+    from jasei.ia import piloto
+
     perfil = CC.ativo()                          # a conta pode trocar durante a leitura
     try:
         d = ler_uso_pelo_claude_code()
@@ -1690,11 +1904,14 @@ def _ler_plano_auto(depois, consumo):
              sessao_reinicia=d.get("sessao_reinicia"), semana_reinicia=d.get("semana_reinicia"))
     if d.get("ok"):
         CC.guardar_uso(perfil, d)
-        if registrar_leitura_plano(d, fonte="lida no Claude Code"):
+        fonte = "lida no Claude Code"
+        gravou = registrar_leitura_da_conta(perfil, d, fonte) if piloto.ligado() else registrar_leitura_plano(d, fonte=fonte)
+        if gravou:
             return True
         PLANO.update(ok=False, motivo=FALHA_GRAVACAO_COTA)
         return False
-    ADM.marcar_leitura(perfil, falhou=True)
+    if not piloto.ligado():
+        ADM.marcar_leitura(perfil, falhou=True)
     if d.get("desativada"):
         if PLANO["avisou"] != datetime.now().date().isoformat():
             PLANO["avisou"] = datetime.now().date().isoformat()
@@ -1737,7 +1954,17 @@ def claude_email():
 # robô) para a conta nova: sai da antiga e entra na nova, pedindo aqui o código do e-mail.
 ARQ_CONTA = N.BASE / "estado" / "_conta_claude.json"
 PASTA_COTAS = N.BASE / "estado" / "_cotas"
+_ARQ_CONTA_INICIAL = ARQ_CONTA
+_PASTA_COTAS_INICIAL = PASTA_COTAS
 CONTA_CONFERIR_MIN = 30          # confere a conta de tempos em tempos, além de quando o login do Claude Code muda
+
+
+def _arq_conta():
+    return ARQ_CONTA if ARQ_CONTA != _ARQ_CONTA_INICIAL else (N.BASE / "estado" / "_conta_claude.json")
+
+
+def _pasta_cotas():
+    return PASTA_COTAS if PASTA_COTAS != _PASTA_COTAS_INICIAL else (N.BASE / "estado" / "_cotas")
 
 
 def conta_logada():
@@ -1762,7 +1989,7 @@ def conta_logada():
 
 def ler_conta():
     try:
-        return json.loads(ARQ_CONTA.read_text(encoding="utf-8"))
+        return json.loads(_arq_conta().read_text(encoding="utf-8"))
     except Exception:
         return {}
 
@@ -1780,7 +2007,7 @@ def rotulo_conta(c):
 
 def arq_cota_de(conta):
     """Arquivo que guarda a cota de uma conta: uma por e-mail + organização + plano."""
-    return PASTA_COTAS / (re.sub(r"[^\w@.+-]+", "_", "_".join(conta.get(k) or "" for k in ("email", "org", "plano"))) + ".json")
+    return _pasta_cotas() / (re.sub(r"[^\w@.+-]+", "_", "_".join(conta.get(k) or "" for k in ("email", "org", "plano"))) + ".json")
 
 
 def conferir_conta(silencioso=False):
@@ -1791,6 +2018,9 @@ def conferir_conta(silencioso=False):
 
 
 def _conferir_conta(silencioso):
+    from jasei.ia import piloto
+
+    por_identidade = piloto.ligado()
     logada = conta_logada()
     if not logada:
         return False
@@ -1801,32 +2031,50 @@ def _conferir_conta(silencioso):
             antes, nova, conhecida = troca["antes"], troca["nova"], troca["conhecida"]
         else:
             nova, antes = logada, ler_conta()
+            if por_identidade and not isinstance(antes, dict):
+                antes = {}
+            if por_identidade and not antes.get("email"):
+                # Na ausência do registro, o login ativo vincula o saldo legado.
+                arqs = _arquivos_cota_identidade(nova)
+                if c or arqs:
+                    _arquivar_cota_piloto(nova)
+                    c = _ler_cotas(arqs + [_arq_cota_da_identidade(nova)], datetime.now())
+                    if not gravar_cota(c):
+                        return False
             # O limite é da organização e do plano. Campo vazio na resposta não conta como troca.
             if antes.get("email") == nova["email"] and all(
                     not nova[k] or (antes.get(k) or nova[k]) == nova[k] for k in ("org", "plano")):
                 if antes != nova:
-                    N._gravar_json_atomico(ARQ_CONTA, {k: v or antes.get(k, "") for k, v in nova.items()})
+                    N._gravar_json_atomico(_arq_conta(), {k: v or antes.get(k, "") for k, v in nova.items()})
                 return False
             if antes.get("email"):
-                PASTA_COTAS.mkdir(parents=True, exist_ok=True)
-                N._gravar_json_atomico(arq_cota_de(antes), c)
+                pasta = _pasta_cotas()
+                pasta.mkdir(parents=True, exist_ok=True)
+                if por_identidade:
+                    _arquivar_cota_piloto(antes)
+                else:
+                    N._gravar_json_atomico(arq_cota_de(antes), c)
                 c, conhecida = {}, False
                 alvo = arq_cota_de(nova)
                 if not alvo.exists():
                     base_sem_plano = arq_cota_de({**nova, "plano": ""})
-                    arqs = sorted(PASTA_COTAS.glob(base_sem_plano.stem + "*.json"), key=lambda f: f.stat().st_mtime)
+                    arqs = sorted(pasta.glob(base_sem_plano.stem + "*.json"), key=lambda f: f.stat().st_mtime)
                     if arqs:
                         alvo = arqs[-1]
-                try:            # só a da mesma conta + organização + plano (ou histórico prévio da conta)
-                    c, conhecida = json.loads(alvo.read_text(encoding="utf-8")), True
-                except Exception:
-                    pass
+                if por_identidade:
+                    c = _ler_cotas(_arquivos_cota_identidade(nova), datetime.now())
+                    conhecida = bool(c)
+                else:
+                    try:        # só a da mesma conta + organização + plano (ou histórico prévio da conta)
+                        c, conhecida = json.loads(alvo.read_text(encoding="utf-8")), True
+                    except Exception:
+                        pass
                 # A cota nova e o registro de retomada entram juntos. Uma falha posterior não rearquiva a cota.
                 c[_TROCA_COTA] = {"antes": antes, "nova": nova, "conhecida": conhecida}
                 if not gravar_cota(c):
                     return False
-        ARQ_CONTA.parent.mkdir(parents=True, exist_ok=True)
-        N._gravar_json_atomico(ARQ_CONTA, nova)
+        _arq_conta().parent.mkdir(parents=True, exist_ok=True)
+        N._gravar_json_atomico(_arq_conta(), nova)
         try:
             cfg = json.loads(ARQ_CLAUDE.read_text(encoding="utf-8"))
         except Exception:
@@ -1836,7 +2084,7 @@ def _conferir_conta(silencioso):
         if not antes.get("email"):               # primeira vez: só anota a conta atual
             return False
         del c[_TROCA_COTA]
-        N._gravar_json_atomico(ARQ_COTA, c)
+        N._gravar_json_atomico(_arq_cota(), c)
     PLANO.update(ok=None, dados={}, motivo="", ultima="", ts=0.0, avisou="", login_em=0)
     N.evento("conta_claude", antes=antes.get("email", ""), agora=nova["email"], plano=nova["plano"],
              conhecida=conhecida, silencioso=silencioso)
@@ -1876,6 +2124,8 @@ def relogio_conta():
     """Confere a conta do Claude Code quando os arquivos de login mudam (/login, /logout) ou a cada
     CONTA_CONFERIR_MIN; `claude auth status` leva uns segundos, por isso não roda a todo minuto.
     Também aciona a releitura na virada de 5 h (Pedido 1), a escolha do dia (Pedido 7) e a troca automática."""
+    from jasei.ia import piloto
+
     vistos, ultima = None, 0.0
     while True:
         if N.KILL["ativo"]:
@@ -1888,7 +2138,9 @@ def relogio_conta():
                 conferir_conta()
             CC.virada_5h_relogio()
             CC.plano_dia_relogio()
-            CC.trocar_se_esgotada()
+            # 2026-12-09 (dono): com carrossel ligado o relógio não troca a conta global.
+            if not piloto.ligado():
+                CC.trocar_se_esgotada()
         except Exception as e:
             N.evento("erro", onde="relogio_conta", erro=repr(e)[:300])
         time.sleep(60)

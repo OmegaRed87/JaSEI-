@@ -313,7 +313,8 @@ class PropagacaoPrioridadeTests(unittest.TestCase):
         self.tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self.tmp.cleanup)
         self.base = Path(self.tmp.name)
-        for p in (patch.object(U, "BASE", self.base), patch.object(R, "BASE", self.base), U.usar("GEREST")):
+        for p in (patch.object(U, "BASE", self.base), patch.object(R, "BASE", self.base),
+                  patch.object(N, "BASE", self.base), U.usar("GEREST")):
             self.enterContext(p)
         self.dia = self.base / "caixa" / "2026-12-04"
         (self.dia / "_indice.tsv").parent.mkdir(parents=True, exist_ok=True)
@@ -369,7 +370,7 @@ class PropagacaoPrioridadeTests(unittest.TestCase):
             wb.close()
 
         # Rotinas (_candidatos_da_unidade): p_alta na fila antes de p_media e p_baixa
-        with patch.object(N, "CLASSES_PROFUNDA_AUTO", ("Diligência de órgão de controle", "Outros")), \
+        with patch.object(RT, "CLASSES_PROFUNDA_AUTO", ("Diligência de órgão de controle", "Outros")), \
                 patch.object(RT, "correcoes_pendentes", return_value=set()), \
                 patch.object(RT, "ler_profundas", return_value={}), \
                 patch.object(RT.AN, "ler_interrompidas", return_value=set()), \

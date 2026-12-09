@@ -745,7 +745,8 @@ def _sugestoes_orcamento(dir_rev, painel, *, decisao=None):
     pedido.update(indices=indices, levantamento="levantamento.json")
     if "resultado" in pedido:
         pedido["resultado"] = "resultado.json"
-    instrucao = AN.instrucao_de("orcar-projeto.md", "sugestoes_pedido.json sugestoes.json", pasta, recorte=True)
+    instrucao = AN.instrucao_de("orcar-projeto.md", "sugestoes_pedido.json sugestoes.json", pasta, recorte=True,
+                                decisao_piloto=decisao)
     arquivos = AN.executar_arquivos_avulsos(
         numero, instrucao, "orcamento" if decisao else "conferencia", entradas, ("sugestoes.json",), painel=painel,
         insumos_json={"sugestoes_pedido.json": pedido}, **AN.opcoes_ia_avulsa(decisao))

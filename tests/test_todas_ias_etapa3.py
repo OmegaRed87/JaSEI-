@@ -32,6 +32,7 @@ class ServicosAvulsos(unittest.TestCase):
             self.gravar(arq, {"anterior": True})
 
         self.mock(AN.N, "BASE", self.raiz)
+        self.mock(AN.sei_unidades, "BASE", self.raiz)
         self.mock(RD.PN, "PASTA_MODELOS", self.raiz / "modelos")
         self.mock(AN.N, "CHAT_ID", AN.N.chat_atual())
         self.mock(AN.FP, "pedir", side_effect=lambda _, f, *a, processos, chave, permissao, **k: f(*a, **k))
@@ -177,7 +178,7 @@ class ServicosAvulsos(unittest.TestCase):
         self.executor.side_effect = responder
         self.assertTrue(G.sugestoes_do_claude(self.rev, {}))
         AN.instrucao_de.assert_called_once_with(
-            "orcar-projeto.md", "sugestoes_pedido.json sugestoes.json", self.pasta, recorte=True)
+            "orcar-projeto.md", "sugestoes_pedido.json sugestoes.json", self.pasta, recorte=True, decisao_piloto=None)
 
     def test_claude_troca_apos_falha_de_spawn(self):
         from contextlib import nullcontext

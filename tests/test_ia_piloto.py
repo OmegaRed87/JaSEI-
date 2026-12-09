@@ -251,9 +251,16 @@ class PilotoTests(unittest.TestCase):
         self.assertFalse(self.escolher.call_args.kwargs["interativo"])
         vaga.assert_not_called()
         claude = self.mock(D, "_dom_claude", return_value=(True, "teste"))
+        self.escolher.return_value = {"ok": False, "motivo": "sem oferta na camada", "espera_ate": None}
+        ok, aviso = D.dom_claude("instrução", "texto", modelo="haiku")
+        self.assertFalse(ok)
+        self.assertIn("Sem oferta autorizada para o modelo haiku", aviso)
+        self.assertFalse(self.escolher.call_args.kwargs["ofertas"])
+        claude.assert_not_called()
+        piloto.ligar(False)
         self.assertEqual(D.dom_claude("instrução", "texto", modelo="haiku"), (True, "teste"))
         claude.assert_called_once_with("instrução", "texto", "haiku", None, chat=None)
-        self.escolher.assert_called_once()
+        self.assertEqual(self.escolher.call_count, 2)
         executar_ag.assert_called_once()
 
     def test_pergunte_usa_modelo_no_comando_e_nao_tenta_outro_slot(self):

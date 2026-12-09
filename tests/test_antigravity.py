@@ -656,6 +656,24 @@ class AreaTests(unittest.TestCase):
         self.assertEqual(popen.call_args.kwargs["stdin"], subprocess.DEVNULL)
         self.assertEqual(popen.call_args.kwargs["cwd"], area)
 
+    def test_rodar_notifica_inicio_somente_apos_popen(self):
+        area = self.areas / NOME
+        area.mkdir(parents=True)
+        proc = Mock(returncode=0)
+        proc.communicate.return_value = ("concluído", None)
+        proc.poll.return_value = 0
+        for livre in (False, True):
+            with (self.subTest(livre=livre), patch.object(N, "BASE", self.base), N.usar_tarefa(N.Tarefa()),
+                  patch.object(AG, "preparar_area", return_value=area), patch.object(AG, "pedido", return_value="pedido"),
+                  patch.object(AG, "disponivel", return_value=True), patch.object(N, "evento"),
+                  patch.object(N, "vez_do_claude", return_value=nullcontext(livre)),
+                  patch.object(AG.subprocess, "Popen", return_value=proc) as popen):
+                iniciar = Mock(side_effect=popen.assert_called_once)
+                codigo, _, _ = AG.rodar(NUMERO, self.pasta, ROTEIRO, ao_iniciar=iniciar)
+                self.assertEqual(codigo, 0 if livre else -3)
+                self.assertEqual(iniciar.call_count, int(livre))
+                self.assertEqual(popen.call_count, int(livre))
+
     def test_gemini_e_codex_recebem_a_continuacao_da_minuciosa(self):
         roteiro = "analisar-minucioso.md"
         documento = "Memorial (1234567)"
@@ -998,7 +1016,7 @@ class IntegracaoTests(unittest.TestCase):
                 patch.object(N, "modulo_resumo", return_value=sei_resumo), \
                 patch.object(sei_resumo, "analise_de", return_value=(atual, "")), \
                 patch.object(AN, "preparar_contexto_relacionados") as contexto, \
-                patch.object(AN, "instrucao_de", side_effect=lambda *args: contexto.call_count and "instrução"), \
+                patch.object(AN, "instrucao_de", side_effect=lambda *args, **kwargs: contexto.call_count and "instrução"), \
                 patch.object(N, "AGY_CONTA", "agy2"), patch.object(AG, "disponivel", return_value=True), \
                 patch.object(AG, "rodar", return_value=(0, "", Path(d))) as rodar, \
                 patch.object(AG, "ler_analise", return_value=candidata), patch.object(AG, "importar") as importar:

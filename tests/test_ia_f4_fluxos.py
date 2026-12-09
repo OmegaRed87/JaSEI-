@@ -219,19 +219,42 @@ class FluxosF4(BaseF4):
         self.assertEqual(self.ag.call_count, 2)
 
     def test_minuciosa_em_duas_rodadas_com_restricoes(self):
+        from test_ia_f5_minuciosa import etapas_simuladas
+
         self.preparar_analise()
-        self.mock(RT, "_documentos_da_pasta", return_value=({}, [1]))
-        self.mock(RT, "estado_parcial", side_effect=["", "continuar", "continuar"])
-        self.mock(RT, "resultado_minuciosa", side_effect=["parcial", "ok"])
-        self.mock(RT, "arq_parcial", return_value=self.gravar("parcial.json", {"pendentes": [1]}))
-        self.mock(AN, "instrucao_continuacao_minuciosa", return_value="continuação")
+        (self.pasta / "documentos").mkdir(exist_ok=True)
+        (self.pasta / "documentos" / "oficio.txt").write_text("O ofício pede a revisão das medições.")
+        self.gravar("dados.json", {"documentos": [{"nome": "Ofício (1234567)", "id": 1, "arquivo": "oficio.txt"}]})
+        self.mock(RT.sei_unidades, "BASE", new=self.base)
+        self.mock(AN, "acesso_processo_avulso", return_value=True)
+        self.mock(AN, "carimbar_arquivo")
+        self.enterContext(etapas_simuladas())
+
+        def rodar(numero, area, tarefa, *, avulsa, decisao_piloto, ao_iniciar, **opcoes):
+            piloto.iniciar(decisao_piloto)
+            ao_iniciar()
+            entradas = {nome: arquivo for arquivo, nome in avulsa[1]}
+            pendentes = json.loads(entradas["itens_pendentes.json"].read_text())
+            if self.ag.call_count == 1:
+                item = pendentes["doc/1"]
+                N._gravar_json_atomico(area / item["saida"],
+                                       {"chave": "doc/1", "evidencia": {"fonte": "processo/documentos/oficio.txt",
+                                                                       "localizacao": "página 1"},
+                                        "achado": "O ofício pede a revisão das medições."})
+                return 1, "limite", area
+            self.assertEqual(pendentes, {})
+            self.assertIn("doc/1", json.loads(entradas["itens_confirmados.json"].read_text()))
+            N._gravar_json_atomico(area / "analise.json", {"pedido": "Pedido", "profundidade": "minuciosa"})
+            return 0, "", area
+
+        self.ag.side_effect = rodar
         pedido = dict(conta="codex2", slot="codex2", modelo="modelo-ofertado", esforco="high")
         ok, _ = AN.analisar_processo_agora(NUMERO, comando="analisar-minucioso.md", manual=True, pedido_ia=pedido)
         self.assertTrue(ok)
         self.assertEqual([c.args[0] for c in self.decidir.call_args_list], ["minuciosa", "minuciosa"])
         self.assertEqual(self.decidir.call_args.kwargs["restricoes"],
                          {"contas": ["codex2"], "modelos": ["modelo-ofertado"], "esforco": "high"})
-        self.assertEqual(self.ag.call_args.kwargs["continuacao"], "continuação")
+        self.assertEqual(self.ag.call_count, 2)
 
     def test_conta2_fixa_ambiente_modelo_esforco_e_contabilizacao(self):
         self.preparar_analise()

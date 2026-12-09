@@ -730,8 +730,8 @@ class RevisaoF4Tests(BaseF4Tests):
         self.assertFalse(d["ok"], d)
 
     def test_slot_desligado_nao_herda_oferta_do_irmao(self):
-        self.configurar("agy", "agy2", grupo=True)
-        AG.ligada.side_effect = lambda conta: conta == "agy"
+        cfg = self.configurar("agy", "agy2", grupo=True)
+        cfg["contas"]["agy2"]["ligada"] = False
         self.mock(CC, "ler", return_value={"uso": {"agy": self.uso()}})
         d = piloto.decidir("analise", interativo=True, agora=AGORA, restricoes={"contas": ["agy2"]})
         self.assertFalse(d["ok"], d)
@@ -862,17 +862,19 @@ class RevisaoF4Tests(BaseF4Tests):
 
     def test_negado_nao_troca_gemini_por_codex_ou_gemini_de_outra_cota(self):
         cfg = self.configurar("agy", "agy2", "codex")
+        cfg["contas"]["agy2"]["ligada"] = False
+        cfg["contas"]["codex"]["ligada"] = False
         cfg["camadas"]["dia"] = ["neon", "sol"]
         uso_agy = self.uso()
         uso_outras = self.uso()
         self.mock(CC, "ler", return_value={"uso": {"agy": uso_agy, "codex": uso_outras}})
         self.mock(historico, "custo_previsto", return_value={"janela": 0.01, "semana": 0.01})
         # Só agy está habilitada inicialmente. Depois da sonda, sobram ofertas de outros grupos.
-        AG.ligada.side_effect = lambda conta: conta == "agy"
         CC.ler.return_value["uso"]["agy2"] = dict(uso_outras)
 
         def sondar(conta):
-            AG.ligada.side_effect = lambda c: c in ("agy2", "codex")
+            cfg["contas"]["agy2"]["ligada"] = True
+            cfg["contas"]["codex"]["ligada"] = True
             uso_agy.update(self.uso(AGORA + timedelta(seconds=50), semana=0.97))
             return uso_agy
 
@@ -883,13 +885,14 @@ class RevisaoF4Tests(BaseF4Tests):
         self.assertEqual(piloto._RESERVAS, {})
 
     def test_negado_repete_na_outra_gemini_da_mesma_cota(self):
-        self.configurar("agy", "agy2", grupo=True)
+        cfg = self.configurar("agy", "agy2", grupo=True)
+        cfg["contas"]["agy2"]["ligada"] = False
         uso = self.uso()
         self.mock(CC, "ler", return_value={"uso": {"agy": uso}})
-        AG.ligada.side_effect = lambda conta: conta == "agy"
 
         def sondar(conta):
-            AG.ligada.side_effect = lambda c: c == "agy2"
+            cfg["contas"]["agy"]["ligada"] = False
+            cfg["contas"]["agy2"]["ligada"] = True
             uso.update(self.uso(AGORA + timedelta(seconds=50)))
             return uso
 

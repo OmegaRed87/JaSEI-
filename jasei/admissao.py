@@ -240,8 +240,19 @@ def _contas(tipo, previsto, agora, elegiveis=None, fundo_ativo=None):
     return contas
 
 
+def _piloto_ligado():
+    # 2026-12-09 (dono): com o carrossel ligado, a sombra antiga não grava avaliações.
+    try:
+        from jasei.ia import piloto
+        return bool(piloto.ligado())
+    except Exception:
+        return False
+
+
 def marcar_leitura(conta, *, falhou):
     """Registra o resultado das leituras já feitas pelo robô."""
+    if _piloto_ligado():
+        return
     try:
         with TRAVA:
             if falhou:
@@ -284,6 +295,8 @@ def _erro(origem, erro, dados=None):
 
 def _registrar(origem, tipo, atual, conta, motivo, *, previsto=None, agora=None, processo=None,
                escopo=None, reservar=False, contar=True, fundo_ativo=None):
+    if _piloto_ligado():
+        return None
     dados = {"origem": origem, "tipo": tipo, "previsto": previsto, "processo": processo,
              "robo": {"admite": atual, "conta": conta, "motivo": motivo}}
     try:
@@ -333,11 +346,16 @@ def _registrar(origem, tipo, atual, conta, motivo, *, previsto=None, agora=None,
 
 
 def observar(*args, **kwargs):
+    if _piloto_ligado():
+        return
     _registrar(*args, **kwargs)
 
 
 @contextmanager
 def chamada(origem, tipo, conta, **kwargs):
+    if _piloto_ligado():
+        yield
+        return
     reserva = _registrar(origem, tipo, True, conta, "", reservar=True, **kwargs)
     try:
         yield

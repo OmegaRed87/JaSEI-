@@ -184,6 +184,7 @@ def _tokens_codex(conta, area, iniciado, sessoes=None):
 
 def ler_uso(conta, grupo=None, *, forcar=False):
     from jasei import contas_claude as CC
+    from jasei.ia import piloto
 
     perfil = CONTAS[conta]
     if perfil["tipo"] == "codex":
@@ -194,7 +195,8 @@ def ler_uso(conta, grupo=None, *, forcar=False):
             _chamada_minima_codex(conta)            # como no Claude: uma chamada curta grava a cota atual
             uso = _uso_codex(conta, _hora_local(datetime.now(FUSO))) or uso
         if not uso:
-            ADM.marcar_leitura(conta, falhou=True)
+            if not piloto.ligado():
+                ADM.marcar_leitura(conta, falhou=True)
         else:
             CC.guardar_uso(conta, uso)
         return uso
@@ -204,14 +206,16 @@ def ler_uso(conta, grupo=None, *, forcar=False):
         proc = subprocess.run([str(perfil["bin"]), "usage"], env=env, capture_output=True,
                               text=True, encoding="utf-8", errors="replace", timeout=60)
     except (OSError, subprocess.TimeoutExpired):
-        ADM.marcar_leitura(conta, falhou=True)
+        if not piloto.ligado():
+            ADM.marcar_leitura(conta, falhou=True)
         return None
     grupo_padrao = grupo_uso(conta)
     grupo_alvo = grupo or grupo_padrao
     agora_dt = datetime.now()
     uso = interpretar_uso(proc.stdout, agora_dt, grupo_alvo) if proc.returncode == 0 else None
     if not uso:
-        ADM.marcar_leitura(conta, falhou=True)
+        if not piloto.ligado():
+            ADM.marcar_leitura(conta, falhou=True)
     else:
         CC.guardar_uso(conta, {**uso, "grupo": grupo_alvo}, apenas_grupo=grupo_alvo != grupo_padrao)
         # 2026-12-09 (dono): aproveita a mesma leitura do `agy usage` para atualizar outros grupos de uso.
@@ -825,7 +829,13 @@ def ligada(conta, registro=None):
     return CONTAS[conta]["ligada"]
 
 
-def disponivel(conta, *, grupo=None):
+def disponivel(conta, *, grupo=None, cfg=None):
+    from jasei.ia import catalogo, piloto
+
+    if piloto.ligado():
+        # 2026-12-09 (dono): com piloto ligado, disponibilidade vem do catálogo.
+        cfg = catalogo.ler_piloto() if cfg is None else cfg
+        return catalogo.conta_ligada(cfg, conta) and volta_cota(conta, grupo=grupo, cfg=cfg) is None
     return ligada(conta) and volta_cota(conta, grupo=grupo) is None
 
 
@@ -857,7 +867,7 @@ def _consumo_semanal(antes, depois, inicio=None):
 
 def rodar(numero, pasta, roteiro, *, conta="agy", painel=None, modelo_pedido=None, modelo_configurado=None,
           esforco=None, continuacao="", fundo=False, avulsa=None, acesso_ok=None, troca_so_antes=False, instrucao=None,
-          decisao_piloto=None, parar_extra=None, timeout_s=None):
+          decisao_piloto=None, parar_extra=None, timeout_s=None, ao_iniciar=None):
     from jasei import contas_claude as CC
     from jasei.ia import catalogo, cotas, piloto
 
@@ -945,16 +955,18 @@ def rodar(numero, pasta, roteiro, *, conta="agy", painel=None, modelo_pedido=Non
                 if not disponivel(conta, grupo=grupo):
                     if tentativa:
                         return proc_rc, erro_repeticao, area
-                    ADM.observar("chamada_agy", tipo_sombra, False, conta, "desligada_ou_sem_cota",
-                                 processo=processo, escopo=escopo, fundo_ativo=conta if fundo else None)
+                    if not piloto.ligado():
+                        ADM.observar("chamada_agy", tipo_sombra, False, conta, "desligada_ou_sem_cota",
+                                     processo=processo, escopo=escopo, fundo_ativo=conta if fundo else None)
                     from jasei import cota_claude as Q, usuarios as US
                     aviso_conta = (f"Conta do {cli} desligada ou sem cota." if US.nivel_de(N.chat_atual()) == "admin"
                                    else Q.aviso_limite_usuario() if volta_cota(conta, grupo=grupo) else "Serviço de análise indisponível.")
                     if avulsa:
                         raise SlotIndisponivel(aviso_conta)
                     return 1, aviso_conta, area
-                conta_em_uso.enter_context(ADM.chamada("chamada_agy", tipo_sombra, conta,
-                                                       processo=processo, escopo=escopo, fundo_ativo=conta if fundo else None))
+                if not piloto.ligado():
+                    conta_em_uso.enter_context(ADM.chamada("chamada_agy", tipo_sombra, conta,
+                                                           processo=processo, escopo=escopo, fundo_ativo=conta if fundo else None))
                 TRABALHOS_EM_USO[conta] = (tarefa, tarefa.inicio, uuid.uuid4().hex[:16])
                 EM_USO.add(conta)
                 conta_em_uso.callback(TRABALHOS_EM_USO.pop, conta, None)
@@ -1008,6 +1020,9 @@ def rodar(numero, pasta, roteiro, *, conta="agy", painel=None, modelo_pedido=Non
                         inicio_real = time.time()
                 mensagem, saida = "", ""
                 try:
+                    # 2026-12-09 (dono): esperar pela vaga não é iniciar uma rodada da minuciosa.
+                    if ao_iniciar is not None:
+                        ao_iniciar()
                     if painel:
                         acao = ({"redacao": "está redigindo o texto…", "conferencia": "está conferindo as informações",
                                  "pergunta": "está preparando a resposta"}.get(finalidade, "está executando a tarefa")

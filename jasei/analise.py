@@ -630,16 +630,13 @@ def classe_da_pasta(pasta):
         return ""
 
 
-def e_modelo_de_ponta(pasta):
-    """Identifica medições para a escolha de modelo do modo anterior.
-
-    Sem classificação, usa a especificação do processo na GERAAM.
-    """
+def e_medicao(pasta):
+    """2026-12-09 (dono): sem classificação, usa a especificação do processo na GERAAM."""
     if not pasta:
         return False
     classe = classe_da_pasta(pasta)
     if classe:
-        return classe in N.CLASSES_MODELO_DE_PONTA
+        return classe == "Medição: análise e aferição"
     if sei_unidades.ativa() != "GERAAM":
         return False
     try:
@@ -647,6 +644,12 @@ def e_modelo_de_ponta(pasta):
     except Exception:
         esp = ""
     return bool(re.search(r"medi[çc][ãa]o", esp or "", re.I))
+
+
+def e_modelo_de_ponta(pasta):
+    """Política de modelo do modo anterior."""
+    classe = classe_da_pasta(pasta) if pasta else ""
+    return classe in N.CLASSES_MODELO_DE_PONTA if classe else e_medicao(pasta)
 
 
 def e_empreendimento(pasta):
@@ -739,7 +742,7 @@ def instrucao_resposta():
             + ("Modelos da unidade: " + "; ".join(mods) + "." if mods else "A unidade não tem modelos: use só tipo_sei."))
 
 
-def instrucao_de(arquivo_comando, argumento, pasta=None, *, recorte=False):
+def instrucao_de(arquivo_comando, argumento, pasta=None, *, recorte=False, decisao_piloto=None, por_etapas=False):
     arq = N.BASE / ".claude" / "commands" / arquivo_comando
     if not arq.exists():
         raise FileNotFoundError(f"falta {arq}: reinstale o pacote (instalar.sh)")
@@ -774,7 +777,7 @@ def instrucao_de(arquivo_comando, argumento, pasta=None, *, recorte=False):
         onde += instrucao_resposta()
     if arquivo_comando == "analisar-minucioso.md" and pasta:
         reg_p, ids = RT._documentos_da_pasta(pasta)
-        continuacao = RT.estado_parcial(argumento, ids) in ("continuar", "esgotada")
+        continuacao = not por_etapas and RT.estado_parcial(argumento, ids) in ("continuar", "esgotada")
         cands = N.modulo_resumo().relacionados_auto(argumento)
         if cands:
             onde += ("\nCandidatos a processos relacionados achados por regras (confira-os primeiro no passo 3b; "
@@ -794,7 +797,7 @@ def instrucao_de(arquivo_comando, argumento, pasta=None, *, recorte=False):
         except Exception as e:
             print(f"(campos novos de {argumento}: {e})")
         try:                                             # 2026-11-13: prancha sem leitura na análise anterior é reaberta
-            sem = [] if continuacao else CM.modulo_conferencia().pranchas_a_reabrir(pasta)
+            sem = [] if continuacao or por_etapas else CM.modulo_conferencia().pranchas_a_reabrir(pasta)
             if sem:
                 onde += ("\nNa análise anterior estas pranchas ficaram sem leitura completa: " + "; ".join(sem)
                          + ". Mesmo sem documento novo, reabra cada uma agora, com os recortes ampliados (quadrantes "
@@ -855,19 +858,22 @@ def instrucao_de(arquivo_comando, argumento, pasta=None, *, recorte=False):
                    "do trabalho do orçamento (a mesma de `sugestoes.json`). "
                    "No fim, responda em no máximo 3 linhas.")
     if arquivo_comando == "analisar-minucioso.md":
-        if len(MODELO_DA_INSTRUCAO) > 200:
-            MODELO_DA_INSTRUCAO.clear()
-        MODELO_DA_INSTRUCAO[instrucao] = modelo_da_minuciosa(argumento)
-        if len(TETO_DA_INSTRUCAO) > 200:
-            TETO_DA_INSTRUCAO.clear()
-        if pasta:
-            TETO_DA_INSTRUCAO[instrucao] = teto_min
-    elif arquivo_comando == "orcar-projeto.md" or (           # 2026-11-09: orçamento sempre com Opus; cálculos e
+        # 2026-12-09 (dono): a oferta já traz o modelo. O teto segue ligado ao roteiro.
+        if not decisao_piloto and not por_etapas:
+            if len(MODELO_DA_INSTRUCAO) > 200:
+                MODELO_DA_INSTRUCAO.clear()
+            MODELO_DA_INSTRUCAO[instrucao] = modelo_da_minuciosa(argumento)
+        if not por_etapas:
+            if len(TETO_DA_INSTRUCAO) > 200:
+                TETO_DA_INSTRUCAO.clear()
+            if pasta:
+                TETO_DA_INSTRUCAO[instrucao] = teto_min
+    elif not decisao_piloto and (arquivo_comando == "orcar-projeto.md" or (  # 2026-11-09: orçamento sempre com Opus
             arquivo_comando.startswith(("analisar", "atualizar", "revisar", "conferir-calculos", "conferir-medicao",
                                         "redigir-documento"))
             and ((EMPREENDIMENTO_COM_OPUS                     # redação em empreendimento também (1º termo = nº do processo)
                   and e_empreendimento(pasta or pasta_do_processo((str(argumento).split() or [""])[0])))
-                 or e_modelo_de_ponta(pasta or pasta_do_processo((str(argumento).split() or [""])[0])))):   # 2026-12-08.6
+                 or e_modelo_de_ponta(pasta or pasta_do_processo((str(argumento).split() or [""])[0]))))):   # 2026-12-08.6
         if len(MODELO_DA_INSTRUCAO) > 200:
             MODELO_DA_INSTRUCAO.clear()
         MODELO_DA_INSTRUCAO[instrucao] = N.CLAUDE_MODELO_PROFUNDA or N.CLAUDE_MODELO
@@ -1115,8 +1121,9 @@ def rodar_claude(instrucao, painel=None, tipo=None, manual=False, vigente=None, 
             pedido_ia["previsto"] = previsto
         USO_MODELO.conta = perfil
         USO_MODELO.nome = ""
-        with ADM.chamada("chamada_claude", tipo_sombra, perfil,
-                         previsto=previsto, processo=processo, escopo=escopo):
+        sombra = (nullcontext() if decisao else ADM.chamada(
+            "chamada_claude", tipo_sombra, perfil, previsto=previsto, processo=processo, escopo=escopo))
+        with sombra:
             codigo, saida, custo = _rodar_claude(instrucao, painel, **({"modelo": modelo} if modelo else {}))
         if avulsa or decisao:
             inicio = pedido_ia.get("inicio_execucao", inicio)
@@ -1291,6 +1298,13 @@ def _executar_claude(instrucao, painel, tarefa, *, modelo=None):
             piloto.iniciar(pedido.get("piloto"))
             if tarefa.proc is None or tarefa.proc.poll() is not None:
                 tarefa.proc = proc
+            if pedido.get("ao_iniciar"):
+                try:
+                    pedido["ao_iniciar"]()
+                except OSError:
+                    proc.kill()
+                    proc.communicate()
+                    raise
     except Exception as e:
         if pedido.get("area") and isinstance(e, OSError):
             return -3, "CLI_INDISPONIVEL", None
@@ -1935,6 +1949,200 @@ def _agy_sem_analise(area, ia="Gemini"):
     return f"o {ia} terminou sem gravar analise.json; veja {area / 'agy.saida'}"
 
 
+def _rodar_etapas_minuciosa(trabalho, instrucao, painel, decisao, *, manual):
+    numero, pasta, area = trabalho.numero, trabalho.pasta, trabalho.area
+    conta = decisao["conta"]
+    claude = decisao["fabricante"] == "claude"
+    entradas = entradas_processo_avulso(numero, pasta)
+    for nome in ("correcao.json", "relacionados_contexto.md", "pranchas_conferidas.md"):
+        entradas.append((pasta / nome, Path("processo") / nome))
+    nomes = ("normas", "CLAUDE.md", ".claude/regras", ".claude/roteiros", "siglas.md", "aprendizados.md")
+    entradas.extend((N.BASE / nome, nome, N.BASE) for nome in nomes)
+    entradas.append((sei_unidades.PERFIS_DIR / sei_unidades.ativa() / "perfil.md", "perfil.md", sei_unidades.PERFIS_DIR))
+    destino = area if claude else trabalho.rodada / "insumos"
+    for entrada in entradas:
+        origem, relativo = entrada[:2]
+        if not origem.exists():
+            continue
+        _validar_origem_recorte(origem, entrada[2] if len(entrada) == 3 else None)
+        arquivo = destino / relativo
+        arquivo.parent.mkdir(parents=True, exist_ok=True)
+        if origem.is_dir():
+            shutil.copytree(origem, arquivo, ignore=lambda p, ns: AG._ignorar(p, ns, lambda n: n.startswith(".")),
+                            copy_function=shutil.copyfile if claude else _link_ou_copia)
+        elif origem.is_file():
+            (shutil.copyfile if claude else _link_ou_copia)(origem, arquivo)
+    if not claude:
+        # Mount somente leitura também para os dados que o robô entregou sobre a retomada.
+        destino.mkdir(exist_ok=True)
+        for nome in ("itens_pendentes.json", "itens_confirmados.json", "itens_confirmados",
+                     "pranchas_conferidas.md", "minuciosa_parcial.json", "calculos_parciais.json"):
+            if (area / nome).exists():
+                (area / nome).rename(destino / nome)
+    prompt = instrucao + (
+        "\n\nLeia CLAUDE.md e perfil.md no recorte. Use somente esta área. "
+        "Esta rodada segue o inventário do robô. Leia itens_pendentes.json para as chaves, fontes e destinos de saída. "
+        "Use itens_confirmados.json, pranchas_conferidas.md, processo/analise.json e minuciosa_parcial.json, quando "
+        "existirem, como contexto. Consulte o arquivo em ref para ler o achado integral e calculos_parciais.json "
+        "para retomar os cálculos, se houver. O inventário define os itens de leitura integral desta rodada, inclusive "
+        "nos passos 1 a 4 do roteiro. Reaproveite os itens confirmados sem reabrir suas fontes. "
+        "Ao concluir cada item pendente, grave imediatamente o JSON no caminho indicado em saida. "
+        "Inclua chave (idêntica à indicada) e achado (uma conclusão específica ou a lacuna encontrada). "
+        "Para documento, evidencia é um objeto com fonte (caminho relativo, como processo/documentos/001.txt, "
+        "ou processo/dados.json se a fonte estiver indisponível) e localizacao (página, seção, linha, trecho ou ID "
+        "SEI que permita verificar a leitura ou a falta da fonte). "
+        "Para folha, escreva a fonte e a localização no texto de evidencia e inclua prancha com os campos da "
+        "regra de pranchas. Preserve a página indicada no inventário. "
+        "Se a fonte for comprovadamente indisponível, inclua indisponivel com a causa e descreva em evidencia o que tentou. "
+        "Não edite o diário fornecido. Grave a síntese no analise.json da raiz da área e, quando pedido, grave "
+        "calculos_entrada.json também na raiz. Preserve os arquivos de entrada. "
+        "A cobertura será montada com os itens confirmados e as novas saídas. "
+        "No Codex, use a ferramenta de edição para gravar os JSONs."
+    )
+    registro = RT._ler_objeto(trabalho.rodada / "tentativa.json")
+
+    def acesso_ok():
+        return acesso_processo_avulso(numero)
+
+    if not claude:
+        codigo, saida, _ = AG.rodar(numero, area, RT.TAREFA_MINUCIOSA, conta=conta, painel=painel,
+                                    avulsa=(prompt_para_ia(prompt, conta), [(p, p.name) for p in destino.iterdir()], False),
+                                    acesso_ok=acesso_ok, troca_so_antes=True, fundo=not manual,
+                                    ao_iniciar=lambda: trabalho.iniciar(registro),
+                                    timeout_s=teto_profunda_min(pasta) * 60, **opcoes_ag_piloto(decisao))
+        return codigo, saida
+
+    if any(pai.match(str(negada)) for pai in (area, *area.parents)
+           for negada in _origens_negadas_claude_avulso(True)):
+        raise ValueError("A área da análise está sob uma raiz de leitura bloqueada.")
+    pedido = {"slot": conta, "avulsa": True, "area": area, "saidas": ("itens/**", "analise.json", "calculos_entrada.json"),
+              "instrucao": instrucao, "acesso_ok": acesso_ok, "piloto": decisao, "esforco": decisao.get("esforco"),
+              "ao_iniciar": lambda: trabalho.iniciar(registro)}
+    TETO_DA_INSTRUCAO[prompt] = teto_profunda_min(pasta)
+    try:
+        with usar_claude_pedido(pedido):
+            return rodar_claude(prompt, painel, "minuciosa", manual=manual, modelo=decisao["id_cli"],
+                                processo=f"{sei_unidades.ativa()}:{numero}", finalidade="analise")
+    finally:
+        TETO_DA_INSTRUCAO.pop(prompt, None)
+
+
+def _minuciosa_por_etapas(numero, pasta, painel, pedido, dados, *, manual, interativo, decisao=None):
+    # 2026-12-09 (dono): cada rodada usa uma reserva e a vaga pesada só durante o CLI.
+    tarefa = RT.TAREFA_MINUCIOSA
+    restricoes = None
+    if pedido:
+        restricoes = pedido.get("restricoes") or {"contas": [pedido["slot"]], "modelos": [pedido["modelo"]],
+                                                 "esforco": pedido["esforco"]}
+    if not acesso_processo_avulso(numero):
+        return False, US.NEGADO_RESTRITO
+    # A preparação local pode recuperar imagens e mudar o inventário de folhas.
+    try:
+        instrucao = instrucao_de("analisar-minucioso.md", numero, pasta, recorte=True, por_etapas=True)
+        trabalho = RT.EtapasMinuciosa(numero, pasta)
+    except (OSError, ValueError) as erro:
+        return False, "Não consegui preparar a análise." + CM.detalhe_erro(type(erro).__name__)
+    def publicar():
+        parcial = trabalho.parcial()
+        if not parcial.get("completa") or N.tarefa_interrompida():
+            return None
+        if not acesso_processo_avulso(numero):
+            return False, US.NEGADO_RESTRITO
+        d = parcial["decisao"]
+        dados.update(conta=d["conta"], finalidade=tarefa)
+        USO_MODELO.nome, USO_MODELO.conta = d["id_cli"], d["conta"]
+        arq = pasta / "analise.json"
+        N._gravar_json_atomico(arq, parcial["analise"], indent=2)
+        carimbar_arquivo(arq, profunda=True, pedido_ia=pedido_do_piloto(d))
+        if parcial.get("calculos"):
+            N._gravar_json_atomico(pasta / "calculos_entrada.json", parcial["calculos"], indent=2)
+            aplicar_calculos(numero, processo_travado=True)
+        trabalho.encerrar()
+        return True, ""
+
+    # 2026-12-09 (dono): reaproveita a síntese recuperada mesmo sem vaga ou cota para outra chamada.
+    try:
+        if publicado := publicar():
+            return publicado
+    except (OSError, ValueError) as erro:
+        return False, "Não consegui publicar a análise." + CM.detalhe_erro(type(erro).__name__)
+
+    manifesto = trabalho.manifesto()
+    if manifesto.get("sem_avanco", 0) >= RT.CONTINUACOES_SEM_AVANCO and not manual:
+        return False, "parcial"
+    if not interativo and manifesto.get("espera_ate") and RT._hora_espera(manifesto) > datetime.now():
+        raise EsperaIA({"motivo": manifesto.get("motivo") or "Cota em espera.",
+                        "espera_ate": manifesto["espera_ate"]}, item=numero)
+    interativo, restricoes = trabalho.pedido(interativo=interativo, restricoes=restricoes)
+
+    def guardar_espera(espera):
+        ate = espera.espera_ate or RT.proxima_leitura_uso(datetime.now())
+        trabalho.registrar(None, espera_ate=ate, motivo=espera.motivo)
+
+    if not decisao:
+        try:
+            preparar_contexto_relacionados(pasta, painel, manual=interativo, item=numero)
+        except EsperaIA as espera:
+            guardar_espera(espera)
+            raise
+    total = len(trabalho.itens)
+    porte = porte_ia(pasta)
+    recusa_local = ""
+    while not N.tarefa_interrompida() and time.time() < _prazo_claude(N.tarefa_atual()):
+        faltam = len(trabalho.faltam())
+        tamanho = (porte if not total or faltam == total else
+                   {k: max(1, (v * faltam + total - 1) // total) for k, v in porte.items() if v})
+        try:
+            with (nullcontext(decisao) if decisao else piloto.chamada(
+                    tarefa, interativo=interativo, tamanho=tamanho, restricoes=restricoes)) as d:
+                if not d["ok"]:
+                    raise EsperaIA(d, item=numero)
+                if restricoes and restricoes.get("esforco") is not None:
+                    d["esforco"] = restricoes["esforco"]
+                RT.registrar_retomada_ia(numero)
+                dados.update(conta=d["conta"], finalidade=tarefa)
+                trabalho.preparar_rodada(d)
+                try:
+                    try:
+                        codigo, saida = _rodar_etapas_minuciosa(trabalho, instrucao, painel, d, manual=interativo)
+                    except AG.SlotIndisponivel as erro:
+                        codigo, saida = -3, f"COTA_RESERVADA: {erro}"
+                finally:
+                    executou = trabalho.executou()
+                    avancou = trabalho.recolher(motivo=d.get("resultado", ""))
+                if publicado := publicar():
+                    if publicado[0]:
+                        marcar_ia_ok(d)
+                    return publicado
+                if codigo == 0 and avancou:
+                    marcar_ia_ok(d)
+                if decisao:
+                    piloto.encerrar_tentativa(d, resultado=d.get("resultado", "erro"))
+                    decisao = None
+            if N.tarefa_interrompida() or (codigo == -3 and "interrompida" in saida.lower()):
+                return False, "Análise interrompida."
+            if codigo == -3 and saida.startswith("COTA_RESERVADA"):
+                if recusa_local:
+                    raise EsperaIA({"motivo": saida, "espera_ate": RT.proxima_leitura_uso(datetime.now())}, item=numero)
+                recusa_local = saida
+                continue
+            if not executou:
+                return False, Q.explicar_claude(codigo or 1, saida)
+            recusa_local = ""
+        except EsperaIA as espera:
+            guardar_espera(espera)
+            raise
+        except AG.AcessoRevogado:
+            return False, US.NEGADO_RESTRITO
+        except (OSError, ValueError) as erro:
+            return False, "Não consegui concluir a rodada de análise." + CM.detalhe_erro(type(erro).__name__)
+        if trabalho.manifesto().get("sem_avanco", 0) >= RT.CONTINUACOES_SEM_AVANCO:
+            return False, "parcial"
+        if painel:
+            painel.atualizar(etapa=f"🔬 Continuando a análise · {len(trabalho.faltam())} itens pendentes", forcar=True)
+    return False, "Análise interrompida."
+
+
 def analisar_processo_agora(numero, painel=None, comando="analisar-processo.md", manual=False, *,
                             processo_travado=False, pedido_ia=None, so_gemini=False, decisao_piloto=None, interativo=None):
     """2026-12-08.5 (dono): a profunda pedida à mão continua sozinha até cobrir o processo inteiro, sem novo clique.
@@ -1947,7 +2155,8 @@ def analisar_processo_agora(numero, painel=None, comando="analisar-processo.md",
                                          pedido_ia=pedido_ia, so_gemini=so_gemini,
                                          **({"decisao_piloto": decisao_piloto} if decisao_piloto else {}),
                                          **({"interativo": interativo} if interativo is not None else {}))
-        if (erro != "parcial" or not manual or comando != "analisar-minucioso.md"
+        if (erro != "parcial" or not manual or comando != "analisar-minucioso.md" or decisao_piloto
+                or piloto.no_piloto("minuciosa")
                 or N.tarefa_atual().parar or N.KILL["ativo"]):
             return ok, erro
         pasta = pasta_do_processo(numero)
@@ -2022,6 +2231,12 @@ def _analisar_processo_agora(numero, painel, comando, manual, processo_travado, 
     pasta = pasta_do_processo(numero)
     if not pasta:
         return False, aviso_processo_nao_lido(numero)
+    if minuciosa and (decisao_piloto or piloto.no_piloto("minuciosa")):
+        interativo = manual if interativo is None else interativo
+        with nullcontext() if processo_travado else RT.trava_processo(numero):
+            pasta = pasta_do_processo(numero) or pasta
+            return _minuciosa_por_etapas(numero, pasta, painel, pedido_ia, dados, manual=manual,
+                                         interativo=interativo, decisao=decisao_piloto)
     estado, ids = "", []
     if minuciosa:
         _, ids = RT._documentos_da_pasta(pasta)
@@ -2081,7 +2296,8 @@ def _analisar_processo_agora(numero, painel, comando, manual, processo_travado, 
             if tem_contexto:
                 preparar_contexto_relacionados(pasta, painel, manual=manual)
         try:
-            instrucao = instrucao_de(comando, numero, pasta)
+            instrucao = instrucao_de(comando, numero, pasta,
+                                     **({"decisao_piloto": decisao_piloto} if decisao_piloto else {}))
             retomada = {}
             if motor in AG.CONTAS and estado in ("continuar", "esgotada"):
                 retomada["continuacao"] = instrucao_continuacao_minuciosa(pasta)
@@ -2283,12 +2499,12 @@ def cmd_agy(texto):
                 roteiro = "analisar-minucioso.md"
                 contexto = {"item": numero} if piloto.no_piloto("minuciosa") else {}
                 preparar_contexto_relacionados(pasta, painel, manual=True, **contexto)
-                instrucao = instrucao_de(roteiro, numero, pasta)
                 _, ids = RT._documentos_da_pasta(pasta)
                 continuacao = (instrucao_continuacao_minuciosa(pasta)
                                if RT.estado_parcial(numero, ids) in ("continuar", "esgotada") else "")
                 with admitir_ia("minuciosa", interativo=True, pasta=pasta,
                                 restricoes={"contas": [conta]}, item=numero) as d:
+                    instrucao = instrucao_de(roteiro, numero, pasta, decisao_piloto=d)
                     if d:
                         modelo = d["id_cli"]
                         opcoes = dict(modelo_pedido=modelo, esforco=d.get("esforco"), decisao_piloto=d)
@@ -2826,8 +3042,8 @@ def _conferir_medicao_no_pool(numero, comando, argumento, arq, painel, contexto,
             outra = pasta_do_processo(n)
             if outra and outra != pasta:
                 entradas.append((outra, Path("caixa") / outra.name))
-        instrucao = instrucao_de(comando, argumento, pasta, recorte=True)
         with admitir_ia("medicao", interativo=True, pasta=pasta, item=numero) as d:
+            instrucao = instrucao_de(comando, argumento, pasta, recorte=True, decisao_piloto=d)
             saidas = executar_arquivos_avulsos(numero, instrucao, "medicao" if d else "conferencia", entradas, (arq.name,),
                                                painel=painel, manual=manual, **opcoes_ia_avulsa(d))
             atual = json.loads(saidas[arq.name])
@@ -2877,9 +3093,9 @@ def _executar_saida_avulsa(numero, comando, arq, painel, *, contexto="", manual=
         item = {"processo": numero, "remessa": remessa["chave"]} if remessa else numero
         try:
             entradas = _entradas_revisao(numero, arq.parent, contexto, remessa)
-            instrucao = instrucao_de(comando, argumento, arq.parent, recorte=True)
             with admitir_ia("revisao", interativo=not na_rotina, pasta=arq.parent,
                             item=item, etapa="saidas") as d:
+                instrucao = instrucao_de(comando, argumento, arq.parent, recorte=True, decisao_piloto=d)
                 saidas = executar_arquivos_avulsos(numero, instrucao, "revisao", entradas, (arq.name,),
                                                    painel=painel, manual=manual, **opcoes_ia_avulsa(d))
                 atual = json.loads(saidas[arq.name])
@@ -2931,7 +3147,9 @@ def _conferir_calculos_avulsa(numero, pasta, painel, *, manual=False):
         slot = escolher_slot_avulso(previsto=Q.custo_previsto("analise"))
         if not slot:
             raise ValueError(aviso_sem_ia_avulsa())
-    instrucao = instrucao_de("conferir-calculos.md", numero, pasta, recorte=True)
+    # A extração da coleta antecede a reserva para que a oferta use o porte atualizado.
+    instrucao = instrucao_de("conferir-calculos.md", numero, pasta, recorte=True,
+                             decisao_piloto=piloto.no_piloto("conferencia"))
     arq_diario = pasta / "pranchas_conferidas.md"
     if arq_diario.is_symlink():
         raise ValueError("Diário de pranchas fora do recorte.")
@@ -3192,7 +3410,9 @@ def analise_minuciosa(digitos, opus=False, *, pedido_ia=None):
     chave = (unidade, numero)
     OPUS_PEDIDO.discard(chave)
     if opus:
-        pedido_ia = dict(conta="claude", slot=CC.ativo(), modelo="opus", esforco=None)
+        # 2026-12-09 (dono): Opus pode sair por qualquer conta autorizada pelo piloto.
+        pedido_ia = ({"restricoes": {"modelos": ["opus"]}} if piloto.no_piloto("minuciosa")
+                     else dict(conta="claude", slot=CC.ativo(), modelo="opus", esforco=None))
     # O pedido acompanha esta chamada da fila até o início da análise, sem sobrar para a próxima.
     escolha = {"pedido_ia": pedido_ia} if pedido_ia else {}
     tarefa_claude(f"Análise aprofundada de {numero}" + (" com Opus" if opus and US.nivel_de(N.chat_atual()) == "admin" else ""), "🔬", numero,

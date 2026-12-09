@@ -2,8 +2,12 @@
 from copy import deepcopy
 from datetime import datetime
 import json
+import threading
 
 from jasei import nucleo as N
+
+
+_TRAVA_MIGRACAO = threading.Lock()
 
 
 PADRAO = {
@@ -122,6 +126,9 @@ def validar(cfg):
         ignorados = cfg["novos_ignorados"]
         if not isinstance(ignorados, list) or any(not isinstance(item, str) for item in ignorados):
             erros.append("novos_ignorados deve ser uma lista de textos")
+    # 2026-12-09 (dono): marcador de migração única de gemini_desligadas para o catálogo.
+    if "gemini_desligadas_migradas" in cfg and not isinstance(cfg["gemini_desligadas_migradas"], bool):
+        erros.append("gemini_desligadas_migradas deve ser booleano")
     if not _fracao(cfg["tetos"].get("lote_dia"), 1):
         erros.append("teto lote_dia deve ficar em (0, 1]")
 
@@ -275,6 +282,79 @@ def gravar(cfg):
     # 2026-12-09 (dono): a configuração guarda apenas o grupo declarado pelo admin.
     persistente = {chave: valor for chave, valor in cfg.items() if chave != "_grupos_cota"}
     N._gravar_json_atomico(N.BASE / "estado" / "gestao_ia.json", persistente, indent=2)
+
+
+def migrar_desligamentos(registro=None) -> bool:
+    """2026-12-09 (dono): migra gemini_desligadas uma única vez para ligada=False no catálogo."""
+    with _TRAVA_MIGRACAO:
+        caminho = N.BASE / "estado" / "gestao_ia.json"
+        try:
+            declarado = json.loads(caminho.read_text(encoding="utf-8"))
+            cfg = _mesclar(PADRAO, declarado)
+            _validar_ou_falhar(cfg)
+        except FileNotFoundError:
+            declarado, cfg = {}, deepcopy(PADRAO)
+        except (OSError, ValueError):
+            return False
+        if cfg.get("gemini_desligadas_migradas") is True:
+            return False
+        if registro is None:
+            from jasei import contas_claude as CC
+            try:
+                registro = CC._ler_registro(CC.arq())
+            except (OSError, ValueError):
+                return False
+            if registro is None:
+                return False
+        if not isinstance(registro, dict):
+            return False
+        desligadas = registro.get("gemini_desligadas")
+        if "gemini_desligadas" in registro and (not isinstance(desligadas, list)
+                                                 or any(not isinstance(c, str) for c in desligadas)):
+            return False
+        from jasei import antigravity as AG
+
+        # 2026-12-09 (dono): a escolha gravada pelo admin tem precedência sobre o legado e o padrão.
+        declaradas = declarado.get("contas") or {}
+        for conta, dados_c in cfg["contas"].items():
+            if "ligada" not in declaradas.get(conta, {}):
+                if conta in (desligadas or ()) or (desligadas is None and conta in AG.CONTAS
+                                                    and not AG.ligada(conta, registro)):
+                    dados_c["ligada"] = False
+        cfg["gemini_desligadas_migradas"] = True
+        try:
+            gravar(cfg)
+        except OSError:
+            return False
+        return True
+
+
+def ler_piloto():
+    from jasei.ia import piloto
+
+    cfg = ler()
+    if piloto.ligado() and not cfg.get("gemini_desligadas_migradas") and migrar_desligamentos():
+        return ler()
+    return cfg
+
+
+def conta_ligada(cfg, conta):
+    from jasei import antigravity as AG, contas_claude as CC
+
+    dados = cfg["contas"].get(conta)
+    if dados is not None and not dados["ligada"]:
+        return False
+    if dados is not None and cfg.get("gemini_desligadas_migradas"):
+        return True
+    # 2026-12-09 (dono): até concluir a migração, conserva a exclusão legada.
+    try:
+        registro = CC._ler_registro(CC.arq()) or {}
+        desligadas = registro.get("gemini_desligadas", [])
+        if not isinstance(desligadas, list) or any(not isinstance(c, str) for c in desligadas):
+            return False
+        return AG.ligada(conta, registro) if conta in AG.CONTAS else CC.ligado(conta, registro)
+    except (OSError, ValueError):
+        return False
 
 
 def ler_inventario():

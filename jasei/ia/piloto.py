@@ -24,6 +24,7 @@ _TAREFAS = (
 _PERIODOS = ("janela", "semana")
 _FRESCO_REINICIO_MIN = 10
 _TRAVA = threading.RLock()
+_TRAVA_ESTADO = threading.RLock()
 _RESERVAS = {}
 _POR_IDENT = {}
 _DEBITOS = {}
@@ -51,7 +52,7 @@ def _caminho():
 
 def _estado():
     # 2026-12-09 (dono): ler e migrar sob a mesma trava usada para alternar a chave.
-    with _TRAVA:
+    with _TRAVA_ESTADO:
         try:
             dados = json.loads(_caminho().read_text(encoding="utf-8"))
         except (OSError, ValueError):
@@ -88,14 +89,24 @@ def tarefas():
 
 
 def ligar(valor: bool):
-    # 2026-12-08 (dono): começa desligado e conserva a lista de tarefas ao alternar.
-    with _TRAVA:
-        N._gravar_json_atomico(_caminho(), {**_estado(), "versao": _VERSAO, "ligado": bool(valor)})
+    _mudar_chave(bool(valor))
 
 
 def alternar():
-    with _TRAVA:
-        ligar(not ligado())
+    _mudar_chave()
+
+
+def _mudar_chave(valor=None):
+    # 2026-12-09 (dono): vincula a cota ativa antes de trocar a política ou admitir novas chamadas.
+    with CC.TROCA, Q.COTA_TRAVA, CC.TRAVA, _TRAVA_ESTADO:
+        estado = _estado()
+        if valor is None:
+            valor = not estado["ligado"]
+        if valor:
+            catalogo.migrar_desligamentos()
+        if valor != estado["ligado"]:
+            Q.reconciliar_cota_ativa(para_piloto=valor)
+        N._gravar_json_atomico(_caminho(), {**estado, "versao": _VERSAO, "ligado": valor})
 
 
 def no_piloto(tarefa):
@@ -172,17 +183,34 @@ def _sincronizar_reinicio():
         _PROXIMA_SONDA.clear()
 
 
-def _conta_ligada(conta, dados_conta):
-    return CC.ligado(conta) if dados_conta["fabricante"] == "claude" else AG.ligada(conta)
-
-
 def _leitura_grupo(cfg, leituras, conta, modelo, chave_g, agora):
     leitura = cotas.leitura_do_grupo(cfg, leituras, conta, modelo, agora=agora)
     fab, _, gu = chave_g
     if fab == "claude":
         voltas = []
-        if CC.arq().exists():
-            for membro in cotas.membros_grupo(cfg, conta):
+        membros = cotas.membros_grupo(cfg, conta)
+        if ligado():
+            # 2026-12-09 (dono): lê bloqueios reais do grupo e as regras de cada perfil.
+            try:
+                salvas = Q.cota_por_identidade(conta, agora=agora, cfg=cfg) or {}
+                voltas.append(cotas._dt_valor(salvas.get("bloqueado_ate")))
+            except (OSError, AttributeError, TypeError, ValueError):
+                pass
+            if CC.arq().exists():
+                restricoes = CC.ler().get("restricoes") or {}
+                for membro in membros:
+                    try:
+                        if CC.restricao(membro, agora):
+                            r = restricoes.get(membro) or {}
+                            ate_r = cotas._dt_valor(r.get("ate"))
+                            if ate_r and ate_r > agora:
+                                if r.get("so_noite") and Q.periodo_atual(agora) != "noturna":
+                                    ate_r = min(ate_r, Q.proxima(N.ROTINA_HORA, agora))
+                                voltas.append(ate_r)
+                    except (OSError, AttributeError, TypeError, ValueError):
+                        continue
+        elif CC.arq().exists():
+            for membro in membros:
                 try:
                     salvas = CC._cota_salva(membro) or {}
                     voltas.append(cotas._dt_valor(salvas.get("bloqueado_ate")))
@@ -203,10 +231,15 @@ def _ofertas_candidatas(cfg, tarefa, inventario, restricoes, agora, grupo_exigid
     contas_ok = set(restricoes["contas"]) if restricoes and restricoes.get("contas") is not None else None
     modelos_ok = set(restricoes["modelos"]) if restricoes and restricoes.get("modelos") is not None else None
     contas = cfg["contas"]
+    por_catalogo = ligado()
     candidatas = []
     for camada in catalogo.camadas_da_tarefa(cfg, tarefa):
         for conta, modelo in catalogo._ofertas_da_camada(cfg, camada, inventario, agora=agora):
-            if conta not in contas or not _conta_ligada(conta, contas[conta]):
+            if conta not in contas:
+                continue
+            ativa = (catalogo.conta_ligada(cfg, conta) if por_catalogo else
+                     CC.ligado(conta) if contas[conta]["fabricante"] == "claude" else AG.ligada(conta))
+            if not ativa:
                 continue
             if contas_ok is not None and conta not in contas_ok:
                 continue
@@ -291,7 +324,7 @@ def decidir(tarefa, *, interativo, agora=None, tamanho=None, restricoes=None,
     # 2026-12-09 (dono): identifica grupos que precisam de leitura nova antes de sair da trava.
     with _TRAVA:
         _sincronizar_reinicio()
-        cfg = catalogo.ler()
+        cfg = catalogo.ler_piloto()
         contas = cfg["contas"]
         inventario = descoberta.ler_inventario()
         inv_efetivo = inventario if inventario.get("contas") else {}
@@ -339,7 +372,7 @@ def decidir(tarefa, *, interativo, agora=None, tamanho=None, restricoes=None,
     # 2026-12-08 (dono): o seletor vê as reservas em curso de todas as threads.
     with _TRAVA:
         _sincronizar_reinicio()
-        cfg = catalogo.ler()
+        cfg = catalogo.ler_piloto()
         contas = cfg["contas"]
         inventario = descoberta.ler_inventario()
         inv_efetivo = inventario if inventario.get("contas") else {}
@@ -448,8 +481,11 @@ def liberar(ident):
 
 def validar_claude(slot):
     # 2026-12-08 (dono): verifica o perfil selecionado sem trocar o Claude ativo.
+    # 2026-12-09 (dono): com piloto, disponibilidade do perfil vem do catálogo.
     pasta = CC.pasta(slot)
-    if pasta is None or not pasta.is_dir() or not CC.ligado(slot):
+    if pasta is None or not pasta.is_dir():
+        return "Perfil do Claude indisponível."
+    if not (catalogo.conta_ligada(catalogo.ler_piloto(), slot) if ligado() else CC.ligado(slot)):
         return "Perfil do Claude indisponível."
     pode, motivo = Q.cota_permite(so_limite_real=True, regra_manha=False, perfil=slot)
     return "" if pode else motivo or "Conta sem cota agora."

@@ -23,7 +23,7 @@ class RespostaPelaAnalise(unittest.TestCase):
         tipos.write_text(json.dumps({"tipos": ["Despacho", "Ofício", "Termo"]}))
         with patch.object(AN, "pasta_do_processo", return_value=self.pasta), \
              patch.object(RD, "ARQ_TIPOS_DOCUMENTO", tipos), \
-             patch.object(AN, "e_modelo_de_ponta", return_value=ponta), \
+             patch.object(AN, "e_medicao", return_value=ponta), \
              patch.object(AN, "responder_medicao") as med, \
              patch.object(RD.sei_unidades, "ativa", return_value=unidade), \
              patch.object(RD.PN, "ler_modelos", return_value=MODELOS), \

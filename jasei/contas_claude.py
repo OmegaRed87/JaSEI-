@@ -6,6 +6,7 @@ import re
 import threading
 import sys
 import time
+from contextlib import nullcontext
 from datetime import datetime, timedelta
 from pathlib import Path
 
@@ -222,10 +223,14 @@ def guardar_uso(pid, leitura, *, apenas_grupo=False):
             N.evento("cota", etapa="leitura_auto", conta=pid, sessao=leitura.get("sessao_pct"),
                      semana=leitura.get("semana_pct"), sessao_reinicia=leitura.get("sessao_reinicia"),
                      semana_reinicia=leitura.get("semana_reinicia"))
-        if leitura.get("lido_em"):
-            ADM.marcar_leitura(pid, falhou=False)
+        from jasei.ia import piloto
+        if not piloto.ligado():
+            if leitura.get("lido_em"):
+                ADM.marcar_leitura(pid, falhou=False)
     except Exception as e:
-        ADM.marcar_leitura(pid, falhou=True)
+        from jasei.ia import piloto
+        if not piloto.ligado():
+            ADM.marcar_leitura(pid, falhou=True)
         N.evento("erro", onde="contas_claude.guardar_uso", erro=repr(e)[:200])
 
 
@@ -283,6 +288,14 @@ def restricao(pid, agora=None):
     if r.get("so_noite") and Q.periodo_atual(agora) != "noturna":
         return f"regra temporária do dono: de dia a {nome(pid).lower()} não é usada (até {fim:%d/%m %H:%M})"
     u = (d.get("uso") or {}).get(pid) or {}
+    from jasei.ia import piloto
+
+    # 2026-12-09 (dono): só o piloto descarta uso de outra identidade na regra do dono.
+    if piloto.ligado() and pid not in AG.CONTAS and u:
+        ident = identidade(pid) or {}
+        if ((ident.get("email") and u.get("email") and ident["email"].strip().lower() != u["email"].strip().lower())
+                or (ident.get("org") and u.get("org") and ident["org"].strip().lower() != u["org"].strip().lower())):
+            u = {}
     teto = r.get("semana_max")
     w = u.get("semana_pct")
     if teto is not None and w is not None and w >= teto:
@@ -315,15 +328,19 @@ def usar(pid, por="administrador"):
     """Passa a usar o perfil. Devolve (True, "") ou (False, motivo); sem login volta ao perfil anterior."""
     global trocou_em
     import jasei.cota_claude as Q
+    from jasei.ia import piloto
     silencioso = por != "administrador"          # 2026-11-27.6: só troca manual do administrador manda aviso em tempo real
     with TROCA:                                  # o botão do administrador espera a troca automática em curso
-        with TRAVA:
+        por_identidade = piloto.ligado()
+        with (Q.COTA_TRAVA if por_identidade else nullcontext()), TRAVA:
             d = ler(criar=True)
             if not _perfil(pid, d):
                 return False, "conta desconhecida"
             antes = d["ativo"]
             if pid == antes:
                 return True, ""
+            if por_identidade:
+                Q.reconciliar_cota_ativa(para_piloto=True)
             trocou_em = time.time()              # antes de gravar: chamada que pegar a conta nova não grava na antiga
             d["ativo"], d["trocou_em"] = pid, trocou_em
             _gravar(d)
@@ -353,7 +370,9 @@ def ler_uso(pid):
     except Exception as e:
         leitura = {"ok": False, "motivo": repr(e)[:120]}
     if not leitura.get("ok"):
-        ADM.marcar_leitura(pid, falhou=True)
+        from jasei.ia import piloto
+        if not piloto.ligado():
+            ADM.marcar_leitura(pid, falhou=True)
         return None
     guardar_uso(pid, leitura)
     if arq().exists():                           # 2026-11-27.6: alimenta _cotas/ da conta para calibração por conta
@@ -520,7 +539,7 @@ def _bloqueada_salva(pid, agora):
     if not i.get("email"):
         return False
     base = Q.arq_cota_de({"email": i["email"], "org": i.get("org", ""), "plano": ""})
-    for f in Q.PASTA_COTAS.glob(base.stem + "*.json"):
+    for f in Q._pasta_cotas().glob(base.stem + "*.json"):
         try:
             ate = json.loads(f.read_text(encoding="utf-8")).get("bloqueado_ate")
             if ate and datetime.fromisoformat(ate) > agora:
@@ -533,6 +552,11 @@ def _bloqueada_salva(pid, agora):
 def trocar_se_esgotada(agora=None, previsto=0.0, regra_manha=True, so_limite_real=False, reserva_manha=False):
     """Conta em uso esgotada: passa para a primeira outra que sirva. Devolve o id da nova conta se a conta
     em uso mudou (por mim ou por outra thread) e serve; senão None. Erro aqui nunca derruba quem chamou."""
+    from jasei.ia import piloto
+
+    # 2026-12-09 (dono): com carrossel ligado não troca a conta global.
+    if piloto.ligado():
+        return None
     if not arq().exists():                       # o registro nasce na partida do robô (sei_bot): teste nunca troca de verdade
         return None
     try:
@@ -633,13 +657,17 @@ def _hora(txt):
 def _cota_salva(pid):
     """Cota guardada da conta (a da conta em uso é a ativa): dá a virada e as medidas dela."""
     import jasei.cota_claude as Q
+    from jasei.ia import piloto
+
+    if piloto.ligado():
+        return Q.cota_por_identidade(pid)
     if pid == ativo():
         return Q.ler_cota()
     i = identidade(pid)
     if not i.get("email"):
         return {}
     base = Q.arq_cota_de({"email": i["email"], "org": i.get("org", ""), "plano": ""})
-    arqs = sorted(Q.PASTA_COTAS.glob(base.stem + "*.json"), key=lambda f: f.stat().st_mtime)
+    arqs = sorted(Q._pasta_cotas().glob(base.stem + "*.json"), key=lambda f: f.stat().st_mtime)
     try:
         return json.loads(arqs[-1].read_text(encoding="utf-8")) if arqs else {}
     except Exception:
@@ -704,6 +732,10 @@ def atualizar_uso_periodico(agora=None, intervalo_min=None):
         return []
     agora = agora or datetime.now()
     intervalo = timedelta(minutes=intervalo_min)
+    from jasei.ia import catalogo, piloto
+    cfg_ia = None
+    if piloto.ligado():
+        cfg_ia = catalogo.ler_piloto()
     d = ler()
     lidas = []
     for pid in _slots(d):
@@ -711,7 +743,11 @@ def atualizar_uso_periodico(agora=None, intervalo_min=None):
             break
         try:
             externa = pid in AG.CONTAS
-            if not (AG.ligada(pid) if externa else ligado(pid)):
+            if cfg_ia is not None:
+                esta_ligada = catalogo.conta_ligada(cfg_ia, pid)
+            else:
+                esta_ligada = AG.ligada(pid) if externa else ligado(pid)
+            if not esta_ligada:
                 continue
             uso = (d.get("uso") or {}).get(pid) or {}
             codex = AG.eh_codex(pid)
@@ -889,7 +925,22 @@ def _linha_plano(a, i=None):
 def plano_noite(agora=None, ler_agora=True):
     """Antes da rotina da noite: lê o uso real das contas (cada leitura abre a janela de 5 h da conta), escolhe a primeira
     da ordem (silencioso; registra em trocas) e devolve a ordem (ids das que podem)."""
+    from jasei.ia import piloto
+
     agora = agora or datetime.now()
+    if piloto.ligado():
+        # 2026-12-09 (dono): com carrossel ligado mantém só a releitura de uso, sem trocar a conta global.
+        if ler_agora:
+            atualizar_leituras(agora, todas=True)
+            if N.AGY_MODO == "rodizio":
+                atualizar_gemini(agora)
+        antes = ativo()
+        with TRAVA:
+            d = ler(criar=True)
+            d["noite"] = {"data": agora.date().isoformat(), "ordem": []}
+            _gravar(d)
+        N.evento("conta_claude", etapa="plano_noite", piloto=True, de=antes, para=antes)
+        return []
     d = ler(criar=True)
     trocar = d.get("auto") and len(d["perfis"]) >= 2
     rodizio = N.AGY_MODO == "rodizio"
@@ -932,7 +983,22 @@ def plano_noite_relogio(agora):
 
 def plano_dia(agora=None, ler_agora=True):
     """2026-11-27.6 (decisão 5): às PLANO_DIA_AS (07:55), escolhe para o dia a conta com mais folga na janela de 5 h."""
+    from jasei.ia import piloto
+
     agora = agora or datetime.now()
+    if piloto.ligado():
+        # 2026-12-09 (dono): com carrossel ligado mantém só a releitura de uso, sem trocar a conta global.
+        if ler_agora:
+            atualizar_leituras(agora, todas=True)
+            if N.AGY_MODO == "rodizio":
+                atualizar_gemini(agora)
+        antes = ativo()
+        with TRAVA:
+            d = ler(criar=True)
+            d["dia"] = {"data": agora.date().isoformat(), "escolhida": antes}
+            _gravar(d)
+        N.evento("conta_claude", etapa="plano_dia", piloto=True, de=antes, para=antes)
+        return antes
     d = ler(criar=True)
     trocar = d.get("auto") and len(d["perfis"]) >= 2
     rodizio = N.AGY_MODO == "rodizio"
@@ -1008,6 +1074,9 @@ def virada_5h_relogio(agora=None):
     """2026-11-27.6 (Pedido 1): no minuto seguinte à virada de 5 h de qualquer conta, relê todas em silêncio."""
     global _ultima_virada_lida
     import jasei.cota_claude as Q
+    from jasei.ia import piloto
+
+    por_identidade = piloto.ligado()
     if N.KILL["ativo"] or not arq().exists():
         return False
     if time.time() - _ultima_virada_lida < COOLDOWN_VIRADA_S:
@@ -1018,6 +1087,11 @@ def virada_5h_relogio(agora=None):
     for p in d.get("perfis") or []:
         pid = p["id"]
         u = (d.get("uso") or {}).get(pid) or {}
+        if por_identidade and u:
+            ident = identidade(pid) or {}
+            if ((ident.get("email") and u.get("email") and ident["email"].strip().lower() != u["email"].strip().lower())
+                    or (ident.get("org") and u.get("org") and ident["org"].strip().lower() != u["org"].strip().lower())):
+                u = {}
         s_fim, lido = _hora(u.get("sessao_reinicia")), _hora(u.get("lido_em"))
         if s_fim and agora >= s_fim + timedelta(minutes=1) and (not lido or lido < s_fim):
             tentou = _VIRADA_TENTADA.get(pid)
@@ -1052,6 +1126,14 @@ def rever_noite(agora=None):
     if not arq().exists() or time.time() - _revisto < REVER_S or Q.periodo_atual(agora) != "noturna":
         return None
     _revisto = time.time()
+    from jasei.ia import piloto
+    if piloto.ligado():
+        # 2026-12-09 (dono): com carrossel ligado mantém só a releitura de uso, sem trocar a conta global.
+        try:
+            atualizar_leituras(agora)
+        except Exception as e:
+            N.evento("erro", onde="contas_claude.rever_noite", erro=repr(e)[:300])
+        return None
     try:
         with TROCA:
             d = ler()

@@ -384,7 +384,7 @@ def responder_automatico(digitos, msg_id=None):
     resposta = resposta if isinstance(resposta, dict) else {}
     definida = any(resposta.get(k) for k in ("modelo_id", "tipo_sei", "motivo"))
     if sei_unidades.ativa() == "GERAAM" and (resposta.get("modelo_id") == AN.MODELO_MEDICAO
-                                             or (not definida and AN.e_modelo_de_ponta(pasta))):   # .16: medição
+                                             or (not definida and AN.e_medicao(pasta))):   # 2026-12-09 (dono): despacho de medição
         AN.responder_medicao(digitos, msg_id)
         return
     if resposta and responder_pela_analise(digitos, resposta, msg_id):
@@ -695,11 +695,11 @@ def _redigir_avulsa(anterior, painel):
     if insumo_novo is not None:
         insumos["novo.json"] = insumo_novo
 
-    instr = AN.instrucao_de("redigir-documento.md", f"{numero} minuta.json", pasta, recorte=True)
     orientacao = "Em resultado.json devolva somente o texto e os campos de redação do item 4."
     if anterior.get("escolher_tipo"):
         orientacao += " Inclua também tipo, tipo_sei e modelo_id, conforme a escolha do item 1."
     with AN.admitir_ia("redacao", interativo=True, pasta=pasta, item=numero) as d:
+        instr = AN.instrucao_de("redigir-documento.md", f"{numero} minuta.json", pasta, recorte=True, decisao_piloto=d)
         arquivos = AN.executar_arquivos_avulsos(numero, instr, "redacao", entradas, ("resultado.json",),
                                                painel=painel, insumos_json=insumos, orientacao_saida=orientacao,
                                                **AN.opcoes_ia_avulsa(d))
