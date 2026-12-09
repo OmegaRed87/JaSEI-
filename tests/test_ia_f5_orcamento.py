@@ -385,5 +385,60 @@ class OrcamentoF5(unittest.TestCase):
         self.consolidar.assert_not_called()
 
 
+class TestRetomadaGruposCivis(unittest.TestCase):
+    def test_civil_retomada_por_grupo_e_revisao(self):
+        from test_bot_orcar_projeto import Base, DIG, NUM
+        from test_planilha_edificacao import TestPlanilhaEdificacao
+        import sei_bot
+        from jasei.ia import etapas
+
+        bot = Base()
+        bot.setUp()
+        self.addCleanup(bot.tearDown)
+        teste = TestPlanilhaEdificacao()
+        teste.setUp()
+        self.addCleanup(teste.doCleanups)
+        G = sei_bot.G
+        self.enterContext(patch.object(N, "BASE", Path(__file__).resolve().parents[1]))
+        M = G._montagem()
+        fonte = bot.p / "levantamento.txt"
+        fonte.write_text("levantamento")
+        catalogo = bot.p / "catalogo.sqlite"
+        catalogo.touch()
+        servicos = [teste.item, {**teste.item, "id": "s2", "grupo": "Estrutura"}]
+        chamadas = []
+
+        def resolver(numero, grupo, catalogo, pasta):
+            chamadas.append(grupo[0]["id"])
+            return {**teste.grupo, "itens": grupo}
+
+        confirmar = etapas.confirmar
+        def cair(*args, **kwargs):
+            raise OSError("queda após salvar")
+
+        def rodar():
+            return G._revisao_civil(M, DIG, NUM, [fonte], [], M.estado_obra(DIG))
+
+        with patch.object(G, "_insumos_civis", return_value=(catalogo, teste.base, teste.bdi, {})), \
+             patch("sei_levantamento_edificacao.transcrever_remanescentes", return_value={"servicos": servicos}), \
+             patch("sei_composicao_edificacao.resolver_grupo", side_effect=resolver), \
+             patch.object(etapas, "confirmar", side_effect=cair):
+            with self.assertRaisesRegex(OSError, "queda após salvar"):
+                rodar()
+            primeiro = chamadas.pop()
+        with patch.object(G, "_insumos_civis", return_value=(catalogo, teste.base, teste.bdi, {})), \
+             patch("sei_levantamento_edificacao.transcrever_remanescentes", return_value={"servicos": servicos}), \
+             patch("sei_composicao_edificacao.resolver_grupo", side_effect=resolver), \
+             patch.object(etapas, "confirmar", wraps=confirmar):
+            self.assertEqual(rodar()[0]["rev"], 1)
+            self.assertEqual(chamadas, [s["id"] for s in servicos if s["id"] != primeiro])
+            self.assertEqual(rodar()[0]["rev"], 1)
+            chamadas.clear()
+            servicos[0]["quant"] = 4
+            fonte.write_text("levantamento revisado")
+            self.assertEqual(rodar()[0]["rev"], 2)
+            self.assertEqual(chamadas, ["s1"])
+
+
 if __name__ == "__main__":
     unittest.main()

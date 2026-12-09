@@ -1193,15 +1193,44 @@ ORIGEM_BOT = "informado no bot"
 _ARITMETICA = re.compile(r"^=[\d.,+\-*/() ]+$")         # soma digitada (=37+6): pode ser trocada
 
 
-def ler_info(texto):
+def ler_dados_civis(texto):
+    """Cada linha de equipe ou canteiro acrescenta um recurso à relação informada."""
+    info, erros = {}, []
+    for linha in texto.splitlines():
+        chave, sep, valor = linha.partition(":")
+        chave = norm_rotulo(chave)
+        if chave not in ("equipe", "canteiro") or not sep:
+            continue
+        recursos = info.setdefault(chave, [])
+        if not valor.strip():
+            continue
+        partes = [v.strip() for v in valor.split("|")]
+        n = 3 if chave == "equipe" else 2
+        medidas = [numero(v) for v in partes[1:]]
+        if len(partes) != n or not partes[0] or any(v is None or not 0 < v < float("inf") for v in medidas):
+            erros.append(f"{chave}: informe descrição | " +
+                         ("horas por mês | pessoas" if chave == "equipe" else "unidades por mês"))
+            continue
+        recurso = {"descricao": partes[0]}
+        recurso.update(zip(("horas_por_mes", "pessoas") if chave == "equipe" else ("unidades",), medidas))
+        if any(r["descricao"] == recurso["descricao"] for r in recursos):
+            erros.append(f"{chave}: recurso repetido ({recurso['descricao']})")
+        else:
+            recursos.append(recurso)
+    return info, erros
+
+
+def ler_info(texto, *, civil=False):
     """Linhas "chave: valor" da resposta do formulário → ({chave: valor}, [erros]). Valor vazio = usar o modelo."""
     from sei_levantamento import numero
-    info, erros = {}, []
+    info, erros = ler_dados_civis(str(texto or "")) if civil else ({}, [])
     for linha in str(texto or "").splitlines():
         if ":" not in linha:
             continue
         k, v = (x.strip() for x in linha.split(":", 1))
         chave = INFO_CHAVES.get(norm_rotulo(k))
+        if civil and norm_rotulo(k) in ("equipe", "canteiro"):
+            continue
         if not chave:
             erros.append(f"campo desconhecido: {k}")
         elif not v or v in ("-", "—"):
@@ -2010,6 +2039,8 @@ def _fill_de(d):
 def pdfs(dir_rev, planilhas=None):
     """PDFs dos Anexos V (onerado, desonerado) e VIII (memória) das planilhas indicadas (padrão: as da revisão)."""
     import sei_orcamento
+    from sei_planilha_edificacao import IDENTIFICACAO
+
     dir_rev = Path(dir_rev)
     planilhas = planilhas or {p: dir_rev / f"{p}.xlsx" for p in PAPEIS}
     try:
@@ -2020,7 +2051,7 @@ def pdfs(dir_rev, planilhas=None):
     with tempfile.TemporaryDirectory(dir=dir_rev) as tmp:
         for p in PAPEIS:            # o anexo oficial sai sem as abas do robô e sem o amarelo da revisão
             wb = openpyxl.load_workbook(_para_xlsx_modelo(planilhas[p], tmp), keep_links=True)
-            for nome in TITULOS_EXTRAS + ("COMPARATIVO",):
+            for nome in TITULOS_EXTRAS + ("COMPARATIVO", IDENTIFICACAO):
                 if nome in wb.sheetnames:
                     del wb[nome]
             for aba_, cel, *f0 in pintadas.get(p, []):
@@ -2069,6 +2100,22 @@ def marcar_aprovada(dig, arquivo, papel, origem):
     """Guarda uma cópia da planilha aprovada pelo orçamentista (papel: onerado | desonerado | memoria)."""
     if papel not in PAPEIS:
         raise ValueError(papel)
+    est = estado_obra(dig)
+    if est.get("modalidade") == "retomada_edificacao":
+        from sei_planilha_edificacao import ler_devolucao_civil
+
+        r = json.loads((pasta_obra(dig) / f"R{est['rev']}" / "resultado.json").read_text(encoding="utf-8"))
+        if r["rev"] != est["rev"] or r["numero"] != est["numero"]:
+            raise ValueError("A revisão civil publicada diverge do estado da obra.")
+        dev = ler_devolucao_civil(Path(arquivo), r)
+        if dev["papel"] != papel:
+            raise ValueError("O papel escolhido difere do papel da planilha devolvida.")
+        dev["origem"] = origem
+        devolucoes = est.setdefault("devolucoes", [])
+        if dev not in devolucoes:
+            devolucoes.append(dev)
+            gravar_estado_obra(dig, est)
+        return
     destino = pasta_obra(dig) / "aprovada" / f"{papel}{Path(arquivo).suffix.lower()}"
     destino.parent.mkdir(parents=True, exist_ok=True)
     shutil.copy(arquivo, destino)
@@ -2389,6 +2436,10 @@ def conferir_final(planilhas):
     desonerado recalculados, a memória (Anexo VIII) sem #REF! e na data-base do Anexo V, e as entradas das abas de
     levantamento iguais nos três arquivos. "mensagens" explica cada erro da memória."""
     import sei_orcamento
+    from sei_planilha_edificacao import conferir_final_civil, planilha_civil
+
+    if planilha_civil(planilhas["onerado"]):
+        return conferir_final_civil(planilhas)
     erros, msgs = 0, []
     with tempfile.TemporaryDirectory(dir=Path(planilhas["onerado"]).parent) as tmp:
         x, calc = {}, {}

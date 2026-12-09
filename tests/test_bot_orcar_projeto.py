@@ -245,10 +245,6 @@ class TestOrcarProjeto(Base):
         self.assertTrue((M.pasta_obra(DIG) / "projeto" / "REDE 1_rev 03.dwg").exists())
 
 
-if __name__ == "__main__":
-    unittest.main()
-
-
 class TestDecisoesOrcamentista(Base):
     """🧑‍💼 Decisões do orçamentista: lista, item, manter/retirar/alterar com justificativa e 🔁 Refazer."""
     def setUp(self):
@@ -463,3 +459,107 @@ class TestEscopoRobusto(Base):
         self.assertNotEqual(base, sei_bot.G._assinatura_orcamento([a], {}, "remanescente"))
         self.assertNotEqual(sei_bot.G._assinatura_orcamento([a], {}, "tudo"),
                             sei_bot.G._assinatura_orcamento([a], {}, "remanescente"))
+
+
+class TestOrcarRetomadaCivil(Base):
+    def processo_civil(self, documento=True):
+        pasta = self.p / "coleta"
+        (pasta / "documentos").mkdir(parents=True)
+        (pasta / "dados.json").write_text(json.dumps({"numero": NUM, "documentos": [
+            {"arquivo": "034.txt", "titulo": "Levantamento de remanescentes GERSOE"}] if documento else []}))
+        (pasta / "analise.json").write_text(json.dumps({
+            "classificacao": "Orçamento: elaboração a partir de projeto",
+            "demanda": {"escopo": "remanescente", "peca": "Conclusão de edificação"}}))
+        if documento:
+            (pasta / "documentos" / "034.txt").write_text("A concluir 2 unidades")
+        self.enterContext(patch.object(sei_bot.G.AN, "pasta_do_processo", return_value=pasta))
+        return pasta
+
+    def test_menu_civil_sem_dwg_e_sem_tres_modelos_de_infra(self):
+        self.processo_civil()
+        with patch.object(M, "montar_orcamento") as infra, \
+             patch.object(sei_bot.G, "_orcar_civil_por_etapas") as civil, \
+             patch.object(sei_bot.G.AN.piloto, "no_piloto", return_value=False):
+            sei_bot.G.menu_orcar(DIG)
+            self.assertIn(f"op:ok:{DIG}", self.botoes())
+            sei_bot.G._orcar_projeto(DIG)
+            civil.assert_called_once()
+            infra.assert_not_called()
+
+    def test_civil_sem_levantamento_legivel(self):
+        self.processo_civil(documento=False)
+        sei_bot.G._orcar_projeto(DIG)
+        self.assertIn("falta o levantamento do que resta executar", self.msgs[-1][0])
+
+    def test_decisao_devolucao_e_juntada_respeitam_revisao(self):
+        from test_planilha_edificacao import TestPlanilhaEdificacao
+        from openpyxl import load_workbook
+        import sei_orcamento
+        from sei_planilha_edificacao import IDENTIFICACAO, assinatura
+
+        teste = TestPlanilhaEdificacao()
+        teste.setUp()
+        self.addCleanup(teste.doCleanups)
+        teste.pasta = M.pasta_obra(DIG)
+        teste.grupo["decididos"] = [{"id": "d1", "servico_id": "s1", "servico": teste.item, "motivo": "Conferir"}]
+        r = teste.montar()
+        M.gravar_estado_obra(DIG, {"rev": 1, "numero": NUM, "modalidade": r["modalidade"], "ultima": r["planilhas"]})
+        self.assertTrue(sei_bot.G.gravar_decisao(DIG, {"id": "d1"}, 0, "manter"))
+        self.assertFalse(M.estado_obra(DIG).get("decisoes"))
+        devolvida = self.p / "devolvida.xlsx"
+        w = load_workbook(r["planilhas"]["onerado"])
+        w["_Identificação"]["B2"] = "outro processo"
+        w.save(devolvida)
+        with self.assertRaises(ValueError):
+            M.marcar_aprovada(DIG, devolvida, "onerado", "teste")
+        w[IDENTIFICACAO]["B2"] = NUM
+        w[IDENTIFICACAO]["B4"] = 0
+        w.save(devolvida)
+        with self.assertRaises(ValueError):
+            M.marcar_aprovada(DIG, devolvida, "onerado", "teste")
+        w[IDENTIFICACAO]["B4"] = 1
+        w["Orçamento"]["G4"] = 3
+        w["Orçamento"]["M4"] = "Medição revisada"
+        w.save(devolvida)
+        w.close()
+        M.marcar_aprovada(DIG, devolvida, "onerado", "teste")
+        est = M.estado_obra(DIG)
+        self.assertEqual(est["rev"], 1)
+        r = teste.montar(2, devolucoes=est["devolucoes"])
+        self.assertEqual(r["itens"][0]["quant"], 3)
+        self.assertIn("Medição revisada", r["itens"][0]["justificativa"])
+        M.gravar_estado_obra(DIG, {**est, "rev": 2, "ultima": r["planilhas"], "aprovada": r["aprovada"],
+                                  "civil_aplicado": assinatura([[], est["devolucoes"]])})
+        with patch.object(sei_bot.G, "juntar_ao_sei") as juntar:
+            sei_bot.G.tratar_botao_orcar("oj", f"sei:{DIG}", 1)
+            juntar.assert_not_called()
+            self.assertIn(f"oj:ok:{DIG}:2", self.botoes())
+            sei_bot.G.tratar_botao_orcar("oj", f"ok:{DIG}:1", 1)
+            juntar.assert_not_called()
+            sei_bot.G.tratar_botao_orcar("oj", f"ok:{DIG}:2", 1)
+            juntar.assert_called_once_with(DIG, "2")
+
+        def exportar(arquivo, destino):
+            self.assertIn("R2", destino.parts)
+            with arquivo.open("rb") as f:
+                wb = load_workbook(f, read_only=True)
+                self.assertNotIn(IDENTIFICACAO, wb.sheetnames)
+                self.assertNotIn("DECISÕES", wb.sheetnames)
+                if "Orçamento" in wb:
+                    self.assertEqual(wb["Orçamento"]["G4"].value, 3)
+                wb.close()
+            destino.parent.mkdir(parents=True, exist_ok=True)
+            destino.write_bytes(b"%PDF-simulado")
+            return destino
+
+        with patch.object(sei_bot.G.SC, "sessao_para_tarefa", return_value=0), \
+             patch.object(sei_bot.N, "Painel"), patch.object(sei_orcamento, "exportar_pdf", side_effect=exportar):
+            sei_bot.G.tratar_botao_orcar("oj", f"ok:{DIG}:2", 1)
+        self.assertEqual(len(self.preparar), 1, self.msgs)
+        anexos = json.loads(Path(self.preparar[0][-1]).read_text())["classificacao"]
+        self.assertEqual([Path(a["caminho"]).name for a in anexos], list(M.NOMES_PDF.values()))
+        self.assertTrue(all(a["nome_arvore"].endswith("R02") for a in anexos))
+
+
+if __name__ == "__main__":
+    unittest.main()
