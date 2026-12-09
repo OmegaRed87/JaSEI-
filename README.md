@@ -1,7 +1,7 @@
 # Já SEI!
 
 Robô em Python que lê a caixa de processos do SEI da SEINFRA (Prefeitura de Goiânia), faz a triagem e a
-análise com o Claude Code (`claude -p`), redige minutas e avisa pelo Telegram. Roda num Raspberry Pi como
+análise com Claude, Gemini ou Codex, redige minutas e avisa pelo Telegram. Roda num Raspberry Pi como
 serviço `sei-bot` (unidade systemd em `sei-bot.service`). Hoje atende a GEREST e, por unidade, DIRPPO, GERCON
 e GERAAM.
 
@@ -26,15 +26,16 @@ administradores, diretores, gerentes e servidores.
 
 O `sei_bot.py` é o processo do serviço: recebe comandos e botões do Telegram, agenda as rotinas e roda as
 tarefas em threads. Ele não fala com o SEI; chama os scripts locais (`sei_caixa.py` para a coleta,
-`sei_planilha.py` para a planilha) como subprocessos, e o Claude Code como outro subprocesso, lendo as pastas
-de cada processo. Cada atendimento e cada tarefa de fundo roda numa thread com a sua unidade ativa (ver
+`sei_planilha.py` para a planilha) como subprocessos. Com 🎠 ligado, `jasei/ia/` escolhe conta, modelo e
+esforço por chamada, conforme a tarefa, o inventário, o custo previsto e as reservas em curso. Com a chave desligada,
+vale o modo anterior. Cada atendimento e cada tarefa de fundo roda numa thread com a sua unidade ativa (ver
 "Unidades"). Os resultados ficam em arquivos (`caixa/`, `estado/`, `logs/`); os outros módulos leem esses
 arquivos e montam relatórios, textos e planilhas. Quase tudo é arquivo texto ou JSON, sem banco de dados.
 
 | Módulo | Função |
 |---|---|
 | `sei_bot.py` | Processo do serviço: carrega os módulos de `jasei/` e inicia o robô (`main`). |
-| `jasei/` | O robô por assunto (o `sei_bot.py` ficou só com a partida). `nucleo.py`: configuração e horários, Telegram, `Tarefa`, eventos. `roteador.py`: recebe mensagens e botões e chama o módulo certo. `menu.py`: teclado, menus e perguntas. `comandos.py`: caixa, cartão, varredura, Status, finalizar tudo. `documentos.py`: listar e enviar documentos. `gestao.py`: prazo, etapa interna, responsável, reunião. `usuarios.py`: acesso, níveis e aprovações. `analise.py`: chamadas ao Claude e análises. `cota_claude.py`: limite do plano e troca de conta. `rotinas.py`: rotina da noite, varreduras, retomada, avaliação semanal. `sei_chrome.py`: navegador e login do SEI, busca no SEI. `redacao.py`: minutas, [CONFERIR], assinatura. `processo_novo.py`: abrir processo. `relatorios.py`, `dom.py` (Diário Oficial), `pergunte.py`. `unidades/gercon.py` e `unidades/gerest.py`: o que é próprio de cada unidade. Quem usa algo de outro módulo chama pelo módulo (`N.enviar(...)`); nos testes, a substituição é feita no módulo dono (`patch.object(sei_bot.N, "enviar")`). |
+| `jasei/` | O robô por assunto (o `sei_bot.py` ficou só com a partida). `nucleo.py`: configuração e horários, Telegram, `Tarefa`, eventos. `roteador.py`: recebe mensagens e botões e chama o módulo certo. `menu.py`: teclado, menus e perguntas. `comandos.py`: caixa, cartão, varredura, Status, finalizar tudo. `documentos.py`: listar e enviar documentos. `gestao.py`: prazo, etapa interna, responsável, reunião. `usuarios.py`: acesso, níveis e aprovações. `analise.py`: análises e execução dos pedidos. `ia/`: catálogo, inventário, admissão, reservas, cotas e pausas por conta. `cota_claude.py` e `contas_claude.py`: controle do modo anterior e leituras de uso do Claude. `rotinas.py`: rotina da noite, varreduras, retomada, avaliação semanal. `sei_chrome.py`: navegador e login do SEI, busca no SEI. `redacao.py`: minutas, [CONFERIR], assinatura. `processo_novo.py`: abrir processo. `relatorios.py`, `dom.py` (Diário Oficial), `pergunte.py`. `unidades/gercon.py` e `unidades/gerest.py`: o que é próprio de cada unidade. Quem usa algo de outro módulo chama pelo módulo (`N.enviar(...)`); nos testes, a substituição é feita no módulo dono (`patch.object(sei_bot.N, "enviar")`). |
 | `sei_caixa.py` | Coleta somente leitura da caixa: lista, andamentos, documentos (pelo PDF do SEI) e sinais de mudança. |
 | `sei_caixa` (modo `--leve`) | Mesmo script: conferência leve, que só lê a ordem da caixa e coleta o que mudou. |
 | `sei_planilha.py` | Monta a planilha da caixa (Painel, Caixa, Saíram da unidade, Leia-me), sem IA e sem custo. |
@@ -102,7 +103,7 @@ gravado), `abrir_chrome_sei.sh` (abre o Chrome da automação, porta 9222 e perf
 ## Orçamento na caixa da GERCON: entradas sem IA
 
 No cartão do processo, em "Mais ações" (só na caixa da GERCON, mesma permissão do 📐 Orçar projeto), há três
-entradas que são contas em Python: respondem na hora, rodam numa thread e não gastam o plano do Claude.
+entradas que são contas em Python: respondem na hora, rodam numa thread e dispensam IA.
 
 - **🛣️ Orçar recapeamento** (`op:rec`): formulário `campo: valor` (área, solução, data-base, regime e premissas);
   responde com o custo por m², o total, as premissas e os avisos, e manda a planilha (`sei_recape`).
@@ -117,8 +118,7 @@ entradas que são contas em Python: respondem na hora, rodam numa thread e não 
   `modelos/`, `logs/` e as demais pastas da raiz).
 - **DIRPPO, GERCON, GERAAM** (e as que vierem) têm `unidades/<SIGLA>/` com as subpastas `caixa/`, `estado/`,
   `envios/`, `minutas/` e `relatorios/`, criadas sozinhas por `sei_unidades.raiz()`.
-- **Instruções:** o `CLAUDE.md` da raiz é comum. O robô acrescenta `unidades/<SIGLA>/perfil.md` à chamada
-  do Claude Code. A pasta `unidades/GEREST/` guarda o perfil de instruções da GEREST, cuja pasta de trabalho
+- **Instruções:** o `CLAUDE.md` da raiz é comum. A análise usa o manual comum, o perfil `unidades/<SIGLA>/perfil.md` e o roteiro do serviço. A pasta `unidades/GEREST/` guarda o perfil de instruções da GEREST, cuja pasta de trabalho
   continua sendo a raiz.
 - **Usuários:** cada usuário do Telegram tem uma `lotacao` (a caixa principal, trocada pelos botões `ut:`) e, só se
   o administrador marcar, `extras` (outras caixas, botões `uy:`). `unidades_de(usuario)` devolve a lotação, os
@@ -127,10 +127,10 @@ entradas que são contas em Python: respondem na hora, rodam numa thread e não 
   `python3 ferramentas/lotacao_migrar.py [--definir CHAT=SIGLA[:nivel]]...` mostra a proposta (só leitura);
   `--gravar` aplica.
 - **Unidade ativa:** `sei_unidades.ativa()` devolve, nesta ordem, a unidade da thread (`usar(sigla)`), a variável
-  `SEI_UNIDADE` (que o robô passa aos subprocessos) e, por último, a GEREST. Por isso `sei_caixa.py`, o Claude e
+  `SEI_UNIDADE` (que o robô passa aos subprocessos) e, por último, a GEREST. Por isso `sei_caixa.py`, a IA e
   os relatórios gravam na pasta certa sem receber a sigla como argumento.
 - **Estado global:** alguns arquivos de `estado/` valem para o robô inteiro, não para uma unidade (lista
-  `ESTADO_GLOBAL` em `sei_unidades.py`): `_usuarios.json`, `_rotina.json`, `_dom.json`, `_cota_claude.json`,
+  `ESTADO_GLOBAL` em `sei_unidades.py`): `_usuarios.json`, `_rotina.json`, `_dom.json`, `_cota_claude.json`, `ia_pausas.json`,
   `_afastamentos.json` e outros. `sei_unidades.estado(nome)` escolhe o caminho certo.
 
 ### Acrescentar uma unidade
@@ -151,7 +151,7 @@ Nada disso vai para o git (ver "Versionamento").
 | Pasta | Conteúdo |
 |---|---|
 | `caixa/AAAA-MM-DD/` | Cada coleta: `_novidades.txt`, `_indice.tsv`; e, por processo, `documentos/`, `andamentos.txt`, `dados.json`, `para_analise.txt` (índice com a linha de cada documento, curtos primeiro, cada corpo cortado em 20.000 caracteres com a marca de onde está o resto), `analise.json`. `caixa/_mapa.tsv` lista todos os processos, inclusive os que saíram. |
-| `estado/` | Estado do robô: contas e cotas, rotina, fila de análises, sessão, correções, usuários. Arquivos globais e por unidade. |
+| `estado/` | Estado do robô: contas, cotas e pausas individuais, rotina, fila de análises, sessão, correções, usuários. Arquivos globais e por unidade. |
 | `cache_pdf/` | PDF do processo, guardado para não abrir o SEI de novo. Limpo quando o processo sai da unidade há muito tempo. |
 | `cache_docs/` | Registro de leitura de cada documento (um JSON por documento). |
 | `cache_anexos/` | Anexos guardados (até `MAX_MB_GUARDAR`) para envio sem abrir o SEI. |
@@ -165,12 +165,12 @@ Nada disso vai para o git (ver "Versionamento").
 | `normas/` | Biblioteca de normas em texto: regimentos, leis, decretos, portarias, GOINFRA, DNIT, desenhos-padrão. |
 | `modelos/` | Modelos de LaTeX dos relatórios, logomarca, planilhas-modelo da GERCON e guias. |
 | `tabelas/` | Biblioteca das tabelas oficiais de preços (`downloads/`, `40_Tabelas Atuais/`, `indice/`). |
-| `dom/` | Diário Oficial: uma pasta por dia, com PDF, texto e leituras do Claude. |
+| `dom/` | Diário Oficial: uma pasta por dia, com PDF, texto e leituras feitas pela IA. |
 | `backup/` | Cópias de versões anteriores (ver "Convenção de edição"). |
-| `.claude/` | Prompts e regras do Claude: `commands/` (comandos como `analisar-caixa`), `roteiros/` (roteiro por tipo de processo), `regras/` (casos específicos, lidos quando o caso aparece), `settings.json` (permissões gravadas pela função `_regras_bloqueio` de `jasei/analise.py`: nega ler credenciais, logs e backup, e nega gravar em código, `VERSAO.txt`, `CLAUDE.md` e `.claude/`). |
+| `.claude/` | Instruções de análise e permissões do Claude: `commands/` (comandos como `analisar-caixa`), `roteiros/` (roteiro por tipo de processo), `regras/` (casos específicos, lidos quando o caso aparece), `settings.json` (permissões gravadas pela função `_regras_bloqueio` de `jasei/analise.py`: nega ler credenciais, logs e backup, e nega gravar em código, `VERSAO.txt`, `CLAUDE.md` e `.claude/`). |
 | `~/.config/sei_coleta/` | Fora do repositório: credencial do SEI, token do Telegram e pasta privada (`atividade.jsonl`). Permissão só do usuário. |
 
-`CLAUDE.md` e `siglas.md` são as instruções e a tabela de siglas que o Claude lê em cada análise;
+`CLAUDE.md` e `siglas.md` são as instruções e a tabela de siglas usadas nas análises;
 `aprendizados.md` guarda as correções dos servidores; `palavras_monitoradas.txt` é a lista de termos da busca.
 
 ### Versionamento
@@ -190,20 +190,32 @@ Os horários estão em `jasei/nucleo.py` (constantes no começo do arquivo; hor�
 
 | Quando | O que roda | Constante |
 |---|---|---|
-| Seg a sex, 00:00 | Rotina noturna: varredura completa da caixa, análise das novidades e revisão das saídas, até 07:00. | `COMPLETA_DIAS`, `COMPLETA_HORA`, `ROTINA_DIAS`, `ROTINA_HORA`, `ROTINA_FIM` |
+| Domingo a quinta, 22:00–06:00, antes de dia útil | Rotina noturna: varredura completa das caixas, análise das novidades e pendências, revisão das saídas e aprofundadas. | `COMPLETA_DIAS`, `COMPLETA_HORA`, `ROTINA_DIAS`, `ROTINA_HORA`, `ROTINA_FIM` |
 | Seg a sex, 07:15, 13:00 e 18:00 | Verificação dos processos acompanhados; avisa só se houver andamento novo. | `ACOMP_HORAS`, `ACOMP_DIAS` |
-| Dias úteis, 09:00, 11:00, 13:00, 15:00, 17:00 e 19:00 | Conferência leve (única varredura rápida agendada): lê a ordem de cada caixa e coleta só o que mudou; registra cada verificação em `caixa/<dia>/_movimentacoes.json`. Na caixa da GEREST, quem chegou sem análise ganha a triagem inicial (do que se trata e o que se pede, sem decidir) e o robô manda o cartão de cada processo que chegou; a análise completa fica para a rotina noturna. | `CONFERENCIA_LEVE_HORARIOS`, `TRIAGEM_NA_LEVE` |
+| Dias úteis, 09:00, 11:00, 13:00, 15:00, 17:00 e 19:00 | Conferência leve (única varredura rápida agendada): lê a ordem de cada caixa e coleta só o que mudou; registra cada verificação em `caixa/<dia>/_movimentacoes.json`. Novos processos sem análise podem receber triagem inicial e seguir na fila da noite. O robô envia os cartões das chegadas. | `CONFERENCIA_LEVE_HORARIOS`, `TRIAGEM_NA_LEVE` |
 | Dias úteis, 06:00 | Relatório diário (mensagem; PDF sob pedido). Na segunda, cobre a sexta. | `RELATORIO_DIARIO_HORA` |
 | Segunda, 05:00 | Relatório semanal da unidade (PDF). | `RELATORIO_DIA`, `RELATORIO_HORA` |
 | 1º dia útil do mês | Relatório mensal (mês anterior); a partir de 2 de janeiro, o anual. | `RELATORIO_MENSAL_ATIVO`, `RELATORIO_ANUAL_ATIVO` |
 | Sábado, 13:15 | Avaliação semanal dos agentes (sugestões, não aplica nada). | `MELHORIA_DIA`, `MELHORIA_HORA` |
-| Dias úteis, a partir das 08:00 | Procura a edição do Diário Oficial a cada 5 min, até ela sair; quando sai, o Claude lê a edição inteira e avisa. | `DOM_INICIO`, `DOM_MINUTOS`, `DOM_LER_SOZINHO` |
+| Dias úteis, a partir das 08:00 | Procura a edição do Diário Oficial a cada 5 min, até ela sair; quando sai, o robô lê a edição inteira e avisa. Com 🎠 ligado, a leitura usa a camada Complexa no catálogo padrão. | `DOM_INICIO`, `DOM_MINUTOS`, `DOM_LER_SOZINHO` |
 | Sábado, domingo e feriado, 12:00 e 20:00 | Procura a edição do Diário Oficial. | `DOM_HORARIOS_FIXOS`, `DOM_FIM` |
-| Fora da rotina noturna (08:00 a 23:59) | Só pedidos do Telegram e a conferência leve (com a triagem inicial do que chegou); nenhuma análise completa automática. | `ROTINA_DIURNA_INICIO`, `ROTINA_DIURNA_FIM` |
+| Fora da rotina noturna | As chegadas triadas podem receber análise econômica quando o robô fica livre. Continuam na fila da noite. | `ANALISE_ECONOMICA` |
+| A cada 30 min | Atualiza o uso das contas elegíveis e o inventário de modelos. | `LEITURA_USO_MIN` |
 
-Regras gerais, valem em qualquer horário: limite de uso do plano esgotado bloqueia tudo; o limite semanal
-previsto para o dia vale para todo uso automático; a rotina de recuperação de noite perdida roda até
-`RECUPERAR_ATE` (18:00). A cota do plano Claude tem janelas de 5 h e um limite semanal (`TETO_ULTIMA_NOITE`, `TETO_RETA`, `RETA_FINAL_H`: degraus por noite até 80 % na última noite, reta final de 10 h com 90 % e depois 100 %).
+Com 🎠 ligado, o teto semanal depende da virada de cada conta. Sobe 16 pontos percentuais por noite de rotina
+até 80 % na última noite antes da reta final. Na reta final, o teto sobe de 90 % a 100 %.
+O teto da janela de 5 h é 90 % à noite, 70 % para pedidos de dia e 55 % para trabalho automático de dia
+no catálogo padrão. Pedidos de dia e o Diário têm margem de 10 pontos percentuais sobre os tetos,
+sujeita ao custo previsto, às reservas e ao limite real. A janela das contas em teste tem teto de 70 %.
+
+Quando o uso medido atinge o teto mais 10 pontos, o robô pausa só aquela conta e avisa o administrador,
+se a virada for conhecida e o patamar estiver abaixo do limite real de 99 %. A conta pode voltar ao
+caber de novo no teto com a margem, na virada ou por liberação do administrador. Para o automático
+elegível fora das noites de rotina, o teto semanal sobe de 80 % a 90 % depois da última noite de rotina
+antes da reta final, em até 48 h, conforme a virada da conta.
+
+Com 🎠 desligado, o controle anterior do Claude usa a janela de 5 h, o limite semanal e a reserva da
+manhã conforme o tipo de tarefa. A recuperação da noite perdida roda até `RECUPERAR_ATE` (18:00).
 
 Lista da caixa incompleta: quando a lista lida no SEI vem com menos de 90 % dos processos da última conferência
 (`LISTA_MINIMA`, `LISTA_PISO` em `sei_caixa.py`), a varredura para sem marcar saídas e o administrador é avisado. Se a
@@ -246,6 +258,9 @@ Com `unittest` em `sys.modules`, `evento()` grava o log em uma pasta temporária
 
 ## Logs e eventos
 
+Para investigar uma chamada com 🎠 ligado, confira o catálogo, o inventário por conta, a decisão no histórico,
+as reservas em curso e as leituras de uso. As contas com cota compartilhada usam o mesmo grupo de cota.
+
 `logs/eventos.jsonl` tem uma linha por evento: `t` (hora), `tipo`, `unidade` (a unidade ativa, ou o campo
 `unidade` do próprio evento quando ele já traz uma) e os campos do evento. Quando passa de 8 MB, fica só com as
 últimas 30 mil linhas. Nunca grava senha nem texto digitado pelos usuários.
@@ -258,6 +273,7 @@ Os tipos, da chamada `evento("…")` nos módulos de `jasei/`:
 | `aprovacao` | Pedido de aprovação feito a um usuário (`etapa=pedido`) e a resposta (`aprovado` ou `recusado`). |
 | `cad` | Leitura de DWG/DXF de um processo: total, lidos, sem arquivo, falhas e pendentes de tempo. |
 | `chrome` | Abertura ou fechamento do Chrome de automação, com o modo e se deu certo. |
+| `ia_pausa` | Pausa individual por uso observado, em `estado/ia_pausas.json`. |
 | `claude` | Chamada ao Claude Code (`claude -p`): comando, segundos, código de saída, se bateu no limite e os tokens. |
 | `claude_reservado` | Chamada ao Claude que não rodou: kill switch ativo ou limite de cota (`motivo`). |
 | `conexao` | Queda e volta da conexão com o SEI durante uma tarefa, e a decisão de retomar. |
@@ -275,7 +291,7 @@ Os tipos, da chamada `evento("…")` nos módulos de `jasei/`:
 | `minuciosa_<origem>` | Análise minuciosa de um processo; `origem` diz de onde veio (`fundo` ou `continua`). |
 | `minuciosa_continua` | Fila de análises minuciosas em segundo plano: início, disjuntor, fim e contagem. |
 | `parar` | Botão ⏹️ Parar: quantas tarefas foram paradas e até quando o fundo fica parado. |
-| `pergunta` | Pergunta livre ao Claude pelo Telegram: tokens, tempo e tamanho da resposta. |
+| `pergunta` | Pergunta livre ao Já SEI! pelo Telegram: tokens, tempo e tamanho da resposta. |
 | `preparar` | Ação do `sei_preparar.py` (`criar`, `enviar`, `entrar`) e se deu certo. |
 | `profunda_interrompida` | Análise profunda parada pelo teto de consumo do dia. |
 | `relatorio` | Relatório semanal: semana, se saiu e se foi automático. |

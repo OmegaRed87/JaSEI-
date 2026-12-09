@@ -113,7 +113,8 @@ print("**Conclusão** <trecho>")
         self.assertIn("Consultando", progresso)
         self.assertNotIn("Conclusão", progresso)
         self.assertIn("<b>Conclusão</b> &lt;trecho&gt;", final)
-        self.assertIn("Gemini", final)
+        self.assertIn("Resposta do Já SEI!", final)
+        self.assertNotIn("Gemini", final)
         self.assertNotIn("diagnóstico", final)
         self.uso_claude.assert_not_called()
 
@@ -163,7 +164,7 @@ print("Consulte o Regimento.")
         PG._responder_ja_sei(f"O que consta no processo {VISIVEL}?")
         aviso = self.enviar.call_args.args[0]
         self.assertIn("Sem IA disponível agora", aviso)
-        self.assertIn("Atingimos o limite de uso das IAs", aviso)
+        self.assertIn("Este pedido precisa esperar", aviso)
         self.editar.assert_not_called()
 
     def test_modelo_indisponivel_tenta_segundo_slot(self):
@@ -174,7 +175,8 @@ print("Consulte o Regimento.")
         PG._responder_ja_sei(f"O que consta no processo {VISIVEL}?")
         final = self.editar.call_args.args[1]
         self.assertIn("Resposta do segundo slot", final)
-        self.assertIn("Codex", final)
+        self.assertIn("Resposta do Já SEI!", final)
+        self.assertNotIn("Codex", final)
         self.assertNotIn("diagnóstico", str(self.editar.call_args_list))
         chamadas = [c.kwargs["conta"] for c in self.evento.call_args_list if c.args == ("chamada_ia",)]
         self.assertEqual(chamadas, ["agy", "codex2"])

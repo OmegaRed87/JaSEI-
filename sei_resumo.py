@@ -1183,7 +1183,7 @@ def limitar_itens(titulo, itens, limite=3800, maximo=None, separador="\n"):
     return (f"{titulo}\n\n" if titulo else "") + separador.join(corpo)
 
 
-def cartao_processo(numero, limite=LIMITE_TELEGRAM, *, pode_ver=None):
+def cartao_processo(numero, limite=LIMITE_TELEGRAM, *, pode_ver=None, mostrar_modelo=True):
     """Cartão curto. Devolve dict: texto (HTML), achou, digitos, tem_analise, passou."""
     pasta, reg, a, origem = carregar(numero)
     if not pasta:
@@ -1302,7 +1302,7 @@ def cartao_processo(numero, limite=LIMITE_TELEGRAM, *, pode_ver=None):
                 icone, _, tipo = selo.replace("análise ", "").partition(" ")
                 quando = re.match(r"\d{4}-(\d{2})-(\d{2})", texto(a.get("analisado_em")))
                 motor, modelo = texto(a.get("motor")), texto(a.get("modelo"))
-                if motor or modelo:
+                if mostrar_modelo and (motor or modelo):
                     try:                          # o rótulo carrega o robô (telegram.json); o CLI sem ele mostra o modelo cru
                         from jasei import contas_claude as CC
                         modelo = CC.rotulo_ia(motor, modelo, exibicao=texto(a.get("modelo_exibicao")))
@@ -1313,13 +1313,13 @@ def cartao_processo(numero, limite=LIMITE_TELEGRAM, *, pode_ver=None):
                            "max": "máximo"}.get(texto(a.get("esforco")))
                 if modelo and esforco:
                     modelo += f" · esforço {esforco}"
-                linhas.append(f"{icone} <b>Tipo de análise:</b> {h(tipo)}" + (f" ({h(modelo)})" if modelo else "")
+                linhas.append(f"{icone} <b>Tipo de análise:</b> {h(tipo)}" + (f" ({h(modelo)})" if mostrar_modelo and modelo else "")
                               + (f" · {quando[2]}/{quando[1]}" if quando else ""))
                 if baixa:
                     linhas.append("⚠️ <i>Confiança baixa: confira antes de usar</i>")
                 if economica and not saiu and passou is not False:
-                    linhas.append("<i>Completa à noite com modelo robusto. Para completar agora, "
-                                  "toque em 🔬 Análise aprofundada.</i>")
+                    linhas.append("<i>🪙 Análise econômica concluída. O processo segue na fila da noite para nova análise.\n"
+                                  "Para conferir os pontos técnicos agora, toque em 🔬 Análise aprofundada.</i>")
             if not aviso_no_fim:
                 linhas.append(f"📖 Leitura: {leitura_de(a)}")   # 04/12/2026: junto do tipo e da confiança
             linhas.extend(linha_prioridade_cartao(a, reg))
@@ -1892,6 +1892,16 @@ def fora_da_competencia(a):
     return destino or "outra unidade"
 
 
+def tipo_leitura_inicial(a):
+    """Rótulo para a triagem e a análise econômica."""
+    profundidade = profundidade_de(a)
+    if profundidade == "triagem":
+        return "📋 Triagem inicial"
+    if profundidade == "completa" and a.get("economica"):
+        return "🪙 Análise econômica"
+    return ""
+
+
 def profundidade_de(a):
     """'triagem', 'completa' ou 'minuciosa' (análises antigas: pela confiança)."""
     if not a:
@@ -2323,6 +2333,7 @@ def _processos_na_caixa():
         v["_conf"] = next((n for n in ("alta", "média", "baixa")
                            if sem_acento_txt(str((a or {}).get("confianca", ""))).strip().startswith(sem_acento_txt(n))), "")
         v["_leitura"] = leitura_de(a)
+        v["_tipo_leitura_inicial"] = tipo_leitura_inicial(a)
         v["_nao_vis"] = bool(reg.get("nao_visualizado")) and not reg.get("andamentos")
         v["_fora_comp"] = fora_da_competencia(a) or ""
         v["_erro"] = "Erro na coleta" in (reg.get("observacao") or "") and not reg.get("andamentos")
@@ -2820,7 +2831,7 @@ def novidades_mensagens(cabecalho="", *, dia=None, pode_ver=None):
              f"📥 <b>{total}</b> na caixa · <b>{len(novos)}</b> novos · "
              f"<b>{len(mudou)}</b> com andamento · <b>{len(sairam)}</b> saíram · {sem_mudanca} sem mudança"]
     if sem_analise:
-        topo.append(f"🧠 {sem_analise} aguardando análise na rotina da noite. Para antecipar um processo, abra o cartão e toque em Analisar.")
+        topo.append(f"🧠 {plural(sem_analise, 'processo aguarda', 'processos aguardam')} análise.\nPara pedir a leitura agora, abra o cartão e toque em Analisar.")
     blocos = ["\n".join(topo)]
     for titulo, grupo, detalhe in (("🆕 Novos na caixa", novos, lambda x: ""),
                                    ("📋 Com andamento novo", mudou, lambda x: h(x.get("novidade", "")))):   # noqa: E501

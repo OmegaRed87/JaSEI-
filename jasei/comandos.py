@@ -451,7 +451,8 @@ def enviar_cartao(numero, aviso="", buscar_no_sei=True, *, cancelar=None):
         enviar(aviso)
     try:
         chat = N.chat_atual()
-        opcoes = {} if chat == N.CHAT_ID else {"pode_ver": lambda n: US.pode_ver_processo(chat, n)}
+        opcoes = ({} if chat == N.CHAT_ID else
+                  {"pode_ver": lambda n: US.pode_ver_processo(chat, n), "mostrar_modelo": False})
         c = N.modulo_resumo().cartao_processo(numero, **opcoes)
         # 2026-12-06.3 (dono): mantém a indicação de acompanhamento ao remontar o cartão.
         acompanhado = c["achou"] and US.nivel_de(chat) == "admin" and R.acompanhado(c["digitos"])
@@ -1339,8 +1340,8 @@ def linhas_atividades(agora):
     batida = Q.cota_batida(agora, c)
     if batida:
         motivo, renova = batida
-        linhas.append(f"🛑 Limite de uso do Claude atingido: {motivo}" + (f" · renova {renova:%d/%m %H:%M}" if renova else "")
-                      + " · as análises automáticas esperam")
+        linhas.append(f"🛑 Controle anterior do Claude: {N.esc(motivo)}" + (f" · renova {renova:%d/%m %H:%M}" if renova else "")
+                      + ("" if AN.piloto.ligado() else " · as análises automáticas esperam"))
     if AN.rotina_estendida(agora):
         linhas.append("🌙 Rotina da noite estendida além das " + N.ROTINA_FIM + " (pedido do administrador)")
     return linhas
@@ -1431,7 +1432,7 @@ def cmd_status(_="", msg_id=None):
     linhas = ["⏳ <b>Situação do Já SEI!</b>", "", "📋 <b>O que estou fazendo agora</b>",
               *(em_andamento or ["Nada rodando agora."]), "",
               *([f"🔒 <b>Tudo interrompido</b> desde {N.KILL['desde'][8:10]}/{N.KILL['desde'][5:7]} às "
-                 f"{N.KILL['desde'][11:16]} (🛑 Parar TUDO): não uso o Claude nem o SEI até o administrador liberar.", ""]
+                 f"{N.KILL['desde'][11:16]} (🛑 Parar TUDO): as tarefas com IA e o acesso ao SEI ficam parados até a liberação.", ""]
                 if N.KILL["ativo"] else []),
               TIT_ATIVIDADES, (N.tarefa.resumo().replace("Nenhuma tarefa em andamento", "Nenhuma") if admin else
                                 "Há uma tarefa em andamento." if N.tarefa.ocupada() else "Nenhuma"), ""]
@@ -1498,11 +1499,25 @@ def cmd_status(_="", msg_id=None):
     except Exception:
         pass
     linhas += ["", "📰 <b>Diário Oficial</b>\n"] + D.linha_dom_status()
-    linhas += ["", "🧠 <b>Claude</b>\n" if admin else "🧠 <b>Análises</b>\n"]
+    gestao_atual = AN.piloto.ligado()
+    if admin:
+        from jasei.ia import pausas
+
+        qtd = len(pausas.ler(agora)) if gestao_atual else 0
+        linhas += ["", "🎠 <b>Gestão das IAs</b> · " + ("ligada" if gestao_atual else "desligada")
+                   + (f" · {N.plural(qtd, 'conta pausada', 'contas pausadas')}" if gestao_atual else ""),
+                   "Veja contas e limites em /ia.", "", "🧠 <b>Claude · modo anterior</b>"]
+    else:
+        linhas += ["", "🧠 <b>Análises</b>"]
     if not admin:
-        linhas += Q.linhas_plano_status(agora, detalhado=False)
+        if not N.ANALISE_ATIVA:
+            linhas.append("• Análises desligadas pelo administrador.")
+        elif gestao_atual:
+            linhas.append("• Confiro se a análise pode começar quando você fizer o pedido.")
+        else:
+            linhas += Q.linhas_plano_status(agora, detalhado=False)
     elif not N.ANALISE_ATIVA:
-        linhas.append("• Análise pelo Claude: desligada")
+        linhas.append("• Análises desligadas pelo administrador.")
     elif not AN.achar_claude():
         linhas.append("• Claude: não encontrado no computador do Já SEI!")
     else:
@@ -1518,7 +1533,7 @@ def cmd_status(_="", msg_id=None):
     if fundo_pausado_ate() > time.time() and completo:
         acoes.insert(0, N.b("▶️ Retomar análises", "go:fundo_retomar"))
     if admin:
-        acoes.insert(1, N.b("📊 Limite do Claude", "go:cota"))
+        acoes.insert(1, N.b("📊 Cota anterior", "go:cota"))
     if chrome_fechado and admin:
         acoes.insert(0, N.b("🔑 Abrir o navegador", "go:chrome"))
     elif admin and any(DESCR_SESSAO_STATUS[2] in l or DESCR_SESSAO_STATUS[3] in l for l in linhas):
@@ -1592,7 +1607,7 @@ def cmd_parar(_):
 
 
 ARQ_KILL = N.BASE / "estado" / "_kill.json"
-TRAVADO = "TRAVADO: 🛑 o administrador interrompeu tudo; não uso o Claude nem o SEI até ele liberar."
+TRAVADO = "TRAVADO: 🛑 O administrador interrompeu o Já SEI! As tarefas com IA e o acesso ao SEI ficam parados até a liberação."
 
 
 def carregar_kill():
@@ -1700,7 +1715,7 @@ def finalizar_tudo():
            + (f"• Rotina desta noite encerrada (estava em {RT.ETAPAS_ROTINA.get(etapa, etapa)})\n" if etapa else "")
            + "• Análises aprofundadas, leitura do Diário Oficial e programas do Claude e do SEI encerrados"
            + ("" if limpo else " (algum processo não respondeu; confira no /status)") + "\n\n"
-           "🔒 Fico <b>travado</b>: não uso o Claude nem o SEI, nem sozinho nem a pedido, até você liberar. "
+           "🔒 As tarefas com IA e o acesso ao SEI ficam parados até você liberar. "
            "A consulta da caixa e dos cartões continua.", html=True, chat=N.CHAT_ID,
            botoes={"inline_keyboard": [[N.b("🔑 Liberar o Já SEI!", "ks:liberar")], [N.b("⏳ Situação", "go:status")]]})
 

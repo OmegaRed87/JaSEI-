@@ -214,7 +214,7 @@ class FluxosF4(BaseF4):
                 self.decidir.return_value = RECUSA
                 ok, espera = AN.analisar_processo_agora(NUMERO, comando=comando, interativo=True)
                 self.assertFalse(ok)
-                self.assertIn("volta às 14:20", str(espera))
+                self.assertIn("Tente de novo em 09/12, às 14:20", str(espera))
         self.legado.assert_not_called()
         self.assertEqual(self.ag.call_count, 2)
 
@@ -345,7 +345,7 @@ class FluxosF4(BaseF4):
         self.assertEqual(json.loads(arquivo.read_text())["remessa_chave"], "esta")
         self.decidir.side_effect = None
         self.decidir.return_value = RECUSA
-        self.assertIn("volta às 14:20", str(AN._executar_saida_avulsa(*args)[1]))
+        self.assertIn("Tente de novo em 09/12, às 14:20", str(AN._executar_saida_avulsa(*args)[1]))
 
     def test_revisao_recorta_correcao_e_documento_da_saida(self):
         import sei_unidades
@@ -386,9 +386,9 @@ class FluxosF4(BaseF4):
         legado.assert_not_called()
         self.decidir.side_effect = None
         self.decidir.return_value = RECUSA
-        with self.assertRaisesRegex(AN.EsperaIA, "volta às 14:20"):
+        with self.assertRaisesRegex(AN.EsperaIA, "Tente de novo em 09/12, às 14:20"):
             AN._conferir_calculos_avulsa(NUMERO, self.pasta, None)
-        with self.assertRaisesRegex(AN.EsperaIA, "volta às 14:20"):
+        with self.assertRaisesRegex(AN.EsperaIA, "Tente de novo em 09/12, às 14:20"):
             gercon._pre_parecer_avulso(NUMERO, {"minutas": [], "modalidade": ""}, None)
 
     def test_economica_uma_reserva_um_historico_e_item_fica_na_espera(self):
@@ -454,7 +454,7 @@ class FluxosF4(BaseF4):
         self.mock(gercon, "_montagem", return_value=montagem)
         self.decidir.side_effect = [RECUSA, oferta()]
         gercon._orcar_projeto("26180000000011")
-        self.assertIn("volta às 14:20", N.Painel.return_value.concluir.call_args.args[0])
+        self.assertIn("Tente de novo em 09/12, às 14:20", N.Painel.return_value.concluir.call_args.args[0])
         self.assertTrue((dir_rev / "_sugestoes_pendentes.json").exists())
         self.assertTrue(estado["assinatura"])
         executar.assert_not_called()
@@ -477,7 +477,7 @@ class FluxosF4(BaseF4):
         self.validar_oferta_avulsa(executar, "redacao")
         self.decidir.side_effect = None
         self.decidir.return_value = RECUSA
-        with self.assertRaisesRegex(AN.EsperaIA, "volta às 14:20"):
+        with self.assertRaisesRegex(AN.EsperaIA, "Tente de novo em 09/12, às 14:20"):
             redacao._redigir_avulsa(minuta, None)
         self.assertNotIn("texto", minuta)
 
@@ -504,7 +504,7 @@ class FluxosF4(BaseF4):
         self.assertEqual(json.loads(publicado.read_text())["resumo"], "Documento conferido")
         self.decidir.return_value = RECUSA
         acao("26180000000011", 1)
-        self.assertIn("volta às 14:20", N.Painel.return_value.concluir.call_args.args[0])
+        self.assertIn("Tente de novo em 09/12, às 14:20", N.Painel.return_value.concluir.call_args.args[0])
         self.assertEqual(json.loads(publicado.read_text())["resumo"], "Documento conferido")
 
     def test_classificar_novo_mantem_o_pedido_na_espera(self):
@@ -540,7 +540,7 @@ class FluxosF4(BaseF4):
         self.decidir.side_effect = None
         self.decidir.return_value = RECUSA
         processo_novo.classificar_novo.__wrapped__(nid)
-        self.assertIn("volta às 14:20", N.Painel.return_value.concluir.call_args.args[0])
+        self.assertIn("Tente de novo em 09/12, às 14:20", N.Painel.return_value.concluir.call_args.args[0])
         self.assertEqual(arq.read_text(), antes)
         legado.assert_not_called()
 
@@ -573,7 +573,7 @@ class FluxosF4(BaseF4):
         self.assertFalse(pensar._responder_turno(*args))
         guardar.assert_called_once()
         self.assertEqual(guardar.call_args.kwargs["espera_ate"], VOLTA)
-        self.assertIn("volta às 14:20", editar.call_args.args[1])
+        self.assertIn("Guardei sua mensagem para tentar de novo em 09/12, às 14:20", editar.call_args.args[1])
         leitura.assert_called_once()
 
     def test_ponto_e_pareceres_com_ofertas_distintas(self):
@@ -587,7 +587,7 @@ class FluxosF4(BaseF4):
         argumentos = ("26180000000011", NUMERO, self.pasta, [{"ponto": "Questão"}], None)
         self.decidir.side_effect = None
         self.decidir.return_value = RECUSA
-        with self.assertRaisesRegex(AN.EsperaIA, "volta às 14:20"):
+        with self.assertRaisesRegex(AN.EsperaIA, "Tente de novo em 09/12, às 14:20"):
             pensar_ponto._conferir(*argumentos)
         popen = self.mock(pergunte, "rodar_leitura", return_value={
             "codigo": 0, "bruto": "", "custo": 0, "resposta": '{"procede":"sim","motivo":"Confere","correcao_proposta":""}',
@@ -630,7 +630,7 @@ class FluxosF4(BaseF4):
         marcar.assert_called_once()
         self.decidir.side_effect = [RECUSA]
         pensar_modelos._ouvir_na_vez(1, unidade, argumentos[0], NUMERO, 1)
-        self.assertIn("volta às 14:20", enviar.call_args.args[0])
+        self.assertIn("Tente de novo em 09/12, às 14:20", enviar.call_args.args[0])
         marcar.assert_called_once()
 
     def test_pareceres_retomam_resultado_gravado_com_rotulo_de_modelo(self):
@@ -689,7 +689,7 @@ class FluxosF4(BaseF4):
         self.decidir.side_effect = None
         self.decidir.return_value = RECUSA
         AN.cmd_agy(f"/agy {NUMERO}")
-        self.assertIn("volta às 14:20", N.Painel.return_value.concluir.call_args.args[0])
+        self.assertIn("Tente de novo em 09/12, às 14:20", N.Painel.return_value.concluir.call_args.args[0])
         self.ag.assert_called_once()
 
     def test_melhoria_admite_dossie_e_conserva_avaliacao_na_espera(self):
@@ -716,7 +716,7 @@ class FluxosF4(BaseF4):
         self.decidir.side_effect = None
         self.decidir.return_value = RECUSA
         RT.avaliar_agentes(manual=True)
-        self.assertIn("volta às 14:20", N.Painel.return_value.concluir.call_args.args[0])
+        self.assertIn("Tente de novo em 09/12, às 14:20", N.Painel.return_value.concluir.call_args.args[0])
         self.assertEqual(json.loads(publicado.read_text())["resumo"], "Pronto")
         executar.assert_called_once()
 

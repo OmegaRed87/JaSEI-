@@ -8,7 +8,7 @@ import threading
 from jasei import contas_claude as CC
 from jasei import nucleo as N
 from jasei import usuarios as US
-from jasei.ia import catalogo, cotas, descoberta, onboarding
+from jasei.ia import catalogo, cotas, descoberta, onboarding, pausas
 
 try:
     from jasei.ia import piloto
@@ -128,7 +128,7 @@ def _chave_nova(id_cli: str, cfg: dict) -> str:
 
 
 def _linha_conta(conta: str, dados: dict, leitura: dict | None, agora: datetime,
-                 *, mesma_cota_de: str | None = None) -> list[str]:
+                 *, mesma_cota_de: str | None = None, pausa=None) -> list[str]:
     nome = CC.nome(conta)
     rotulo = f"{nome} ({conta})" if nome.lower() != conta.lower() else conta
     fab = _FAB_LABEL.get(dados.get("fabricante", ""), dados.get("fabricante", ""))
@@ -137,22 +137,27 @@ def _linha_conta(conta: str, dados: dict, leitura: dict | None, agora: datetime,
     status = "ligada" if ligada else "desligada"
     if catalogo.em_teste(dados, agora):
         status += " · teste"
-    icone = "🟢" if ligada else "⚪"
+    icone = "⏸️" if pausa else "🟢" if ligada else "⚪"
     # 2026-12-09 (dono): indica na linha quando a conta compartilha a cota de outra.
     cabecalho = f"{icone} <b>{N.esc(rotulo)}</b> · {fab} · {status} · cap. {cap_pct:.0f}%"
     if mesma_cota_de:
         cabecalho += f" · mesma cota de {N.esc(mesma_cota_de)}"
     linhas = [cabecalho]
+    if pausa:
+        linhas.append(f"   ⏸️ Pausada até {pausa['ate']:%d/%m às %H:%M} · {N.esc(pausa.get('motivo', ''))}")
 
     if not leitura:
         linhas.append("   ⚠️ leitura ausente")
         return linhas
 
     j_pct = f"{leitura['janela'] * 100:.0f}%" if leitura.get("janela") is not None else "?"
-    j_vira = f" ({leitura['janela_vira']:%H:%M})" if leitura.get("janela_vira") else ""
+    j_vira = f" (vira {leitura['janela_vira']:%d/%m às %H:%M})" if leitura.get("janela_vira") else ""
     s_pct = f"{leitura['semana'] * 100:.0f}%" if leitura.get("semana") is not None else "?"
-    s_vira = f" ({leitura['semana_vira']:%d/%m %H:%M})" if leitura.get("semana_vira") else ""
-    linhas.append(f"   5h: {j_pct}{j_vira} · sem: {s_pct}{s_vira}")
+    s_vira = f" (vira {leitura['semana_vira']:%d/%m às %H:%M})" if leitura.get("semana_vira") else ""
+    linhas.append(f"   5 h {j_pct}{j_vira} · semana {s_pct}{s_vira}")
+    if leitura.get("valida") and leitura.get("semana_vira") and leitura["semana_vira"] > agora:
+        teto = cotas.tetos(leitura, agora, noite=cotas.noite(agora), interativo=True)["semana"]
+        linhas.append(f"   Teto semanal de hoje (base): {teto:.0%}")
     if not leitura.get("valida"):
         linhas.append(f"   ⚠️ {N.esc(leitura.get('motivo') or 'leitura inválida')}")
     return linhas
@@ -174,13 +179,19 @@ def tela(msg_id=None, *, agora=None) -> None:
         if isinstance(d_c, dict):
             lideres_cota.setdefault((d_c.get("fabricante", ""), catalogo.grupo_cota(cfg, c)), c)
 
-    linhas = ["🎠 <b>IAs e Carrossel</b>", ""]
+    p = _piloto_mod()
+    piloto_on = bool(p.ligado()) if p and hasattr(p, "ligado") else False
+    contas_pausadas = pausas.ler(agora_dt) if piloto_on else {}
+    linhas = ["🎠 <b>Gestão das IAs</b>",
+              "🎠 Ligado · escolho conta, modelo e esforço a cada chamada." if piloto_on
+              else "🎠 Desligado · vale a escolha do modo anterior.", ""]
     for conta, dados in contas_cfg.items():
         if isinstance(dados, dict):
             grupo = catalogo.grupo_cota(cfg, conta)
             lider = lideres_cota.get((dados.get("fabricante", ""), grupo), conta)
             ref = grupo if (grupo in contas_cfg and grupo != conta) else (lider if lider != conta else None)
-            linhas.extend(_linha_conta(conta, dados, leituras.get(conta), agora_dt, mesma_cota_de=ref))
+            linhas.extend(_linha_conta(conta, dados, leituras.get(conta), agora_dt, mesma_cota_de=ref,
+                                       pausa=contas_pausadas.get(conta)))
 
     linhas.append("")
     linhas.append("<b>Camadas</b>")
@@ -209,13 +220,14 @@ def tela(msg_id=None, *, agora=None) -> None:
         for id_cli in novos:
             linhas.append(f"   • <code>{N.esc(id_cli)}</code>")
             h = _token(id_cli)
-            curto = id_cli[:14] + ("…" if len(id_cli) > 14 else "")
+            curto = id_cli if len(id_cli) <= 10 else id_cli[:9] + "…"
             botoes.append([N.b(f"✅ Aprovar {curto}", f"gia:apr:{h}"), N.b("✖️ Ignorar", f"gia:ign:{h}")])
 
-    p = _piloto_mod()
-    piloto_on = bool(p.ligado()) if p and hasattr(p, "ligado") else False
-    linhas.append("")
-    linhas.append(f"🎠 Carrossel novo: {'ligado' if piloto_on else 'desligado'}")
+    linhas += ["", "➕ Conta nova · faça o login no terminal e escolha a conta aqui."]
+    if N.LEITURA_USO_MIN:
+        linhas.append(f"🔄 Atualizo o uso a cada {N.LEITURA_USO_MIN} min. Para antecipar, toque em Ler uso agora.")
+    else:
+        linhas.append("🔄 Para atualizar o uso, toque em Ler uso agora.")
 
     botoes.append([N.b("🎠 Desligar carrossel" if piloto_on else "🎠 Ligar carrossel", "gia:piloto")])
     botoes.append([N.b("🔄 Ler uso agora", "gia:ler"), N.b("➕ Conta nova", "gia:nc:ini")])
@@ -249,7 +261,7 @@ def _tela_camada(camada: str, msg_id) -> None:
             marca = "🟢" if ativa else "⚪"
             linhas.append(f"   {marca} {N.esc(oferta)}")
             h = _token(oferta)
-            botoes.append([N.b(f"{marca} {oferta}"[:24], f"gia:of:{camada}:{h}")])
+            botoes.append([N.b(f"{marca} {oferta}"[:20], f"gia:of:{camada}:{h}")])
         linhas.append("")
 
     botoes.append([N.b("🔀 Modelos da camada", f"gia:cm:{camada}")])
@@ -289,7 +301,7 @@ def _tela_camadas_modelo(h_modelo: str, msg_id) -> None:
         presente = modelo in ((cfg.get("camadas") or {}).get(c_chave) or [])
         marca = "✅" if presente else "⬜"
         linhas.append(f"• {marca} {c_titulo}")
-        botoes.append([N.b(f"{marca} {c_titulo}"[:22], f"gia:mc:{h_modelo}:{c_chave}")])
+        botoes.append([N.b(f"{marca} {c_titulo}"[:20], f"gia:mc:{h_modelo}:{c_chave}")])
     botoes.append([N.b("◀️ Voltar", "gia:ver"), N.b("🏠 Início", "aj:inicio")])
     _mostrar(msg_id, "\n".join(linhas), botoes)
 

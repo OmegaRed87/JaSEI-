@@ -95,8 +95,9 @@ def verificar(agora=None, leituras=None):
         try:
             ate = datetime.fromisoformat(p["ate"])
             N.enviar(f"⏸️ <b>Conta de IA pausada: {N.esc(conta)}</b>\n"
-                     f"Passou do teto + {cotas.MARGEM_EXTRA:.0%} ({N.esc(p['motivo'])}).\n"
-                     f"Fica fora do carrossel até voltar a caber no teto (o degrau da noite sobe), "
+                     f"O uso medido atingiu o patamar de pausa: teto + {cotas.MARGEM_EXTRA * 100:.0f} pontos percentuais.\n"
+                     f"{N.esc(p['motivo'].replace('janela', 'janela de 5 h'))}\n"
+                     f"A conta pode voltar quando o teto com margem comportar o uso medido, "
                      f"até a virada ({ate:%d/%m %H:%M}) ou até você liberar.",
                      chat=N.CHAT_ID, html=True,
                      botoes={"inline_keyboard": [[N.b("▶️ Liberar conta", f"gia:lib:{conta}"),

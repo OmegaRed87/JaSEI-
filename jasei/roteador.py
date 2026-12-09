@@ -227,12 +227,17 @@ def tratar(msg):
                    f"os pendentes do dia e os processos sem análise da caixa anterior. Depois vêm a "
                    f"conferência de {AN.qtd_saidas_noite()} e as análises aprofundadas "
                    f"(as mais urgentes primeiro).\n"
-                   + (f"🧠 Limite de uso do Claude: às {N.COTA_LIVRE_AS}, pelo menos {N.COTA_LIVRE_FRACAO * 100:.0f} % do limite "
-                      "de 5 h livre; as análises aprofundadas seguem o ritmo do limite semanal. Detalhes: /cota\n"
-                      "Para rodar agora: /rotina agora" if nivel == "admin" else "")
+                   + (("🎠 Confiro os limites de cada conta antes de cada tarefa. Detalhes em /ia.\n"
+                       if AN.piloto.ligado() else
+                       f"🧠 Limite de uso do Claude: às {N.COTA_LIVRE_AS}, pelo menos {N.COTA_LIVRE_FRACAO * 100:.0f} % do limite "
+                       "de 5 h livre. As aprofundadas seguem o limite semanal. Detalhes em /cota.\n")
+                      + "Para rodar agora: /rotina agora" if nivel == "admin" else "")
                    + (f"\n🔄 Verificação de movimentações nos dias úteis, às {', '.join(N.CONFERENCIA_LEVE_HORARIOS)}: "
                       "confere a lista de cada caixa no SEI e coleta os processos que chegaram, subiram na lista "
-                      "(andamento na unidade) ou saíram. A análise fica para a rotina da noite." if N.CONFERENCIA_LEVE_HORARIOS else ""),
+                      "(andamento na unidade) ou saíram." if N.CONFERENCIA_LEVE_HORARIOS else "")
+                   + ("\n📋 Nas chegadas, faço a triagem quando possível." if N.TRIAGEM_NA_LEVE else "")
+                   + ("\n🪙 Quando estou livre, posso fazer a análise econômica das chegadas já triadas."
+                      if N.ANALISE_ECONOMICA else ""),
                    html=True)
         return
     if comando == "/minutas":
@@ -654,6 +659,8 @@ def tratar_botao(cq):
         CM.cmd_buscar(f"/buscar {MN.SUGESTOES.get(resto, '')}")
     elif acao == "cf":                           # confirmação antes das tarefas longas
         texto, _ = MN.CONFIRMAR.get(resto, ("", ""))
+        if resto == "minuciosa" and AN.piloto.no_piloto("minuciosa"):
+            texto = MN.CONFIRMAR_MINUCIOSA_COM_IA
         if resto == "analisar" and nivel == "admin":
             texto += MN.AVISO_COTA_ANALISE
         if texto:
@@ -711,8 +718,7 @@ def tratar_botao(cq):
                 N.em_thread(Q.cmd_plano_agora)
                 return
             if resto.startswith("fundo_dia"):      # 2026-10-30.1: o botão 🔬 saiu (de dia, nada automático)
-                N.enviar("ℹ️ Este botão saiu: de dia não faço análise automática. As análises aprofundadas rodam só na "
-                       "rotina da noite" + (", dentro do limite das contas de IA." if nivel == "admin" else "."))
+                N.enviar("ℹ️ Este botão saiu. Veja a situação das análises em /status.")
                 return
             if resto == "cota":
                 Q.cmd_cota("/cota")

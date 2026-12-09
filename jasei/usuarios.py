@@ -458,7 +458,7 @@ def descrever_acao(dado):
             "anl": lambda: f"pediu a análise do processo {_proc(d)}",
             "mdc": lambda: f"pediu a conferência da medição do processo {_proc(d)}",
             "am": lambda: f"pediu a análise aprofundada do processo {_proc(d)}",
-            "ao": lambda: f"pediu a análise aprofundada com Opus do processo {_proc(d)}",
+            "ao": lambda: f"pediu Opus para a análise aprofundada do processo {_proc(d)}",
             "aq": lambda: f"abriu a escolha de IA para a análise aprofundada do processo {_proc(d)}",
             "aqm": lambda: _descrever_ia_aprofundar(acao, resto, d),
             "aqe": lambda: _descrever_ia_aprofundar(acao, resto, d),
@@ -1240,9 +1240,9 @@ def pedir_aprovacao(chat, botao="", texto=""):
     u = ler_usuarios()["usuarios"].get(str(chat)) or {}
     N.enviar(f"👤 <b>Pedido de análise</b>\n{N.h_(nome_de(chat))} · {rotulo_nivel(u.get('nivel', ''), u)}"
            + (f" · {N.h_(u.get('gerencia'))}" if u.get("gerencia") else "") + f"\nPedido: {N.h_(o_que)}\n\n"
-           "<i>Usa o limite das contas de IA.</i>", html=True, chat=N.CHAT_ID,
+           "✅ Autorizar este pedido?\nA análise pode precisar esperar por uma conta disponível.", html=True, chat=N.CHAT_ID,
            botoes={"inline_keyboard": [[N.b("✅ Aprovar", f"apv:s:{pid}"), N.b("❌ Recusar", f"apv:n:{pid}")]]})
-    N.enviar("📤 Pedido de análise enviado ao administrador. Mando o resultado aqui quando ele aprovar.",
+    N.enviar("📤 Enviei o pedido ao administrador. Aviso aqui quando ele decidir.",
            chat=chat)
 
 

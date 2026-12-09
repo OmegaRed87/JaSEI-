@@ -1162,10 +1162,18 @@ def linhas_cota(agora=None):
     fs, ft, teto = fracao_semana(agora, c), fracao_tempo_semana(agora, c), teto_semana(agora, c)
     piso, (ppj, ppj_fonte) = piso_semana(agora, c), pp_janela(c)
     pc = lambda x: f"{x * 100:.0f} %"
-    linhas = ["📊 <b>Limite de uso do Claude</b>", ""]
+    from jasei.ia import piloto
+
+    linhas = ["📊 <b>Controle anterior do Claude</b>", ""]
+    if piloto.ligado():
+        linhas += ["🎠 Gestão atual por conta em /ia.",
+                   "Cada conta segue o teto semanal da sua virada.",
+                   "Pedidos de dia e o Diário têm margem de 10 pontos percentuais sobre os tetos.",
+                   "De dia, o trabalho automático usa o teto de 55 % da janela de 5 h no catálogo padrão.", ""]
+    linhas.append(f"Perfil do Claude: {N.esc(CC.nome(CC.ativo()))}")
     if N.CLAUDE_MODELO:
         linhas.append(f"🧠 Modelo padrão: {N.esc(N.CLAUDE_MODELO)}")
-    linhas.append("✅ Uso liberado agora." if pode else f"⏳ Uso em espera: {motivo}.")
+    linhas.append("✅ Uso liberado agora." if pode else f"⏳ Uso em espera: {N.esc(motivo)}.")
     linhas.append(f"🕒 Agora: {NOME_PERIODO[periodo]}")
     if reta:
         linhas.append("🏁 Reta final da semana")
@@ -1187,17 +1195,17 @@ def linhas_cota(agora=None):
             linhas.append(f"📊 Usado na semana: <b>{pc(fs)}</b>" + (f" (valor {fonte_tam})" if tam else ""))
             linhas.append(f"⏳ Decorrido da semana: {pc(ft)}")
         else:
-            linhas.append("📊 Usado na semana: ainda não lido (toque em 🧠 Contas IA, na Administração)")
+            linhas.append("📊 Usado na semana: ainda não lido (abra 🧠 Modo anterior, na Administração)")
     elif pausa_semanal(c):
-        linhas.append("⚠️ Semana: <b>o limite semanal apareceu na página de uso; as análises estão pausadas</b> "
+        linhas.append("⚠️ Semana: <b>o limite semanal apareceu na página de uso. O perfil está pausado no modo anterior</b> "
                       "até você retomar (<code>/cota retomar</code>)")
     elif not controle_semanal(c):
         linhas.append(f"📅 Semana: sem limite semanal (só o de {N.JANELA_CLAUDE_H} h). Se ele aparecer, pauso as análises e aviso.")
     else:
         linhas.append("📅 Semana: dia e hora do reinício ainda não conhecidos (<code>/cota semana sab 13:00</code>)")
-    linhas += ["", "📋 <b>Regra geral</b>", "",
+    linhas += ["", "📋 <b>Regras do modo anterior</b>", "",
                "ℹ️ Vale sempre, em qualquer horário",
-               "🛑 Limite esgotado: nenhuma chamada até ele reiniciar."]
+               "🛑 Perfil sem saldo: aguarda a virada do limite."]
     if controle_semanal(c):
         # Os números saem das mesmas constantes que o teto aplica, para o texto não divergir do cálculo.
         linhas.append(f"📊 Teto semanal: {pc(N.TETO_ULTIMA_NOITE)} na última noite antes da reta final, "
@@ -1308,7 +1316,31 @@ def horario_para_tentar(agora=None):
     return min(viradas) + timedelta(minutes=5) if viradas else None
 
 
+def quando_tentar(hora):
+    """Data e hora locais para a previsão de uma tarefa."""
+    if isinstance(hora, str):
+        try:
+            hora = datetime.fromisoformat(hora)
+        except ValueError:
+            return ""
+    if not hora:
+        return ""
+    if hora.tzinfo is not None:
+        hora = hora.astimezone()
+    return f"{hora:%d/%m}, às {hora:%H:%M}"
+
+
+def aviso_pedido_ia(hora=None):
+    quando = quando_tentar(hora)
+    return (f"Este pedido precisa esperar.\nTente de novo em {quando}."
+            if quando else "Este pedido está indisponível agora. Tente mais tarde.")
+
+
 def aviso_limite_usuario(agora=None):
+    from jasei.ia import piloto
+
+    if piloto.ligado():
+        return "⏳ " + aviso_pedido_ia()
     agora = agora or datetime.now()
     volta = horario_para_tentar(agora)
     if not volta:
@@ -1318,7 +1350,7 @@ def aviso_limite_usuario(agora=None):
     else:
         dia = "sáb" if volta.weekday() == 5 else DIAS_CURTOS[volta.weekday()]
         quando = f"{dia} {volta:%d/%m} às <b>{volta:%H:%M}</b>"
-    return f"⏳ Atingimos o limite de uso das IAs. Tente novamente {quando}."
+    return f"⏳ Este pedido precisa esperar. Tente de novo {quando}."
 
 
 def linhas_plano_status(agora=None, detalhado=True):
@@ -1329,7 +1361,7 @@ def linhas_plano_status(agora=None, detalhado=True):
     pc = lambda x: f"{x * 100:.0f} %"
     if not detalhado:
         return ["• Análises: disponíveis" if pode and not CC.limite_real(agora) else aviso_limite_usuario(agora)]
-    linhas = ["• Uso do Claude agora: " + ("disponível" if pode else f"em espera ({motivo})")]
+    linhas = ["• Uso no modo anterior: " + ("disponível" if pode else f"em espera ({N.esc(motivo)})")]
     if ler_conta().get("email"):
         linhas.append(f"• Conta: {N.esc(rotulo_conta(ler_conta()))}")
     linhas.append(f"• Período: {NOME_PERIODO[periodo_atual(agora)]}" + (" · reta final" if na_reta_final(agora, c) else ""))
@@ -1343,7 +1375,7 @@ def linhas_plano_status(agora=None, detalhado=True):
     r = proximo_reset_semanal(agora, c)
     renova = f" · reinicia {NOMES_DIAS[r.weekday()]} às {r:%H:%M}" if r else ""
     if pausa_semanal(c):
-        linhas.append("• Limite semanal: ⚠️ apareceu na página de uso; análises pausadas até o administrador retomar")
+        linhas.append("• Limite semanal: ⚠️ perfil pausado no modo anterior até o administrador retomar")
     elif not controle_semanal(c):
         linhas.append("• Limite semanal: não há (só o limite de 5 h)")
     elif fs is None:
@@ -1548,10 +1580,10 @@ def avisar_limite_semanal(d, c):
         r = datetime.fromisoformat(d["semana_reinicia"])
         quando = f" · reinicia {NOMES_DIAS[r.weekday()]}, {r:%d/%m} às {r:%H:%M}"
     desde = datetime.fromisoformat(c["semanal_desde"]).strftime("%d/%m %H:%M") if c.get("semanal_desde") else "agora"
-    N.enviar("⚠️ <b>O Claude voltou a ter limite semanal</b>\n\n"
+    N.enviar("⚠️ <b>Modo anterior: o Claude voltou a ter limite semanal</b>\n\n"
            f"A página de uso do claude.ai (conta do Já SEI!) mostra o limite semanal: <b>{pct * 100:.0f} % usado</b>{quando}.\n\n"
-           f"🛑 <b>Pausei o uso do Claude desde {desde}</b>: nenhuma análise, pergunta, redação ou leitura do Diário "
-           "Oficial usa o Claude até você mandar. A varredura do SEI e os acompanhamentos continuam.\n\n"
+           f"🛑 <b>Perfil {N.esc(CC.nome(CC.ativo()))} pausado desde {desde} no modo anterior.</b>\n"
+           "Veja as demais contas em /ia.\n\n"
            "Confira em claude.ai → Configurações → Uso. Ao retomar, o controle da semana volta a valer (teto do dia, "
            "reta final e reserva da manhã).\n"
            "Para retomar: toque em ▶️ Retomar abaixo ou mande <code>/cota retomar</code>."
@@ -1683,9 +1715,9 @@ def _ler_plano_auto(depois, consumo):
         hoje = datetime.now().date().isoformat()
         if PLANO["avisou"] != hoje:
             PLANO["avisou"] = hoje
-            N.enviar("⚠️ Não consegui ler o limite de uso do Claude: o <b>claude.ai</b> não está logado no navegador do SEI. "
-                   "Toque em 🔑 Entrar no Claude.",
-                   html=True, chat=N.CHAT_ID, botoes={"inline_keyboard": [[N.b("🔑 Entrar no Claude", "go:claude_login")]]})
+            N.enviar(f"⚠️ Não consegui ler o uso de {N.esc(CC.nome(perfil))} pelo <b>claude.ai</b>: falta entrar no navegador do SEI. "
+                   "Toque em 🔑 Login no claude.ai.",
+                   html=True, chat=N.CHAT_ID, botoes={"inline_keyboard": [[N.b("🔑 Login no claude.ai", "go:claude_login")]]})
     return False
 
 
@@ -1809,7 +1841,7 @@ def _conferir_conta(silencioso):
     N.evento("conta_claude", antes=antes.get("email", ""), agora=nova["email"], plano=nova["plano"],
              conhecida=conhecida, silencioso=silencioso)
     if not silencioso:
-        N.enviar(f"🔄 <b>A conta do Claude mudou</b> (perfil {N.esc(CC.nome(CC.ativo()))}): {N.esc(rotulo_conta(antes))} → <b>{N.esc(rotulo_conta(nova))}</b>.\n"
+        N.enviar(f"🔄 <b>Mudança no perfil Claude {N.esc(CC.nome(CC.ativo()))}</b>: {N.esc(rotulo_conta(antes))} → <b>{N.esc(rotulo_conta(nova))}</b>.\n"
                  f"• Guardei as medidas de uso da conta anterior; " + ("voltei ao que já sei desta conta." if conhecida else
                                                                      "esta conta é nova para mim: aprendo o consumo dela a partir de agora.")
                  + "\n• Limite semanal: " + ("controlado." if limite_semanal() else "não há nesta conta (só o limite de 5 h).")
@@ -2152,7 +2184,7 @@ def cmd_cota(texto=""):
         if not gravou:
             N.enviar(FALHA_GRAVACAO_COTA)
             return
-        N.enviar("✅ Tudo zerado: limite de 5 h, bloqueio, medidas e leituras. Volto a medir o uso a partir de agora. "
+        N.enviar(f"✅ Limpei as medidas de {N.esc(CC.nome(CC.ativo()))} no controle anterior.\n"
                "Ajuda muito mandar as leituras do claude.ai → Configurações → Uso, ex.: <code>/cota 18:50 70%</code> "
                "e <code>/cota semana 5%</code>.", html=True)
         return
@@ -2217,7 +2249,7 @@ def cmd_cota(texto=""):
                "Mande as leituras de claude.ai → Configurações → Uso quando quiser: <code>/cota 18:50 70%</code> = limite "
                "de 5 h reinicia às 18:50, 70 % usado · <code>/cota semana 5%</code> = semana 5 % usada · "
                "<code>/cota semana sab 13:00</code> = reinício semanal · <code>/cota limpar</code> esquece o limite de 5 h · "
-               "<code>/cota zerar</code> apaga tudo (troca de conta) · <code>/cota ler</code> lê agora no claude.ai.</i>"]
+               "<code>/cota zerar</code> limpa as medidas deste perfil · <code>/cota ler</code> lê agora no claude.ai.</i>"]
     N.enviar("\n".join(linhas), html=True)
 
 
@@ -2233,10 +2265,16 @@ def erro_de_cota(saida):
 def explicar_claude(codigo, saida):
     """Traduz a saída do Claude Code (o 'código 1' é só 'terminou com erro')."""
     if "TRAVADO:" in (saida or ""):
-        return ("🛑 <b>Claude não chamado</b>: o administrador travou o Já SEI! (🛑 Parar TUDO). "
+        return ("🛑 O administrador interrompeu o Já SEI! "
                 "Peça de novo quando ele liberar.")
     admin = US.nivel_de(N.chat_atual()) == "admin"
     if not admin and erro_de_cota(saida):
+        from jasei.ia import piloto
+
+        if piloto.ligado() and limite_do_plano(saida):
+            quando = quando_tentar(reset_da_mensagem(saida))
+            return ("⏳ A IA que atendia este pedido chegou ao limite."
+                    + (f"\nTente de novo em {quando}." if quando else ""))
         return aviso_limite_usuario()
     if "COTA_RESERVADA" in (saida or ""):
         return (f"⏳ <b>Claude não chamado</b>: {N.sem_tags_h(saida.split(':', 1)[1].strip())}. "
@@ -2261,7 +2299,7 @@ def explicar_claude(codigo, saida):
     if (("not found" in t and "claude" in t) or codigo == 127) and not AN.achar_claude():
         return AN.aviso_claude_indisponivel()
     if "overloaded" in t or "529" in t or "rate" in t:
-        return "⏳ <b>Os servidores do Claude estão sobrecarregados</b>. Tente de novo em alguns minutos."
+        return ("⏳ O Claude está sobrecarregado." if admin else "⏳ O serviço está ocupado.") + " Tente de novo em alguns minutos."
     ult = [l for l in (saida or "").strip().splitlines() if l.strip()][-2:]
     return ("⚠️ <b>Não consegui concluir o pedido</b>\n"
             "Tente de novo em alguns minutos. Se o problema continuar, avise o administrador."

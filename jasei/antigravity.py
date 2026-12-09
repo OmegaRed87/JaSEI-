@@ -1012,7 +1012,10 @@ def rodar(numero, pasta, roteiro, *, conta="agy", painel=None, modelo_pedido=Non
                         acao = ({"redacao": "está redigindo o texto…", "conferencia": "está conferindo as informações",
                                  "pergunta": "está preparando a resposta"}.get(finalidade, "está executando a tarefa")
                                 if avulsa else "está lendo os documentos e as normas")
-                        painel.atualizar(etapa=f"🧠 {N.esc(CC.rotulo_ia(conta, escolhido))} {acao}", forcar=True)
+                        from jasei import usuarios as US
+
+                        autor = CC.rotulo_ia(conta, escolhido) if US.nivel_de(N.chat_atual()) == "admin" else "A IA"
+                        painel.atualizar(etapa=f"🧠 {N.esc(autor)} {acao}", forcar=True)
                     while True:
                         if parar() or time.monotonic() >= limite_total:
                             if (time.monotonic() >= limite_total and not (tarefa.parar or N.KILL["ativo"])

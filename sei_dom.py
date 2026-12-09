@@ -4,15 +4,15 @@
 sei_dom.py - Diário Oficial do Município de Goiânia (DOM) dentro do Já SEI!
 
 Baixa as edições do site da Prefeitura, guarda o texto página a página com a lista de atos (os marcadores
-do PDF), pesquisa e prepara a LEITURA COMPLETA pelo Claude Code:
+do PDF), pesquisa e prepara a leitura completa por IA:
 
 - a edição inteira é dividida em partes de até PARTE_CHARS caracteres, sempre em páginas inteiras;
-- cada parte vai para o Claude pela entrada padrão (sem ferramenta Read, então nada fica pela metade);
-- o Claude devolve UMA linha para CADA ato da parte; o script confere se todos voltaram, pede de novo
+- jasei/dom.py envia cada parte à IA escolhida;
+- a IA devolve uma linha para CADA ato da parte; o script confere se todos voltaram, pede de novo
   os que faltaram e diz no fim quantas páginas e atos foram lidos;
 - uma última chamada junta as linhas e escreve o resumo pedido.
 
-As chamadas ao Claude ficam no sei_bot.py (limite do plano). Aqui só há texto, arquivos e conferência.
+O módulo jasei/dom.py solicita a leitura à IA. Este módulo prepara e confere os atos.
 
 Uso no terminal:
   python sei_dom.py --teste             autoteste sem internet (o instalar.sh roda)
@@ -715,7 +715,7 @@ def atos_das_palavras(eds, palavras):
 
 def secao_palavras(eds, palavras, linhas, limite=10):
     """Parte de um leitor na leitura do dia: os atos que citam as palavras monitoradas DELE, cada um com a anotação que
-    o Claude já fez na leitura (sem nova chamada); ato sem anotação vai com o trecho. "" se ele não tem palavras."""
+    já foi feita na leitura (sem nova chamada); ato sem anotação vai com o trecho. "" se ele não tem palavras."""
     if not palavras:
         return ""
     achados = atos_das_palavras(eds, palavras)
@@ -1071,7 +1071,7 @@ def instrucao_final(pedido, dia, eds, palavras):
 
 
 def ler_completo(eds, pedido, palavras, rodar, progresso=lambda *a: None, parar=lambda: False, refazer=False, arq=None):
-    """Lê a edição inteira e devolve o resultado (dict). rodar(instrucao, texto) -> (ok, resposta) chama o Claude.
+    """Lê a edição inteira e devolve o resultado (dict). rodar(instrucao, texto) -> (ok, resposta) solicita a leitura à IA.
     O andamento fica salvo a cada parte: se parar (cota, erro ou ⏹️), a próxima chamada continua de onde parou.
     Resultado: {"ok", "final", "cobertura", "texto_cobertura", "chave", "parou", "reaproveitada", "nada"}."""
     dia = date.fromisoformat(eds[0]["dia"])
@@ -1268,7 +1268,7 @@ if __name__ == "__main__":
         print(f"{d}: {resumo_edicoes(eds)}" if eds else "nenhuma edição encontrada")
         if eds:
             partes, uni = montar_partes(eds)
-            print(f"{len(partes)} parte(s) para o Claude, {len(uni)} itens; sem texto: "
+            print(f"{len(partes)} parte(s) para leitura por IA, {len(uni)} itens; sem texto: "
                   f"{[p for e in eds for p in e['sem_texto']]}")
         sys.exit(0)
     if "--buscar" in sys.argv:

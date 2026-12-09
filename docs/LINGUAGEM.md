@@ -1,7 +1,7 @@
 # Linguagem do Já SEI! (convenção obrigatória)
 
 Vale para todo texto que chega ao servidor: mensagem e botão do Telegram, PDF, planilha, legenda. Não vale para
-log, `print`, `evento(...)`, docstring, comentário nem prompt do Claude. O público vai do engenheiro ao servidor
+log, `print`, `evento(...)`, docstring, comentário nem instruções enviadas à IA. O público vai do engenheiro ao servidor
 administrativo sem formação técnica: o administrativo entende sem dicionário e o engenheiro não perde precisão.
 
 ## 1. Princípios
@@ -25,8 +25,8 @@ administrativo sem formação técnica: o administrativo entende sem dicionário
 - O Já SEI! fala na **1ª pessoa do singular, sem o pronome "eu"**: "Li o processo", "Não consegui entrar no SEI",
   "Aviso quando terminar". Motivo: o Telegram é conversa e o código já fala assim na maior parte.
 - "O Já SEI!" em 3ª pessoa só na apresentação (boas-vindas, ajuda, convite). Não use "o robô" para o usuário;
-  troque por 1ª pessoa ("Não assino nada sem sua confirmação"). "O Claude" é a IA que faz análises e redação;
-  na primeira menção da ajuda: "o Claude (a inteligência artificial que lê e redige)".
+  troque por 1ª pessoa ("Não assino nada sem sua confirmação"). Ao servidor, diga “eu”, “Já SEI!” ou “a análise”.
+  Reserve nomes de contas e modelos para o administrador. Cite o modelo de uma execução quando houver registro.
 - O servidor é **"você"**. Nunca "senhor(a)", "prezado", "amigo".
 - Pedido ao usuário no imperativo educado e direto: "Mande o número do processo", "Toque em 🔑 Entrar no SEI".
 
@@ -67,10 +67,11 @@ administrativo sem formação técnica: o administrativo entende sem dicionário
 | Termo interno (código) | Escreva | Definição de uma linha |
 |---|---|---|
 | caixa, caixa de entrada | **caixa** | Lista de processos que estão na unidade no SEI. |
-| varredura completa (`/varrer completa`, rotina 00:00) | **varredura completa** | Abre e lê no SEI todos os processos da caixa (cerca de 2 h). |
+| varredura completa (`/varrer completa`, rotina 22:00) | **varredura completa** | Abre e lê no SEI todos os processos da caixa (cerca de 2 h). |
 | varredura rápida (`/varrer`) | **atualização da caixa** | Abre no SEI só os processos novos e os que tiveram andamento. |
-| conferência leve, leve, rápida (2 em 2 h) | **verificação de movimentações** | Confere a lista da caixa no SEI (entrou, saiu, subiu) e lê só o que mudou; quem chegou sem análise ganha a triagem inicial, e a análise completa fica para a rotina da noite. |
-| triagem | **triagem** | Primeira leitura: pedido, prioridade, competência e classificação. |
+| conferência leve, leve, rápida (2 em 2 h) | **verificação de movimentações** | Confere a lista da caixa no SEI (entrou, saiu, subiu) e lê só o que mudou; quem chegou sem análise pode receber triagem e análise econômica. A chegada segue na fila da noite. |
+| triagem | **triagem inicial** | Primeira leitura: pedido, prioridade, competência e classificação. |
+| econômica | **🪙 análise econômica** | É uma análise de profundidade completa. O processo pode receber nova análise à noite. |
 | análise, análise padrão, completa | **análise** | Leitura do processo com sugestão de resposta e pendências. |
 | profunda, minuciosa | **análise aprofundada** | Lê todos os documentos e confere cada ponto nas normas (5 a 15 min). |
 | acelerar profundas, profunda contínua | **análises aprofundadas em sequência** | Uma atrás da outra, sem esperar a noite (administrador). |
@@ -86,12 +87,12 @@ administrativo sem formação técnica: o administrativo entende sem dicionário
 | pré-parecer | **pré-parecer** | Conferência da instrução do processo de licitação contra o banco de exigências. |
 | pacote de instrução | **pacote de instrução** | Conjunto de minutas da fase interna da licitação, redigidas em sequência. |
 | nível (admin, diretor, gerente, servidor, observador) | **nível de acesso**: Administrador, Diretor, Gerente, Servidor, Observador | Sem emoji no nome do nível. |
-| plano, cota, janela, teto, semana | **limite de uso do Claude** (administrador: "limite de 5 h", "limite semanal") | Só o administrador vê números de consumo. |
+| plano, cota, janela, teto, semana | **este pedido precisa esperar** | Ao administrador, informe conta, janela de 5 h, teto semanal de hoje e motivo, conforme os dados disponíveis. |
 | kill switch, finalizar tudo | **interromper tudo** (botão `🛑 Parar TUDO`) | Para todas as tarefas e trava o Já SEI! até liberar. |
-| rotina noturna | **rotina da noite** | Varredura completa e análises de 00:00 às 07:00 (dias úteis). |
+| rotina noturna | **rotina da noite** | Varredura completa e análises das 22:00 às 06:00 (domingo a quinta, antes de dia útil). |
 | Chrome, navegador do robô | **navegador do SEI** | O Chrome que o Já SEI! usa para ler o SEI. |
 | sessão do SEI | **login no SEI** | "O login no SEI caiu", não "a sessão expirou". |
-| Pergunte ao Já SEI! | **Pergunte ao Já SEI!** | Pergunta livre ao Claude (normas, competências, processos). |
+| Pergunte ao Já SEI! | **Pergunte ao Já SEI!** | Pergunta livre ao Já SEI! (normas, competências, processos). |
 
 
 **Acrescentados na fase 2** (escolhas dos redatores, já aplicadas no código):
@@ -99,12 +100,13 @@ administrativo sem formação técnica: o administrativo entende sem dicionário
 | Termo interno | Escreva | Observação |
 |---|---|---|
 | coleta, coletado, varredura de um processo | **leitura do SEI**, **lido no SEI em 09/11 15:00**, **ler o processo no SEI** | "coleta parcial" fica só no alerta gerencial (há teste). |
-| teto do dia / teto semanal (regra interna de consumo) | **teto do dia**, **teto semanal** | Diferente de "limite de uso do Claude", que é o limite do plano. |
+| teto do dia / teto semanal (regra interna de consumo) | **teto do dia**, **teto semanal** | Para a margem, escreva “10 pontos percentuais”. |
 | rotina diurna | **rotina do dia** | |
 | log para estudo | **registro para estudo** | O comando `/log` fica. |
-| pausa semanal do Claude | **Pausei o uso do Claude** | |
+| pausa no carrossel | **Conta em pausa** | Para o administrador, indique qual conta, o motivo e a virada prevista. |
+| pausa semanal no modo anterior | **Perfil do Claude pausado no modo anterior** | |
 | aparelho do robô, Raspberry, Deck | **computador do Já SEI!** | |
-| Opus | **Opus** | Nome do modelo; aparece só em botão do administrador ("🔬 Aprofundar com Opus"). |
+| Opus | **Opus** | Nome do modelo, reservado a textos do administrador. |
 | o robô, em PDF e planilha | **o Já SEI!** (3ª pessoa) | Documento não é conversa: nos PDFs e planilhas a 1ª pessoa não cabe. |
 | ícones de classificação (cartão) | aditivo 💰 · projeto ou TR 📝 · diligência de controle ⚖️ · manifestação técnica 💬 · ciência ou arquivamento 📋 · outros 📄 | |
 | afastamentos (férias, licenças) | **📅** para todos os tipos | Saíram 🏖️ 👶 🩺. |
@@ -142,7 +144,7 @@ O código valida o conjunto em `jasei/menu.py`.
 
 **Marcadores funcionais (não trocar):** ícones das unidades em `unidades/*.json` (📐 GEREST, 💰 GERCON,
 🧭 DIRPPO…), usados por `sei_unidades.rotulo()` e `prefixo_aviso()`; `📐`/`🧮` no início de pendências (gravados
-pelo Claude em `analise.json`, ver CLAUDE.md); `✅ ❌ ⚠️ ❔` da conferência técnica (`sei_relatorio_conferencia`);
+pela IA em `analise.json`, ver CLAUDE.md); `✅ ❌ ⚠️ ❔` da conferência técnica (`sei_relatorio_conferencia`);
 `★` dos atos do Diário; `▰▱` da barra; `→ ↳ •` são tipografia, não emoji.
 
 Nas telas, use 🏛️ para identificar o órgão de origem. O cartão preserva 🙋 para o solicitante, e o alerta
@@ -180,7 +182,7 @@ do detector de injeção conserva 🛡️. As figuras de Clotildo e de análises
   `setMyCommands` (perto do fim do `sei_bot.py`): o nome fica; a descrição pode mudar.
 - Rótulos comparados em código: `ROTULOS_FIXOS`, `botao_do_rotulo()`, os filtros `"@alta"` etc. de
   `sei_resumo.FILTROS` (o texto do rótulo é mostrado e também procurado), `NIVEIS` (chave), `STATUS_MINUTA` (chave).
-- Texto que entra em prompt do Claude (`instrucao_de`, `aviso_roteiro`, `preparar_cad`, `proxima_peca_pacote`
+- Texto que entra nas instruções enviadas à IA (`instrucao_de`, `aviso_roteiro`, `preparar_cad`, `proxima_peca_pacote`
   a partir de "Leia antes…", tudo em `.claude/`), e os textos gravados em JSON (`analise.json`, `_rotina.json`,
   `minutas/*.json`) ou lidos de volta por regex (`"Gerado documento"`, `"PARADO:"`, `"LEVE:"`, `"SEM ACESSO"`).
 - Nomes de arquivo, de aba de planilha (`"L. GAP"`) e de tipo de documento do SEI ("Análise Técnica", "Despacho").
@@ -209,7 +211,7 @@ o que vale é o `callback_data`.
 | ocupado (12 variantes) | `Há uma tarefa em andamento (X).` | `⏳ Estou fazendo outra tarefa: X. Peça de novo quando ela terminar.` |
 | erro do Chrome | `⏳ Outra execução está usando o Chrome agora (terminal?).` | `⏳ O navegador do SEI está ocupado com outra tarefa. Peça de novo em alguns minutos.` |
 | botões de varredura | `🔄 Varrer a caixa (rápida)` · `🔄 Varredura completa` | `🔄 Atualizar a caixa` · `🔄 Varredura completa` |
-| confirmação | `As profundas já são feitas sozinhas … sem travas: não segue o passo da semana, a folga das 06:00 …` | `As análises aprofundadas já rodam sozinhas à noite. Isto faz todas agora, em sequência, e pode gastar o limite semanal do Claude antes do expediente.` |
+| confirmação | `As profundas já são feitas sozinhas … sem travas: não segue o passo da semana, a folga das 06:00 …` | `Fazer as análises aprofundadas em sequência? Antes de cada análise, confiro o uso das contas. Se a próxima precisar esperar, guardo o lugar na fila. Você pode parar pelo painel.` |
 | guia de segurança | `🔒 O SEI é só lido: nada é tramitado, assinado ou editado.` (não é mais verdade) | `🔒 Não envio, não tramito e não assino nada sem a sua confirmação.` |
 | aviso de custo | `🔬 profunda` | `🔬 análise aprofundada` |
 | fim de tarefa | `Pronto.` | `Concluído. O resultado está nas mensagens abaixo.` |

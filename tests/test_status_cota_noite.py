@@ -30,7 +30,7 @@ class CotaPrivada(TestCase):
             CM.cmd_status()
         texto = enviar.call_args.args[0]
         self.assertIn("Uma análise de IA em andamento", texto)
-        self.assertIn("Atingimos o limite de uso das IAs", texto)
+        self.assertIn("Este pedido precisa esperar", texto)
         for privado in ("%", "conta@email", "Gemini", "Codex", "teto"):
             self.assertNotIn(privado, str(enviar.call_args))
 
@@ -53,7 +53,7 @@ class CotaPrivada(TestCase):
             self.assertIn("às <b>11:05</b>.", Q.aviso_limite_usuario(agora))
             contas["uso"].clear()
             self.assertEqual(Q.aviso_limite_usuario(agora),
-                             "⏳ Atingimos o limite de uso das IAs. Tente novamente mais tarde.")
+                             "⏳ Este pedido precisa esperar. Tente de novo mais tarde.")
 
     def test_explicar_claude_por_nivel(self):
         for saida in ("COTA_RESERVADA: conta 1 no teto semanal (80%)", "You hit your usage limit"):
@@ -95,7 +95,7 @@ class ResumoDaNoite(TestCase):
         self.assertGreater(len(partes), 1)
         self.assertTrue(all(len(parte) <= 3500 and N._tags_fechadas(parte) for parte in partes))
         texto = "\n".join(partes)
-        for trecho in ("Análises registradas: 60", "Concluídas: 20", "5 h · 🟢 ▰▱▱▱▱ 10 % · restam 90 %", "Semana · ❔ sem leitura de limite",
+        for trecho in ("Análises registradas: 60", "Concluídas: 20", "5 h · 🟢 ▰▱▱▱▱ 10 % · saldo até 100 %: 90 %", "Semana · ❔ sem leitura de limite",
                        "Gemini 2</b> · &lt;login&gt;", "<code>26.18.000000000-0</code>", "🟡 · <code>"):
             self.assertIn(trecho, texto)
         self.assertIn("Autodiagnóstico", partes[-1])

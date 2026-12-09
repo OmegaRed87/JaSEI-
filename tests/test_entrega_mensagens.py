@@ -313,7 +313,7 @@ class Mensagens(unittest.TestCase):
         texto = "\n".join(textos)
         self.assertIn(f"{BLOCO}\n📥 Chegou há 3 dias\n↪️ Enviado por DIRPPO", texto)
         self.assertIn(f"Saída sem documento oficial da {sei_resumo.un()}", texto)
-        self.assertIn("aguardando análise na rotina da noite", texto)
+        self.assertIn("1 processo aguarda análise", texto)
         self.assertNotIn("/analisar", texto)
         for texto in textos:
             self.assert_html(texto)

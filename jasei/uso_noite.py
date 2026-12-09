@@ -4,6 +4,7 @@ from datetime import timedelta
 
 from jasei import antigravity as AG, contas_claude as CC, nucleo as N, usuarios as US
 from jasei.formato_relatorios import indicador, secao
+from jasei.ia import cotas, piloto
 from sei_resumo import formatar_numero
 from sei_texto import so_digitos
 
@@ -129,7 +130,7 @@ def _chamada(e):
 def relevante(e):
     if e.get("resultado") == "espera":
         return False
-    return (e.get("tipo") in CHAMADAS | FUNDOS | RESULTADOS_PROCESSO | {"cota", "conta_claude", "pergunta", "claude_reservado", "dom", "uso_noite_parada"}
+    return (e.get("tipo") in CHAMADAS | FUNDOS | RESULTADOS_PROCESSO | {"cota", "conta_claude", "pergunta", "claude_reservado", "dom", "uso_noite_parada", "ia_pausa"}
             or e.get("tipo") == "rotina" and e.get("etapa") in ("inicio", "minuciosa"))
 
 
@@ -449,7 +450,8 @@ def blocos(inicio, fim, eventos, registro, uso_inicio, *, anteriores=(), semanal
     chamadas = [e for grupo in gastos.values() for e in grupo]
     pausas = [e for e in ordem if e.get("tipo") == "uso_noite_parada" and e.get("etapa") != "retomou"]
     retomadas = sum(e.get("tipo") == "uso_noite_parada" and e.get("etapa") == "retomou" for e in ordem)
-    if not chamadas and not pausas:
+    pausas_contas = sum(e.get("tipo") == "ia_pausa" and e.get("etapa") != "fim" for e in ordem)
+    if not chamadas and not pausas and not retomadas and not pausas_contas:
         return []
     if usuarios is None:
         usuarios = US.ler_usuarios()["usuarios"]
@@ -471,8 +473,10 @@ def blocos(inicio, fim, eventos, registro, uso_inicio, *, anteriores=(), semanal
     resumo = [titulo, "", " · ".join([f"🧠 <b>{_numero(len(analises), 0)}</b> " + ("análise" if len(analises) == 1 else "análises"),
                                       *_placar(Counter(e["resultado"] for e in analises))]),
               "📊 " + " · ".join([*(f"<b>{item}</b>" for item in _consumo(chamadas)), quantidade])]
-    if pausas:
-        resumo.append(f"⏳ Pausas por cota: {len(pausas)} · Retomadas: {retomadas}")
+    if pausas or retomadas:
+        resumo.append(f"⏳ Esperas da rotina: {len(pausas)} · Retomadas: {retomadas}")
+    if pausas_contas:
+        resumo.append(f"⏸️ Pausas de conta ao atingir a margem: {pausas_contas}")
     funcoes = ["Por função", *(f"• {FINALIDADES[rotulo]} · {_total(grupo)}"
                                for rotulo, grupo in _grupos(chamadas, lambda e: e["finalidade"])
                                if rotulo != "plano")]
@@ -503,6 +507,7 @@ def blocos(inicio, fim, eventos, registro, uso_inicio, *, anteriores=(), semanal
     trocas = sorted(trocas.values(), key=lambda e: e["t"])
     uso_fim = registro.get("uso") or {}
     limites = []
+    exibir_teto = piloto.ligado()
     contas = []
     ordem_resultado = {"erro": 0, "parcial": 1, "ok": 2, "indefinido": 3}
     for pid in dict.fromkeys([*gastos, *por_conta, *leituras, *uso_fim, *uso_inicio,
@@ -524,7 +529,7 @@ def blocos(inicio, fim, eventos, registro, uso_inicio, *, anteriores=(), semanal
             medidas.append((lido, final))
         nome = nomes.get(pid, pid)
         pct = depois.get("semana_pct")
-        limites.append((pct, _medida(nome, "semana", {}, depois)))
+        limites.append((pct, _medida(nome, "semana", {}, depois, referencia=fim if exibir_teto else None)))
         if pid not in gastos and pid not in por_conta:
             continue
         ident = identidade_outras if pid in AG.CONTAS else identidade_claude
@@ -550,7 +555,8 @@ def blocos(inicio, fim, eventos, registro, uso_inicio, *, anteriores=(), semanal
         placar = _placar(Counter(e.get("_processo_confirmado", e)["resultado"] for e in grupo))
         if placar:
             linhas.append("Chamadas · " + " · ".join(placar))
-        linhas += [_medida("5 h", "sessao", antes, depois), _medida("Semana", "semana", antes, depois)]
+        linhas += [_medida("5 h", "sessao", antes, depois),
+                   _medida("Semana", "semana", antes, depois, referencia=fim if exibir_teto else None)]
         if semanal and (paradas := _paradas(pid, trocas, grupo, ordem)):
             linhas.append(f"🛑 Tetos ou limites · {len(paradas)}")
         linhas += _janelas(pid, medidas, ordem, trocas, inicio, fim, grupo,
@@ -602,7 +608,7 @@ def blocos(inicio, fim, eventos, registro, uso_inicio, *, anteriores=(), semanal
     return blocos
 
 
-def _medida(rotulo, campo, antes, depois):
+def _medida(rotulo, campo, antes, depois, *, referencia=None):
     pct = depois.get(f"{campo}_pct")
     virada = CC._hora(depois.get(f"{campo}_reinicia"))
     prefixo = f"{N.esc(rotulo)} · " if rotulo else ""
@@ -611,7 +617,15 @@ def _medida(rotulo, campo, antes, depois):
     anterior = antes.get(f"{campo}_pct")
     exibido = f"{_pct(anterior)} → " if isinstance(anterior, (int, float)) and anterior != pct else ""
     saldo = _pct(max(0, 1 - pct))
-    restante = f" · {'resta' if saldo == '1 %' else 'restam'} {saldo}"
+    restante = f" · saldo até 100 %: {saldo}"
+    if virada and virada.tzinfo is not None:
+        virada = virada.astimezone().replace(tzinfo=None)
+    if referencia and referencia.tzinfo is not None:
+        referencia = referencia.astimezone().replace(tzinfo=None)
+    if referencia and virada and virada > referencia:
+        teto = cotas.tetos({"semana_vira": virada}, referencia,
+                          noite=cotas.noite(referencia), interativo=True)["semana"]
+        restante = f" · teto semanal base {_pct(teto)} · folga até o teto {_pct(max(0, teto - pct))}"
     if virada:
         restante += f" · vira {virada:%d/%m %H:%M}"
     return f"{prefixo}{indicador(pct)} {exibido}{_pct(pct)}{restante}"

@@ -289,9 +289,11 @@ def _painel_minuc(final=False):
              + (f"\n🔎 Agora: {MINUC['atual']}\n" if MINUC["atual"] and not final else "")
              + (f"💬 {MINUC['situacao']}\n" if MINUC["situacao"] and not final else "")
              + f"\n🕒 Tempo: {N.duracao(time.time() - MINUC['inicio'])}\n\n"
-             "<i>Usam o limite do plano sem as pausas que poupam a semana e a janela de 5 h, junto com a rotina e as "
+             + ("<i>Confiro os limites antes de cada análise. Se a próxima precisar esperar, guardo o lugar na fila.</i>"
+                if AN.piloto.no_piloto("minuciosa") else
+                "<i>Usam o limite do plano sem as pausas que poupam a semana e a janela de 5 h, junto com a rotina e as "
              f"outras tarefas. Só esperam quando nenhuma conta de IA tem limite (tento de novo a cada "
-             f"{N.ROTINA_ESPERA_LIMITE_MIN} min).</i>")
+             f"{N.ROTINA_ESPERA_LIMITE_MIN} min).</i>"))
     painel = MINUC["painel"]
     if final:
         painel.concluir(texto.split("\n", 1)[1], "🔬")
@@ -707,7 +709,7 @@ def _cota_minuciosa_de_fundo(origem):
             return True
         if CC.trocar_se_esgotada(previsto=Q.custo_previsto("minuciosa"), regra_manha=False, so_limite_real=True):
             return True                     # outra conta do Claude sem o limite batido: segue sem esperar
-        MINUC["situacao"] = f"nenhuma conta de IA disponível; o Claude volta às {volta:%H:%M}"
+        MINUC["situacao"] = f"A próxima análise aguarda uma IA disponível. Previsão: {Q.quando_tentar(volta)}."
         return False
     pode, motivo = Q.cota_permite(previsto=Q.custo_previsto("minuciosa"), regra_manha=False)
     if not pode and origem == "continua":
@@ -969,8 +971,8 @@ def laco_fundo():
                             if falhas["_vazias"] >= DISJUNTOR_FALHAS:
                                 falhas["_vazias"] = 0
                                 CM.pausar_fundo(time.time() + 3600)
-                                N.enviar(f"⚠️ <b>Análises aprofundadas automáticas pausadas por 1 h</b>: {DISJUNTOR_FALHAS} falhas "
-                                       f"seguidas sem o Claude trabalhar (sem tokens). Volto a tentar sozinho. Último erro: "
+                                N.enviar(f"⚠️ <b>Análises aprofundadas automáticas pausadas por 1 h</b>: {DISJUNTOR_FALHAS} tentativas "
+                                       "seguidas sem resultado. Volto a tentar sozinho.\nÚltimo erro: "
                                        f"<code>{N.h_(FUNDO.get('ultimo_erro', '')[:250])}</code>", chat=N.CHAT_ID, html=True)
                         elif res == "pulado":
                             falhas[fila[0]] = 99      # já tinha profunda (ou não tem análise base): não insiste
@@ -1084,7 +1086,7 @@ def _minuciosa_continua():
                 segundos = (_hora_espera(espera) - datetime.now()).total_seconds()
                 if segundos > 0:
                     MINUC["atual"] = numero
-                    _esperar(segundos, espera["motivo"])
+                    _esperar(segundos, f"Próxima tentativa em {Q.quando_tentar(espera['espera_ate'])}.")
                     continue
                 ler_uso_de_todas(frescas=True)
             MINUC.update(atual=numero, situacao="")
@@ -1099,7 +1101,8 @@ def _minuciosa_continua():
                     gravar_rotina(espera_continua_ia=estado)
                     if noite:
                         N.evento("uso_noite_parada", **estado)
-                _esperar(max(1, (_hora_espera(estado) - datetime.now()).total_seconds()), str(res))
+                _esperar(max(1, (_hora_espera(estado) - datetime.now()).total_seconds()),
+                         f"Tarefa guardada. Próxima tentativa em {Q.quando_tentar(estado['espera_ate'])}.")
                 continue
             if espera:
                 gravar_rotina(espera_continua_ia=None)
@@ -1137,8 +1140,8 @@ def _minuciosa_continua():
                 vazias += 1                       # não conta contra o processo: o problema é do ambiente
                 if vazias >= DISJUNTOR_FALHAS:
                     N.evento("minuciosa_continua", etapa="disjuntor", falhas=vazias)
-                    N.enviar(f"⚠️ <b>Análises aprofundadas em sequência paradas</b>: {DISJUNTOR_FALHAS} falhas seguidas sem o Claude "
-                           f"trabalhar (sem tokens). Confira o registro e peça de novo com /profunda. Último erro: <code>{N.h_(FUNDO.get('ultimo_erro', '')[:250])}</code>",
+                    N.enviar(f"⚠️ <b>Análises aprofundadas em sequência paradas</b>: {DISJUNTOR_FALHAS} tentativas seguidas sem resultado.\n"
+                           f"Confira o registro e peça de novo com /profunda.\nÚltimo erro: <code>{N.h_(FUNDO.get('ultimo_erro', '')[:250])}</code>",
                            chat=N.CHAT_ID, html=True)
                     break
             elif res == "pulado":
@@ -1570,12 +1573,16 @@ def _rotina_noturna():
            "4. Análises aprofundadas\n"
            "5. Conferência dos pontos levantados no Pensar junto\n"
            "6. Autodiagnóstico e limpeza de arquivos (resultado no resumo final)\n\n"
-           "<b>Limite de uso do Claude</b>\n\n"
+           + ("<b>Limites das contas de IA</b>\n"
+              "Confiro o limite de 5 h e o teto semanal antes de cada tarefa com IA.\n"
+              "Processos sem análise têm prioridade.\n"
+              "Se a próxima tarefa precisar esperar, guardo a etapa para retomar."
+              if AN.piloto.ligado() else "<b>Limite de uso do Claude</b>\n\n"
            + ("" if Q.na_reta_final(agora_r, c_r) else
               f"• Às {N.COTA_LIVRE_AS}, pelo menos {N.COTA_LIVRE_FRACAO * 100:.0f} % do limite de 5 h fica disponível para o "
               "expediente.\n")
            + "• Processos sem análise têm prioridade sobre as análises aprofundadas.\n"
-           f"• {regra_semana}", html=True)
+           f"• {regra_semana}"), html=True)
     varrer_na_rotina()
 
 
@@ -1829,6 +1836,15 @@ def montar_resumo_noite(inicio, fim, eventos, registro, uso_inicio, *, saidas, p
                 f"• Com erro: {resultados['erro']}"]
     cab += ["", f"📤 Saídas conferidas: {saidas}", f"⚠️ Com ponto de atenção: {problemas}",
             f"⏳ Na fila para as próximas noites: {fila}"]
+    ultima_espera = next((e for e in reversed(eventos_rotina) if e.get("tipo") == "uso_noite_parada"
+                          and e.get("espera_ate") and e.get("etapa")
+                          and e["etapa"] not in ("continua", "fundo")), None)
+    if ultima_espera:
+        etapa = ultima_espera["etapa"]
+        etapa = ETAPAS_ROTINA.get(etapa, etapa)
+        cab += ["", f"⏳ Última espera registrada em {N.esc(etapa)} às {ultima_espera['t'][11:16]}.",
+                f"Motivo: {N.esc(ultima_espera.get('motivo', ''))}",
+                f"Previsão registrada: {Q.quando_tentar(ultima_espera['espera_ate'])}."]
     # 2026-12-06.8 (dono): os processos já aparecem no relatório diário.
     comeco = janela or CC._hora(inicio) or fim
     contas = UN.blocos(comeco, fim, eventos, registro, uso_inicio, anteriores=anteriores)
@@ -1920,9 +1936,10 @@ def rotina_continuar(pular_saidas=False, *, da_fila=False, pular_profundas=False
             ini = Q.inicio_da_semana(None, c)
             leu = ini and any(l.get("em", "") >= ini.isoformat() for l in c.get("leituras_semana", [])
                               if l.get("em", "") >= (datetime.now() - timedelta(days=1)).isoformat())
-            if "teto" in Q.fundo_permite()[1] and Q.tamanho_semana(c)[1] != "medido" and not leu:
-                calibrar = ("\n\n⚠️ As análises aprofundadas pararam no teto previsto para o dia, calculado com o uso "
-                            "semanal <b>estimado</b>. Para corrigir a conta, toque em 🧠 Contas IA (Administração) "
+            if (not AN.piloto.no_piloto("minuciosa") and "teto" in Q.fundo_permite()[1]
+                    and Q.tamanho_semana(c)[1] != "medido" and not leu):
+                calibrar = ("\n\n⚠️ Controle anterior do Claude: o uso semanal é <b>estimado</b> e atingiu o teto previsto. "
+                            "Para corrigir a medida, abra 🧠 Modo anterior (Administração) "
                             "ou envie a leitura de claude.ai → Configurações → Uso, por exemplo "
                             "<code>/cota semana 40%</code>.")
         except Exception:
@@ -2114,7 +2131,9 @@ def _conferencia_leve_unidade(sigla, hm, tentativa=1):
                                       separador=resumo.ENTRE_ITENS)
                   for titulo, itens in grupos if itens]
         if triados:
-            linhas.append("<i>Triagem inicial pronta · estudo completo na rotina da noite.</i>")
+            linhas.append("<i>Triagem pronta."
+                          + (" Quando eu estiver livre, posso fazer a 🪙 análise econômica." if N.ANALISE_ECONOMICA else "")
+                          + "</i>")
         elif triagem:
             linhas.extend(triagem)
         if analisar:
@@ -2446,9 +2465,9 @@ def recuperar_noite(agora=None):
     RECUPERACAO.update(id=RECUPERACAO["id"] + 1, escolhido=False, noite=noite)
     rid = RECUPERACAO["id"]
     RECUPERACAO["msg"] = N.enviar(
-        f"🌙 A rotina da noite de {noite:%d/%m} {o_que}.\nDe dia não analiso sozinho: sem resposta em "
-        f"{N.RETOMAR_AUTO_MIN} min, fica para a rotina desta noite. 🔄 Rodar agora faz a <b>varredura</b> e a "
-        "<b>análise das novidades</b> já (usa o limite das contas de IA).",
+        f"🌙 A rotina da noite de {noite:%d/%m} {o_que}.\n"
+        "Quer rodar a varredura e a análise das novidades agora?\n"
+        f"Sem resposta em {N.RETOMAR_AUTO_MIN} min, ficam para a rotina desta noite.",
         html=True, botoes={"inline_keyboard": [[N.b("🔄 Rodar agora", "rq:agora"), N.b("🌙 Só à noite", "rq:noite")]]})
     N.em_thread(_recuperar_automatico, rid)
 
@@ -2634,9 +2653,7 @@ def retomar_depois_de_reiniciar(ex, rot):
     rid = RETOMADA["id"]
     auto = ex.get("continua")              # 2026-11-28.7: o dono ligou a fila; retoma sozinha em qualquer horário
     RETOMADA["msg"] = N.enviar(
-        f"🔄 <b>O Já SEI! reiniciou</b>{parou}.\n" + "\n".join(linhas) + "\n\n"
-        "De dia não há análise automática: só a rotina da noite e os pedidos."
-        + (f" Sem resposta em {N.RETOMAR_AUTO_MIN} min, retomo as análises aprofundadas em sequência." if auto else ""),
+        f"🔄 <b>O Já SEI! reiniciou</b>{parou}.\n" + "\n".join(linhas) + (f"\n\nSem resposta em {N.RETOMAR_AUTO_MIN} min, retomo as análises aprofundadas em sequência." if auto else ""),
         html=True, botoes={"inline_keyboard": botoes})
     if auto:
         N.em_thread(retomada_automatica, rid, "continua")
@@ -2910,7 +2927,7 @@ def gerar_log_estudo():
         md.append(f"- {k} = {getattr(N, k, None)!r}")          # as constantes de configuração moram no núcleo
     try:
         c_ = Q.ler_cota()
-        md += ["", "## Plano do Claude", "", f"- {N.sem_tags(Q.linha_leitura_plano())}"] + [
+        md += ["", "## Controle anterior do Claude", "", f"- {N.sem_tags(Q.linha_leitura_plano())}"] + [
             f"- {N.sem_tags(l)}" for l in Q.linhas_cota() if l.strip()]
         por_tipo = {}
         for u in c_.get("uso", []):
@@ -2952,7 +2969,7 @@ def gerar_log_estudo():
                       f"{(sum(x['segundos'] for x in ab) / max(len(ab), 1)):.0f} | {sum(1 for x in lst if x['modo'] == 'reaproveitado')} | "
                       f"{sum(1 for x in lst if x.get('erro'))} | " + ", ".join(f"{x['processo']} {x['segundos']:.0f}s" for x in lentos) + " |")
     cl = [e for e in ev if e["tipo"] == "claude"]
-    md += ["", "## Claude Code (7 dias)", "",
+    md += ["", "## Chamadas do Claude Code (7 dias)", "",
            f"- chamadas: {len(cl)} · ok: {sum(1 for e in cl if e.get('codigo') == 0)} · limite do plano: "
            f"{sum(1 for e in cl if e.get('limite'))} · outros erros: {sum(1 for e in cl if e.get('codigo') not in (0,) and not e.get('limite'))}"]
     if cl:
@@ -2968,7 +2985,7 @@ def gerar_log_estudo():
     md += ["", "## Rotina noturna", ""] + [f"- {e['t'][:16]} · {e.get('etapa')} " +
                                                 " ".join(f"{k}={v}" for k, v in e.items() if k not in ("t", "tipo", "etapa"))
                                                 for e in ro[-40:]] or ["- não rodou nos últimos 7 dias"]
-    md += ["", "## Leituras do plano (claude.ai, 7 dias)", ""] + Q.linhas_leituras_plano(ev)
+    md += ["", "## Leituras de uso do Claude (7 dias)", ""] + Q.linhas_leituras_plano(ev)
     lg = [e for e in ev if e.get("tipo") == "cota" and str(e.get("etapa", "")).startswith("login_claude")]
     if lg:
         md += ["", "Logins no claude.ai:"] + [f"- {e['t'][:16]} · {e['etapa']} · ok={e.get('ok')} · {e.get('motivo', '')}"
@@ -3259,7 +3276,7 @@ def avaliar_agentes(manual=False, semana=None, chave=None):
         if not valida:
             N.evento("melhoria", ok=False, codigo=codigo, manual=manual)
             if codigo == -3 and not manual:
-                painel.concluir("O limite de uso do Claude não deixou rodar agora. Tento de novo daqui a pouco.", "⏳")
+                painel.concluir("A avaliação precisa esperar. Tento de novo mais tarde.", "⏳")
             else:
                 motivo = Q.explicar_claude(codigo, saida) if codigo else "A avaliação terminou sem gravar sugestões válidas."
                 painel.concluir(motivo, "⚠️")

@@ -1246,8 +1246,7 @@ def rodar_em_segundo_plano(nome, cmd, ao_final, env=None, ao_ler=None, painel=No
                 return
             evento("erro", onde=f"tarefa {nome}", erro=repr(e)[:300])
             enviar(f"❌ <b>Erro interno do Já SEI!</b> em {__import__('html').escape(nome)}\n"
-                   "Não é problema do SEI nem do limite do Claude. O que já foi lido e analisado ficou salvo: veja o "
-                   "cartão do processo. Se o erro se repetir, avise o administrador.\n"
+                   "O que já foi lido e analisado ficou salvo. Veja o cartão do processo. Se o erro se repetir, avise o administrador.\n"
                    f"<code>{__import__('html').escape(str(e)[:200])}</code>", html=True)
         finally:
             if vaga_reservada:
@@ -1430,7 +1429,7 @@ def h_(texto):
     return _html.escape(str(texto), quote=False)
 
 
-MSG_TRAVADO = "🛑 O administrador interrompeu tudo. Não uso o Claude nem o SEI até ele liberar."
+MSG_TRAVADO = "🛑 O administrador interrompeu o Já SEI!\nAs tarefas com IA e o acesso ao SEI ficam parados até a liberação."
 
 
 class _Esperas(dict):

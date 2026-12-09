@@ -108,7 +108,7 @@ def para_prompt(hist: dict, *, ocultos: set[str] | frozenset[str] = frozenset())
     resumo = shorten(resumo, width=400, placeholder="…") if resumo else ""
 
     limite = HIST_MAX - (len(resumo) + 1 if resumo else 0)
-    linhas = [f"{'Pessoa' if t['quem'] == 'pessoa' else 'Claude'}: {t['texto']}" for t in turnos]
+    linhas = [f"{'Pessoa' if t['quem'] == 'pessoa' else 'Já SEI!'}: {t['texto']}" for t in turnos]
     total = sum(len(linha) + 1 for linha in linhas) - 1
     if total > limite:
         limite = HIST_MAX - 401  # reserva uma linha para o resumo
@@ -778,7 +778,9 @@ def _responder_turno(chat, digitos, mensagem, unidade, numero, pasta, slot, prev
                     if pendente in fila:
                         fila[fila.index(pendente)]["espera_ate"] = str(recusa.espera_ate)
                         N._gravar_json_atomico(caminho, fila)
-            N.editar(msg, str(recusa) + "\nSua mensagem ficou guardada.", html=False)
+            quando = Q.quando_tentar(recusa.espera_ate)
+            N.editar(msg, "⏳ Guardei sua mensagem para tentar de novo"
+                     + (f" em {quando}." if quando else " mais tarde."), html=False)
             return False
     finally:
         with PG.TRAVA_BASE:

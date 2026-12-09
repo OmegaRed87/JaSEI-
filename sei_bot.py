@@ -32,12 +32,12 @@ Comandos:
   /palavras                   lista de palavras monitoradas (viram etiquetas 🏷️ nos processos);
                               /palavras + Corredor T-7 | T-7 | T7   ·   /palavras - BRT
   /novidades                  envia o resumo do que mudou na última coleta
-  /dom                        Diário Oficial do Município: edição do dia, pesquisa, PDF e leitura completa pelo Claude
+  /dom                        Diário Oficial do Município: edição do dia, pesquisa, PDF e leitura completa da edição
   /dom 14/10                  edição de outro dia · /dom buscar <termo> · /dom resumo [o que você quer saber]
   /dom + palavra · /dom - 2   palavras monitoradas do Diário de cada um (a leitura do dia traz à parte os atos delas)
   /status                     Chrome, sessão do SEI e tarefa em andamento
   /parar                      interrompe a tarefa em andamento
-  /analisar 25.18.000003980-3 análise completa desse processo no Claude Code (usa o limite do plano)
+  /analisar 25.18.000003980-3 pede a análise completa desse processo
   /analisar                   analisa a caixa: novidades e depois TODOS os sem análise, em lotes,
                               até zerar (/parar interrompe depois do lote atual)
   /analisar novidades         só os novos e com andamento novo da última varredura
@@ -314,8 +314,7 @@ def main():
     try:                                         # nome oficial do robô no Telegram
         if N.api("getMyName", {}, timeout=15).get("result", {}).get("name") != RT.NOME_ROBO:
             N.api("setMyName", {"name": RT.NOME_ROBO}, timeout=15)
-            N.api("setMyShortDescription", {"short_description": "Caixa do SEI da SEINFRA: processos, análises, "
-                                                               "normas e perguntas."}, timeout=15)
+            N.api("setMyShortDescription", {"short_description": "Consulte sua caixa do SEI, acompanhe processos e peça análises ao Já SEI! da SEINFRA."}, timeout=15)
     except Exception as e:
         print(f"(não consegui trocar o nome do robô no Telegram: {e})")
     def buscar_nome_do_robo():           # 2026-11-27.6: depois da queda de energia a rede voltou tarde e o nome ficou vazio

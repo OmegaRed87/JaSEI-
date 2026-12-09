@@ -803,7 +803,7 @@ def perguntar_analise_novo(nid):
     if not n.get("numero"):
         return
     N.enviar(f"🧠 <b>Analisar o processo {n['numero']} agora?</b>\n🔬 <b>Análise aprofundada</b>: lê todos os documentos "
-           "e confere cada ponto nas normas (5 a 15 min" + ("; usa mais do limite das contas de IA" if US.nivel_de(N.chat_atual()) == "admin" else "")
+           "e confere cada ponto nas normas (5 a 15 min" + ("; usa mais do limite da conta escolhida" if US.nivel_de(N.chat_atual()) == "admin" else "")
            + ").\n🧠 <b>Análise</b>: leitura "
            "completa, mais rápida (2 a 6 min).\nDepois, mostro as pendências para você manter, justificar ou descartar, "
            "e redijo a análise técnica.", html=True,

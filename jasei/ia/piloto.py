@@ -1,4 +1,4 @@
-"""Chave, admissão e histórico das chamadas do carrossel piloto."""
+"""Chave, admissão e histórico das chamadas do carrossel."""
 import json
 import threading
 import time

@@ -183,12 +183,12 @@ MENUS = {
     "admin": ("🔒 <b>Administração</b>\n\nGerencie o acesso e acompanhe o trabalho.",
               [[N.b("👤 Usuários", "go:usuarios"), N.b("📊 Relatórios", "rl:tela")],
                [N.b("📊 Desempenho", "aj:desempenho"), N.b("🔎 Revisões", "go:revisoes")],
-               [N.b("🧠 Contas IA", "go:contas_claude"), N.b("🎠 IAs", "gia:ver")],
+               [N.b("🧠 Modo anterior", "go:contas_claude"), N.b("🎠 Gestão das IAs", "gia:ver")],
                [N.b("🌙 Rotina da noite", "go:rotina"), N.b("🔒 Sistema", "aj:sistema")],
                [N.b("🛑 Parar TUDO", "ks:pedir")],
                [N.b("🏠 Início", "aj:inicio")]]),
     "sistema": ("🔒 <b>Sistema</b>\n\nGerencie o navegador, os acessos e as regras de uso.",
-                [[N.b("🔑 Entrar no SEI", "go:entrar"), N.b("🔑 Entrar no Claude", "go:claude_login")],
+                [[N.b("🔑 Entrar no SEI", "go:entrar"), N.b("🔑 Login no claude.ai", "go:claude_login")],
                  [N.b("🔑 Mostrar navegador", "go:chrome_visivel"), N.b("📋 Registro", "go:log")],
                  [N.b("⚖️ Regras de uso", "go:cota"), N.b("📊 Painel web", "pg:acessos")],
                  [N.b("ℹ️ Ajuda", "aj:sistema:ajuda")],
@@ -215,14 +215,16 @@ MENUS = {
               "Botões do cartão:\n"
               "📎 <b>Documentos</b> · cada documento, com análise e download\n"
               "📅 <b>Prazo</b> · registrar o prazo do processo\n"
-              "🧠 <b>Analisar o processo</b> · lê os documentos e sugere uma resposta\n"
+              "🧠 <b>Analisar</b> · ler o processo e sugerir uma resposta\n"
               "🔬 <b>Análise aprofundada</b> · confere também os pontos técnicos nas normas\n"
               "🔄 <b>Atualizar do SEI</b> · lê o processo de novo no SEI\n"
               "📝 <b>Produzir documento</b> · análise técnica, termo, despacho e outros\n"
-              "<b>💬 Pensar junto</b> · conversar com o Claude sobre o processo (no cartão)\n"
+              "<b>💬 Pensar junto</b> · converse comigo sobre o processo\n"
               "<b>▶️ Mais ações</b> · acesso a 📋 Completo, correção da análise, revisão processual, envio e acompanhamento\n\n"
               "As ações disponíveis dependem da sua caixa e do seu nível de acesso. "
-              "Se eu identificar uma mudança que exige análise, posso encaminhá-la para a rotina da noite.\n\n"
+              "Na chegada, quando consigo, faço a triagem.\n"
+              "Se houver tempo durante o dia, preparo a 🪙 análise econômica.\n"
+              "O processo continua na fila da noite.\n\n"
               "Nas listas, toque no <b>número do processo</b> para abrir o cartão e em <b>/d_…</b> para receber um documento.",
               [[N.b("▶️ Próximo", "aj:guia2")],
                [N.b("◀️ Ajuda", "aj:ajuda"), N.b("🏠 Início", "aj:inicio")]]),
@@ -264,15 +266,22 @@ MENUS = {
                  "/dom · Diário Oficial: pesquisa, PDF e leitura · /dom 14/10 · /dom resumo <i>pedido</i>\n"
                  "/dom + <i>palavra</i> · /dom - <i>nº</i> · suas palavras monitoradas do Diário\n"
                  "/novo · criar processo no SEI com os seus arquivos (administrador)\n"
-                 "/cota · regras de uso do Claude · /arvore <i>nº</i> · situação dos documentos (administrador)\n"
-                 "/ia · painel das IAs e carrossel (administrador)\n"
+                 "/cota · controle anterior do Claude · /arvore <i>nº</i> · situação dos documentos (administrador)\n"
+                 "/ia · ver limites, modelos, pausas e cadastrar conta (administrador)\n"
                  "/relatorio · relatório semanal em PDF · /relatorio enviar · manda a todos que recebem (administrador)\n"
                  "/relatorio dia · relatório diário (chegadas, saídas, o que foi feito) · /relatorio dia AAAA-MM-DD\n"
                  "/relatorio mes [AAAA-MM] · relatório mensal em PDF · /relatorio ano [AAAA] · anual\n\n"
                  "<i>Números de processo com ou sem pontuação.</i>",
                  [[N.b("◀️ Voltar", "aj:ajuda"), N.b("🏠 Início", "aj:inicio")]]),
 }
-AVISO_COTA_ANALISE = " Gasta o limite das contas de IA; paro sozinho se o limite acabar."
+AVISO_COTA_ANALISE = "\nAs análises usam o limite das contas de IA."
+
+CONFIRMAR_MINUCIOSA_COM_IA = (
+    "🔬 <b>Fazer as análises aprofundadas em sequência?</b>\n"
+    "Antes de cada análise, confiro o uso das contas.\n"
+    "Se a próxima análise precisar esperar, guardo o lugar na fila.\n"
+    "Você pode parar pelo painel."
+)
 
 CONFIRMAR = {
     "varrer": ("🔄 <b>Atualizar a caixa?</b>\nAbro no SEI os processos novos e os que tiveram andamento. Os parados "
@@ -322,7 +331,7 @@ PERGUNTAS = {
     "dom_buscar": "🔎 <b>Pesquisar no Diário Oficial</b>\nQual palavra, nome ou número? (\"aspas\" = expressão exata; "
                   "ex.: SEINFRA, progressão, o seu nome)",
     "dom_data": "📅 De que dia é a edição? (ex.: 14/10, 14/10/2026, ontem)",
-    "dom_resumo": "📰 <b>Resumo sob medida</b>\nO que você quer saber desta edição? O Claude lê o Diário inteiro com esse "
+    "dom_resumo": "📰 <b>Resumo sob medida</b>\nO que você quer saber desta edição? Leio a edição inteira, ato por ato, com esse "
                   "foco. (ex.: \"licitações e contratos de obras\", \"nomeações na SEINFRA\", \"tudo sobre o IMAS\")",
     "dom_palavra": ("📌 Qual é a nova <b>palavra monitorada</b> do Diário? (ex.: GEREST, o seu nome, Corredor T-7)\n"
                     "Nome com mais de uma palavra é procurado inteiro, na ordem em que você escrever: não precisa de aspas."),
@@ -916,7 +925,7 @@ MENU = [("caixa", "Painel e lista da caixa"), ("pendencias", "Pendências: prazo
         ("dom", "Diário Oficial: pesquisa e leitura completa da edição"),
         ("conferencia", "Relatório técnico (PDF) da conferência de um projeto: /conferencia <número>"),
         ("docs", "Documentos de um processo: /docs <número>"), ("doc", "Enviar um documento: /doc <número> <nome>"),
-        ("varrer", "Atualizar a caixa no SEI (ou um processo)"), ("analisar", "Analisar um processo com o Claude"),
+        ("varrer", "Atualizar a caixa no SEI (ou um processo)"), ("analisar", "Ler um processo e sugerir uma resposta"),
         ("planilha", "Planilha da caixa (Excel)"), ("novidades", "O que mudou na última atualização"),
         ("palavras", "Palavras monitoradas (etiquetas)"),
         ("relatorio", "Relatórios da gestão: semanal, diário (dia), mensal (mes) e anual (ano)"),
@@ -924,10 +933,10 @@ MENU = [("caixa", "Painel e lista da caixa"), ("pendencias", "Pendências: prazo
         ("ajuda", "Menu com botões"), ("novo", "Criar processo no SEI com os seus arquivos (administrador)"), ("pergunta", "Pergunte ao Já SEI! (normas, competências, processos)"), ("minutas", "Minutas de documentos"), ("chrome", "Abrir o navegador do SEI"),
         ("revisoes", "Revisão processual e saídas (administrador)"), ("rotina", "Rotina da noite (administrador)"),
         ("log", "Registro do funcionamento (administrador)"),
-        ("acompanhar", "Acompanhamento processual (administrador)"), ("cota", "Limite de uso do Claude à noite (administrador)"),
+        ("acompanhar", "Acompanhamento processual (administrador)"), ("cota", "Controle anterior do Claude (administrador)"),
         ("arvore", "Situação dos documentos na árvore do SEI (administrador)"),
-        ("usuarios", "Usuários e convites (administrador)"), ("contas", "Contas IA (administrador)"),
-        ("ia", "IAs e carrossel (administrador)")]
+        ("usuarios", "Usuários e convites (administrador)"), ("contas", "Contas do modo anterior (administrador)"),
+        ("ia", "Limites, modelos, pausas e cadastro de contas (administrador)")]
 
 
 # --- importações em ciclo, no fim de propósito: só são usadas dentro das funções ---

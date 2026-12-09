@@ -168,7 +168,7 @@ class PilotoTests(unittest.TestCase):
         PG._responder_ja_sei("pergunta")
         slot_antigo.assert_not_called()
         leitura.assert_not_called()
-        self.editar.assert_called_once_with(1, "Nenhuma IA disponível agora; volta às 14:00", html=False)
+        self.editar.assert_called_once_with(1, "Este pedido precisa esperar.\nTente de novo em 08/12, às 14:00.", html=False)
         self.assertTrue(self.escolher.call_args.kwargs["interativo"])
         self.evento.assert_not_called()
 

@@ -1,5 +1,7 @@
 # Contas do Claude no Já SEI! (2026-11-26) — especificação
 
+> Especificação de 26/11/2026 do modo anterior do Claude. Com 🎠 ligado, a escolha é por chamada. Consulte `/ia` e `jasei/ia/` para o funcionamento atual.
+
 Pedido do dono: na aba do administrador, controlar qual conta (perfil) do Claude Code o robô usa nas leituras e
 análises. Há 3 perfis no Pi. O robô troca sozinho quando a cota da conta em uso acaba e troca quando o
 administrador mandar.

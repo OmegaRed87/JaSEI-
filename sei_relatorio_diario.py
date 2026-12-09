@@ -210,7 +210,7 @@ def dados(ini_v, fim_v, *, pode_ver=None, caixa=None):
         base = {"numero": num, "assunto": reg.get("especificacao") or reg.get("tipo", ""), "tipo": reg.get("tipo", ""),
                 "classe": a.get("classificacao", ""), "prioridade": R.prioridade_de(a, reg),
                 "confianca": S.confianca_curta(a) if a else "", "profundidade": R.profundidade_de(a),
-                "pedido": a.get("pedido"), "atribuido": "", "pasta": pasta}
+                "tipo_leitura_inicial": R.tipo_leitura_inicial(a), "pedido": a.get("pedido"), "atribuido": "", "pasta": pasta}
         ultima = next((q for q in reversed(ps) if q.get("saida")), None)   # a revisão processual é da última saída
         for p in ps:
             if dentro(p.get("chegada")):
@@ -539,7 +539,10 @@ def linha_chegada(x):
     if x.get("pedido"):                                   # 📌: 💬 já é o ícone de "Manifestação técnica"
         blocos_.append(f"📌 <b>Do que se trata</b>\n<i>{h(R.curto(x['pedido'], 220))}</i>")
     confianca = CONFIANCA.get(x.get("confianca"))
-    if confianca:
+    tipo = x.get("tipo_leitura_inicial")
+    if tipo:
+        blocos_.append(f"{tipo} · confiança {confianca}" if confianca else tipo)
+    elif confianca:
         blocos_.append(f"🎯 Confiança da análise: {confianca}")
     return "\n\n".join(blocos_)
 
@@ -690,7 +693,9 @@ def tex_resposta(x):
     marca = S.RESPOSTA.get(r.get("nivel", "nao_revisada"), S.RESPOSTA["nao_revisada"])[2]
     txt = rf"{marca}\ \textbf{{{S.esc(r.get('rotulo', 'resposta não revisada'))}}}"
     if r.get("fonte") == "análise":
-        txt += r" {\scriptsize(pela análise)}"
+        tipo = r.get("tipo_leitura_inicial")
+        origem = {"📋 Triagem inicial": "triagem inicial", "🪙 Análise econômica": "análise econômica"}
+        txt += rf" {{\scriptsize(pela {origem.get(tipo, 'análise')})}}"
     if r.get("ponto"):
         txt += rf"\newline{{\scriptsize {S.esc(r['ponto'], 260)}}}"
     return txt

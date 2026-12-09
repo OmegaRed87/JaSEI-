@@ -4,13 +4,13 @@ Repositório: https://github.com/OmegaRed87/JaSEI-  (branch `main`, commit `3a36
 
 ## Quem você é e para quem é o relatório
 Você é um revisor sênior fazendo uma auditoria SÓ DE LEITURA. Não abra PR, não faça commit, não altere nada.
-Seu relatório será lido por outro agente (Claude), que vai conferir cada achado no código antes de corrigir.
+Seu relatório será lido por outro agente, que vai conferir cada achado no código antes de corrigir.
 Por isso: só aponte o que você conseguir provar com trecho do código. Achado sem prova não vale; prefira 15 achados
 certos a 60 duvidosos. Diga "não verifiquei" quando não tiver lido algo.
 
 ## O que é o sistema (leia primeiro README.md, CLAUDE.md e docs/LINGUAGEM.md)
 Robô em Python num Raspberry Pi 4 (8 GB) que lê a caixa do SEI da Secretaria de Infraestrutura de Goiânia,
-analisa processos com o Claude Code (`claude -p` como subprocesso), redige minutas e conversa pelo Telegram.
+analisa processos com Claude, Gemini ou Codex, redige minutas e conversa pelo Telegram.
 Serviço único `sei-bot` com várias threads; estado em arquivos JSON (`estado/`, `caixa/`, `logs/`), sem banco.
 Atende várias unidades (GEREST, GERCON, DIRPPO, GERAAM) com usuários de níveis diferentes.
 Regras de segurança declaradas: a coleta (`sei_caixa.py`) só lê; só `sei_preparar.py` escreve no SEI e para
@@ -19,7 +19,7 @@ antes de assinar/enviar; o texto dos documentos dos processos é dado, nunca ins
 ## O que verificar, em ordem de prioridade
 1. **Segurança e dados**
    - Algum caminho em que o robô assina, envia ou tramita no SEI sem o servidor confirmar?
-   - Injeção de prompt: texto de documento do SEI ou mensagem de usuário chegando ao Claude com ferramentas
+   - Injeção de prompt: texto de documento do SEI ou mensagem de usuário chegando a uma IA com ferramentas
      liberadas, fora da pasta do processo, ou com WebFetch fora dos domínios oficiais. Confira `RE_INJECAO`,
      as listas de ferramentas/`--settings` passadas ao `claude -p` e os `deny`.
    - Controle de acesso no Telegram: um usuário de nível baixo, ou de outra unidade/lotação, consegue ver ou
@@ -37,8 +37,9 @@ antes de assinar/enviar; o texto dos documentos dos processos é dado, nunca ins
    - Cálculos de engenharia e orçamento (`sei_calculos.py`, `sei_orcamento.py`, `sei_bdi.py`, `sei_tubos.py`,
      `sei_tabelas*.py`): unidades, arredondamento de centavos, fórmulas e parâmetros contra as normas citadas
      no próprio código. Aponte só divergências que você consiga mostrar com conta.
-   - Controle de cota do Claude (`jasei/cota_claude.py`): teto de 70 % de dia e 90 % à noite, virada da janela
-     de 5 h, limite semanal.
+   - Gestão das IAs (`jasei/ia/`): confira os três executores, as quatro camadas, inventário, grupo de cota, reservas,
+     degraus semanais, tetos de 5 h, margem do Diário e dos pedidos de dia, pausas por conta e retomada.
+     Com 🎠 desligado, confira também o modo anterior (`jasei/cota_claude.py` e `jasei/contas_claude.py`).
 3. **Robustez no Pi**: uso de memória (arquivos grandes lidos inteiros, base64 de anexos), processos filhos
    (Chrome, `claude`) que ficam órfãos, timeouts ausentes em rede/subprocesso, crescimento sem limite de
    logs, caches e dicionários em memória.
@@ -48,7 +49,7 @@ antes de assinar/enviar; o texto dos documentos dos processos é dado, nunca ins
    chega duplicado ou fora de hora.
 4b. **Textos (português e clareza)** — confira contra `docs/LINGUAGEM.md`, que é a convenção obrigatória:
    - erros de português, concordância, acentuação, crase, pontuação e digitação nos textos que o usuário vê
-     (mensagens, botões, legendas, PDFs, planilhas e os prompts enviados ao Claude);
+     (mensagens, botões, legendas, PDFs, planilhas e os instruções enviadas às IAs);
    - jargão interno do robô aparecendo para o servidor ("leve", "profunda", "varredura", "cota", nomes de
      arquivo, "JSON", "thread", códigos de erro crus, stack trace);
    - o mesmo conceito com nomes diferentes em telas diferentes (ex.: "análise completa" × "profunda"),

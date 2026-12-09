@@ -273,6 +273,8 @@ class EconomicaTests(unittest.TestCase):
         with patch.object(sei_resumo, "carregar", return_value=(self.pasta, dados, a, "")):
             texto = sei_resumo.cartao_processo(NUMERO)["texto"]
         self.assertIn("🪙 <b>Tipo de análise:</b> econômica", texto)
+        self.assertIn("🪙 Análise econômica concluída.", texto)
+        self.assertIn("segue na fila da noite para nova análise.", texto)
         self.assertIn("toque em 🔬 Análise aprofundada", texto)
 
 

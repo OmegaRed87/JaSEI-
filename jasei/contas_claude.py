@@ -263,7 +263,7 @@ def _registrar_troca(de, para, motivo="", por="troca automática", agora=None):
                 d2 = ler()
                 d2["alerta_trocas"] = reg["em"]
                 _gravar(d2)
-            N.enviar(f"⚠️ <b>CONTAS IA · CLAUDE EM VAI-E-VEM</b>\n\n🔄 {len(recentes)} trocas automáticas em {minutos} min\n"
+            N.enviar(f"⚠️ <b>Modo anterior do Claude</b>\n🔄 {len(recentes)} trocas automáticas em {minutos} min\n"
                      + "\n".join(f"• {t['em'][11:16]} {nome(t['de'])} → {nome(t['para'])}" for t in recentes[-6:])
                      + "\n\nPode ser leitura de uso errada. Confira em /contas.", html=True, chat=N.CHAT_ID)
     except Exception as e:
@@ -415,6 +415,11 @@ def avisar_pausa_ia(agora, cedo, gemini):
              "🧠 Análises seguem com outra IA\n"
              "💬 Pergunte e Diário esperam a volta" if gemini else
              f"⏳ <b>IAs em pausa{ate}</b> · a fila retoma sozinha")
+    from jasei.ia import piloto
+
+    if piloto.ligado():
+        texto = (f"⏳ <b>Controle anterior do Claude · espera{ate}</b>\n"
+                 "Veja a situação das outras contas em /ia.")
     with TRAVA_AVISO_IA:
         dados = _ler_aviso_ia()
         anterior = dados.get("msg_id") if dados.get("dia") == dia else None
@@ -1136,34 +1141,42 @@ def _slots(d):
 def tela(msg_id=None, escolher=None):
     """Quadro das contas de IA em slots iguais (IA, conta, cota). Com escolher=<pid>, os botões são os modelos daquela
     conta (os que o CLI dela lista no Pi)."""
+    from jasei.ia import piloto
+
     d = ler(criar=True)
     at = ativo()
-    linhas = ["📊 <b>Contas de IA</b>", "",
+    gestao_atual = piloto.ligado()
+    linhas = ["📊 <b>Contas do modo anterior</b>" if gestao_atual else "📊 <b>Contas de IA</b>", "",
               "Cada slot é uma conta com a IA que roda nela. Todos os slots ligados entram no rodízio das análises de "
-              "processo, pela folga de cada um. O Pergunte e o Diário Oficial usam o slot do Claude em uso agora.", ""]
+              "processo, pela folga de cada um. O Pergunte e o Diário Oficial usam o perfil padrão do Claude.", ""]
+    if gestao_atual:
+        linhas[2] = ("🎠 Carrossel ligado. A conta e o modelo são escolhidos a cada chamada, inclusive no Pergunte e no Diário.\n"
+                     "Veja contas, modelos e limites em /ia.")
     botoes = []
     for n, pid in enumerate(_slots(d), 1):
         gemini = pid in AG.CONTAS
         liga = ligado(pid, d)
         volta = AG.volta_cota(pid) if gemini else None
         estado = ("ligado" if liga else "desligado") + (f" · cota até {volta:%H:%M}" if volta else "")
-        em_uso = pid == at or pid in AG.EM_USO      # 2026-12-04.8 (dono): o ✅ só em quem está em uso agora
+        em_uso = (not gestao_atual and pid == at) or pid in AG.EM_USO      # 2026-12-04.8 (dono): o ✅ só em quem está em uso agora
         if em_uso:
             estado += " · em uso agora"
+        if gestao_atual and pid == at:
+            estado += " · perfil padrão do Claude"
         linhas.append(f"{'✅' if em_uso else ('⚪' if liga else '⏸️')} <b>Slot {n}</b> · {estado}")
         if gemini:
             ia = AG.nome_modelo(pid, AG.modelo(pid, d))
         else:
             fixo = (d.get("modelos") or {}).get(pid)
             ia = dict(MODELOS_CLAUDE).get(fixo or "") if fixo else "Claude (Opus, Sonnet ou Haiku, conforme a tarefa)"
-        linhas.append(f"    🧠 IA: {N.esc(ia)}")
+        linhas.append(f"    🧠 {'Modelo do modo anterior' if gestao_atual else 'IA'}: {N.esc(ia)}")
         botoes.append([N.b(f"{'⏸️ Desligar' if liga else '▶️ Ligar'} slot {n}", f"ccl:gem:{pid}"),
-                       N.b(f"🔄 IA do slot {n}", f"ccl:mods:{pid}")])
+                       N.b(f"🔄 Modelo do slot {n}" if gestao_atual else f"🔄 IA do slot {n}", f"ccl:mods:{pid}")])
         i = _identidade_slot(pid, d) if gemini else identidade(pid)
         email_c, org = _curto(i.get("email", "")), i.get("org", "")
         org = "pessoal" if org.endswith("'s Organization") else org   # o nome padrão traz o e-mail inteiro
         quem = f"{email_c} ({org})" if email_c and org else (email_c or org or "sem login")
-        linhas.append(f"    👤 Conta: {nome(pid)} · {N.esc(quem)}")
+        linhas.append(f"    👤 Conta: {N.esc(nome(pid))} · {N.esc(quem)}")
         u = d.get("uso", {}).get(pid)
         if gemini and AG.CONTAS[pid]["tipo"] == "agy" and u:
             if (u.get("grupo") or "Gemini Models") != AG.grupo_uso(pid, d):
@@ -1177,7 +1190,8 @@ def tela(msg_id=None, escolher=None):
                     u.update({f"{campo}_pct": 0.0, f"{campo}_reinicia": None})
         linhas += _linhas_uso(u) if u else ["    ⏳ Uso ainda não lido"]
         linhas.append("")
-    linhas.append("🔄 Troca automática do Claude: " + ("ligada. Quando o slot em uso atingir o limite, passo para o "
+    linhas.append(("🔄 Troca do modo anterior: " if gestao_atual else "🔄 Troca automática do Claude: ")
+                  + ("ligada. Quando o perfil padrão atingir o limite, passo para o "
                                                      "próximo que tiver folga." if d.get("auto")
                                                      else "desligada. Só troco quando você pedir."))
     for periodo in ("dia", "noite"):
@@ -1185,7 +1199,7 @@ def tela(msg_id=None, escolher=None):
         if plano.get("contas"):
             aptas = set(plano["ordem"])
             contas = (nome(pid) if pid in aptas else f"{nome(pid)} ⛔" for pid in plano["contas"])
-            linhas.append(f"\nPlano ({periodo}): " + " → ".join(contas))
+            linhas.append(f"\n{'Plano anterior' if gestao_atual else 'Plano'} ({periodo}): " + " → ".join(contas))
     if escolher in _slots(d):
         n = _slots(d).index(escolher) + 1
         opcoes = ((d.get("modelos_disp") or {}).get(escolher) or []) if escolher in AG.CONTAS \
@@ -1205,11 +1219,10 @@ def tela(msg_id=None, escolher=None):
         botoes.append([N.b("◀️ Voltar", "ccl:ver")])
     else:
         from jasei import usuarios as US
-        from jasei.ia import piloto
 
         # 2026-12-08 (dono): o administrador pode voltar ao rodízio antigo pela tela Contas de IA.
         if US.nivel_de(N.chat_atual()) == "admin":
-            botoes.append([N.b("🎠 Carrossel " + ("✅" if piloto.ligado() else "❌"), "ccl:piloto")])
+            botoes.append([N.b("🎠 Carrossel " + ("✅" if gestao_atual else "❌"), "ccl:piloto")])
         botoes += [[N.b("🔄 Ler uso", "ccl:ler"), N.b("🔄 " + ("Desligar troca" if d.get("auto") else "Ligar troca"), "ccl:auto")],
                    [N.b("◀️ Admin", "aj:admin"), N.b("🏠 Início", "aj:inicio")]]
     markup = {"inline_keyboard": botoes}

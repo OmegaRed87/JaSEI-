@@ -416,7 +416,10 @@ def resposta_da_saida(pasta, saida=None, analise=None):
     atende = str(dg.get("atende", "")).lower()
     if str(dg.get("situacao", "")).startswith("pronto") and atende in ("sim", "em parte", "não", "nao"):
         nivel = {"sim": "correta", "em parte": "ressalvas"}.get(atende, "incorreta")
-        return montar(nivel, (dg.get("observacao") or "") if nivel != "correta" else "", fonte="análise")
+        resposta = montar(nivel, (dg.get("observacao") or "") if nivel != "correta" else "", fonte="análise")
+        if tipo := R.tipo_leitura_inicial(a):
+            resposta["tipo_leitura_inicial"] = tipo
+        return resposta
     return montar("nao_revisada", fonte="")
 
 

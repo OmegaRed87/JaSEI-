@@ -479,7 +479,7 @@ class Pedido5AvisosERelatorioTokensTests(_BasePlano):
         }
         with patch.object(T, "PASTAS", [raiz]):
             txt = T.relatorio(horas=24, contas_dados=contas_dados)
-        self.assertIn("📊 <b>USO DO CLAUDE NAS CONTAS</b>", txt)
+        self.assertIn("📊 <b>Tokens do Claude neste aparelho · últimas 24 h</b>", txt)
         self.assertIn(T.DIVISOR, txt)
         self.assertIn("1,50 mi", txt)
         self.assertIn("✅ <b>Conta 2</b>", txt)
@@ -620,7 +620,7 @@ class Revisao2026112707Neon(_BasePlano):
                                         ("conta1", "conta2"))):
             CC._registrar_troca(de, para, motivo="x", agora=t0 + timedelta(minutes=5 * i))
         self.assertEqual(1, N.enviar.call_count)
-        self.assertIn("VAI-E-VEM", N.enviar.call_args.args[0])
+        self.assertIn("Modo anterior do Claude", N.enviar.call_args.args[0])
 
     def test_tolerancia_das_8_na_regra_da_manha(self):
         self.assertEqual(15, N.COTA_LIVRE_TOLERANCIA_MIN)

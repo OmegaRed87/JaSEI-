@@ -341,8 +341,7 @@ def usar_claude_pedido(pedido):
 
 
 def modelo_para(instrucao):
-    """Análise profunda (comando analisar-minucioso) usa o modelo escolhido em instrucao_de (híbrido: Opus nas
-    CLASSES_OPUS, Sonnet nas outras); o resto, CLAUDE_MODELO."""
+    """Resolve o modelo do Claude no modo anterior. No carrossel, a decisão é por chamada."""
     if instrucao in MODELO_DA_INSTRUCAO:
         return MODELO_DA_INSTRUCAO[instrucao]
     # 2026-12-04.6 (dono): o slot do Claude em uso pode ter a IA fixada na tela Contas IA
@@ -632,8 +631,10 @@ def classe_da_pasta(pasta):
 
 
 def e_modelo_de_ponta(pasta):
-    """2026-12-08.6 (dono): processo de medição vai para o modelo de ponta de cada fabricante. Sem classificação
-    (primeira análise), vale a especificação do processo na GERAAM, que é quem trata de medição."""
+    """Identifica medições para a escolha de modelo do modo anterior.
+
+    Sem classificação, usa a especificação do processo na GERAAM.
+    """
     if not pasta:
         return False
     classe = classe_da_pasta(pasta)
@@ -1306,7 +1307,9 @@ def _executar_claude(instrucao, painel, tarefa, *, modelo=None):
         etapa = getattr(painel, "etapa", "")
         if isinstance(etapa, str) and etapa.startswith("🧠 A IA "):
             acao = etapa.removeprefix("🧠 A IA ")
-        painel.atualizar(etapa=f"🧠 {N.esc(CC.rotulo_ia(getattr(USO_MODELO, "conta", "") or CC.ativo(), USO_MODELO.nome))} {acao}", forcar=True)
+        autor = (CC.rotulo_ia(getattr(USO_MODELO, "conta", "") or CC.ativo(), USO_MODELO.nome)
+                 if US.nivel_de(N.chat_atual()) == "admin" else "A IA")
+        painel.atualizar(etapa=f"🧠 {N.esc(autor)} {acao}", forcar=True)
     # a minuciosa lê o processo inteiro e confere norma por norma: tem teto próprio (TIMEOUT_PROFUNDA_MIN)
     teto = {"minuciosa": TETO_DA_INSTRUCAO.get(instrucao, N.TIMEOUT_PROFUNDA_MIN),
             "melhoria": N.TIMEOUT_MELHORIA_MIN}.get(tipo_da_instrucao(instrucao), N.TIMEOUT_ANALISE_MIN)
@@ -1601,13 +1604,7 @@ class EsperaIA(ValueError):
         self.motivo = decisao["motivo"]
         self.espera_ate = decisao.get("espera_ate")
         self.item, self.etapa, self.unidade = item, etapa, sei_unidades.ativa()
-        hora = self.espera_ate
-        if isinstance(hora, str):
-            try:
-                hora = datetime.fromisoformat(hora)
-            except ValueError:
-                hora = None
-        super().__init__(f"{self.motivo} · volta às {hora:%H:%M}" if hora else self.motivo)
+        super().__init__(Q.aviso_pedido_ia(self.espera_ate))
 
 
 def _espera_comando_negado(mensagem, decisao, item, *, na_rotina=False):
@@ -1834,7 +1831,7 @@ def metadados_ia_avulsa():
 
 def rotulo_ia_avulsa(dados):
     conta = dados.get("conta_ia")
-    return CC.rotulo_ia(conta, dados.get("modelo_ia")) if conta else ""
+    return CC.rotulo_ia(conta, dados.get("modelo_ia")) if conta and US.nivel_de(N.chat_atual()) == "admin" else ""
 
 
 def verificar_claude_avulso(codigo, saida):
@@ -2008,7 +2005,7 @@ def aviso_claude_indisponivel():
         texto += " As análises seguem com outra IA."
     detalhe = "Claude não encontrado. Confira o executável com which claude e configure CLAUDE_BIN em sei_bot.py."
     CC.avisar_programa_claude_ausente(texto + CM.detalhe_erro(detalhe, chat=N.CHAT_ID))
-    return "Não consegui usar o Claude agora. Avisei o administrador."
+    return "Não consegui iniciar a análise agora. Avisei o administrador."
 
 
 def aviso_processo_nao_lido(numero):
@@ -2810,8 +2807,9 @@ def _saida_avulsa_valida(atual, arquivo, contexto):
 
 
 def _conferir_medicao_no_pool(numero, comando, argumento, arq, painel, contexto, manual):
-    """2026-12-08.16 (dono): medição no pool (Opus, Neon ou Astra), com o arquivo das medições anteriores, o mapa da
-    caixa e as pastas dos processos de medição já lidos (2ª passada) no recorte."""
+    """Confere medição na camada configurada (Complexa no catálogo padrão). Inclui no recorte o mapa da caixa,
+    o arquivo de medições anteriores e, na segunda passada, os processos de medição já lidos.
+    """
     pasta = arq.parent
     parcial = pasta / MEDICAO_PARCIAL
     # 2026-12-09 (dono): a primeira passada com buscas pendentes fica em arquivo separado, até a segunda validar.
@@ -2978,7 +2976,11 @@ def _conferir_calculos_avulsa(numero, pasta, painel, *, manual=False):
 @FP.pesado(lambda titulo, *args, **kwargs: titulo, processo=lambda titulo, icone, numero, *args, **kwargs: numero)
 def tarefa_claude(titulo, icone, numero, comando, arquivo_saida, depois, detalhe="costuma levar de 3 a 10 min",
                   manual=False, contexto="", pedido_ia=None):
-    """Roda um comando do Claude Code sobre um processo, com barra, e chama depois() se gravou o arquivo."""
+    """Executa a tarefa com painel de progresso e chama depois() se gravou o arquivo.
+
+    O carrossel escolhe a conta, o modelo e o esforço compatíveis com a tarefa.
+    Com a chave desligada, vale a escolha do modo anterior.
+    """
     pasta = pasta_do_processo(numero)
     tarefa_ia = (tarefa_da_analise(comando, pasta) if arquivo_saida == "analise.json" else
                  "medicao" if arquivo_saida == "medicao.json" else
@@ -3045,7 +3047,7 @@ def tarefa_claude(titulo, icone, numero, comando, arquivo_saida, depois, detalhe
                         break
                     time.sleep(1)
                 if Q.PLANO["ok"] and Q.PLANO["dados"].get("lido_em", "") >= datetime.fromtimestamp(inicio).isoformat():
-                    N.enviar(Q.texto_plano_agora().replace("Limite de uso do Claude agora", "Plano depois desta análise"),
+                    N.enviar(Q.texto_plano_agora().replace("Limite de uso do Claude agora", "Última leitura do controle anterior do Claude"),
                            html=True)
         finally:
             N.tarefa_atual().liberar()
@@ -3180,8 +3182,11 @@ def escolher_esforco_aprofundar(resto, pedido):
 
 @FP.pesado("análise aprofundada", processo=lambda digitos, *args, **kwargs: digitos, botao="am:")
 def analise_minuciosa(digitos, opus=False, *, pedido_ia=None):
-    """🔬 pedida à mão: vale a qualquer hora, sem a reserva da manhã (só o limite real do plano segura).
-    opus=True usa Opus no pedido."""
+    """Análise aprofundada a pedido, sujeita aos limites da conta escolhida.
+
+    Com o carrossel desligado, vale a regra anterior, sem a reserva da manhã.
+    opus=True pede Opus explicitamente.
+    """
     numero = N.modulo_resumo().formatar_numero(digitos)
     unidade = sei_unidades.ativa()
     chave = (unidade, numero)
@@ -3190,11 +3195,11 @@ def analise_minuciosa(digitos, opus=False, *, pedido_ia=None):
         pedido_ia = dict(conta="claude", slot=CC.ativo(), modelo="opus", esforco=None)
     # O pedido acompanha esta chamada da fila até o início da análise, sem sobrar para a próxima.
     escolha = {"pedido_ia": pedido_ia} if pedido_ia else {}
-    tarefa_claude(f"Análise aprofundada de {numero}" + (" com Opus" if opus else ""), "🔬", numero,
+    tarefa_claude(f"Análise aprofundada de {numero}" + (" com Opus" if opus and US.nivel_de(N.chat_atual()) == "admin" else ""), "🔬", numero,
                   "analisar-minucioso.md", "analise.json",
                   lambda: (CM.enviar_resumo(numero), CM.enviar_relatorio_conferencia(numero, avisar_sem=False),
                            CM.avisar_pranchas(numero)),
-                  "lê todos os documentos e confere cada ponto nas normas; 5 a 15 min", manual=True, **escolha)
+                  "lê todos os documentos e confere cada ponto nas normas (5 a 15 min)", manual=True, **escolha)
 
 
 def mostrar_revisao(digitos, enviar_arquivo_md=True):
@@ -3807,7 +3812,7 @@ def _analisar_caixa_em_lotes(so_novidades=False, lotes_max=None, lote=None, pula
         if not pular_novidades and pode_continuar():
             painel.atualizar(None if so_novidades else 0.0, etapa="Etapa 1 de 2: novidades da última varredura",
                              detalhe="processos novos e com andamento novo" + (
-                                 " · usa o limite das contas de IA" if US.nivel_de(painel.chat) == "admin" else ""),
+                                 " · análises usam o limite das contas de IA" if US.nivel_de(painel.chat) == "admin" else ""),
                              forcar=True)
             pend = novidades_pendentes(dia=dia_novidades) if dia_novidades else novidades_pendentes()
             if pend == []:                         # nada novo sem análise: não gasta o plano
@@ -3945,8 +3950,7 @@ def salvar_correcao(digitos, texto):
              f"{str(a.get('competencia', ''))[:80]} → correção: {texto.strip()[:300]}\n")
     acrescentar_aprendizado(linha)
     N.registrar("correção", f"{numero}: {texto[:100]}")
-    N.enviar("✅ Correção guardada. Ela vale para a próxima análise deste processo e entra na lista de aprendizados "
-           "que o Claude consulta nos outros.",
+    N.enviar("✅ Guardei a correção para as próximas análises.",
            botoes={"inline_keyboard": [[N.b("🧠 Reanalisar", f"anl:{digitos}")],
                                        [N.b("🗂️ Cartão", f"pc:{digitos}"), N.b("🏠 Início", "aj:inicio")]]})
 

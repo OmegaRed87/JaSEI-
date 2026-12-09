@@ -1,4 +1,4 @@
-# Caixa do SEI – SEINFRA (instruções para o Claude Code)
+# Instruções comuns de análise das caixas do SEI — SEINFRA
 
 
 <!-- Manual comum com perfis por unidade -->
@@ -69,6 +69,8 @@ Consulte as siglas conhecidas no perfil. As demais estão em `siglas.md` (grep p
 **Confiança.** "alta" só com o documento do pedido e os da unidade na passagem lidos e competência clara no regimento; "média" se faltou documento ou a competência depende de interpretação; "baixa" na triagem ("baixa — triagem") e com documentos sem acesso ou ilegíveis. Diga sempre o motivo em uma frase que o servidor administrativo entenda (ex.: "média: o Memorial 1180 não abriu"). Documento que não abriu, não foi lido ou veio ilegível impede "alta": o robô rebaixa sozinho para "média" (04/12/2026).
 
 ## Análise incremental e profundidade
+
+A análise econômica segue o roteiro da completa. Use `profundidade: completa`. O robô identifica a execução econômica no cartão.
 
 **Incremental na rápida e na completa.** Com `analise_anterior.json` na pasta ("ANÁLISE INCREMENTAL" no `para_analise.txt`), não refaça tudo: siga `.claude/regras/incremental.md`. Ela mantém a profundidade da anterior, salvo triagem: depois de uma triagem, grave "completa" e conclua normalmente. Na minuciosa, a análise anterior serve de base para a estrutura e a leitura é integral. Só use a leitura incremental se a anterior for minuciosa com cobertura completa em `cobertura` (todos os documentos lidos e todas as pranchas conferidas, sem itens indisponíveis). Nesse caso, leia por inteiro tudo o que entrou depois.
 

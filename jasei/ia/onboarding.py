@@ -247,7 +247,7 @@ def _tela_passo1(sessao: dict) -> None:
             "➕ <b>Nova conta de IA</b>\n"
             "Passo 1 de 6: Escolher o login\n\n"
             "Nenhum login novo encontrado nas pastas locais.\n"
-            "Faça o login no terminal primeiro (ex.: claude4, agy, codex) e toque em Atualizar."
+            "Entre na conta no terminal (ex.: claude4, agy, codex) e toque em Atualizar."
         )
         botoes = [
             [N.b("🔄 Atualizar", "gia:nc:ini"), N.b("❌ Cancelar", "gia:nc:canc")],
@@ -257,7 +257,7 @@ def _tela_passo1(sessao: dict) -> None:
             "➕ <b>Nova conta de IA</b>",
             "Passo 1 de 6: Escolher o login",
             "",
-            "Logins locais fora do catálogo:",
+            "Escolha um login feito no terminal. Vou conferir uso e modelos. Depois você define o período de teste.",
         ]
         botoes = []
         for idx, c in enumerate(cands):
@@ -266,7 +266,7 @@ def _tela_passo1(sessao: dict) -> None:
             dup = f" (já em {c['duplicada_de']})" if c.get("duplicada_de") else ""
             linhas.append(f"• {fab_tag} · <code>{N.esc(c['id'])}</code> ({N.esc(c['caminho_exibicao'])}) · {N.esc(email_m)}{N.esc(dup)}")
             rotulo = f"{fab_tag.split()[0]} {c['id']}"
-            botoes.append([N.b(rotulo[:24], f"gia:nc:esc:{idx}")])
+            botoes.append([N.b(rotulo if len(rotulo) <= 20 else rotulo[:19] + "…", f"gia:nc:esc:{idx}")])
         linhas.append("\nToque no login que deseja cadastrar:")
         botoes.append([N.b("🔄 Atualizar", "gia:nc:ini"), N.b("❌ Cancelar", "gia:nc:canc")])
         texto = "\n".join(linhas)
@@ -413,7 +413,8 @@ def _tela_passo4a(sessao: dict) -> None:
     mesmo_fab = [c for c, d in (cfg.get("contas") or {}).items()
                  if isinstance(d, dict) and d.get("fabricante") == fab]
     for conta_ref in mesmo_fab[:3]:
-        botoes.append([N.b(f"📋 Copiar de {conta_ref}", f"gia:nc:cop:{conta_ref}")])
+        rotulo = f"📋 Copiar de {conta_ref}"
+        botoes.append([N.b(rotulo if len(rotulo) <= 20 else rotulo[:19] + "…", f"gia:nc:cop:{conta_ref}")])
     botoes.append([N.b("⬅️ Voltar", "gia:nc:p3"), N.b("❌ Cancelar", "gia:nc:canc")])
     sessao["msg_id"] = _mostrar(sessao.get("msg_id"), texto, botoes)
 
@@ -503,9 +504,9 @@ def _tela_passo6(sessao: dict) -> None:
             cams = ", ".join(nomes_cam[c].split(" ", 1)[1] for c in m["camadas"] if c in nomes_cam) or "Nenhuma"
             tag = " (a testar)" if m.get("a_testar") else ""
             linhas.append(f"• {N.esc(m['id_cli'])}{tag}: {cams}")
-    linhas.append("\nSalvar e ativar no carrossel?")
+    linhas.append("\nSalvar esta conta?")
     botoes = [
-        [N.b("💾 Salvar e ativar", "gia:nc:salvar")],
+        [N.b("💾 Salvar conta", "gia:nc:salvar")],
         [N.b("⬅️ Voltar", "gia:nc:p5"), N.b("❌ Cancelar", "gia:nc:canc")],
     ]
     sessao["msg_id"] = _mostrar(sessao.get("msg_id"), "\n".join(linhas), botoes)
@@ -609,7 +610,9 @@ def _salvar_rascunho(chat: int, sessao: dict) -> None:
         cota_txt = f"{cota['sessao_pct'] * 100:.0f}% (5h) | {cota['semana_pct'] * 100:.0f}% (sem.)"
     else:
         cota_txt = "sem leitura (use 🔄 Ler uso agora)"
-    status_txt = f"Em período de teste ({dias} {'dia' if dias == 1 else 'dias'})" if dias > 0 else "Ativa (uso pleno)"
+    from jasei.ia import piloto
+
+    status_txt = f"Em período de teste ({dias} {'dia' if dias == 1 else 'dias'})" if dias > 0 else "Uso pleno"
     msg_id = sessao.get("msg_id")
     _SESSOES.pop(chat, None)
     _limpar_espera(chat)
@@ -618,6 +621,7 @@ def _salvar_rascunho(chat: int, sessao: dict) -> None:
         "✅ <b>Conta cadastrada</b>\n\n"
         f"Conta: <code>{N.esc(conta)}</code>\n"
         f"Status: {status_txt}\n"
+        f"Carrossel {'ligado' if piloto.ligado() else 'desligado'}.\n"
         f"Cota atual: {cota_txt}\n\n"
         "Se mudou de ideia, pode desfazer agora.",
         [[N.b("↩️ Desfazer cadastro", "gia:nc:desf"), N.b("🏠 Menu", "gia:ver")]],
@@ -822,7 +826,7 @@ def botoes_fim_teste(conta: str) -> dict:
     return {
         "inline_keyboard": [
             [N.b("🚀 Liberar uso pleno", f"gia:nc:lib:{conta}")],
-            [N.b("⚙️ Ajustar camadas", "gia:ver"), N.b("🌗 Reduzir capacidade", f"gia:nc:red:{conta}")],
+            [N.b("⚙️ Ajustar camadas", "gia:ver"), N.b("🌗 Reduzir capac.", f"gia:nc:red:{conta}")],
             [N.b("🧪 Estender teste", f"gia:nc:est:{conta}"), N.b("⏸️ Pausar conta", f"gia:nc:pau:{conta}")],
         ]
     }

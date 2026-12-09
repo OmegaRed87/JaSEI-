@@ -210,7 +210,7 @@ def _quadro_contas(contas_dados, dia_por_conta, horas):
     ativo = contas_dados.get("ativo") or ""
     if not perfis and not dia_por_conta:
         return []
-    out = ["<b>Contas IA · Claude</b>"]
+    out = ["<b>Perfis do Claude neste aparelho</b>"]
     if perfis:
         for p in perfis:
             pid = p["id"]
@@ -269,7 +269,8 @@ def relatorio(horas=24, reset="sab 13:00", plano_linhas=None, contas_dados=None)
     dia, dia_por_conta = _coletar(desde_dia)
     sem, _ = _coletar(semana)
     contas_dados = contas_dados if contas_dados is not None else _ler_contas_claude()
-    secoes = [["📊 <b>USO DO CLAUDE NAS CONTAS</b>", "", f"🕒 {agora.strftime('%d/%m %H:%M')}"]]
+    secoes = [[f"📊 <b>Tokens do Claude neste aparelho · últimas {horas} h</b>",
+               "Para ver o uso e os limites das demais contas, abra /ia.", "", f"🕒 {agora:%d/%m %H:%M}"]]
     quadro = _quadro_contas(contas_dados, dia_por_conta, horas)
     if quadro:
         secoes.append(quadro)

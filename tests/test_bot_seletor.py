@@ -100,7 +100,7 @@ class SeletorTests(unittest.TestCase):
         self.assertNotIn("📍 Caixas", [x["text"] for l in sei_bot.MN.teclado_fixo(111)["keyboard"] for x in l])
 
     def test_cartao_de_outra_caixa_oferece_trabalhar_como(self):
-        def cartao(numero, *, pode_ver=None):
+        def cartao(numero, *, pode_ver=None, mostrar_modelo=True):
             achou = U.ativa() == "GEREST"
             return {"achou": achou, "digitos": "26180000014008", "texto": "cartão", "tem_analise": False}
         resumo = type("R", (), {"cartao_processo": staticmethod(cartao),

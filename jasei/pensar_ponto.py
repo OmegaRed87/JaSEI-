@@ -241,7 +241,7 @@ def _relatorio(digitos, registro, unidade):
         resposta = ponto.get("resposta")
         secoes.extend([
             f"**Pergunta de {ponto.get('nome') or 'servidor'}**\n{ponto.get('fala', '')}",
-            (f"**O que o Claude disse**\n{resposta}" if resposta else
+            (f"**O que o Já SEI! respondeu**\n{resposta}" if resposta else
              f"**Ponto contestado na conversa**\n{ponto.get('ponto', '')}"),
             f"**Pareceres**\n{pareceres}\nPlacar: {ponto.get('placar', '')}",
         ])

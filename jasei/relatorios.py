@@ -696,7 +696,7 @@ def legenda_diario(pdf):
 
 
 def enviar_gestao_tokens(horas=24):
-    """🧮 Gestão dos tokens da conta (sei_tokens.py), com a leitura do plano, para o administrador."""
+    """Envie ao administrador os tokens do Claude neste aparelho e a leitura do modo anterior."""
     try:
         import importlib, sei_tokens
         T = N._recarregar(sei_tokens)

@@ -111,7 +111,7 @@ def escolher(tarefa, *, interativo, agora, cfg, leituras, inventario, custo,
             bloqueado_ate = leitura.get("bloqueado_ate") if leitura else None
             pausa = pausas.pausada(conta, agora, leitura)
             if pausa:
-                descartes[oferta] = f"pausada (passou do teto + 10 %) até {pausa['ate']:%d/%m %H:%M}"
+                descartes[oferta] = f"pausada (atingiu o teto + 10 pontos percentuais) até {pausa['ate']:%d/%m %H:%M}"
                 continue
             if bloqueado_ate is not None and bloqueado_ate > agora:
                 descartes[oferta] = f"conta bloqueada até {bloqueado_ate:%H:%M}"
@@ -155,6 +155,6 @@ def escolher(tarefa, *, interativo, agora, cfg, leituras, inventario, custo,
     espera = min((virada for virada in viradas if virada is not None), default=None)
     return {
         "ok": False, "espera_ate": espera,
-        "motivo": "Nenhuma oferta cabe agora." if descartes else "Nenhuma oferta disponível para a tarefa.",
+        "motivo": "Nenhuma combinação de conta e modelo cabe agora." if descartes else "Nenhuma conta com modelo disponível para a tarefa.",
         "descartes": descartes,
     }

@@ -68,7 +68,7 @@ class UsoNoiteTests(TestCase):
         self.assertEqual(self.enviar.call_count, n)            # uma entrega só (pode vir em partes)
         texto = "\n".join(c.args[0] for c in self.enviar.call_args_list)
         for trecho in ("Uso de IA · 05/12 08:00 → 06/12 08:00", "</b> · &lt;login&gt;", "3,9 mi lidos do cache",
-                       "US$ 0,60", "Semana · 🟢 ▰▱▱▱▱ 12 % → 19 % · restam 81 % · vira 12/12 17:00",
+                       "US$ 0,60", "Semana · 🟢 ▰▱▱▱▱ 12 % → 19 % · saldo até 100 %: 81 % · vira 12/12 17:00",
                        "22:00–03:00 · pico 🟢 ▰▰▰▰▱ 68 % · parou no teto às 23:45", "03:00–08:00 · pico 🟢 ▰▱▱▱▱ 12 %",
                        "Gemini 2", "❌ · <code>26.18.000000004-4</code>",
                        "1 min 16 s · comando negado", "✅ 2 · 🟡 1 parcial · ❌ 1 erro"):

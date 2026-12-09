@@ -99,7 +99,7 @@ class PensarCota(unittest.TestCase):
             PJ.turno(CHAT, DIGITOS, "segunda")
         self.assertEqual([p["texto"] for p in self.ler()], ["primeira\nsegunda"])
         self.assertEqual(self.enviar.call_args_list[0].args[0],
-                         "⏳ Sem IA disponível agora.\n⏳ Atingimos o limite de uso das IAs. Tente novamente às <b>15:45</b>.")
+                         "⏳ Sem IA disponível agora.\n⏳ Este pedido precisa esperar. Tente de novo às <b>15:45</b>.")
         agora = datetime.fromisoformat(self.ler()[0]["em"]).replace(hour=14)
         PJ._retomar_pendentes(agora)
         self.responder.assert_not_called()

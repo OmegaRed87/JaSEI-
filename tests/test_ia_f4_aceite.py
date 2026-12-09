@@ -227,7 +227,7 @@ class AceiteFase4(unittest.TestCase):
         self.assertFalse(rot["em_curso"])
         self.assertEqual(espera, {
             "noite": NOITE, "etapa_rotina": "analise", "etapa": "fila", "unidade": self.unidade,
-            "item": SEGUNDO, "motivo": "Nenhuma oferta cabe agora.", "espera_ate": VIRADA_JANELA.isoformat(),
+            "item": SEGUNDO, "motivo": "Nenhuma combinação de conta e modelo cabe agora.", "espera_ate": VIRADA_JANELA.isoformat(),
         })
 
         self.reiniciar_memoria()

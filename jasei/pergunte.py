@@ -744,9 +744,7 @@ def _responder_ja_sei(pergunta):
         if usar_piloto:
             with piloto.chamada("pergunta", interativo=True) as d:
                 if not d["ok"]:
-                    espera = d.get("espera_ate")
-                    aviso = f"Nenhuma IA disponível agora; volta às {espera:%H:%M}" if espera else "Nenhuma IA disponível agora."
-                    N.editar(msg, aviso, html=False)
+                    N.editar(msg, Q.aviso_pedido_ia(d.get("espera_ate")), html=False)
                     return
                 resultado = ler_avulsa(d["conta"], previsto, instrucao, pasta_pergunta, pasta_temporaria, atuais,
                                        ocultos, msg, "💬 Já SEI!", acesso_atual, inicio, finalidade="pergunta",
@@ -798,7 +796,7 @@ def _responder_ja_sei(pergunta):
     if any(_cita_oculto(pedaco, ocultos) for pedaco in pedacos):
         pedacos = ["Os dados disponíveis nas caixas consultadas não são suficientes para responder a esta pergunta."]
     modelo = resultado.get("modelo")
-    autoria = f"de {N.esc(modelo)}" if modelo else "do Claude"
+    autoria = f"de {N.esc(modelo)}" if modelo and US.nivel_de(N.chat_atual()) == "admin" else "do Já SEI!"
     rodape = (f"\n\n🕒 Tempo: {N.duracao(time.time() - inicio)}"
               f"\n⚠️ <i>Resposta {autoria}: confira as citações antes de usar.</i>")
     for i, pedaco in enumerate(pedacos):
