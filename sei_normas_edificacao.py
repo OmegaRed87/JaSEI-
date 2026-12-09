@@ -30,21 +30,41 @@ _PARAMETROS_III = {
     "demais": "contratação pública similar em execução ou concluída até um ano antes da pesquisa, atualizada pelo índice aplicável",
     "infraestrutura": "contratação pública similar em execução ou concluída até um ano antes da pesquisa, atualizada (preferencialmente pelos índices do DNIT em transportes)",
 }
-_TRANSPORTES = re.compile(r"\b(?:pav\w*|recape\w*|restaur\w*|recuper\w*|sinaliz\w*|terraplen\w*|cbuq|fresag\w*|imprim\w*|asfal\w*|rodov\w*|viari\w*|rec)\b")
-_DEMAIS_INFRA = re.compile(r"\b(?:gap|dren\w*|pluvi\w*|ramal|ramais|vala|valas|bocas? de lobo|pocos? de visita|galeria\w*|escoramento|preliminar\w*|administrac\w*|canteiro|mobiliz\w*|desmobiliz\w*|servicos iniciais|eletric\w*|iluminac\w*|hidrossanit\w*|agua|esgoto)\b")
+_TRANSPORTES = re.compile(r"\b(?:pav\w*|recape\w*|restaur\w*|recuper\w*|sinaliz\w*|terrapl[ae]n\w*|cbuq|fresag\w*|imprim\w*|asfal\w*|rodov\w*|viari\w*|meio[ -]fio|rec)\b")
+_DEMAIS_INFRA = re.compile(r"\b(?:gap|bacia|prel|dren\w*|pluvi\w*|ramal|ramais|vala|valas|bocas? de lobo|pocos? de visita|galeria\w*|escoramento|preliminar\w*|administrac\w*|canteiro|mobiliz\w*|desmobiliz\w*|servicos iniciais|eletric\w*|iluminac\w*|hidrossanit\w*|agua|esgoto)\b")
 _COD_SEINFRA = re.compile(r"^\d{2}-\d{3}$|^ADM-\d+$")
 _COD_COMP = re.compile(r"^C\d+$")
 EXCECAO_COTACAO = "IN 004, art. 22, § 2º: menos de três preços válidos exige justificativa e aprovação da autoridade."
-_INSTRUMENTO = re.compile(r"termo de compromisso|\bt[.]?c[.]?\s+pac|\bpac\s*2\b|convenio|fnde|fonte|solicitacao financeira|"
-                          r"dotacao|transferencia|recursos? (?:proprios?|municipa\w+|federa\w+|estadua\w+|da uniao)")
-_FEDERAL = re.compile(r"\bfnde\b|\bpac\s*2\b|\brepasses? federa\w+|"
-                      r"\b(?:da|pela|com a) uniao\b|\brecursos? federa\w+|\bfonte(?: orcamentaria)?"
-                      r"\s*[:nº. -]*220\b")
-_LOCAL = re.compile(r"\b(?:tesouro municipal|recursos? (?:proprios?|municipa\w+|estadua\w+)|contrapartida municipal)\b"
-                    r"|\bfonte(?: orcamentaria)?\s*[:nº. -]*101\b")
-_SEM_UNIAO = re.compile(r"\b(?:sem|nao (?:ha|envolve|utiliza))\s+(?:a utilizacao de )?"
+_TRANSFERENCIA = re.compile(
+    r"termo de compromisso|\bt[.]?c[.]?\s+pac|\b(?:novo pac|pac\s*2|convenio|contrato de repasse|"
+    r"siconv|transferegov|fnde|caixa economica federal)\b"
+)
+_COD_FONTE = r"\bfonte(?: orcamentaria)?\s*(?:n(?:[úu]mero|[oº°.]*)\s*)?[:. -]*"
+_FEDERAL = re.compile(
+    r"\b(?:fnde|novo pac|pac\s*2|contrato de repasse|siconv|transferegov|"
+    r"caixa economica federal|ministerio das cidades|ministerio do desenvolvimento regional|"
+    r"repasses? federa\w+|recursos? (?:federa\w+|da uniao|do ministerio)|"
+    r"(?:repasse|convenio|transferencia) (?:da caixa|do ministerio|do governo federal))\b|"
+    + _COD_FONTE + r"(?:220|[12]\.?(?:700|706)(?:\.\d+)?)\b"
+)
+_LOCAL = re.compile(
+    r"\b(?:tesouro municipal|recursos? (?:proprios?|municipa\w+|estadua\w+))\b|"
+    + _COD_FONTE + r"(?:100|101|[12]\.?500(?:\.\d+)?)\b"
+)
+_SEM_UNIAO = re.compile(r"\b(?:sem|nao (?:ha|envolv\w*|utiliz\w*))\s+(?:a utilizacao de )?"
                         r"recursos? (?:federa\w+|da uniao)\b")
-_VERBA = re.compile(r"\bverbas?\b")
+_CITACAO = re.compile(
+    r"\b(?:lei(?: federal)? (?:n[o.]?\s*)?14[.]?133|in(?:strucao normativa)? (?:semad )?004|"
+    r"art(?:igo)?[.]?\s*\d+|(?:nas|em) contratacoes que nao)\b"
+)
+ORIGENS_INFORMADAS = {"municipal": "sem_uniao", "uniao": "uniao", "misto": "misto"}
+
+
+def confirmar_recurso(origem, info):
+    informado = ORIGENS_INFORMADAS.get((info or {}).get("recurso_informado"))
+    if informado:
+        return {**(origem or {}), "tipo": informado, "confirmado_no_formulario": True}
+    return origem or {"tipo": "nao_identificado"}
 
 
 def ordem(origem, *, ramo="edificacao"):
@@ -57,13 +77,13 @@ def ordem(origem, *, ramo="edificacao"):
 def normalizar_fonte_infra(tabela, codigo=""):
     t = _descricao(tabela).upper()
     cod = str(codigo or "").strip().upper()
-    if not t:
+    if t in ("", "-", "–", "—"):
         return ""
     if t.startswith(("SICRO", "DNIT")):
         return "SICRO"
-    if t.startswith("SINAPI") or t == "S":
+    if t.startswith("SINAPI") or t in {"S", "I-S"}:
         return "SINAPI"
-    if t.startswith(("GOINFRA", "AGETOP")) or t == "G":
+    if t.startswith(("GOINFRA", "AGETOP")) or t in {"G", "I-G"}:
         return "GOINFRA"
     if t.startswith("SEINFRA") or (t == "C" and _COD_SEINFRA.fullmatch(cod)):
         return "SEINFRA"
@@ -89,21 +109,20 @@ def classificar_grupo_infra(nome, *, descricao=""):
 
 
 def divergencia_normativa(referencia, origem):
-    """Identifica fonte local do gabarito incompatível como parâmetro I da obra."""
-    fonte = str(referencia.get("fonte") or "").strip().upper()
-    codigo = referencia.get("codigo") or ""
-    if not fonte and referencia.get("tabela") is not None:
-        fonte = normalizar_fonte_infra(referencia.get("tabela"), codigo)
-    elif fonte in ("AGETOP", "G") or (fonte == "C" and _COD_SEINFRA.fullmatch(str(codigo).strip().upper())):
-        fonte = normalizar_fonte_infra(fonte, codigo)
+    """Identifica fonte incompatível como parâmetro I da obra."""
+    fonte = normalizar_fonte_infra(referencia.get("fonte") or referencia.get("tabela"), referencia.get("codigo"))
     parametro = str(referencia.get("parametro") or "I").upper()
-    return (origem.get("tipo") != "sem_uniao" and fonte in FONTES_LOCAIS and parametro == "I")
+    return (origem.get("tipo") != "sem_uniao" and parametro == "I"
+            and fonte not in {"", "SINAPI", "SICRO", "ANP", "COMPOSICAO_PROPRIA"})
 
 
 def verba(item):
     from sei_catalogo_edificacao import unidade_civil
-    return (unidade_civil(item.get("un")) in {"vb", "vg", "verba", "global", "gl"}
-            or bool(_VERBA.search(_descricao(item.get("descricao")))))
+    unidade = unidade_civil(item.get("un") or item.get("unidade"))
+    if unidade not in ("", "-", "–", "—"):
+        return unidade in {"vb", "vg", "verba", "global", "gl"}
+    return bool(re.search(r"(?:\(\s*(?:vb|verba)\.?\s*\)|\[\s*(?:vb|verba)\.?\s*\])\s*$",
+                          _descricao(item.get("descricao"))))
 
 
 def identificar_recurso(documentos):
@@ -115,26 +134,30 @@ def identificar_recurso(documentos):
             linha = _descricao(literal)
             if re.search(r"\bmatriz de riscos?\b", linha):
                 matriz.append(documento)
-            if not _INSTRUMENTO.search(linha):
-                continue
-            if re.search(r"termo de compromisso|\bt[.]?c[.]?\s+pac|\bpac\s*2\b|convenio", linha):
-                instrumentos.append({"documento": documento, "trecho": literal[:300]})
             # Alguns espelhos colocam a fonte em uma linha e o número na linha seguinte.
-            if re.search(r"\bfonte(?: orcamentaria)?\s*:?$", linha) and i + 1 < len(linhas):
+            if re.search(_COD_FONTE + r"$", linha) and i + 1 < len(linhas):
                 literal += " " + linhas[i + 1]
                 linha = _descricao(literal)
-            local_explicito = bool(_SEM_UNIAO.search(linha))
-            regra = _SEM_UNIAO.sub("", linha)
-            if re.search(r"\b(?:eventual|possibilidade de|pleito de|solicitacao de)\b", linha):
+            if re.search(r"\b(?:eventual|possibilidade de|pleito de)\b", linha):
                 continue
-            for tipo, confirmado in (("uniao", _FEDERAL.search(regra)),
-                                     ("sem_uniao", local_explicito or _LOCAL.search(regra))):
+            if _TRANSFERENCIA.search(linha):
+                instrumentos.append({"documento": documento, "trecho": literal[:300]})
+            citacao = bool(_CITACAO.search(linha))
+            sem_uniao = bool(_SEM_UNIAO.search(linha)) and not citacao
+            regra = _SEM_UNIAO.sub("", linha)
+            federal = (_FEDERAL.search(regra) or literal.strip() == "CAIXA") if not citacao else re.search(
+                _COD_FONTE + r"(?:220|[12]\.?(?:700|706)(?:\.\d+)?)\b", regra)
+            contrapartida = re.search(r"\bcontrapartida municipal\b", regra)
+            for tipo, confirmado in (("uniao", federal), ("sem_uniao", sem_uniao or _LOCAL.search(regra)),
+                                     ("contrapartida", contrapartida)):
                 if confirmado:
                     evidencias.append({"tipo": tipo, "documento": documento, "trecho": literal[:300]})
     evidencias = list({(e["tipo"], e["documento"], e["trecho"]): e for e in evidencias}.values())
     instrumentos = list({(e["documento"], e["trecho"]): e for e in instrumentos}.values())
     tipos = {e["tipo"] for e in evidencias}
-    tipo = "misto" if len(tipos) == 2 else next(iter(tipos), "nao_identificado")
+    local = "sem_uniao" in tipos
+    tipo = ("misto" if local or "contrapartida" in tipos else "uniao") if "uniao" in tipos else (
+        "sem_uniao" if local else "nao_identificado")
     return {"tipo": tipo, "evidencias": evidencias, "instrumentos": instrumentos,
             "matriz_riscos": list(dict.fromkeys(matriz))}
 
@@ -288,8 +311,8 @@ def _referencia_complementar(ref, parametro, pesquisa, edital, *, ramo="edificac
         if ramo == "edificacao":
             if indice != "incc" or not _texto(ref.get("periodo")) or not _texto(ref.get("memoria")):
                 return None, ["Parâmetro III: registre INCC, período e memória da atualização do preço informado."]
-        elif not indice or not _texto(ref.get("periodo")) or not _texto(ref.get("memoria")):
-            return None, ["Parâmetro III: registre índice, período e memória da atualização do preço informado."]
+        elif data < pesquisa_em and not any(_texto(ref.get(k)) for k in ("indice", "periodo", "memoria")):
+            avisos.append("Parâmetro III: justifique a adoção do preço sem atualização.")
     elif not edital or not _meses_antes(edital, 12) <= data <= edital:
         return None, ["Parâmetro IV: comprove emissão na base nacional no ano anterior ao edital/autorização."]
     if any(_texto(ref.get(k)) for k in ("indice", "periodo", "memoria")):
@@ -297,7 +320,7 @@ def _referencia_complementar(ref, parametro, pesquisa, edital, *, ramo="edificac
             return None, ["Atualização em edificação: registre INCC, período e memória de cálculo."]
         if ramo != "edificacao" and not (indice and _texto(ref.get("periodo")) and _texto(ref.get("memoria"))):
             return None, ["Atualização: registre índice, período e memória de cálculo."]
-        if ramo == "transportes" and indice != "dnit":
+        if ramo == "transportes" and not re.search(r"\bdnit\b", indice):
             avisos.append("Infraestrutura de transportes: preferir os índices do DNIT na atualização (IN 004, art. 15, § 2º, e art. 18, § 1º).")
     return float(preco), avisos
 
@@ -329,7 +352,7 @@ def preco_tabela(ref, regime):
     preco = _numero((ref.get("precos") or {}).get(regime))
     teto = (ref.get("mediana") or {}).get(regime)
     limite = _numero(teto)
-    if ref.get("fonte") in ("SINAPI", "SICRO") and preco is not None and limite is not None:
+    if normalizar_fonte_infra(ref.get("fonte")) in ("SINAPI", "SICRO") and preco is not None and limite is not None:
         return min(preco, limite)
     return preco
 
@@ -360,13 +383,11 @@ def _valor_celula_mapa(v):
     return json.dumps(v, ensure_ascii=False, sort_keys=True, default=str) if isinstance(v, (dict, list, tuple)) else v
 
 
-def _criar_aba_mapa_padrao(wb, titulos, larguras):
+def _criar_aba_mapa_padrao(wb, titulo, titulos, larguras):
     from openpyxl.styles import Alignment, Font, PatternFill
     from openpyxl.utils import get_column_letter
 
-    if "Mapa" in wb.sheetnames:
-        del wb["Mapa"]
-    ws = wb.create_sheet("Mapa")
+    ws = wb.create_sheet(titulo)
     ws.append(list(titulos))
     for c in ws[1]:
         c.fill = PatternFill("solid", fgColor="24496A")
@@ -378,10 +399,10 @@ def _criar_aba_mapa_padrao(wb, titulos, larguras):
     return ws
 
 
-def escrever_mapa(wb, cotacoes, *, criar_aba=None, escrever_linha=None):
+def escrever_mapa(wb, cotacoes, *, titulo="Mapa", criar_aba=None, escrever_linha=None):
     titulos = titulos_mapa()
     larguras = (26, 12, 56, 9, 26, 12, 26, 32, 22, 44, 44, 22, *([30] * (len(titulos) - 12)))
-    ws = criar_aba(wb, "Mapa", titulos, larguras) if criar_aba else _criar_aba_mapa_padrao(wb, titulos, larguras)
+    ws = criar_aba(wb, titulo, titulos, larguras) if criar_aba else _criar_aba_mapa_padrao(wb, titulo, titulos, larguras)
     ws.freeze_panes = "D2"
     linhas = {}
     for id_, c in sorted(cotacoes.items()):
@@ -439,6 +460,8 @@ def rascunho_jpr(r, *, obra_padrao, titulo_grupos, linhas_grupos, fontes_usadas,
                "", f"## III — {rotulos[2]}", "",
                f"Origem do recurso: **{origem['tipo'].replace('_', ' ')}**. Regra aplicada:"]
     linhas += [f"- {k}. {v}" for k, v in r["ordem_parametros"].items()]
+    if origem.get("confirmado_no_formulario"):
+        linhas.append("- Origem confirmada pelo orçamentista em Dados da obra.")
     linhas += [f"- Documento {e['documento']}: {e['trecho']}" for e in origem.get("evidencias", [])]
     linhas += [f"- Instrumento, doc. {e['documento']}: {e['trecho']}. Conferir regras da transferência."
                for e in origem.get("instrumentos", [])]
@@ -450,7 +473,7 @@ def rascunho_jpr(r, *, obra_padrao, titulo_grupos, linhas_grupos, fontes_usadas,
     linhas += [f"- {fonte} {mes} {arquivo}".strip() for fonte, mes, arquivo in sorted(fontes_usadas)]
     for d in decisoes:
         if d["id"].startswith("edicao-") or d.get("tipo_normativo") or d["id"] in ("origem-recurso", "recurso-misto", "matriz-riscos") or d["id"].startswith("norma:"):
-            linhas.append(f"- {d.get('motivo') or d.get('origem') or d.get('descricao')} "
+            linhas.append(f"- {d.get('descricao') or d['id']}: {d.get('motivo') or d.get('origem') or d.get('descricao')} "
                           f"{d.get('justificativa') or '[pendente de justificativa/decisão]'}")
     linhas += ["", "**BDI e encargos sociais**", *bdi_linhas, *encargos_linhas]
     linhas += ["", f"## IV — {rotulos[3]}", "", "Critério e forma de julgamento: ____________________",
@@ -462,8 +485,9 @@ def rascunho_jpr(r, *, obra_padrao, titulo_grupos, linhas_grupos, fontes_usadas,
         linhas.append("Nenhuma pesquisa subsidiária registrada nesta revisão.")
     for c in cotacoes:
         linhas += ["", f"### {c['especificacao']} ({c['un']})",
-                   f"- Situação: {c.get('situacao') or 'pesquisa pendente'}. Método: {c.get('metodo') or 'pendente'}. "
+                   f"- Regimes: {', '.join(c.get('regimes') or ())}. Situação: {c.get('situacao') or 'pesquisa pendente'}. Método: {c.get('metodo') or 'pendente'}. "
                    f"Preço apurado: {reais_br(c.get('preco'))}.",
+                   f"- Origem: {c.get('origem') or 'a documentar'}.",
                    f"- Composição: {c.get('composicao') or 'pendente'}. Justificativa técnica: "
                    f"{c.get('justificativa_tecnica') or 'pendente'}.",
                    *(f"- {k}: {v or 'pesquisa a documentar'}" for k, v in (c.get("pesquisa") or {}).items()),

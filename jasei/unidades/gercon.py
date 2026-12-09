@@ -659,7 +659,7 @@ def _fontes_civis(digitos, numero, est):
         r"(?:edificac\w*|cmei|escola|pec|unidade de saude|ubs|creche)\b", " ", alvo)
     if (not classificacao.startswith("orcamento") or escopo in ("tudo", "parcial", "a confirmar")
             or not re.search(r"\b(edificac\w*|cmei|escola|pec|unidade de saude|ubs|creche)\b", alvo_limpo)
-            or re.search(r"\b(pavimentac\w*|recape\w*|drenag\w*|terraplenag\w*|asfalt\w*|infraestrutura|bueiro\w*|galeria\w*|rodovi\w*)\b", contexto)
+            or re.search(r"\b(pavimentac\w*|recape\w*|drenag\w*|terraplenag\w*|asfalt\w*|infraestrutura|bueiro\w*|galeria\w*|rodovi\w*)\b", alvo_limpo)
             or not (escopo == "remanescente" or re.search(r"\b(conclusao|remanescente|retomada)\b", contexto))
             or re.search(r"\b(reforma|ampliacao|obra mista|obra nova)\b", contexto)):
         return None
@@ -673,9 +673,12 @@ def _fontes_civis(digitos, numero, est):
             continue
         titulo = M.norm_rotulo(" ".join(str(doc.get(k) or "") for k in
                                       ("titulo", "nome", "tipo", "descricao", "arquivo", "original")))
-        if re.search(r"\b(orcamento|vantajosidade|cotacao|curva abc)\b", titulo):
+        if (re.search(r"\b(vantajosidade|cotacao|curva abc|planilha orcamentaria)\b", titulo)
+                or re.search(r"\borcamento\b", titulo)
+                and not re.search(r"levantamento|remanescente|memorial|quantitativ", titulo)):
             continue
-        if not re.search(r"levantamento|remanescente|memorial (?:de calculo|de revestimento)|hidrossanit|eletric", titulo):
+        if not re.search(r"levantamento|remanescente|memorial (?:de calculo|de revestimento|quantitativo)|"
+                         r"memoria de calculo|quantitativ|hidrossanit|eletric", titulo):
             continue
         coletados = [pasta / "documentos" / Path(a).name for a in
                      [doc.get("arquivo"), *(doc.get("imagens") or [])] if a]
@@ -706,11 +709,12 @@ def _recursos_processo(numero):
             nome = " ".join(str(doc.get(k) or "") for k in ("titulo", "nome", "tipo", "descricao", "assunto"))
             arquivo = str(doc.get("arquivo") or "")
             titulo = _montagem().norm_rotulo(f"{nome} {arquivo}")
-            if re.search(r"\b(orcamento|vantajosidade|cotacao|curva abc)\b", titulo) and not re.search(
+            if re.search(r"\b(planilha orcamentaria|planilha de orcamento|vantajosidade|cotacao|curva abc)\b", titulo) and not re.search(
                     r"fonte|dotacao|solicitacao financeira|empenho", titulo):
                 continue
             if not re.search(r"termo|compromisso|fnde|convenio|financeir|fonte|empenho|dotacao|transferencia|"
-                             r"matriz de risco|repasse|7844", titulo):
+                             r"matriz de risco|repasse|oficio|\bdfd\b|\betp\b|projeto basico|despacho|memorando|"
+                             r"estudo tecnico preliminar|formalizacao da demanda|orcamentaria", titulo):
                 continue
             textos = [nome]
             original = Path(doc["original"]) if doc.get("original") else None
@@ -721,7 +725,10 @@ def _recursos_processo(numero):
                 if not arq.is_file():
                     continue
                 if arq.suffix.lower() == ".txt":
-                    textos.append(arq.read_text(encoding="utf-8", errors="replace"))
+                    try:
+                        textos.append(arq.read_text(encoding="utf-8", errors="replace"))
+                    except OSError:
+                        continue
                 elif arq.suffix.lower() == ".pdf":
                     import pymupdf
                     try:
@@ -817,7 +824,7 @@ def _info_txt(v):
 FORM_INFO_OBRA = ("📝 <b>Informações da obra</b>\nCopie o modelo abaixo, preencha e mande de volta (um campo por linha). "
                   "Deixe em branco o que for igual à planilha-modelo: vira premissa e aparece no aviso do orçamento.\n"
                   "<code>obra: \nprazo: \n"
-                  "data-base: \ndata do edital: \nbdi: \naterro: \nbrita: \ncascalho: \ncbuq: \nlocal: \nbl simples: \nbl dupla: \n"
+                  "data-base: \norigem do recurso: \ndata do edital: \nbdi: \naterro: \nbrita: \ncascalho: \ncbuq: \nlocal: \nbl simples: \nbl dupla: \n"
                   "bl tripla: \nlaudos: \ntrafego: \neiv: \nvala: \nlargura vala: \nescopo: </code>\nPrazo em meses; "
                   "distâncias de transporte em km; BDI em %; laudos, tráfego e EIV (estudo de impacto de vizinhança): "
                   "sim ou não (“não” zera a seção nas PRELIMINARES).\n"
@@ -825,6 +832,7 @@ FORM_INFO_OBRA = ("📝 <b>Informações da obra</b>\nCopie o modelo abaixo, pre
                   "1,5 vez o diâmetro externo).\n"
                   "Largura vala: largura fixa do fundo da vala em metros (ex.: <code>largura vala: 1,20</code>). "
                   "Use só uma das duas.\n"
+                  "Origem do recurso: municipal, união ou misto.\n"
                   "Escopo: <code>tudo</code> (obra nova: orça tudo o que o projeto traz) ou <code>remanescente</code> "
                   "(só o que não foi executado). Vale mais que a análise do processo.")
 
@@ -833,8 +841,9 @@ FORM_INFO_CIVIL = (
     "📝 <b>Dados da retomada de edificação</b>\n"
     "Preencha prazo em meses. Repita as linhas de equipe e canteiro para cada recurso. "
     "As tabelas usam a edição mais recente. Competência anterior exige justificativa em Decisões.\n"
-    "<code>obra: \nprazo: \ndata-base: \ndata do edital: \nmodalidade bdi: \nescopo: remanescente\n"
+    "<code>obra: \nprazo: \ndata-base: \norigem do recurso: \ndata do edital: \nmodalidade bdi: \nescopo: remanescente\n"
     "equipe: Engenheiro civil | 40 | 1\ncanteiro: Locação mensal de contêiner | 1</code>\n"
+    "Origem do recurso: municipal, união ou misto.\n"
     "Equipe: descrição | horas por mês | pessoas. Canteiro: descrição | unidades por mês."
 )
 
@@ -902,18 +911,10 @@ def _validar_sugestoes_orcamento(M, sug, data_base, *, modalidade=None, origem_r
             or N.tarefa_interrompida()):
         raise ValueError("A tarefa terminou sem gravar sugestões válidas para o orçamento.")
     opcoes = {"modalidade": modalidade} if modalidade else {}
-    validado = M.validar_sugestoes(sug, data_base, **opcoes)
-    if origem_recurso and modalidade != "retomada_edificacao":
-        from sei_normas_edificacao import AVISO_UNIAO, divergencia_normativa, verba
-        for it in validado.get("itens_sugeridos") or []:
-            if verba(it):
-                it.update(cod=None, verba_proibida=True,
-                          situacao="verba vedada (IN 004, art. 19, §§ 1º e 2º) — especifique unidade mensurável ou composição")
-            elif divergencia_normativa({"fonte": it.get("fonte_validada") or "", "tabela": it.get("tabela") or "",
-                                        "codigo": it.get("cod") or ""}, origem_recurso):
-                it.update(cod=None, bloqueio_normativo=True, situacao=AVISO_UNIAO)
-                for campo in ("fonte_validada", "mes_validado", "categoria_validada", "preco_tabela"):
-                    it.pop(campo, None)
+    opcoes_validacao = {**opcoes}
+    if origem_recurso:
+        opcoes_validacao["origem_recurso"] = origem_recurso
+    validado = M.validar_sugestoes(sug, data_base, **opcoes_validacao)
     return _precos_por_regime(validado, data_base, **opcoes)
 
 
@@ -988,6 +989,8 @@ def _precos_por_regime(sug, data_base, *, modalidade=None):
 
     import sei_orcamento as O
     import sei_tabelas as T
+    from decimal import Decimal, ROUND_DOWN
+    from sei_normas_edificacao import preco_tabela
 
     itens = sug.get("itens_sugeridos") or []
     oficiais = {}
@@ -1021,7 +1024,17 @@ def _precos_por_regime(sug, data_base, *, modalidade=None):
             indices = {O.fonte_da_tabela(tabela): indices_validados[chave]}
         for regime in ("onerado", "desonerado"):
             o = O.oficial_do_item(indices, tabela, str(it["cod"]).strip(), regime, categoria=categoria)
-            it[f"preco_{regime}"] = round(o[0][0], 2) if o else None
+            arredondado = None
+            if o:
+                registro, fonte_oficial, _ = o
+                mediana = registro[3] if fonte_oficial in {"SINAPI", "SICRO"} and len(registro) > 3 else None
+                valor = preco_tabela({"fonte": fonte_oficial, "precos": {regime: registro[0]},
+                                      "mediana": {regime: mediana}}, regime)
+                if valor is not None:
+                    arredondado = round(float(valor), 2)
+                    if type(mediana) in (int, float) and arredondado > mediana >= 0:
+                        arredondado = float(valor.quantize(Decimal("0.01"), rounding=ROUND_DOWN))
+            it[f"preco_{regime}"] = arredondado
         if it["preco_onerado"] is not None and it["preco_desonerado"] is None:
             it["situacao"] = (it.get("situacao") or "") + "; sem referência desonerada (cotação ou composição no desonerado)"
     return sug
@@ -1187,14 +1200,15 @@ def texto_orcamento(numero, r, sug=None):
               f"{N.esc(i.get('cod') or 'sem código')} ({N.esc(i.get('situacao', ''))})"
               + (f" · onerado {_brl(i['preco_onerado'])} · desonerado "
                  + (_brl(i["preco_desonerado"]) if i.get("preco_desonerado") is not None else "sem referência")
-                 if i.get("preco_onerado") is not None else "") for i in itens[:8]]
+                 if i.get("preco_onerado") is not None else "")
+              + (f" · {N.esc(i['aviso_normativo'])}" if i.get("aviso_normativo") else "") for i in itens[:8]]
     edicoes = r.get("edicoes") or {}
     db_txt = ", ".join(f"{f} {(d.get('data_base') if isinstance(d, dict) else d)}"
                        for f, d in sorted(edicoes.items())
                        if (d.get("data_base") if isinstance(d, dict) else d)) or r.get("mes_planilha") or "a confirmar"
     transportes = "transportes" in (r.get("classificacao_grupos") or {}).values() or "SICRO" in edicoes
-    l.append(f"\n📅 Preveja no edital o índice de reajuste vinculado à data-base do orçamento ({N.esc(db_txt)})."
-             + (" Em infraestrutura de transportes, use preferencialmente o índice do DNIT (IN 004/2026-SEMAD, art. 18, § 1º)."
+    l.append(f"\n📅 Preveja no edital o índice de reajuste vinculado à data-base do orçamento ({N.esc(db_txt)}) conforme a Lei 14.133/2021, art. 25, § 7º."
+             + (" Na atualização de referências de transportes, a IN 004/2026-SEMAD recomenda os índices do DNIT (art. 18, § 1º)."
                 if transportes else ""))
     l.append("\nConfira as planilhas abaixo. Se editar, mande de volta aqui com o número do processo na legenda "
              "para virar a versão aprovada.")
@@ -1307,6 +1321,9 @@ def _orcar_projeto(digitos):
         return
     usar_piloto = AN.piloto.no_piloto("orcamento")
     escopo, o_que_entra, frase_escopo = escopo_do_orcamento(digitos, est)
+    from sei_normas_edificacao import confirmar_recurso
+    origem_recurso = confirmar_recurso(_recursos_processo(numero), est.get("info"))
+    est = {**est, "_origem_recurso": origem_recurso}
     ass = _assinatura_orcamento(arqs, est, escopo)
     if usar_piloto:
         return _orcar_projeto_por_etapas(M, digitos, numero, arqs, mods, est, ass,
@@ -1322,13 +1339,15 @@ def _orcar_projeto(digitos):
             sug = json.loads((ultima.parent / "sugestoes.json").read_text(encoding="utf-8"))
         except (OSError, ValueError):
             sug = {}
+        if r.get("justificativa_preco_referencial") and Path(r["justificativa_preco_referencial"]).is_file():
+            N.enviar_arquivo(r["justificativa_preco_referencial"],
+                             f"📄 {numero} · R{r['rev']} · Justificativa do Preço Referencial (rascunho)")
         _enviar_orcamento(numero, dict(r, escopo_texto=frase_escopo), sug, digitos)
         return
     N.enviar(f"⏳ Orçando o projeto do processo <b>{N.esc(numero)}</b>: medindo, conferindo e preenchendo a planilha. "
            "Leva de 5 a 20 min.", html=True)
     try:
         obra = (est.get("info") or {}).get("obra") or est.get("obra") or numero
-        origem_recurso = _recursos_processo(numero)
         if est.get("rev"):
             r = M.revisar(numero, arqs, obra=obra, escopo=escopo, o_que_entra=o_que_entra,
                           origem_recurso=origem_recurso)
@@ -1348,7 +1367,7 @@ def _orcar_projeto(digitos):
         return
     N.registrar("orçar projeto", f"{numero} R{r['rev']}")
     est = M.estado_obra(digitos)
-    est["assinatura"] = _assinatura_orcamento(arqs, est, escopo)
+    est["assinatura"] = _assinatura_orcamento(arqs, {**est, "_origem_recurso": origem_recurso}, escopo)
     M.gravar_estado_obra(digitos, est)
     for papel in M.PAPEIS:
         N.enviar_arquivo(r["planilhas"][papel], f"💰 {numero} · R{r['rev']} · {papel}")
@@ -1434,7 +1453,8 @@ def _revisao_orcamento(M, digitos, numero, arqs, mods, est, ass, escopo, o_que_e
         N.enviar(f"⏳ Orçando o projeto do processo <b>{N.esc(numero)}</b>: medindo, conferindo e preenchendo a planilha. "
                  "Leva de 5 a 20 min.", html=True)
         obra = (est.get("info") or {}).get("obra") or est.get("obra") or numero
-        origem_recurso = _recursos_processo(numero)
+        from sei_normas_edificacao import confirmar_recurso
+        origem_recurso = est.get("_origem_recurso") or confirmar_recurso(_recursos_processo(numero), est.get("info"))
         if rev and _ler_levantamento_orcamento(anterior):
             r = M.revisar(numero, arqs, obra=obra, escopo=escopo, o_que_entra=o_que_entra,
                           origem_recurso=origem_recurso)
@@ -1603,7 +1623,7 @@ def _grupos_civis(numero, pasta, servicos, catalogo, db, assinatura_catalogo, or
     recortes = {}
     for grupo in blocos.values():
         grupo = sorted(grupo, key=lambda s: s["id"])
-        chave = assinatura([2, db, assinatura_catalogo, comando, grupo, origem_recurso])
+        chave = assinatura([3, db, assinatura_catalogo, comando, grupo, origem_recurso])
         recortes[chave] = grupo
     manifesto = etapas.abrir(numero, tarefa, assinatura={"grupos": sorted(recortes)}, pendentes=recortes)
     saida = []
@@ -1644,7 +1664,8 @@ def _revisao_civil(M, digitos, numero, fontes, modelos, est):
     trabalho.mkdir(parents=True, exist_ok=True)
     info = {**(est.get("info") or {}), "numero": numero,
             "decisoes": est.get("decisoes") or [], "devolucoes": est.get("devolucoes") or []}
-    info["origem_recurso"] = _recursos_civis(numero)
+    from sei_normas_edificacao import confirmar_recurso
+    info["origem_recurso"] = confirmar_recurso(_recursos_civis(numero), info)
     catalogo, db, bdi, insumos = _insumos_civis(modelos, info)
     info.update({k: insumos.get(k) for k in ("mes_planilha", "decisoes_edicao", "pendencias_edicao", "encargos")})
     hashes = {str(p): _hash_arquivo(p, n=40) for p in fontes}
@@ -1690,7 +1711,7 @@ def _revisao_civil(M, digitos, numero, fontes, modelos, est):
         raise ValueError("A tarefa terminou sem publicar o orçamento civil.")
     M.gravar_estado_obra(digitos, {**est, "numero": numero, "rev": rev+1, "modalidade": MODALIDADE,
                                   "assinatura_civil": ass, "ultima": resultado["planilhas"],
-                                  "civil_aplicado": assinatura([info["decisoes"], info["devolucoes"]]),
+                                  "civil_aplicado": _assinatura_dados_civis(est),
                                   "aprovada": resultado["aprovada"], "obra": resultado.get("obra")})
     return resultado, False
 
@@ -1720,7 +1741,7 @@ def _sugestoes_pendentes(dir_rev, r):
     pendente = dir_rev / "_sugestoes_pendentes.json"
     try:
         opcoes = {"modalidade": r["modalidade"]} if r.get("modalidade") else {}
-        sug = sugestoes_do_claude(dir_rev, data_base_atual(r["planilhas"]["onerado"]), **opcoes)
+        sug = sugestoes_do_claude(dir_rev, _data_base_sugestoes(r), **opcoes)
     except AN.EsperaIA as espera:
         N._gravar_json_atomico(pendente, {"motivo": espera.motivo, "espera_ate": str(espera.espera_ate or "")})
         return {}
@@ -1859,7 +1880,7 @@ def _sugestoes_por_etapas(M, dir_rev, r, montagem):
     levantamento = _ler_levantamento_orcamento(dir_rev)
     if not levantamento:
         raise ValueError("A revisão está sem levantamento válido.")
-    db = data_base_atual(r["planilhas"]["onerado"])
+    db = _data_base_sugestoes(r)
     modalidade = r.get("modalidade")
     origem_recurso = r.get("origem_recurso")
     pasta = AN.pasta_do_processo(numero)
@@ -1888,7 +1909,7 @@ def _sugestoes_por_etapas(M, dir_rev, r, montagem):
     adotar_legado = mesmo_pedido and all(s.st_mtime_ns <= instante_legado for s in estado_fontes.values())
     fontes = {nome: _hash_arquivo(arquivo, n=40) for nome, arquivo in arquivos.items() if arquivo.is_file()}
     assinatura = {"revisao": montagem["assinatura_final"], "escopo_efetivo": montagem["escopo"], "data_base": db}
-    chave_sugestoes = [2] if modalidade != "retomada_edificacao" else [2, modalidade]
+    chave_sugestoes = [3] if modalidade != "retomada_edificacao" else [3, modalidade]
     grupos = {
         f"{nome}-{_hash_json_orcamento([*chave_sugestoes, grupo, db, fontes])}": dict(grupo, entradas=entradas + indices, indices=indices)
         for nome, grupo in _grupos_sugestoes(pedido, r, montagem["escopo"])
@@ -1995,6 +2016,9 @@ def _assinatura_orcamento(arqs, est, escopo=None):
     ficam de fora: depois da R1 o modelo é a própria última revisão do robô e mudaria a cada rodada."""
     aprov = [(est.get("aprovada") or {}).get(p, {}).get("arquivo") for p in sorted(est.get("aprovada") or {})]
     partes = [json.dumps(est.get("info") or {}, sort_keys=True)]          # informações da obra mudaram = refazer
+    origem = (est.get("_origem_recurso") or {}).get("tipo")
+    if origem and origem != "nao_identificado":
+        partes.append(f"recurso:{origem}")
     if escopo:                                                            # escopo da análise mudou = refazer
         partes.append(f"escopo:{escopo}")
     if est.get("decisoes"):                                               # decisão nova do orçamentista = refazer
@@ -2005,6 +2029,12 @@ def _assinatura_orcamento(arqs, est, escopo=None):
         except OSError:
             partes.append(f"{Path(a).name}:?")
     return hashlib.sha1("|".join(partes).encode()).hexdigest()
+
+
+def _data_base_sugestoes(resultado):
+    edicoes = {f: m for f, m in (resultado.get("edicoes_efetivas") or {}).items()
+               if f in ("SINAPI", "SICRO", "GOINFRA", "GOINFRA_INFRA")}
+    return edicoes or data_base_atual(resultado["planilhas"]["onerado"])
 
 
 def data_base_atual(planilha=None):
@@ -2033,16 +2063,18 @@ def _versao_final(digitos):
             for p in M.PAPEIS}, est
 
 
+def _assinatura_dados_civis(est):
+    from sei_planilha_edificacao import assinatura
+    return assinatura([est.get("info") or {}, est.get("decisoes") or [], est.get("devolucoes") or []])
+
+
 @FP.pesado("juntada de orçamento", processo=lambda digitos, rev_esperada=None: digitos, botao="oj:")
 def juntar_ao_sei(digitos, rev_esperada=None):
     M = _montagem()
     plan, est = _versao_final(digitos)
     numero = est.get("numero") or numero_do_processo(digitos)
     if est.get("modalidade") == "retomada_edificacao":
-        from sei_planilha_edificacao import assinatura
-
-        if (str(est.get("rev")) != rev_esperada or est.get("civil_aplicado") !=
-                assinatura([est.get(k) or [] for k in ("decisoes", "devolucoes")])):
+        if str(est.get("rev")) != rev_esperada or est.get("civil_aplicado") != _assinatura_dados_civis(est):
             N.enviar("⚠️ Gere a revisão com as últimas decisões e devoluções e confirme a juntada nessa revisão.")
             return
     if not all(p.name and p.exists() for p in plan.values()):
@@ -2326,7 +2358,12 @@ def tela_item_decisao(digitos, rev, i, msg_id=None, aviso=""):
     if aviso:
         l.append(aviso)
     a = f"{digitos}:{rev}:{i}"
-    teclado = [[N.b("✅ Manter", f"od:m:{a}"), N.b("✖️ Retirar", f"od:r:{a}"), N.b("✏️ Alterar", f"od:a:{a}")]]
+    acoes = [N.b("✅ Manter", f"od:m:{a}")]
+    if not it["id"].startswith(("norma:", "edicao-")):
+        acoes.append(N.b("✖️ Retirar", f"od:r:{a}"))
+        if it.get("tipo_normativo") != "adequacao_fonte":
+            acoes.append(N.b("✏️ Alterar", f"od:a:{a}"))
+    teclado = [acoes]
     if d and d["decisao"] == "manter" and not d.get("justificativa"):
         teclado.append([N.b("💬 Motivo", f"od:j:{a}")])
     teclado.append([N.b("◀️ Voltar", f"od:lst:{digitos}:{i // POR_PAGINA_DECISOES + 1}"), N.b("🏠 Início", "aj:inicio")])
@@ -2335,6 +2372,12 @@ def tela_item_decisao(digitos, rev, i, msg_id=None, aviso=""):
         N.editar(msg_id, "\n".join(l), html=True, botoes=botoes)
     else:
         N.enviar("\n".join(l), html=True, botoes=botoes)
+
+
+def _exige_motivo_tecnico(item):
+    return (item["id"].startswith(("edicao-", "norma:"))
+            or item["id"] in {"art-orcamento", "matriz-riscos", "recurso-misto"}
+            or item.get("tipo_normativo") == "adequacao_fonte")
 
 
 def gravar_decisao(digitos, it, rev, decisao, novo_valor=None, justificativa=""):
@@ -2366,8 +2409,12 @@ def gravar_decisao(digitos, it, rev, decisao, novo_valor=None, justificativa="")
                 d["novo_valor"] = valor
             r = _ler_json_orcamento(M.pasta_obra(digitos) / f"R{rev}" / "resultado.json")
             item_atual = next(item for item in itens if item["id"] == it["id"])
-            if it["id"].startswith("edicao-") or item_atual.get("tipo_normativo") == "adequacao_fonte":
-                if decisao not in ("manter", "retirar") or (decisao == "retirar" and it["id"].startswith("edicao-")):
+            if it["id"] in {"art-orcamento", "matriz-riscos", "recurso-misto"}:
+                if decisao != "manter" or not d["justificativa"]:
+                    return "use Manter e informe o documento ou a providência adotada"
+            elif it["id"].startswith("edicao-") or item_atual.get("tipo_normativo") == "adequacao_fonte":
+                if (decisao == "manter" and not d["justificativa"] or decisao not in ("manter", "retirar")
+                        or decisao == "retirar" and it["id"].startswith("edicao-")):
                     return "use Manter e registre o motivo técnico"
             elif decisao != "retirar" and (not any(i["id"] == item_atual.get("servico_id") for i in r.get("itens", []))
                     or it["id"].startswith("bdi-") or item_atual.get("tipo_normativo") == "fonte_fora_da_ordem"):
@@ -2375,7 +2422,7 @@ def gravar_decisao(digitos, it, rev, decisao, novo_valor=None, justificativa="")
             if any(all(x.get(k) == d.get(k) for k in ("id", "decisao", "novo_valor", "justificativa", "rev"))
                    for x in est.get("decisoes") or []):
                 return ""
-        elif it["id"].startswith("edicao-") and (decisao != "manter" or not d["justificativa"]):
+        elif _exige_motivo_tecnico(it) and (decisao != "manter" or not d["justificativa"]):
             return "use Manter e registre o motivo técnico"
         est["decisoes"] = [x for x in est.get("decisoes") or [] if x.get("id") != it["id"]] + [d]
         M.gravar_estado_obra(digitos, est)
@@ -2851,6 +2898,9 @@ def tratar_botao_orcar(acao, resto, msg_id, *, processo=""):
             tela_item_decisao(digitos, rev, i, msg_id)
         elif sub == "m":
             it = _item_da_lista(digitos, rev, i)
+            if it and _exige_motivo_tecnico(it):
+                pedir_texto_decisao(digitos, rev, i, "m")
+                return
             problema = gravar_decisao(digitos, it, rev, "manter") if it else None
             if problema:
                 N.enviar(f"⚠️ Não gravei: {problema}")

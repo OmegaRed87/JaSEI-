@@ -96,7 +96,60 @@ class TestCatalogoEdificacao(unittest.TestCase):
         dados = T.indice(fonte, mes) or {"_origem": f"amostra de {fonte}"}
         for regime, preco in zip(REGIMES, (self.preco_esgoto, 8.25)):
             dados.setdefault(regime, {}).setdefault(categoria, {})[codigo] = [preco, descricao, un]
+        if fonte == "GOINFRA_CIVIS" and categoria == "servico":
+            dados["_bdi"] = dict.fromkeys(REGIMES, 0)
         T._gravar_indice(fonte, mes, dados)
+
+    def test_preco_goinfra_so_desconta_bdi_declarado(self):
+        dados = {"onerado": {"servico": {"021399": [123.19, "Teste", "un"]}}}
+        ref = C._referencia("GOINFRA_CIVIS", "2026-06", dados, "servico", "021399")
+        self.assertEqual(ref["precos"]["onerado"], 123.19)     # tabela de custos: Total = Material + MO
+        dados["_bdi"] = {"onerado": 0.2319}
+        ref = C._referencia("GOINFRA_CIVIS", "2026-06", dados, "servico", "021399")
+        self.assertEqual(ref["precos"]["onerado"], 100)
+
+    def test_sinapi_civil_tenta_biblioteca_quando_download_falha(self):
+        mes = "2026-08"
+        bases = [T.DL, T.BIBLIOTECA]
+        pastas = [(base, base / "planilhas", {str(base): "versão"}) for base in bases]
+        validos = {"onerado": {"composicao": {"1": [10, "Serviço", "m"]}}}
+        with patch.object(U, "_pastas_sinapi_civil", return_value=pastas), patch.object(
+                U, "_ler_em_segundo_plano", side_effect=[{"_falhas": ["inválido"]}, validos]) as ler:
+            self.assertEqual(U.garantir_sinapi_civil(mes), validos)
+            self.assertEqual(ler.call_count, 2)
+
+    def test_cache_goinfra_legado_reindexa_quando_planilha_local_existe(self):
+        mes = "2026-06"
+        self.indice("GOINFRA_CIVIS", "servico", "021399", "Descrição antiga", "m3")
+        pasta = T.PASTA_UNIDADE / "3-GOINFRA_CIVIL" / "GO_CIV_2026_06"
+        pasta.mkdir(parents=True)
+        indice_integral = {"onerado": {"servico": {"021399": [10, "Descrição integral", "m3"]}},
+                           "_descricoes_integrais": True}
+        with patch.object(U, "_ler_em_segundo_plano", return_value=indice_integral) as ler:
+            self.assertEqual(U.garantir("GOINFRA_CIVIS", mes), indice_integral)
+        ler.assert_called_once()
+
+    def test_referencia_sinapi_civil_exige_competencia_e_regime_no_cabecalho(self):
+        arquivo = self.raiz / "SINAPI_Referencia.xlsx"
+        with closing(openpyxl.Workbook()) as wb:
+            wb.active.title = "CCD"
+            wb.active["A1"] = "Custos de composição"
+            wb.save(arquivo)
+            with self.assertRaisesRegex(ValueError, "competência"):
+                T._ler_referencia_sinapi(arquivo, mes_civil="2026-08")
+            wb.active["A1"] = "Mês de referência: 08/2026"
+            wb.save(arquivo)
+            with self.assertRaisesRegex(ValueError, "regime"):
+                T._ler_referencia_sinapi(arquivo, mes_civil="2026-08")
+
+    def test_fts_filtra_sinapi_antes_do_limite(self):
+        descricao = "instalação de luminária LED exterior"
+        for i in range(15):
+            self.indice("GOINFRA_CIVIS", "servico", str(100+i).zfill(6), f"{descricao} {i}", "un")
+        self.indice("SINAPI", "composicao", "999", "luminária em galpão", "un")
+        preparar_catalogo(self.catalogo, [], EDICOES)
+        r = buscar_servico(self.catalogo, {"descricao": descricao, "un": "un"}, fontes={"SINAPI"})
+        self.assertIn("999", {ref["codigo"] for ref in r["candidatos"]})
 
     def test_civil_exige_unidade_e_descricao_compativeis(self):
         self.indice("GOINFRA_CIVIS", "servico", "021399", "CONSUMO DE ESGOTO", "m³")
@@ -201,7 +254,8 @@ class TestCatalogoEdificacao(unittest.TestCase):
             row = [None] * (T.UF_COL["composicao"] + 1)
             row[1:4] = ["105000", descricao, "M2"]
             row[T.UF_COL["composicao"]] = 10
-            for _ in range(10):
+            ws.append(["Mês de referência: 08/2026", "Com desoneração"])
+            for _ in range(9):
                 ws.append([])
             ws.append(row)
             wb.save(pasta / "SINAPI_REFERÊNCIA_2026_08.xlsx")

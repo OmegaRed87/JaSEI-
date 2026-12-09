@@ -211,6 +211,14 @@ class TestGarantir(Base):
     def goinfra(self, arq, titulo, cab, linhas):
         return planilha(arq, [[titulo], [], ["Relatório"], cab] + linhas)
 
+    def test_goinfra_competencia_pelo_titulo(self):
+        arq = self.uni / "GOINFRA_CIVIL_2026_06_ONE_SER.xlsx"
+        self.goinfra(arq, "TABELA DE CUSTOS DE OBRAS CIVIS - T343 - JUNHO/2026 - SEM DESONERAÇÃO",
+                     ["Código Auxiliar", "Serviço", "Unidade", "Total"], [[20100, "DEMOLIÇÃO", "m2", 5.51]])
+        meta, itens = T.ler_goinfra(arq, civil=True)
+        self.assertEqual((meta["mes"], meta["regime"], meta["bdi"]), ("2026-06", "onerado", None))
+        self.assertEqual(len(itens), 1)
+
     def test_goinfra_civil_codigo_regime_mes_pela_pasta(self):
         ed = self.uni / "3-GOINFRA_CIVIL" / "GO_CIV_2021_07"
         cab = ["Código Auxiliar", "Serviço", "Unidade", "Material", "Mão-de-obra", "Total"]

@@ -102,8 +102,10 @@ def _referencia(fonte, mes, dados, categoria, codigo):
         preco = _numero(reg[0])
         if preco is None:
             continue
-        if fonte == "GOINFRA_CIVIS" and categoria == "servico" and bdi.get(regime):
-            preco = (preco / (1 + Decimal(str(bdi[regime])))).quantize(Decimal("0.0001"), ROUND_HALF_UP)
+        if fonte == "GOINFRA_CIVIS" and categoria == "servico":
+            taxa = _numero(bdi.get(regime))     # sem BDI declarado o preço já é custo (Total = Material + MO)
+            if taxa:
+                preco = (preco / (1 + taxa)).quantize(Decimal("0.0001"), ROUND_HALF_UP)
         arq = dados.get("_arquivos", {}).get(regime, {}).get(categoria)
         precos[regime] = float(preco)
         proveniencia[regime] = {**base, **({"arquivo": arq} if arq else {}), **origens.get(regime, {})}
@@ -398,7 +400,7 @@ def _estado_arquivo(caminho):
 
 def _estado(arquivos, edicoes):
     indices = [p for fonte, mes in edicoes.items() for p in _caminhos_indice(fonte, mes)]
-    return {"versao": 4, "edicoes": edicoes,
+    return {"versao": 5, "edicoes": edicoes,
             "arquivos": {str(p): _estado_arquivo(p) for p in [*arquivos, *indices]},
             "sinapi": U.entradas_sinapi_civil(edicoes["SINAPI"]) if "SINAPI" in edicoes else {},
             "goinfra_civis": U.entradas_civis(edicoes["GOINFRA_CIVIS"]) if "GOINFRA_CIVIS" in edicoes else {},
@@ -548,12 +550,14 @@ def buscar_servico(catalogo: Path, servico: dict, *, fontes=None) -> dict:
             linhas.update(banco.execute(
                 "SELECT id,dados FROM referencias WHERE codigo=? OR (codigo=? AND fonte='GOINFRA_CIVIS')",
                 (codigo, codigo_civil)))
-        if termos:
+        if termos and (fontes is None or fontes):
             consulta = " OR ".join(f'"{t}"' for t in termos)
-            linhas.update(banco.execute("""
+            permitidas = sorted(fontes) if fontes is not None else []
+            filtro = f"AND r.fonte IN ({','.join('?' for _ in permitidas)})" if permitidas else ""
+            linhas.update(banco.execute(f"""
                 SELECT r.id, r.dados FROM termos JOIN referencias r ON r.id=termos.rowid
-                WHERE termos MATCH ? ORDER BY (r.unidade = ?) DESC, rank, r.id LIMIT 12
-            """, (consulta, un)))
+                WHERE termos MATCH ? {filtro} ORDER BY (r.unidade = ?) DESC, rank, r.id LIMIT 12
+            """, (consulta, *permitidas, un)))
     refs = [json.loads(ref) for ref in linhas.values()]
     if fontes is not None:
         refs = [ref for ref in refs if ref["fonte"] == "propria" or ref["fonte"] in fontes]
@@ -570,7 +574,7 @@ def buscar_servico(catalogo: Path, servico: dict, *, fontes=None) -> dict:
         return bool(descricao and un and _descricao(ref["descricao"]) == descricao and unidade_civil(ref["un"]) == un)
 
     resultado = {"oficial": None, "propria": None, "candidatos": refs[:12], "motivo": None}
-    if un in ("", "-", "vb", "verba", "global", "gl", "s/u", "sem unidade") or re.search(r"\bverba\b", descricao):
+    if un in ("", "-", "vb", "vg", "verba", "global", "gl", "s/u", "sem unidade"):
         resultado["motivo"] = "serviço ou unidade genérica requer decisão"
         return resultado
     for f, tipo in FONTES.items():

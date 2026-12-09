@@ -569,10 +569,14 @@ def _ler_referencia_sinapi(xlsx, *, mes_civil=None):
                                 for v in row if v is not None)
                 meses = {f"{ano}-{mes}" for mes, ano in re.findall(
                     r"mes de referencia\s*:\s*(\d{2})/(\d{4})", topo)}
+                if not meses:
+                    raise ValueError(f"{aba}: competência SINAPI não confirmada pelo cabeçalho")
                 if meses - {mes_civil}:
                     raise ValueError(f"{aba}: competência SINAPI {', '.join(sorted(meses))} diverge de {mes_civil}")
                 regimes = {"onerado" if prefixo == "sem" else "desonerado"
                            for prefixo in re.findall(r"\b(sem|com) desoneracao\b", topo)}
+                if not regimes:
+                    raise ValueError(f"{aba}: regime SINAPI não confirmada pelo cabeçalho")
                 if regimes - {regime}:
                     raise ValueError(f"{aba}: regime SINAPI {', '.join(sorted(regimes))} diverge de {regime}")
             alvo = dados.setdefault(regime, {}).setdefault(tipo, {})
@@ -649,6 +653,10 @@ ROTULOS_GOINFRA = {"preco": ("PREÇO UNIT", "CUSTO UNIT", "VALOR COM ENCARGOS", 
                    "descricao": ("DESCRI", "SERVIÇO"), "unidade": ("UNID",)}
 
 
+MESES_GOINFRA = ["JANEIRO", "FEVEREIRO", "MARÇO", "ABRIL", "MAIO", "JUNHO", "JULHO", "AGOSTO", "SETEMBRO",
+                 "OUTUBRO", "NOVEMBRO", "DEZEMBRO"]
+
+
 def ler_goinfra(xlsx, *, civil=False):
     """Relatório 'Crystal' da GOINFRA convertido: (meta, {código: [preço, descrição, unidade]}).
     O cabeçalho ("Código Auxiliar") se repete no meio do relatório; linhas de grupo (sem preço) ficam de fora.
@@ -669,12 +677,16 @@ def ler_goinfra(xlsx, *, civil=False):
                 m = re.search(r"DATA BASE:\s*\d\d/(\d\d)/(\d{4})", junto)
                 if m:
                     meta["mes"] = f"{m[2]}-{m[1]}"
+                titulo = re.findall(rf"\b({'|'.join(MESES_GOINFRA)})/(\d{{4}})\b", junto)
+                if titulo and not meta["mes"]:
+                    meta["mes"] = f"{titulo[0][1]}-{MESES_GOINFRA.index(titulo[0][0]) + 1:02d}"
                 if civil:
                     for termo in re.findall(r"\b(?:COM DESONERAÇÃO|SEM DESONERAÇÃO|DESONERAD[AO]|ONERAD[AO])\b",
                                             junto):
                         regimes.add("desonerado" if termo.startswith(("COM ", "DESONERAD")) else "onerado")
                     competencias.update(f"{ano}-{mes}" for mes, ano in
                                         re.findall(r"DATA BASE:\s*\d\d/(\d\d)/(\d{4})", junto))
+                    competencias.update(f"{ano}-{MESES_GOINFRA.index(mes) + 1:02d}" for mes, ano in titulo)
                 m = re.search(r"BDI:\s*([\d,]+)%", junto)
                 if m:
                     meta["bdi"] = float(m[1].replace(",", ".")) / 100

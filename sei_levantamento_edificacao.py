@@ -2,7 +2,7 @@
 
 from collections import defaultdict
 from contextlib import nullcontext
-from decimal import Decimal, DecimalException
+from decimal import Decimal, DecimalException, ROUND_HALF_UP
 import fcntl
 from hashlib import file_digest, sha256
 import json
@@ -24,7 +24,7 @@ _FALTA_LEVANTAMENTO = "falta o levantamento do que resta executar"
 _MARCA_PAGINA = re.compile(r"^--- página (\d+)\b.*---\s*$")
 _IMAGEM_PAGINA = re.compile(r"(.+)_img_p([1-9]\d*)(?:_.*)?$")
 _ORDINAL = re.compile(r"^(\d{3})_")
-_NUMERO_BR = re.compile(r"[+-]?(?:\d+|\d{1,3}(?:\.\d{3})+),\d+")
+_NUMERO_BR = re.compile(r"[+-]?(?:\d+,\d+|\d{1,3}(?:\.\d{3})+(?:,\d+)?)")
 _NUMERO = re.compile(r"[+-]?\d+(?:\.\d+)?")
 _COLUNAS_RESIDUAIS = {"a concluir", "residual", "a executar", "remanescente"}
 _TRACOS = {"-", "–", "—"}
@@ -46,8 +46,11 @@ def _normal(valor):
 
 
 def _decimal(valor):
-    if isinstance(valor, (int, Decimal)) and not isinstance(valor, bool):
-        valor = str(valor)
+    if isinstance(valor, (int, float, Decimal)) and not isinstance(valor, bool):
+        numero = Decimal(str(valor))
+        if numero.is_finite():
+            return numero
+        raise ValueError("valor ilegível ou ausente")
     valor = _texto(valor).replace("−", "-")
     if _NUMERO_BR.fullmatch(valor):
         return Decimal(valor.replace(".", "").replace(",", "."))
@@ -121,7 +124,8 @@ def _medida(linhas, resultado):
                     declarado = _decimal(linha.get("valor"))
                 except ValueError:
                     continue
-                if declarado != parcela["quant"]:
+                publicado = Decimal(1).scaleb(min(-2, declarado.as_tuple().exponent))
+                if declarado != parcela["quant"].quantize(publicado, rounding=ROUND_HALF_UP):
                     incompleta |= linha.get("remanescente") is True
                     resultado["divergencias"].append({
                         "linhas": [linha["id"]],
@@ -158,12 +162,17 @@ def _medida(linhas, resultado):
             resultado["pendencias"].append(_registro(linha, str(erro)))
 
     if linhas_parcelas:
-        soma = _valor("soma_ambientes", sum(p["quant"] for p in parcelas), linhas_parcelas)
+        ids_parcelas = {linha["id"] for linha in linhas_parcelas}
+        soma = _valor("soma_ambientes", sum(p["quant"] for p in parcelas if p["id"] in ids_parcelas), linhas_parcelas)
         valores.insert(0, soma)
         if all(linha.get("remanescente") is True for linha in linhas_parcelas):
             elegiveis.insert(0, soma)
     quantidades = {v["quant"] for v in elegiveis}
-    apta = not incompleta and len(quantidades) == 1
+    residuais = [v for v in elegiveis if v["tipo"] == "residual"]
+    if residuais:
+        elegiveis = residuais
+        quantidades = {v["quant"] for v in residuais}
+    apta = (not incompleta or bool(residuais)) and len(quantidades) == 1
     return {"linhas": linhas, "valores": valores, "parcelas": parcelas,
             "conflito": len(quantidades) > 1 or (incompleta and bool(elegiveis)),
             "escolha": elegiveis[0] if apta else None}

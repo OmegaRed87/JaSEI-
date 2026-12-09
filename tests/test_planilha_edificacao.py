@@ -2,7 +2,9 @@
 from decimal import Decimal
 from pathlib import Path
 from tempfile import TemporaryDirectory
+from contextlib import closing
 import unittest
+from unittest.mock import patch
 
 from openpyxl import Workbook, load_workbook
 
@@ -28,6 +30,77 @@ class TestPlanilhaEdificacao(unittest.TestCase):
     def montar(self, rev=1, *, grupos=None, **info):
         return C.montar_edificacao(self.pasta / f"R{rev}", {}, grupos or [self.grupo], {**self.info, **info},
                                    self.base, self.bdi)
+
+    def test_pdf_civil_mantem_mapa_referenciado(self):
+        import sei_montagem as M
+
+        planilhas = {}
+        for papel in M.PAPEIS:
+            with closing(Workbook()) as wb:
+                wb.active.title = "Orçamento"
+                wb.active["A1"] = "=Mapa!F2"
+                wb.create_sheet(C.IDENTIFICACAO)
+                wb.create_sheet("Mapa")["F2"] = 32
+                planilhas[papel] = self.pasta / f"{papel}.xlsx"
+                wb.save(planilhas[papel])
+
+        def exportar(arquivo, saida):
+            with closing(load_workbook(arquivo)) as wb:
+                self.assertEqual(wb["Mapa"]["F2"].value, 32)
+                self.assertEqual(wb["Orçamento"]["A1"].value, "=Mapa!F2")
+            return saida
+
+        with patch("sei_orcamento.exportar_pdf", side_effect=exportar):
+            self.assertEqual(len(M.pdfs(self.pasta, planilhas)), 3)
+
+    def test_grupos_equivalentes_e_memorial_de_itens_vigentes(self):
+        segundo = {**self.item, "id": "s2", "bloco": None, "grupo": "Elétrica"}
+        primeiro = {**self.item, "bloco": "Geral", "grupo": "ELETRICA"}
+        info = {"origem_recurso": {"tipo": "sem_uniao"}}
+        itens, *_ = C._preparar({}, [{**self.grupo, "itens": [primeiro, segundo]}], info, self.base)
+        self.assertEqual(len({(i["bloco"], i["grupo"]) for i in itens}), 1)
+        with closing(Workbook()) as wb:
+            ws = C._memorial(wb, {"servicos": [primeiro, segundo]}, [itens[1]])
+            self.assertEqual({row[0] for row in list(ws.values)[1:]}, {"s2"})
+
+    def test_competencia_bdi_aceita_abreviatura_e_mes_ano(self):
+        self.assertEqual(C._mes_da_pasta("AGO_2026"), "2026-08")
+        self.assertEqual(C._mes_da_pasta("08-2026"), "2026-08")
+        pasta = self.pasta / "AGO_2026"
+        pasta.mkdir()
+        with closing(Workbook()) as wb:
+            ws = wb.active
+            ws.title = "BDI Desonerado P.U."
+            ws["G24"], ws["H24"] = "CPRB", 0.045
+            ws["F26"], ws["H26"] = "BDI DESONERADO", 1.27
+            ws["N26"], ws["P26"] = "BDI REDUZIDO DESONERADO", 1.23
+            wb.save(pasta / "Demonstrativo.xlsx")
+        dados = C.ler_bdi_civil(self.pasta, "2026-08", "desonerado", "P.U.")
+        self.assertIn(["CPRB", 0.045, "H24"], dados["parametros"])
+
+    def test_checagem_final_rejeita_escopo_e_documentacao_em_aberto(self):
+        alvo = self.pasta / "conferencia.xlsx"
+        with closing(Workbook()) as wb:
+            wb.remove(wb.active)
+            for nome in C.ABAS_PDF:
+                wb.create_sheet(nome)
+            C._identificacao(wb, self.info["numero"], "onerado", 1, "lote")
+            orc = wb["Orçamento"]
+            orc["A3"], orc["K3"], orc["L3"] = "s1", 80, "normal"
+            orc["E4"], orc["K4"] = "TOTAL GERAL", 80
+            wb["ABC"]["C2"], wb["ABC"]["C3"] = 80, 80
+            wb["Cronograma"]["A2"] = "Bloco"
+            decisoes = wb.create_sheet("DECISÕES")
+            decisoes["A1"] = "ID"
+            decisoes.append(["art-orcamento", None, None, "a decidir"])
+            decisoes.append(["apoio-equipe", None, None, "a decidir"])
+            wb.save(alvo)
+            dados = C._checagem(alvo, "onerado", exigir_documentacao=True)
+            self.assertEqual(dados["pendencias_escopo"], 2)
+            decisoes["D2"], decisoes["E2"] = "manter", "ART registrada no documento 41"
+            decisoes.delete_rows(3)
+            wb.save(alvo)
+        self.assertEqual(C._checagem(alvo, "onerado", exigir_documentacao=True)["pendencias_escopo"], 0)
 
     def test_bdi_escolhe_edicao_anterior_e_modalidade_do_modelo(self):
         for mes, nome in (("07", "JULHO"), ("09", "SETEMBRO")):
@@ -126,7 +199,7 @@ class TestPlanilhaEdificacao(unittest.TestCase):
         self.assertEqual([i["custos"]["onerado"] for i in r["itens"]], [10, 15])
         self.assertEqual([i["custos"]["desonerado"] for i in r["itens"]], [10, 15])
         self.assertEqual(r["conferencia"]["onerado"]["abc"], r["total_onerado"])
-        self.assertEqual(r["vantajoso"], "onerado")
+        self.assertIsNone(r["vantajoso"])
 
     def test_jpr_art_bdi_verba_e_reajuste(self):
         self.bdi["onerado"]["parametros"] = [["ISS", .02, "H1"], ["Administração Central", .05, "H2"]]
@@ -234,9 +307,10 @@ class TestPlanilhaEdificacao(unittest.TestCase):
         self.assertGreater(C.conferir_final_civil(r["planilhas"])["erros"], 0)
 
         r_ret = self.montar(2, decisoes=[{"id": "dec-gen", "decisao": "retirar", "justificativa": "Excluído"}])
-        self.assertTrue(r_ret["comparaveis"])
-        self.assertEqual(r_ret["vantajoso"], "desonerado")
-        self.assertEqual(C.conferir_final_civil(r_ret["planilhas"])["erros"], 0)
+        self.assertFalse(r_ret["comparaveis"])
+        self.assertIsNone(r_ret["vantajoso"])
+        self.assertGreater(C.conferir_final_civil(r_ret["planilhas"])["erros"], 0)
+        self.assertIn("apoio-equipe", {d["id"] for d in r_ret["decididos"]})
 
         self.grupo["decididos"] = []
         self.item["descricao"] = "Fornecimento de material elétrico"

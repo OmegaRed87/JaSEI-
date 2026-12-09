@@ -541,6 +541,18 @@ class TestOrcarRetomadaCivil(Base):
         sei_bot.G._orcar_projeto(DIG)
         self.assertIn("falta o levantamento do que resta executar", self.msgs[-1][0])
 
+    def test_retomada_com_drenagem_do_patio_aceita_levantamento_para_orcamento(self):
+        pasta = self.processo_civil()
+        (pasta / "analise.json").write_text(json.dumps({
+            "classificacao": "Orçamento de projeto", "objeto": "Conclusão de CMEI",
+            "demanda": {"escopo": "remanescente", "o_que_entra": "inclui drenagem do pátio"},
+        }))
+        (pasta / "dados.json").write_text(json.dumps({"documentos": [
+            {"arquivo": "034.txt", "titulo": "Levantamento de remanescentes para orçamento"},
+        ]}))
+        with patch.object(sei_bot.G.AN, "acesso_processo_avulso", return_value=True):
+            self.assertEqual(sei_bot.G._fontes_civis(DIG, NUM, {}), [pasta / "documentos" / "034.txt"])
+
     def test_civil_piloto_desligado_nao_chama_ia_e_registra_espera(self):
         from jasei.ia import etapas, piloto
         import sei_levantamento_edificacao as LE
@@ -645,12 +657,18 @@ class TestOrcarRetomadaCivil(Base):
         from test_planilha_edificacao import TestPlanilhaEdificacao
         from openpyxl import load_workbook
         import sei_orcamento
-        from sei_planilha_edificacao import IDENTIFICACAO, assinatura
+        from sei_planilha_edificacao import IDENTIFICACAO, servicos_de_apoio
 
         teste = TestPlanilhaEdificacao()
         teste.setUp()
         self.addCleanup(teste.doCleanups)
         teste.pasta = M.pasta_obra(DIG)
+        teste.info.update(origem_recurso={"tipo": "sem_uniao"},
+                          equipe=[{"descricao": "Engenheiro", "horas_por_mes": 40, "pessoas": 1}],
+                          canteiro=[{"descricao": "Contêiner", "unidades": 1}])
+        apoios, _ = servicos_de_apoio(teste.info)
+        teste.grupo["itens"].extend({**apoio, "bdi_tipo": "normal", "custos": dict.fromkeys(teste.bdi, 10)}
+                                    for apoio in apoios)
         teste.grupo["decididos"] = [{"id": "d1", "servico_id": "s1", "servico": teste.item, "motivo": "Conferir"}]
         r = teste.montar()
         M.gravar_estado_obra(DIG, {"rev": 1, "numero": NUM, "modalidade": r["modalidade"], "ultima": r["planilhas"]})
@@ -675,11 +693,14 @@ class TestOrcarRetomadaCivil(Base):
         M.marcar_aprovada(DIG, devolvida, "onerado", "teste")
         est = M.estado_obra(DIG)
         self.assertEqual(est["rev"], 1)
-        r = teste.montar(2, devolucoes=est["devolucoes"])
+        decisoes = [{"id": "art-orcamento", "decisao": "manter", "justificativa": "ART no documento 41"}]
+        r = teste.montar(2, devolucoes=est["devolucoes"], decisoes=decisoes)
         self.assertEqual(r["itens"][0]["quant"], 3)
         self.assertIn("Medição revisada", r["itens"][0]["justificativa"])
-        M.gravar_estado_obra(DIG, {**est, "rev": 2, "ultima": r["planilhas"], "aprovada": r["aprovada"],
-                                  "civil_aplicado": assinatura([[], est["devolucoes"]])})
+        est = {**est, "rev": 2, "ultima": r["planilhas"], "aprovada": r["aprovada"], "info": teste.info,
+               "decisoes": decisoes}
+        est["civil_aplicado"] = sei_bot.G._assinatura_dados_civis(est)
+        M.gravar_estado_obra(DIG, est)
         with patch.object(sei_bot.G, "juntar_ao_sei") as juntar:
             sei_bot.G.tratar_botao_orcar("oj", f"sei:{DIG}", 1)
             juntar.assert_not_called()

@@ -1,4 +1,6 @@
 """Testes TDD das regras legais (Lei 14.133 e IN SEMAD 004/2026) aplicadas à infraestrutura (seção 12)."""
+from copy import deepcopy
+from contextlib import closing
 from decimal import Decimal
 import json
 import tempfile
@@ -14,6 +16,39 @@ from tests.test_montagem_decisoes import lev_completo, modelo as modelo_completo
 
 
 class TestNormasInfraBase(unittest.TestCase):
+    def test_origem_explica_fonte_numerada_repasse_e_citacao_legal(self):
+        casos = [
+            ("Fonte nº 101 e Fonte nº 220", "misto"),
+            ("Solicitação de dotação com recursos próprios do Tesouro Municipal", "sem_uniao"),
+            ("Contrato de Repasse 912345/2025 via Transferegov. Contrapartida municipal", "misto"),
+            ("Novo PAC — Ministério das Cidades / Caixa Econômica Federal", "uniao"),
+            ("Fonte: Tribunal de Contas da União. Nas contratações que não envolvam recursos da União", "nao_identificado"),
+            ("Nos termos do art. 23 da Lei 14.133, os recursos da União seguem ordem própria", "nao_identificado"),
+        ]
+        for texto, esperado in casos:
+            with self.subTest(texto=texto):
+                self.assertEqual(NE.identificar_recurso([("1", texto)])["tipo"], esperado)
+        info, erros = M.ler_info("origem do recurso: união")
+        self.assertFalse(erros)
+        self.assertEqual(NE.confirmar_recurso({"tipo": "sem_uniao"}, info)["tipo"], "uniao")
+
+    def test_fontes_e_unidade_normalizadas(self):
+        origem = {"tipo": "uniao"}
+        for tabela in ("I-G", "SUDECAP", "SEINFRA/CE", "SANEAGO"):
+            self.assertTrue(NE.divergencia_normativa({"fonte": tabela}, origem))
+        self.assertFalse(NE.divergencia_normativa({"fonte": "I-S"}, origem))
+        self.assertTrue(NE.verba({"un": "VB.", "descricao": "Mobilização"}))
+        self.assertTrue(NE.verba({"descricao": "Mobilização (VB)"}))
+        self.assertFalse(NE.verba({"un": "m", "descricao": "Serviço pago com verba federal"}))
+        self.assertEqual(NE.classificar_grupo_infra("Terraplanagem"), "transportes")
+
+    def test_referencia_similar_e_indice_dnit_especifico(self):
+        ref = {"documento": "Contrato 10", "preco": 80, "data": "2026-11-01", "acesso": "2026-11-01"}
+        pesquisa = dict.fromkeys(("I", "II"), "Ausência registrada")
+        self.assertEqual(NE._referencia_complementar(ref, "III", pesquisa, None, ramo="transportes"), (80, []))
+        ref.update(indice="Índice DNIT - Pavimentação", periodo="11/2026", memoria="R$ 80")
+        self.assertEqual(NE._referencia_complementar(ref, "III", pesquisa, None, ramo="transportes"), (80, []))
+
     def test_ordem_por_ramo_e_origem(self):
         self.assertTrue(NE.ordem({"tipo": "uniao"}, ramo="transportes")["I"].startswith("SICRO até a mediana"))
         self.assertNotIn("GOINFRA", NE.ordem({"tipo": "uniao"}, ramo="transportes")["I"])
@@ -164,6 +199,89 @@ class TestMontagemInfraNormas(unittest.TestCase):
             iss = 0.02 if papel == "onerado" else kw.pop("iss_desonerado", 0.02)
             mods[papel] = _modelo_infra_normas(d, bdi_iss=iss, **kw)
         return mods
+
+    def test_conversao_separa_modelos_homonimos(self):
+        entradas = {papel: self.p / papel / "Orcamento.xls" for papel in M.PAPEIS}
+
+        def converter(origem, pasta):
+            saida = pasta / "Orcamento.xlsx"
+            saida.write_text(origem.parent.name)
+            return saida
+
+        with mock.patch.object(M, "_para_xlsx_modelo", side_effect=converter):
+            convertidos = M._converter_modelos(entradas, self.p)
+        for papel, arquivo in convertidos.items():
+            self.assertEqual(arquivo.read_text(), papel)
+
+    def test_bdi_dos_quadros_laterais_usa_as_taxas_adotadas(self):
+        planilhas = {}
+        for regime, bdi in (("onerado", 0.22), ("desonerado", 0.24)):
+            with closing(openpyxl.Workbook()) as wb:
+                wb.active.title = "RESUMO"
+                wb.active.append(["BDI =", bdi])
+                ws = wb.create_sheet("BDI")
+                ws.append([None, "BDI Onerado", None, None, None, "BDI Desonerado"])
+                ws.append([None, "Parcela", "Médio", "Adotado", None, "Parcela", "Médio", "Adotado"])
+                ws.append([None, "Administração Central", 0.04, 0.04, None, "Administração Central", 0.04, 0.04])
+                ws.append([None, "ISS", 0.03, 0.02, None, "ISS", 0.03, 0.04])
+                planilhas[regime] = self.p / f"{regime}.xlsx"
+                wb.save(planilhas[regime])
+        dados = M._bdi_regimes_modelos(planilhas)
+        self.assertEqual(len(list(NE.aviso_bdi(dados))), 1)
+
+    def test_edicao_conflitante_e_decisao_antiga_sem_motivo(self):
+        mods = self._mods()
+        with closing(openpyxl.load_workbook(mods["onerado"])) as wb:
+            wb["GAP "]["K2"] = "DATA BASE: SINAPI JUNHO/2026"
+            wb["RESUMO"]["K3"] = "DATA BASE: SINAPI AGOSTO/2026"
+            wb.save(mods["onerado"])
+        dados = {"ultimas_edicoes": {"SINAPI": "2026-10"}}
+        id_ = "edicao-SINAPI-2026-06-2026-10"
+        r = M.preencher(mods["onerado"], lev_completo(), self.p / "R1.xlsx", "Rua", "onerado",
+                        info=dados, decisoes=[{"id": id_, "decisao": "manter"}])
+        self.assertTrue(any("competências conflitantes" in a for a in r["alertas"]))
+        self.assertFalse(any("o item não existe" in a and id_ in a for a in r["alertas"]))
+        self.assertEqual(next(d for d in r["decididos"] if d["id"] == id_)["decisao"], "a decidir")
+        self.assertEqual(r["edicoes_efetivas"]["SINAPI"], "2026-10")
+
+    def test_mapa_preserva_modelo_devolucao_e_ignora_quantidade_zero(self):
+        mods = self._mods(aba_extra="DRENAGEM",
+                          linha_extra={"A": "9.1", "D": "Item ativo", "E": "m", "G": 2})
+        with closing(openpyxl.load_workbook(mods["onerado"])) as wb:
+            wb.create_sheet("Mapa")["F2"] = 45
+            ws = wb["DRENAGEM"]
+            ws["H10"] = "=Mapa!F2"
+            ws["A11"], ws["D11"], ws["E11"], ws["G11"] = "9.2", "Item zero", "m", "=2-2"
+            ws["A12"], ws["D12"], ws["E12"] = "9.3", "Subtotal", "-"
+            wb.save(mods["onerado"])
+        alvo = self.p / "r1.xlsx"
+        dados = {"origem_recurso": {"tipo": "sem_uniao"}}
+        r = M.preencher(mods["onerado"], lev_completo(), alvo, "Rua", "onerado", info=dados)
+        self.assertIn("cot-DRENAGEM-9.1", r["cotacoes"])
+        self.assertNotIn("cot-DRENAGEM-9.2", r["cotacoes"])
+        self.assertNotIn("cot-DRENAGEM-9.3", r["cotacoes"])
+        with closing(openpyxl.load_workbook(alvo)) as wb:
+            ws = wb["Mapa de cotações"]
+            linha = next(c.row for c in ws["A"] if c.value == "cot-DRENAGEM-9.1")
+            ws.cell(linha, NE.titulos_mapa().index("Fornecedor 1") + 1, "Fornecedor aprovado")
+            self.assertEqual(wb["Mapa"]["F2"].value, 45)
+            self.assertEqual(wb["DRENAGEM"]["H10"].value, "=Mapa!F2")
+            wb.save(alvo)
+        r2 = M.preencher(alvo, lev_completo(), self.p / "r2.xlsx", "Rua", "onerado", info=dados)
+        self.assertEqual(r2["cotacoes"]["cot-DRENAGEM-9.1"]["fornecedores"][0]["fornecedor"], "Fornecedor aprovado")
+
+    def test_jpr_e_resultado_incluem_fonte_exclusiva_do_desonerado(self):
+        mods = self._mods()
+        with closing(openpyxl.load_workbook(mods["desonerado"])) as wb:
+            wb["PAV "]["B10"], wb["PAV "]["C10"], wb["PAV "]["G10"] = "I-G", "123", 10
+            wb.save(mods["desonerado"])
+        r = M.montar_orcamento("23.18.000001744-2", [], mods, "Rua", 1, lev=lev_completo(),
+                              origem_recurso={"tipo": "uniao"})
+        self.assertIn("norma:fonte:PAV:1.1", {d["id"] for d in r["divergencias_normativas"]})
+        self.assertEqual(next(c for c in r["cotacoes"] if c["id"] == "cot-PAV-1.1")["regimes"], ["desonerado"])
+        jpr = Path(r["justificativa_preco_referencial"]).read_text()
+        self.assertIn("PAV item 1.1", jpr)
+        self.assertIn("Regimes: desonerado", jpr)
 
     def test_regra_maxima_municipal_fontes_na_ordem_nao_muda_numeros(self):
         mods = self._mods()
@@ -384,8 +502,17 @@ class TestGerconInfraNormas(unittest.TestCase):
              mock.patch.object(G, "modelos_para_orcar", return_value={p: self.p / "m.xls" for p in M.PAPEIS}), \
              mock.patch.object(G, "numero_do_processo", return_value="23.18.000001744-2"), \
              mock.patch.object(G, "_sugestoes_pendentes", return_value={}), \
-             mock.patch.object(M, "montar_orcamento", side_effect=fake_montar):
-            G._orcar_projeto("23180000017442")
+             mock.patch.object(M, "montar_orcamento", side_effect=fake_montar) as montar:
+            digitos = "23180000017442"
+            G._orcar_projeto(digitos)
+            self.assertIn(jpr, self.arquivos)
+            M.gravar_estado_obra(digitos, {**M.estado_obra(digitos), "rev": 1})
+            revisao = M.pasta_obra(digitos) / "R1"
+            revisao.mkdir(parents=True, exist_ok=True)
+            (revisao / "resultado.json").write_text(json.dumps(res), encoding="utf-8")
+            self.arquivos.clear()
+            G._orcar_projeto(digitos)
+            montar.assert_called_once()
 
         self.assertEqual(capt["origem_recurso"]["tipo"], "uniao")
         self.assertIn("justificativa_preco_referencial.md", [a.name for a in self.arquivos])
@@ -393,6 +520,61 @@ class TestGerconInfraNormas(unittest.TestCase):
         self.assertIn("índice de reajuste", cartao)
         self.assertIn("2026-08", cartao)
         self.assertIn("DNIT", cartao)
+
+    def test_sugestoes_respeitam_mediana_em_cada_regime_e_cache_de_bloqueio(self):
+        import sei_bot
+        G = sei_bot.G
+        db = {"SINAPI": "2026-08"}
+        idx = {"onerado": {"composicao": {"1": [110, "Piso", "m2", 100]}},
+               "desonerado": {"composicao": {"1": [120, "Piso", "m2", 105]}}}
+        sug = {"itens_sugeridos": [
+            {"descricao": "Piso", "un": "m2", "tabela": "SINAPI", "cod": "1", "grupo": "PAV"},
+            {"descricao": "Escavação", "un": "m3", "tabela": "C", "cod": "20-005"},
+            {"descricao": "Apoio", "un": "VB.", "tabela": "SINAPI", "cod": "1", "preco_tabela": 110},
+        ]}
+        origem = {"tipo": "uniao"}
+        with mock.patch("sei_tabelas.indice", return_value=idx):
+            v = G._validar_sugestoes_orcamento(M, sug, db, origem_recurso=origem)
+            self.assertEqual(G._revalidar_sugestoes_salvas(M, deepcopy(v), db, origem_recurso=origem), v)
+        piso, bloqueada, verba = v["itens_sugeridos"]
+        self.assertEqual((piso["preco_onerado"], piso["preco_desonerado"]), (100, 105))
+        self.assertIn("SICRO", piso["aviso_normativo"])
+        self.assertTrue(bloqueada["bloqueio_normativo"])
+        self.assertTrue(verba["verba_proibida"])
+        self.assertNotIn("preco_tabela", verba)
+
+    def test_despacho_altera_origem_e_assinatura_e_formulario_tem_prioridade(self):
+        import sei_bot
+        G = sei_bot.G
+        pasta = self.p / "coleta"
+        (pasta / "documentos").mkdir(parents=True)
+        (pasta / "documentos" / "041.txt").write_text("Fonte nº 101", encoding="utf-8")
+        (pasta / "dados.json").write_text(json.dumps({
+            "documentos": [{"ordem": 41, "arquivo": "041.txt", "titulo": "Despacho de orçamento"}]
+        }))
+        with mock.patch.object(G.AN, "pasta_do_processo", return_value=pasta):
+            origem = G._recursos_processo("23.18.000001744-2")
+        self.assertEqual(origem["tipo"], "sem_uniao")
+        self.assertNotEqual(G._assinatura_orcamento([], {}), G._assinatura_orcamento([], {"_origem_recurso": origem}))
+        self.assertEqual(NE.confirmar_recurso(origem, {"recurso_informado": "misto"})["tipo"], "misto")
+        self.assertIn("origem do recurso", G.FORM_INFO_OBRA)
+        self.assertIn("origem do recurso", G.FORM_INFO_CIVIL)
+
+    def test_decisao_normativa_exige_motivo_e_dado_civil_muda_assinatura(self):
+        import sei_bot
+        G = sei_bot.G
+        item = {"id": "norma:adequacao:PAV:1", "tipo_normativo": "adequacao_fonte"}
+        self.assertTrue(G._exige_motivo_tecnico(item))
+        self.assertIn("use Manter", G.gravar_decisao("1", item, 1, "retirar", justificativa="Teste"))
+        self.assertIn("use Manter", G.gravar_decisao("1", item, 1, "manter"))
+        self.assertFalse(G.gravar_decisao("1", item, 1, "manter", justificativa="Justificativa técnica"))
+        edicao = {"id": "edicao-SINAPI-2026-07-2026-08"}
+        M.gravar_estado_obra("2", {"modalidade": "retomada_edificacao", "rev": 1})
+        with mock.patch.object(G, "_decididos", return_value=(1, [edicao])):
+            self.assertIn("use Manter", G.gravar_decisao("2", edicao, 1, "manter"))
+            self.assertFalse(G.gravar_decisao("2", edicao, 1, "manter", justificativa="Justificativa técnica"))
+        self.assertNotEqual(G._assinatura_dados_civis({"info": {"prazo": 3}}),
+                            G._assinatura_dados_civis({"info": {"prazo": 4}}))
 
     def test_validar_sugestoes_orcamento_bloqueia_goinfra_com_uniao(self):
         import sei_bot

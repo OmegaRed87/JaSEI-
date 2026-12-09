@@ -25,6 +25,26 @@ def linha(documento, numero, tipo, descricao, *, bloco="Implantação", grupo="S
 
 
 class LevantamentoEdificacaoTest(unittest.TestCase):
+    def test_milhar_pt_br_e_numero_decimal_tipado(self):
+        self.assertEqual(L._decimal("1.200"), Decimal("1200"))
+        self.assertEqual(L._decimal("1.200,25"), Decimal("1200.25"))
+        self.assertEqual(L._decimal(Decimal("1.200")), Decimal("1.200"))
+
+    def test_parcela_arredondada_e_residual_com_memoria_alternativa(self):
+        dados = {"divergencias": [], "pendencias": [], "avisos": [], "servicos": []}
+        parcela = linha("034", 1, "parcela", "Piso", operacao="produto",
+                        operandos=["3,333", "3"], valor="10,00", remanescente=True)
+        resultado = L._medida([parcela], dados)
+        self.assertEqual(resultado["escolha"]["quant"], Decimal("9.999"))
+        residual = linha("034", 2, "residual", "Piso", valor="11")
+        resultado = L._medida([parcela, residual], dados)
+        L._conciliar_local(("piso", "", "m2"), "pátio", [resultado], dados, False)
+        item, = dados["servicos"]
+        self.assertEqual(item["quant"], Decimal("11"))
+        self.assertEqual(item["origem_quantidade"]["tipo"], "residual")
+        from sei_planilha_edificacao import _parcelas_adotadas
+        self.assertEqual([p["quant"] for p in _parcelas_adotadas(item)], [Decimal("11")])
+
     def test_034_soma_parcelas_da_limpeza(self):
         texto = (FIXTURES / "034_limpeza.txt").read_text().splitlines()
         parcelas = [

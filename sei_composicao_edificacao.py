@@ -721,6 +721,9 @@ class _Resultado:
         if any(divergencia_normativa(ref, self.origem) for ref in locais.values()):
             self.fonte_bloqueada(servico, list(locais.values()))
             return False
+        locais = {chave: ref for chave, ref in locais.items() if not ref["fonte"].startswith("GOINFRA")}
+        if not locais:
+            return None
         fontes = ", ".join(sorted({ref["fonte"] for ref in locais.values()}))
         self.decisao(servico, f"Justifique a adequação de {fontes} ao objeto e a prioridade das fontes "
                           "anteriores, conforme os arts. 15 e 16 da IN 004.")
@@ -934,20 +937,19 @@ def resolver_grupo(numero: str, grupo: list[dict], catalogo: Path, dir_rev: Path
         conjuntos, soltos = _instalados(contexto, grupo)
         agrupados = {id_ for conjunto, _, _ in conjuntos for id_ in conjunto["servicos"]}
         for servico, modelo, componentes in conjuntos:
-            busca, proibida = buscar(servico)
-            if proibida:
-                resultado.fonte_bloqueada(servico, [proibida])
-            elif busca["oficial"]:
+            busca, _ = buscar(servico)
+            if busca["oficial"]:
                 resultado.oficial(servico, busca["oficial"])
             else:
                 resultado.propria(servico, modelo, componentes)
+        proibidas = {}
         for servico in grupo:
             id_ = servico["id"]
             if id_ in agrupados:
                 continue
             if id_ in soltos:
                 resultado.decisao(servico, "Confirme o agrupamento, o fornecimento e a instalação dos componentes")
-                continue
+                resultado.decididos[-1]["exige_confirmacao"] = True
             if verba(servico) or _un(servico.get("un")) in _UNIDADES_GENERICAS:
                 motivo = ("Verba vedada. Uso excepcional exige composição de custos ou orçamento estimado e decisão."
                           if verba(servico) else "Serviço ou unidade genérica requer decisão")
@@ -955,8 +957,7 @@ def resolver_grupo(numero: str, grupo: list[dict], catalogo: Path, dir_rev: Path
                 continue
             busca, proibida = buscar(servico)
             if proibida:
-                resultado.fonte_bloqueada(servico, [proibida])
-                continue
+                proibidas[id_] = proibida
             if busca["oficial"]:
                 resultado.oficial(servico, busca["oficial"])
                 continue
@@ -972,6 +973,9 @@ def resolver_grupo(numero: str, grupo: list[dict], catalogo: Path, dir_rev: Path
             if anterior:
                 motivo = "Receita confirmada com insumo sem preço" if None in anterior["custos"].values() else None
                 resultado.composicao(servico, anterior, "confirmada", motivo)
+            elif proibida and not any(ref.get("fonte") == "SINAPI" and ref.get("categoria") == "composicao"
+                                       for ref in busca["candidatos"]):
+                resultado.fonte_bloqueada(servico, [proibida])
             else:
                 pendentes.append((servico, busca))
 
@@ -979,7 +983,10 @@ def resolver_grupo(numero: str, grupo: list[dict], catalogo: Path, dir_rev: Path
         for servico, busca in pendentes:
             proposta = propostas.get(servico["id"])
             if proposta is None:
-                resultado.cotar_servico(servico, busca["motivo"] or "Sem base viável na data-base")
+                if proibida := proibidas.get(servico["id"]):
+                    resultado.fonte_bloqueada(servico, [proibida])
+                else:
+                    resultado.cotar_servico(servico, busca["motivo"] or "Sem base viável na data-base")
                 continue
             adaptacao = _validar(contexto, servico, proposta)
             if adaptacao["validada"]:

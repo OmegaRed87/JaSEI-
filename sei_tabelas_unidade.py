@@ -106,14 +106,16 @@ def garantir(fonte, mes):
         return None
     d = T.indice(fonte, mes)
     rastreado = fonte == "GOINFRA_CIVIS" and d and "_entradas" in d
-    if d and not rastreado:
+    if d and fonte != "GOINFRA_CIVIS":
         return d
     sub, prefixo = PASTAS[fonte]
     motivo = f"As pastas de tabelas não têm a edição {mes[5:]}/{mes[:4]}"
+    encontrou_pasta = False
     for base in (T.BIBLIOTECA, T.PASTA_UNIDADE):
         pasta = _achar_em(base, f"{sub}/{prefixo}_{mes.replace('-', '_')}")
         if not pasta or not pasta.is_dir():
             continue
+        encontrou_pasta = True
         if rastreado and d.get("_descricoes_integrais") and d["_entradas"] == _entradas_civis(pasta, base):
             MOTIVO.pop((fonte, mes), None)
             return d
@@ -128,6 +130,8 @@ def garantir(fonte, mes):
             return dados
         else:
             motivo = f"{rel}: nenhum preço aproveitável"
+    if fonte == "GOINFRA_CIVIS" and d and not rastreado and not encontrou_pasta:
+        return d
     MOTIVO[(fonte, mes)] = motivo
     return None
 
@@ -151,6 +155,7 @@ def entradas_sinapi_civil(mes):
 
 def garantir_sinapi_civil(mes):
     """Usa o índice civil integral quando a edição está disponível em planilha."""
+    falhou = False
     for base, pasta, entradas in _pastas_sinapi_civil(mes):
         dados = T.indice("SINAPI_CIVIL", mes)
         if dados and dados.get("_entradas") == entradas:
@@ -158,11 +163,14 @@ def garantir_sinapi_civil(mes):
         dados = _ler_em_segundo_plano("SINAPI_CIVIL", base, pasta.relative_to(base).as_posix(), mes)
         if dados.get("_falhas"):
             MOTIVO["SINAPI", mes] = "; ".join(dados["_falhas"])
-            return None
+            falhou = True
+            continue
         if any(v for k, v in dados.items() if not k.startswith("_")):
             MOTIVO.pop(("SINAPI", mes), None)
             return dados
         MOTIVO["SINAPI", mes] = f"{pasta}: nenhum preço aproveitável"
+        falhou = True
+    if falhou:
         return None
     dados = T.indice("SINAPI", mes)
     if not dados:
@@ -503,7 +511,7 @@ def _ler_sinapi(pasta, base, mes, *, civil=False):
     if ref:                                                   # formato novo (2025_02 em diante)
         rel = ref[0].relative_to(base).as_posix()
         try:
-            return dict(T._ler_referencia_sinapi(ref[0], mes_civil=mes if civil else None), _alertas=[])
+            return dict(T._ler_referencia_sinapi(ref[0], mes_civil=mes if civil else None), _alertas=[], _falhas=[])
         except Exception as erro:
             detalhe = str(erro) if civil and isinstance(erro, ValueError) else "o arquivo não pôde ser lido"
             return {"_alertas": [], "_falhas": [f"{rel}: {detalhe}"]}
@@ -527,6 +535,9 @@ def _ler_sinapi(pasta, base, mes, *, civil=False):
             meses = re.findall(r"(?:DATA DE PRECO|MES DE COLETA)\s*:\s*(\d\d)/(\d{4})", " ".join(topo))
             divergencias = _mes_diferente(rel, f"{meses[0][1]}-{meses[0][0]}", mes) if meses else []
             if civil:
+                if not meses:
+                    falhas.append(f"{rel}: competência SINAPI não confirmada pelo cabeçalho")
+                    continue
                 divergencias = [aviso for m, ano in meses for aviso in _mes_diferente(rel, f"{ano}-{m}", mes)]
                 if divergencias:
                     falhas.extend(divergencias)
@@ -534,6 +545,13 @@ def _ler_sinapi(pasta, base, mes, *, civil=False):
             alertas += al + divergencias
             regime, pct = _encargos(topo)
             pasta_regime = _regime_pasta(rel)
+            if civil:
+                explicitos = {"onerado" if prefixo == "SEM" else "desonerado"
+                              for prefixo in re.findall(r"\b(SEM|COM)\s+DESONERACAO\b", " ".join(topo))}
+                if len(explicitos) > 1:
+                    falhas.append(f"{rel}: cabeçalho declara regimes SINAPI conflitantes")
+                    continue
+                regime = next(iter(explicitos), regime)
             if civil and pasta_regime and regime and pasta_regime != regime:
                 falhas.append(f"{rel}: o cabeçalho diz {regime}, a pasta diz {pasta_regime}")
                 continue
@@ -541,7 +559,8 @@ def _ler_sinapi(pasta, base, mes, *, civil=False):
                 insumos.append((rel, itens, regime, pct))
                 continue
             if not regime:
-                alertas.append(f"{rel}: o cabeçalho não diz se os encargos são desonerados; arquivo ignorado")
+                (falhas if civil else alertas).append(
+                    f"{rel}: o cabeçalho não diz se os encargos são desonerados; arquivo ignorado")
                 continue
             if _regime_pasta(rel) and _regime_pasta(rel) != regime:
                 alertas.append(f"{rel}: a pasta indica {_regime_pasta(rel)}, mas o cabeçalho declara encargos "
@@ -552,7 +571,8 @@ def _ler_sinapi(pasta, base, mes, *, civil=False):
         reg = horista.get(pct, set())
         reg = regime or (next(iter(reg)) if len(reg) == 1 else None)
         if not reg:
-            alertas.append(f"{rel}: encargos de {pct}% não batem com nenhum sintético da edição; arquivo ignorado")
+            (falhas if civil else alertas).append(
+                f"{rel}: encargos de {pct}% não batem com nenhum sintético da edição; arquivo ignorado")
             continue
         if civil and _regime_pasta(rel) not in (None, reg):
             falhas.append(f"{rel}: os encargos indicam {reg}, a pasta diz {_regime_pasta(rel)}")
@@ -655,6 +675,8 @@ def _ler_goinfra(pasta, base, civil, mes):
                     falhas.append(conflito)
                     continue
                 alertas.append(conflito + "; vale a pasta")
+            if civil and not meta["mes"]:
+                alertas.append(f"{rel}: o cabeçalho não traz a competência; vale a pasta")
             alertas += _mes_diferente(rel, meta["mes"], mes)
             if civil and meta["mes"] and meta["mes"] != mes:
                 falhas.extend(_mes_diferente(rel, meta["mes"], mes))
@@ -674,7 +696,7 @@ def _ler_goinfra(pasta, base, civil, mes):
                 dados.setdefault(r, {}).setdefault(tipo, {}).update(ok)
                 if civil:
                     dados.setdefault("_arquivos", {}).setdefault(r, {})[tipo] = rel
-                if tipo == "servico" and meta["bdi"]:
+                if tipo == "servico" and (meta["bdi"] or civil and meta["bdi"] is not None):
                     dados.setdefault("_bdi", {})[r] = meta["bdi"]
     return dict(dados, _alertas=alertas, _falhas=falhas)
 
@@ -718,9 +740,9 @@ if __name__ == "__main__" and sys.argv[1:2] == ["--ler"]:
     if _f == "ORSE" and (not (_dados or {}).get("_regime_confirmado")
                          or _dados["_entradas"] != entradas_orse(_mes, (Path(_base),))):
         _dados = None
-    if _f in ("GOINFRA_CIVIS", "SINAPI_CIVIL") and "_entradas" in (_dados or {}):
+    if _f in ("GOINFRA_CIVIS", "SINAPI_CIVIL") and _dados:
         if (not _dados.get("_descricoes_integrais")
-                or _dados["_entradas"] != _entradas_civis(Path(_base) / _rel, Path(_base))):
+                or _dados.get("_entradas") != _entradas_civis(Path(_base) / _rel, Path(_base))):
             _dados = None
     if not _dados:
         _dados = _ler_edicao(_f, _base, _rel, _mes)

@@ -30,9 +30,10 @@ class TestComposicaoEdificacao(unittest.TestCase):
         pasta = self.enterContext(TemporaryDirectory())
         self.raiz = Path(pasta)
         self.rev = self.raiz / "R1"
-        for nome in ("INDICE", "DL", "PASTA_UNIDADE", "ANALITICO"):
+        for nome in ("INDICE", "DL", "BIBLIOTECA", "PASTA_UNIDADE", "ANALITICO"):
             self.enterContext(patch.object(T, nome, self.raiz / nome))
         self.enterContext(patch.object(U, "MOTIVO", {}))
+        self.enterContext(patch.object(U, "TRAVA", self.raiz / "pesado.lock"))
         self.enterContext(patch.object(C.N, "BASE", Path(__file__).resolve().parents[1]))
         self.enterContext(patch.object(C.sei_unidades, "estado", side_effect=lambda nome: self.raiz / "estado" / nome))
         self.enterContext(patch.object(C.AN, "acesso_processo_avulso", return_value=True))
@@ -263,11 +264,10 @@ class TestComposicaoEdificacao(unittest.TestCase):
         servicos = self.linhas_037()
         self.assertEqual(len(servicos), 3)
         resultado = self.resolver(*servicos)
-        componentes = resultado["decididos"]
+        componentes = [d for d in resultado["decididos"] if d.get("exige_confirmacao")]
         self.assertEqual(len(componentes), 3)
         self.assertIn("instalação", componentes[0]["motivo"])
-        self.assertEqual(resultado["itens"], [])
-        self.ia.assert_not_called()
+        self.assertEqual({i["id"] for i in resultado["itens"]}, {s["id"] for s in servicos})
 
         self.preparar([self.modelo_instalado(servicos)])
         item, = self.resolver(*servicos)["itens"]
@@ -276,15 +276,16 @@ class TestComposicaoEdificacao(unittest.TestCase):
         alterados = [dict(s, localizacao="") for s in servicos]
         self.assertEqual(len(self.resolver(*alterados)["itens"]), 1)
         alterados[0]["quant"] = "13"
-        self.assertEqual(len(self.resolver(*alterados)["decididos"]), 3)
-        self.ia.assert_not_called()
+        resultado = self.resolver(*alterados)
+        self.assertEqual(sum(bool(d.get("exige_confirmacao")) for d in resultado["decididos"]), 3)
 
     def test_instalacao_de_luminarias_bloqueia_conjunto_no_mesmo_local(self):
         servicos = self.linhas_037()
         self.preparar([self.modelo_instalado(servicos)])
         sobreposta = dict(servicos[1], id="instalacao", descricao="Instalação de luminárias")
         resultado = self.resolver(*servicos, sobreposta)
-        self.assertEqual(resultado["itens"], [])
+        self.assertFalse(any(i.get("memoria_conjunto") for i in resultado["itens"]))
+        self.assertEqual({i["id"] for i in resultado["itens"]}, {s["id"] for s in [*servicos, sobreposta]})
         self.assertEqual({d["servico_id"] for d in resultado["decididos"]},
                          {s["id"] for s in [*servicos, sobreposta]})
 
@@ -363,7 +364,8 @@ class TestComposicaoEdificacao(unittest.TestCase):
     def test_fonte_local_so_entra_com_recurso_municipal_e_justificativa(self):
         s = self.servico
         T._gravar_indice("GOINFRA_CIVIS", MES, {
-            r: {"servico": {"020001": [20, s["descricao"], s["un"]]}} for r in REGIMES})
+            **{r: {"servico": {"020001": [20, s["descricao"], s["un"]]}} for r in REGIMES},
+            "_bdi": dict.fromkeys(REGIMES, 0)})
         T._gravar_indice("ORSE", MES, {
             r: {"composicao": {"300": [22, s["descricao"], s["un"]]}} for r in REGIMES})
         preparar_catalogo(self.catalogo, [], {"SINAPI": MES, "GOINFRA_CIVIS": MES, "ORSE": MES})
@@ -381,7 +383,8 @@ class TestComposicaoEdificacao(unittest.TestCase):
         municipal = C.resolver_grupo("202600000000001", [s], self.catalogo, self.rev,
                                      origem_recurso={"tipo": "sem_uniao"})
         self.assertEqual(municipal["itens"][0]["referencia"]["fonte"], "GOINFRA_CIVIS")
-        self.assertIn("adequação", municipal["decididos"][0]["motivo"])
+        self.assertEqual(municipal["itens"][0]["custos"], dict.fromkeys(REGIMES, 20))
+        self.assertFalse(municipal["decididos"])
         self.assertFalse(divergencia_normativa({"fonte": "ORSE"}, {"tipo": "sem_uniao"}))
 
     def test_cotacao_normativa_exige_rastreio_das_fontes_prioritarias(self):
@@ -392,6 +395,18 @@ class TestComposicaoEdificacao(unittest.TestCase):
         self.assertIsNone(cotacao["pesquisa"]["II"])
         self.assertEqual(cotacao["situacao"], "pesquisa pendente")
         self.assertIsNone(cotacao["preco"])
+
+    def test_codigo_local_exato_nao_impede_adaptacao_sinapi_com_uniao(self):
+        s = self.servico
+        T._gravar_indice("ORSE", MES, {
+            r: {"composicao": {"300": [22, s["descricao"], s["un"]]}} for r in REGIMES})
+        preparar_catalogo(self.catalogo, [], {"SINAPI": MES, "ORSE": MES})
+        self.propor(s1=self.adaptacao(self.troca()))
+        resultado = C.resolver_grupo("202600000000001", [s], self.catalogo, self.rev,
+                                    origem_recurso={"tipo": "uniao"})
+        composta, = resultado["composicoes"]
+        self.assertEqual(composta["base"]["fonte"], "SINAPI")
+        self.assertFalse(resultado["itens"][0].get("bloqueio_normativo"))
 
     def test_oficial_direto_vence_composicao_confirmada(self):
         self.propor(s1=self.adaptacao(self.troca()))
