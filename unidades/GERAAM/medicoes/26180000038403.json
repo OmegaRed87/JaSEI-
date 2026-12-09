@@ -1,0 +1,1109 @@
+{
+ "resumo": "A 14ª medição consolidada soma R$ 6.855.511,47, dos quais R$ 3.750.193,13 já foram liquidados na parcial. O boletim usa valor e prazo diferentes do contrato assinado e há diferenças entre serviços executados, croquis e quantidades faturadas. O complemento bruto de R$ 3.105.318,34 depende de saneamento técnico, contratual e documental.",
+ "contrato": "014/2025 - Consórcio CFJ",
+ "medicao": "14ª medição consolidada, 01/11/2026 a 30/11/2026, incluindo a parcial de 01 a 15/11",
+ "orgao": "SEINFRA",
+ "anteriores": [
+  {
+   "medicao": "1ª",
+   "processo": null,
+   "valor": "R$ 5.638.287,67",
+   "onde": "não encontrada",
+   "fonte_do_valor": "Cronograma 12334601, mês 1, a preços iniciais."
+  },
+  {
+   "medicao": "2ª",
+   "processo": null,
+   "valor": "R$ 9.922.440,79",
+   "onde": "não encontrada",
+   "fonte_do_valor": "Cronograma 12334601, mês 2, a preços iniciais."
+  },
+  {
+   "medicao": "3ª",
+   "processo": null,
+   "valor": "R$ 4.387.338,76",
+   "onde": "não encontrada",
+   "fonte_do_valor": "Cronograma 12334601, mês 3, a preços iniciais."
+  },
+  {
+   "medicao": "4ª",
+   "processo": null,
+   "valor": "R$ 6.052.514,41",
+   "onde": "não encontrada",
+   "fonte_do_valor": "Cronograma 12334601, mês 4, a preços iniciais."
+  },
+  {
+   "medicao": "5ª",
+   "processo": null,
+   "valor": "R$ 7.745.326,89",
+   "onde": "não encontrada",
+   "fonte_do_valor": "Cronograma 12334601, mês 5, a preços iniciais."
+  },
+  {
+   "medicao": "6ª",
+   "processo": null,
+   "valor": "R$ 8.303.635,69",
+   "onde": "não encontrada",
+   "fonte_do_valor": "Cronograma 12334601, mês 6, a preços iniciais."
+  },
+  {
+   "medicao": "7ª",
+   "processo": null,
+   "valor": "R$ 1.601.967,10",
+   "onde": "não encontrada",
+   "fonte_do_valor": "Cronograma 12334601, mês 7, a preços iniciais."
+  },
+  {
+   "medicao": "8ª",
+   "processo": null,
+   "valor": "R$ 3.505.981,90",
+   "onde": "não encontrada",
+   "fonte_do_valor": "Cronograma 12334601, mês 8, a preços iniciais."
+  },
+  {
+   "medicao": "9ª",
+   "processo": null,
+   "valor": "R$ 3.287.067,32",
+   "onde": "não encontrada",
+   "fonte_do_valor": "Cronograma 12334601, mês 9, a preços iniciais."
+  },
+  {
+   "medicao": "10ª",
+   "processo": null,
+   "valor": "R$ 7.331.288,42",
+   "onde": "não encontrada",
+   "fonte_do_valor": "Cronograma 12334601, mês 10, a preços iniciais."
+  },
+  {
+   "medicao": "11ª",
+   "processo": null,
+   "valor": "R$ 5.050.163,99",
+   "onde": "não encontrada",
+   "fonte_do_valor": "Cronograma 12334601, mês 11, a preços iniciais."
+  },
+  {
+   "medicao": "12ª",
+   "processo": null,
+   "valor": "R$ 6.193.991,79",
+   "onde": "não encontrada",
+   "fonte_do_valor": "Cronograma 12334601, mês 12, a preços iniciais."
+  },
+  {
+   "medicao": "13ª",
+   "processo": null,
+   "valor": "R$ 5.936.619,81",
+   "onde": "não encontrada",
+   "fonte_do_valor": "Cronograma 12334601, mês 13, a preços iniciais."
+  }
+ ],
+ "totais": {
+  "contratado": null,
+  "acumulado_anterior": "R$ 74.956.624,54",
+  "periodo": "R$ 6.344.403,76",
+  "executado": "R$ 81.301.028,30",
+  "a_executar": null,
+  "executado_pct": "50,64 % sobre o lote",
+  "contrato_assinado": "R$ 37.641.958,91",
+  "base_boletim": "R$ 160.544.386,81",
+  "saldo_boletim": "R$ 79.243.358,51",
+  "observacao": "Valores a preços iniciais. O histórico e o saldo são os declarados no boletim. Falta comprovar o valor contratado vigente. Os saldos por linha usam as quantidades previstas no lote, antes da conciliação física. Nas linhas de transporte, o preço remunera a distância e a quantidade de referência aparece separadamente. A classificação de cada linha confronta os dados visíveis do boletim e da planilha do lote. A base contratual, o histórico independente e as frações de administração local são verificações próprias ao final da lista de itens."
+ },
+ "itens": [
+  {
+   "item": "1.1.1 Mobilização",
+   "situacao": "confere",
+   "observacao": "Preço unitário inicial de R$ 458.806,60 nas duas planilhas. Quantidade prevista no lote 1,00, período 0,00, acumulado 0,50 e saldo 0,50 (cj). Valor inicial medido no mês R$ 0,00.",
+   "onde": "Planilha 12187117, pág. 6, e boletim 12334581, pág. 1, linha 1.1.1."
+  },
+  {
+   "item": "1.2.1 Escritório",
+   "situacao": "confere",
+   "observacao": "Preço unitário inicial de R$ 1.373,29 nas duas planilhas. Quantidade prevista no lote 120,00, período 0,00, acumulado 60,00 e saldo 60,00 (m²). Valor inicial medido no mês R$ 0,00.",
+   "onde": "Planilha 12187117, pág. 6, e boletim 12334581, pág. 1, linha 1.2.1."
+  },
+  {
+   "item": "1.3.1 Placa",
+   "situacao": "confere",
+   "observacao": "Preço unitário inicial de R$ 480,91 nas duas planilhas. Quantidade prevista no lote 24,00, período 1,86, acumulado 23,70 e saldo 0,30 (m²). Valor inicial medido no mês R$ 894,49.",
+   "onde": "Planilha 12187117, pág. 6, e boletim 12334581, pág. 1, linha 1.3.1."
+  },
+  {
+   "item": "1.4.1.1 Engenheiro pleno",
+   "situacao": "confere",
+   "observacao": "Preço unitário inicial de R$ 25.887,09 nas duas planilhas. Quantidade prevista no lote 12,00, período 0,47, acumulado 5,96 e saldo 6,04 (mês). Valor inicial medido no mês R$ 12.166,93.",
+   "onde": "Planilha 12187117, pág. 6, e boletim 12334581, pág. 1, linha 1.4.1.1."
+  },
+  {
+   "item": "1.4.1.2 Engenheiro júnior",
+   "situacao": "confere",
+   "observacao": "Preço unitário inicial de R$ 22.727,41 nas duas planilhas. Quantidade prevista no lote 24,00, período 0,93, acumulado 11,85 e saldo 12,15 (mês). Valor inicial medido no mês R$ 21.136,49.",
+   "onde": "Planilha 12187117, pág. 6, e boletim 12334581, pág. 1, linha 1.4.1.2."
+  },
+  {
+   "item": "1.4.1.3 Encarregado",
+   "situacao": "confere",
+   "observacao": "Preço unitário inicial de R$ 6.878,37 nas duas planilhas. Quantidade prevista no lote 24,00, período 0,93, acumulado 11,85 e saldo 12,15 (mês). Valor inicial medido no mês R$ 6.396,88.",
+   "onde": "Planilha 12187117, pág. 6, e boletim 12334581, pág. 1, linha 1.4.1.3."
+  },
+  {
+   "item": "1.4.1.4 Assistente de engenharia",
+   "situacao": "confere",
+   "observacao": "Preço unitário inicial de R$ 6.369,28 nas duas planilhas. Quantidade prevista no lote 24,00, período 0,93, acumulado 11,85 e saldo 12,15 (mês). Valor inicial medido no mês R$ 5.923,43.",
+   "onde": "Planilha 12187117, pág. 6, e boletim 12334581, pág. 1, linha 1.4.1.4."
+  },
+  {
+   "item": "1.4.1.5 Apontador",
+   "situacao": "confere",
+   "observacao": "Preço unitário inicial de R$ 4.990,61 nas duas planilhas. Quantidade prevista no lote 48,00, período 1,86, acumulado 23,70 e saldo 24,30 (mês). Valor inicial medido no mês R$ 9.282,53.",
+   "onde": "Planilha 12187117, pág. 6, e boletim 12334581, pág. 1, linha 1.4.1.5."
+  },
+  {
+   "item": "1.4.1.6 Caminhonete diesel",
+   "situacao": "confere",
+   "observacao": "Preço unitário inicial de R$ 109,40 nas duas planilhas. Quantidade prevista no lote 528,00, período 20,39, acumulado 260,58 e saldo 267,42 (CHP). Valor inicial medido no mês R$ 2.230,67.",
+   "onde": "Planilha 12187117, pág. 6, e boletim 12334581, pág. 1, linha 1.4.1.6."
+  },
+  {
+   "item": "1.4.1.7 Caminhonete diesel",
+   "situacao": "confere",
+   "observacao": "Preço unitário inicial de R$ 45,88 nas duas planilhas. Quantidade prevista no lote 2.112,00, período 81,53, acumulado 1.042,33 e saldo 1.069,67 (CHI). Valor inicial medido no mês R$ 3.740,60.",
+   "onde": "Planilha 12187117, pág. 6, e boletim 12334581, pág. 1, linha 1.4.1.7."
+  },
+  {
+   "item": "1.4.1.8 Caminhonete simples",
+   "situacao": "confere",
+   "observacao": "Preço unitário inicial de R$ 80,53 nas duas planilhas. Quantidade prevista no lote 2.112,00, período 81,53, acumulado 1.041,95 e saldo 1.070,05 (CHP). Valor inicial medido no mês R$ 6.565,61.",
+   "onde": "Planilha 12187117, pág. 6, e boletim 12334581, pág. 1, linha 1.4.1.8."
+  },
+  {
+   "item": "1.4.1.9 Caminhonete simples",
+   "situacao": "confere",
+   "observacao": "Preço unitário inicial de R$ 33,41 nas duas planilhas. Quantidade prevista no lote 8.448,00, período 326,10, acumulado 4.167,71 e saldo 4.280,29 (CHI). Valor inicial medido no mês R$ 10.895,00.",
+   "onde": "Planilha 12187117, pág. 6, e boletim 12334581, pág. 1, linha 1.4.1.9."
+  },
+  {
+   "item": "1.4.2.1 Auxiliar de escritório",
+   "situacao": "confere",
+   "observacao": "Preço unitário inicial de R$ 4.136,57 nas duas planilhas. Quantidade prevista no lote 12,00, período 0,47, acumulado 5,96 e saldo 6,04 (mês). Valor inicial medido no mês R$ 1.944,19.",
+   "onde": "Planilha 12187117, pág. 6, e boletim 12334581, pág. 1, linha 1.4.2.1."
+  },
+  {
+   "item": "1.4.2.2 Almoxarife",
+   "situacao": "confere",
+   "observacao": "Preço unitário inicial de R$ 4.880,59 nas duas planilhas. Quantidade prevista no lote 12,00, período 0,47, acumulado 5,96 e saldo 6,04 (mês). Valor inicial medido no mês R$ 2.293,88.",
+   "onde": "Planilha 12187117, pág. 6, e boletim 12334581, pág. 1, linha 1.4.2.2."
+  },
+  {
+   "item": "1.4.2.3 Auxiliar de almoxarife",
+   "situacao": "confere",
+   "observacao": "Preço unitário inicial de R$ 3.127,51 nas duas planilhas. Quantidade prevista no lote 12,00, período 0,47, acumulado 5,96 e saldo 6,04 (mês). Valor inicial medido no mês R$ 1.469,93.",
+   "onde": "Planilha 12187117, pág. 6, e boletim 12334581, pág. 1, linha 1.4.2.3."
+  },
+  {
+   "item": "1.4.2.4 Auxiliar de serviços gerais",
+   "situacao": "confere",
+   "observacao": "Preço unitário inicial de R$ 3.957,30 nas duas planilhas. Quantidade prevista no lote 12,00, período 0,47, acumulado 5,96 e saldo 6,04 (mês). Valor inicial medido no mês R$ 1.859,93.",
+   "onde": "Planilha 12187117, pág. 6, e boletim 12334581, pág. 1, linha 1.4.2.4."
+  },
+  {
+   "item": "1.4.2.5 Vigia diurno",
+   "situacao": "confere",
+   "observacao": "Preço unitário inicial de R$ 21,99 nas duas planilhas. Quantidade prevista no lote 4.320,00, período 166,76, acumulado 2.113,22 e saldo 2.206,78 (h). Valor inicial medido no mês R$ 3.667,05.",
+   "onde": "Planilha 12187117, pág. 6, e boletim 12334581, pág. 1, linha 1.4.2.5."
+  },
+  {
+   "item": "1.4.2.6 Vigia noturno",
+   "situacao": "confere",
+   "observacao": "Preço unitário inicial de R$ 27,41 nas duas planilhas. Quantidade prevista no lote 4.320,00, período 166,76, acumulado 2.113,22 e saldo 2.206,78 (h). Valor inicial medido no mês R$ 4.570,89.",
+   "onde": "Planilha 12187117, pág. 6, e boletim 12334581, pág. 1, linha 1.4.2.6."
+  },
+  {
+   "item": "1.4.2.7 Caminhonete simples",
+   "situacao": "confere",
+   "observacao": "Preço unitário inicial de R$ 80,53 nas duas planilhas. Quantidade prevista no lote 528,00, período 20,39, acumulado 260,58 e saldo 267,42 (CHP). Valor inicial medido no mês R$ 1.642,01.",
+   "onde": "Planilha 12187117, pág. 6, e boletim 12334581, pág. 1, linha 1.4.2.7."
+  },
+  {
+   "item": "1.4.2.8 Caminhonete simples",
+   "situacao": "confere",
+   "observacao": "Preço unitário inicial de R$ 33,41 nas duas planilhas. Quantidade prevista no lote 2.112,00, período 81,53, acumulado 1.042,33 e saldo 1.069,67 (CHI). Valor inicial medido no mês R$ 2.723,92.",
+   "onde": "Planilha 12187117, pág. 6, e boletim 12334581, pág. 1, linha 1.4.2.8."
+  },
+  {
+   "item": "1.4.3.1 Técnico em segurança",
+   "situacao": "confere",
+   "observacao": "Preço unitário inicial de R$ 6.429,42 nas duas planilhas. Quantidade prevista no lote 12,00, período 0,47, acumulado 5,96 e saldo 6,04 (mês). Valor inicial medido no mês R$ 3.021,83.",
+   "onde": "Planilha 12187117, pág. 6, e boletim 12334581, pág. 1, linha 1.4.3.1."
+  },
+  {
+   "item": "1.4.3.2 Ajudante especializado",
+   "situacao": "confere",
+   "observacao": "Preço unitário inicial de R$ 4.162,65 nas duas planilhas. Quantidade prevista no lote 12,00, período 0,47, acumulado 5,96 e saldo 6,04 (mês). Valor inicial medido no mês R$ 1.956,45.",
+   "onde": "Planilha 12187117, pág. 6, e boletim 12334581, pág. 1, linha 1.4.3.2."
+  },
+  {
+   "item": "1.4.3.3 Caminhonete simples",
+   "situacao": "confere",
+   "observacao": "Preço unitário inicial de R$ 80,53 nas duas planilhas. Quantidade prevista no lote 528,00, período 20,39, acumulado 260,58 e saldo 267,42 (CHP). Valor inicial medido no mês R$ 1.642,01.",
+   "onde": "Planilha 12187117, pág. 6, e boletim 12334581, pág. 1, linha 1.4.3.3."
+  },
+  {
+   "item": "1.4.3.4 Caminhonete simples",
+   "situacao": "confere",
+   "observacao": "Preço unitário inicial de R$ 33,41 nas duas planilhas. Quantidade prevista no lote 2.112,00, período 81,53, acumulado 1.042,33 e saldo 1.069,67 (CHI). Valor inicial medido no mês R$ 2.723,92.",
+   "onde": "Planilha 12187117, pág. 6, e boletim 12334581, pág. 1, linha 1.4.3.4."
+  },
+  {
+   "item": "1.4.4.1 Técnico de laboratório",
+   "situacao": "confere",
+   "observacao": "Preço unitário inicial de R$ 6.142,91 nas duas planilhas. Quantidade prevista no lote 24,00, período 0,93, acumulado 11,85 e saldo 12,15 (mês). Valor inicial medido no mês R$ 5.712,91.",
+   "onde": "Planilha 12187117, pág. 6, e boletim 12334581, pág. 1, linha 1.4.4.1."
+  },
+  {
+   "item": "1.4.4.2 Auxiliar de laboratório",
+   "situacao": "confere",
+   "observacao": "Preço unitário inicial de R$ 5.503,44 nas duas planilhas. Quantidade prevista no lote 48,00, período 1,86, acumulado 23,70 e saldo 24,30 (mês). Valor inicial medido no mês R$ 10.236,40.",
+   "onde": "Planilha 12187117, pág. 6, e boletim 12334581, pág. 1, linha 1.4.4.2."
+  },
+  {
+   "item": "1.4.4.3 Caminhonete simples",
+   "situacao": "confere",
+   "observacao": "Preço unitário inicial de R$ 80,53 nas duas planilhas. Quantidade prevista no lote 1.056,00, período 40,77, acumulado 520,98 e saldo 535,02 (CHP). Valor inicial medido no mês R$ 3.283,21.",
+   "onde": "Planilha 12187117, pág. 6, e boletim 12334581, pág. 2, linha 1.4.4.3."
+  },
+  {
+   "item": "1.4.4.4 Caminhonete simples",
+   "situacao": "confere",
+   "observacao": "Preço unitário inicial de R$ 33,41 nas duas planilhas. Quantidade prevista no lote 4.224,00, período 163,05, acumulado 2.083,86 e saldo 2.140,14 (CHI). Valor inicial medido no mês R$ 5.447,50.",
+   "onde": "Planilha 12187117, pág. 7, e boletim 12334581, pág. 2, linha 1.4.4.4."
+  },
+  {
+   "item": "1.4.5.1 Topógrafo",
+   "situacao": "confere",
+   "observacao": "Preço unitário inicial de R$ 4.880,42 nas duas planilhas. Quantidade prevista no lote 24,00, período 0,93, acumulado 11,85 e saldo 12,15 (mês). Valor inicial medido no mês R$ 4.538,79.",
+   "onde": "Planilha 12187117, pág. 7, e boletim 12334581, pág. 2, linha 1.4.5.1."
+  },
+  {
+   "item": "1.4.5.2 Auxiliar de topógrafo",
+   "situacao": "confere",
+   "observacao": "Preço unitário inicial de R$ 2.442,30 nas duas planilhas. Quantidade prevista no lote 48,00, período 1,86, acumulado 23,70 e saldo 24,30 (mês). Valor inicial medido no mês R$ 4.542,68.",
+   "onde": "Planilha 12187117, pág. 7, e boletim 12334581, pág. 2, linha 1.4.5.2."
+  },
+  {
+   "item": "1.4.5.3 Caminhonete simples",
+   "situacao": "confere",
+   "observacao": "Preço unitário inicial de R$ 80,53 nas duas planilhas. Quantidade prevista no lote 1.056,00, período 40,77, acumulado 520,98 e saldo 535,02 (CHP). Valor inicial medido no mês R$ 3.283,21.",
+   "onde": "Planilha 12187117, pág. 7, e boletim 12334581, pág. 2, linha 1.4.5.3."
+  },
+  {
+   "item": "1.4.5.4 Caminhonete simples",
+   "situacao": "confere",
+   "observacao": "Preço unitário inicial de R$ 33,41 nas duas planilhas. Quantidade prevista no lote 4.224,00, período 163,05, acumulado 2.083,86 e saldo 2.140,14 (CHI). Valor inicial medido no mês R$ 5.447,50.",
+   "onde": "Planilha 12187117, pág. 7, e boletim 12334581, pág. 2, linha 1.4.5.4."
+  },
+  {
+   "item": "2.1 Recomposição de base",
+   "situacao": "confere",
+   "observacao": "Preço unitário inicial de R$ 223,13 nas duas planilhas. Quantidade prevista no lote 19.687,52, período 0,00, acumulado 388,03 e saldo 19.299,49 (m³). Valor inicial medido no mês R$ 0,00.",
+   "onde": "Planilha 12187117, pág. 7, e boletim 12334581, pág. 2, linha 2.1."
+  },
+  {
+   "item": "2.2 Carga e descarga",
+   "situacao": "confere",
+   "observacao": "Preço unitário inicial de R$ 5,75 nas duas planilhas. Quantidade prevista no lote 25.593,78, período 0,00, acumulado 504,43 e saldo 25.089,35 (m³). Valor inicial medido no mês R$ 0,00.",
+   "onde": "Planilha 12187117, pág. 7, e boletim 12334581, pág. 2, linha 2.2."
+  },
+  {
+   "item": "2.3 Transporte de entulho",
+   "situacao": "confere",
+   "observacao": "Preço unitário inicial de R$ 1,81 por m³·km nas duas planilhas. Quantidade prevista no lote 25.593,78, período 0,00, acumulado 793,88 e saldo 24.799,90 (m³ de referência). Valor inicial medido no mês R$ 0,00.",
+   "onde": "Planilha 12187117, pág. 7, e boletim 12334581, pág. 2, linha 2.3."
+  },
+  {
+   "item": "2.4 Transporte de brita",
+   "situacao": "confere",
+   "observacao": "Preço unitário inicial de R$ 0,87 por t·km nas duas planilhas. Quantidade prevista no lote 43.312,55, período 0,00, acumulado 1.689,58 e saldo 41.622,97 (t de referência). Valor inicial medido no mês R$ 0,00.",
+   "onde": "Planilha 12187117, pág. 7, e boletim 12334581, pág. 2, linha 2.4."
+  },
+  {
+   "item": "3.1 Reciclagem de base",
+   "situacao": "confere",
+   "observacao": "Preço unitário inicial de R$ 105,96 nas duas planilhas. Quantidade prevista no lote 122.500,13, período 0,00, acumulado 0,00 e saldo 122.500,13 (m³). Valor inicial medido no mês R$ 0,00.",
+   "onde": "Planilha 12187117, pág. 7, e boletim 12334581, pág. 2, linha 3.1."
+  },
+  {
+   "item": "3.2 Transporte de brita",
+   "situacao": "confere",
+   "observacao": "Preço unitário inicial de R$ 1,61 por t·km nas duas planilhas. Quantidade prevista no lote 31.321,06, período 0,00, acumulado 0,00 e saldo 31.321,06 (t de referência). Valor inicial medido no mês R$ 0,00.",
+   "onde": "Planilha 12187117, pág. 8, e boletim 12334581, pág. 2, linha 3.2."
+  },
+  {
+   "item": "4.1 Demolição de pavimento",
+   "situacao": "confere",
+   "observacao": "Preço unitário inicial de R$ 11,25 nas duas planilhas. Quantidade prevista no lote 262.500,28, período 0,00, acumulado 0,00 e saldo 262.500,28 (m²). Valor inicial medido no mês R$ 0,00.",
+   "onde": "Planilha 12187117, pág. 8, e boletim 12334581, pág. 2, linha 4.1."
+  },
+  {
+   "item": "4.2 Carga de entulho",
+   "situacao": "confere",
+   "observacao": "Preço unitário inicial de R$ 6,68 nas duas planilhas. Quantidade prevista no lote 17.062,52, período 0,00, acumulado 0,00 e saldo 17.062,52 (m³). Valor inicial medido no mês R$ 0,00.",
+   "onde": "Planilha 12187117, pág. 8, e boletim 12334581, pág. 2, linha 4.2."
+  },
+  {
+   "item": "4.3 Transporte de entulho",
+   "situacao": "confere",
+   "observacao": "Preço unitário inicial de R$ 1,82 por m³·km nas duas planilhas. Quantidade prevista no lote 17.062,52, período 0,00, acumulado 0,00 e saldo 17.062,52 (m³ de referência). Valor inicial medido no mês R$ 0,00.",
+   "onde": "Planilha 12187117, pág. 8, e boletim 12334581, pág. 2, linha 4.3."
+  },
+  {
+   "item": "4.4 Remoção de camada granular",
+   "situacao": "confere",
+   "observacao": "Preço unitário inicial de R$ 8,52 nas duas planilhas. Quantidade prevista no lote 52.500,06, período 0,00, acumulado 0,00 e saldo 52.500,06 (m³). Valor inicial medido no mês R$ 0,00.",
+   "onde": "Planilha 12187117, pág. 8, e boletim 12334581, pág. 2, linha 4.4."
+  },
+  {
+   "item": "4.5 Carga de material granular",
+   "situacao": "confere",
+   "observacao": "Preço unitário inicial de R$ 6,68 nas duas planilhas. Quantidade prevista no lote 68.250,07, período 0,00, acumulado 0,00 e saldo 68.250,07 (m³). Valor inicial medido no mês R$ 0,00.",
+   "onde": "Planilha 12187117, pág. 8, e boletim 12334581, pág. 2, linha 4.5."
+  },
+  {
+   "item": "4.6 Transporte de material granular",
+   "situacao": "confere",
+   "observacao": "Preço unitário inicial de R$ 1,82 por m³·km nas duas planilhas. Quantidade prevista no lote 68.250,07, período 0,00, acumulado 0,00 e saldo 68.250,07 (m³ de referência). Valor inicial medido no mês R$ 0,00.",
+   "onde": "Planilha 12187117, pág. 8, e boletim 12334581, pág. 3, linha 4.6."
+  },
+  {
+   "item": "4.7 Base estabilizada",
+   "situacao": "confere",
+   "observacao": "Preço unitário inicial de R$ 113,47 nas duas planilhas. Quantidade prevista no lote 52.500,06, período 0,00, acumulado 0,00 e saldo 52.500,06 (m³). Valor inicial medido no mês R$ 0,00.",
+   "onde": "Planilha 12187117, pág. 8, e boletim 12334581, pág. 3, linha 4.7."
+  },
+  {
+   "item": "4.8 Transporte de brita",
+   "situacao": "confere",
+   "observacao": "Preço unitário inicial de R$ 1,22 por t·km nas duas planilhas. Quantidade prevista no lote 23.625,02, período 0,00, acumulado 0,00 e saldo 23.625,02 (t de referência). Valor inicial medido no mês R$ 0,00.",
+   "onde": "Planilha 12187117, pág. 8, e boletim 12334581, pág. 3, linha 4.8."
+  },
+  {
+   "item": "4.9 Indenização de jazida",
+   "situacao": "confere",
+   "observacao": "Preço unitário inicial de R$ 5,58 nas duas planilhas. Quantidade prevista no lote 36.750,04, período 0,00, acumulado 0,00 e saldo 36.750,04 (m³). Valor inicial medido no mês R$ 0,00.",
+   "onde": "Planilha 12187117, pág. 8, e boletim 12334581, pág. 3, linha 4.9."
+  },
+  {
+   "item": "4.10 Transporte de material de jazida",
+   "situacao": "confere",
+   "observacao": "Preço unitário inicial de R$ 1,82 por m³·km nas duas planilhas. Quantidade prevista no lote 47.775,05, período 0,00, acumulado 0,00 e saldo 47.775,05 (m³ de referência). Valor inicial medido no mês R$ 0,00.",
+   "onde": "Planilha 12187117, pág. 8, e boletim 12334581, pág. 3, linha 4.10."
+  },
+  {
+   "item": "5.1 Fresagem",
+   "situacao": "diverge",
+   "observacao": "Preço unitário inicial de R$ 6,61 nas duas planilhas. Quantidade prevista no lote 875.000,92, período 0,00, acumulado 875.000,92 e saldo 0,00 (m²). Valor inicial medido no mês R$ 0,00. Memória pág. 32. Há 813.013,07 m² executados sem saldo (5.4).",
+   "onde": "Planilha 12187117, pág. 8, e boletim 12334581, pág. 3, linha 5.1."
+  },
+  {
+   "item": "5.2 Transporte de fresado",
+   "situacao": "diverge",
+   "observacao": "Preço unitário inicial de R$ 1,57 por m³·km nas duas planilhas. Quantidade prevista no lote 56.875,06, período 0,00, acumulado 56.875,06 e saldo 0,00 (m³ de referência). Valor inicial medido no mês R$ 0,00. Memória pág. 32. A diferença na coluna transporte é 38.196,45. Conciliar sua unidade com a distância do boletim (5.4 e 5.7).",
+   "onde": "Planilha 12187117, pág. 8, e boletim 12334581, pág. 3, linha 5.2."
+  },
+  {
+   "item": "6.1 Geogrelha",
+   "situacao": "confere",
+   "observacao": "Preço unitário inicial de R$ 17,10 nas duas planilhas. Quantidade prevista no lote 210.000,22, período 0,00, acumulado 0,00 e saldo 210.000,22 (m²). Valor inicial medido no mês R$ 0,00.",
+   "onde": "Planilha 12187117, pág. 8, e boletim 12334581, pág. 3, linha 6.1."
+  },
+  {
+   "item": "7.1 Pavimento de concreto",
+   "situacao": "confere",
+   "observacao": "Preço unitário inicial de R$ 161,34 nas duas planilhas. Quantidade prevista no lote 113.750,12, período 0,00, acumulado 0,00 e saldo 113.750,12 (m²). Valor inicial medido no mês R$ 0,00.",
+   "onde": "Planilha 12187117, pág. 8, e boletim 12334581, pág. 3, linha 7.1."
+  },
+  {
+   "item": "8.1 Pintura de ligação",
+   "situacao": "diverge",
+   "observacao": "Preço unitário inicial de R$ 0,14 nas duas planilhas. Quantidade prevista no lote 3.202.503,36, período 227.744,04, acumulado 2.521.237,63 e saldo 681.265,73 (m²). Valor inicial medido no mês R$ 31.884,17. O total mensal coincide com a memória, pág. 108. A área da Rua 219 diverge do croqui e a base acumulada da emulsão exige conciliação (5.5 e 5.6).",
+   "onde": "Planilha 12187117, pág. 9, e boletim 12334581, pág. 3, linha 8.1."
+  },
+  {
+   "item": "9.1 Aplicação de CBUQ",
+   "situacao": "diverge",
+   "observacao": "Preço unitário inicial de R$ 1.102,81 nas duas planilhas. Quantidade prevista no lote 74.812,58, período 5.213,03, acumulado 59.604,62 e saldo 15.207,96 (m³). Valor inicial medido no mês R$ 5.748.981,61. A memória, pág. 156, confirma o total do boletim. A parcela da Rua 219 diverge do croqui e falta esclarecer a data de aplicação na Rua 206 (5.5 e 5.8).",
+   "onde": "Planilha 12187117, pág. 9, e boletim 12334581, pág. 3, linha 9.1."
+  },
+  {
+   "item": "9.2 Transporte de CBUQ",
+   "situacao": "diverge",
+   "observacao": "Preço unitário inicial de R$ 0,52 por t·km nas duas planilhas. Quantidade prevista no lote 179.550,19, período 0,00, acumulado 178.355,58 e saldo 1.194,61 (t de referência). Valor inicial medido no mês R$ 0,00. A memória da pág. 156 declara 90.868,84 sem saldo. O valor previsto já foi consumido, embora a coluna física do boletim conserve saldo nominal (5.4).",
+   "onde": "Planilha 12187117, pág. 9, e boletim 12334581, pág. 3, linha 9.2."
+  },
+  {
+   "item": "10.1 Microrrevestimento",
+   "situacao": "confere",
+   "observacao": "Preço unitário inicial de R$ 7,23 nas duas planilhas. Quantidade prevista no lote 140.000,15, período 0,00, acumulado 0,00 e saldo 140.000,15 (m²). Valor inicial medido no mês R$ 0,00.",
+   "onde": "Planilha 12187117, pág. 9, e boletim 12334581, pág. 3, linha 10.1."
+  },
+  {
+   "item": "10.2 Transporte de brita",
+   "situacao": "confere",
+   "observacao": "Preço unitário inicial de R$ 1,61 por t·km nas duas planilhas. Quantidade prevista no lote 4.200,00, período 0,00, acumulado 0,00 e saldo 4.200,00 (t de referência). Valor inicial medido no mês R$ 0,00.",
+   "onde": "Planilha 12187117, pág. 9, e boletim 12334581, pág. 3, linha 10.2."
+  },
+  {
+   "item": "11.1 Fornecimento de emulsão RR-2C",
+   "situacao": "diverge",
+   "observacao": "Preço unitário inicial de R$ 3.942,41 nas duas planilhas. Quantidade prevista no lote 1.441,13, período 102,43, acumulado 1.161,06 e saldo 280,07 (t). Valor inicial medido no mês R$ 403.821,06. A massa mensal coincide com a memória. A base acumulada do fornecimento excede a da pintura (5.6).",
+   "onde": "Planilha 12187117, pág. 9, e boletim 12334581, pág. 3, linha 11.1."
+  },
+  {
+   "item": "11.2 Fornecimento de emulsão RC-1C-E",
+   "situacao": "confere",
+   "observacao": "Preço unitário inicial de R$ 4.671,35 nas duas planilhas. Quantidade prevista no lote 441,00, período 0,00, acumulado 0,00 e saldo 441,00 (t). Valor inicial medido no mês R$ 0,00.",
+   "onde": "Planilha 12187117, pág. 9, e boletim 12334581, pág. 3, linha 11.2."
+  },
+  {
+   "item": "12.1 Transporte de emulsão RR-2C",
+   "situacao": "diverge",
+   "observacao": "Preço unitário inicial de R$ 82,75 nas duas planilhas. Quantidade prevista no lote 1.441,13, período 102,43, acumulado 1.161,06 e saldo 280,07 (t). Valor inicial medido no mês R$ 8.476,08. A massa mensal coincide com o fornecimento. A área acumulada usada no transporte excede a da pintura (5.6).",
+   "onde": "Planilha 12187117, pág. 9, e boletim 12334581, pág. 3, linha 12.1."
+  },
+  {
+   "item": "12.2 Transporte de emulsão RC-1C-E",
+   "situacao": "confere",
+   "observacao": "Preço unitário inicial de R$ 82,75 nas duas planilhas. Quantidade prevista no lote 441,00, período 0,00, acumulado 0,00 e saldo 441,00 (t). Valor inicial medido no mês R$ 0,00.",
+   "onde": "Planilha 12187117, pág. 9, e boletim 12334581, pág. 3, linha 12.2."
+  },
+  {
+   "item": "Soma do período e abatimento",
+   "situacao": "confere",
+   "observacao": "Os cinco grupos com movimento somam R$ 6.344.403,76 a preços iniciais. Com o reajuste, as quatro notas somam R$ 6.855.511,47. Deduzida a parcial de R$ 3.750.193,13, o complemento bruto é R$ 3.105.318,34.",
+   "onde": "12334581, pág. 3, 12197573 e 12335722"
+  },
+  {
+   "item": "Valor e prazo aplicáveis ao mês",
+   "situacao": "diverge",
+   "observacao": "O valor e o prazo do contrato assinado divergem do boletim e do atesto (5.1).",
+   "onde": "12187115, cláusulas 3.2.1 e 5.1, e 12335722"
+  },
+  {
+   "item": "Acumulado independente das medições anteriores",
+   "situacao": "não verificável",
+   "observacao": "As 13 parcelas do cronograma somam R$ 74.956.624,54. Faltam os processos individuais para validar o histórico por serviço (5.2).",
+   "onde": "12334601, págs. 1 e 2"
+  },
+  {
+   "item": "Saldo contratual vigente",
+   "situacao": "não verificável",
+   "observacao": "R$ 79.243.358,51 é o saldo aritmético sobre a base do lote. Faltam o instrumento vigente e a conciliação do histórico (5.1 e 5.2).",
+   "onde": "12334581 e 12335722"
+  },
+  {
+   "item": "Índices e efeitos do reajuste",
+   "situacao": "não verificável",
+   "observacao": "A diferença entre bruto e preços iniciais confere. Faltam o ato e a memória dos índices (5.9).",
+   "onde": "12187115, cláusula 3.4.1, e 12334581"
+  },
+  {
+   "item": "Administração local, precisão das frações",
+   "situacao": "não verificável",
+   "observacao": "O avanço de R$ 6.193.162,92 sobre R$ 160.544.386,81 corresponde a 3,86% no período. A memória informa 49,35% acumulados e linhas de pessoal do boletim mostram 49,62%. Não há precisão suficiente para atribuir toda a diferença ao arredondamento (5.13).",
+   "onde": "Memória 12334976, pág. 1, e boletim 12334581, pág. 1."
+  }
+ ],
+ "pendencias": [
+  "5.1 Base contratual, prazo e garantia. Juntar a cadeia contratual, a proposta aprovada, os atos de alteração, a publicação e a garantia vigente. Demonstrar a cobertura dos serviços de novembro e esclarecer o percentual da fiança.",
+  "5.2 Histórico e memória do saldo. Identificar os números das medições anteriores e apresentar os boletins e o quadro legível com serviços medidos, liquidados e pagos. Vincular os saldos à base vigente.",
+  "5.3 Ordens específicas e datas. Juntar a 34ª OS e comprovar a autorização anterior à execução de cada trecho. Corrigir as datas nos atestos.",
+  "5.4 Serviços executados além do saldo. Conciliar volumes, massas, distâncias ponderadas e valores por OS, trecho e competência. Identificar o suporte contratual dos excedentes e sua destinação, sem faturá-los automaticamente.",
+  "5.5 Rua 219 e contraprova topográfica. Apresentar a contraprova, conciliar com a 35ª OS e reapresentar os croquis das duas etapas com a assinatura do fiscal. Indicar a repercussão nas linhas medidas.",
+  "5.6 Emulsão e pintura de ligação. Justificar a base acumulada por trecho e por serviço, inclusive remendo profundo, e indicar o reflexo nos itens 8.1, 11.1 e 12.1.",
+  "5.7 Assinaturas e distâncias de transporte. Reapresentar as peças assinadas, confirmar origem, destino, distância e rota. A repetição de folha da Rua 209 não demonstrou cobrança em dobro.",
+  "5.8 Ensaios, sondagens e condições de execução. Conciliar ensaios, frequência, traço, furos, fotos e diários. Demonstrar pista seca na pintura e aplicação nos dias de chuva, especialmente em 11 e 17/11. Confirmar a data de execução na Rua 206 e colher a assinatura do fiscal.",
+  "5.9 Reajuste sem instrumento e índices demonstrados. Juntar apostila, datas de efeito e memória por item. Conferir índices e abatimento da parcial antes de reconhecer o reajuste.",
+  "5.10 Designação e cobertura das ARTs. Apresentar o ato legível e confirmar a cobertura técnica de novembro, inclusive topografia, com os registros correspondentes.",
+  "5.11 Regularidade e escrituração. Demonstrar a regularidade municipal em 23/11, conferir o original do CRF da parcial e juntar declaração das faturas contabilizadas e comprovante previdenciário de outubro identificado por obra.",
+  "5.12 Condições financeiras da parcial e do complemento. Comprovar a regra que autorizou a parcial, o estágio da certificação, as retenções, a conta de crédito, a liberação da despesa e o saldo do empenho. Deduzir a parcial uma única vez e individualizar eventual parcela incontroversa."
+ ],
+ "alertas": [
+  "O Relatório 12334993 registra que o fiscal não acompanhou todos os ensaios e levantamentos e comunicou à gestão o risco de conflito de interesses na origem dos dados.",
+  "Os atestos registram ausência de certificação da licitação e do contrato. Os termos de liquidação da parcial não são comprovantes de pagamento.",
+  "Não foi identificado número de processo próprio de medição anterior. O processo da contratação, o do reajuste e os rodapés das OS não identificam boletins anteriores.",
+  "O laudo de segurança 12196613 tem páginas sem conteúdo disponível na extração. Os quadros numéricos de 12196674, 12197059, 12335248 e 12335631 não ficaram legíveis na coleta."
+ ],
+ "processo_base": "25.18.000003459-3",
+ "numero_contrato": "014/2025",
+ "sei_contrato": "12187115",
+ "contratada": "Consórcio CFJ",
+ "cnpj": "51.939.774/0001-13",
+ "modalidade_licitacao": "Concorrência Pública nº 001/2023-SRP, Grupo 03, ARP 062/2023",
+ "objeto": "Manutenção de vias e revitalização do revestimento asfáltico da Região Central de Goiânia, Grupo 03.",
+ "unidade_destino": "Coordenação Executiva do Programa de Pavimentação Asfáltica (CEPPA)",
+ "situacao": "PENDENTE DE SANEAMENTO",
+ "valor_pi": "R$ 6.344.403,76",
+ "reajuste": "R$ 511.107,71",
+ "glosa": null,
+ "valor_bruto": "R$ 6.855.511,47",
+ "valor_por_extenso": "seis milhões, oitocentos e cinquenta e cinco mil, quinhentos e onze reais e quarenta e sete centavos",
+ "observacao_valor_bruto": "O bruto é mensal. As NFs 190 e 189 correspondem ao complemento de R$ 3.105.318,34, com R$ 192.529,74 de retenções declaradas e R$ 2.912.788,60 líquidos nas notas. O abatimento da parcial não constitui glosa. Não há glosa quantificada. Observar os itens 5.1 a 5.12.",
+ "calculo_medicao": "Grupos com movimento a preços iniciais: R$ 151.240,84 de preliminares + R$ 31.884,17 de pintura + R$ 5.748.981,61 de CBUQ + R$ 403.821,06 de emulsão + R$ 8.476,08 de transporte de emulsão = R$ 6.344.403,76. Para CBUQ, 5.213,03 m³ × R$ 1.102,81/m³ = R$ 5.748.981,61. O reajuste de R$ 511.107,71 leva ao bruto mensal.",
+ "achados": [
+  {
+   "tipo": "Pendência",
+   "titulo": "Base contratual, prazo e garantia",
+   "sei": "12187115",
+   "descricao": "A cláusula 3.2.1 fixa R$ 37.641.958,91, por numeral e extenso. A ata do lote, o cadastro da obra, as ARTs e o boletim usam R$ 160.544.386,81. O acumulado do boletim supera o valor do instrumento assinado em R$ 43.659.069,39. A cláusula 5.1 prevê 12 meses desde 18/08/2025 e o atesto aponta 24 meses. A carta de fiança declarada, de R$ 1.882.097,94, equivale aproximadamente a 5% do valor assinado. A cláusula 3.3.1 escreve 5% e três por cento.",
+   "providencia": "Juntar a cadeia contratual, a proposta aprovada, os atos de alteração, a publicação e a garantia vigente. Demonstrar a cobertura dos serviços de novembro e esclarecer o percentual da fiança.",
+   "responsavel": "GERCON"
+  },
+  {
+   "tipo": "Pendência",
+   "titulo": "Histórico e memória do saldo",
+   "sei": "12334581",
+   "descricao": "O cronograma reproduz R$ 74.956.624,54 para as 13 medições anteriores. A coleta não contém os processos individuais, o arquivo de medições nem o mapa. Os demonstrativos 12197059 e 12335631 têm assinatura, mas os quadros não aparecem no material fornecido.",
+   "providencia": "Identificar os números das medições anteriores e apresentar os boletins e o quadro legível com serviços medidos, liquidados e pagos. Vincular os saldos à base vigente.",
+   "responsavel": "CEPPA e GERAAM"
+  },
+  {
+   "tipo": "Pendência",
+   "titulo": "Ordens específicas e datas",
+   "sei": "12334523",
+   "descricao": "A 34ª OS sustenta os serviços do Setor Sul na memória, mas não consta na coleta. A 35ª traz 05/11 no corpo, assinaturas em 25/11 e data de 26/11 no atesto. A 33ª foi assinada em 05/11 e o atesto informa 06/11. A OS geral foi assinada em 08/10/2025, mas os atestos indicam 18/09/2025.",
+   "providencia": "Juntar a 34ª OS e comprovar a autorização anterior à execução de cada trecho. Corrigir as datas nos atestos.",
+   "responsavel": "CEPPA"
+  },
+  {
+   "tipo": "Pendência",
+   "titulo": "Serviços executados além do saldo",
+   "sei": "12334976",
+   "descricao": "Pág. 32: 1.688.013,99 m² de fresagem executados para 875.000,92 m² previstos. O excedente de 813.013,07 m² já era de 745.704,59 m² na parcial. Na coluna de transporte do fresado, 95.071,51 menos 56.875,06 = 38.196,45. Na pág. 156, 269.224,42 menos 178.355,58 = 90.868,84 para transporte de CBUQ. Os três serviços ficaram sem lançamento financeiro novo. A linha 9.2 esgotou o valor e ainda tem diferença física nominal de 1.194,61 entre previsto e acumulado do boletim.",
+   "providencia": "Conciliar volumes, massas, distâncias ponderadas e valores por OS, trecho e competência. Identificar o suporte contratual dos excedentes e sua destinação, sem faturá-los automaticamente.",
+   "responsavel": "CEPPA, contratada e GERCON"
+  },
+  {
+   "tipo": "Pendência",
+   "titulo": "Rua 219 e contraprova topográfica",
+   "sei": "12334629",
+   "descricao": "Pág. 39: croqui com 1.136,36 m² e 34,09 m³. Na memória 12334976 constam 2.162,10 m² e 64,86 m³. Diferenças de 1.025,74 m² e 30,77 m³. O relatório 12334993 deixa a contraprova para momento posterior. Há carimbos do Setor Leste Vila Nova em folhas do Setor Sul. Na soma dos croquis do mês, 5.182,26 m³ de CBUQ e 226.718,33 m² de pintura ficam abaixo dos 5.213,03 m³ e 227.744,04 m² do boletim. A diferença global é de 30,77 m³ e 1.025,71 m².",
+   "providencia": "Apresentar a contraprova, conciliar com a 35ª OS e reapresentar os croquis das duas etapas com a assinatura do fiscal. Indicar a repercussão nas linhas medidas.",
+   "responsavel": "CEPPA, fiscal de topografia e contratada"
+  },
+  {
+   "tipo": "Pendência",
+   "titulo": "Emulsão e pintura de ligação",
+   "sei": "12334976",
+   "descricao": "O período apresenta 227.744,04 m² de pintura e 102,43 t de emulsão à taxa de 0,00045 t/m². O acumulado de 2.579.799,59 m² para emulsão supera em 58.561,96 m² os 2.521.237,63 m² de pintura. A diferença já existia antes de novembro.",
+   "providencia": "Justificar a base acumulada por trecho e por serviço, inclusive remendo profundo, e indicar o reflexo nos itens 8.1, 11.1 e 12.1.",
+   "responsavel": "Fiscalização e contratada"
+  },
+  {
+   "tipo": "Pendência",
+   "titulo": "Assinaturas e distâncias de transporte",
+   "sei": "12334620",
+   "descricao": "O Despacho 336 apontou falta de assinatura do fiscal nos croquis, demonstrativos de distâncias e ensaios. A ressalva permanece nas duas etapas. Há folhas duplicadas da Rua 209, origem da Rua 265-A para a Rua 265B e rotas a justificar na Rua 200C e Viela 1.",
+   "providencia": "Reapresentar as peças assinadas, confirmar origem, destino, distância e rota. A repetição de folha da Rua 209 não demonstrou cobrança em dobro.",
+   "responsavel": "Fiscalização e contratada"
+  },
+  {
+   "tipo": "Pendência",
+   "titulo": "Ensaios, sondagens e condições de execução",
+   "sei": "12334656",
+   "descricao": "No 12188193, resumos de 6, 11 e 14/11 divergem das fichas. A de 6/11 registra fluência de 0,37 mm frente à faixa de 2 a 4 mm. Os traços 04 e 05 precisam ser conciliados. Há divergências de via ou identificação dos furos 1057, 1036, 1069, 1071, 1079 e 1102. Fotos de dezembro exigem vinculação ao trecho executado. Na Rua 206 a foto de aplicação é de 16/11 e o serviço integra a parcial encerrada em 15/11.",
+   "providencia": "Conciliar ensaios, frequência, traço, furos, fotos e diários. Demonstrar pista seca na pintura e aplicação nos dias de chuva, especialmente em 11 e 17/11. Confirmar a data de execução na Rua 206 e colher a assinatura do fiscal.",
+   "responsavel": "CEPPA e contratada"
+  },
+  {
+   "tipo": "Pendência",
+   "titulo": "Reajuste sem instrumento e índices demonstrados",
+   "sei": "12334581",
+   "descricao": "O reajuste de R$ 511.107,71 fecha com as NFs 183 e 189 e com o total impresso menos os preços iniciais. A cláusula 3.4.1 exige índices por família. A planilha informa bases GOINFRA nov/22, SINAPI dez/22, SICRO out/22 e ANP jan/23. O processo 26.18.000003147-6 trata do segundo reajuste.",
+   "providencia": "Juntar apostila, datas de efeito e memória por item. Conferir índices e abatimento da parcial antes de reconhecer o reajuste.",
+   "responsavel": "GERCON e GERAAM"
+  },
+  {
+   "tipo": "Pendência",
+   "titulo": "Designação e cobertura das ARTs",
+   "sei": "12187120",
+   "descricao": "A extração da Portaria 134/2025 tem caracteres corrompidos. A OS e os atestos identificam Bruno como gestor e fiscal. As ARTs de execução e fiscalização registram previsão de término em 08/10/2026 e 18/08/2026, anteriores ao mês medido.",
+   "providencia": "Apresentar o ato legível e confirmar a cobertura técnica de novembro, inclusive topografia, com os registros correspondentes.",
+   "responsavel": "CEPPA e contratada"
+  },
+  {
+   "tipo": "Pendência",
+   "titulo": "Regularidade e escrituração",
+   "sei": "12334827",
+   "descricao": "A certidão municipal foi emitida em 24/11, um dia depois das NFs 183 e 184. As declarações de 04/11 e 02/12 se referem à escrituração do contador e não identificam os serviços da fatura do consórcio. A folha, a DCTFWeb e as guias de outubro devem ser vinculadas ao recolhimento da competência. O item 19 da minuta 349 menciona setembro.",
+   "providencia": "Demonstrar a regularidade municipal em 23/11, conferir o original do CRF da parcial e juntar declaração das faturas contabilizadas e comprovante previdenciário de outubro identificado por obra.",
+   "responsavel": "Contratada, CEPPA e setor financeiro"
+  },
+  {
+   "tipo": "Pendência",
+   "titulo": "Condições financeiras da parcial e do complemento",
+   "sei": "12335722",
+   "descricao": "A cláusula 3.2.1 prevê emissão a partir do primeiro dia do mês subsequente. As NFs 183 e 184 foram emitidas em 23/11. A liquidação da parcial foi solicitada à certificação da CGM. Não foi localizada prova de certificação, de pagamento nem de liquidação do complemento. A NF 189 traz fórmula no texto do IRRF, embora o campo próprio indique R$ 2.774,93. O campo de conta do empenho está mascarado. Os descontos das NFs 190 e 189 totalizam R$ 192.529,74.",
+   "providencia": "Comprovar a regra que autorizou a parcial, o estágio da certificação, as retenções, a conta de crédito, a liberação da despesa e o saldo do empenho. Deduzir a parcial uma única vez e individualizar eventual parcela incontroversa.",
+   "responsavel": "CEPPA, setor financeiro e acompanhamento interno"
+  },
+  {
+   "tipo": "Ressalva",
+   "titulo": "Referências e arredondamento",
+   "sei": "12187117",
+   "descricao": "O orçamento analítico fecha em R$ 160.544.386,80 e o resumo da ata em R$ 160.544.386,81. O relatório 12196624 cita outubro e 13ª medição, o atesto 12197573 atribui o reajuste à 13ª, e o despacho 12335938 informa 31 de novembro. Na administração local, a memória 12334976, pág. 1, declara 49,35% acumulados e 3,86% no mês. Há linhas de pessoal com 49,62% no boletim. O arredondamento das frações de mês deve ser demonstrado.",
+   "providencia": "Retificar referências e explicitar a diferença de um centavo. Adotar 01 a 30/11/2026 para a consolidada. Mostrar a precisão das frações de mês antes do arredondamento.",
+   "responsavel": "CEPPA"
+  }
+ ],
+ "valores": [
+  {
+   "documento": "Contrato 014/2025, cláusula 3.2.1",
+   "sei": "12187115",
+   "valor": "R$ 37.641.958,91",
+   "conferencia": "Numeral e extenso coincidem. Original 7724039. Base difere em R$ 122.902.427,90 da utilizada no boletim (5.1)."
+  },
+  {
+   "documento": "Planilha do Consórcio CFJ, lote 03",
+   "sei": "12187117",
+   "valor": "R$ 160.544.386,81",
+   "conferencia": "Resumo da ata na pág. 2. A pág. 9 fecha a planilha analítica em R$ 160.544.386,80. A diferença entre a referência municipal com desconto e a oferta é de R$ 912,66. Falta o ato que vincula todo esse teto ao contrato (5.1 e 5.13). Referência com desconto de R$ 160.545.299,47."
+  },
+  {
+   "documento": "Boletim parcial",
+   "sei": "12188101",
+   "valor": "R$ 3.750.193,13",
+   "conferencia": "R$ 3.470.329,20 iniciais e R$ 279.863,93 de reajuste. Acumulado parcial a preços iniciais de R$ 78.426.953,74."
+  },
+  {
+   "documento": "Boletim consolidado",
+   "sei": "12334581",
+   "valor": "R$ 6.855.511,47",
+   "conferencia": "Inclui a parcial. R$ 6.344.403,76 iniciais mais R$ 511.107,71. A diferença entre os totais impressos confirma o reajuste das notas."
+  },
+  {
+   "documento": "Cronograma consolidado",
+   "sei": "12334601",
+   "valor": "R$ 6.344.403,76",
+   "conferencia": "Mês 14. R$ 74.956.624,54 até o mês 13 e R$ 81.301.028,30 após o mês 14."
+  },
+  {
+   "documento": "Demonstrativos de medições",
+   "sei": "12197059, 12335631",
+   "valor": null,
+   "conferencia": "Assinados por Bruno. O texto extraído não contém as células. Cruzamento independente com os pagamentos depende dos quadros (5.2)."
+  },
+  {
+   "documento": "NF 183 e atesto parcial",
+   "sei": "12197550",
+   "valor": "R$ 279.863,93",
+   "conferencia": "Número no título, face, verso, termo 12197573 e liquidação 32631 coincide. Extenso no termo confere. O termo cita 13ª no reajuste. Retenções de R$ 17.351,57."
+  },
+  {
+   "documento": "NF 184 e atesto parcial",
+   "sei": "12197555",
+   "valor": "R$ 3.470.329,20",
+   "conferencia": "Número no título, face, verso, termo 12197573 e liquidação 32630 coincide. Extenso no termo confere. Retenções de R$ 215.160,41."
+  },
+  {
+   "documento": "NF 189 e atesto consolidado",
+   "sei": "12335326",
+   "valor": "R$ 231.243,78",
+   "conferencia": "Título, face, verso e termo 12335722 coincidem. Extenso confere. ISS R$ 11.562,19 e IRRF R$ 2.774,93 no campo próprio. Fórmula residual na descrição (5.12)."
+  },
+  {
+   "documento": "NF 190 e atesto consolidado",
+   "sei": "12335320",
+   "valor": "R$ 2.874.074,56",
+   "conferencia": "Título, face, verso e termo 12335722 coincidem. Extenso confere. ISS R$ 143.703,73 e IRRF R$ 34.488,89. É a diferença entre os valores iniciais do mês e da parcial."
+  },
+  {
+   "documento": "Empenho 0014, compactada 202657010147",
+   "sei": "12243932",
+   "valor": "R$ 30.000.000,00",
+   "conferencia": "Trinta milhões de reais por extenso. Vinculado ao processo-base. Mesmo empenho, compactada, contrato, concorrência e beneficiário dos termos da parcial. As quatro notas indicam Itaú, agência 2939, conta 734949. O empenho mascara os campos bancários (5.12)."
+  },
+  {
+   "documento": "Termo de liquidação 32630",
+   "sei": "12243960",
+   "valor": "R$ 3.470.329,20",
+   "conferencia": "NF 184. Saldo do empenho passa de R$ 7.488.988,85 a R$ 4.018.659,65. Descontos iguais aos da nota."
+  },
+  {
+   "documento": "Termo de liquidação 32631",
+   "sei": "12243976",
+   "valor": "R$ 279.863,93",
+   "conferencia": "NF 183. Saldo seguinte de R$ 3.738.795,72. Descontos iguais aos da nota. Saldo disponível na data da conferência depende de movimentos posteriores. Após abater hipoteticamente R$ 3.105.318,34 do último saldo documentado, restariam R$ 633.477,38."
+  },
+  {
+   "documento": "Identificação das partes",
+   "sei": "12335722",
+   "valor": null,
+   "conferencia": "As quatro notas identificam o consórcio 51.939.774/0001-13 e a SEINFRA 17.497.764/0001-37. O contrato, a OS e os atestos coincidem nas consorciadas Carvalho 03.892.047/0001-03, Ferrari 11.724.947/0001-61 e JM 24.946.352/0001-00. A licitação nos termos é a Concorrência 001/2023."
+  }
+ ],
+ "vigencia": "Cláusula 5.1: 12 meses desde a assinatura em 18/08/2025, termo nominal em 18/08/2026, eficácia após divulgação no PNCP. O atesto declara vigência até 18/08/2027. Falta demonstrar a cobertura de novembro de 2026 (5.1).",
+ "cronologia": [
+  {
+   "etapa": "Assinatura do contrato",
+   "data": "18/08/2025",
+   "sei": "12187115",
+   "verificacao": "Assinaturas eletrônicas das partes no instrumento."
+  },
+  {
+   "etapa": "OS geral",
+   "data": "08/10/2025",
+   "sei": "12187116",
+   "verificacao": "Exige ordens específicas para início por via. A data diverge dos atestos (5.3)."
+  },
+  {
+   "etapa": "Designação em vigor segundo os atestos",
+   "data": "12/11/2025",
+   "sei": "12187120",
+   "verificacao": "Publicação citada no relatório 12334993. Conferir o original do ato (5.10)."
+  },
+  {
+   "etapa": "Empenho",
+   "data": "29/07/2026",
+   "sei": "12243932",
+   "verificacao": "Emitido no processo-base."
+  },
+  {
+   "etapa": "30ª e 33ª ordens específicas",
+   "data": "07/10 e 05/11/2026",
+   "sei": "12188090, 12188091",
+   "verificacao": "A 33ª consta como 06/11 no atesto. Ver 5.3."
+  },
+  {
+   "etapa": "Execução e requerimento da parcial",
+   "data": "01 a 15/11/2026",
+   "sei": "12188098",
+   "verificacao": "Foto da Rua 206 em 16/11 requer confirmação do período (5.8)."
+  },
+  {
+   "etapa": "NFs e atesto da parcial",
+   "data": "23 e 24/11/2026",
+   "sei": "12197550, 12197555, 12197573",
+   "verificacao": "Notas em 23/11, versos e termo em 24/11. A emissão ocorreu antes do mês subsequente (5.12)."
+  },
+  {
+   "etapa": "35ª ordem específica",
+   "data": "25/11/2026",
+   "sei": "12334523",
+   "verificacao": "Assinaturas de Bruno e Darlen. Corpo menciona 05/11 e atesto 26/11 (5.3)."
+  },
+  {
+   "etapa": "Conferência e liquidação da parcial",
+   "data": "26 e 27/11/2026",
+   "sei": "12200003, 12243960, 12243976",
+   "verificacao": "Despacho 336 assinado em 26/11. Liquidações em 27/11. Certificação solicitada em 12314654 e 12337932."
+  },
+  {
+   "etapa": "Encerramento e requerimento mensal",
+   "data": "30/11/2026",
+   "sei": "12334518",
+   "verificacao": "Período de 01 a 30/11. Recebimento definitivo não se aplica a esta medição intermediária."
+  },
+  {
+   "etapa": "Emissão das NFs do complemento",
+   "data": "03/12/2026",
+   "sei": "12335320, 12335326",
+   "verificacao": "Após o encerramento de novembro."
+  },
+  {
+   "etapa": "Atesto no verso e termo eletrônico",
+   "data": "07 e 08/12/2026",
+   "sei": "12335320, 12335326, 12335722",
+   "verificacao": "Versos em 07/12. Termo datado de 07/12 e assinado em 08/12."
+  },
+  {
+   "etapa": "Remessa à GERAAM",
+   "data": "08/12/2026",
+   "sei": "12335938",
+   "verificacao": "CEPPA remeteu às 11h36."
+  }
+ ],
+ "ato_designacao": "Portaria nº 134/2025, alteração da Portaria nº 068/2025",
+ "sei_designacao": "12187120",
+ "signatarios": [
+  {
+   "funcao": "Gestor e fiscal",
+   "responsavel": "Bruno Rafael de Souza, matrícula 1430211, CREA 1014237424 D/GO",
+   "pecas": "Boletins, cronogramas, memórias, relatórios técnicos, demonstrativos, versos das quatro NFs e termos de atesto",
+   "situacao": "Assinatura visível no boletim e nos versos e registro eletrônico nos termos. Identificado pela Portaria 134/2025 nas demais peças. Nos croquis aparece o nome impresso sem assinatura. Conferir ato legível e cobertura de ART (5.7 e 5.10)."
+  },
+  {
+   "funcao": "Responsável pela execução",
+   "responsavel": "Diogo Passos Ferrari, CREA 22703/D-GO",
+   "pecas": "Requerimentos, boletins, cronogramas, memórias e croquis",
+   "situacao": "Assinatura visível, inclusive na folha 39 do croqui 12334629, que só traz o nome impresso do fiscal."
+  },
+  {
+   "funcao": "Representante da contratada",
+   "responsavel": "Darlen Damaso de Carvalho",
+   "pecas": "Contrato e ordens específicas",
+   "situacao": "Assinaturas eletrônicas no contrato e nas OS 30, 33 e 35."
+  },
+  {
+   "funcao": "Topografia e demais designados",
+   "responsavel": "Alexandre Nascimento Silva, matrícula 391093, e Leonardo Santos Bandeira, matrícula 94650",
+   "pecas": "Nomes nas ordens específicas",
+   "situacao": "As assinaturas eletrônicas da 35ª OS são de Bruno e Darlen. Falta o resultado assinado da contraprova (5.5)."
+  },
+  {
+   "funcao": "Atestador no formulário financeiro",
+   "responsavel": "Fábio Pereira do Nascimento, matrícula 1005235",
+   "pecas": "Termos 32630 e 32631",
+   "situacao": "Identificado no campo administrativo. O histórico dos termos atribui o atesto técnico a Bruno, que assinou as notas."
+  },
+  {
+   "funcao": "Responsável contábil",
+   "responsavel": "Arnon Locks, CRC 1MS012829/O/8-T-SP",
+   "pecas": "Declarações 12188625 e 12334827",
+   "situacao": "Assinatura digital consta. Falta identificar a empresa e os serviços contabilizados (5.11)."
+  }
+ ],
+ "data_nf": "03/12/2026",
+ "data_conferencia": "08/12/2026",
+ "certidoes": [
+  {
+   "certidao": "Goiânia, certidão conjunta 2.909.940-1",
+   "sei": "12196501, 12334925",
+   "validade": "24/11/2026 a 21/02/2027",
+   "na_nf": "Sem cobertura demonstrada em 23/11. Válida em 03/12.",
+   "na_conferencia": "Válida. Ver 5.11 quanto à parcial."
+  },
+  {
+   "certidao": "Estadual de Goiás, primeira via apresentada",
+   "sei": "12196501",
+   "validade": "02/09/2026 por 120 dias",
+   "na_nf": "Válida em 23/11 e 03/12.",
+   "na_conferencia": "Válida."
+  },
+  {
+   "certidao": "Estadual de Goiás, via da consolidada",
+   "sei": "12334925",
+   "validade": "02/12/2026 por 120 dias",
+   "na_nf": "Emissão posterior a 23/11, coberta pela anterior. Válida em 03/12.",
+   "na_conferencia": "Válida."
+  },
+  {
+   "certidao": "Federal e previdenciária, positiva com efeitos de negativa",
+   "sei": "12196501",
+   "validade": "10/09/2026 a 09/03/2027",
+   "na_nf": "Válida em 23/11 e 03/12.",
+   "na_conferencia": "Válida."
+  },
+  {
+   "certidao": "Federal e previdenciária, positiva com efeitos de negativa",
+   "sei": "12334925",
+   "validade": "15/09/2026 a 14/03/2027",
+   "na_nf": "Válida em 23/11 e 03/12.",
+   "na_conferencia": "Válida."
+  },
+  {
+   "certidao": "Trabalhista 75556057/2026",
+   "sei": "12196501, 12334925",
+   "validade": "10/09/2026 a 09/03/2027",
+   "na_nf": "Válida em 23/11 e 03/12.",
+   "na_conferencia": "Válida."
+  },
+  {
+   "certidao": "FGTS da parcial",
+   "sei": "12196501",
+   "validade": "02/11/2026 a 01/12/2026, datas reconstruídas da codificação da pág. 2",
+   "na_nf": "Cobre 23/11 pela leitura dos algarismos codificados. [CONFERIR] original. Vencida em 03/12, já havia novo CRF.",
+   "na_conferencia": "Vencimento posterior à NF da parcial. Substituída pelo CRF seguinte (5.11)."
+  },
+  {
+   "certidao": "FGTS da consolidada",
+   "sei": "12334925",
+   "validade": "26/11/2026 a 25/12/2026",
+   "na_nf": "Período começa depois das NFs da parcial. Válida em 03/12.",
+   "na_conferencia": "Válida."
+  }
+ ],
+ "art19": [
+  {
+   "alinea": "a",
+   "documento": "Requerimento",
+   "sei": "12188098, 12334518",
+   "situacao": "Parcial e consolidada identificam contrato e período."
+  },
+  {
+   "alinea": "b",
+   "documento": "Contrato e termos aditivos",
+   "sei": "12187115",
+   "situacao": "Cópia do instrumento original. Faltam os atos que sustentam o prazo e o valor usados (5.1)."
+  },
+  {
+   "alinea": "c",
+   "documento": "Planilha contratual e alterações",
+   "sei": "12187117",
+   "situacao": "Preços iniciais do boletim coincidem com o orçamento analítico do lote. Alcance contratual depende do item 5.1."
+  },
+  {
+   "alinea": "d",
+   "documento": "Ordens de serviço",
+   "sei": "12187116, 12188090, 12188091, 12334523",
+   "situacao": "Geral e específicas 30, 33 e 35 presentes. Falta a 34ª e há datas a conciliar (5.3)."
+  },
+  {
+   "alinea": "e",
+   "documento": "Boletins assinados e arquivo eletrônico",
+   "sei": "12188101, 12334581",
+   "situacao": "Boletins com período, registros profissionais e assinaturas. A coleta contém as imagens. A disponibilização da versão editável em formato XLS não é verificável."
+  },
+  {
+   "alinea": "f",
+   "documento": "Cronograma físico-financeiro",
+   "sei": "12188117, 12334601",
+   "situacao": "Cronogramas assinados. O mês 14 coincide com o boletim a preços iniciais."
+  },
+  {
+   "alinea": "g",
+   "documento": "Memória de cálculo",
+   "sei": "12188135, 12334976",
+   "situacao": "As memórias incluem serviços acumulados acima do saldo e diferença na base da emulsão (5.4 a 5.6)."
+  },
+  {
+   "alinea": "h",
+   "documento": "Relatório fotográfico georreferenciado",
+   "sei": "12188181, 12334648",
+   "situacao": "Relatórios presentes. Vincular datas e locais aos trechos, inclusive Rua 206 e aplicação com chuva (5.8)."
+  },
+  {
+   "alinea": "i",
+   "documento": "Notas de serviço, distâncias e sondagens",
+   "sei": "12188162, 12188208, 12334620, 12334664",
+   "situacao": "Há divergências em rotas, identificação de furos e assinaturas (5.7 e 5.8)."
+  },
+  {
+   "alinea": "j",
+   "documento": "Croquis dos serviços",
+   "sei": "12188172, 12334629",
+   "situacao": "Executor assinou. Falta assinatura fiscal e há diferença na Rua 219 (5.5 e 5.7)."
+  },
+  {
+   "alinea": "k",
+   "documento": "Diários de obra",
+   "sei": "12188223, 12334667",
+   "situacao": "Diários das duas etapas, folhas 145 a 174 do mês, com registros da execução e da fiscalização. Cruzar as condições do tempo e os horários com as fotos (5.8)."
+  },
+  {
+   "alinea": "l",
+   "documento": "Demonstrativo das medições e pagamentos",
+   "sei": "12197059, 12335631",
+   "situacao": "Assinatura eletrônica presente. Quadros de valores e pagamentos não legíveis na cópia (5.2)."
+  },
+  {
+   "alinea": "m",
+   "documento": "Inscrição da obra",
+   "sei": "12187119",
+   "situacao": "CNO 90.016.41923/70 ativo, identifica o contrato e o consórcio. O cadastro registra início em 01/09/2023 e valor da ata. Não comprova início contratual em 2023."
+  },
+  {
+   "alinea": "n",
+   "documento": "Designação da fiscalização",
+   "sei": "12187120",
+   "situacao": "Portaria juntada com extração corrompida (5.10)."
+  },
+  {
+   "alinea": "o",
+   "documento": "Responsabilidade técnica",
+   "sei": "12187121, 12187122",
+   "situacao": "ARTs de execução e fiscalização presentes, ambas com previsão de término anterior ao período (5.10)."
+  },
+  {
+   "alinea": "p",
+   "documento": "Declaração contábil da fatura",
+   "sei": "12188625, 12334827",
+   "situacao": "A assinatura do contador consta. O texto não declara a contabilização dos serviços faturados pelo consórcio (5.11)."
+  },
+  {
+   "alinea": "q",
+   "documento": "Guia de FGTS e informações previdenciárias",
+   "sei": "12196507, 12196576, 12334968",
+   "situacao": "Documentação de outubro identificada, vincular as guias aos comprovantes específicos (5.11)."
+  },
+  {
+   "alinea": "r",
+   "documento": "Previdência recolhida e folha da obra",
+   "sei": "12196507, 12196576, 12334968",
+   "situacao": "Folha de outubro presente. Falta individualizar o recolhimento previdenciário correspondente (5.11)."
+  },
+  {
+   "alinea": "s",
+   "documento": "Regularidade fiscal e social",
+   "sei": "12196501, 12334925",
+   "situacao": "Certidões discriminadas por data. Prova municipal emitida após a NF da parcial (5.11)."
+  },
+  {
+   "alinea": "t",
+   "documento": "Fatura de serviços atestada",
+   "sei": "12197550, 12197555, 12335320, 12335326",
+   "situacao": "Números conferem nos títulos, nas faces, nos versos assinados pelo fiscal e nos atestos. Observar 5.12 e 5.13."
+  },
+  {
+   "alinea": "u",
+   "documento": "Nota de movimentação de anulação",
+   "sei": null,
+   "situacao": "Sem anulação identificada. Documento 12243932 é empenho."
+  },
+  {
+   "alinea": "v",
+   "documento": "Liberação orçamentária",
+   "sei": "12236628",
+   "situacao": "SEFAZ autorizou prosseguimento da execução orçamentária na parcial. Liberação específica da despesa complementar pela instância competente não demonstrada (5.12)."
+  },
+  {
+   "alinea": "w",
+   "documento": "Liquidação da despesa",
+   "sei": "12243960, 12243976",
+   "situacao": "Termos da parcial. Complemento ainda sem termo na coleta. Ver 5.12 antes do prosseguimento financeiro."
+  },
+  {
+   "alinea": "x",
+   "documento": "Recebimento provisório ou definitivo na última medição",
+   "sei": null,
+   "situacao": "Inaplicável nesta etapa. O cronograma tem execução futura."
+  }
+ ],
+ "pecas_contrato": [
+  {
+   "documento": "Contrato 014/2025, cláusulas 1.3, 2.1.1 e 6.1 a 6.3",
+   "sei": "12187115",
+   "situacao": "Empreitada por preço unitário. Medição mensal, folhas-resumo e preços da proposta aprovada. O orçamento do lote foi comparado linha a linha. Faltam o vínculo contratual e a conciliação dos serviços (5.1 a 5.8)."
+  },
+  {
+   "documento": "Contrato, cláusulas 3.2.1, 5.1 e 5.2",
+   "sei": "12187115",
+   "situacao": "Valor escrito e prazo nominal divergem dos atestos. A emissão das NFs da parcial antecede o primeiro dia do mês seguinte (5.1 e 5.12)."
+  },
+  {
+   "documento": "Contrato, cláusulas 3.3.1 e 3.4.1 a 3.4.1.1",
+   "sei": "12187115",
+   "situacao": "Garantia e reajuste dependem da identificação dos instrumentos vigentes e das datas de efeito (5.1 e 5.9)."
+  },
+  {
+   "documento": "Contrato, cláusulas 3.1.2 a 3.1.5 e 13.2",
+   "sei": "12187115",
+   "situacao": "Elementos fiscais, consulta de regularidade e retenções. Confirmar cobertura em 23/11 e retenções do complemento (5.11 e 5.12)."
+  },
+  {
+   "documento": "Contrato, cláusula 16.1",
+   "sei": "12187115",
+   "situacao": "Prevê apreciação pela CGM e cadastro no TCM. O atesto ressalva certificação pendente. A comprovação do cadastro e da certificação não foi localizada (5.12)."
+  },
+  {
+   "documento": "Projeto Básico, Anexo I, ou Termo de Referência da licitação",
+   "sei": null,
+   "situacao": "O contrato remete ao anexo nas cláusulas 2.1.1, 6.1 e 9.1. As pastas do processo-base 25.18.000003459-3 e da licitação 23.18.000000867-2 não foram fornecidas. Critérios adicionais do anexo, inclusive o item 13.1 nele referenciado, e alterações posteriores não são verificáveis (5.1)."
+  }
+ ],
+ "conclusao": "Os preços iniciais unitários coincidem com a planilha do lote e as parcelas faturadas fecham com o boletim. A diferença bruta de R$ 3.105.318,34 corresponde às NFs 190 e 189 após abatimento da parcial já liquidada. A GERAAM não tem elementos para validar o saldo contratual, a integralidade dos quantitativos ou os índices de reajuste. Aplicam-se as cláusulas 3.1 a 3.4, 5.1 e 6.1 a 6.3 do contrato e o art. 19 da Instrução Normativa CGM nº 002/2016. Os quantitativos e sua conciliação cabem à fiscalização e à contratada, conforme art. 24, § 1º, VI, do Regimento Interno da SEINFRA.",
+ "encaminhamento_sintese": "Retornar à CEPPA para saneamento antes de reconhecer o complemento bruto de R$ 3.105.318,34.",
+ "encaminhamento": "Encaminhem-se os autos à CEPPA para atender aos itens 5.1 a 5.12 com a fiscalização e a contratada e corrigir as referências do item 5.13. Dê-se ciência à DIRPPO e consulte-se a GERCON quanto aos instrumentos de valor, vigência, garantia e reajuste e à cobertura dos excedentes. Após a resposta, retornem os autos à GERAAM para aferição e posterior encaminhamento à SUPOSI. Para o prosseguimento financeiro, individualizar a parcela incontroversa, reconciliar a parcial já liquidada e verificar a certificação e o número de faturas pagas desde a última certificação, conforme art. 6º, §§ 1º e 2º, da Instrução Normativa CGM nº 2/2022.",
+ "conta_ia": "codex2",
+ "modelo_ia": "gpt-6.2-astra",
+ "processo": "26.18.000003840-3",
+ "conferido_em": "2026-12-08T19:16:38"
+}
