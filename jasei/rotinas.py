@@ -2105,6 +2105,7 @@ def relogio_da_rotina():
 
     relogios = (_disparar_uso_noite, noturna_relogio, recuperacao, so_destravado(CC.plano_noite_relogio), so_destravado(Q.abrir_janela_se_preciso),
                 so_destravado(R.acomp_relogio), so_destravado(conferencia_leve_relogio),
+                so_destravado(leitura_uso_relogio), so_destravado(economica_relogio),
                 so_destravado(melhoria_relogio), so_destravado(E.portal_relogio), R.relatorio_relogio, R.relatorio_diario_relogio,
                 MD.mensagem_do_dia_relogio, sem_agora(R.relacionados_relogio), sem_agora(R.afastamentos_relogio))
     while True:

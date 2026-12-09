@@ -278,3 +278,13 @@ class EconomicaTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class RelogiosLigadosTests(unittest.TestCase):
+    def test_relogios_entram_na_lista_do_robo(self):
+        # 2026-12-08: a .18 escreveu os relógios mas não os pôs na lista do relogio_da_rotina.
+        import inspect
+        from jasei import rotinas
+        fonte = inspect.getsource(rotinas.relogio_da_rotina)
+        self.assertIn("so_destravado(leitura_uso_relogio)", fonte)
+        self.assertIn("so_destravado(economica_relogio)", fonte)
