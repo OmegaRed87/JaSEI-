@@ -420,7 +420,7 @@ def _ler_uso_agora(msg_id) -> None:
     def _tarefa():
         try:
             N.ATUAL.chat = chat
-            CC.atualizar_uso_periodico(intervalo_min=0.01)
+            CC.atualizar_uso_periodico(intervalo_min=0.01, forcar=True)  # 09/12 (dono): pedido lê tudo
             try:
                 descoberta.atualizar_inventario(cfg=catalogo.ler())
             except Exception as erro:

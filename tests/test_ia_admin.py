@@ -187,7 +187,7 @@ class AdminIATests(unittest.TestCase):
             patch.object(N, "editar", return_value=50),
         ):
             admin.tratar_botao("ler", 50)
-        atualizar_uso.assert_called_once_with(intervalo_min=0.01)
+        atualizar_uso.assert_called_once_with(intervalo_min=0.01, forcar=True)
 
 
 if __name__ == "__main__":
