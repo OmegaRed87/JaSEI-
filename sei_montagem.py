@@ -1231,6 +1231,14 @@ def ler_info(texto, *, civil=False):
         chave = INFO_CHAVES.get(norm_rotulo(k))
         if civil and norm_rotulo(k) in ("equipe", "canteiro"):
             continue
+        if civil and norm_rotulo(k) in ("data do edital", "data da autorizacao"):
+            from sei_normas_edificacao import data_iso
+            data = data_iso(v)
+            if v and not data:
+                erros.append(f"{k}: informe a data como DD/MM/AAAA ou AAAA-MM-DD")
+            else:
+                info["data_edital"] = data.isoformat() if data else None
+            continue
         if not chave:
             erros.append(f"campo desconhecido: {k}")
         elif not v or v in ("-", "—"):

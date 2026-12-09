@@ -109,6 +109,8 @@ def _referencia(fonte, mes, dados, categoria, codigo):
         proveniencia[regime] = {**base, **({"arquivo": arq} if arq else {}), **origens.get(regime, {})}
     ref = {"fonte": fonte, "mes": mes, "categoria": categoria, "codigo": codigo, "descricao": desc, "un": un,
            "precos": precos, "proveniencia": {**base, "por_regime": proveniencia}}
+    if fonte == "SINAPI":
+        ref["mediana"] = precos.copy()
     if fonte != "ORSE" and len(desc) == 160 and not dados.get("_descricoes_integrais"):
         ref["descricao_truncada"] = True
     if publicado:
@@ -396,7 +398,7 @@ def _estado_arquivo(caminho):
 
 def _estado(arquivos, edicoes):
     indices = [p for fonte, mes in edicoes.items() for p in _caminhos_indice(fonte, mes)]
-    return {"versao": 3, "edicoes": edicoes,
+    return {"versao": 4, "edicoes": edicoes,
             "arquivos": {str(p): _estado_arquivo(p) for p in [*arquivos, *indices]},
             "sinapi": U.entradas_sinapi_civil(edicoes["SINAPI"]) if "SINAPI" in edicoes else {},
             "goinfra_civis": U.entradas_civis(edicoes["GOINFRA_CIVIS"]) if "GOINFRA_CIVIS" in edicoes else {},
@@ -514,7 +516,7 @@ def preparar_catalogo(destino: Path, modelos: list[Path], data_base: dict[str, s
     return destino
 
 
-def buscar_servico(catalogo: Path, servico: dict) -> dict:
+def buscar_servico(catalogo: Path, servico: dict, *, fontes=None) -> dict:
     """Retorna equivalências comprovadas e até 12 candidatos para conferência."""
     descricao = _descricao(servico.get("descricao"))
     un = unidade_civil(servico.get("un") or servico.get("unidade"))
@@ -553,6 +555,8 @@ def buscar_servico(catalogo: Path, servico: dict) -> dict:
                 WHERE termos MATCH ? ORDER BY (r.unidade = ?) DESC, rank, r.id LIMIT 12
             """, (consulta, un)))
     refs = [json.loads(ref) for ref in linhas.values()]
+    if fontes is not None:
+        refs = [ref for ref in refs if ref["fonte"] == "propria" or ref["fonte"] in fontes]
 
     def chave_ok(ref):
         return (

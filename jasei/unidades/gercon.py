@@ -686,6 +686,46 @@ def _fontes_civis(digitos, numero, est):
     return sorted(set(fontes))
 
 
+def _recursos_civis(numero):
+    from sei_normas_edificacao import identificar_recurso
+
+    pasta = AN.pasta_do_processo(numero)
+    documentos = []
+    if pasta:
+        dados = _ler_json_orcamento(pasta / "dados.json")
+        for doc in dados.get("documentos") or []:
+            if doc.get("riscado") or doc.get("tipo") == "cancelado":
+                continue
+            nome = " ".join(str(doc.get(k) or "") for k in ("titulo", "nome", "tipo", "descricao", "assunto"))
+            arquivo = str(doc.get("arquivo") or "")
+            titulo = _montagem().norm_rotulo(f"{nome} {arquivo}")
+            if re.search(r"\b(orcamento|vantajosidade|cotacao|curva abc)\b", titulo) and not re.search(
+                    r"fonte|dotacao|solicitacao financeira|empenho", titulo):
+                continue
+            if not re.search(r"termo|compromisso|fnde|convenio|financeir|fonte|empenho|dotacao|transferencia|"
+                             r"matriz de risco|repasse|7844", titulo):
+                continue
+            textos = [nome]
+            original = Path(doc["original"]) if doc.get("original") else None
+            candidatos = [pasta / "documentos" / Path(arquivo).name] if arquivo else []
+            if original:
+                candidatos.append(pasta / original)
+            for arq in dict.fromkeys(candidatos):
+                if not arq.is_file():
+                    continue
+                if arq.suffix.lower() == ".txt":
+                    textos.append(arq.read_text(encoding="utf-8", errors="replace"))
+                elif arq.suffix.lower() == ".pdf":
+                    import pymupdf
+                    try:
+                        with pymupdf.open(arq) as pdf:
+                            textos.extend(p.get_text() for p in pdf)
+                    except (OSError, ValueError, RuntimeError):
+                        continue
+            documentos.append((doc.get("ordem") or doc.get("id") or arquivo, "\n".join(textos)))
+    return identificar_recurso(documentos)
+
+
 def _menu_civil(digitos, numero, fontes, est, msg_id):
     from sei_levantamento_edificacao import _FALTA_LEVANTAMENTO
 
@@ -782,8 +822,8 @@ FORM_INFO_OBRA = ("📝 <b>Informações da obra</b>\nCopie o modelo abaixo, pre
 FORM_INFO_CIVIL = (
     "📝 <b>Dados da retomada de edificação</b>\n"
     "Preencha prazo em meses. Repita as linhas de equipe e canteiro para cada recurso. "
-    "Informe a competência geral (AAAA-MM) ou por fonte, por exemplo SINAPI 2026-08, ORSE 2026-08.\n"
-    "<code>obra: \nprazo: \ndata-base: \nescopo: remanescente\n"
+    "As tabelas usam a edição mais recente. Competência anterior exige justificativa em Decisões.\n"
+    "<code>obra: \nprazo: \ndata-base: \ndata do edital: \nescopo: remanescente\n"
     "equipe: Engenheiro civil | 40 | 1\ncanteiro: Locação mensal de contêiner | 1</code>\n"
     "Equipe: descrição | horas por mês | pessoas. Canteiro: descrição | unidades por mês."
 )
@@ -1141,8 +1181,10 @@ def _texto_orcamento_civil(numero, r):
     a_decidir = sum(d.get("decisao") == "a decidir" for d in r.get("decididos", []))
     linhas.append(f"👤 {a_decidir} a decidir · {N.plural(r.get('divergencias', 0), 'divergência')} no levantamento.")
     linhas.extend(f"• {N.esc(a)}" for a in r.get("alertas", [])[:LIMITE_ALERTAS])
-    linhas.append("Preencha os preços no Mapa e as correções de quantidade, tipo de BDI e justificativa em "
-                  "Orçamento. Devolva o arquivo com o número do processo na legenda e confirme a revisão.")
+    mes = N.esc(r.get("mes_planilha") or "a confirmar")
+    linhas.append(f"📅 Preveja no edital o índice de reajuste vinculado à data-base do orçamento ({mes}).")
+    linhas.append("Documente a pesquisa e os fornecedores no Mapa. Registre correções de quantidade, tipo de BDI "
+                  "e justificativa em Orçamento. Devolva o arquivo com o número do processo na legenda e confirme a revisão.")
     return "\n".join(linhas)
 
 
@@ -1403,6 +1445,7 @@ def _insumos_civis(modelos, info):
     import sei_orcamento as O
     import sei_tabelas
     from sei_planilha_edificacao import assinatura, ler_bdi_civil
+    from sei_normas_edificacao import ler_encargos_sinapi, selecionar_edicoes
 
     bruto = info.get("data_base") or ""
     solicitada = {}
@@ -1423,7 +1466,13 @@ def _insumos_civis(modelos, info):
     if mes_global:
         for fonte in C.FONTES:
             solicitada.setdefault(fonte, mes_global)
-    edicoes = C._selecionar_edicoes(solicitada)
+    ultimas = C._selecionar_edicoes({})
+    edicoes, decisoes = selecionar_edicoes(solicitada, ultimas, info.get("decisoes") or [])
+    # A Task 5 poderá fixar as competências do gabarito no ensaio sem alterar a regra do orçamento real.
+    edicoes_cegas = info.get("edicoes_teste_cego")
+    if edicoes_cegas:
+        edicoes = C._selecionar_edicoes(edicoes_cegas)
+        decisoes = []
     chave = assinatura([edicoes, sorted(map(str, modelos))])[:20]
     catalogo = C.preparar_catalogo(sei_unidades.estado(f"orcamento_civil/catalogo-{chave}.sqlite"), modelos, edicoes)
     with closing(sqlite3.connect(catalogo)) as banco:
@@ -1441,15 +1490,17 @@ def _insumos_civis(modelos, info):
         analiticos.append(sei_tabelas.ANALITICO / f"ORSE_{db['ORSE']}.json")
     identificacao_catalogo = assinatura([meta["assinatura"],
                                         {str(p): _hash_arquivo(p, n=40) for p in analiticos if p.is_file()}])
-    mes = mes_global or max(db.values(), default=None)
+    mes = max(db.values(), default=None)
     raiz_bdi = Path.home() / "40_Tabelas Atuais" / "11-BDI CIVIL"
     taxas = {r: ler_bdi_civil(raiz_bdi, mes, r, "P.U.") for r in C.REGIMES}
     fontes_bdi = {d["arquivo"]: _hash_arquivo(d["arquivo"], n=40) for d in taxas.values() if d}
-    return catalogo, db, taxas, {"mes_planilha": mes, "catalogo": identificacao_catalogo,
-                                 "fontes_bdi": fontes_bdi}
+    encargos = ler_encargos_sinapi(db["SINAPI"]) if "SINAPI" in db else {}
+    return catalogo, db, taxas, {"mes_planilha": mes, "catalogo": identificacao_catalogo, "encargos": encargos,
+                                 "fontes_bdi": fontes_bdi, "decisoes_edicao": decisoes,
+                                 "pendencias_edicao": json.loads(meta["pendencias"])}
 
 
-def _grupos_civis(numero, pasta, servicos, catalogo, db, assinatura_catalogo):
+def _grupos_civis(numero, pasta, servicos, catalogo, db, assinatura_catalogo, origem_recurso):
     from collections import defaultdict
     from sei_composicao_edificacao import resolver_grupo
     from sei_planilha_edificacao import assinatura
@@ -1462,7 +1513,7 @@ def _grupos_civis(numero, pasta, servicos, catalogo, db, assinatura_catalogo):
     recortes = {}
     for grupo in blocos.values():
         grupo = sorted(grupo, key=lambda s: s["id"])
-        chave = assinatura([1, db, assinatura_catalogo, comando, grupo])
+        chave = assinatura([2, db, assinatura_catalogo, comando, grupo, origem_recurso])
         recortes[chave] = grupo
     manifesto = etapas.abrir(numero, tarefa, assinatura={"grupos": sorted(recortes)}, pendentes=recortes)
     saida = []
@@ -1475,7 +1526,7 @@ def _grupos_civis(numero, pasta, servicos, catalogo, db, assinatura_catalogo):
                     or not isinstance(dados, dict)
                     or not all(isinstance(dados.get(k), list) and all(isinstance(x, dict) and x.get("id") for x in dados[k])
                                for k in ("itens", "composicoes", "cotacoes", "decididos"))):
-                dados = resolver_grupo(numero, grupo, catalogo, pasta)
+                dados = resolver_grupo(numero, grupo, catalogo, pasta, origem_recurso=origem_recurso)
                 N._gravar_json_atomico(parcial, json.loads(json.dumps(
                     {"chave": chave, "hash": assinatura(dados), "grupo": dados}, default=str)))
             if chave not in manifesto["concluidos"] or manifesto["concluidos"][chave].get("ref") != str(parcial):
@@ -1503,8 +1554,9 @@ def _revisao_civil(M, digitos, numero, fontes, modelos, est):
     trabalho.mkdir(parents=True, exist_ok=True)
     info = {**(est.get("info") or {}), "numero": numero,
             "decisoes": est.get("decisoes") or [], "devolucoes": est.get("devolucoes") or []}
+    info["origem_recurso"] = _recursos_civis(numero)
     catalogo, db, bdi, insumos = _insumos_civis(modelos, info)
-    info["mes_planilha"] = insumos.get("mes_planilha")
+    info.update({k: insumos.get(k) for k in ("mes_planilha", "decisoes_edicao", "pendencias_edicao", "encargos")})
     hashes = {str(p): _hash_arquivo(p, n=40) for p in fontes}
     comando_lev = AN.instrucao_de("transcrever-remanescentes.md", "pedido.json transcricao.json", recorte=True)
     levantamento = transcrever_remanescentes(numero, fontes, trabalho)
@@ -1512,10 +1564,10 @@ def _revisao_civil(M, digitos, numero, fontes, modelos, est):
         raise ValueError(_FALTA_LEVANTAMENTO)
     apoios, _ = servicos_de_apoio(info)
     grupos = _grupos_civis(numero, trabalho, [*levantamento["servicos"], *apoios], catalogo, db,
-                           insumos.get("catalogo") or _hash_arquivo(catalogo, n=40))
+                           insumos.get("catalogo") or _hash_arquivo(catalogo, n=40), info["origem_recurso"])
     if hashes != {str(p): _hash_arquivo(p, n=40) for p in fontes}:
         raise ValueError("As fontes do levantamento mudaram durante o orçamento.")
-    ass = assinatura([1, hashes, comando_lev, info, db, bdi, insumos, levantamento, grupos])
+    ass = assinatura([2, hashes, comando_lev, info, db, bdi, insumos, levantamento, grupos])
     rev = est.get("rev") or 0
     atual = _resultado_montado(M, pasta / f"R{rev}", rev)
     if N.tarefa_interrompida() or not AN.acesso_processo_avulso(numero):
@@ -1524,6 +1576,8 @@ def _revisao_civil(M, digitos, numero, fontes, modelos, est):
     def comprovante(r, pasta_rev):
         arquivos = {**r["planilhas"], "levantamento": pasta_rev / "levantamento.json",
                     "grupos": pasta_rev / "grupos_edificacao.json"}
+        if r.get("justificativa_preco_referencial"):
+            arquivos["jpr"] = r["justificativa_preco_referencial"]
         return {"assinatura": ass, "resultado": assinatura(r),
                 "arquivos": {p: _hash_arquivo(a, n=40) for p, a in arquivos.items() if Path(a).is_file()}}
 
@@ -1567,6 +1621,7 @@ def _orcar_civil_por_etapas(M, digitos, numero, fontes, modelos, est, frase):
         N.registrar("orçar retomada de edificação", f"{numero} R{r['rev']}")
     for papel in M.PAPEIS:
         N.enviar_arquivo(r["planilhas"][papel], f"💰 {numero} · R{r['rev']} · {papel}")
+    N.enviar_arquivo(r["justificativa_preco_referencial"], f"📄 {numero} · R{r['rev']} · Justificativa do Preço Referencial (rascunho)")
     _enviar_orcamento(numero, dict(r, escopo_texto=frase), {}, digitos)
 
 
@@ -2218,8 +2273,11 @@ def gravar_decisao(digitos, it, rev, decisao, novo_valor=None, justificativa="")
                 d["novo_valor"] = valor
             r = _ler_json_orcamento(M.pasta_obra(digitos) / f"R{rev}" / "resultado.json")
             item_atual = next(item for item in itens if item["id"] == it["id"])
-            if decisao != "retirar" and (not any(i["id"] == item_atual.get("servico_id") for i in r.get("itens", []))
-                    or it["id"].startswith("bdi-")):
+            if it["id"].startswith("edicao-") or item_atual.get("tipo_normativo") == "adequacao_fonte":
+                if decisao not in ("manter", "retirar") or (decisao == "retirar" and it["id"].startswith("edicao-")):
+                    return "use Manter e registre o motivo técnico"
+            elif decisao != "retirar" and (not any(i["id"] == item_atual.get("servico_id") for i in r.get("itens", []))
+                    or it["id"].startswith("bdi-") or item_atual.get("tipo_normativo") == "fonte_fora_da_ordem"):
                 return "resolva a pendência na fonte, em Dados da obra ou na devolução da planilha"
             if any(all(x.get(k) == d.get(k) for k in ("id", "decisao", "novo_valor", "justificativa", "rev"))
                    for x in est.get("decisoes") or []):

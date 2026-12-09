@@ -62,7 +62,7 @@ class TestComposicaoEdificacao(unittest.TestCase):
 
     def preparar(self, modelos=()):
         T.ANALITICO.mkdir(exist_ok=True)
-        (T.ANALITICO / f"SINAPI_{MES}.json").write_text(json.dumps(self.analitico), encoding="utf-8")
+        (T.ANALITICO / f"SINAPI_{MES}.json").write_text(json.dumps({"_mes": MES, **self.analitico}), encoding="utf-8")
         dados = {"_origem": "fixture"}
         for i, regime in enumerate(REGIMES):
             dados[regime] = {
@@ -112,6 +112,16 @@ class TestComposicaoEdificacao(unittest.TestCase):
         troca = dict(self.troca(), componente=chave("200"))
         self.assertFalse(self.validar(self.adaptacao(troca))["validada"])
 
+    def test_medida_da_parede_nao_define_consumo_de_pastilha(self):
+        self.referencias["11"] = ("Pastilha", "pç", 4, 5)
+        self.preparar()
+        self.servico["descricao"] = "Parede de 2 × 3 m revestida com pastilhas"
+        self.assertFalse(self.validar(self.adaptacao(self.troca()))["validada"])
+
+    def test_sinapi_sem_competencia_comprovada(self):
+        with patch.object(C.sei_composicoes, "garantir", return_value=(self.analitico, [])):
+            self.assertFalse(self.validar(self.adaptacao(self.troca()))["validada"])
+
     def test_produtividade_de_outra_oficial(self):
         mudanca = dict(operacao="produtividade_oficial", componente=chave("200"),
                        doadora=chave("101"), coeficiente="99", justificativa="Mesmo assentador em área molhada")
@@ -151,7 +161,7 @@ class TestComposicaoEdificacao(unittest.TestCase):
             (chave("100"), self.troca(), {"_mes": "2026-09"}, "edição"),
         ):
             with self.subTest(motivo=motivo):
-                dados = {**self.analitico, **analitico}
+                dados = {"_mes": MES, **self.analitico, **analitico}
                 with patch.object(C.sei_composicoes, "garantir", return_value=(dados, [])):
                     invalida = self.validar({"base": base, "mudancas": [troca]})
                 self.assertFalse(invalida["validada"])
@@ -186,9 +196,43 @@ class TestComposicaoEdificacao(unittest.TestCase):
                                  "_itens": {"0010": ["Material original", "m2"]}, "_mes": MES}
                     arquivo = T.ANALITICO / f"ORSE_{MES}.json"
                 arquivo.write_text(json.dumps(analitico), encoding="utf-8")
+                if fonte == "GOINFRA_CIVIS":
+                    self.assertFalse(self.validar(proposta)["validada"])
+                    analitico["_meta"] = {r: {"data_base": "10/2026"} for r in REGIMES}
+                    arquivo.write_text(json.dumps(analitico), encoding="utf-8")
                 resultado = self.validar(proposta)
                 self.assertTrue(resultado["validada"], resultado.get("motivo"))
                 self.assertEqual(resultado["custos"], {"onerado": Decimal("100"), "desonerado": Decimal("125")})
+
+    def test_preco_horario_goinfra_por_regime(self):
+        fonte = "GOINFRA_CIVIS"
+        T._gravar_indice(fonte, MES, {r: {"servico": {"020001": [999, "Revestimento", "m2"]}}
+                                     for r in REGIMES})
+        preparar_catalogo(self.catalogo, [], {"SINAPI": MES, fonte: MES})
+        analitico = {"_meta": {r: {"data_base": "10/2026"} for r in REGIMES}}
+        for regime, preco in zip(REGIMES, (60, 40)):
+            analitico[regime] = {"020001": {"u": "m2", "itens": [
+                {"s": "C", "c": "0010", "q": 1, "d": "Material", "u": "m2"},
+                {"s": "A", "c": "401", "q": 2, "a": [0.25, 0.75, preco, 20], "d": "Máquina", "u": "h"},
+            ]}}
+        (T.ANALITICO / f"GOINFRA_CIVIL_{MES}.json").write_text(json.dumps(analitico), encoding="utf-8")
+        troca = dict(self.troca(), componente=chave("0010", "material", fonte=fonte))
+        r = self.validar({"base": chave("020001", "servico", fonte=fonte), "mudancas": [troca]})
+        self.assertEqual(r["custos"], {"onerado": Decimal(160), "desonerado": Decimal(175)})
+
+    def test_arredondamento_por_parcela_da_receita_propria_auxiliar(self):
+        ref = {"precos": dict.fromkeys(REGIMES, 1)}
+        partes = [{"referencia": ref, "coeficiente": Decimal(".005")}] * 2
+        auxiliar = {"referencia": ref, "coeficiente": Decimal(1), "componentes": partes}
+        r = C._Resultado()
+        r.propria(self.servico, {"id": "modelo"}, [auxiliar])
+        self.assertEqual(r.itens[0]["custos"]["onerado"], Decimal(".02"))
+
+    def test_mesma_cotacao_com_motivos_de_regime_distintos(self):
+        cotacoes = {}
+        for motivo in ("Analítico A ausente", "Analítico B ausente"):
+            C._cotacao(cotacoes, self.servico, "servico", self.servico, {"desonerado": motivo})
+        self.assertEqual(len(cotacoes), 1)
 
     def linhas_037(self):
         texto = (FIXTURES / "037_eletrica.txt").read_text(encoding="utf-8").splitlines()
@@ -234,11 +278,21 @@ class TestComposicaoEdificacao(unittest.TestCase):
         self.assertEqual(len(self.resolver(*alterados)["decididos"]), 3)
         self.ia.assert_not_called()
 
+    def test_instalacao_de_luminarias_bloqueia_conjunto_no_mesmo_local(self):
+        servicos = self.linhas_037()
+        self.preparar([self.modelo_instalado(servicos)])
+        sobreposta = dict(servicos[1], id="instalacao", descricao="Instalação de luminárias")
+        resultado = self.resolver(*servicos, sobreposta)
+        self.assertEqual(resultado["itens"], [])
+        self.assertEqual({d["servico_id"] for d in resultado["decididos"]},
+                         {s["id"] for s in [*servicos, sobreposta]})
+
     def test_sem_base_ou_sem_preco_abre_cotacao(self):
         s2 = dict(self.servico, id="s2")
         sem_base = self.servico_de("s3", "Serviço especificado sem equivalente")
         self.propor(s1=self.adaptacao(self.troca()), s2=self.adaptacao(self.troca()))
         resultado = self.resolver(self.servico, s2, sem_base)
+        self.assertEqual(len(resultado["cotacoes"]), 2)
         cotacoes = {c["tipo"]: c for c in resultado["cotacoes"]}
         self.assertEqual(set(cotacoes), {"insumo", "servico"})
         for cotacao in cotacoes.values():
@@ -290,6 +344,53 @@ class TestComposicaoEdificacao(unittest.TestCase):
         nova_obra = self.resolver(dict(self.servico, id="outro-servico"))
         self.assertEqual(nova_obra["itens"][0]["estado"], "confirmada")
         self.assertEqual(nova_obra["composicoes"][0]["decisao_origem"]["id"], decisao["id"])
+
+    def test_duas_decisoes_da_mesma_receita_permitem_reuso(self):
+        s2 = dict(self.servico, id="s2", origens=[{"documento": "outro", "pagina": 1, "linha": 2}])
+        self.propor(s1=self.adaptacao(self.troca()),
+                    s2=self.adaptacao(dict(self.troca(), origem=s2["origens"][0])))
+        resultado = self.resolver(self.servico, s2)
+        for comp, decisao in zip(resultado["composicoes"], resultado["decididos"]):
+            C.incorporar_confirmada(self.catalogo, comp, dict(decisao, estado="confirmada"))
+        with closing(sqlite3.connect(C._banco_confirmadas())) as banco:
+            self.assertEqual(banco.execute("SELECT count(*) FROM receitas").fetchone()[0], 1)
+        reuso, = self.resolver(dict(self.servico, id="s3"))["composicoes"]
+        self.assertEqual(reuso["estado"], "confirmada")
+        self.assertEqual({d["id"] for d in reuso["decisoes_origem"]},
+                         {d["id"] for d in resultado["decididos"]})
+
+    def test_fonte_local_so_entra_com_recurso_municipal_e_justificativa(self):
+        s = self.servico
+        T._gravar_indice("GOINFRA_CIVIS", MES, {
+            r: {"servico": {"020001": [20, s["descricao"], s["un"]]}} for r in REGIMES})
+        T._gravar_indice("ORSE", MES, {
+            r: {"composicao": {"300": [22, s["descricao"], s["un"]]}} for r in REGIMES})
+        preparar_catalogo(self.catalogo, [], {"SINAPI": MES, "GOINFRA_CIVIS": MES, "ORSE": MES})
+        from sei_normas_edificacao import divergencia_normativa, AVISO_UNIAO
+        for origem in ("uniao", "misto", "nao_identificado"):
+            resultado = C.resolver_grupo("202600000000001", [s], self.catalogo, self.rev,
+                                        origem_recurso={"tipo": origem})
+            self.assertEqual(resultado["decididos"][0]["motivo"], AVISO_UNIAO)
+            pesquisa, = resultado["cotacoes"]
+            self.assertEqual(pesquisa["situacao"], "pesquisa pendente")
+            self.assertIsNone(pesquisa["preco"])
+            self.assertIn(pesquisa["id"], resultado["itens"][0]["cotacoes"])
+            self.assertEqual(resultado["itens"][0]["custos"], dict.fromkeys(REGIMES))
+            self.assertTrue(divergencia_normativa({"fonte": "ORSE"}, {"tipo": origem}))
+        municipal = C.resolver_grupo("202600000000001", [s], self.catalogo, self.rev,
+                                     origem_recurso={"tipo": "sem_uniao"})
+        self.assertEqual(municipal["itens"][0]["referencia"]["fonte"], "GOINFRA_CIVIS")
+        self.assertIn("adequação", municipal["decididos"][0]["motivo"])
+        self.assertFalse(divergencia_normativa({"fonte": "ORSE"}, {"tipo": "sem_uniao"}))
+
+    def test_cotacao_normativa_exige_rastreio_das_fontes_prioritarias(self):
+        resultado = C.resolver_grupo("202600000000001", [self.servico], self.catalogo, self.rev,
+                                    origem_recurso={"tipo": "misto"})
+        cotacao, = resultado["cotacoes"]
+        self.assertIn("SINAPI", cotacao["consultas_locais"][0])
+        self.assertIsNone(cotacao["pesquisa"]["II"])
+        self.assertEqual(cotacao["situacao"], "pesquisa pendente")
+        self.assertIsNone(cotacao["preco"])
 
     def test_oficial_direto_vence_composicao_confirmada(self):
         self.propor(s1=self.adaptacao(self.troca()))

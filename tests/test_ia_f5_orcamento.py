@@ -408,7 +408,7 @@ class TestRetomadaGruposCivis(unittest.TestCase):
         servicos = [teste.item, {**teste.item, "id": "s2", "grupo": "Estrutura"}]
         chamadas = []
 
-        def resolver(numero, grupo, catalogo, pasta):
+        def resolver(numero, grupo, catalogo, pasta, *, origem_recurso):
             chamadas.append(grupo[0]["id"])
             return {**teste.grupo, "itens": grupo}
 

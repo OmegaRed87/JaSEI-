@@ -2,6 +2,7 @@
 from collections import defaultdict
 from contextlib import contextmanager
 from copy import deepcopy
+from datetime import datetime
 from decimal import Decimal, InvalidOperation, ROUND_CEILING, ROUND_HALF_UP
 import hashlib
 import json
@@ -17,8 +18,12 @@ from openpyxl.utils import get_column_letter
 from openpyxl.utils.exceptions import InvalidFileException
 from zipfile import BadZipFile
 
+import sei_unidades
 from jasei import nucleo as N
 from sei_catalogo_edificacao import REGIMES
+from sei_normas_edificacao import (
+    EXCECAO_COTACAO, PARAMETROS, avaliar_cotacao, aviso_bdi, data_iso, ordem, preco_tabela, verba,
+)
 from sei_texto import so_digitos
 
 MODALIDADE = "retomada_edificacao"
@@ -121,6 +126,9 @@ def _juntar_grupos(grupos):
                 id_ = "insumo-" + assinatura(_chave_insumo(cot["referencia"]))[:24]
             ids[cot["id"]] = id_
             atual = cotacoes.setdefault(id_, {**deepcopy(cot), "id": id_, "servicos": [], "regimes": []})
+            if cot.get("consultas_locais"):
+                atual["consultas_locais"] = list(dict.fromkeys(
+                    [*atual.get("consultas_locais", []), *cot["consultas_locais"]]))
             atual["servicos"] = sorted(set(atual["servicos"]) | set(cot["servicos"]))
             atual["regimes"] = [r for r in REGIMES if r in atual["regimes"] or r in cot["regimes"]]
         for chave, destino in (("itens", itens), ("composicoes", comps), ("decididos", decisoes)):
@@ -193,7 +201,7 @@ def _receita(componentes, item, cotacoes, regime):
         if coef is None:
             raise ValueError("Coeficiente inválido na composição civil.")
         ref = comp.get("referencia") or {}
-        preco = _numero((ref.get("precos") or {}).get(regime))
+        preco = preco_tabela(ref, regime)
         filhos = _receita(comp["componentes"], item, cotacoes, regime) if "componentes" in comp else []
         cot_id = _cotacao_do_item(item, cotacoes, regime, "insumo", ref) if not filhos and not preco else None
         if cot_id:
@@ -209,7 +217,8 @@ def _receita(componentes, item, cotacoes, regime):
 def _custo(partes):
     if any(coef and preco is None for _, coef, preco, _, _ in partes):
         return None
-    return sum((coef * (preco or 0) for _, coef, preco, _, _ in partes), Decimal(0))
+    return sum((_dinheiro(coef * (preco or 0)) if comp.get("arredondar_parcela") else coef * (preco or 0)
+                for comp, coef, preco, _, _ in partes), Decimal(0))
 
 
 def _decisao_pendente(decisoes, item, tipo, motivo):
@@ -222,17 +231,29 @@ def _aplicar_devolucoes(info, itens, cotacoes):
     for dev in info.get("devolucoes", []):
         papel = dev["papel"]
         aprovadas[papel] = {"origem": dev.get("origem", "devolução")}
-        for id_, preco in dev["cotacoes"].items():
-            if id_ in cotacoes:
-                cotacoes[id_].update(preco=preco, origem=f"Devolução {papel} R{dev['rev']}")
+        for id_, pesquisa in dev["cotacoes"].items():
+            if (id_ in cotacoes and isinstance(pesquisa, dict)
+                    and pesquisa.get("base_pesquisa") == cotacoes[id_]["base_pesquisa"]):
+                cotacoes[id_].update(pesquisa, origem=f"Devolução {papel} R{dev['rev']}")
         for id_, mudancas in dev["itens"].items():
             item = itens.get(id_)
             if not item or mudancas["base"] != _base_item(item):
                 continue
             campos = mudancas["campos"]
-            item.update({k: v for k, v in campos.items() if k != "preco_revisado"})
-            if "preco_revisado" in campos:
-                item.setdefault("precos_revisados", {})[papel] = campos["preco_revisado"]
+            item.update({k: v for k, v in campos.items() if k not in
+                         ("preco_revisado", "memoria_preco", "aprovacao_preco")})
+            if ("preco_revisado" in campos and campos.get("memoria_preco") and campos.get("aprovacao_preco")
+                    and mudancas.get("base_preco") == _base_preco(item, papel)):
+                novo = _numero(campos["preco_revisado"])
+                publicado = preco_tabela(item.get("referencia") or {}, papel)
+                if publicado is None:
+                    publicado = _numero((item.get("custos") or {}).get(papel))
+                if (not item.get("bloqueio_normativo") and novo is not None and publicado is not None
+                        and novo <= publicado):
+                    item.setdefault("precos_revisados", {})[papel] = novo
+                    item.setdefault("ajustes_preco", {})[papel] = {
+                        "memoria": campos["memoria_preco"], "aprovacao": campos["aprovacao_preco"],
+                        "justificativa": campos["justificativa"]}
             item["origem_correcao"] = f"Devolução {papel} R{dev['rev']}"
     return aprovadas
 
@@ -241,8 +262,35 @@ def _base_item(item):
     return assinatura([item[k] for k in ("id", "descricao", "un")])
 
 
-def _preparar(levantamento, grupos, info):
+def _base_preco(item, papel):
+    ref = item.get("referencia") or {}
+    return assinatura([_base_item(item), papel, _chave_insumo(ref), ref.get("precos"), ref.get("mediana")])
+
+
+def _preparar(levantamento, grupos, info, data_base):
     itens, comps, decisoes, cotacoes = _juntar_grupos(grupos)
+    origem = info["origem_recurso"]
+    especiais = list(info.get("decisoes_edicao") or [])
+    especiais.append({"id": "art-orcamento", "descricao": "Responsabilidade técnica",
+                      "motivo": "Providenciar ART do orçamento assinada pelo responsável técnico (art. 19, § 6º)."})
+    if origem.get("tipo") == "nao_identificado":
+        especiais.append({"id": "origem-recurso", "descricao": "Origem do recurso",
+                          "motivo": "confirmar a origem do recurso"})
+    if origem.get("tipo") == "misto":
+        especiais.append({"id": "recurso-misto", "descricao": "Recurso misto",
+                          "motivo": "Conferir o instrumento de transferência e avaliar a separação das parcelas financiadas."})
+    if origem.get("matriz_riscos"):
+        especiais.append({"id": "matriz-riscos", "descricao": "Matriz de riscos",
+                          "motivo": f"Conferir a matriz de riscos dos documentos {origem['matriz_riscos']}."})
+    decisoes.update({d["id"]: deepcopy(d) for d in especiais})
+    impedidos = set()
+    for id_, item in list(itens.items()):
+        if verba(item) or not item.get("descricao") or not item.get("un"):
+            motivo = ("Verba vedada. Uso excepcional exige composição de custos ou orçamento estimado e decisão."
+                      if verba(item) else "Preencha descrição e unidade obrigatórias.")
+            _decisao_pendente(decisoes, item, "linha", motivo)
+            impedidos.add(id_)
+            del itens[id_]
     apoios, faltas = servicos_de_apoio(info)
     for item in apoios:
         if item["id"] not in itens:
@@ -254,15 +302,28 @@ def _preparar(levantamento, grupos, info):
         if isinstance(p, dict):
             linha = p.get("linha_transcrita") or {}
             id_ = f"levantamento-{p['id']}"
+            motivo = ("Verba vedada. Uso excepcional exige composição de custos ou orçamento estimado e decisão."
+                      if verba(linha) else p["motivo"])
             decisoes[id_] = {"id": id_, "descricao": linha.get("descricao") or "Linha do levantamento",
-                             "motivo": p["motivo"], "origem": _json(p.get("origem"))}
+                             "motivo": motivo, "origem": _json(p.get("origem"))}
+    for cot in cotacoes.values():
+        cot["base_pesquisa"] = assinatura([cot["referencia"], cot["regimes"], origem.get("tipo"), data_base])
     aprovadas = _aplicar_devolucoes(info, itens, cotacoes)
+    for cot in cotacoes.values():
+        cot.setdefault("pesquisa", dict.fromkeys(PARAMETROS))
+        cot.update(avaliar_cotacao(cot, info.get("data_edital")))
     gravadas = {d["id"]: d for d in info.get("decisoes", [])}
     for item in itens.values():
         tipo = _tipo_bdi(item, comps.get(item.get("composicao_id")))
         if tipo == "a decidir":
             _decisao_pendente(decisoes, item, "bdi", "Classifique o fornecimento na devolução (BDI normal ou reduzido).")
         item["bdi_tipo"] = tipo
+        if item.get("bloqueio_normativo"):
+            pesquisa = cotacoes[item["cotacoes"][0]]
+            if pesquisa["preco"] is not None:
+                decisao = decisoes[item["decisao_id"]]
+                decisao.update(estado="substituida", decisao="manter", justificativa=pesquisa.get("metodo"),
+                               origem=pesquisa.get("origem"))
     retirados = set()
     for id_, d in decisoes.items():
         item = itens.get(d.get("servico_id"))
@@ -270,7 +331,7 @@ def _preparar(levantamento, grupos, info):
         valor = servico.get("quant")
         d.update(descricao=d.get("descricao") or servico.get("descricao") or "Levantamento",
                  origem=d.get("origem") or d["motivo"], valor=None if valor is None else float(valor),
-                 unidade=servico.get("un"), decisao="a decidir")
+                 unidade=servico.get("un"), decisao=d.get("decisao") or "a decidir")
         aceita = gravadas.get(id_)
         if aceita and aceita["decisao"] == "retirar" and not item:
             d.update(aceita)
@@ -280,6 +341,10 @@ def _preparar(levantamento, grupos, info):
                 continue
             if aceita["decisao"] == "retirar":
                 retirados.add(item["id"])
+            elif d.get("tipo_normativo") == "adequacao_fonte":
+                if aceita["decisao"] == "manter" and aceita.get("justificativa", "").strip():
+                    d.update(aceita)
+                continue
             elif id_.startswith("bdi-"):
                 continue
             elif aceita["decisao"] == "alterar":
@@ -290,7 +355,7 @@ def _preparar(levantamento, grupos, info):
                 d["estado"] = "confirmada"
     itens = [i for i in itens.values() if i["id"] not in retirados]
     itens.sort(key=lambda i: tuple(_normal(i.get(k)) for k in ("bloco", "grupo", "descricao", "id")))
-    cotacoes = {k: v for k, v in cotacoes.items() if any(s not in retirados for s in v["servicos"])}
+    cotacoes = {k: v for k, v in cotacoes.items() if any(s not in retirados | impedidos for s in v["servicos"])}
     return itens, comps, decisoes, cotacoes, aprovadas
 
 
@@ -330,12 +395,76 @@ def _aba(wb, nome, titulos, larguras, *, repetir="1:1"):
     return ws
 
 
+_CAMPOS_MAPA = {
+    "composicao": "Composição analítica", "justificativa_tecnica": "Justificativa técnica",
+    "justificativa_excecao": "Justificativa art. 22, § 2º", "aprovacao_excecao": "Documento de aprovação da exceção",
+}
+_CAMPOS_FORNECEDOR = {"fornecedor": "Fornecedor", "justificativa": "Justificativa da escolha", "data": "Data",
+                      "preco": "Preço", "documento": "Documento de origem / solicitação",
+                      "decisao_preco": "Decisão do preço (manter/excluir)", "analise_preco": "Análise do preço"}
+_CAMPOS_COMPLEMENTARES = {"parametro": "Parâmetro complementar (II, III ou IV)", "preco": "Preço da referência",
+                          "documento": "Documento / identificação da referência", "data": "Data da referência",
+                          "acesso": "Acesso (AAAA-MM-DD HH:MM)", "indice": "Índice", "periodo": "Período",
+                          "memoria": "Memória da atualização"}
+_N_FORNECEDORES = 3
+
+
 def _mapa(wb, cotacoes):
-    ws = _aba(wb, "Mapa", ("ID", "Tipo", "Especificação", "Un.", "Regimes", "Preço", "Origem", "Serviços"),
-              (26, 12, 56, 9, 26, 12, 26, 32))
-    return {id_: _linha(ws, (id_, c["tipo"], c["especificacao"], c["un"], ", ".join(c["regimes"]),
-                            _numero(c["preco"]), c.get("origem"), ", ".join(c["servicos"])))
-            for id_, c in sorted(cotacoes.items())}
+    titulos = ("ID", "Tipo", "Especificação", "Un.", "Regimes", "Preço apurado", "Origem", "Serviços",
+               "Situação", "Consultas locais", "Alertas", "Método",
+               *(f"Pesquisa {k}: documento e motivo da ausência/inadequação" for k in PARAMETROS),
+               *_CAMPOS_MAPA.values(), *_CAMPOS_COMPLEMENTARES.values(),
+               *(f"{titulo} {i}" for i in range(1, _N_FORNECEDORES + 1) for titulo in _CAMPOS_FORNECEDOR.values()))
+    ws = _aba(wb, "Mapa", titulos, (26, 12, 56, 9, 26, 12, 26, 32, 22, 44, 44, 22, *([30] * (len(titulos) - 12))))
+    ws.freeze_panes = "D2"
+    linhas = {}
+    for id_, c in sorted(cotacoes.items()):
+        fornecedores = c.get("fornecedores") or []
+        linhas[id_] = _linha(ws, (id_, c["tipo"], c["especificacao"], c["un"], ", ".join(c["regimes"]),
+                                  _numero(c["preco"]), c.get("origem"), ", ".join(c["servicos"]),
+                                  c.get("situacao"), "\n".join(c.get("consultas_locais", [])),
+                                  "\n".join(c.get("alertas", [])), c.get("metodo"),
+                                  *(c["pesquisa"].get(k) for k in PARAMETROS), *(c.get(k) for k in _CAMPOS_MAPA),
+                                  *((c.get("complementar") or {}).get(k) for k in _CAMPOS_COMPLEMENTARES),
+                                  *(f.get(k) for f in fornecedores for k in _CAMPOS_FORNECEDOR)))
+    ws.print_area = f"A1:L{ws.max_row}"
+    return linhas
+
+
+def _pesquisa_devolvida(row, id_):
+    def ler(campos, inicio, numericos=()):
+        dados = {}
+        for i, k in enumerate(campos, inicio):
+            v = row[i] if i < len(row) else None
+            if v in ("", None):
+                continue
+            if k in numericos:
+                if not isinstance(v, (int, float)) or isinstance(v, bool) or not _numero(v):
+                    raise ValueError(f"Informe um preço numérico positivo na cotação {id_}.")
+            elif k == "data":
+                data = data_iso(v)
+                if not data:
+                    raise ValueError(f"Data inválida na cotação {id_}.")
+                v = data.isoformat()
+            elif k == "acesso" and isinstance(v, datetime):
+                v = v.isoformat(sep=" ", timespec="minutes")
+            elif not isinstance(v, (str, int)) or isinstance(v, bool):
+                raise ValueError(f"Campo {k} inválido na cotação {id_}.")
+            dados[k] = v.strip() if isinstance(v, str) else str(v) if k not in numericos else v
+        return dados
+
+    inicio_mapa = 12 + len(PARAMETROS)
+    inicio_complementares = inicio_mapa + len(_CAMPOS_MAPA)
+    inicio_fornecedores = inicio_complementares + len(_CAMPOS_COMPLEMENTARES)
+    pesquisa = {"pesquisa": dict.fromkeys(PARAMETROS) | ler(PARAMETROS, 12),
+                **{k: None for k in _CAMPOS_MAPA}, **ler(_CAMPOS_MAPA, inicio_mapa),
+                "complementar": ler(_CAMPOS_COMPLEMENTARES, inicio_complementares, ("preco",)),
+                "fornecedores": []}
+    for n in range(_N_FORNECEDORES):
+        fornecedor = ler(_CAMPOS_FORNECEDOR, inicio_fornecedores + n * len(_CAMPOS_FORNECEDOR), ("preco",))
+        if fornecedor:
+            pesquisa["fornecedores"].append(fornecedor)
+    return pesquisa
 
 
 def _memorial(wb, levantamento, itens):
@@ -358,7 +487,7 @@ def _memorial(wb, levantamento, itens):
     return ws
 
 
-def _bdi(wb, dados):
+def _bdi(wb, dados, encargos, regime):
     ws = _aba(wb, "BDI", ("Tipo", "Taxa", "Competência", "Arquivo", "Aba", "Célula"), (32, 12, 14, 55, 24, 14))
     for i, tipo in enumerate(("normal", "reduzido"), 2):
         _linha(ws, (tipo.capitalize(), _numero(dados.get(tipo)), dados.get("mes"), dados.get("arquivo"),
@@ -366,6 +495,14 @@ def _bdi(wb, dados):
         ws[f"B{i}"].number_format = "0.00%"
     for descricao, valor, celula in dados.get("parametros", []):
         _linha(ws, (descricao, valor, dados.get("mes"), dados.get("arquivo"), dados.get("aba"), celula))
+    for fonte, fonte_encargos in encargos.items():
+        for tipo, valor in fonte_encargos.get("percentuais", {}).get(regime, {}).items():
+            n = _linha(ws, (f"Encargos {fonte} · {tipo}", _numero(valor) / 100, fonte_encargos["mes"],
+                            fonte_encargos["arquivo"]))
+            ws[f"B{n}"].number_format = "0.00%"
+    if "SINAPI" not in encargos:
+        _linha(ws, ("Encargos SINAPI", None, None, "Conferir os percentuais no relatório da edição"))
+    _linha(ws, ("Outros encargos", None, None, "Consultar sistema e regime em ORIGEM e Composições."))
 
 
 def _registro_composicao(ws, item, partes, mapa):
@@ -380,8 +517,11 @@ def _registro_composicao(ws, item, partes, mapa):
         else:
             formula = preco
         n = ws.max_row + 1
+        parcela = f"E{n}*F{n}"
+        if comp.get("arredondar_parcela"):
+            parcela = f"ROUND({parcela},2)"
         _linha(ws, (item["id"], ref.get("codigo"), ref.get("descricao"), ref.get("un"), coef, formula,
-                    f'=IF(E{n}=0,0,IF(ISNUMBER(F{n}),E{n}*F{n},""))',
+                    f'=IF(E{n}=0,0,IF(ISNUMBER(F{n}),{parcela},""))',
                     ref, comp.get("fonte_coeficiente") or comp.get("origem_coeficiente")), formulas=(6, 7))
         linhas.append(f"G{n}")
     return linhas
@@ -403,9 +543,10 @@ def _preco_mapa(linha):
 
 def _orcamento(wb, itens, comps, decisoes, cotacoes, mapa, regime, info, taxas):
     ws = _aba(wb, "Orçamento", (info.get("obra") or "Orçamento de retomada",),
-              (24, 17, 21, 17, 56, 9, 11, 13, 10, 13, 14, 14, 28), repetir="1:2")
+              (24, 17, 21, 17, 56, 9, 11, 13, 10, 13, 14, 14, 28, 32, 12, 36, 36), repetir="1:2")
     _linha(ws, ("ID", "Referência", "Bloco", "Disciplina", "Descrição dos serviços", "Un.", "Qde.", "Sem BDI",
-                "BDI", "Com BDI", "Parcial", "Tipo de BDI", "Justificativa"))
+                "BDI", "Com BDI", "Parcial", "Tipo de BDI", "Justificativa", "Fonte do preço unitário", None,
+                "Memória do ajuste excepcional", "Documento de aprovação do ajuste"))
     _faixa(ws, 2)
     ws.freeze_panes = "F3"
     cs = _aba(wb, "Composições", ("Serviço ID", "Código", "Componente", "Un.", "Consumo",
@@ -426,10 +567,16 @@ def _orcamento(wb, itens, comps, decisoes, cotacoes, mapa, regime, info, taxas):
             ultimo = chave
         comp = comps.get(item.get("composicao_id")) or {}
         d = decisoes.get(item.get("decisao_id")) or {}
-        bloqueada = comp.get("confirmacao_expressa") and d.get("estado") != "confirmada" and comp.get("estado") != "confirmada"
+        bloqueada = (item.get("decisao_fonte") and decisoes[item["decisao_fonte"]]["decisao"] != "manter"
+                     or comp.get("confirmacao_expressa") and d.get("estado") != "confirmada"
+                     and comp.get("estado") != "confirmada")
         receita = (comp.get("por_regime", {}).get(regime) or {}).get("depois")
         cot = _cotacao_do_item(item, cotacoes, regime, "servico")
+        ref = item.get("referencia") or comp.get("base") or {}
         custo = _numero(item.get("custos", {}).get(regime))
+        tabela = preco_tabela(ref, regime)
+        if custo is not None and tabela is not None and ref.get("fonte") == "SINAPI" and not comp:
+            custo = min(custo, tabela)
         preco_revisado = _numero((item.get("precos_revisados") or {}).get(regime))
         if preco_revisado is not None and receita is None and not cot and not bloqueada:
             custo = sem_bdi = preco_revisado
@@ -442,8 +589,8 @@ def _orcamento(wb, itens, comps, decisoes, cotacoes, mapa, regime, info, taxas):
             codigo = _registro_composicao(cs, item, partes, mapa)
             linha = _linha(cs, (id_, comp.get("id"), "Custo da composição", None, None, None,
                                 _somar_completos(codigo), comp.get("base")), formulas=(7,))
-            ref = f"'Composições'!G{linha}"
-            sem_bdi = f'=IF(ISNUMBER({ref}),{ref},"")'
+            celula = f"'Composições'!G{linha}"
+            sem_bdi = f'=IF(ISNUMBER({celula}),{celula},"")'
         elif cot:
             custo = _numero(cotacoes[cot]["preco"])
             sem_bdi = _preco_mapa(mapa[cot])
@@ -456,18 +603,27 @@ def _orcamento(wb, itens, comps, decisoes, cotacoes, mapa, regime, info, taxas):
         if quant is None:
             raise ValueError(f"Quantidade inválida do serviço {id_}.")
         parcial = _dinheiro(quant * _dinheiro(custo * (1 + taxa))) if custo is not None and taxa is not None else None
-        ref = item.get("referencia") or comp.get("base") or {}
+        origem_preco = {"referencia": ref, "cotacao": cot}
+        ajuste = (item.get("ajustes_preco") or {}).get(regime) or {}
+        if preco_revisado is not None and not bloqueada:
+            origem_preco.update(preco_aprovado=float(preco_revisado), ajuste=ajuste)
+        if bloqueada or item.get("bloqueio_normativo") and not (cot and custo is not None):
+            rotulo_fonte = "Pendente de decisão"
+        elif cot:
+            rotulo_fonte = cotacoes[cot].get("metodo") or "Pesquisa pendente no Mapa"
+        elif comp:
+            rotulo_fonte = f"Composição analítica {comp['id']}"
+        else:
+            rotulo_fonte = " ".join(filter(None, (ref.get("fonte"), ref.get("mes")))) or "Fonte pendente"
         n = ws.max_row + 1
         _linha(ws, (id_, ref.get("codigo") or comp.get("id"), *chave, item["descricao"], item["un"], quant, sem_bdi,
                     f'=IF(L{n}="reduzido",IF(ISNUMBER(BDI!$B$3),BDI!$B$3,""),IF(ISNUMBER(BDI!$B$2),BDI!$B$2,""))',
                     f'=IF(AND(ISNUMBER(H{n}),ISNUMBER(I{n})),ROUND(H{n}*(1+I{n}),2),"")',
-                    f'=IF(ISNUMBER(J{n}),ROUND(G{n}*J{n},2),"")', tipo, item.get("justificativa")), formulas=(8, 9, 10, 11))
+                    f'=IF(ISNUMBER(J{n}),ROUND(G{n}*J{n},2),"")', tipo, ajuste.get("justificativa") or item.get("justificativa"), rotulo_fonte, None,
+                    ajuste.get("memoria"), ajuste.get("aprovacao")), formulas=(8, 9, 10, 11))
         ws[f"I{n}"].number_format = "0.00%"
         for col in "HJK":
             ws[f"{col}{n}"].number_format = '#,##0.00'
-        origem_preco = {"referencia": ref, "cotacao": cot}
-        if preco_revisado is not None:
-            origem_preco.update(preco_aprovado=float(preco_revisado), justificativa=item.get("justificativa"))
         _linha(origem, (id_, item["descricao"], item.get("origens"), origem_preco, item.get("origem_correcao")))
         linhas[id_] = n
         grupos[chave].append(n)
@@ -476,9 +632,9 @@ def _orcamento(wb, itens, comps, decisoes, cotacoes, mapa, regime, info, taxas):
         ws[f"K{subtotal[-1]}"] = f"=SUM(K{subtotal[-1]+1}:K{ws.max_row})"
     total_row = _linha(ws, (None, None, None, None, "TOTAL GERAL"))
     for linha, anterior in zip(subtotal, [None, *subtotal]):
-        ws[f"N{linha}"] = f"=K{linha}" + (f"+N{anterior}" if anterior else "")
-    ws.column_dimensions["N"].hidden = True
-    ws[f"K{total_row}"] = f"=N{subtotal[-1]}" if subtotal else "=0"
+        ws[f"O{linha}"] = f"=K{linha}" + (f"+O{anterior}" if anterior else "")
+    ws.column_dimensions["O"].hidden = True
+    ws[f"K{total_row}"] = f"=O{subtotal[-1]}" if subtotal else "=0"
     _faixa(ws, total_row)
     return linhas, grupos, total_row, sum((p or 0 for p in totais), Decimal(0)), all(p is not None for p in totais)
 
@@ -523,12 +679,12 @@ def _cronograma(wb, grupos, prazo):
         _linha(ws, ("Informe o prazo em Dados da obra.",))
 
 
-def _auditoria(wb, levantamento, decisoes, alertas, data_base):
+def _auditoria(wb, levantamento, decisoes, alertas, edicoes):
     orig = wb["ORIGEM"] if "ORIGEM" in wb else _aba(wb, "ORIGEM", ("ID", "Destino", "Origem"), (25, 55, 55))
     for excluida in levantamento.get("excluidas", []):
         _linha(orig, (excluida["id"], excluida["motivo"], excluida.get("origem")))
-    for fonte, mes in sorted(data_base.items()):
-        _linha(orig, (fonte, "Competência", mes))
+    for fonte, dados in sorted(edicoes.items()):
+        _linha(orig, (fonte, "Edição da referência", dados))
     ws = _aba(wb, "DIVERGÊNCIAS", ("Linhas", "Localização", "Quantidades", "Escolha", "Motivo"), (26, 25, 48, 42, 44))
     for d in levantamento.get("divergencias", []):
         _linha(ws, [d.get(k) for k in ("linhas", "localizacao", "valores", "escolhido", "motivo")])
@@ -604,18 +760,137 @@ def _checagem(arquivo, papel):
         w.close()
 
 
+def _texto_jpr(r, itens, comps, decisoes, cotacoes, info):
+    relativo = Path("modelos/gercon/pecas/justificativa_preco_referencial.txt")
+    candidatos = (sei_unidades.raiz() / relativo, Path(__file__).resolve().parent / relativo)
+    modelo = next((p for p in candidatos if p.is_file()), None)
+    rotulos = ("Objeto e valor estimado", "Responsável pela pesquisa", "Fontes e parâmetros",
+               "Critério e forma de julgamento", "Método de cálculo", "Método excepcional",
+               "Escolha dos fornecedores", "Preço referencial obtido", "Declaração de compatibilidade com o mercado")
+    if modelo:
+        titulos = re.findall(r"^(?:I|II|III|IV|V|VI|VII|VIII|IX) [–-] (.+)$",
+                             modelo.read_text(encoding="utf-8"), flags=re.M)
+        if len(titulos) == len(rotulos):
+            rotulos = titulos
+
+    def reais(valor):
+        return "R$ " + f"{valor:,.2f}".replace(",", "_").replace(".", ",").replace("_", ".")
+
+    origem = r["origem_recurso"]
+    blocos = defaultdict(lambda: dict.fromkeys(REGIMES, Decimal(0)))
+    for item in itens:
+        bloco = blocos[item.get("bloco") or "Geral"]
+        for regime in REGIMES:
+            preco = _numero(item["custos"].get(regime))
+            taxa = _numero((r["bdi"].get(regime) or {}).get(
+                "reduzido" if item["bdi_tipo"] == "reduzido" else "normal"))
+            if preco is not None and taxa is not None:
+                bloco[regime] += _dinheiro(_numero(item["quant"]) * _dinheiro(preco * (1 + taxa)))
+    linhas = ["# Justificativa do Preço Referencial — rascunho",
+             "", f"Processo {r['numero']} · Revisão R{r['rev']}",
+             "", f"## I — {rotulos[0]}", "", r.get("obra") or "Retomada e conclusão de edificação.",
+             "Consulte os valores por item em **Orçamento**, nos editáveis anexos.",
+             "", "**Valor por bloco**"]
+    linhas += [f"- {bloco}: " + " · ".join(f"{regime} {reais(valores[regime])}" for regime in REGIMES)
+               for bloco, valores in blocos.items()]
+    linhas += ["", f"## II — {rotulos[1]}", "", "Agente/equipe e ato de designação: ____________________",
+               "", f"## III — {rotulos[2]}", "",
+               f"Origem do recurso: **{origem['tipo'].replace('_', ' ')}**. Regra aplicada:"]
+    linhas += [f"- {k}. {v}" for k, v in r["ordem_parametros"].items()]
+    linhas += [f"- Documento {e['documento']}: {e['trecho']}" for e in origem.get("evidencias", [])]
+    linhas += [f"- Instrumento, doc. {e['documento']}: {e['trecho']}. Conferir regras da transferência."
+               for e in origem.get("instrumentos", [])]
+    for fonte, dados in r["edicoes"].items():
+        linhas.append(f"- {fonte}: competência {dados['competencia']}, data-base {dados['data_base']}, "
+                      f"acesso local {dados['acesso']}, {dados['situacao']}.")
+    fontes_usadas = set()
+    for item in itens:
+        comp = comps.get(item.get("composicao_id")) or {}
+        if not any(v is not None for v in item.get("custos", {}).values()):
+            continue
+        refs = [item.get("referencia") or comp.get("base") or {}]
+        for dados in (comp.get("por_regime") or {}).values():
+            refs.extend(_referencias_componentes(dados.get("depois", [])))
+        for ref in refs:
+            if ref.get("fonte"):
+                fontes_usadas.add((ref["fonte"], ref.get("mes") or "", str((ref.get("proveniencia") or {}).get("origem") or "")))
+    linhas += ["", "**Fontes utilizadas**"]
+    linhas += [f"- {fonte} {mes} {arquivo}".strip() for fonte, mes, arquivo in sorted(fontes_usadas)]
+    for d in decisoes.values():
+        if d["id"].startswith("edicao-") or d.get("tipo_normativo") or d["id"] in ("origem-recurso", "matriz-riscos"):
+            linhas.append(f"- {d['motivo']} {d.get('justificativa') or '[pendente de justificativa/decisão]'}")
+    linhas += ["", "**BDI e encargos sociais**"]
+    for regime in REGIMES:
+        dados = r["bdi"].get(regime) or {}
+        taxas = [f"{k} {taxa:.2%}" for k in ("normal", "reduzido") if (taxa := _numero(dados.get(k))) is not None]
+        linhas.append(f"- {regime}: BDI {', '.join(taxas) or 'pendente'} · "
+                      f"{dados.get('arquivo') or 'demonstrativo pendente'} {dados.get('aba') or ''}. "
+                      "Composição de BDI na aba BDI. Encargos nos sistemas e regimes identificados em ORIGEM "
+                      "e Composições. Conferir percentuais e correspondência das condições de execução.")
+    for fonte, dados in r["encargos"].items():
+        linhas.append(f"- Encargos {fonte} {dados['mes']}: {dados['percentuais']}. Fonte: {dados['arquivo']}.")
+    linhas += ["", f"## IV — {rotulos[3]}", "", "Critério e forma de julgamento: ____________________",
+               "", f"## V — {rotulos[4]}", "",
+               "Referências oficiais na ordem aplicável. SINAPI limitado à mediana publicada. "
+               "Nas cotações subsidiárias documentadas, o método segue o art. 22 da IN 004.",
+               "", f"## VI — {rotulos[5]}", "", "Método diverso ou ajuste excepcional aprovado, se houver: ____________________",
+               "", f"## VII — {rotulos[6]}", "", "**Quadro da pesquisa e das cotações subsidiárias**",
+               f"Data do edital/autorização: {info.get('data_edital') or 'a informar'}. {EXCECAO_COTACAO}"]
+    if not cotacoes:
+        linhas.append("Nenhuma pesquisa subsidiária registrada nesta revisão.")
+    for c in cotacoes.values():
+        linhas += ["", f"### {c['especificacao']} ({c['un']})",
+                   f"- Situação: {c['situacao']}. Método: {c.get('metodo') or 'pendente'}. "
+                   f"Preço apurado: {reais(c['preco']) if c.get('preco') is not None else 'pendente'}.",
+                   f"- Composição: {c.get('composicao') or 'pendente'}. Justificativa técnica: "
+                   f"{c.get('justificativa_tecnica') or 'pendente'}.",
+                   *(f"- {k}: {v or 'pesquisa a documentar'}" for k, v in c["pesquisa"].items()),
+                   *(f"- {aviso}" for aviso in c.get("alertas", []))]
+        for f in c.get("fornecedores", []):
+            linhas.append(f"- {f.get('fornecedor')}: {f.get('data') or 'sem data'}, {f.get('preco') or 'sem preço'}, "
+                          f"documento {f.get('documento') or 'pendente'}. {f.get('justificativa') or ''} "
+                          f"{f.get('decisao_preco') or ''} {f.get('analise_preco') or ''}".strip())
+        if c.get("complementar"):
+            linhas.append("- Referência complementar: " + ", ".join(f"{k} {v}" for k, v in c["complementar"].items()))
+        if c.get("justificativa_excecao"):
+            linhas.append(f"- Exceção: {c['justificativa_excecao']}. Aprovação: {c.get('aprovacao_excecao') or 'pendente'}.")
+    for item in itens:
+        for regime, ajuste in (item.get("ajustes_preco") or {}).items():
+            linhas.append(f"- Ajuste de {item['descricao']} ({regime}): {ajuste['justificativa']}. "
+                          f"Memória: {ajuste['memoria']}. Aprovação: {ajuste['aprovacao']}.")
+    linhas += ["", f"## VIII — {rotulos[7]}", "",
+               f"- Onerado: {reais(r['total_onerado'])}. Desonerado: {reais(r['total_desonerado'])}.",
+               "- Preço máximo igual ao preço referencial do orçamento aprovado.",
+               "- Conferir itens, fontes e decisões pendentes antes de assinar.",
+               "", f"## IX — {rotulos[8]}", "", "**Declaração de compatibilidade com o mercado**", "",
+               "________________________________________________________________________________",
+               "", "## Documentos e memória de cálculo", "",
+               "Anexar comprovantes, planilhas editáveis da revisão e ART. A memória consta das abas Memorial, "
+               "Composições, ORIGEM e Mapa. Registrar no Mapa as exclusões e a análise das discrepâncias.",
+               "", "Elaboração e assinatura do responsável técnico: ____________________",
+               "", "Aprovação por agente público distinto de quem elaborou: ____________________", ""]
+    return "\n".join(linhas)
+
+
+def _referencias_componentes(componentes):
+    for comp in componentes:
+        yield comp.get("referencia") or {}
+        yield from _referencias_componentes(comp.get("componentes", []))
+
+
 def montar_edificacao(dir_rev: Path, levantamento: dict, grupos: list[dict], info: dict,
                       data_base: dict[str, str], bdi: dict) -> dict:
     """Monta, recalcula e confere os três editáveis antes de publicar resultado.json."""
     import sei_montagem as M
 
+    info = {**info, "origem_recurso": info.get("origem_recurso") or {"tipo": "nao_identificado"}}
     dir_rev = Path(dir_rev).resolve()
     dir_rev.mkdir(parents=True, exist_ok=True)
     nome_rev = re.fullmatch(r"R(\d+)", dir_rev.name)
     rev = int(info.get("rev") or (nome_rev[1] if nome_rev else 1))
     numero = info.get("numero") or dir_rev.parent.name
     lote = assinatura([MODALIDADE, numero, rev, levantamento, grupos, info, data_base, bdi])
-    itens, comps, decisoes, cotacoes, aprovadas = _preparar(levantamento, grupos, info)
+    itens, comps, decisoes, cotacoes, aprovadas = _preparar(levantamento, grupos, info, data_base)
     mes = info.get("mes_planilha") or max(data_base.values(), default="")
     alertas = [f"Competência da planilha: {mes}."] if mes else ["Competência da planilha indisponível."]
     for a in levantamento.get("avisos", []):
@@ -629,9 +904,23 @@ def montar_edificacao(dir_rev: Path, levantamento: dict, grupos: list[dict], inf
         elif dbdi != mes or any(dbdi != m for m in data_base.values()):
             alertas.append(f"BDI {regime} de {MESES[int(dbdi[5:])-1]}/{dbdi[:4]} ({dbdi}); "
                            f"competências das tabelas: {', '.join(sorted(set(data_base.values())))}.")
+    origem = info["origem_recurso"]
+    if origem.get("tipo") == "misto":
+        alertas.append("Recurso misto: aplicada a ordem da União em toda a obra. Avalie em Decisões a separação das parcelas.")
+    if origem.get("tipo") == "nao_identificado":
+        alertas.append("confirmar a origem do recurso — aplicada a ordem da União até confirmação.")
+    alertas.extend(aviso_bdi(bdi))
+    for fonte, motivo in (info.get("pendencias_edicao") or {}).items():
+        alertas.append(f"{fonte}: {motivo}.")
+    for c in cotacoes.values():
+        alertas.extend(f"{c['especificacao']}: {a}" for a in c["alertas"])
     if not _numero(info.get("prazo")):
         alertas.append("Cronograma pendente de prazo em Dados da obra.")
     abertas = sum(c["preco"] is None for c in cotacoes.values())
+    acesso = datetime.now().astimezone().isoformat(timespec="minutes")
+    edicoes = {f: {"competencia": m, "data_base": m, "acesso": acesso,
+                  "situacao": (info.get("pendencias_edicao") or {}).get(f) or "consultada"}
+               for f, m in data_base.items()}
     conferencia, totais, completos, arquivos = {}, {}, {}, {}
     with TemporaryDirectory(prefix=".montagem-civil-", dir=dir_rev) as tmp:
         tmp = Path(tmp)
@@ -642,16 +931,16 @@ def montar_edificacao(dir_rev: Path, levantamento: dict, grupos: list[dict], inf
                 _memorial(wb, levantamento, itens)
             else:
                 mapa = _mapa(wb, cotacoes)
-                _bdi(wb, bdi.get(papel) or {})
+                _bdi(wb, bdi.get(papel) or {}, info.get("encargos") or {}, papel)
                 linhas, por_grupo, linha_total, total, completo = _orcamento(
                     wb, itens, comps, decisoes, cotacoes, mapa, papel, info, bdi.get(papel) or {})
-                wb["Orçamento"].print_area = f"B1:M{linha_total}"
+                wb["Orçamento"].print_area = f"B1:N{linha_total}"
                 _memorial(wb, levantamento, itens)
                 _abc(wb, linhas)
                 _cronograma(wb, por_grupo, info.get("prazo"))
                 wb._sheets = [wb[n] for n in ABAS_PDF]
                 totais[papel], completos[papel] = float(total), completo
-            _auditoria(wb, levantamento, decisoes, alertas, data_base)
+            _auditoria(wb, levantamento, decisoes, alertas, edicoes)
             _identificacao(wb, numero, papel, rev, lote)
             caminho = tmp / f"{papel}.xlsx"
             wb.save(caminho)
@@ -673,13 +962,19 @@ def montar_edificacao(dir_rev: Path, levantamento: dict, grupos: list[dict], inf
         vantajoso = min(totais, key=totais.get)
     for papel, aprovada in aprovadas.items():
         aprovada.update(arquivo=planilhas[papel], rev=rev)
+    jpr = dir_rev / "justificativa_preco_referencial.md"
     r = {"modalidade": MODALIDADE, "numero": str(numero), "rev": rev, "lote": lote, "obra": info.get("obra"),
          "planilhas": planilhas, "conferencia": conferencia, "coerentes": True,
          "divergencias": len(levantamento.get("divergencias", [])), "alertas": alertas,
          "decididos": list(decisoes.values()), "total_onerado": totais["onerado"],
          "total_desonerado": totais["desonerado"], "vantajoso": vantajoso, "comparaveis": comparaveis,
          "cotacoes_abertas": abertas, "cotacoes": list(cotacoes.values()), "itens": itens,
-         "data_base": data_base, "mes_planilha": mes, "bdi": bdi, "aprovada": aprovadas}
+         "data_base": data_base, "mes_planilha": mes, "bdi": bdi, "aprovada": aprovadas,
+         "origem_recurso": origem, "ordem_parametros": ordem(origem), "edicoes": edicoes,
+         "data_edital": info.get("data_edital"), "encargos": info.get("encargos") or {},
+         "divergencias_normativas": [d for d in decisoes.values() if d.get("tipo_normativo") == "fonte_fora_da_ordem"],
+         "justificativa_preco_referencial": str(jpr)}
+    N._gravar_texto_atomico(jpr, _texto_jpr(r, itens, comps, decisoes, cotacoes, info))
     for item in itens:
         item["quant"] = float(item["quant"])
     r = json.loads(_json(r))
@@ -729,11 +1024,12 @@ def ler_devolucao_civil(arquivo: Path, resultado: dict) -> dict:
                 c = cotacoes_orig[id_]
                 if tuple(row[1:5]) != (c["tipo"], c["especificacao"], c["un"], ", ".join(c["regimes"])):
                     raise ValueError(f"Identificação alterada na cotação {id_}.")
-                preco = _numero(row[5])
-                if row[5] is not None and (preco is None or not isinstance(row[5], (int, float))):
-                    raise ValueError(f"Informe um preço numérico na cotação {id_}.")
-                if preco != _numero(c["preco"]):
-                    cotacoes[id_] = None if preco is None else float(preco)
+                if _numero(row[5]) != _numero(c["preco"]):
+                    raise ValueError(f"Preço apurado da cotação {id_} é calculado. Preencha as evidências no Mapa.")
+                pesquisa = _pesquisa_devolvida(row, id_)
+                if any(v != c.get(k, {} if k == "complementar" else [] if k == "fornecedores" else None)
+                       for k, v in pesquisa.items()):
+                    cotacoes[id_] = {**pesquisa, "base_pesquisa": c.get("base_pesquisa")}
             for id_, row in itens_arq.items():
                 i = itens_orig[id_]
                 if tuple(row[4:6]) != (i["descricao"], i["un"]):
@@ -754,11 +1050,27 @@ def ler_devolucao_civil(arquivo: Path, resultado: dict) -> dict:
                     if (i.get("composicao_id") or any(papel in c["regimes"] for c in cotacoes_item)
                             or _numero(row[7]) is None or not isinstance(justificativa, str) or not justificativa.strip()):
                         raise ValueError(f"Preço direto inválido ou sem justificativa no serviço {id_}. Use o Mapa para cotações.")
-                    campos["preco_revisado"] = float(row[7])
+                    ref = i.get("referencia") or {}
+                    publicado = preco_tabela(ref, papel)
+                    atual = _numero(i["custos"][papel])
+                    teto = min(publicado, atual) if publicado is not None and atual is not None else atual
+                    if i.get("bloqueio_normativo") or teto is None:
+                        raise ValueError(f"Resolva a fonte do preço do serviço {id_} em Decisões ou no Mapa.")
+                    if _numero(row[7]) > teto:
+                        motivo = ("não pode superar a mediana do SINAPI nem elevar o preço referencial"
+                                  if ref.get("fonte") == "SINAPI" else "não pode elevar o preço referencial")
+                        raise ValueError(f"O preço do serviço {id_} {motivo}.")
+                    memoria, aprovacao = (row[k] if len(row) > k else None for k in (15, 16))
+                    if not all(isinstance(v, str) and v.strip() for v in (memoria, aprovacao)):
+                        raise ValueError(f"Informe memória e aprovação do ajuste excepcional no serviço {id_}.")
+                    campos.update(preco_revisado=float(row[7]), memoria_preco=memoria.strip(),
+                                  aprovacao_preco=aprovacao.strip(), justificativa=justificativa.strip())
                 if isinstance(justificativa, str) and justificativa.strip() != (i.get("justificativa") or ""):
                     campos["justificativa"] = justificativa.strip()
                 if campos:
                     itens[id_] = {"base": _base_item(i), "campos": campos}
+                    if "preco_revisado" in campos:
+                        itens[id_]["base_preco"] = _base_preco(i, papel)
         else:
             if "Memorial" not in wb:
                 raise ValueError("Falta a aba Memorial na devolução.")

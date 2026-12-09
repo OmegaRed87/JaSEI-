@@ -8,6 +8,7 @@ import fcntl
 import json
 import re
 import sys
+from zipfile import BadZipFile
 from contextlib import contextmanager
 from decimal import Decimal, ROUND_HALF_UP
 from pathlib import Path
@@ -78,13 +79,36 @@ def _precos(fonte, mes):
 
 
 # ---------------------------------------------------------------- índices
+def _competencia_sinapi(aba):
+    for linha in aba.iter_rows(max_row=10, max_col=4, values_only=True):
+        for rotulo, valor in zip(linha, linha[1:]):
+            if T._sem_acento(str(rotulo or "")).strip().rstrip(":") == "mes de referencia":
+                mes = re.fullmatch(r"(0[1-9]|1[0-2])/(\d{4})", str(valor).strip())
+                if mes:
+                    return f"{mes[2]}-{mes[1]}"
+    return None
+
+
+def competencia_origem_sinapi(arquivo):
+    import openpyxl
+    try:
+        with closing(openpyxl.load_workbook(arquivo, read_only=True, data_only=True)) as wb:
+            return _competencia_sinapi(wb["Analítico"])
+    except (OSError, ValueError, KeyError, BadZipFile):
+        return None
+
+
 def indexar_sinapi(xlsx, mes):
     """Aba Analítico da SINAPI_Referência → ANALITICO/SINAPI_<mes>.json:
     {código: {"d", "u", "itens": [[C|I, código, coeficiente]]}, "_itens": {código: [descrição, unidade]}}."""
     import openpyxl
     with closing(openpyxl.load_workbook(xlsx, read_only=True, data_only=True)) as wb:
         dados, nomes = {"_origem": str(xlsx)}, {}
-        for row in wb["Analítico"].iter_rows(min_row=11, values_only=True):
+        aba = wb["Analítico"]
+        competencia = _competencia_sinapi(aba)
+        if competencia:
+            dados["_mes"] = competencia
+        for row in aba.iter_rows(min_row=11, values_only=True):
             if len(row) < 7 or row[1] in (None, ""):
                 continue
             comp = str(int(row[1])) if isinstance(row[1], (int, float)) else str(row[1]).strip()

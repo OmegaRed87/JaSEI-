@@ -1,7 +1,7 @@
 """Resolve receitas e cotações de edificação com as referências da data-base civil."""
 from collections import Counter
 from contextlib import closing
-from decimal import Decimal, localcontext
+from decimal import Decimal, ROUND_HALF_UP, localcontext
 import fcntl
 import hashlib
 import json
@@ -13,9 +13,10 @@ from jasei import analise as AN, nucleo as N
 from jasei.ia import piloto
 import sei_composicoes
 import sei_goinfra_comp
+from sei_normas_edificacao import AVISO_UNIAO, FONTES_LOCAIS, divergencia_normativa, ordem, preco_tabela, verba
 import sei_unidades
 from sei_catalogo_edificacao import (
-    FONTES, REGIMES, _codigo_civil, _descricao, _numero, buscar_servico, unidade_civil,
+    CENTAVO, FONTES, REGIMES, _codigo_civil, _descricao, _numero, buscar_servico, unidade_civil,
 )
 
 _COMANDO = "adaptar-composicao-edificacao.md"
@@ -64,7 +65,7 @@ def _numero_valido(valor, motivo):
 
 def _precos(ref):
     # Zero é usado como marcador de preço indisponível nos índices de referência.
-    return {r: _numero(ref.get("precos", {}).get(r)) or None for r in REGIMES}
+    return {r: preco_tabela(ref, r) or None for r in REGIMES}
 
 
 def _banco_confirmadas():
@@ -72,8 +73,9 @@ def _banco_confirmadas():
 
 
 class _Catalogo:
-    def __init__(self, banco):
+    def __init__(self, banco, origem=None):
         self.banco = banco
+        self.origem = origem
         linha = banco.execute("SELECT valor FROM metadados WHERE chave='edicoes'").fetchone()
         self.edicoes = json.loads(linha[0])
         self.indices = {}
@@ -82,6 +84,8 @@ class _Catalogo:
 
     def referencia(self, chave, *, obrigatoria=True):
         fonte, mes, categoria, codigo = chave
+        if self.origem and divergencia_normativa({"fonte": fonte}, self.origem):
+            raise _Invalida(AVISO_UNIAO)
         if fonte not in FONTES or not mes or self.edicoes.get(fonte) != mes:
             raise _Invalida(f"edição de {fonte} diferente da data-base do catálogo")
         if not categoria or not codigo:
@@ -111,8 +115,12 @@ class _Catalogo:
             else:
                 # O índice sintético do ORSE não contém receitas.
                 dados = sei_composicoes._ler(fonte, mes)
-            if dados and dados.get("_mes", mes) != mes:
-                raise _Invalida(f"analítico de {fonte} declara edição diferente de {mes}")
+            if dados and fonte != "GOINFRA_CIVIS":
+                competencia = dados.get("_mes")
+                if not competencia and fonte == "SINAPI" and dados.get("_origem"):
+                    competencia = sei_composicoes.competencia_origem_sinapi(dados["_origem"])
+                if competencia != mes:
+                    raise _Invalida(f"analítico de {fonte} sem comprovação da edição {mes}")
             self.indices[chave] = dados
         dados = self.indices[chave]
         if not dados:
@@ -127,10 +135,11 @@ class _Catalogo:
             dados, _ = sei_goinfra_comp.garantir("civil", mes, regime)
             analitico = sei_composicoes._json(arq) or {}
         data_base = (analitico.get("_meta") or {}).get(regime, {}).get("data_base")
-        if data_base:
-            competencia = re.search(r"(\d{2})/(\d{4})\s*$", data_base)
-            if not competencia or f"{competencia[2]}-{competencia[1]}" != mes:
-                raise _Invalida(f"analítico da GOINFRA declara edição diferente de {mes} ({regime})")
+        if dados:
+            competencia = re.search(r"(\d{2})/(\d{4})\s*$", data_base or "")
+            if not (competencia and f"{competencia[2]}-{competencia[1]}" == mes
+                    or not data_base and dados.get("_mes") == mes):
+                raise _Invalida(f"analítico da GOINFRA sem comprovação da edição {mes} ({regime})")
         return dados
 
     def receita(self, ref, regime):
@@ -182,6 +191,18 @@ class _Catalogo:
                 raise _Invalida(f"código {codigo} sem especificação no catálogo ou no analítico")
             ref = dict(zip(_CHAVE, chave), descricao=nome, un=un, precos=dict.fromkeys(REGIMES),
                        proveniencia={"analitico": [fonte, mes, pai]})
+        if fonte == "GOINFRA_CIVIS" and item["s"] == "A":
+            dados_hora = item.get("a") or ()
+            valores = [_numero(v) for v in dados_hora]
+            preco = None
+            if len(valores) == 4 and None not in valores:
+                produtivo, improdutivo, hora_produtiva, hora_improdutiva = valores
+                preco = produtivo * hora_produtiva + improdutivo * hora_improdutiva
+            ref = {**ref, "precos": {regime: preco},
+                   "proveniencia": {"analitico": [fonte, mes, pai, codigo], "regime": regime,
+                                    "fatores_e_precos_horarios": dados_hora}}
+        if fonte == "GOINFRA_CIVIS" and item["s"] == "B" and len(item.get("e") or ()) == 2:
+            ref = {**ref, "encargos_percentuais": item["e"][1]}
         coef = _numero_valido(coef, f"coeficiente oficial ausente ou inválido no componente {codigo}")
         return _componente(ref, coef, (fonte, mes, pai, codigo))
 
@@ -238,7 +259,13 @@ def _origem_dimensoes(servico):
 
 def _consumo_por_dimensoes(servico, substituto):
     texto = _descricao(servico["descricao"])
-    dimensoes = {m.groups() for m in _DIMENSOES.finditer(texto)}
+    descricao_material = _descricao(substituto["descricao"])
+    medida_material = _DIMENSOES.search(descricao_material)
+    material = (descricao_material[:medida_material.start()] if medida_material else descricao_material).strip()
+    material = re.sub(r"\s+de$", "", material).rstrip(" -:,")
+    dimensoes = {m.groups() for m in _DIMENSOES.finditer(texto)
+                 if material and re.search(rf"(?<!\w){re.escape(material)}s?(?:\s+de)?[ :,-]+$",
+                                           texto[:m.start()])}
     perdas = {Decimal(a or b) for a, b in _PERDA.findall(texto)}
     if _un(servico["un"]) != "m2" or len(dimensoes) != 1 or len(perdas) > 1:
         raise _Invalida("dimensões ou perda sem evidência inequívoca no levantamento em m²")
@@ -330,7 +357,8 @@ def _custo(componentes, regime):
             preco = _precos(comp["referencia"])[regime]
         if preco is None:
             return None
-        total += coef * preco
+        parcela = coef * preco
+        total += parcela.quantize(CENTAVO, ROUND_HALF_UP) if comp.get("arredondar_parcela") else parcela
     return total
 
 
@@ -468,8 +496,6 @@ def _medir_conjunto(modelo, servicos):
         if (familias != {"poste", "luminaria", "lampada"} or len(postes) != 1
                 or _numero(postes[0]["quant"]) != quantidades[0]):
             return None
-        if any(_familia(s) is None and re.search(r"\bpostes?\b", _descricao(s["descricao"])) for s in servicos):
-            return None
     return linhas, quantidades[0]
 
 
@@ -493,7 +519,7 @@ def _instalados(contexto, grupo):
         SELECT dados FROM referencias WHERE fonte='propria'
         AND json_extract(dados, '$.alcance') IN ('instalacao', 'fornecimento_e_instalacao')
     """)]
-    candidatos = []
+    candidatos, bloqueadas = [], set()
     for servicos in locais:
         for modelo in modelos:
             medida = _medir_conjunto(modelo, servicos)
@@ -501,8 +527,19 @@ def _instalados(contexto, grupo):
                 continue
             linhas, quant = medida
             ids = sorted(s["id"] for s in linhas)
-            if any(_descricao(s["descricao"]) == _descricao(modelo["descricao"]) for s in servicos):
-                soltos.update(ids)
+            componentes_nome = {(_familia(s) or _descricao(s["descricao"])) for s in linhas}
+            sobrepostas = set()
+            for s in servicos:
+                if s["id"] in ids:
+                    continue
+                descricao = _descricao(s["descricao"])
+                if (descricao == _descricao(modelo["descricao"])
+                        or re.search(r"\b(?:instal\w*|montag\w*|assent\w*)\b", descricao)
+                        and any(re.search(rf"\b{re.escape(nome)}(?:s|es)?\b", descricao)
+                                for nome in componentes_nome)):
+                    sobrepostas.add(s["id"])
+            if sobrepostas:
+                bloqueadas.update(sobrepostas | set(ids))
                 continue
             try:
                 componentes = _abrir_modelo(contexto, modelo)
@@ -516,9 +553,10 @@ def _instalados(contexto, grupo):
                 origens=[origem for s in linhas for origem in _origens(s)], memoria_conjunto=linhas,
             )
             candidatos.append((conjunto, modelo, componentes))
+    soltos.update(bloqueadas)
     ocorrencias = Counter(id_ for conjunto, _, _ in candidatos for id_ in conjunto["servicos"])
     soltos.update(id_ for id_, n in ocorrencias.items() if n > 1)
-    conjuntos = [c for c in candidatos if all(ocorrencias[id_] == 1 for id_ in c[0]["servicos"])]
+    conjuntos = [c for c in candidatos if all(ocorrencias[id_] == 1 and id_ not in bloqueadas for id_ in c[0]["servicos"])]
     for conjunto, _, _ in conjuntos:
         soltos.difference_update(conjunto["servicos"])
     return conjuntos, soltos
@@ -603,6 +641,7 @@ def _propor(numero, contexto, pendentes, dir_rev):
 def _cotacao(cotacoes, servico, tipo, referencia, regimes):
     descricao = referencia["descricao"]
     unidade = referencia["un"]
+    regimes = [regime for regime in REGIMES if regime in regimes]
     cotacao_id = _id("cotacao", tipo, _chave(referencia), _descricao(descricao), _un(unidade), regimes)
     cotacao = cotacoes.setdefault(cotacao_id, {
         "id": cotacao_id, "tipo": tipo, "preco": None, "especificacao": descricao, "un": unidade,
@@ -635,8 +674,16 @@ def _insumos_sem_preco(por_regime):
     return faltas.values()
 
 
+def _referencias_receita(componentes):
+    for comp in componentes:
+        yield comp["referencia"]
+        yield from _referencias_receita(comp.get("componentes", []))
+
+
 class _Resultado:
-    def __init__(self):
+    def __init__(self, origem=None, edicoes=None):
+        self.origem = origem
+        self.edicoes = edicoes or {}
         self.itens, self.composicoes, self.decididos = [], [], []
         self.cotacoes = {}
 
@@ -650,32 +697,85 @@ class _Resultado:
     def item(self, servico, estado, custos, **dados):
         self.itens.append({**servico, "estado": estado, "custos": custos, **dados})
 
+    def cotacao(self, servico, tipo, ref, regimes, consulta=None, composicao=None):
+        id_ = _cotacao(self.cotacoes, servico, tipo, ref, regimes)
+        if self.origem:
+            cot = self.cotacoes[id_]
+            ordem_aplicavel = ordem(self.origem)
+            cot.setdefault("pesquisa", dict.fromkeys(ordem_aplicavel))
+            cot.setdefault("situacao", "pesquisa pendente")
+            notas = cot.setdefault("consultas_locais", [])
+            nota = f"{ordem_aplicavel['I']}. Edições: {self.edicoes}. {consulta or 'Sem preço válido para o regime.'}"
+            if nota not in notas:
+                notas.append(nota)
+            if composicao:
+                cot.setdefault("composicao", composicao)
+        return id_
+
+    def fonte_local(self, servico, refs):
+        locais = {_chave(ref): ref for ref in refs if ref.get("fonte") in FONTES_LOCAIS}
+        if not self.origem or not locais:
+            return None
+        if any(divergencia_normativa(ref, self.origem) for ref in locais.values()):
+            self.fonte_bloqueada(servico, list(locais.values()))
+            return False
+        fontes = ", ".join(sorted({ref["fonte"] for ref in locais.values()}))
+        self.decisao(servico, f"Justifique a adequação de {fontes} ao objeto e a prioridade das fontes "
+                          "anteriores, conforme os arts. 15 e 16 da IN 004.")
+        self.decididos[-1].update(tipo_normativo="adequacao_fonte", referencias=list(locais.values()))
+        self.decididos[-1]["id"] = _id("adequacao", servico["id"], sorted(locais))
+        return self.decididos[-1]["id"]
+
+    def fonte_bloqueada(self, servico, refs):
+        pesquisa = self.cotacao(servico, "servico", servico, REGIMES, AVISO_UNIAO)
+        decisao_id = self.decisao(servico, AVISO_UNIAO, cotacoes=[pesquisa])
+        self.decididos[-1].update(tipo_normativo="fonte_fora_da_ordem", referencias=refs)
+        self.item(servico, "a decidir", dict.fromkeys(REGIMES), decisao_id=decisao_id, cotacoes=[pesquisa],
+                  bloqueio_normativo=True, referencias_rejeitadas=refs)
+
     def oficial(self, servico, ref):
+        norma = self.fonte_local(servico, [ref])
+        if norma is False:
+            return
         custos = _precos(ref)
         faltantes = [regime for regime, preco in custos.items() if preco is None]
-        ids = [_cotacao(self.cotacoes, servico, "servico", ref, faltantes)] if faltantes else []
+        ids = [self.cotacao(servico, "servico", ref, faltantes)] if faltantes else []
         decisao_id = (self.decisao(servico, "Código oficial com preço de regime indisponível", cotacoes=ids)
                       if faltantes else None)
-        self.item(servico, "oficial", custos, referencia=ref, cotacoes=ids, decisao_id=decisao_id)
+        self.item(servico, "oficial", custos, referencia=ref, cotacoes=ids, decisao_id=decisao_id,
+                  **({"decisao_fonte": norma} if norma else {}))
 
     def composicao(self, servico, comp, estado, motivo=None):
-        ids = list(dict.fromkeys(_cotacao(self.cotacoes, servico, "insumo", ref, regimes)
+        refs = [comp["base"], *(ref for dados in comp["por_regime"].values()
+                                 for ref in _referencias_receita(dados["depois"]))]
+        norma = self.fonte_local(servico, refs)
+        if norma is False:
+            return
+        ids = list(dict.fromkeys(self.cotacao(servico, "insumo", ref, regimes,
+                                             composicao=f"Insumo unitário: {ref['descricao']} ({ref['un']}).")
                                  for ref, regimes in _insumos_sem_preco(comp["por_regime"])))
         comp = {**comp, "estado": estado, "servico_id": servico["id"], "cotacoes": ids}
         if comp.get("pendencias_por_regime"):
             motivo_regime = " / ".join(comp["pendencias_por_regime"].values())
             motivo = f"{motivo}. {motivo_regime}" if motivo else motivo_regime
             # A receita do regime faltante não pode ser inferida a partir da outra.
-            ids.append(_cotacao(self.cotacoes, servico, "servico", servico, comp["pendencias_por_regime"]))
+            ids.append(self.cotacao(servico, "servico", servico, comp["pendencias_por_regime"], motivo_regime))
         decisao_id = self.decisao(servico, motivo, comp["id"], ids) if motivo else None
         comp["decisao_id"] = decisao_id
         self.composicoes.append(comp)
         custos = comp["custos"]
         if estado == "a decidir" and comp.get("confirmacao_expressa"):
             custos = dict.fromkeys(REGIMES)
-        self.item(servico, estado, custos, composicao_id=comp["id"], cotacoes=ids, decisao_id=decisao_id)
+        self.item(servico, estado, custos, composicao_id=comp["id"], cotacoes=ids, decisao_id=decisao_id,
+                  **({"decisao_fonte": norma} if norma else {}))
 
     def propria(self, servico, ref, componentes):
+        def arredondar(itens):
+            return [{**c, "arredondar_parcela": True,
+                     **({"componentes": arredondar(c["componentes"])} if "componentes" in c else {})}
+                    for c in itens]
+
+        componentes = arredondar(componentes)
         regimes = {r: {"depois": componentes} for r in REGIMES}
         comp = {"id": _id("propria", servico["id"], ref["id"]), "base": ref, "un": servico["un"],
                 "componentes": componentes, "por_regime": regimes,
@@ -685,7 +785,7 @@ class _Resultado:
 
     def cotar_servico(self, servico, motivo, proposta=None):
         custos = dict.fromkeys(REGIMES)
-        ids = [_cotacao(self.cotacoes, servico, "servico", servico, REGIMES)]
+        ids = [self.cotacao(servico, "servico", servico, REGIMES, motivo)]
         decisao_id = self.decisao(servico, motivo, cotacoes=ids)
         if proposta is not None:
             self.decididos[-1].update(validada=False, proposta=proposta)
@@ -707,38 +807,49 @@ def _confirmadas(servicos):
     with closing(sqlite3.connect(caminho.as_uri() + "?mode=ro", uri=True)) as banco:
         if not banco.execute("SELECT 1 FROM sqlite_master WHERE name='receitas'").fetchone():
             return {}
+        tem_origens = banco.execute("SELECT 1 FROM sqlite_master WHERE name='origens_receitas'").fetchone()
         registros = {}
         chaves = {(_descricao(servico["descricao"]), _un(servico["un"])) for servico in servicos}
         for chave in chaves:
-            registros[chave] = [(json.loads(dados), json.loads(decisao)) for dados, decisao in banco.execute(
-                "SELECT composicao, decisao FROM receitas WHERE descricao=? AND unidade=?", chave)]
+            registros[chave] = []
+            for id_, dados, decisao in banco.execute(
+                    "SELECT id, composicao, decisao FROM receitas WHERE descricao=? AND unidade=?", chave):
+                origens = banco.execute(
+                    "SELECT decisao FROM origens_receitas WHERE receita=? ORDER BY id", (id_,)
+                ) if tem_origens else ()
+                todas = [json.loads(decisao), *(json.loads(d) for d, in origens)]
+                registros[chave].append((json.loads(dados), list({d["id"]: d for d in todas}.values())))
         return registros
 
 
-def _assinatura_receita(composicao):
+def _assinatura_receita(composicao, *, tecnica=False):
     def componentes(receita):
         return [(_referencia_recortada(c["referencia"]), Decimal(c["coeficiente"]).normalize(),
-                 c["fonte_coeficiente"], componentes(c.get("componentes", []))) for c in receita]
+                 None if tecnica and c.get("operacao") == "troca_material" else c["fonte_coeficiente"],
+                 componentes(c.get("componentes", []))) for c in receita]
 
     receitas = {r: {etapa: componentes(itens) for etapa, itens in dados.items()}
                 for r, dados in composicao["por_regime"].items()}
-    return _json(receitas)
+    return _json([_chave(composicao["base"]), receitas])
 
 
 def _reutilizar(contexto, servico, confirmadas):
     chave = _descricao(servico["descricao"]), _un(servico["un"])
-    viaveis = []
-    for comp, decisao in confirmadas.get(chave, []):
+    viaveis = {}
+    for comp, decisoes in confirmadas.get(chave, []):
+        decisao = decisoes[0]
         fonte = decisao["servico"]
         proposta = {**comp["proposta"], "servico_id": servico["id"]}
         atual = _validar(contexto, fonte, proposta)
         if not atual["validada"] or _assinatura_receita(atual) != _assinatura_receita(comp):
             continue
         revisao = _composicao_validada(servico, proposta, atual)
-        revisao["decisao_origem"] = decisao
-        viaveis.append(revisao)
+        revisao = viaveis.setdefault(_assinatura_receita(atual, tecnica=True), revisao)
+        revisao.setdefault("decisao_origem", decisao)
+        origens = [*revisao.get("decisoes_origem", []), *decisoes]
+        revisao["decisoes_origem"] = list({d["id"]: d for d in origens}.values())
     if len(viaveis) == 1:
-        return viaveis[0]
+        return next(iter(viaveis.values()))
     return None
 
 
@@ -766,23 +877,65 @@ def incorporar_confirmada(catalogo: Path, composicao: dict, decisao: dict) -> No
             )
         """)
         banco.execute("CREATE INDEX IF NOT EXISTS receita_equivalente ON receitas(descricao, unidade)")
-        banco.execute("INSERT INTO receitas VALUES (?,?,?,?,?) ON CONFLICT(id) DO NOTHING",
-                      (comp_id, _descricao(servico["descricao"]), _un(servico["un"]),
-                       _json({**atual, "id": comp_id, "proposta": proposta}), _json(decisao)))
+        banco.execute("""
+            CREATE TABLE IF NOT EXISTS origens_receitas(
+                receita TEXT NOT NULL, id TEXT NOT NULL, decisao TEXT NOT NULL,
+                PRIMARY KEY (receita, id)
+            )
+        """)
+        chave = _descricao(servico["descricao"]), _un(servico["un"])
+        identidade = _assinatura_receita(atual, tecnica=True)
+        equivalentes = [(id_, origem) for id_, dados, origem in banco.execute(
+            "SELECT id, composicao, decisao FROM receitas WHERE descricao=? AND unidade=? ORDER BY id", chave
+        ) if _assinatura_receita(json.loads(dados), tecnica=True) == identidade]
+        if equivalentes:
+            receita_id = equivalentes[0][0]
+            for id_antigo, origem in equivalentes[1:]:
+                banco.execute("INSERT OR IGNORE INTO origens_receitas VALUES (?,?,?)",
+                              (receita_id, json.loads(origem)["id"], origem))
+                banco.execute("""INSERT OR IGNORE INTO origens_receitas
+                                 SELECT ?,id,decisao FROM origens_receitas WHERE receita=?""",
+                              (receita_id, id_antigo))
+                banco.execute("DELETE FROM origens_receitas WHERE receita=?", (id_antigo,))
+                banco.execute("DELETE FROM receitas WHERE id=?", (id_antigo,))
+        else:
+            receita_id = _id("receita", chave, identidade)
+            banco.execute("INSERT INTO receitas VALUES (?,?,?,?,?)",
+                          (receita_id, *chave, _json({**atual, "id": comp_id, "proposta": proposta}), _json(decisao)))
+        banco.execute("INSERT OR IGNORE INTO origens_receitas VALUES (?,?,?)",
+                      (receita_id, decisao["id"], _json(decisao)))
 
 
-def resolver_grupo(numero: str, grupo: list[dict], catalogo: Path, dir_rev: Path) -> dict:
+def resolver_grupo(numero: str, grupo: list[dict], catalogo: Path, dir_rev: Path, *, origem_recurso=None) -> dict:
     """Resolve equivalências, registra decisões e abre cotações no recorte de um grupo."""
-    resultado = _Resultado()
     pendentes = []
     confirmadas = _confirmadas(grupo)
     with closing(_abrir_catalogo(catalogo)) as banco:
-        contexto = _Catalogo(banco)
+        contexto = _Catalogo(banco, origem_recurso)
+        resultado = _Resultado(origem_recurso, contexto.edicoes)
+
+        def buscar(servico):
+            if origem_recurso is None:
+                return buscar_servico(catalogo, servico), None
+            # A sugestão de fonte de uma linha anterior não redefine a prioridade.
+            consulta = {k: servico[k] for k in ("descricao", "un") if k in servico}
+            busca = buscar_servico(catalogo, consulta)
+            ref = busca.get("oficial")
+            restrita = origem_recurso.get("tipo") != "sem_uniao"
+            if restrita:
+                permitida = buscar_servico(catalogo, consulta, fontes={"SINAPI"})
+                if not permitida.get("oficial") and ref and divergencia_normativa(ref, origem_recurso):
+                    return permitida, ref
+                busca = permitida
+            return busca, None
+
         conjuntos, soltos = _instalados(contexto, grupo)
         agrupados = {id_ for conjunto, _, _ in conjuntos for id_ in conjunto["servicos"]}
         for servico, modelo, componentes in conjuntos:
-            busca = buscar_servico(catalogo, {"descricao": servico["descricao"], "un": servico["un"]})
-            if busca["oficial"]:
+            busca, proibida = buscar(servico)
+            if proibida:
+                resultado.fonte_bloqueada(servico, [proibida])
+            elif busca["oficial"]:
                 resultado.oficial(servico, busca["oficial"])
             else:
                 resultado.propria(servico, modelo, componentes)
@@ -793,11 +946,15 @@ def resolver_grupo(numero: str, grupo: list[dict], catalogo: Path, dir_rev: Path
             if id_ in soltos:
                 resultado.decisao(servico, "Confirme o agrupamento, o fornecimento e a instalação dos componentes")
                 continue
-            if (_un(servico.get("un")) in _UNIDADES_GENERICAS
-                    or re.search(r"\bverba\b", _descricao(servico.get("descricao")))):
-                resultado.decisao(servico, "Serviço ou unidade genérica requer decisão")
+            if verba(servico) or _un(servico.get("un")) in _UNIDADES_GENERICAS:
+                motivo = ("Verba vedada. Uso excepcional exige composição de custos ou orçamento estimado e decisão."
+                          if verba(servico) else "Serviço ou unidade genérica requer decisão")
+                resultado.decisao(servico, motivo)
                 continue
-            busca = buscar_servico(catalogo, servico)
+            busca, proibida = buscar(servico)
+            if proibida:
+                resultado.fonte_bloqueada(servico, [proibida])
+                continue
             if busca["oficial"]:
                 resultado.oficial(servico, busca["oficial"])
                 continue
@@ -828,6 +985,8 @@ def resolver_grupo(numero: str, grupo: list[dict], catalogo: Path, dir_rev: Path
                 motivo = ("Confirme expressamente a referência técnica e o coeficiente"
                           if comp["confirmacao_expressa"] else "Confira a nova composição adaptada")
                 resultado.composicao(servico, comp, "a decidir", motivo)
+            elif adaptacao["motivo"] == AVISO_UNIAO:
+                resultado.fonte_bloqueada(servico, [proposta["base"]])
             else:
                 resultado.cotar_servico(servico, adaptacao["motivo"], proposta)
     return resultado.dados()

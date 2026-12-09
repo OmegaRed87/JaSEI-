@@ -57,6 +57,56 @@ class Base(unittest.TestCase):
         return res
 
 
+class TestNormasEdificacao(Base):
+    def test_origem_recurso_lida_dos_documentos_coletados(self):
+        documentos = self.p / "documentos"
+        documentos.mkdir()
+        dados = {"documentos": [
+            {"ordem": 21, "arquivo": "021.txt", "titulo": "Termo de Compromisso"},
+            {"ordem": 75, "arquivo": "075.txt", "titulo": "Convênio"},
+            {"ordem": 78, "arquivo": "078.txt", "titulo": "Solicitação financeira"},
+            {"ordem": 79, "arquivo": "079.txt", "titulo": "Fonte orçamentária"},
+        ]}
+        for n, texto in (("021", "TC PAC 2 nº 7844/2014 — FNDE"), ("075", "FNDE. TC PAC nº 7844/2014"),
+                         ("078", "Fonte 101 — Tesouro Municipal"), ("079", "Fonte 220")):
+            (documentos / f"{n}.txt").write_text(texto, encoding="utf-8")
+        (self.p / "dados.json").write_text(json.dumps(dados), encoding="utf-8")
+        with patch.object(sei_bot.G.AN, "pasta_do_processo", return_value=self.p):
+            r = sei_bot.G._recursos_civis(NUM)
+        self.assertEqual(r["tipo"], "misto")
+        self.assertEqual({str(e["documento"]).zfill(3) for e in r["evidencias"]}, {"021", "075", "078", "079"})
+        (documentos / "021.txt").write_text("Termo sem identificação do financiador", encoding="utf-8")
+        (documentos / "075.txt").unlink()
+        (documentos / "079.txt").unlink()
+        with patch.object(sei_bot.G.AN, "pasta_do_processo", return_value=self.p):
+            self.assertEqual(sei_bot.G._recursos_civis(NUM)["tipo"], "sem_uniao")
+            (documentos / "078.txt").unlink()
+            self.assertEqual(sei_bot.G._recursos_civis(NUM)["tipo"], "nao_identificado")
+
+    def test_encargos_sinapi_conferem_competencia_e_uf_do_relatorio(self):
+        from sei_normas_edificacao import encargos_relatorio_sinapi
+        cabecalho = ("Localidade: GOIANIA - GO | Mês de Referência: 08/2026\n"
+                     "Encargos sociais SEM desoneração: Horista: 107,72% Mensalista: 69,28%\n"
+                     "Encargos sociais COM desoneração: Horista: 93,22% Mensalista: 57,47%")
+        self.assertFalse(encargos_relatorio_sinapi(cabecalho, "2026-07"))
+        self.assertFalse(encargos_relatorio_sinapi(cabecalho.replace("- GO", "- SP"), "2026-08"))
+        r = encargos_relatorio_sinapi(cabecalho, "2026-08")
+        self.assertEqual(r["onerado"], {"horista": 107.72, "mensalista": 69.28})
+        self.assertEqual(r["desonerado"], {"horista": 93.22, "mensalista": 57.47})
+
+    def test_edicao_mais_recente_ate_justificativa_em_decisoes(self):
+        from sei_normas_edificacao import selecionar_edicoes
+        solicitada, ultimas = {"SINAPI": "2026-06"}, {"SINAPI": "2026-08"}
+        db, decisoes = selecionar_edicoes(solicitada, ultimas, [])
+        self.assertEqual(db, ultimas)
+        d, = decisoes
+        db, decisoes = selecionar_edicoes(solicitada, ultimas, [
+            {"id": d["id"], "decisao": "manter", "justificativa": "Limite do instrumento, cláusula 3"},
+        ])
+        self.assertEqual(db, solicitada)
+        self.assertIn("cláusula 3", decisoes[0]["justificativa"])
+
+
 class TestOrcarProjeto(Base):
     def test_cartao_inicio_lista_arquivos_e_premissas(self):
         with patch.object(sei_bot.G, "arquivos_do_projeto",

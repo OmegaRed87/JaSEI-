@@ -107,13 +107,117 @@ class TestPlanilhaEdificacao(unittest.TestCase):
         self.assertIn("julho/2026", cartao)
         origem = r["planilhas"]["onerado"]
         w = load_workbook(origem)
-        w["Mapa"]["F2"] = 5
+        mapa = w["Mapa"]
+        colunas = {c.value: c.column for c in mapa[1]}
+        campos = {"Composição analítica": "1 un do insumo", "Justificativa técnica": "Especificação do projeto"}
+        for parametro in ("I", "II", "III", "IV"):
+            campos[f"Pesquisa {parametro}: documento e motivo da ausência/inadequação"] = f"Busca {parametro} registrada"
+        for n in range(1, 4):
+            campos.update({f"Fornecedor {n}": f"Empresa {n}", f"Justificativa da escolha {n}": "Atende ao objeto",
+                           f"Data {n}": "2026-09-01", f"Preço {n}": 5,
+                           f"Documento de origem / solicitação {n}": f"doc-{n}"})
+        for campo, valor in campos.items():
+            mapa.cell(2, colunas[campo], valor)
         arquivo = self.pasta / "devolvida.xlsx"
         w.save(arquivo)
         w.close()
         devolucao = C.ler_devolucao_civil(arquivo, r)
-        r = self.montar(2, grupos=grupos, devolucoes=[devolucao])
+        r = self.montar(2, grupos=grupos, devolucoes=[devolucao], data_edital="2026-12-09")
         self.assertEqual([i["custos"]["onerado"] for i in r["itens"]], [10, 15])
         self.assertEqual([i["custos"]["desonerado"] for i in r["itens"]], [10, 15])
         self.assertEqual(r["conferencia"]["onerado"]["abc"], r["total_onerado"])
         self.assertEqual(r["vantajoso"], "onerado")
+
+    def test_jpr_art_bdi_verba_e_reajuste(self):
+        self.bdi["onerado"]["parametros"] = [["ISS", .02, "H1"], ["Administração Central", .05, "H2"]]
+        self.bdi["desonerado"]["parametros"] = [["ISS", .04, "H1"], ["Administração Central", .05, "H2"]]
+        self.grupo["itens"].append(dict(self.item, id="v1", un="vb", descricao="Verba para instalações"))
+        r = self.montar(origem_recurso={"tipo": "nao_identificado"})
+        jpr = Path(r["justificativa_preco_referencial"])
+        self.assertEqual(jpr.parent, self.pasta / "R1")
+        texto = jpr.read_text(encoding="utf-8")
+        for trecho in ("Valor por bloco", "SINAPI", "BDI e encargos", "Declaração de compatibilidade", "____"):
+            self.assertIn(trecho, texto)
+        self.assertEqual({i["id"] for i in r["itens"]}, {"s1"})
+        self.assertTrue(any("verba" in d["motivo"].lower() for d in r["decididos"]))
+        self.assertTrue(any("ART" in d["motivo"] for d in r["decididos"]))
+        self.assertTrue(any("só pelo ISS" in a for a in r["alertas"]))
+        from jasei.unidades.gercon import texto_orcamento
+        self.assertIn("índice de reajuste", texto_orcamento(self.info["numero"], r))
+        w = load_workbook(r["planilhas"]["onerado"])
+        self.addCleanup(w.close)
+        self.assertEqual(w["Orçamento"]["N2"].value, "Fonte do preço unitário")
+        self.assertIn("SINAPI", w["Orçamento"]["N4"].value)
+
+    def test_devolucao_nao_eleva_custo_sinapi(self):
+        self.item["referencia"]["precos"] = dict(self.item["custos"])
+        r = self.montar(origem_recurso={"tipo": "uniao"})
+        arquivo = self.pasta / "devolvida.xlsx"
+        w = load_workbook(r["planilhas"]["onerado"])
+        w["Orçamento"]["H4"] = 12
+        w["Orçamento"]["M4"] = "Aumentar preço"
+        w.save(arquivo)
+        w.close()
+        with self.assertRaisesRegex(ValueError, "mediana"):
+            C.ler_devolucao_civil(arquivo, r)
+
+    def test_preco_excepcional_exige_memoria_e_aprovacao(self):
+        r = self.montar()
+        arquivo = self.pasta / "devolvida.xlsx"
+        w = load_workbook(r["planilhas"]["onerado"])
+        w["Orçamento"]["H4"] = 10
+        w["Orçamento"]["M4"] = "Ajuste motivado"
+        w.save(arquivo)
+        with self.assertRaisesRegex(ValueError, "memória e aprovação"):
+            C.ler_devolucao_civil(arquivo, r)
+        w["Orçamento"]["P4"] = "Cálculo no documento 9"
+        w["Orçamento"]["Q4"] = "Aprovação no documento 10"
+        w.save(arquivo)
+        w.close()
+        dev = C.ler_devolucao_civil(arquivo, r)
+        self.assertEqual(dev["itens"]["s1"]["campos"]["preco_revisado"], 10)
+
+    def test_metodo_cotacao_varia_com_dispersao_e_excecao(self):
+        from sei_normas_edificacao import avaliar_cotacao
+        cot = {"pesquisa": dict.fromkeys(("I", "II", "III", "IV"), "Pesquisa documentada"),
+               "composicao": "Composição", "justificativa_tecnica": "Justificativa técnica",
+               "fornecedores": [{"fornecedor": f"Empresa {i}", "justificativa": "Objeto compatível",
+                                "documento": f"doc{i}", "data": "2026-10-01", "preco": preco}
+                               for i, preco in enumerate((10, 11, 15))]}
+        self.assertIsNone(avaliar_cotacao(cot, "2026-12-09")["preco"])
+        cot["fornecedores"][2].update(decisao_preco="manter", analise_preco="Preço conferido com o escopo")
+        self.assertEqual(avaliar_cotacao(cot, "2026-12-09")["preco"], 12)
+        cot["fornecedores"][2]["decisao_preco"] = "excluir"
+        self.assertIsNone(avaliar_cotacao(cot, "2026-12-09")["preco"])
+        cot.update(justificativa_excecao="Fornecedores adicionais não atendem à especificação",
+                   aprovacao_excecao="Aprovação doc. 9")
+        self.assertEqual(avaliar_cotacao(cot, "2026-12-09")["preco"], 10)
+
+    def test_mapa_cotacao_tres_fornecedores_prazos_e_mediana(self):
+        from sei_normas_edificacao import avaliar_cotacao
+        cotacao = {"id": "c1", "tipo": "servico", "preco": None, "especificacao": self.item["descricao"],
+                   "un": "un", "regimes": list(self.bdi), "servicos": ["s1"], "referencia": {},
+                   "pesquisa": {"I": "Consulta ao SINAPI sem referência adequada", "II": "", "III": "", "IV": ""},
+                   "composicao": "1 h de trabalho", "justificativa_tecnica": "Objeto singular"}
+        self.grupo["cotacoes"] = [cotacao]
+        self.item.update(custos={}, cotacoes=["c1"], referencia={})
+        r = self.montar(origem_recurso={"tipo": "uniao"}, data_edital="2026-12-09")
+        w = load_workbook(r["planilhas"]["onerado"])
+        self.addCleanup(w.close)
+        cabecalho = next(w["Mapa"].values)
+        for n in range(1, 4):
+            self.assertIn(f"Fornecedor {n}", cabecalho)
+        fornecedores = [{"fornecedor": str(i), "justificativa": "Atende à especificação", "documento": f"doc-{i}",
+                         "data": data, "preco": preco} for i, (data, preco) in
+                        enumerate([("2026-06-08", 100), ("2026-06-09", 10), ("2026-07-01", 12)])]
+        cotacao["fornecedores"] = fornecedores
+        self.assertIsNone(avaliar_cotacao(cotacao, "2026-12-09")["preco"])
+        self.assertEqual(r["cotacoes_abertas"], 1)
+        cotacao["pesquisa"].update(II="Busca documentada II", III="Busca documentada III", IV="Busca documentada IV")
+        r = avaliar_cotacao(cotacao, "2026-12-09")
+        self.assertIsNone(r["preco"])
+        self.assertTrue(any("6 meses" in alerta for alerta in r["alertas"]))
+        fornecedores[0]["data"] = "2026-06-09"
+        for fornecedor in fornecedores:
+            fornecedor.update(decisao_preco="manter", analise_preco="Escopo e condições conferidos")
+        self.assertEqual(avaliar_cotacao(cotacao, "2026-12-09")["preco"], 12)
