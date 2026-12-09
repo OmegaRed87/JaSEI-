@@ -1,0 +1,116 @@
+{
+  "Orçamento": {
+    "A7": "TABELAS REFERENCIAIS: SINAPI Julho 2026 - GOINFRA Abril 2026 - SEM DESONERAÇÃO",
+    "A12": "ITEM",
+    "B12": "REF",
+    "C12": "COD",
+    "D12": "DESCRIÇÃO DOS SERVIÇOS",
+    "E12": "UND",
+    "F12": "QDE",
+    "G12": "PREÇO UNITÁRIO",
+    "I12": "PREÇO",
+    "A16": "1.1",
+    "B16": "S",
+    "C16": 103689,
+    "D16": [
+      "FORNECIMENTO E INSTALAÇÃO DE PLACA DE OBRA COM CHAPA GALVANIZADA E ESTRUTURA DE MADEIRA. AF_03/2022_PS",
+      "=VLOOKUP($C16,'[1]COMPOSIÇÕES ONERADAS'!$G$7:$M$10000,2,FALSE)"
+    ],
+    "E16": [
+      "M2",
+      "=VLOOKUP($C16,'[1]COMPOSIÇÕES ONERADAS'!$G$7:$M$10000,3,FALSE)"
+    ],
+    "F16": 8.8,
+    "G16": [
+      498.31,
+      "=VLOOKUP($C16,'[1]COMPOSIÇÕES ONERADAS'!$G$7:$M$10000,5,FALSE)"
+    ],
+    "H16": [
+      613.87,
+      "=ROUND(G16*(1+$J$3),2)"
+    ],
+    "I16": [
+      5402.06,
+      "=ROUND(H16*F16,2)"
+    ]
+  },
+  "Composições": {
+    "A10": "REF",
+    "B10": "C01",
+    "C10": "PLACA DE AÇO INOXIDÁVEL PROTEÇÃO PORTA (90 X 40 CM)",
+    "D10": "UN",
+    "E10": "CONSUMO",
+    "F10": "PREÇO \nUNITÁRIO",
+    "G10": "PREÇO\n TOTAL",
+    "H10": [
+      722.38,
+      "=G14"
+    ],
+    "A11": "S",
+    "B11": 88315,
+    "C11": [
+      "SERRALHEIRO COM ENCARGOS COMPLEMENTARES",
+      "=VLOOKUP(B11,'[1]COMPOSIÇÕES ONERADAS'!$G$7:$L$10000,2,FALSE)"
+    ],
+    "D11": [
+      "H",
+      "=VLOOKUP(B11,'[1]COMPOSIÇÕES ONERADAS'!$G$7:$L$10000,3,FALSE)"
+    ],
+    "E11": 1,
+    "F11": [
+      33.34,
+      "=VLOOKUP(B11,'[1]COMPOSIÇÕES ONERADAS'!$G$7:$L$10000,5,FALSE)"
+    ],
+    "G11": [
+      33.34,
+      "=ROUND(E11*F11,2)"
+    ],
+    "A12": "S",
+    "B12": 88316,
+    "C12": [
+      "SERVENTE COM ENCARGOS COMPLEMENTARES",
+      "=VLOOKUP(B12,'[1]COMPOSIÇÕES ONERADAS'!$G$7:$L$10000,2,FALSE)"
+    ],
+    "D12": [
+      "H",
+      "=VLOOKUP(B12,'[1]COMPOSIÇÕES ONERADAS'!$G$7:$L$10000,3,FALSE)"
+    ],
+    "E12": 0.5,
+    "F12": [
+      23.53,
+      "=VLOOKUP(B12,'[1]COMPOSIÇÕES ONERADAS'!$G$7:$L$10000,5,FALSE)"
+    ],
+    "G12": [
+      11.77,
+      "=ROUND(E12*F12,2)"
+    ],
+    "A13": "I-S",
+    "B13": 12759,
+    "C13": [
+      "CHAPA ACO INOX AISI 304 NUMERO 9 (E = 4 MM), ACABAMENTO NUMERO 1 (LAMINADO A QUENTE, FOSCO)",
+      "=VLOOKUP($B13,'[2]INSUMO ONERADO'!$A$8:$E$5080,2,FALSE)"
+    ],
+    "D13": [
+      "M2",
+      "=VLOOKUP($B13,'[2]INSUMO ONERADO'!$A$8:$E$5080,3,FALSE)"
+    ],
+    "E13": [
+      0.7200000000000001,
+      "=0.9*0.4*2"
+    ],
+    "F13": [
+      940.65,
+      "=VLOOKUP($B13,'[2]INSUMO ONERADO'!$A$8:$L$5080,5,FALSE)"
+    ],
+    "G13": [
+      677.27,
+      "=ROUND(E13*F13,2)"
+    ],
+    "I13": "2 LADOS DA PORTA",
+    "C14": "CUSTO TOTAL ",
+    "G14": [
+      722.38,
+      "=ROUND(SUM(G11:G13),2)"
+    ]
+  }
+}

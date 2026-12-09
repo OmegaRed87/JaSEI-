@@ -1,0 +1,430 @@
+{
+  "PAV I": {
+    "A5": "ORÇAMENTO",
+    "A6": "ITEM",
+    "B6": "TABELA",
+    "C6": "CÓD",
+    "D6": "DISCRIMINAÇÃO DOS SERVIÇOS",
+    "E6": "UN ",
+    "F6": "DT           (km)",
+    "G6": "QUANT.",
+    "H6": "PREÇO R$",
+    "A11": "3.1.1",
+    "B11": "COMP.",
+    "C11": "CP 76",
+    "D11": [
+      "LOCAÇÃO DE PAVIMENTAÇÃO. AF_10/2018",
+      "=VLOOKUP($C11,COMPOSIÇÕES!$C$5:$I$565,2,FALSE)"
+    ],
+    "E11": [
+      "M",
+      "=VLOOKUP($C11,COMPOSIÇÕES!$C$5:$I$565,3,FALSE)"
+    ],
+    "G11": [
+      176.02,
+      "=ROUND('L PAV I'!H17,2)"
+    ],
+    "H11": [
+      1.18,
+      "=ROUND(VLOOKUP($C11,COMPOSIÇÕES!$C$5:$I$5614,7,FALSE),2)"
+    ],
+    "I11": [
+      1.44,
+      "=ROUND((1+$K$3)*H11,2)"
+    ],
+    "A12": "3.1.2",
+    "B12": "COMP.",
+    "C12": "CP 1",
+    "D12": [
+      "CADASTRO TÉCNICO DA OBRA EXECUTADA PARA PAVIMENTAÇÃO",
+      "=VLOOKUP($C12,COMPOSIÇÕES!$C$5:$I$565,2,FALSE)"
+    ],
+    "E12": [
+      "M",
+      "=VLOOKUP($C12,COMPOSIÇÕES!$C$5:$I$565,3,FALSE)"
+    ],
+    "G12": [
+      176.02,
+      "=ROUND('L PAV I'!H17,2)"
+    ],
+    "H12": [
+      2.07,
+      "=ROUND(VLOOKUP($C12,COMPOSIÇÕES!$C$5:$I$565,7,FALSE),2)"
+    ],
+    "I12": [
+      2.53,
+      "=ROUND((1+$K$3)*H12,2)"
+    ],
+    "A17": "3.2.2",
+    "B17": "SINAPI REF.",
+    "C17": 100978,
+    "D17": [
+      "CARGA, MANOBRA E DESCARGA DE SOLOS E MATERIAIS GRANULARES EM CAMINHÃO BASCULANTE 10 M³ - CARGA COM ESCAVADEIRA HIDRÁULICA (CAÇAMBA DE 1,20 M³ / 155 HP) E DESCARGA LIVRE (UNIDADE: M3). AF_02/2026",
+      "=VLOOKUP($C17,[1]CSD!$G$8:$V$17125,2,FALSE)"
+    ],
+    "E17": [
+      "M3",
+      "=VLOOKUP($C17,[1]CSD!$G$8:$V$17125,3,FALSE)"
+    ],
+    "G17": [
+      91.64,
+      "=ROUND(G16*0.15*1.3,2)"
+    ],
+    "H17": [
+      7.22,
+      "=ROUND(VLOOKUP(C17,[1]CSD!$G$7:$S$75090,5,FALSE),2)"
+    ],
+    "I17": [
+      8.81,
+      "=ROUND((1+$K$3)*H17,2)"
+    ]
+  },
+  "COMPOSIÇÕES": {
+    "A6": "TABELA",
+    "B6": 105136,
+    "C6": "CP 76",
+    "D6": "LOCAÇÃO DE PAVIMENTAÇÃO. AF_10/2018",
+    "E6": "M",
+    "F6": "QUANT.",
+    "G6": "P. UNIT.",
+    "H6": "P. PARCIAL",
+    "I6": [
+      1.18,
+      "=+H8"
+    ],
+    "B7": "COMP.",
+    "C7": [
+      "CP 70",
+      "=C199"
+    ],
+    "D7": [
+      "LOCAÇÃO DE PONTO PARA REFERÊNCIA TOPOGRÁFICA. AF_03/2024",
+      "=D199"
+    ],
+    "E7": [
+      "UN",
+      "=E199"
+    ],
+    "F7": 0.05,
+    "G7": [
+      23.509999999999998,
+      "=I199"
+    ],
+    "H7": [
+      1.18,
+      "=ROUND(F7*G7,2)"
+    ],
+    "D8": "CUSTO TOTAL",
+    "H8": [
+      1.18,
+      "=SUM(H7:H7)"
+    ],
+    "A10": "TABELA",
+    "B10": 73682,
+    "C10": "CP 1",
+    "D10": "CADASTRO TÉCNICO DA OBRA EXECUTADA PARA PAVIMENTAÇÃO",
+    "E10": "M",
+    "F10": "QUANT.",
+    "G10": "P. UNIT.",
+    "H10": "P. PARCIAL",
+    "I10": [
+      2.0700000000000003,
+      "=+H14"
+    ],
+    "A11": "SICRO",
+    "B11": "MO.",
+    "C11": "P9828",
+    "D11": [
+      "AUXILIAR DE TOPOGRAFIA",
+      "=UPPER(VLOOKUP(C11,'[2]Rel. Sintético de Mão de Obra'!$A$6:$G$1180,2,0))"
+    ],
+    "E11": [
+      "H",
+      "=UPPER(VLOOKUP(C11,'[2]Rel. Sintético de Mão de Obra'!$A$1:$G$1180,3,0))"
+    ],
+    "F11": [
+      0.036,
+      "=0.036"
+    ],
+    "G11": [
+      30.7429,
+      "=ROUND(UPPER(VLOOKUP(C11,'[2]Rel. Sintético de Mão de Obra'!$A$1:$G$1180,6,0)),4)"
+    ],
+    "H11": [
+      1.11,
+      "=ROUND(F11*G11,2)"
+    ],
+    "A12": "SICRO",
+    "B12": "MO.",
+    "C12": "P9862",
+    "D12": [
+      "DESENHISTA",
+      "=UPPER(VLOOKUP(C12,'[2]Rel. Sintético de Mão de Obra'!$A$6:$G$118,2,0))"
+    ],
+    "E12": [
+      "H",
+      "=UPPER(VLOOKUP(C12,'[2]Rel. Sintético de Mão de Obra'!$A$6:$G$118,3,0))"
+    ],
+    "F12": [
+      0.01,
+      "=0.01"
+    ],
+    "G12": [
+      45.7393,
+      "=ROUND(UPPER(VLOOKUP(C12,'[2]Rel. Sintético de Mão de Obra'!$A$6:$G$118,6,0)),4)"
+    ],
+    "H12": [
+      0.46,
+      "=ROUND(F12*G12,2)"
+    ],
+    "A13": "SICRO",
+    "B13": "EQ",
+    "C13": "E9684",
+    "D13": [
+      "VEÍCULO LEVE PICAPE MÉDIA 4 X 4 COM CABINE DUPLA COM CAPACIDADE DE 1,10 T - 152,25 KW",
+      "=UPPER(VLOOKUP(C13,[4]Sheet1!$A$4:$K$533,2,0))"
+    ],
+    "E13": "HP",
+    "F13": 0.004,
+    "G13": [
+      124.0849,
+      "=ROUND(UPPER(VLOOKUP(C13,[4]Sheet1!$A$4:$K$533,10,0)),4)"
+    ],
+    "H13": [
+      0.5,
+      "=ROUND(F13*G13,2)"
+    ],
+    "D14": "CUSTO TOTAL",
+    "H14": [
+      2.0700000000000003,
+      "=SUM(H11:H13)"
+    ],
+    "A155": "TABELA",
+    "B155": 45530,
+    "C155": "CP 38",
+    "D155": "CHAMINÉ PARA POÇO DE VISITA, EXCLUSIVE TAMPÃO E ANEL (AC/BC) - PADRÃO SEINFRA",
+    "E155": "M",
+    "F155": "QUANT.",
+    "G155": "P. UNIT.",
+    "H155": "P. TOTAL",
+    "I155": [
+      483.12,
+      "=H157"
+    ],
+    "A156": "COMP.",
+    "B156": "APOIO 7",
+    "C156": "04221.8.1.",
+    "D156": [
+      "ALVENARIA EM BLOCO MACIÇO DE CONCRETO 10 X 15 X 30CM -  E=15CM ",
+      "=VLOOKUP(B156,B5:H227,3,0)"
+    ],
+    "E156": [
+      "M²",
+      "=VLOOKUP(B156,B5:H227,4,0)"
+    ],
+    "F156": 2.3562,
+    "G156": [
+      205.04000000000002,
+      "=VLOOKUP(B156,B5:H227,6,0)"
+    ],
+    "H156": [
+      483.12,
+      "=ROUND(F156*G156,2)"
+    ],
+    "D157": "CUSTO TOTAL",
+    "H157": [
+      483.12,
+      "=+SUM(H156:H156)"
+    ],
+    "A159": "Tipo",
+    "B159": "04221.8.1.",
+    "C159": "APOIO 7",
+    "D159": "ALVENARIA EM BLOCO MACIÇO DE CONCRETO 10 X 15 X 30CM -  E=15CM ",
+    "E159": "M²",
+    "F159": "QUANT.",
+    "G159": "P. UNIT.",
+    "H159": "P. PARCIAL",
+    "I159": [
+      205.04000000000002,
+      "=H164"
+    ],
+    "A160": "SICRO",
+    "B160": "MO.",
+    "C160": "P9821",
+    "D160": [
+      "PEDREIRO",
+      "=UPPER(VLOOKUP(C160,'[2]Rel. Sintético de Mão de Obra'!$A$6:$G$118,2,0))"
+    ],
+    "E160": [
+      "H",
+      "=UPPER(VLOOKUP(C160,'[2]Rel. Sintético de Mão de Obra'!$A$6:$G$118,3,0))"
+    ],
+    "F160": 0.7,
+    "G160": [
+      31.6615,
+      "=ROUND(UPPER(VLOOKUP(C160,'[2]Rel. Sintético de Mão de Obra'!$A$6:$G$118,6,0)),4)"
+    ],
+    "H160": [
+      22.16,
+      "=ROUND(F160*G160,2)"
+    ],
+    "A161": "SICRO",
+    "B161": "MO.",
+    "C161": "P9824",
+    "D161": [
+      "SERVENTE",
+      "=UPPER(VLOOKUP(C161,'[2]Rel. Sintético de Mão de Obra'!$A$6:$G$118,2,0))"
+    ],
+    "E161": [
+      "H",
+      "=UPPER(VLOOKUP(C161,'[2]Rel. Sintético de Mão de Obra'!$A$6:$G$118,3,0))"
+    ],
+    "F161": 0.7,
+    "G161": [
+      23.9969,
+      "=ROUND(UPPER(VLOOKUP(C161,'[2]Rel. Sintético de Mão de Obra'!$A$6:$G$118,6,0)),4)"
+    ],
+    "H161": [
+      16.8,
+      "=ROUND(F161*G161,2)"
+    ],
+    "B162": "COTAÇÃO",
+    "C162": "CT 21",
+    "D162": [
+      "BLOCO CONCRETO MACIÇO 10 X 15 X 30 CM",
+      "=VLOOKUP(C162,'MAPA DE COTAÇÃO'!$A$1:$F$45,2,FALSE)"
+    ],
+    "E162": [
+      "UN ",
+      "=VLOOKUP(C162,'MAPA DE COTAÇÃO'!$A$1:$F$45,3,FALSE)"
+    ],
+    "F162": 30.79,
+    "G162": [
+      5.07,
+      "=VLOOKUP(C162,'MAPA DE COTAÇÃO'!$A$1:$G$45,7,FALSE)"
+    ],
+    "H162": [
+      156.11,
+      "=ROUND($F162*G162,2)"
+    ],
+    "A163": "SICRO",
+    "B163": "REF.",
+    "C163": 1109671,
+    "D163": [
+      "ARGAMASSA DE CIMENTO E AREIA 1:4 - CONFECÇÃO EM BETONEIRA E LANÇAMENTO MANUAL - AREIA COMERCIAL",
+      "=UPPER(VLOOKUP(C163,[3]Sheet1!$A$4:$D$6373,2,0))"
+    ],
+    "E163": [
+      "M³",
+      "=UPPER(VLOOKUP(C163,[3]Sheet1!$A$4:$D$6373,3,0))"
+    ],
+    "F163": 0.01805,
+    "G163": [
+      "552,51",
+      "=UPPER(VLOOKUP(C163,[3]Sheet1!$A$4:$D$6373,4,0))"
+    ],
+    "H163": [
+      9.97,
+      "=+ROUND(G163*F163,2)"
+    ],
+    "D164": "CUSTO TOTAL",
+    "H164": [
+      205.04000000000002,
+      "=SUM(H160:H163)"
+    ],
+    "A199": "TABELA",
+    "B199": 105136,
+    "C199": "CP 70",
+    "D199": "LOCAÇÃO DE PONTO PARA REFERÊNCIA TOPOGRÁFICA. AF_03/2024",
+    "E199": "UN",
+    "F199": "QUANT.",
+    "G199": "P. UNIT.",
+    "H199": "P. TOTAL",
+    "I199": [
+      23.509999999999998,
+      "=H204"
+    ],
+    "A200": "SICRO",
+    "B200": "MO.",
+    "C200": "P9981",
+    "D200": [
+      "TOPÓGRAFO",
+      "=UPPER(VLOOKUP(C200,'[2]Rel. Sintético de Mão de Obra'!$A$6:$G$1180,2,0))"
+    ],
+    "E200": [
+      "H",
+      "=UPPER(VLOOKUP(C200,'[2]Rel. Sintético de Mão de Obra'!$A$6:$G$1180,3,0))"
+    ],
+    "F200": 0.2994,
+    "G200": [
+      37.6497,
+      "=ROUND(UPPER(VLOOKUP(C200,'[2]Rel. Sintético de Mão de Obra'!$A$6:$G$1180,6,0)),4)"
+    ],
+    "H200": [
+      11.27,
+      "=ROUND(F200*G200,2)"
+    ],
+    "A201": "SICRO",
+    "B201": "MO.",
+    "C201": "P9828",
+    "D201": [
+      "AUXILIAR DE TOPOGRAFIA",
+      "=UPPER(VLOOKUP(C201,'[2]Rel. Sintético de Mão de Obra'!$A$6:$G$1180,2,0))"
+    ],
+    "E201": [
+      "H",
+      "=UPPER(VLOOKUP(C201,'[2]Rel. Sintético de Mão de Obra'!$A$6:$G$118,3,0))"
+    ],
+    "F201": 0.2994,
+    "G201": [
+      30.7429,
+      "=ROUND(UPPER(VLOOKUP(C201,'[2]Rel. Sintético de Mão de Obra'!$A$6:$G$1180,6,0)),4)"
+    ],
+    "H201": [
+      9.2,
+      "=ROUND(F201*G201,2)"
+    ],
+    "A202": "SICRO",
+    "B202": "EQ.",
+    "C202": "E9553",
+    "D202": [
+      "ESTAÇÃO TOTAL ELETRÔNICA COM ALCANCE MÁXIMO DE 3.000 M",
+      "=UPPER(VLOOKUP(C202,[4]Sheet1!$A$4:$K$533,2,0))"
+    ],
+    "E202": "HP",
+    "F202": 0.2994,
+    "G202": [
+      8.5756,
+      "=ROUND(UPPER(VLOOKUP(C202,[4]Sheet1!$A$4:$K$533,10,0)),4)"
+    ],
+    "H202": [
+      2.57,
+      "=ROUND(F202*G202,2)"
+    ],
+    "A203": "SICRO",
+    "B203": "INS.",
+    "C203": "M0004",
+    "D203": [
+      "AÇO CA 50",
+      "=UPPER(VLOOKUP(C203,[5]Sheet1!$A$1:$D$16600,2,0))"
+    ],
+    "E203": [
+      "KG",
+      "=UPPER(VLOOKUP(C203,[5]Sheet1!$A$1:$D$1660,3,0))"
+    ],
+    "F203": 0.0735,
+    "G203": [
+      "6,402",
+      "=UPPER(VLOOKUP(C203,[5]Sheet1!$A$1:$D$16600,4,0))"
+    ],
+    "H203": [
+      0.47,
+      "=ROUND(F203*G203,2)"
+    ],
+    "D204": "CUSTO TOTAL",
+    "H204": [
+      23.509999999999998,
+      "=SUM(H200:H203)"
+    ]
+  }
+}

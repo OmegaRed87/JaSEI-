@@ -2227,7 +2227,10 @@ def validar_sugestoes(sug, data_base):
     """Código sugerido só fica se existir no índice da data-base; senão vira "sem código — cotação ou composição
     própria". Acrescenta o preço e a descrição da tabela para conferência."""
     import sei_tabelas
+    from sei_catalogo_edificacao import referencia_sugerida, sugestao_civil
+
     meses = {nome: mes for f, mes in data_base.items() for nome in FONTES_INDICE.get(f.upper(), (f.upper(),))}
+    indices_civis = {}
     for it in sug.get("itens_sugeridos") or []:
         tabela = norm_rotulo(it.get("tabela")).upper()
         tab = tabela.split(" ")[0]
@@ -2235,6 +2238,17 @@ def validar_sugestoes(sug, data_base):
                       "un_tabela", "preco_onerado", "preco_desonerado"):
             it.pop(campo, None)
         cod = str(it.get("cod") or "").strip()
+        if sugestao_civil(it, data_base):
+            ref, motivo = referencia_sugerida(it, data_base, indices_civis) if cod else (None, "sem código")
+            if ref:
+                preco = next((p for p in ref["precos"].values() if p is not None), None)
+                it.update(cod=ref["codigo"], fonte_validada=ref["fonte"], mes_validado=ref["mes"],
+                          categoria_validada=ref["categoria"], preco_tabela=preco,
+                          descricao_tabela=ref["descricao"], un_tabela=ref["un"],
+                          situacao=motivo or f"código conferido em {ref['fonte']} {ref['mes']}")
+            else:
+                it.update(cod=None, situacao=motivo)
+            continue
         if tab in ("SICRO", "DNIT") and cod.isdigit():
             cod = cod.zfill(7)                      # a tabela do SICRO guarda o zero à esquerda
         nomes = [n for n in FONTES_INDICE.get(tab, tuple(meses)) if n in meses]

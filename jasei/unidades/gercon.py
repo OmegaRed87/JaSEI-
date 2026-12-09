@@ -795,9 +795,10 @@ def _precos_por_regime(sug, data_base):
     (composição SICRO só publicada onerada), fica "sem referência desonerada": o onerado não vale no desonerado."""
     import sei_orcamento as O
     import sei_tabelas as T
+    from sei_catalogo_edificacao import referencia_sugerida, sugestao_civil
     itens = sug.get("itens_sugeridos") or []
     oficiais = {}
-    if any(it.get("cod") and "fonte_validada" not in it for it in itens):
+    if any(it.get("cod") and "fonte_validada" not in it and not sugestao_civil(it, data_base) for it in itens):
         try:
             ref, _ = O.referencias_padrao()
         except Exception:
@@ -809,8 +810,20 @@ def _precos_por_regime(sug, data_base):
                 if idx:
                     oficiais[f] = idx
     indices_validados = {}
+    indices_civis = {}
     for it in itens:
         if not it.get("cod"):
+            continue
+        if sugestao_civil(it, data_base):
+            consulta = dict(it)
+            if it.get("fonte_validada"):
+                consulta.update(fonte=it["fonte_validada"], mes=it.get("mes_validado"),
+                                categoria=it.get("categoria_validada"))
+            ref, motivo = referencia_sugerida(consulta, data_base, indices_civis)
+            for regime in ("onerado", "desonerado"):
+                it[f"preco_{regime}"] = ref["precos"][regime] if ref else None
+            if motivo:
+                it["situacao"] = motivo
             continue
         fonte = it.get("fonte_validada")
         categoria = it.get("categoria_validada")
