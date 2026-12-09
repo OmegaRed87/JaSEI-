@@ -2,6 +2,7 @@
 from calendar import monthrange
 from datetime import date, datetime
 from pathlib import Path
+import json
 import re
 from decimal import Decimal
 from statistics import mean, median, stdev
@@ -9,7 +10,7 @@ from statistics import mean, median, stdev
 from sei_catalogo_edificacao import _descricao, _numero
 
 
-FONTES_LOCAIS = {"GOINFRA_CIVIS", "GOINFRA", "ORSE"}
+FONTES_LOCAIS = {"GOINFRA_CIVIS", "GOINFRA_INFRA", "GOINFRA_PROJETOS", "GOINFRA", "AGETOP", "ORSE", "SEINFRA"}
 AVISO_UNIAO = "recurso da União: fonte fora da ordem do art. 23, § 2º; justificar ou trocar"
 PARAMETROS = {
     "I": "SINAPI até a mediana",
@@ -17,6 +18,22 @@ PARAMETROS = {
     "III": "contratação pública similar em execução ou concluída até um ano antes da pesquisa, atualizada pelo INCC",
     "IV": "base nacional de notas fiscais, até um ano antes do edital ou da autorização",
 }
+_PARAMETROS_I = {
+    "edificacao": PARAMETROS["I"],
+    "transportes": "SICRO até a mediana",
+    "demais": "SINAPI até a mediana",
+    "infraestrutura": "SICRO (infraestrutura de transportes) ou SINAPI (demais obras e serviços, como drenagem urbana) até a mediana",
+}
+_PARAMETROS_III = {
+    "edificacao": PARAMETROS["III"],
+    "transportes": "contratação pública similar em execução ou concluída até um ano antes da pesquisa, atualizada preferencialmente pelos índices do DNIT",
+    "demais": "contratação pública similar em execução ou concluída até um ano antes da pesquisa, atualizada pelo índice aplicável",
+    "infraestrutura": "contratação pública similar em execução ou concluída até um ano antes da pesquisa, atualizada (preferencialmente pelos índices do DNIT em transportes)",
+}
+_TRANSPORTES = re.compile(r"\b(?:pav\w*|recape\w*|restaur\w*|recuper\w*|sinaliz\w*|terraplen\w*|cbuq|fresag\w*|imprim\w*|asfal\w*|rodov\w*|viari\w*|rec)\b")
+_DEMAIS_INFRA = re.compile(r"\b(?:gap|dren\w*|pluvi\w*|ramal|ramais|vala|valas|bocas? de lobo|pocos? de visita|galeria\w*|escoramento|preliminar\w*|administrac\w*|canteiro|mobiliz\w*|desmobiliz\w*|servicos iniciais|eletric\w*|iluminac\w*|hidrossanit\w*|agua|esgoto)\b")
+_COD_SEINFRA = re.compile(r"^\d{2}-\d{3}$|^ADM-\d+$")
+_COD_COMP = re.compile(r"^C\d+$")
 EXCECAO_COTACAO = "IN 004, art. 22, § 2º: menos de três preços válidos exige justificativa e aprovação da autoridade."
 _INSTRUMENTO = re.compile(r"termo de compromisso|\bt[.]?c[.]?\s+pac|\bpac\s*2\b|convenio|fnde|fonte|solicitacao financeira|"
                           r"dotacao|transferencia|recursos? (?:proprios?|municipa\w+|federa\w+|estadua\w+|da uniao)")
@@ -30,14 +47,55 @@ _SEM_UNIAO = re.compile(r"\b(?:sem|nao (?:ha|envolve|utiliza))\s+(?:a utilizacao
 _VERBA = re.compile(r"\bverbas?\b")
 
 
-def ordem(origem):
-    return {**PARAMETROS, "I": PARAMETROS["I"] + (" → GOINFRA → outro sistema oficial com justificativa"
-                                                  if origem.get("tipo") == "sem_uniao" else "")}
+def ordem(origem, *, ramo="edificacao"):
+    p1 = _PARAMETROS_I.get(ramo, PARAMETROS["I"])
+    p3 = _PARAMETROS_III.get(ramo, PARAMETROS["III"])
+    sufixo = " → GOINFRA → outro sistema oficial com justificativa" if origem.get("tipo") == "sem_uniao" else ""
+    return {**PARAMETROS, "I": p1 + sufixo, "III": p3}
+
+
+def normalizar_fonte_infra(tabela, codigo=""):
+    t = _descricao(tabela).upper()
+    cod = str(codigo or "").strip().upper()
+    if not t:
+        return ""
+    if t.startswith(("SICRO", "DNIT")):
+        return "SICRO"
+    if t.startswith("SINAPI") or t == "S":
+        return "SINAPI"
+    if t.startswith(("GOINFRA", "AGETOP")) or t == "G":
+        return "GOINFRA"
+    if t.startswith("SEINFRA") or (t == "C" and _COD_SEINFRA.fullmatch(cod)):
+        return "SEINFRA"
+    if t.startswith(("COMP", "CP")) or (t == "C" and _COD_COMP.fullmatch(cod)):
+        return "COMPOSICAO_PROPRIA"
+    if "ANP" in t:
+        return "ANP"
+    if t.startswith("ORSE"):
+        return "ORSE"
+    return t.split()[0]
+
+
+def classificar_grupo_infra(nome, *, descricao=""):
+    """Enquadra grupo de infraestrutura como transportes (SICRO), demais (SINAPI) ou duvida."""
+    for texto in (_descricao(nome), _descricao(f"{nome} {descricao}")):
+        if not texto:
+            continue
+        transp = bool(_TRANSPORTES.search(texto))
+        demais = bool(_DEMAIS_INFRA.search(texto))
+        if transp != demais:
+            return "transportes" if transp else "demais"
+    return "duvida"
 
 
 def divergencia_normativa(referencia, origem):
     """Identifica fonte local do gabarito incompatível como parâmetro I da obra."""
     fonte = str(referencia.get("fonte") or "").strip().upper()
+    codigo = referencia.get("codigo") or ""
+    if not fonte and referencia.get("tabela") is not None:
+        fonte = normalizar_fonte_infra(referencia.get("tabela"), codigo)
+    elif fonte in ("AGETOP", "G") or (fonte == "C" and _COD_SEINFRA.fullmatch(str(codigo).strip().upper())):
+        fonte = normalizar_fonte_infra(fonte, codigo)
     parametro = str(referencia.get("parametro") or "I").upper()
     return (origem.get("tipo") != "sem_uniao" and fonte in FONTES_LOCAIS and parametro == "I")
 
@@ -125,7 +183,7 @@ def _texto(valor):
     return valor.strip() if isinstance(valor, str) else ""
 
 
-def avaliar_cotacao(cotacao, data_edital):
+def avaliar_cotacao(cotacao, data_edital, *, ramo="edificacao"):
     """Libera preço com pesquisa demonstrada e fornecedores documentados."""
     alertas = []
     edital = data_iso(data_edital)
@@ -137,7 +195,7 @@ def avaliar_cotacao(cotacao, data_edital):
     complementar = cotacao.get("complementar") or {}
     parametro = _texto(complementar.get("parametro")).upper()
     if parametro:
-        referencia, faltas = _referencia_complementar(complementar, parametro, pesquisa, edital)
+        referencia, faltas = _referencia_complementar(complementar, parametro, pesquisa, edital, ramo=ramo)
         return {"preco": referencia, "situacao": "referência complementar" if referencia else "pesquisa pendente",
                 "alertas": faltas, "metodo": f"Art. 23, § 2º, {parametro}" if referencia else None}
     if not all(_texto(pesquisa.get(k)) for k in PARAMETROS):
@@ -206,7 +264,7 @@ def avaliar_cotacao(cotacao, data_edital):
             "excluidos": excluidos}
 
 
-def _referencia_complementar(ref, parametro, pesquisa, edital):
+def _referencia_complementar(ref, parametro, pesquisa, edital, *, ramo="edificacao"):
     anterior = list(PARAMETROS)[:list(PARAMETROS).index(parametro)] if parametro in PARAMETROS else []
     preco, data = _numero(ref.get("preco")), data_iso(ref.get("data"))
     if (parametro not in ("II", "III", "IV") or not preco or not data or not _texto(ref.get("documento"))
@@ -221,19 +279,27 @@ def _referencia_complementar(ref, parametro, pesquisa, edital):
         aviso = ["Parâmetro II: justifique a referência com mais de um ano no edital."] if (
             edital and data < _meses_antes(edital, 12)) else []
         return float(preco), aviso
+    indice = _descricao(ref.get("indice"))
+    avisos = []
     if parametro == "III":
         pesquisa_em = data_iso(acesso[:10])
-        indice = _descricao(ref.get("indice"))
         if not pesquisa_em or not _meses_antes(pesquisa_em, 12) <= data <= pesquisa_em:
             return None, ["Parâmetro III: informe referência de até um ano antes da data da pesquisa."]
-        if indice != "incc" or not _texto(ref.get("periodo")) or not _texto(ref.get("memoria")):
-            return None, ["Parâmetro III: registre INCC, período e memória da atualização do preço informado."]
+        if ramo == "edificacao":
+            if indice != "incc" or not _texto(ref.get("periodo")) or not _texto(ref.get("memoria")):
+                return None, ["Parâmetro III: registre INCC, período e memória da atualização do preço informado."]
+        elif not indice or not _texto(ref.get("periodo")) or not _texto(ref.get("memoria")):
+            return None, ["Parâmetro III: registre índice, período e memória da atualização do preço informado."]
     elif not edital or not _meses_antes(edital, 12) <= data <= edital:
         return None, ["Parâmetro IV: comprove emissão na base nacional no ano anterior ao edital/autorização."]
-    if any(_texto(ref.get(k)) for k in ("indice", "periodo", "memoria")) and not (
-            _descricao(ref.get("indice")) == "incc" and _texto(ref.get("periodo")) and _texto(ref.get("memoria"))):
-        return None, ["Atualização em edificação: registre INCC, período e memória de cálculo."]
-    return float(preco), []
+    if any(_texto(ref.get(k)) for k in ("indice", "periodo", "memoria")):
+        if ramo == "edificacao" and not (indice == "incc" and _texto(ref.get("periodo")) and _texto(ref.get("memoria"))):
+            return None, ["Atualização em edificação: registre INCC, período e memória de cálculo."]
+        if ramo != "edificacao" and not (indice and _texto(ref.get("periodo")) and _texto(ref.get("memoria"))):
+            return None, ["Atualização: registre índice, período e memória de cálculo."]
+        if ramo == "transportes" and indice != "dnit":
+            avisos.append("Infraestrutura de transportes: preferir os índices do DNIT na atualização (IN 004, art. 15, § 2º, e art. 18, § 1º).")
+    return float(preco), avisos
 
 
 def aviso_bdi(bdi):
@@ -244,7 +310,7 @@ def aviso_bdi(bdi):
             nome = re.sub(r"\b(?:onerad[oa]|desonerad[oa])\b", "", _descricao(descricao)).strip()
             if re.search(r"\bbdi\b|\btotal\b", nome):
                 continue
-            faixa = "reduzido" if celula.startswith("P") else "normal"
+            faixa = "reduzido" if str(celula).startswith("P") or "reduz" in _descricao(celula) else "normal"
             parametros[(faixa, nome)] = _numero(valor)
         valores[regime] = parametros
     onerado, desonerado = (valores.get(r, {}) for r in ("onerado", "desonerado"))
@@ -263,9 +329,167 @@ def preco_tabela(ref, regime):
     preco = _numero((ref.get("precos") or {}).get(regime))
     teto = (ref.get("mediana") or {}).get(regime)
     limite = _numero(teto)
-    if ref.get("fonte") == "SINAPI" and preco is not None and limite is not None:
+    if ref.get("fonte") in ("SINAPI", "SICRO") and preco is not None and limite is not None:
         return min(preco, limite)
     return preco
+
+
+CAMPOS_MAPA = {
+    "composicao": "Composição analítica", "justificativa_tecnica": "Justificativa técnica",
+    "justificativa_excecao": "Justificativa art. 22, § 2º", "aprovacao_excecao": "Documento de aprovação da exceção",
+}
+CAMPOS_FORNECEDOR = {"fornecedor": "Fornecedor", "justificativa": "Justificativa da escolha", "data": "Data",
+                     "preco": "Preço", "documento": "Documento de origem / solicitação",
+                     "decisao_preco": "Decisão do preço (manter/excluir)", "analise_preco": "Análise do preço"}
+CAMPOS_COMPLEMENTARES = {"parametro": "Parâmetro complementar (II, III ou IV)", "preco": "Preço da referência",
+                         "documento": "Documento / identificação da referência", "data": "Data da referência",
+                         "acesso": "Acesso (AAAA-MM-DD HH:MM)", "indice": "Índice", "periodo": "Período",
+                         "memoria": "Memória da atualização"}
+N_FORNECEDORES = 3
+
+
+def titulos_mapa():
+    return ("ID", "Tipo", "Especificação", "Un.", "Regimes", "Preço apurado", "Origem", "Serviços",
+            "Situação", "Consultas locais", "Alertas", "Método",
+            *(f"Pesquisa {k}: documento e motivo da ausência/inadequação" for k in PARAMETROS),
+            *CAMPOS_MAPA.values(), *CAMPOS_COMPLEMENTARES.values(),
+            *(f"{titulo} {i}" for i in range(1, N_FORNECEDORES + 1) for titulo in CAMPOS_FORNECEDOR.values()))
+
+
+def _valor_celula_mapa(v):
+    return json.dumps(v, ensure_ascii=False, sort_keys=True, default=str) if isinstance(v, (dict, list, tuple)) else v
+
+
+def _criar_aba_mapa_padrao(wb, titulos, larguras):
+    from openpyxl.styles import Alignment, Font, PatternFill
+    from openpyxl.utils import get_column_letter
+
+    if "Mapa" in wb.sheetnames:
+        del wb["Mapa"]
+    ws = wb.create_sheet("Mapa")
+    ws.append(list(titulos))
+    for c in ws[1]:
+        c.fill = PatternFill("solid", fgColor="24496A")
+        c.font = Font(bold=True, color="FFFFFF")
+        c.alignment = Alignment(wrap_text=True, vertical="center")
+    ws.row_dimensions[1].height = 28
+    for i, largura in enumerate(larguras, 1):
+        ws.column_dimensions[get_column_letter(i)].width = largura
+    return ws
+
+
+def escrever_mapa(wb, cotacoes, *, criar_aba=None, escrever_linha=None):
+    titulos = titulos_mapa()
+    larguras = (26, 12, 56, 9, 26, 12, 26, 32, 22, 44, 44, 22, *([30] * (len(titulos) - 12)))
+    ws = criar_aba(wb, "Mapa", titulos, larguras) if criar_aba else _criar_aba_mapa_padrao(wb, titulos, larguras)
+    ws.freeze_panes = "D2"
+    linhas = {}
+    for id_, c in sorted(cotacoes.items()):
+        fornecedores = c.get("fornecedores") or []
+        valores = (id_, c["tipo"], c["especificacao"], c["un"], ", ".join(c.get("regimes") or ()),
+                   _numero(c.get("preco")), c.get("origem"), ", ".join(c.get("servicos") or ()),
+                   c.get("situacao"), "\n".join(c.get("consultas_locais", [])),
+                   "\n".join(c.get("alertas", [])), c.get("metodo"),
+                   *((c.get("pesquisa") or {}).get(k) for k in PARAMETROS), *(c.get(k) for k in CAMPOS_MAPA),
+                   *((c.get("complementar") or {}).get(k) for k in CAMPOS_COMPLEMENTARES),
+                   *(f.get(k) for f in fornecedores for k in CAMPOS_FORNECEDOR))
+        if escrever_linha:
+            linhas[id_] = escrever_linha(ws, valores)
+        else:
+            ws.append([_valor_celula_mapa(v) for v in valores])
+            linhas[id_] = ws.max_row
+    ws.print_area = f"A1:L{ws.max_row}"
+    return linhas
+
+
+def reais_br(valor):
+    if valor is None:
+        return "pendente"
+    return "R$ " + f"{valor:,.2f}".replace(",", "_").replace(".", ",").replace("_", ".")
+
+
+def rotulos_jpr():
+    import sei_unidades
+
+    relativo = Path("modelos/gercon/pecas/justificativa_preco_referencial.txt")
+    candidatos = (sei_unidades.raiz() / relativo, Path(__file__).resolve().parent / relativo)
+    modelo = next((p for p in candidatos if p.is_file()), None)
+    rotulos = ("Objeto e valor estimado", "Responsável pela pesquisa", "Fontes e parâmetros",
+               "Critério e forma de julgamento", "Método de cálculo", "Método excepcional",
+               "Escolha dos fornecedores", "Preço referencial obtido", "Declaração de compatibilidade com o mercado")
+    if modelo:
+        titulos = re.findall(r"^(?:I|II|III|IV|V|VI|VII|VIII|IX) [–-] (.+)$",
+                             modelo.read_text(encoding="utf-8"), flags=re.M)
+        if len(titulos) == len(rotulos):
+            rotulos = titulos
+    return rotulos
+
+
+def rascunho_jpr(r, *, obra_padrao, titulo_grupos, linhas_grupos, fontes_usadas, bdi_linhas, encargos_linhas,
+                 metodo_texto, decisoes, cotacoes, info, extra_iii=()):
+    rotulos = rotulos_jpr()
+    origem = r["origem_recurso"]
+    linhas = ["# Justificativa do Preço Referencial — rascunho",
+              "", f"Processo {r.get('numero') or ''} · Revisão R{r['rev']}",
+              "", f"## I — {rotulos[0]}", "", r.get("obra") or obra_padrao,
+              "Consulte os valores por item nos editáveis anexos.",
+              "", f"**{titulo_grupos}**"]
+    linhas += list(linhas_grupos)
+    linhas += ["", f"## II — {rotulos[1]}", "", "Agente/equipe e ato de designação: ____________________",
+               "", f"## III — {rotulos[2]}", "",
+               f"Origem do recurso: **{origem['tipo'].replace('_', ' ')}**. Regra aplicada:"]
+    linhas += [f"- {k}. {v}" for k, v in r["ordem_parametros"].items()]
+    linhas += [f"- Documento {e['documento']}: {e['trecho']}" for e in origem.get("evidencias", [])]
+    linhas += [f"- Instrumento, doc. {e['documento']}: {e['trecho']}. Conferir regras da transferência."
+               for e in origem.get("instrumentos", [])]
+    linhas += list(extra_iii)
+    for fonte, dados in (r.get("edicoes") or {}).items():
+        linhas.append(f"- {fonte}: competência {dados['competencia']}, data-base {dados['data_base']}, "
+                      f"acesso local {dados['acesso']}, {dados['situacao']}.")
+    linhas += ["", "**Fontes utilizadas**"]
+    linhas += [f"- {fonte} {mes} {arquivo}".strip() for fonte, mes, arquivo in sorted(fontes_usadas)]
+    for d in decisoes:
+        if d["id"].startswith("edicao-") or d.get("tipo_normativo") or d["id"] in ("origem-recurso", "recurso-misto", "matriz-riscos") or d["id"].startswith("norma:"):
+            linhas.append(f"- {d.get('motivo') or d.get('origem') or d.get('descricao')} "
+                          f"{d.get('justificativa') or '[pendente de justificativa/decisão]'}")
+    linhas += ["", "**BDI e encargos sociais**", *bdi_linhas, *encargos_linhas]
+    linhas += ["", f"## IV — {rotulos[3]}", "", "Critério e forma de julgamento: ____________________",
+               "", f"## V — {rotulos[4]}", "", metodo_texto,
+               "", f"## VI — {rotulos[5]}", "", "Método diverso ou ajuste excepcional aprovado, se houver: ____________________",
+               "", f"## VII — {rotulos[6]}", "", "**Quadro da pesquisa e das cotações subsidiárias**",
+               f"Data do edital/autorização: {info.get('data_edital') or 'a informar'}. {EXCECAO_COTACAO}"]
+    if not cotacoes:
+        linhas.append("Nenhuma pesquisa subsidiária registrada nesta revisão.")
+    for c in cotacoes:
+        linhas += ["", f"### {c['especificacao']} ({c['un']})",
+                   f"- Situação: {c.get('situacao') or 'pesquisa pendente'}. Método: {c.get('metodo') or 'pendente'}. "
+                   f"Preço apurado: {reais_br(c.get('preco'))}.",
+                   f"- Composição: {c.get('composicao') or 'pendente'}. Justificativa técnica: "
+                   f"{c.get('justificativa_tecnica') or 'pendente'}.",
+                   *(f"- {k}: {v or 'pesquisa a documentar'}" for k, v in (c.get("pesquisa") or {}).items()),
+                   *(f"- {aviso}" for aviso in c.get("alertas", []))]
+        for f in c.get("fornecedores", []):
+            linhas.append(f"- {f.get('fornecedor')}: {f.get('data') or 'sem data'}, {f.get('preco') or 'sem preço'}, "
+                          f"documento {f.get('documento') or 'pendente'}. {f.get('justificativa') or ''} "
+                          f"{f.get('decisao_preco') or ''} {f.get('analise_preco') or ''}".strip())
+        if c.get("complementar"):
+            linhas.append("- Referência complementar: " + ", ".join(f"{k} {v}" for k, v in c["complementar"].items()))
+        if c.get("justificativa_excecao"):
+            linhas.append(f"- Exceção: {c['justificativa_excecao']}. Aprovação: {c.get('aprovacao_excecao') or 'pendente'}.")
+    for extra in r.get("ajustes_jpr") or ():
+        linhas.append(extra)
+    linhas += ["", f"## VIII — {rotulos[7]}", "",
+               f"- Onerado: {reais_br(r.get('total_onerado'))}. Desonerado: {reais_br(r.get('total_desonerado'))}.",
+               "- Preço máximo igual ao preço referencial do orçamento aprovado.",
+               "- Conferir itens, fontes e decisões pendentes antes de assinar.",
+               "", f"## IX — {rotulos[8]}", "", "**Declaração de compatibilidade com o mercado**", "",
+               "________________________________________________________________________________",
+               "", "## Documentos e memória de cálculo", "",
+               "Anexar comprovantes, planilhas editáveis da revisão e ART. A memória consta das abas do orçamento, "
+               "ORIGEM e Mapa. Registrar no Mapa as exclusões e a análise das discrepâncias.",
+               "", "Elaboração e assinatura do responsável técnico: ____________________",
+               "", "Aprovação por agente público distinto de quem elaborou: ____________________", ""]
+    return "\n".join(linhas)
 
 
 def encargos_relatorio_sinapi(texto, mes):

@@ -693,7 +693,7 @@ def _fontes_civis(digitos, numero, est):
     return sorted(set(fontes))
 
 
-def _recursos_civis(numero):
+def _recursos_processo(numero):
     from sei_normas_edificacao import identificar_recurso
 
     pasta = AN.pasta_do_processo(numero)
@@ -731,6 +731,9 @@ def _recursos_civis(numero):
                         continue
             documentos.append((doc.get("ordem") or doc.get("id") or arquivo, "\n".join(textos)))
     return identificar_recurso(documentos)
+
+
+_recursos_civis = _recursos_processo
 
 
 def _menu_civil(digitos, numero, fontes, est, msg_id):
@@ -814,7 +817,7 @@ def _info_txt(v):
 FORM_INFO_OBRA = ("📝 <b>Informações da obra</b>\nCopie o modelo abaixo, preencha e mande de volta (um campo por linha). "
                   "Deixe em branco o que for igual à planilha-modelo: vira premissa e aparece no aviso do orçamento.\n"
                   "<code>obra: \nprazo: \n"
-                  "data-base: \nbdi: \naterro: \nbrita: \ncascalho: \ncbuq: \nlocal: \nbl simples: \nbl dupla: \n"
+                  "data-base: \ndata do edital: \nbdi: \naterro: \nbrita: \ncascalho: \ncbuq: \nlocal: \nbl simples: \nbl dupla: \n"
                   "bl tripla: \nlaudos: \ntrafego: \neiv: \nvala: \nlargura vala: \nescopo: </code>\nPrazo em meses; "
                   "distâncias de transporte em km; BDI em %; laudos, tráfego e EIV (estudo de impacto de vizinhança): "
                   "sim ou não (“não” zera a seção nas PRELIMINARES).\n"
@@ -864,8 +867,10 @@ def sugestoes_do_claude(dir_rev, data_base, *, modalidade=None):
         numero = dir_rev.parent.name
         pasta = AN.pasta_do_processo(numero) if AN.piloto.no_piloto("orcamento") else None
         with AN.admitir_ia("orcamento", interativo=True, pasta=pasta, item=numero) as d:
+            origem_recurso = _ler_json_orcamento(dir_rev / "resultado.json").get("origem_recurso")
             sug = _sugestoes_orcamento(dir_rev, painel, **({"decisao": d} if d else {}))
-            sug = _validar_sugestoes_orcamento(M, sug, data_base, modalidade=modalidade)
+            sug = _validar_sugestoes_orcamento(M, sug, data_base, modalidade=modalidade,
+                                               origem_recurso=origem_recurso)
             sug.update(AN.metadados_ia_avulsa())
             N._gravar_json_atomico(alvo, sug, indent=1)
             publicado = True
@@ -883,7 +888,7 @@ def sugestoes_do_claude(dir_rev, data_base, *, modalidade=None):
             vigente.restaurar()
 
 
-def _validar_sugestoes_orcamento(M, sug, data_base, *, modalidade=None):
+def _validar_sugestoes_orcamento(M, sug, data_base, *, modalidade=None, origem_recurso=None):
     if isinstance(sug, dict):
         for k in ("premissas", "pranchas", "resumo"):
             if sug.get(k) is None:
@@ -897,7 +902,19 @@ def _validar_sugestoes_orcamento(M, sug, data_base, *, modalidade=None):
             or N.tarefa_interrompida()):
         raise ValueError("A tarefa terminou sem gravar sugestões válidas para o orçamento.")
     opcoes = {"modalidade": modalidade} if modalidade else {}
-    return _precos_por_regime(M.validar_sugestoes(sug, data_base, **opcoes), data_base, **opcoes)
+    validado = M.validar_sugestoes(sug, data_base, **opcoes)
+    if origem_recurso and modalidade != "retomada_edificacao":
+        from sei_normas_edificacao import AVISO_UNIAO, divergencia_normativa, verba
+        for it in validado.get("itens_sugeridos") or []:
+            if verba(it):
+                it.update(cod=None, verba_proibida=True,
+                          situacao="verba vedada (IN 004, art. 19, §§ 1º e 2º) — especifique unidade mensurável ou composição")
+            elif divergencia_normativa({"fonte": it.get("fonte_validada") or "", "tabela": it.get("tabela") or "",
+                                        "codigo": it.get("cod") or ""}, origem_recurso):
+                it.update(cod=None, bloqueio_normativo=True, situacao=AVISO_UNIAO)
+                for campo in ("fonte_validada", "mes_validado", "categoria_validada", "preco_tabela"):
+                    it.pop(campo, None)
+    return _precos_por_regime(validado, data_base, **opcoes)
 
 
 def _ler_json_orcamento(arquivo):
@@ -1065,7 +1082,8 @@ def _alertas_orcamento(r):
             por("⚠️", txt, 0.5)
         elif re.search(r"premissa|informado|herdado|RESUMO sem", txt, re.I):
             por("⚠️", txt, 3)
-        elif re.search(r"Data-base|BDI|preço|tabela", txt, re.I):
+        elif re.search(r"Data-base|BDI|preço|tabela|edição|mediana|cotação|recurso|ART|verba|ISS|fora da ordem|enquadramento",
+                       txt, re.I):
             por("💰", txt, 2)
         else:                                   # abas de levantamento: linha, bloco, segmentos
             por("📐", txt, 1 if re.search(r"zerad|apagad|outra obra", txt) else 2)
@@ -1121,6 +1139,11 @@ def texto_orcamento(numero, r, sug=None):
     erros = sum((conf.get(p) or {}).get("erros", 0) for p in conf)
     l.append(f"{'⚠️' if erros else '✅'} Conferência: {N.plural(erros, 'erro')}" +
              ("" if r.get("coerentes", True) else " · onerado, desonerado e memória com entradas diferentes"))
+    if r.get("divergencias_normativas"):
+        l.append(f"⚠️ {N.plural(len(r['divergencias_normativas']), 'item fora da ordem legal', 'itens fora da ordem legal')} "
+                 "(art. 23, § 2º) em Decisões.")
+    if r.get("cotacoes_abertas"):
+        l.append(f"⏳ {N.plural(r['cotacoes_abertas'], 'cotação aberta', 'cotações abertas')} no Mapa.")
     for papel in ("onerado", "desonerado"):         # cobertura: valor sem preço de referência para conferir
         cob = next((a["texto"] for a in (conf.get(papel) or {}).get("achados") or [] if a.get("aba") == "cobertura"),
                    None)
@@ -1165,6 +1188,14 @@ def texto_orcamento(numero, r, sug=None):
               + (f" · onerado {_brl(i['preco_onerado'])} · desonerado "
                  + (_brl(i["preco_desonerado"]) if i.get("preco_desonerado") is not None else "sem referência")
                  if i.get("preco_onerado") is not None else "") for i in itens[:8]]
+    edicoes = r.get("edicoes") or {}
+    db_txt = ", ".join(f"{f} {(d.get('data_base') if isinstance(d, dict) else d)}"
+                       for f, d in sorted(edicoes.items())
+                       if (d.get("data_base") if isinstance(d, dict) else d)) or r.get("mes_planilha") or "a confirmar"
+    transportes = "transportes" in (r.get("classificacao_grupos") or {}).values() or "SICRO" in edicoes
+    l.append(f"\n📅 Preveja no edital o índice de reajuste vinculado à data-base do orçamento ({N.esc(db_txt)})."
+             + (" Em infraestrutura de transportes, use preferencialmente o índice do DNIT (IN 004/2026-SEMAD, art. 18, § 1º)."
+                if transportes else ""))
     l.append("\nConfira as planilhas abaixo. Se editar, mande de volta aqui com o número do processo na legenda "
              "para virar a versão aprovada.")
     return "\n".join(l)
@@ -1297,10 +1328,13 @@ def _orcar_projeto(digitos):
            "Leva de 5 a 20 min.", html=True)
     try:
         obra = (est.get("info") or {}).get("obra") or est.get("obra") or numero
+        origem_recurso = _recursos_processo(numero)
         if est.get("rev"):
-            r = M.revisar(numero, arqs, obra=obra, escopo=escopo, o_que_entra=o_que_entra)
+            r = M.revisar(numero, arqs, obra=obra, escopo=escopo, o_que_entra=o_que_entra,
+                          origem_recurso=origem_recurso)
         else:
-            r = M.montar_orcamento(numero, arqs, mods, obra, 1, escopo=escopo, o_que_entra=o_que_entra)
+            r = M.montar_orcamento(numero, arqs, mods, obra, 1, escopo=escopo, o_que_entra=o_que_entra,
+                                   origem_recurso=origem_recurso)
         dir_rev = M.pasta_obra(digitos) / f"R{r['rev']}"
         try:
             sug = _sugestoes_pendentes(dir_rev, r)
@@ -1318,6 +1352,9 @@ def _orcar_projeto(digitos):
     M.gravar_estado_obra(digitos, est)
     for papel in M.PAPEIS:
         N.enviar_arquivo(r["planilhas"][papel], f"💰 {numero} · R{r['rev']} · {papel}")
+    if r.get("justificativa_preco_referencial") and Path(r["justificativa_preco_referencial"]).is_file():
+        N.enviar_arquivo(r["justificativa_preco_referencial"],
+                         f"📄 {numero} · R{r['rev']} · Justificativa do Preço Referencial (rascunho)")
     _enviar_orcamento(numero, dict(r, escopo_texto=frase_escopo), sug, digitos)
 
 
@@ -1397,11 +1434,14 @@ def _revisao_orcamento(M, digitos, numero, arqs, mods, est, ass, escopo, o_que_e
         N.enviar(f"⏳ Orçando o projeto do processo <b>{N.esc(numero)}</b>: medindo, conferindo e preenchendo a planilha. "
                  "Leva de 5 a 20 min.", html=True)
         obra = (est.get("info") or {}).get("obra") or est.get("obra") or numero
+        origem_recurso = _recursos_processo(numero)
         if rev and _ler_levantamento_orcamento(anterior):
-            r = M.revisar(numero, arqs, obra=obra, escopo=escopo, o_que_entra=o_que_entra)
+            r = M.revisar(numero, arqs, obra=obra, escopo=escopo, o_que_entra=o_que_entra,
+                          origem_recurso=origem_recurso)
         else:
             # Sem levantamento anterior íntegro, remede sobre os modelos vigentes sem comparar medições.
-            r = M.montar_orcamento(numero, arqs, mods, obra, rev + 1, escopo=escopo, o_que_entra=o_que_entra)
+            r = M.montar_orcamento(numero, arqs, mods, obra, rev + 1, escopo=escopo, o_que_entra=o_que_entra,
+                                   origem_recurso=origem_recurso)
         if not _resultado_montado(M, dir_rev, rev + 1):
             raise ValueError("A montagem não gravou um levantamento e planilhas válidos.")
         est = M.estado_obra(digitos)
@@ -1427,6 +1467,9 @@ def _orcar_projeto_por_etapas(M, digitos, numero, arqs, mods, est, ass, escopo, 
     dir_rev = M.pasta_obra(digitos) / f"R{r['rev']}"
     for papel in M.PAPEIS:
         N.enviar_arquivo(r["planilhas"][papel], f"💰 {numero} · R{r['rev']} · {papel}")
+    if r.get("justificativa_preco_referencial") and Path(r["justificativa_preco_referencial"]).is_file():
+        N.enviar_arquivo(r["justificativa_preco_referencial"],
+                         f"📄 {numero} · R{r['rev']} · Justificativa do Preço Referencial (rascunho)")
     try:
         assinatura = _ler_json_orcamento(dir_rev.parent / f"_montagem_R{r['rev']}.json")
         sug = _sugestoes_por_etapas(M, dir_rev, _ler_json_orcamento(dir_rev / "resultado.json") or r, assinatura)
@@ -1772,14 +1815,14 @@ def _conferir_fontes_orcamento(arquivos, estado):
         raise ValueError("As fontes do orçamento mudaram durante a conferência. Peça o orçamento novamente.")
 
 
-def _revalidar_sugestoes_salvas(M, sug, db, *, modalidade=None):
+def _revalidar_sugestoes_salvas(M, sug, db, *, modalidade=None, origem_recurso=None):
     # 2026-12-09 (dono): recompõe os preços do índice. Preserva a explicação de um código já descartado.
     itens = sug.get("itens_sugeridos") if isinstance(sug, dict) else None
     situacoes = [
         i.get("situacao") if isinstance(i, dict) and i.get("cod") is None else None
         for i in (itens if isinstance(itens, list) else [])
     ]
-    sug = _validar_sugestoes_orcamento(M, sug, db, modalidade=modalidade)
+    sug = _validar_sugestoes_orcamento(M, sug, db, modalidade=modalidade, origem_recurso=origem_recurso)
     for item, situacao in zip(sug["itens_sugeridos"], situacoes):
         if isinstance(situacao, str) and situacao.startswith(item["situacao"] + " (sugerido "):
             item["situacao"] = situacao
@@ -1818,6 +1861,7 @@ def _sugestoes_por_etapas(M, dir_rev, r, montagem):
         raise ValueError("A revisão está sem levantamento válido.")
     db = data_base_atual(r["planilhas"]["onerado"])
     modalidade = r.get("modalidade")
+    origem_recurso = r.get("origem_recurso")
     pasta = AN.pasta_do_processo(numero)
     entradas = AN.entradas_processo_avulso(numero, pasta)
     arquivos = {"processo": pasta} if pasta else {}
@@ -1861,7 +1905,7 @@ def _sugestoes_por_etapas(M, dir_rev, r, montagem):
         return publicada
     if adotar_legado:
         try:
-            legado = _revalidar_sugestoes_salvas(M, legado, db, modalidade=modalidade)
+            legado = _revalidar_sugestoes_salvas(M, legado, db, modalidade=modalidade, origem_recurso=origem_recurso)
         except (TypeError, ValueError):
             legado = {}
         if legado:
@@ -1886,7 +1930,8 @@ def _sugestoes_por_etapas(M, dir_rev, r, montagem):
             decisao = None
             if dados.get("chave") == chave:
                 try:
-                    conferida = _revalidar_sugestoes_salvas(M, dados.get("sugestoes"), db, modalidade=modalidade)
+                    conferida = _revalidar_sugestoes_salvas(M, dados.get("sugestoes"), db, modalidade=modalidade,
+                                                            origem_recurso=origem_recurso)
                     if dados.get("hash_sugestoes") == _hash_json_orcamento(conferida):
                         sug = conferida
                 except (TypeError, ValueError):
@@ -1895,7 +1940,8 @@ def _sugestoes_por_etapas(M, dir_rev, r, montagem):
                 try:
                     with AN.admitir_ia(tarefa, interativo=True, pasta=pasta, item=numero, etapa=chave) as decisao:
                         sug = _sugestoes_orcamento(dir_rev, painel, decisao=decisao, grupo=grupo)
-                        sug = _validar_sugestoes_orcamento(M, sug, db, modalidade=modalidade)
+                        sug = _validar_sugestoes_orcamento(M, sug, db, modalidade=modalidade,
+                                                           origem_recurso=origem_recurso)
                         _conferir_fontes_orcamento(arquivos, estado_fontes)
                         dados = {"chave": chave, "sugestoes": sug, "hash_sugestoes": _hash_json_orcamento(sug),
                                  "conta": (decisao or {}).get("conta"),
@@ -2329,6 +2375,8 @@ def gravar_decisao(digitos, it, rev, decisao, novo_valor=None, justificativa="")
             if any(all(x.get(k) == d.get(k) for k in ("id", "decisao", "novo_valor", "justificativa", "rev"))
                    for x in est.get("decisoes") or []):
                 return ""
+        elif it["id"].startswith("edicao-") and (decisao != "manter" or not d["justificativa"]):
+            return "use Manter e registre o motivo técnico"
         est["decisoes"] = [x for x in est.get("decisoes") or [] if x.get("id") != it["id"]] + [d]
         M.gravar_estado_obra(digitos, est)
     N.registrar("decisão do orçamento", f"{digitos} R{rev} {it['id']}: {decisao}")

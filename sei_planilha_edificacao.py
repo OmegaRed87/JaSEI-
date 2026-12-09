@@ -22,7 +22,8 @@ import sei_unidades
 from jasei import nucleo as N
 from sei_catalogo_edificacao import REGIMES
 from sei_normas_edificacao import (
-    EXCECAO_COTACAO, PARAMETROS, avaliar_cotacao, aviso_bdi, data_iso, ordem, preco_tabela, verba,
+    CAMPOS_COMPLEMENTARES, CAMPOS_FORNECEDOR, CAMPOS_MAPA, EXCECAO_COTACAO, N_FORNECEDORES, PARAMETROS,
+    avaliar_cotacao, aviso_bdi, data_iso, escrever_mapa, ordem, preco_tabela, rascunho_jpr, reais_br, verba,
 )
 from sei_texto import so_digitos
 
@@ -422,40 +423,14 @@ def _aba(wb, nome, titulos, larguras, *, repetir="1:1"):
     return ws
 
 
-_CAMPOS_MAPA = {
-    "composicao": "Composição analítica", "justificativa_tecnica": "Justificativa técnica",
-    "justificativa_excecao": "Justificativa art. 22, § 2º", "aprovacao_excecao": "Documento de aprovação da exceção",
-}
-_CAMPOS_FORNECEDOR = {"fornecedor": "Fornecedor", "justificativa": "Justificativa da escolha", "data": "Data",
-                      "preco": "Preço", "documento": "Documento de origem / solicitação",
-                      "decisao_preco": "Decisão do preço (manter/excluir)", "analise_preco": "Análise do preço"}
-_CAMPOS_COMPLEMENTARES = {"parametro": "Parâmetro complementar (II, III ou IV)", "preco": "Preço da referência",
-                          "documento": "Documento / identificação da referência", "data": "Data da referência",
-                          "acesso": "Acesso (AAAA-MM-DD HH:MM)", "indice": "Índice", "periodo": "Período",
-                          "memoria": "Memória da atualização"}
-_N_FORNECEDORES = 3
+_CAMPOS_MAPA = CAMPOS_MAPA
+_CAMPOS_FORNECEDOR = CAMPOS_FORNECEDOR
+_CAMPOS_COMPLEMENTARES = CAMPOS_COMPLEMENTARES
+_N_FORNECEDORES = N_FORNECEDORES
 
 
 def _mapa(wb, cotacoes):
-    titulos = ("ID", "Tipo", "Especificação", "Un.", "Regimes", "Preço apurado", "Origem", "Serviços",
-               "Situação", "Consultas locais", "Alertas", "Método",
-               *(f"Pesquisa {k}: documento e motivo da ausência/inadequação" for k in PARAMETROS),
-               *_CAMPOS_MAPA.values(), *_CAMPOS_COMPLEMENTARES.values(),
-               *(f"{titulo} {i}" for i in range(1, _N_FORNECEDORES + 1) for titulo in _CAMPOS_FORNECEDOR.values()))
-    ws = _aba(wb, "Mapa", titulos, (26, 12, 56, 9, 26, 12, 26, 32, 22, 44, 44, 22, *([30] * (len(titulos) - 12))))
-    ws.freeze_panes = "D2"
-    linhas = {}
-    for id_, c in sorted(cotacoes.items()):
-        fornecedores = c.get("fornecedores") or []
-        linhas[id_] = _linha(ws, (id_, c["tipo"], c["especificacao"], c["un"], ", ".join(c["regimes"]),
-                                  _numero(c["preco"]), c.get("origem"), ", ".join(c["servicos"]),
-                                  c.get("situacao"), "\n".join(c.get("consultas_locais", [])),
-                                  "\n".join(c.get("alertas", [])), c.get("metodo"),
-                                  *(c["pesquisa"].get(k) for k in PARAMETROS), *(c.get(k) for k in _CAMPOS_MAPA),
-                                  *((c.get("complementar") or {}).get(k) for k in _CAMPOS_COMPLEMENTARES),
-                                  *(f.get(k) for f in fornecedores for k in _CAMPOS_FORNECEDOR)))
-    ws.print_area = f"A1:L{ws.max_row}"
-    return linhas
+    return escrever_mapa(wb, cotacoes, criar_aba=_aba, escrever_linha=_linha)
 
 
 def _pesquisa_devolvida(row, id_):
@@ -811,22 +786,6 @@ def _checagem(arquivo, papel):
 
 
 def _texto_jpr(r, itens, comps, decisoes, cotacoes, info):
-    relativo = Path("modelos/gercon/pecas/justificativa_preco_referencial.txt")
-    candidatos = (sei_unidades.raiz() / relativo, Path(__file__).resolve().parent / relativo)
-    modelo = next((p for p in candidatos if p.is_file()), None)
-    rotulos = ("Objeto e valor estimado", "Responsável pela pesquisa", "Fontes e parâmetros",
-               "Critério e forma de julgamento", "Método de cálculo", "Método excepcional",
-               "Escolha dos fornecedores", "Preço referencial obtido", "Declaração de compatibilidade com o mercado")
-    if modelo:
-        titulos = re.findall(r"^(?:I|II|III|IV|V|VI|VII|VIII|IX) [–-] (.+)$",
-                             modelo.read_text(encoding="utf-8"), flags=re.M)
-        if len(titulos) == len(rotulos):
-            rotulos = titulos
-
-    def reais(valor):
-        return "R$ " + f"{valor:,.2f}".replace(",", "_").replace(".", ",").replace("_", ".")
-
-    origem = r["origem_recurso"]
     blocos = defaultdict(lambda: dict.fromkeys(REGIMES, Decimal(0)))
     for item in itens:
         bloco = blocos[item.get("bloco") or "Geral"]
@@ -836,23 +795,8 @@ def _texto_jpr(r, itens, comps, decisoes, cotacoes, info):
                 "reduzido" if item["bdi_tipo"] == "reduzido" else "normal"))
             if preco is not None and taxa is not None:
                 bloco[regime] += _dinheiro(_numero(item["quant"]) * _dinheiro(preco * (1 + taxa)))
-    linhas = ["# Justificativa do Preço Referencial — rascunho",
-             "", f"Processo {r['numero']} · Revisão R{r['rev']}",
-             "", f"## I — {rotulos[0]}", "", r.get("obra") or "Retomada e conclusão de edificação.",
-             "Consulte os valores por item em **Orçamento**, nos editáveis anexos.",
-             "", "**Valor por bloco**"]
-    linhas += [f"- {bloco}: " + " · ".join(f"{regime} {reais(valores[regime])}" for regime in REGIMES)
-               for bloco, valores in blocos.items()]
-    linhas += ["", f"## II — {rotulos[1]}", "", "Agente/equipe e ato de designação: ____________________",
-               "", f"## III — {rotulos[2]}", "",
-               f"Origem do recurso: **{origem['tipo'].replace('_', ' ')}**. Regra aplicada:"]
-    linhas += [f"- {k}. {v}" for k, v in r["ordem_parametros"].items()]
-    linhas += [f"- Documento {e['documento']}: {e['trecho']}" for e in origem.get("evidencias", [])]
-    linhas += [f"- Instrumento, doc. {e['documento']}: {e['trecho']}. Conferir regras da transferência."
-               for e in origem.get("instrumentos", [])]
-    for fonte, dados in r["edicoes"].items():
-        linhas.append(f"- {fonte}: competência {dados['competencia']}, data-base {dados['data_base']}, "
-                      f"acesso local {dados['acesso']}, {dados['situacao']}.")
+    linhas_grupos = [f"- {bloco}: " + " · ".join(f"{regime} {reais_br(valores[regime])}" for regime in REGIMES)
+                     for bloco, valores in blocos.items()]
     fontes_usadas = set()
     for item in itens:
         comp = comps.get(item.get("composicao_id")) or {}
@@ -864,62 +808,33 @@ def _texto_jpr(r, itens, comps, decisoes, cotacoes, info):
         for ref in refs:
             if ref.get("fonte"):
                 fontes_usadas.add((ref["fonte"], ref.get("mes") or "", str((ref.get("proveniencia") or {}).get("origem") or "")))
-    linhas += ["", "**Fontes utilizadas**"]
-    linhas += [f"- {fonte} {mes} {arquivo}".strip() for fonte, mes, arquivo in sorted(fontes_usadas)]
-    for d in decisoes.values():
-        if d["id"].startswith("edicao-") or d.get("tipo_normativo") or d["id"] in ("origem-recurso", "matriz-riscos"):
-            linhas.append(f"- {d['motivo']} {d.get('justificativa') or '[pendente de justificativa/decisão]'}")
-    linhas += ["", "**BDI e encargos sociais**"]
+    bdi_linhas = []
     for regime in REGIMES:
         dados = r["bdi"].get(regime) or {}
         taxas = [f"{k} {taxa:.2%}" for k in ("normal", "reduzido") if (taxa := _numero(dados.get(k))) is not None]
-        linhas.append(f"- {regime}: BDI {', '.join(taxas) or 'pendente'} · "
-                      f"{dados.get('arquivo') or 'demonstrativo pendente'} {dados.get('aba') or ''}. "
-                      "Composição de BDI na aba BDI. Encargos nos sistemas e regimes identificados em ORIGEM "
-                      "e Composições. Conferir percentuais e correspondência das condições de execução.")
-    for fonte, dados in r["encargos"].items():
-        linhas.append(f"- Encargos {fonte} {dados['mes']}: {dados['percentuais']}. Fonte: {dados['arquivo']}.")
-    linhas += ["", f"## IV — {rotulos[3]}", "", "Critério e forma de julgamento: ____________________",
-               "", f"## V — {rotulos[4]}", "",
-               "Referências oficiais na ordem aplicável. SINAPI limitado à mediana publicada. "
-               "Nas cotações subsidiárias documentadas, o método segue o art. 22 da IN 004.",
-               "", f"## VI — {rotulos[5]}", "", "Método diverso ou ajuste excepcional aprovado, se houver: ____________________",
-               "", f"## VII — {rotulos[6]}", "", "**Quadro da pesquisa e das cotações subsidiárias**",
-               f"Data do edital/autorização: {info.get('data_edital') or 'a informar'}. {EXCECAO_COTACAO}"]
-    if not cotacoes:
-        linhas.append("Nenhuma pesquisa subsidiária registrada nesta revisão.")
-    for c in cotacoes.values():
-        linhas += ["", f"### {c['especificacao']} ({c['un']})",
-                   f"- Situação: {c['situacao']}. Método: {c.get('metodo') or 'pendente'}. "
-                   f"Preço apurado: {reais(c['preco']) if c.get('preco') is not None else 'pendente'}.",
-                   f"- Composição: {c.get('composicao') or 'pendente'}. Justificativa técnica: "
-                   f"{c.get('justificativa_tecnica') or 'pendente'}.",
-                   *(f"- {k}: {v or 'pesquisa a documentar'}" for k, v in c["pesquisa"].items()),
-                   *(f"- {aviso}" for aviso in c.get("alertas", []))]
-        for f in c.get("fornecedores", []):
-            linhas.append(f"- {f.get('fornecedor')}: {f.get('data') or 'sem data'}, {f.get('preco') or 'sem preço'}, "
-                          f"documento {f.get('documento') or 'pendente'}. {f.get('justificativa') or ''} "
-                          f"{f.get('decisao_preco') or ''} {f.get('analise_preco') or ''}".strip())
-        if c.get("complementar"):
-            linhas.append("- Referência complementar: " + ", ".join(f"{k} {v}" for k, v in c["complementar"].items()))
-        if c.get("justificativa_excecao"):
-            linhas.append(f"- Exceção: {c['justificativa_excecao']}. Aprovação: {c.get('aprovacao_excecao') or 'pendente'}.")
-    for item in itens:
-        for regime, ajuste in (item.get("ajustes_preco") or {}).items():
-            linhas.append(f"- Ajuste de {item['descricao']} ({regime}): {ajuste['justificativa']}. "
-                          f"Memória: {ajuste['memoria']}. Aprovação: {ajuste['aprovacao']}.")
-    linhas += ["", f"## VIII — {rotulos[7]}", "",
-               f"- Onerado: {reais(r['total_onerado'])}. Desonerado: {reais(r['total_desonerado'])}.",
-               "- Preço máximo igual ao preço referencial do orçamento aprovado.",
-               "- Conferir itens, fontes e decisões pendentes antes de assinar.",
-               "", f"## IX — {rotulos[8]}", "", "**Declaração de compatibilidade com o mercado**", "",
-               "________________________________________________________________________________",
-               "", "## Documentos e memória de cálculo", "",
-               "Anexar comprovantes, planilhas editáveis da revisão e ART. A memória consta das abas Memorial, "
-               "Composições, ORIGEM e Mapa. Registrar no Mapa as exclusões e a análise das discrepâncias.",
-               "", "Elaboração e assinatura do responsável técnico: ____________________",
-               "", "Aprovação por agente público distinto de quem elaborou: ____________________", ""]
-    return "\n".join(linhas)
+        bdi_linhas.append(f"- {regime}: BDI {', '.join(taxas) or 'pendente'} · "
+                          f"{dados.get('arquivo') or 'demonstrativo pendente'} {dados.get('aba') or ''}. "
+                          "Composição de BDI na aba BDI. Encargos nos sistemas e regimes identificados em ORIGEM "
+                          "e Composições. Conferir percentuais e correspondência das condições de execução.")
+    encargos_linhas = [f"- Encargos {fonte} {dados['mes']}: {dados['percentuais']}. Fonte: {dados['arquivo']}."
+                       for fonte, dados in r["encargos"].items()]
+    ajustes_jpr = [f"- Ajuste de {item['descricao']} ({regime}): {ajuste['justificativa']}. "
+                   f"Memória: {ajuste['memoria']}. Aprovação: {ajuste['aprovacao']}."
+                   for item in itens for regime, ajuste in (item.get("ajustes_preco") or {}).items()]
+    return rascunho_jpr(
+        {**r, "ajustes_jpr": ajustes_jpr},
+        obra_padrao="Retomada e conclusão de edificação.",
+        titulo_grupos="Valor por bloco",
+        linhas_grupos=linhas_grupos,
+        fontes_usadas=fontes_usadas,
+        bdi_linhas=bdi_linhas,
+        encargos_linhas=encargos_linhas,
+        metodo_texto="Referências oficiais na ordem aplicável. SINAPI limitado à mediana publicada. "
+                     "Nas cotações subsidiárias documentadas, o método segue o art. 22 da IN 004.",
+        decisoes=decisoes.values(),
+        cotacoes=cotacoes.values(),
+        info=info,
+    )
 
 
 def _referencias_componentes(componentes):
