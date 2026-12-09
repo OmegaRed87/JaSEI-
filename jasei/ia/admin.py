@@ -482,4 +482,7 @@ def tratar_botao(resto: str, msg_id) -> None:
     if acao == "ler":
         _ler_uso_agora(msg_id)
         return
+    if acao == "lib":
+        from jasei.ia import pausas
+        pausas.liberar(valor)          # 2026-12-09 (dono): admin libera a conta pausada por teto + 10 %
     tela(msg_id)

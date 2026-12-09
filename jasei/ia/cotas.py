@@ -10,6 +10,13 @@ from jasei.ia import catalogo
 
 
 LIMITE_REAL = 0.99
+# 2026-12-09 (dono): chamadas de dia e o Diário podem ir até 10 pontos acima do teto; ao chegar lá a conta pausa
+# (jasei/ia/pausas.py) e o admin é avisado.
+MARGEM_EXTRA = 0.10
+
+
+def margem(tarefa, interativo, noite):
+    return MARGEM_EXTRA if tarefa == "dom" or (interativo and not noite) else 0.0
 
 
 def _hora_local(texto):
@@ -229,7 +236,7 @@ def noite(agora):
     return dia.weekday() in N.ROTINA_DIAS
 
 
-def tetos(leitura, agora, *, noite, interativo, lote_dia=None):
+def tetos(leitura, agora, *, noite, interativo, lote_dia=None, margem=0.0):
     """Aplica os tetos da janela e da semana para o horário da chamada."""
     if noite:
         janela = N.TETO_JANELA_NOITE
@@ -246,7 +253,7 @@ def tetos(leitura, agora, *, noite, interativo, lote_dia=None):
     semana = Q.teto_ate_virada(agora, vira) if vira is not None else 1.0
     if vira is not None and not interativo and not noite and not reta:
         semana = _teto_sem_rotina(agora, vira, semana)
-    return {"janela": janela, "semana": semana, "reta": reta}
+    return {"janela": janela + margem, "semana": semana + margem, "reta": reta}
 
 
 def _teto_sem_rotina(agora, vira, base):

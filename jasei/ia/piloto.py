@@ -538,6 +538,12 @@ def concluir(d, *, agora=None):
             **medidas,
         }
         historico.registrar(evento)
+    if not d.get("_simulada"):
+        try:
+            from jasei.ia import pausas
+            pausas.verificar()          # 2026-12-09 (dono): pausa e avisa quem passou do teto + 10 %
+        except Exception:
+            pass
 
 
 def encerrar_tentativa(d, resultado="erro", *, agora=None):

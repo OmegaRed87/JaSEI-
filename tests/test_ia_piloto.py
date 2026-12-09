@@ -46,7 +46,9 @@ class PilotoTests(unittest.TestCase):
         self.mock(historico, "custo_previsto", return_value={"janela": 0.04, "semana": 0.01})
         self.evento = self.mock(historico, "registrar")
         self.escolher = self.mock(seletor, "escolher")
-        self.sonda = self.mock(piloto, "_renovar_sonda")  # fase 4: a releitura de uso fica fora destes testes
+        self.sonda = self.mock(piloto, "_renovar_sonda")
+        from jasei.ia import pausas
+        self.mock(pausas, "verificar")  # margem/pausa tem teste próprio  # fase 4: a releitura de uso fica fora destes testes
         self.ofertar("conta2", "sonnet")
         self.pasta = self.base / "processo"
         self.pasta.mkdir()

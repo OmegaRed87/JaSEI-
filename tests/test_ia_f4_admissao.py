@@ -27,6 +27,7 @@ class BaseF4Tests(unittest.TestCase):
         self.base = Path(self.enterContext(tempfile.TemporaryDirectory()))
         (self.base / "estado").mkdir(parents=True)
         self.mock(N, "BASE", new=self.base)
+        self.mock(cotas, "MARGEM_EXTRA", new=0.0)  # margem de 10 % tem teste próprio
         self.mock(N, "PRIVADO", new=self.base / "privado")
         self.mock(N, "evento")
         self.mock(N, "registrar")

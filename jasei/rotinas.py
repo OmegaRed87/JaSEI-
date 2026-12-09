@@ -2320,6 +2320,8 @@ def leitura_uso_relogio(agora):
             CC.atualizar_uso_periodico()
             from jasei.ia import descoberta
             descoberta.atualizar_inventario()       # 2026-12-08 (dono): os modelos de cada conta, pelo /model dela
+            from jasei.ia import pausas
+            pausas.verificar()                      # 2026-12-09 (dono): pausa e avisa quem passou do teto + 10 %
         finally:
             LEITURA_USO_TRAVA.release()
 

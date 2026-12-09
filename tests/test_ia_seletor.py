@@ -17,6 +17,7 @@ AGORA = datetime(2026, 12, 7, 14)
 class SeletorTests(unittest.TestCase):
     def setUp(self):
         self.agora = AGORA
+        self.enterContext(patch.object(cotas, "MARGEM_EXTRA", 0.0))  # margem de 10 % tem teste próprio
         self.cfg = deepcopy(catalogo.PADRAO)
         for conta, dados in self.cfg["contas"].items():
             dados["ligada"] = conta in ("conta1", "conta3")
@@ -238,6 +239,7 @@ class CatalogoTests(unittest.TestCase):
 class SeletorRestricoesTests(unittest.TestCase):
     def setUp(self):
         self.agora = AGORA
+        self.enterContext(patch.object(cotas, "MARGEM_EXTRA", 0.0))  # margem de 10 % tem teste próprio
         self.cfg = deepcopy(catalogo.PADRAO)
         for conta, dados in self.cfg["contas"].items():
             dados["ligada"] = conta in ("conta1", "conta3")

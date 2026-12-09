@@ -3,7 +3,7 @@ from datetime import datetime
 
 from jasei import contas_claude as CC
 from jasei import nucleo as N
-from jasei.ia import catalogo, cotas
+from jasei.ia import catalogo, cotas, pausas
 
 
 _PERIODOS = ("janela", "semana")
@@ -17,7 +17,8 @@ def _folgas(leitura, tetos, adicional):
     }
 
 
-def _proxima_virada(leitura, agora, adicional, interativo, lote_dia, *, dados_conta=None, bloqueado_ate=None):
+def _proxima_virada(leitura, agora, adicional, interativo, lote_dia, *, dados_conta=None, bloqueado_ate=None,
+                    tarefa=None):
     # 2026-12-09 (dono): sem os dois percentuais, só sabemos quando termina o bloqueio.
     if bloqueado_ate and any(leitura.get(periodo) is None for periodo in _PERIODOS):
         return bloqueado_ate
@@ -33,8 +34,9 @@ def _proxima_virada(leitura, agora, adicional, interativo, lote_dia, *, dados_co
                 futura[f"{periodo}_vira"] = None
         if bloqueado_ate is not None and virada < bloqueado_ate:
             continue
-        limites = cotas.tetos(futura, virada, noite=cotas.noite(virada),
-                             interativo=interativo, lote_dia=lote_dia)
+        noite_v = cotas.noite(virada)
+        limites = cotas.tetos(futura, virada, noite=noite_v, interativo=interativo, lote_dia=lote_dia,
+                              margem=cotas.margem(tarefa, interativo, noite_v))
         if catalogo.em_teste(dados_conta, virada):
             limites = {**limites, "janela": min(limites["janela"], 0.70)}
         if min(_folgas(futura, limites, adicional).values()) >= 0:
@@ -107,6 +109,10 @@ def escolher(tarefa, *, interativo, agora, cfg, leituras, inventario, custo,
             reserva = _reserva_grupo(cfg, conta, chave_g, reservas, reservas_grupo)
             adicional = {periodo: previsto[periodo] + reserva.get(periodo, 0.0) for periodo in _PERIODOS}
             bloqueado_ate = leitura.get("bloqueado_ate") if leitura else None
+            pausa = pausas.pausada(conta, agora)
+            if pausa:
+                descartes[oferta] = f"pausada (passou do teto + 10 %) até {pausa['ate']:%d/%m %H:%M}"
+                continue
             if bloqueado_ate is not None and bloqueado_ate > agora:
                 descartes[oferta] = f"conta bloqueada até {bloqueado_ate:%H:%M}"
                 bloqueadas.append((leitura, adicional, dados_conta, bloqueado_ate))
@@ -115,7 +121,8 @@ def escolher(tarefa, *, interativo, agora, cfg, leituras, inventario, custo,
                 descartes[oferta] = (leitura or {}).get("motivo") or "sem leitura válida"
                 continue
 
-            limite = cotas.tetos(leitura, agora, noite=noite, interativo=interativo, lote_dia=lote_dia)
+            limite = cotas.tetos(leitura, agora, noite=noite, interativo=interativo, lote_dia=lote_dia,
+                                 margem=cotas.margem(tarefa, interativo, noite))
             # 2026-12-08 (dono): conta em período de teste limita a janela a 70 % em qualquer horário.
             if catalogo.em_teste(dados_conta, agora):
                 limite = {**limite, "janela": min(limite["janela"], 0.70)}
@@ -143,7 +150,7 @@ def escolher(tarefa, *, interativo, agora, cfg, leituras, inventario, custo,
             }
 
     viradas = (_proxima_virada(leitura, agora, adicional, interativo, lote_dia,
-                               dados_conta=dados_conta, bloqueado_ate=bloqueado_ate)
+                               dados_conta=dados_conta, bloqueado_ate=bloqueado_ate, tarefa=tarefa)
                for leitura, adicional, dados_conta, bloqueado_ate in bloqueadas)
     espera = min((virada for virada in viradas if virada is not None), default=None)
     return {
