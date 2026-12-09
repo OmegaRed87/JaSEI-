@@ -220,3 +220,87 @@ Aprovadas pelo dono ("siga com sua proposta"):
    - o denominador são os itens do gabarito;
    - várias linhas do levantamento que formam um item do gabarito contam como um acerto;
    - itens que o PDF do gabarito não permite conferir saem do denominador e são listados à parte.
+
+## 11. Parâmetros legais: Lei nº 14.133/2021 e IN SEMAD nº 004/2026 (dono, 09/12/2026)
+
+O dono mandou usar a Lei e a IN como parâmetro dos passos do orçamento. Os textos estão em
+`normas/gercon/lei_14133_2021.txt` e `normas/gercon/in_004_2026_semad.txt`. As citações abaixo foram conferidas
+nesses arquivos.
+
+**11.1 Origem do recurso decide a ordem das fontes (Lei 14.133, art. 23, §§ 2º e 3º; IN 004, arts. 15, 16 e 17, § 3º).**
+O robô identifica a origem do recurso no processo: termo de compromisso, convênio, fonte orçamentária,
+solicitação financeira.
+- **Com recurso da União** (no Barravento, o Termo de Compromisso PAC 2 nº 7844/2014, do FNDE, doc 021/075, junto
+  com a fonte 220, além da fonte 101 municipal), vale só a ordem do art. 23, § 2º:
+  - I: SINAPI, com custo menor ou igual à mediana (IN 004, art. 23, § 1º);
+  - II: mídia especializada, tabela de referência aprovada pelo Poder Executivo federal e sítios com data e hora
+    de acesso;
+  - III: contratações similares de até 1 ano, atualizadas pelo INCC no caso de edificações (IN 004, art. 15, § 2º);
+  - IV: base nacional de notas fiscais.
+
+  Nesse caso, GOINFRA e ORSE **não** entram como parâmetro I (IN 004, art. 16, § 2º). O item que só tiver GOINFRA
+  ou ORSE vai para Decisões, com o aviso "recurso da União: fonte fora da ordem do art. 23, § 2º; justificar ou
+  trocar". A regra do instrumento de transferência também vale.
+- **Recurso misto:** prevalece a regra mais restritiva (a da União) em todo o orçamento, com aviso **(minha
+  escolha)**. O orçamentista pode separar as parcelas em Decisões.
+- **Sem recurso da União:** SINAPI, depois GOINFRA (IN 004, art. 15, § 1º), depois outros sistemas oficiais
+  formalmente aprovados, com justificativa de adequação (art. 16, § 1º). O ORSE entra aqui. A justificativa vai
+  para a Justificativa do Preço Referencial (JPR).
+- **Origem não identificada:** pendência "confirmar a origem do recurso", e a ordem da União vale até a
+  confirmação **(minha escolha:** a mais restritiva é a mais segura).
+
+No teste cego, o item do gabarito com GOINFRA ou ORSE em obra com recurso da União **não conta como erro do robô**.
+Ele vai para uma lista à parte, "divergência normativa do gabarito".
+
+**11.2 Cotação subsidiária (IN 004, art. 17; Lei, art. 23, § 1º, IV, aplicado por remissão).** A cotação só é
+aberta quando não há referência adequada nas fontes da ordem, e essa inexistência é demonstrada (art. 17, § 3º).
+O mapa de cotações traz:
+- a composição analítica e a justificativa técnica;
+- espaço para pelo menos 3 fornecedores, com a justificativa da escolha;
+- a data de cada cotação, com alerta quando passar de 6 meses antes do edital (art. 17, § 1º);
+- os documentos de origem.
+
+Com menos de 3 preços válidos, vale a regra excepcional do art. 22, § 2º, citada no mapa.
+
+**11.3 Edição das tabelas (IN 004, art. 18, §§ 2º e 3º).** Cada fonte usa a edição mais recente disponível e
+tecnicamente aplicável, com competência, data-base e data de acesso. A edição anterior só entra com a
+justificativa técnica registrada em Decisões. No teste cego, as edições são as do gabarito, porque o objetivo é
+comparar. A atualização por índice, quando houver, registra o índice (INCC para edificação), o período e a memória
+(art. 18, § 1º).
+
+**11.4 Planilha (IN 004, art. 19).** Cada linha tem código quando houver, descrição, unidade, quantidade, preço
+unitário, total e fonte do preço unitário (incisos I a III).
+- "Verba" não se usa em regra. Uso excepcional só com composição ou orçamento estimado (§§ 1º e 2º), sempre em
+  Decisões.
+- O BDI e os encargos sociais são compatíveis com o objeto, o regime tributário e as condições de execução, e têm
+  composição detalhada ou indicação do sistema de origem (§§ 3º e 5º). O BDI não pode ser reduzido só pela
+  variação do ISS (§ 4º): se o BDI de um regime diferir do outro só pelo ISS, o robô avisa.
+- O arquivo é editável (§ 5º, e art. 7º, § 5º).
+- A ART do orçamento é exigida e fica como pendência para o orçamentista (§ 6º; IN TCM-GO 009/2023).
+
+**11.5 Preço referencial e preço máximo (IN 004, art. 23, caput e § 1º; art. 28).**
+- O preço de cada item sai das fontes na ordem, **sem exigir 3 cotações** (art. 23).
+- O preço do SINAPI não passa da mediana (§ 1º).
+- O preço máximo é o próprio preço referencial (art. 28). O robô nunca eleva o preço por cálculo sobre os preços
+  coletados, como usar o maior preço ou somar o desvio padrão (art. 28, § 3º).
+- Ajuste excepcional (art. 28, § 1º) só por decisão do orçamentista, com justificativa e memória.
+
+**11.6 Rascunho da Justificativa do Preço Referencial (IN 004, arts. 6º, 7º e 19).** É uma nova saída, rascunho
+para o orçamentista assinar. A aprovação é de outro agente público (art. 6º, § 2º). O rascunho traz o conteúdo
+mínimo do art. 6º adaptado à obra:
+- objeto e valor por bloco e total;
+- fontes usadas, a ordem seguida e o porquê de cada fonte fora da ordem;
+- data-base, competência e datas de acesso;
+- cotações e o método aplicado a elas;
+- origem do recurso e a regra aplicada;
+- BDI e encargos, com a origem;
+- a declaração de compatibilidade com o mercado, deixada em branco para o responsável.
+
+Vai junto o quadro das cotações subsidiárias. Usa o modelo da unidade quando houver; no Barravento, o doc 048 é
+um exemplo de formato, fora do teste cego.
+
+**11.7 Taxa de risco (IN 004, art. 29):** só em contratação integrada ou semi-integrada com matriz de riscos.
+Fora do escopo desta entrega. Se o processo trouxer matriz de riscos, fica uma pendência.
+
+**11.8 Reajuste (Lei 14.133, art. 25, § 7º):** o cartão lembra que o edital precisa do índice de reajuste com
+data-base vinculada à data do orçamento. O robô informa a data-base usada.
