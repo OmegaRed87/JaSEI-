@@ -109,7 +109,7 @@ def escolher(tarefa, *, interativo, agora, cfg, leituras, inventario, custo,
             reserva = _reserva_grupo(cfg, conta, chave_g, reservas, reservas_grupo)
             adicional = {periodo: previsto[periodo] + reserva.get(periodo, 0.0) for periodo in _PERIODOS}
             bloqueado_ate = leitura.get("bloqueado_ate") if leitura else None
-            pausa = pausas.pausada(conta, agora)
+            pausa = pausas.pausada(conta, agora, leitura)
             if pausa:
                 descartes[oferta] = f"pausada (passou do teto + 10 %) até {pausa['ate']:%d/%m %H:%M}"
                 continue

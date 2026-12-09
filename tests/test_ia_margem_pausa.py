@@ -60,5 +60,17 @@ class PausaTests(unittest.TestCase):
         self.assertTrue(pausas.pausada("conta1", AGORA))
 
 
+class FimDaPausaTests(PausaTests):
+    def test_pausa_acaba_quando_o_degrau_da_noite_sobe(self):
+        degrau = cotas.tetos(leitura(0, 0), AGORA, noite=False, interativo=True)["semana"]
+        l = leitura(0.30, degrau + 0.12)
+        pausas.verificar(AGORA, {"conta3": l})
+        self.assertTrue(pausas.pausada("conta3", AGORA, l))
+        noite = datetime(2026, 12, 9, 23, 0)     # degrau da noite: 64 %
+        l_noite = {**l, "janela_vira": noite + timedelta(hours=2)}
+        self.assertIsNone(pausas.pausada("conta3", noite, l_noite))
+        self.assertIsNone(pausas.pausada("conta3", noite))
+
+
 if __name__ == "__main__":
     unittest.main()

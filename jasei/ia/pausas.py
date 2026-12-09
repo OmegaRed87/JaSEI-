@@ -32,8 +32,31 @@ def ler(agora=None):
     return vivas
 
 
-def pausada(conta, agora=None):
-    return ler(agora).get(conta)
+def _acima(leitura, agora):
+    """Períodos em que a leitura está em teto + margem ou acima (regra do momento: noite ou dia)."""
+    noite = cotas.noite(agora)
+    base = cotas.tetos(leitura, agora, noite=noite, interativo=not noite)
+    saida = []
+    for periodo in ("janela", "semana"):
+        limite = base[periodo] + cotas.MARGEM_EXTRA
+        vira = leitura.get(f"{periodo}_vira")
+        if limite < cotas.LIMITE_REAL and leitura[periodo] >= limite - 1e-9 and vira and vira > agora:
+            saida.append((periodo, leitura[periodo], limite, vira))
+    return saida
+
+
+def pausada(conta, agora=None, leitura=None):
+    """A pausa vale até a virada, ao admin liberar ou, com leitura válida, até a conta voltar a caber no teto +
+    margem do momento (o degrau da noite sobe)."""
+    agora = agora or datetime.now()
+    p = ler(agora).get(conta)
+    if (p and isinstance(leitura, dict) and leitura.get("valida")
+            and leitura.get("janela") is not None and leitura.get("semana") is not None
+            and not _acima(leitura, agora)):
+        liberar(conta)
+        N.evento("ia_pausa", conta=conta, etapa="fim", motivo="voltou a caber no teto")
+        return None
+    return p
 
 
 def liberar(conta):
@@ -50,7 +73,6 @@ def verificar(agora=None, leituras=None):
         leituras = leituras if leituras is not None else cotas.leituras(agora)
     except Exception:
         return {}
-    noite = cotas.noite(agora)
     novas = {}
     with _TRAVA:
         atuais = ler(agora)
@@ -59,13 +81,7 @@ def verificar(agora=None, leituras=None):
                 continue
             if not leitura.get("valida") or leitura.get("janela") is None or leitura.get("semana") is None:
                 continue
-            base = cotas.tetos(leitura, agora, noite=noite, interativo=not noite)
-            estouros = []
-            for periodo in ("janela", "semana"):
-                limite = base[periodo] + cotas.MARGEM_EXTRA
-                vira = leitura.get(f"{periodo}_vira")
-                if limite < cotas.LIMITE_REAL and leitura[periodo] >= limite - 1e-9 and vira and vira > agora:
-                    estouros.append((periodo, leitura[periodo], limite, vira))
+            estouros = _acima(leitura, agora)
             if estouros:
                 ate = max(e[3] for e in estouros)
                 novas[conta] = {"ate": ate.isoformat(), "motivo": ", ".join(
@@ -80,7 +96,8 @@ def verificar(agora=None, leituras=None):
             ate = datetime.fromisoformat(p["ate"])
             N.enviar(f"⏸️ <b>Conta de IA pausada: {N.esc(conta)}</b>\n"
                      f"Passou do teto + {cotas.MARGEM_EXTRA:.0%} ({N.esc(p['motivo'])}).\n"
-                     f"Fica fora do carrossel até {ate:%d/%m %H:%M} (virada) ou até você liberar.",
+                     f"Fica fora do carrossel até voltar a caber no teto (o degrau da noite sobe), "
+                     f"até a virada ({ate:%d/%m %H:%M}) ou até você liberar.",
                      chat=N.CHAT_ID, html=True,
                      botoes={"inline_keyboard": [[N.b("▶️ Liberar conta", f"gia:lib:{conta}"),
                                                   N.b("🎠 IAs", "gia:ver")]]})
