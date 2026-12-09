@@ -234,7 +234,12 @@ def _ofertas_da_camada(cfg, camada, inventario, agora=None):
                 continue
             registro = contas_inventariadas.get(conta) if isinstance(contas_inventariadas, dict) else None
             ids = registro.get("modelos") if isinstance(registro, dict) else None
-            if not isinstance(ids, list) or dados_modelo["id_cli"] in ids:
+            if not isinstance(ids, list):
+                # 2026-12-08 (dono): com inventário lido, conta sem lista não oferta (o /model é a verdade)
+                if contas_inventariadas:
+                    continue
+                yield conta, modelo
+            elif dados_modelo["id_cli"] in ids:
                 yield conta, modelo
 
 

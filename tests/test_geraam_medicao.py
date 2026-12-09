@@ -138,6 +138,13 @@ class DespachoTests(unittest.TestCase):
 
 
 class ContextoTests(unittest.TestCase):
+    def setUp(self):
+        # 2026-12-08: o caminho antigo, sem depender da chave do carrossel gravada no estado real
+        from jasei.ia import piloto
+        trava = patch.object(piloto, "no_piloto", return_value=False)
+        trava.start()
+        self.addCleanup(trava.stop)
+
     def test_modelo_opcional_na_linha_de_comando(self):
         from jasei import analise as A
 

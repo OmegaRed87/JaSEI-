@@ -113,10 +113,17 @@ class SeletorTests(unittest.TestCase):
         self.cfg["modelos"]["opus"]["ligado"] = False
         self.assertFalse(self.escolher()["ok"])
 
+    def test_conta_fora_do_inventario_nao_oferta(self):
+        # 2026-12-08 (dono): o /model é a verdade; com inventário lido, conta sem lista fica fora
+        self.leitura("conta1", 0.25)
+        self.leitura("conta3", 0)
+        r = self.escolher(inventario={"contas": {"conta3": {"modelos": ["opus"]}}})
+        self.assertEqual("conta3", r["conta"])
+
     def test_inventario_vazio_da_conta_impede_a_oferta(self):
         self.leitura("conta1", 0.25)
         self.leitura("conta3", 0)
-        inventario = {"contas": {"conta1": {"modelos": []}}}
+        inventario = {"contas": {"conta1": {"modelos": []}, "conta3": {"modelos": ["opus"]}}}
         self.assertEqual("conta3", self.escolher(inventario=inventario)["conta"])
         inventario["contas"]["conta1"]["modelos"].append("opus")
         self.assertEqual("conta1", self.escolher(inventario=inventario)["conta"])

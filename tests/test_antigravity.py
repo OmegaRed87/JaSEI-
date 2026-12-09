@@ -326,9 +326,9 @@ class RodizioTests(unittest.TestCase):
         evento.assert_any_call("conta_claude", etapa="troca_auto", de="conta1", para="conta2", motivo="rodízio")
 
     def test_trocar_ia_do_slot(self):
-        self.assertEqual(AG.modelo("agy2"), "Gemini 4 Neon (High)")
+        self.assertEqual(AG.modelo("agy2"), "Gemini 4 Hydrogen (High)")
         with patch.object(N, "editar") as editar, patch.object(N, "enviar"), \
-                patch.object(AG, "modelos_disponiveis", return_value=["Gemini 4 Hydrogen (XHigh)", "Gemini 4 Neon (High)"]):
+                patch.object(AG, "modelos_disponiveis", return_value=["Gemini 4 Hydrogen (XHigh)", "Gemini 4 Hydrogen (High)"]):
             CC.tratar_botao("mods:agy2", 42)
             botoes = editar.call_args.kwargs["botoes"]["inline_keyboard"]
             atual = next(linha[0] for linha in botoes if linha[0]["callback_data"] == "ccl:mod:agy2:1")

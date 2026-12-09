@@ -97,13 +97,9 @@ class TestDescoberta(unittest.TestCase):
             self.assertTrue(inv_path.exists())
             salvo1 = json.loads(inv_path.read_text(encoding="utf-8"))
 
-            self.assertIn("Gemini 4 Hydrogen (High)", salvo1["contas"]["agy2"]["modelos"])
-            self.assertIn("Gemini 4 Carbon (Medium)", salvo1["contas"]["agy2"]["modelos"])
-            self.assertIn("Gemini 4 Neon (High)", salvo1["contas"]["agy2"]["modelos"])
-            self.assertEqual(
-                salvo1["contas"]["agy2"]["cadastrados"],
-                ["Gemini 4 Carbon (Medium)", "Gemini 4 Neon (High)"],
-            )
+            # 2026-12-08 (dono): só o que o /model lista; Neon e Carbon não entram à mão
+            self.assertEqual(salvo1["contas"]["agy2"]["modelos"], modelos_agy)
+            self.assertNotIn("cadastrados", salvo1["contas"]["agy2"])
             self.assertEqual(
                 res1["novos"],
                 [
@@ -241,3 +237,15 @@ class TestHistorico(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class ModeloForaDoModelTests(unittest.TestCase):
+    def test_slot_e_ponta_caem_no_que_a_conta_lista(self):
+        # 2026-12-08 (dono): agy2 configurado em Neon, mas o /model só lista Hydrogen
+        from jasei import antigravity as AG
+        inv = ["Gemini 4 Hydrogen (High)", "Gemini 4 Hydrogen (XHigh)"]
+        with patch.object(AG, "_inventario_da_conta", return_value=inv):
+            self.assertEqual(AG._disponivel_ou_padrao("agy2", "Gemini 4 Neon (High)"), "Gemini 4 Hydrogen (High)")
+            self.assertEqual(AG._disponivel_ou_padrao("agy2", "Gemini 4 Hydrogen (XHigh)"), "Gemini 4 Hydrogen (XHigh)")
+        with patch.object(AG, "_inventario_da_conta", return_value=[]):
+            self.assertEqual(AG._disponivel_ou_padrao("agy2", "Gemini 4 Neon (High)"), "Gemini 4 Neon (High)")

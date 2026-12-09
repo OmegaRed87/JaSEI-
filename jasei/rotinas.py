@@ -2059,6 +2059,8 @@ def leitura_uso_relogio(agora):
     def rodar():
         try:
             CC.atualizar_uso_periodico()
+            from jasei.ia import descoberta
+            descoberta.atualizar_inventario()       # 2026-12-08 (dono): os modelos de cada conta, pelo /model dela
         finally:
             LEITURA_USO_TRAVA.release()
 

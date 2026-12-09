@@ -212,7 +212,6 @@ def atualizar_inventario(
 
     anterior = ler_inventario()
     novas_contas = dict(anterior.get("contas", {}))
-    gemini_cadastrados = _modelos_gemini_cadastrados(cfg_efetiva)
 
     for conta in lista_contas:
         fab = _fabricante_conta(conta, cfg_efetiva)
@@ -229,11 +228,7 @@ def atualizar_inventario(
             "modelos": list(descobertos),
             "lido_em": lido_em,
         }
-        if fab == "gemini" and gemini_cadastrados:
-            cadastrados = [m for m in gemini_cadastrados if m not in descobertos]
-            if cadastrados:
-                registro["modelos"].extend(cadastrados)
-                registro["cadastrados"] = cadastrados
+        # 2026-12-08 (dono): o que o /model da conta lista é o que ela tem; nada é acrescentado à mão.
 
         novas_contas[conta] = registro
 

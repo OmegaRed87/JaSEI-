@@ -151,7 +151,7 @@ class EconomicaTests(unittest.TestCase):
         opcoes = escolher.call_args.kwargs
         self.assertFalse(opcoes["interativo"])
         self.assertEqual("economica", opcoes["cfg"]["tarefas"]["analise_economica"])
-        self.assertEqual({}, opcoes["inventario"])
+        self.assertIsInstance(opcoes["inventario"], dict)   # 2026-12-08: o inventário lido (ou {})
         with patch.object(historico, "ler", return_value=[]):
             self.assertEqual({"janela": 0.03, "semana": 0.006},
                              opcoes["custo"]("terra", "analise_economica", "codex2"))

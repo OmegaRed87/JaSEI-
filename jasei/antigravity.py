@@ -30,7 +30,7 @@ CONTAS = {
     "agy": dict(tipo="agy", nome="Gemini 1", bin=HOME / ".local/bin/agy", home=HOME, estado_cli=HOME / ".gemini",
                 modelo="Gemini 4 Hydrogen (XHigh)", ligada=True),
     "agy2": dict(tipo="agy", nome="Gemini 2", bin=HOME / ".local/bin/agy", home=HOME / ".agy-conta2",
-                 estado_cli=HOME / ".agy-conta2/.gemini", modelo="Gemini 4 Neon (High)", ligada=True),   # 2026-12-06.2 (dono): padrão do Gemini 2
+                 estado_cli=HOME / ".agy-conta2/.gemini", modelo="Gemini 4 Hydrogen (High)", ligada=True),   # 2026-12-08 (dono): o /model da conta só lista Hydrogen
     "codex": dict(tipo="codex", nome="Codex", bin=HOME / ".local/bin/codex", home=HOME,
                   estado_cli=HOME / ".codex", modelo="gpt-6.2-sol", ligada=True),
     # 2026-12-07 (dono): segunda conta do Codex, modelo padrão GPT-6.2-Astra
@@ -695,7 +695,27 @@ def modelo(conta, registro=None):
     from jasei import contas_claude as CC
 
     registro = CC.ler() if registro is None else registro
-    return (registro.get("modelos") or {}).get(conta) or CONTAS[conta]["modelo"]
+    escolhido = (registro.get("modelos") or {}).get(conta) or CONTAS[conta]["modelo"]
+    return _disponivel_ou_padrao(conta, escolhido)
+
+
+def _inventario_da_conta(conta):
+    """Modelos que o /model da conta listou na última descoberta ([] se ainda não lida)."""
+    try:
+        from jasei.ia import descoberta
+        ids = ((descoberta.ler_inventario().get("contas") or {}).get(conta) or {}).get("modelos")
+    except Exception:
+        return []
+    return ids if isinstance(ids, list) else []
+
+
+def _disponivel_ou_padrao(conta, escolhido):
+    # 2026-12-08 (dono): o que o /model da conta lista é o que ela tem; fora da lista, vale o padrão da conta.
+    disp = _inventario_da_conta(conta)
+    if not disp or escolhido in disp:
+        return escolhido
+    padrao = CONTAS[conta]["modelo"]
+    return padrao if padrao in disp else disp[0]
 
 
 def modelo_de_ponta(conta, numero):
@@ -705,7 +725,9 @@ def modelo_de_ponta(conta, numero):
         pasta = AN.pasta_do_processo(numero) if numero else None
     except Exception:
         return None
-    return N.MODELO_DE_PONTA.get(CONTAS[conta]["tipo"]) if AN.e_modelo_de_ponta(pasta) else None
+    ponta = N.MODELO_DE_PONTA.get(CONTAS[conta]["tipo"]) if AN.e_modelo_de_ponta(pasta) else None
+    disp = _inventario_da_conta(conta)
+    return None if ponta and disp and ponta not in disp else ponta   # 2026-12-08 (dono): só se a conta tiver
 
 
 def grupo_uso(conta, registro=None):

@@ -2998,17 +2998,19 @@ def agendar_economica(numeros):
 
 
 def _escolher_economica():
-    from jasei.ia import catalogo, cotas, historico, seletor
+    from jasei.ia import catalogo, cotas, descoberta, historico, seletor
 
     cfg = catalogo.ler()
     agora = datetime.now()
     leituras = cotas.leituras(agora)
     # 2026-12-08 (dono): a seleção respeita também os slots desligados no quadro Contas IA.
     leituras = {pid: uso for pid, uso in leituras.items() if CC.ligado(pid)}
+    inventario = descoberta.ler_inventario()
+    inventario = inventario if inventario.get("contas") else {}
 
     def escolher(config):
         return seletor.escolher(
-            "analise_economica", interativo=False, agora=agora, cfg=config, leituras=leituras, inventario={},
+            "analise_economica", interativo=False, agora=agora, cfg=config, leituras=leituras, inventario=inventario,
             custo=lambda m, t, c: historico.custo_previsto(m, t, c, config["contas"][c]["capacidade"]))
 
     r = escolher(cfg)
