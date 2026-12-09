@@ -887,8 +887,6 @@ def preparar_no_sei(acao, digitos, alvo):
     else:
         titulo, args, passos = f"Preparando envio para {alvo}", ["enviar", numero, alvo], 4
     painel = N.Painel(titulo, "📤")
-    painel.atualizar(0.0, etapa="Abrindo o navegador do SEI…", detalhe="nada é assinado nem enviado sem a sua confirmação",
-                     forcar=True)
     feitos = {"n": 0}
 
     def ao_ler(linha):
@@ -923,7 +921,19 @@ def preparar_no_sei(acao, digitos, alvo):
                 CM.detalhe_erro("Imagem de diagnóstico salva em diagnostico/") if r.get("diagnostico") else ""), "⚠️")
             SC.avisar_erro_admin(codigo, [r.get("mensagem", "")] + ultimas)
 
-    N.rodar_em_segundo_plano(titulo.lower(), [N.PY, "sei_preparar.py", *args], fim, ao_ler=ao_ler, painel=painel)
+    def iniciar():
+        painel.atualizar(0.0, etapa="Abrindo o navegador do SEI…",
+                         detalhe="nada é assinado nem enviado sem a sua confirmação", forcar=True)
+        N.rodar_em_segundo_plano(titulo.lower(), [N.PY, "sei_preparar.py", *args], fim, ao_ler=ao_ler, painel=painel)
+
+    if acao == "criar" and m.get("modo") == "medicao" and AN.piloto.no_piloto(AN.TAREFA_MEDICAO):
+        # 2026-12-09 (dono): o "Sim, criar" pode ser antigo; valide até a tarefa assumir a vaga.
+        with RT.trava_processo(numero):
+            if AN._medicao_para_minuta(numero, digitos, alvo) is None:
+                return N.enviar("⚠️ Abra a conferência mais recente para criar a minuta.")
+            iniciar()
+        return
+    iniciar()
 
 
 RE_CONFERIR = re.compile(r"\[\s*CONFERIR[^\]]*\]", re.I)

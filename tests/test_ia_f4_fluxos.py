@@ -319,6 +319,7 @@ class FluxosF4(BaseF4):
 
     def test_medicao_retoma_segunda_passada_sem_publicar_parcial(self):
         executar = self.preparar_avulsos()
+        self.mock(AN.sei_unidades, "raiz", return_value=self.base)
         arquivo = self.gravar("medicao.json", {"total": 10})
         validar = self.mock(AN, "_saida_avulsa_valida", return_value=True)
         anterior = "26.18.000000002-1"
@@ -440,6 +441,8 @@ class FluxosF4(BaseF4):
         antiga.assert_not_called()
 
     def test_orcamento_mantem_planilha_e_refaz_so_sugestoes(self):
+        from sei_levantamento import levantamento
+
         executar = self.preparar_avulsos()
         executar.return_value = {"sugestoes.json": '{"itens_sugeridos":[]}'}
         self.mock(AN, "acesso_processo_avulso", return_value=True)
@@ -454,24 +457,29 @@ class FluxosF4(BaseF4):
         self.mock(N, "enviar")
         self.mock(N, "enviar_arquivo")
         self.mock(N, "registrar")
-        dir_rev = self.pasta / "R1"
+        self.mock(gercon.sei_unidades, "BASE", new=self.base)
+        pasta_obra = self.base / "orcamento" / "26180000000011"
+        pasta_obra.mkdir(parents=True)
+        dir_rev = pasta_obra / "R1"
         planilha = dir_rev / "onerado.xlsx"
         estado = {}
         r = {"rev": 1, "planilhas": {"onerado": str(planilha)}}
+        lev = levantamento([])
 
         def montar(*_, **__):
             dir_rev.mkdir()
             planilha.write_bytes(b"planilha")
             (dir_rev / "resultado.json").write_text(json.dumps(r))
+            (dir_rev / "levantamento.json").write_text(json.dumps(lev))
             estado["rev"] = 1
             return r
 
         def preparar(*_):
-            (dir_rev / "sugestoes_pedido.json").write_text("{}")
+            (dir_rev / "sugestoes_pedido.json").write_text(json.dumps({"levantamento_dados": lev}))
             return dir_rev / "sugestoes.json"
 
         montagem = Mock(PAPEIS=("onerado",), estado_obra=Mock(return_value=estado),
-                        pasta_obra=Mock(return_value=self.pasta),
+                        pasta_obra=Mock(return_value=pasta_obra),
                         montar_orcamento=Mock(side_effect=montar), pedir_sugestoes=Mock(side_effect=preparar),
                         validar_sugestoes=Mock(side_effect=lambda s, _: s))
         self.mock(gercon, "_montagem", return_value=montagem)

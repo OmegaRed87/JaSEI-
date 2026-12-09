@@ -33,7 +33,7 @@ from pathlib import Path
 import jasei.admissao as ADM
 import jasei.antigravity as AG
 import jasei.fila_pedidos as FP
-from jasei.ia import piloto
+from jasei.ia import etapas, piloto
 import jasei.nucleo as N  # noqa: E402,F401
 import jasei.dom as D  # noqa: E402,F401
 import jasei.unidades.gercon as G  # noqa: E402,F401
@@ -2819,16 +2819,23 @@ def botao_minuta_medicao(digitos, medicao):
     return None
 
 
+def _medicao_para_minuta(numero, digitos, mid):
+    pasta = pasta_do_processo(numero)
+    medicao = ler_json(pasta / "medicao.json") if pasta else {}
+    if (not _medicao_pendente(pasta, numero) and isinstance(medicao, dict) and apta_para_minuta(medicao)
+            and mid == _id_minuta_medicao(digitos, medicao)):
+        return medicao
+    return None
+
+
 def minuta_da_medicao(mid, msg_id):
     if sei_unidades.ativa() != "GERAAM":
         return
     digitos = mid.split("_", 1)[0]
     numero = N.modulo_resumo().formatar_numero(digitos)
     with RT.trava_processo(numero):
-        pasta = pasta_do_processo(numero)
-        medicao = ler_json(pasta / "medicao.json") if pasta else {}
-        if (not isinstance(medicao, dict) or not apta_para_minuta(medicao)
-                or mid != _id_minuta_medicao(digitos, medicao)):
+        medicao = _medicao_para_minuta(numero, digitos, mid)
+        if medicao is None:
             N.enviar("⚠️ Abra a conferência mais recente para criar a minuta.")
             return
         if not RD.ler_minuta(mid):
@@ -2884,17 +2891,20 @@ def mostrar_medicao(digitos):
     texto = N.modulo_resumo().limitar_itens(N.com_assunto(titulo), [N.com_assunto(linha) for linha in linhas])
     teclado = [[N.b("🔄 Reconferir", f"mdc:{digitos}:novo")],
                [N.b("🗂️ Cartão", f"pc:{digitos}"), N.b("🏠 Início", "aj:inicio")]]
-    botao = botao_minuta_medicao(digitos, m)
+    botao = None if _medicao_pendente(pasta, numero) else botao_minuta_medicao(digitos, m)
     if botao:
         teclado.insert(0, [botao])
     N.enviar(texto, html=True, botoes={"inline_keyboard": teclado})
 
 
 MEDICAO_PARCIAL = "medicao.parcial.json"
+TAREFA_MEDICAO = "medicao"
+MEDICAO_INVALIDA = "A tarefa terminou sem gravar um novo resultado válido e completo."
 
 
-def _medicao_pendente(pasta):
-    return pasta and piloto.no_piloto("medicao") and (pasta / MEDICAO_PARCIAL).is_file()
+def _medicao_pendente(pasta, numero):
+    return (pasta and piloto.no_piloto(TAREFA_MEDICAO)
+            and ((pasta / MEDICAO_PARCIAL).is_file() or etapas.ler(numero, TAREFA_MEDICAO) is not None))
 
 
 def conferir_medicao(digitos, refazer=False, depois=None):
@@ -2902,7 +2912,7 @@ def conferir_medicao(digitos, refazer=False, depois=None):
     mostra o resultado guardado (5 a 15 min de Claude só com 🔄 Conferir de novo)."""
     numero = N.modulo_resumo().formatar_numero(digitos)
     pasta = pasta_do_processo(numero)
-    if pasta and not refazer and (pasta / "medicao.json").exists() and not _medicao_pendente(pasta):
+    if pasta and not refazer and (pasta / "medicao.json").exists() and not _medicao_pendente(pasta, numero):
         mostrar_medicao(digitos)
         return
     tarefa_claude(f"Conferência da medição de {numero}", "📐", numero, "conferir-medicao.md", "medicao.json",
@@ -2915,7 +2925,7 @@ def responder_medicao(digitos, msg_id=None):
     numero = N.modulo_resumo().formatar_numero(digitos)
     pasta = pasta_do_processo(numero)
     medicao = ler_json(pasta / "medicao.json") if pasta and (pasta / "medicao.json").exists() else {}
-    if isinstance(medicao, dict) and apta_para_minuta(medicao) and not _medicao_pendente(pasta):
+    if isinstance(medicao, dict) and apta_para_minuta(medicao) and not _medicao_pendente(pasta, numero):
         minuta_da_medicao(_id_minuta_medicao(digitos, medicao), msg_id)
         return
     N.enviar("📏 <b>Responder</b>\nNas medições, o despacho sai no modelo aprovado da GERAAM. Primeiro confiro a "
@@ -2924,7 +2934,7 @@ def responder_medicao(digitos, msg_id=None):
     def seguir():
         atual = pasta_do_processo(numero)
         m = ler_json(atual / "medicao.json") if atual and (atual / "medicao.json").exists() else {}
-        if isinstance(m, dict) and apta_para_minuta(m):
+        if isinstance(m, dict) and apta_para_minuta(m) and not _medicao_pendente(atual, numero):
             minuta_da_medicao(_id_minuta_medicao(digitos, m), None)
         else:
             mostrar_medicao(digitos)
@@ -2940,13 +2950,15 @@ def arquivo_medicoes():
 
 
 def _ler_medicoes_no_sei(numero, faltam, painel):
-    painel.atualizar(None, etapa=f"🔎 Lendo no SEI {N.plural(len(faltam), 'processo')} de medição anterior",
-                     detalhe=", ".join(faltam), forcar=True)
+    if painel:
+        painel.atualizar(None, etapa=f"🔎 Lendo no SEI {N.plural(len(faltam), 'processo')} de medição anterior",
+                         detalhe=", ".join(faltam), forcar=True)
     N.tarefa_atual().chrome = True
     try:
         r = subprocess.run([N.PY, "sei_caixa.py", *faltam], cwd=N.BASE, env=N.env_unidade(),
                            capture_output=True, text=True, timeout=25 * 60 * len(faltam))
         print(f"(medições anteriores de {numero}: leitura no SEI terminou com código {r.returncode})", flush=True)
+        return r.returncode
     except Exception as e:
         print(f"(medições anteriores de {numero}: {e})", flush=True)
     finally:
@@ -2957,31 +2969,22 @@ def medicoes_anteriores(numero, arq, painel, manual=False):
     """📏 Medição que não é a 1ª: o Claude pede em "buscar" os processos das medições anteriores que não estão
     lidos (cada medição tem processo próprio). O robô os lê no SEI e confere de novo, uma vez. No fim, guarda a
     conferência no arquivo medicoes/. Devolve o erro da 2ª passada ou ""."""
-    parcial = arq.with_name(MEDICAO_PARCIAL)
-    usar_piloto = piloto.no_piloto("medicao")
-    if usar_piloto:
-        pendente = ler_json(parcial) or {}
-        pedidos = pendente.get("buscar", [])
-    else:
+    if piloto.no_piloto(TAREFA_MEDICAO):
         try:
-            pedidos = json.loads(arq.read_text(encoding="utf-8")).get("buscar") or []
-        except (OSError, ValueError, AttributeError):
-            pedidos = []
-        pedidos = [n for n in N.numeros_do_texto(" ".join(map(str, pedidos)))
-                   if not pasta_do_processo(n)][:MAX_MEDICOES_A_BUSCAR]
-    faltam = [n for n in pedidos if not pasta_do_processo(n)] if usar_piloto else pedidos
-    leu = bool(faltam and (not usar_piloto or not pendente.get("leitura_tentada"))
-               and N.verificar_sessao() == 0 and not N.KILL["ativo"])
-    if leu:
+            return _retomar_medicao(numero, arq, painel, manual)
+        except (OSError, ValueError, KeyError, TypeError) as erro:
+            return str(erro) or "A publicação da medição não terminou."
+    try:
+        pedidos = json.loads(arq.read_text(encoding="utf-8")).get("buscar") or []
+    except (OSError, ValueError, AttributeError):
+        pedidos = []
+    faltam = [n for n in N.numeros_do_texto(" ".join(map(str, pedidos)))
+              if not pasta_do_processo(n)][:MAX_MEDICOES_A_BUSCAR]
+    if faltam and N.verificar_sessao() == 0 and not N.KILL["ativo"]:
         _ler_medicoes_no_sei(numero, faltam, painel)
-        if usar_piloto:
-            N._gravar_json_atomico(parcial, {**pendente, "leitura_tentada": True})
-    if leu or (usar_piloto and pedidos):
-        lidos = [n for n in pedidos if pasta_do_processo(n)]
-        nao = [n for n in pedidos if n not in lidos]
-        contexto = (("2ª passada (não use \"buscar\" de novo): os processos anteriores disponíveis são "
-                     if usar_piloto else
-                     "2ª passada (não use \"buscar\" de novo): o robô acabou de ler no SEI os processos ")
+        lidos = [n for n in faltam if pasta_do_processo(n)]
+        nao = [n for n in faltam if n not in lidos]
+        contexto = ('2ª passada (não use "buscar" de novo): o robô acabou de ler no SEI os processos '
                     + (", ".join(lidos) or "nenhum")
                     + (f"; não conseguiu ler {', '.join(nao)} (o que depender deles é não verificável)" if nao else "")
                     + ". As pastas estão em caixa/.")
@@ -2989,8 +2992,6 @@ def medicoes_anteriores(numero, arq, painel, manual=False):
         _, erro = _executar_saida_avulsa(numero, "conferir-medicao.md", arq, painel, contexto=contexto, manual=manual)
         if erro:
             return erro
-        if usar_piloto:
-            parcial.unlink(missing_ok=True)
     try:                                          # guarda para as próximas medições do mesmo contrato
         m = json.loads(arq.read_text(encoding="utf-8"))
         m.pop("buscar", None)
@@ -3022,45 +3023,276 @@ def _saida_avulsa_valida(atual, arquivo, contexto):
                     for it in itens))
 
 
-def _conferir_medicao_no_pool(numero, comando, argumento, arq, painel, contexto, manual):
-    """Confere medição na camada configurada (Complexa no catálogo padrão). Inclui no recorte o mapa da caixa,
-    o arquivo de medições anteriores e, na segunda passada, os processos de medição já lidos.
-    """
-    pasta = arq.parent
-    parcial = pasta / MEDICAO_PARCIAL
-    # 2026-12-09 (dono): a primeira passada com buscas pendentes fica em arquivo separado, até a segunda validar.
-    if not contexto and _medicao_pendente(pasta):
+def _assinatura_medicao(pasta):
+    # 2026-12-09 (dono): a recoleta pode mudar a listagem e seus resumos sem mudar nenhum documento.
+    reg = ler_json(pasta / "dados.json")
+    if not isinstance(reg, dict):
+        raise ValueError("Os dados da coleta da medição são inválidos.")
+    campos = ("id", "ordem", "nome", "data", "tipo", "arquivo", "motivo_leitura", "imagens", "arvore")
+    docs = [{k: d.get(k) for k in campos} for d in reg.get("documentos") or []]
+    metadados = [docs, reg.get("relacionados_sei", [])]
+    assinatura = hashlib.sha256()
+    assinatura.update(json.dumps(metadados, sort_keys=True).encode())
+    documentos = sorted(a for a in (pasta / "documentos").rglob("*") if a.is_file() and not a.is_symlink())
+    arquivos = [pasta / "andamentos.txt", *documentos]
+    if not documentos:
+        for nome in ("para_analise.txt", "processo_completo.txt"):
+            arquivo = pasta / nome
+            if arquivo.is_file() and not arquivo.is_symlink():
+                linhas = arquivo.read_bytes().splitlines(keepends=True)
+                conteudo = b"".join(linha for linha in linhas if not linha.startswith(b"Coletado em: "))
+                assinatura.update(nome.encode() + b"\0")
+                assinatura.update(hashlib.sha256(conteudo).digest())
+    for arquivo in arquivos:
+        if arquivo.is_file() and not arquivo.is_symlink():
+            assinatura.update(str(arquivo.relative_to(pasta)).encode() + b"\0")
+            with arquivo.open("rb") as fonte:
+                assinatura.update(hashlib.file_digest(fonte, "sha256").digest())
+    return assinatura.hexdigest()
+
+
+def _buscar_medicoes_pedidas(numero, atual):
+    pedidos = N.numeros_do_texto(" ".join(map(str, atual.get("buscar", []))))
+    return [n for n in pedidos if so_digitos(n) != so_digitos(numero)][:MAX_MEDICOES_A_BUSCAR]
+
+
+def _confirmar_passada_medicao(numero, chave, ref, resultado):
+    etapas.confirmar(numero, TAREFA_MEDICAO, chave, ref=ref,
+                     conta=resultado.get("conta_ia"), modelo=resultado.get("modelo_ia"))
+
+
+def _ref_medicao(caminho):
+    return str(caminho.relative_to(sei_unidades.raiz()))
+
+
+def _arquivo_referido_medicao(manifesto, etapa, vigente):
+    # 2026-12-09 (dono): a pasta vigente pode mudar entre a espera e a retomada.
+    concluidos = (manifesto or {}).get("concluidos", {})
+    ref = concluidos.get(etapa, {}).get("ref")
+    assinatura = (manifesto or {}).get("assinatura_insumos")
+    if etapa == "passada1" and isinstance(assinatura, dict):
+        ref = assinatura.get("parcial")
+    if ref:
+        caminho = Path(ref)
+        if (not caminho.is_absolute() and ".." not in caminho.parts and caminho.name == vigente.name
+                and caminho.parent.name == vigente.parent.name):
+            raiz = sei_unidades.raiz()
+            referido = raiz / caminho
+            if referido.is_file() and referido.resolve() == raiz.resolve() / caminho:
+                return referido
+    return vigente
+
+
+def _registrar_parcial_medicao(numero, parcial, dados):
+    pedidos = ["busca:" + n for n in dados["buscar"]]
+    etapas.abrir(numero, TAREFA_MEDICAO, assinatura=dados["assinatura_insumos"],
+                 pendentes=["passada1", *pedidos, "passada2"])
+    _confirmar_passada_medicao(numero, "passada1", _ref_medicao(parcial), dados["primeira"])
+
+
+def _iniciar_medicao(numero, comando, argumento, arq, painel, manual):
+    # 2026-12-09 (dono): o plano das buscas vem da saída validada da primeira passada.
+    entradas_processo_avulso(numero, arq.parent)
+    assinatura = _assinatura_medicao(arq.parent)
+    manifesto = etapas.ler(numero, TAREFA_MEDICAO)
+    vigente = arq.with_name(MEDICAO_PARCIAL)
+    parcial = _arquivo_referido_medicao(manifesto, "passada1", vigente)
+    dados = ler_json(parcial)
+    if (not parcial.exists() and manifesto and manifesto["assinatura_insumos"] == assinatura
+            and not manifesto["pendentes"]):
         return 0, ""
-    caixa = pasta.parent.parent                              # caixa/<data>/<processo>
+    if (isinstance(dados, dict) and dados.get("assinatura_insumos") == assinatura
+            and _saida_avulsa_valida(dados.get("primeira"), arq.name, "")):
+        _registrar_parcial_medicao(numero, parcial, dados)
+        return 0, ""
+
+    # 2026-12-09 (dono): a reconferência já bloqueia a publicação antiga durante a admissão.
+    # O manifesto revalidado só preserva chaves do novo plano. Descarte as confirmações antigas
+    # sem remover o manifesto, e troque a assinatura provisória pelo hash ao abrir o plano de buscas.
+    if manifesto and "passada1" in manifesto["concluidos"]:
+        etapas.abrir(numero, TAREFA_MEDICAO, assinatura=None, pendentes=[])
+    etapas.abrir(numero, TAREFA_MEDICAO, assinatura={"passada1": assinatura, "parcial": _ref_medicao(vigente)},
+                 pendentes=["passada1"])
+    # 2026-12-09 (dono): a parcial legada sem assinatura exige uma nova primeira passada.
     try:
-        entradas = entradas_processo_avulso(numero, pasta)
-        if arquivo_medicoes().is_dir():
-            entradas.append((arquivo_medicoes(), Path("medicoes")))
-        if (caixa / "_mapa.tsv").is_file():
-            entradas.append((caixa / "_mapa.tsv", Path("caixa") / "_mapa.tsv"))
-        for n in N.numeros_do_texto(contexto or ""):
-            outra = pasta_do_processo(n)
-            if outra and outra != pasta:
-                entradas.append((outra, Path("caixa") / outra.name))
-        with admitir_ia("medicao", interativo=True, pasta=pasta, item=numero) as d:
+        primeira = _rodar_passada_medicao(numero, comando, argumento, arq, painel, "", manual)
+    except EsperaIA as espera:
+        etapas.registrar_tentativa(numero, TAREFA_MEDICAO, avancou=None,
+                                   espera_ate=espera.espera_ate, motivo=espera.motivo)
+        raise
+    if primeira is None:
+        return 0, MEDICAO_INVALIDA
+    busca = _buscar_medicoes_pedidas(numero, primeira)
+    if primeira.get("buscar") and not busca:
+        return 0, MEDICAO_INVALIDA
+    novos = {"assinatura_insumos": assinatura, "primeira": primeira, "buscar": busca,
+             "leitura_tentada": {}}
+    N._gravar_json_atomico(vigente, novos, indent=1)
+    _registrar_parcial_medicao(numero, vigente, novos)
+    if parcial != vigente:
+        parcial.unlink(missing_ok=True)
+    etapas.registrar_tentativa(numero, TAREFA_MEDICAO, avancou=True)
+    return 0, ""
+
+
+def _coleta_medicao_legivel(pasta):
+    if not pasta:
+        return False
+    reg = ler_json(pasta / "dados.json")
+    return (isinstance(reg, dict) and isinstance(reg.get("andamentos"), list) and not reg.get("nao_visualizado")
+            and any(a.is_file() and not a.is_symlink() and os.access(a, os.R_OK) and a.stat().st_size
+                    for a in (pasta / "para_analise.txt", pasta / "processo_completo.txt")))
+
+
+def _retomar_medicao(numero, arq, painel, manual):
+    entradas_processo_avulso(numero, arq.parent)
+    manifesto = etapas.ler(numero, TAREFA_MEDICAO)
+    parcial = _arquivo_referido_medicao(manifesto, "passada1", arq.with_name(MEDICAO_PARCIAL))
+    if not parcial.exists():
+        if not manifesto or manifesto["pendentes"]:
+            return "A primeira passada da medição está pendente."
+        publicado = _arquivo_referido_medicao(manifesto, "passada2", arq)
+        if publicado != arq or not arq.is_file():
+            final = ler_json(publicado)
+            if not _saida_avulsa_valida(final, arq.name, "") or final.get("buscar"):
+                return MEDICAO_INVALIDA
+            N._gravar_json_atomico(arq, final, indent=1)
+        etapas.encerrar(numero, TAREFA_MEDICAO)
+        return ""
+    dados = ler_json(parcial)
+    _registrar_parcial_medicao(numero, parcial, dados)
+    lidos, nao_lidos = {}, []
+    if "final" not in dados:
+        leituras = dados["leitura_tentada"]
+        for anterior in dados["buscar"]:
+            if N.tarefa_interrompida():
+                return "Conferência da medição interrompida."
+            outra = pasta_do_processo(anterior)
+            acessivel = acesso_processo_avulso(anterior)
+            legivel = acessivel and _coleta_medicao_legivel(outra)
+            if anterior not in leituras:
+                # 2026-12-09 (dono): listagem não é coleta e falha de sessão não baixa a busca.
+                if not legivel and (not outra or acessivel):
+                    codigo = N.verificar_sessao()
+                    if codigo != 0:
+                        return f"Busca de {anterior} pendente: {N.DESCR_SESSAO.get(codigo, 'sessão do SEI indisponível')}."
+                    codigo = _ler_medicoes_no_sei(numero, [anterior], painel)
+                    if N.tarefa_interrompida():
+                        return "Conferência da medição interrompida."
+                    if codigo != 0:
+                        return f"Busca de {anterior} pendente: a coleta no SEI não terminou."
+                    outra = pasta_do_processo(anterior)
+                    legivel = acesso_processo_avulso(anterior) and _coleta_medicao_legivel(outra)
+                leituras[anterior] = bool(legivel)
+                N._gravar_json_atomico(parcial, dados, indent=1)
+            etapas.confirmar(numero, TAREFA_MEDICAO, "busca:" + anterior,
+                             ref="caixa/" if leituras[anterior] else "leitura_tentada")
+            if leituras[anterior] and legivel:
+                lidos[anterior] = outra
+            else:
+                nao_lidos.append(anterior)
+        final = dados["primeira"]
+        if dados["buscar"]:
+            contexto = ('2ª passada (não use "buscar" de novo). Incorpore a primeira passada validada em '
+                        '`medicao.parcial.json`. Nesta passada, `caixa/` também contém as coletas anteriores lidas: '
+                        + (", ".join(lidos) or "nenhuma")
+                        + f". Anteriores indisponíveis: {', '.join(nao_lidos) or 'nenhuma'}."
+                          " Registre como não verificável o que depender das indisponíveis.")
+            if painel:
+                painel.atualizar(None, etapa="🧠 A IA está conferindo de novo com as medições anteriores", forcar=True)
+            try:
+                final = _rodar_passada_medicao(numero, "conferir-medicao.md", numero, arq,
+                                              painel, contexto, manual, parcial=dados["primeira"], lidos=lidos)
+                if final is None:
+                    raise ValueError(MEDICAO_INVALIDA)
+            except EsperaIA as espera:
+                etapas.registrar_tentativa(numero, TAREFA_MEDICAO, avancou=None,
+                                           espera_ate=espera.espera_ate, motivo=espera.motivo)
+                return espera
+            except (ValueError, OSError) as erro:
+                etapas.registrar_tentativa(numero, TAREFA_MEDICAO, avancou=False, motivo=str(erro))
+                raise
+        dados["final"] = {"buscar": [], **final}
+        dados["conferido_em"] = datetime.now().isoformat(timespec="seconds")
+        N._gravar_json_atomico(parcial, dados, indent=1)
+        etapas.registrar_tentativa(numero, TAREFA_MEDICAO, avancou=True)
+    if N.tarefa_interrompida():
+        return "Conferência da medição interrompida."
+    _publicar_medicao(numero, arq, parcial, dados)
+    return ""
+
+
+def _publicar_medicao(numero, arq, parcial, dados):
+    # 2026-12-09 (dono): a candidata validada permite completar a publicação após qualquer gravação.
+    final = dados["final"]
+    if final.get("buscar"):
+        raise ValueError(MEDICAO_INVALIDA)
+    if ler_json(arq) != final:
+        N._gravar_json_atomico(arq, final, indent=1)
+    arquivo = arquivo_medicoes() / f"{so_digitos(numero)}.json"
+    copia = {**final, "processo": N.modulo_resumo().formatar_numero(numero), "conferido_em": dados["conferido_em"]}
+    copia.pop("buscar", None)
+    if ler_json(arquivo) != copia:
+        N._gravar_json_atomico(arquivo, copia, indent=1)
+    _confirmar_passada_medicao(numero, "passada2", _ref_medicao(arq), final)
+    parcial.unlink()
+    etapas.encerrar(numero, TAREFA_MEDICAO)
+
+
+def _rodar_passada_medicao(numero, comando, argumento, arq, painel, contexto, manual, *, parcial=None, lidos=None):
+    pasta = arq.parent
+    caixa = pasta.parent.parent                              # caixa/<data>/<processo>
+    entradas = entradas_processo_avulso(numero, pasta)
+    if arquivo_medicoes().is_dir():
+        entradas.append((arquivo_medicoes(), Path("medicoes")))
+    if (caixa / "_mapa.tsv").is_file():
+        entradas.append((caixa / "_mapa.tsv", Path("caixa") / "_mapa.tsv"))
+    if lidos is None:
+        lidos = {n: pasta_do_processo(n) for n in N.numeros_do_texto(contexto or "")}
+    for outra in lidos.values():
+        if outra and outra != pasta:
+            entradas.append((outra, Path("caixa") / outra.name))
+    insumos = {"insumos_json": {MEDICAO_PARCIAL: parcial}} if parcial is not None else {}
+    with admitir_ia(TAREFA_MEDICAO, interativo=True, pasta=pasta, item=numero,
+                   etapa="passada2" if parcial is not None else "passada1") as d:
+        try:
             instrucao = instrucao_de(comando, argumento, pasta, recorte=True, decisao_piloto=d)
+            if parcial is not None:
+                instrucao += "\n\n" + contexto
             saidas = executar_arquivos_avulsos(numero, instrucao, "medicao" if d else "conferencia", entradas, (arq.name,),
-                                               painel=painel, manual=manual, **opcoes_ia_avulsa(d))
+                                               painel=painel, manual=manual, **insumos, **opcoes_ia_avulsa(d))
             atual = json.loads(saidas[arq.name])
-            if not _saida_avulsa_valida(atual, arq.name, contexto):
-                return 0, "A tarefa terminou sem gravar um novo resultado válido e completo."
-            destino = arq
-            if d and not contexto:
-                pedidos = N.numeros_do_texto(" ".join(map(str, atual.get("buscar", []))))
-                faltam = [n for n in pedidos if not pasta_do_processo(n)][:MAX_MEDICOES_A_BUSCAR]
-                if faltam:
-                    atual["buscar"] = faltam
-                    destino = parcial
-            N._gravar_json_atomico(destino, {**atual, **metadados_ia_avulsa()}, indent=1)
-            marcar_ia_ok(d)
+        except (AG.SlotIndisponivel, ValueError) as erro:
+            if d and (isinstance(erro, AG.SlotIndisponivel) or d.get("resultado") == "limite"):
+                espera = {"motivo": str(erro),
+                          "espera_ate": d.get("bloqueado_ate") or RT.proxima_leitura_uso(datetime.now())}
+                raise EsperaIA(espera, item=numero, etapa="passada2" if parcial is not None else "passada1") from erro
+            raise
+        if not _saida_avulsa_valida(atual, arq.name, contexto):
+            return None
+        # 2026-12-09 (dono): uma nova busca na segunda passada invalida a candidata à publicação.
+        if parcial is not None and atual.get("buscar"):
+            return None
+        marcar_ia_ok(d)
+        return {**atual, **metadados_ia_avulsa()}
+
+
+def _conferir_medicao_no_pool(numero, comando, argumento, arq, painel, contexto, manual):
+    usar_piloto = piloto.no_piloto(TAREFA_MEDICAO)
+    try:
+        if usar_piloto:
+            return _iniciar_medicao(numero, comando, argumento, arq, painel, manual)
+        atual = _rodar_passada_medicao(numero, comando, argumento, arq, painel, contexto, manual)
+        if atual is None:
+            return 0, MEDICAO_INVALIDA
+        N._gravar_json_atomico(arq, atual, indent=1)
     except EsperaIA as espera:
         return 1, espera
     except (ValueError, KeyError, TypeError) as erro:
+        return 1, str(erro) or "A conferência da medição não terminou."
+    except OSError as erro:
+        if not usar_piloto:
+            raise
         return 1, str(erro) or "A conferência da medição não terminou."
     return 0, ""
 
@@ -3243,6 +3475,7 @@ def tarefa_claude(titulo, icone, numero, comando, arquivo_saida, depois, detalhe
                     painel.concluir("Concluído. O resultado vem nas mensagens abaixo.")
                     depois(pasta_atual)
             else:
+                medicao_piloto = usar_piloto and arquivo_saida == "medicao.json"
                 with RT.trava_processo(numero):
                     pasta_atual = pasta_do_processo(numero) or pasta
                     arq = pasta_atual / arquivo_saida
@@ -3253,6 +3486,10 @@ def tarefa_claude(titulo, icone, numero, comando, arquivo_saida, depois, detalhe
                         painel.concluir(str(erro), "⚠️")
                         return
                     painel.concluir("Concluído. O resultado vem nas mensagens abaixo.")
+                    if not medicao_piloto:
+                        depois()
+                if medicao_piloto:
+                    # 2026-12-09 (dono): Responder abre a minuta e adquire a trava após a baixa da reconferência.
                     depois()
             if arquivo_saida == "analise.json":
                 painel.concluir("Concluído. O resultado vem nas mensagens abaixo.")
