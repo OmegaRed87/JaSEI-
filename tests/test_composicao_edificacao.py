@@ -268,6 +268,7 @@ class TestComposicaoEdificacao(unittest.TestCase):
         self.assertEqual(len(componentes), 3)
         self.assertIn("instalação", componentes[0]["motivo"])
         self.assertEqual({i["id"] for i in resultado["itens"]}, {s["id"] for s in servicos})
+        self.ia.assert_not_called()
 
         self.preparar([self.modelo_instalado(servicos)])
         item, = self.resolver(*servicos)["itens"]
@@ -278,6 +279,7 @@ class TestComposicaoEdificacao(unittest.TestCase):
         alterados[0]["quant"] = "13"
         resultado = self.resolver(*alterados)
         self.assertEqual(sum(bool(d.get("exige_confirmacao")) for d in resultado["decididos"]), 3)
+        self.ia.assert_not_called()
 
     def test_instalacao_de_luminarias_bloqueia_conjunto_no_mesmo_local(self):
         servicos = self.linhas_037()

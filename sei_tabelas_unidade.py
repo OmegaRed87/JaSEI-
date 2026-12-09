@@ -94,6 +94,14 @@ def edicoes(fonte):
     return sorted(meses)
 
 
+_VERSAO_VALIDACAO_CIVIL = 1
+
+
+def _cache_civil_atual(dados, entradas):
+    return (dados and dados.get("_versao_validacao_civil") == _VERSAO_VALIDACAO_CIVIL
+            and dados.get("_descricoes_integrais") and dados.get("_entradas") == entradas)
+
+
 def garantir(fonte, mes):
     """Índice da fonte no mês ("AAAA-MM"). Se não existe, indexa a edição do mês da biblioteca do robô ou da pasta
     da unidade, grava com "_origem" e devolve. Sem a edição, sem item aproveitável ou com arquivo que não converteu
@@ -116,7 +124,7 @@ def garantir(fonte, mes):
         if not pasta or not pasta.is_dir():
             continue
         encontrou_pasta = True
-        if rastreado and d.get("_descricoes_integrais") and d["_entradas"] == _entradas_civis(pasta, base):
+        if rastreado and _cache_civil_atual(d, _entradas_civis(pasta, base)):
             MOTIVO.pop((fonte, mes), None)
             return d
         rel = pasta.relative_to(base).as_posix()
@@ -158,7 +166,7 @@ def garantir_sinapi_civil(mes):
     falhou = False
     for base, pasta, entradas in _pastas_sinapi_civil(mes):
         dados = T.indice("SINAPI_CIVIL", mes)
-        if dados and dados.get("_entradas") == entradas:
+        if _cache_civil_atual(dados, entradas):
             return dados
         dados = _ler_em_segundo_plano("SINAPI_CIVIL", base, pasta.relative_to(base).as_posix(), mes)
         if dados.get("_falhas"):
@@ -713,7 +721,8 @@ def _ler_edicao(fonte, base, rel, mes):
         dados = _ler_sinapi(pasta, base, mes, civil=True)
         if entradas != _entradas_civis(pasta, base):
             dados["_falhas"].append(f"{rel}: os arquivos mudaram durante a indexação")
-        return dict(dados, _entradas=entradas, _descricoes_integrais=True, _mes=mes)
+        return dict(dados, _entradas=entradas, _descricoes_integrais=True, _mes=mes,
+                    _versao_validacao_civil=_VERSAO_VALIDACAO_CIVIL)
     if fonte == "SICRO":
         return _ler_sicro(pasta, base)
     if fonte == "ORSE":
@@ -728,6 +737,7 @@ def _ler_edicao(fonte, base, rel, mes):
     if civil:
         dados["_entradas"] = entradas
         dados["_descricoes_integrais"] = True
+        dados["_versao_validacao_civil"] = _VERSAO_VALIDACAO_CIVIL
         if entradas != _entradas_civis(pasta, base):
             dados["_falhas"].append(f"{rel}: os arquivos mudaram durante a indexação")
     return dados
@@ -741,8 +751,7 @@ if __name__ == "__main__" and sys.argv[1:2] == ["--ler"]:
                          or _dados["_entradas"] != entradas_orse(_mes, (Path(_base),))):
         _dados = None
     if _f in ("GOINFRA_CIVIS", "SINAPI_CIVIL") and _dados:
-        if (not _dados.get("_descricoes_integrais")
-                or _dados.get("_entradas") != _entradas_civis(Path(_base) / _rel, Path(_base))):
+        if not _cache_civil_atual(_dados, _entradas_civis(Path(_base) / _rel, Path(_base))):
             _dados = None
     if not _dados:
         _dados = _ler_edicao(_f, _base, _rel, _mes)

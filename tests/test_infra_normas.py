@@ -32,6 +32,36 @@ class TestNormasInfraBase(unittest.TestCase):
         self.assertFalse(erros)
         self.assertEqual(NE.confirmar_recurso({"tipo": "sem_uniao"}, info)["tipo"], "uniao")
 
+    def test_financiamento_distingue_consulta_regra_e_custeio(self):
+        casos = [
+            ([("1", "Os preços foram consultados na Caixa Econômica Federal")], "nao_identificado"),
+            ([("1", "Em contratações com recursos da União, observar o regulamento federal")], "nao_identificado"),
+            ([("1", "O pagamento será feito com recursos da União, nos termos do art. 23")], "uniao"),
+            ([("1", "Os preços foram consultados na Caixa Econômica Federal; o pagamento será "
+                    "feito com recursos próprios do Tesouro Municipal.")], "sem_uniao"),
+            ([("1", "O pagamento será feito com recursos da União, nos termos do art. 23"),
+              ("2", "Fonte nº 101")], "misto"),
+        ]
+        for documentos, esperado in casos:
+            with self.subTest(documentos=documentos):
+                self.assertEqual(NE.identificar_recurso(documentos)["tipo"], esperado)
+
+    def test_referencia_similar_com_periodo_exige_atualizacao_ou_justificativa(self):
+        ref = {"parametro": "III", "documento": "Contrato 10", "preco": 80,
+               "data": "2026-01-01", "acesso": "2026-12-01"}
+        cotacao = {"pesquisa": dict.fromkeys(("I", "II"), "Ausência registrada"), "complementar": ref}
+        r = NE.avaliar_cotacao(cotacao, "2026-12-09", ramo="transportes")
+        self.assertIsNone(r["preco"])
+        self.assertEqual(r["situacao"], "pesquisa pendente")
+        ref["memoria"] = "R$ 80"
+        self.assertIsNone(NE.avaliar_cotacao(cotacao, "2026-12-09", ramo="transportes")["preco"])
+        ref["memoria"] = "Sem atualização: a série manteve o mesmo valor no período."
+        self.assertEqual(NE.avaliar_cotacao(cotacao, "2026-12-09", ramo="transportes")["preco"], 80)
+        del ref["memoria"]
+        ref["data"] = "2026-12-02"
+        ref["acesso"] = "2026-12-09"
+        self.assertEqual(NE.avaliar_cotacao(cotacao, "2026-12-09", ramo="transportes")["preco"], 80)
+
     def test_fontes_e_unidade_normalizadas(self):
         origem = {"tipo": "uniao"}
         for tabela in ("I-G", "SUDECAP", "SEINFRA/CE", "SANEAGO"):
@@ -269,6 +299,38 @@ class TestMontagemInfraNormas(unittest.TestCase):
             wb.save(alvo)
         r2 = M.preencher(alvo, lev_completo(), self.p / "r2.xlsx", "Rua", "onerado", info=dados)
         self.assertEqual(r2["cotacoes"]["cot-DRENAGEM-9.1"]["fornecedores"][0]["fornecedor"], "Fornecedor aprovado")
+
+    def test_mapa_nao_reutiliza_cotacao_quando_muda_identidade(self):
+        mods = self._mods(aba_extra="DRENAGEM",
+                          linha_extra={"A": "9.1", "B": "I-G", "C": "300",
+                                       "D": "Tubo DN 300", "E": "m", "G": 2})
+        info = {"origem_recurso": {"tipo": "uniao"}, "data_edital": "2026-12-01"}
+        id_ = "cot-DRENAGEM-9.1"
+        alvo = self.p / "r1.xlsx"
+        r1 = M.preencher(mods["onerado"], lev_completo(), alvo, "Rua", "onerado", info=info)
+        cotacao = r1["cotacoes"][id_]
+        cotacao.update(pesquisa=dict.fromkeys(NE.PARAMETROS, "Consulta documentada"),
+                       composicao="1 m", justificativa_tecnica="Tubo de 300 mm",
+                       fornecedores=[{"fornecedor": f"Fornecedor {i}", "preco": 100 + i,
+                                      "data": "2026-10-01", "documento": f"Proposta {i}",
+                                      "justificativa": "Fornecedor local"} for i in range(3)])
+        for coluna, novo, regime in (("D", "Tubo DN 600", "onerado"), ("C", "600", "onerado"),
+                                      ("E", "un", "onerado"), ("D", "Tubo DN 300", "desonerado")):
+            with self.subTest(coluna=coluna, regime=regime), closing(openpyxl.load_workbook(alvo)) as wb:
+                del wb["Mapa"]
+                NE.escrever_mapa(wb, r1["cotacoes"])
+                wb["DRENAGEM"][f"{coluna}10"] = novo
+                devolvida = self.p / "devolvida.xlsx"
+                wb.save(devolvida)
+                saida = self.p / "r2.xlsx"
+                r2 = M.preencher(devolvida, lev_completo(), saida, "Rua", regime, info=info)
+                atual = r2["cotacoes"][id_]
+                self.assertFalse(atual.get("fornecedores"))
+                self.assertIsNone(atual["preco"])
+                self.assertIsNone(atual.get("justificativa_tecnica"))
+                with closing(openpyxl.load_workbook(saida)) as revisada:
+                    historico = list(revisada["Histórico de cotações"].values)
+                    self.assertTrue(any("Fornecedor 0" in row and "Tubo DN 300" in row for row in historico))
 
     def test_jpr_e_resultado_incluem_fonte_exclusiva_do_desonerado(self):
         mods = self._mods()

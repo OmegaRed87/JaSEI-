@@ -211,6 +211,40 @@ class TestGarantir(Base):
     def goinfra(self, arq, titulo, cab, linhas):
         return planilha(arq, [[titulo], [], ["Relatório"], cab] + linhas)
 
+    def test_cache_civil_rastreado_antes_da_validacao_e_reindexado(self):
+        self.enterContext(mock.patch.object(T, "DL", self.tmp / "downloads"))
+        mes = "2026-06"
+        for fonte in ("SINAPI_CIVIL", "GOINFRA_CIVIS"):
+            with self.subTest(fonte=fonte):
+                if fonte == "SINAPI_CIVIL":
+                    pasta = T.DL / "sinapi" / mes / "extraido-xlsx"
+                    base = T.DL
+                    planilha(pasta / "SINAPI_REFERÊNCIA_2026_06.xlsx", [["Sem competência"]], "CCD")
+                    garantir = lambda: U.garantir_sinapi_civil(mes)
+                else:
+                    pasta = self.uni / "3-GOINFRA_CIVIL" / "GO_CIV_2026_06"
+                    base = self.uni
+                    arquivo = pasta / "GOINFRA_CIVIL_2026_06_ONE_SER.xlsx"
+                    self.goinfra(arquivo, "TABELA DE CUSTOS - T343 - JUNHO/2026 - SEM DESONERAÇÃO",
+                                 ["Código Auxiliar", "Serviço", "Unidade", "Total"], [[20100, "DEMOLIÇÃO", "m2", 5.51]])
+                    garantir = lambda: U.garantir(fonte, mes)
+                cache = {"_entradas": U._entradas_civis(pasta, base), "_descricoes_integrais": True,
+                         "onerado": {"servico": {"999": [999, "Legado", "m"]}}}
+                T._gravar_indice(fonte, mes, cache)
+                atual = garantir()
+                rel = pasta.relative_to(base).as_posix()
+                subprocesso = U._ler_em_segundo_plano(fonte, base, rel, mes)
+                if fonte == "SINAPI_CIVIL":
+                    self.assertIsNone(atual)
+                    self.assertTrue(subprocesso["_falhas"])
+                else:
+                    self.assertNotEqual(atual, cache)
+                    self.assertEqual(atual, subprocesso)
+                    self.assertIn("020100", atual["onerado"]["servico"])
+                    with mock.patch.object(U, "_ler_em_segundo_plano") as ler:
+                        self.assertEqual(garantir(), atual)
+                    ler.assert_not_called()
+
     def test_goinfra_competencia_pelo_titulo(self):
         arq = self.uni / "GOINFRA_CIVIL_2026_06_ONE_SER.xlsx"
         self.goinfra(arq, "TABELA DE CUSTOS DE OBRAS CIVIS - T343 - JUNHO/2026 - SEM DESONERAÇÃO",

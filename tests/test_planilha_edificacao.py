@@ -31,6 +31,51 @@ class TestPlanilhaEdificacao(unittest.TestCase):
         return C.montar_edificacao(self.pasta / f"R{rev}", {}, grupos or [self.grupo], {**self.info, **info},
                                    self.base, self.bdi)
 
+    def test_conferencia_final_rejeita_aba_ou_decisao_documental_excluida(self):
+        import json
+        import sei_montagem as M
+
+        planilhas = {}
+        for papel in M.PAPEIS:
+            alvo = self.pasta / f"{papel}.xlsx"
+            planilhas[papel] = alvo
+            with closing(Workbook()) as wb:
+                wb.remove(wb.active)
+                for nome in (("Memorial",) if papel == "memoria" else C.ABAS_PDF):
+                    wb.create_sheet(nome)
+                C._identificacao(wb, self.info["numero"], papel, 1, "lote")
+                if papel != "memoria":
+                    orc = wb["Orçamento"]
+                    orc["A3"], orc["K3"], orc["L3"] = "s1", 80, "normal"
+                    orc["E4"], orc["K4"] = "TOTAL GERAL", 80
+                    wb["ABC"]["C2"], wb["ABC"]["C3"] = 80, 80
+                    wb["Cronograma"]["A2"] = "Bloco"
+                    decisoes = wb.create_sheet("DECISÕES")
+                    decisoes.append(["ID", "Descrição", "Motivo", "Decisão", "Justificativa"])
+                    decisoes.append(["art-orcamento", None, None, "manter", "Documento 41"])
+                    decisoes.append(["matriz-riscos", None, None, "manter", "Documento 42"])
+                wb.save(alvo)
+        (self.pasta / "resultado.json").write_text(json.dumps({
+            "modalidade": C.MODALIDADE, "numero": self.info["numero"], "rev": 1, "lote": "lote",
+            "decididos": [{"id": "art-orcamento"}, {"id": "matriz-riscos"}],
+        }))
+        originais = {papel: planilhas[papel].read_bytes() for papel in ("onerado", "desonerado")}
+        with patch.object(M, "recalcular", side_effect=lambda arquivo: arquivo):
+            self.assertEqual(C.conferir_final_civil(planilhas)["erros"], 0)
+            for linha, esperado in ((3, "matriz-riscos"), (2, "art-orcamento"), (None, "DECISÕES")):
+                with self.subTest(ausente=esperado):
+                    for papel in ("onerado", "desonerado"):
+                        planilhas[papel].write_bytes(originais[papel])
+                        with closing(load_workbook(planilhas[papel])) as wb:
+                            if linha is None:
+                                del wb["DECISÕES"]
+                            else:
+                                wb["DECISÕES"].delete_rows(linha)
+                            wb.save(planilhas[papel])
+                    conferencia = C.conferir_final_civil(planilhas)
+                    self.assertEqual(conferencia["erros"], 2)
+                    self.assertTrue(all(esperado in msg for msg in conferencia["mensagens"]))
+
     def test_pdf_civil_mantem_mapa_referenciado(self):
         import sei_montagem as M
 

@@ -156,6 +156,59 @@ class OrcamentoF5(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "levantamento"):
             G._sugestoes_por_etapas(M, r2, self.ler("resultado.json", rev=2), montagem)
 
+    def test_recorte_de_pavimentacao_valida_sinapi_ao_gerar_e_ao_retomar(self):
+        self.decidir.side_effect = [oferta(), oferta(), RECUSA, oferta()]
+        G.orcar_projeto(DIG)
+        ref = next(g["ref"] for chave, g in self.manifesto()["concluidos"].items()
+                   if chave.startswith("pavimentacao-"))
+        dados = json.loads((self.pasta / ref).read_text())
+        item = dados["sugestoes"]["itens_sugeridos"][0]
+        with self.subTest(etapa="geração"):
+            self.assertIn("SICRO", item.get("aviso_normativo", ""))
+        G.orcar_projeto(DIG)
+        self.assertEqual([nome for nome, _ in self.pedidos()], ["drenagem", "pavimentacao", "geral"])
+        item = next(i for i in self.ler("sugestoes.json")["itens_sugeridos"] if i["descricao"] == "pavimentacao")
+        self.assertIn("SICRO", item.get("aviso_normativo", ""))
+
+    def test_matriz_nova_refaz_revisao_com_mesma_origem_federal(self):
+        origem = self.mock(G, "_recursos_processo", return_value={"tipo": "uniao"})
+        G.orcar_projeto(DIG)
+        origem.return_value = {"tipo": "uniao", "matriz_riscos": ["099"]}
+        G.orcar_projeto(DIG)
+        self.assertEqual(M.estado_obra(DIG)["rev"], 2)
+        origem.return_value["instrumentos"] = [{"documento": "100", "trecho": "Contrato de Repasse"}]
+        G.orcar_projeto(DIG)
+        self.assertEqual(M.estado_obra(DIG)["rev"], 3)
+
+    def test_origem_informada_dispensa_classificacao_na_infraestrutura(self):
+        M.gravar_estado_obra(DIG, {"info": {"recurso_informado": "municipal"}})
+        processo = self.pasta / "coleta"
+        N._gravar_json_atomico(processo / "dados.json", {"documentos": [
+            {"ordem": "21", "titulo": "Matriz de riscos", "arquivo": "21.pdf"},
+            {"ordem": "22", "titulo": "Contrato de Repasse", "arquivo": "22.pdf"},
+        ]})
+        (processo / "documentos").mkdir()
+        for nome in ("21.pdf", "22.pdf"):
+            (processo / "documentos" / nome).write_bytes(b"Documento simulado")
+        self.coleta.return_value = processo
+        detectar = self.mock(G, "_recursos_processo", return_value={"tipo": "uniao"})
+        with patch("pymupdf.open") as abrir_pdf:
+            G.orcar_projeto(DIG)
+        abrir_pdf.assert_not_called()
+        detectar.assert_not_called()
+        origem = self.montar.call_args.kwargs["origem_recurso"]
+        self.assertEqual(origem["tipo"], "sem_uniao")
+        self.assertEqual(origem["matriz_riscos"], ["21"])
+        self.assertEqual([i["documento"] for i in origem["instrumentos"]], ["22"])
+
+    def test_origem_informada_dispensa_classificacao_na_retomada_civil(self):
+        detectar = self.mock(G, "_recursos_civis", return_value={"tipo": "uniao"})
+        insumos = self.mock(G, "_insumos_civis", side_effect=ValueError("fim da coleta"))
+        with self.assertRaisesRegex(ValueError, "fim da coleta"):
+            G._revisao_civil(M, DIG, NUM, [], {}, {"info": {"recurso_informado": "municipal"}})
+        detectar.assert_not_called()
+        self.assertEqual(insumos.call_args.args[1]["origem_recurso"]["tipo"], "sem_uniao")
+
     def test_revalida_preco_do_parcial_sem_repetir_chamada(self):
         self.decidir.side_effect = [oferta(), RECUSA, oferta(), oferta()]
         G.orcar_projeto(DIG)

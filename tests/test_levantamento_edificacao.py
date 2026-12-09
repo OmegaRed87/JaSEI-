@@ -45,6 +45,24 @@ class LevantamentoEdificacaoTest(unittest.TestCase):
         from sei_planilha_edificacao import _parcelas_adotadas
         self.assertEqual([p["quant"] for p in _parcelas_adotadas(item)], [Decimal("11")])
 
+    def test_total_arredondado_confirma_memoria_com_quantidade_exata(self):
+        parcela = linha("034", 1, "parcela", "Piso", memoria="piso", operacao="produto",
+                        operandos=["2,33", "1,45"], valor="3,38", remanescente=True)
+        total = linha("034", 2, "total", "Piso", memoria="piso", valor="3,38", remanescente=True)
+        resultado = L.conciliar_linhas([parcela, total])
+        self.assertEqual([s["quant"] for s in resultado["servicos"]], [Decimal("3.3785")])
+        self.assertFalse(resultado["divergencias"])
+        divergente = L.conciliar_linhas([parcela, {**total, "valor": "3,37"}])
+        self.assertFalse(divergente["servicos"])
+        self.assertTrue(divergente["divergencias"])
+
+    def test_verba_na_descricao_e_unidade_mensuravel(self):
+        placa = linha("034", 1, "residual", "Instalação de placa de identificação da verba federal",
+                      coluna="A concluir", valor="3")
+        self.assertEqual([s["quant"] for s in L.conciliar_linhas([placa])["servicos"]], [Decimal(3)])
+        for unidade in ("VB.", "global"):
+            self.assertFalse(L.conciliar_linhas([{**placa, "un": unidade}])["servicos"])
+
     def test_034_soma_parcelas_da_limpeza(self):
         texto = (FIXTURES / "034_limpeza.txt").read_text().splitlines()
         parcelas = [

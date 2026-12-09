@@ -763,13 +763,23 @@ def _pendencia_preco_ou_escopo(decisao, ids_itens):
             or id_.startswith(("levantamento-", "linha-", "edicao-", "bdi-", "apoio-")))
 
 
-def _checagem(arquivo, papel, *, exigir_documentacao=False):
+_DECISOES_DOCUMENTAIS = {"art-orcamento", "matriz-riscos", "origem-recurso", "recurso-misto"}
+
+
+def _checagem(arquivo, papel, *, exigir_documentacao=False, revisao=None):
     w = load_workbook(arquivo, read_only=True, data_only=True, keep_links=False)
     try:
         meta = _ler_identificacao(w)
         necessarias = {"Memorial"} if papel == "memoria" else set(ABAS_PDF)
-        if not meta or meta["modalidade"] != MODALIDADE or meta["papel"] != papel or not necessarias <= set(w.sheetnames):
-            raise ValueError("Identificação ou abas civis inválidas.")
+        if exigir_documentacao and papel != "memoria":
+            necessarias.add("DECISÕES")
+        if not meta or meta["modalidade"] != MODALIDADE or meta["papel"] != papel:
+            raise ValueError("Identificação civil inválida.")
+        faltam = necessarias - set(w.sheetnames)
+        if faltam:
+            raise ValueError(f"Abas civis ausentes: {', '.join(sorted(faltam))}.")
+        if revisao is not None and any(meta[k] != revisao.get(k) for k in ("modalidade", "numero", "rev", "lote")):
+            raise ValueError("A planilha não corresponde ao resultado da revisão civil.")
         for aba in necessarias:
             if any(c.data_type == "e" for row in w[aba].iter_rows() for c in row):
                 raise ValueError(f"Fórmula com erro na aba {aba}.")
@@ -791,16 +801,27 @@ def _checagem(arquivo, papel, *, exigir_documentacao=False):
             bdi_pendente = sum(1 for r in orc[2:-1] if r[0] and r[11] not in ("normal", "reduzido"))
             ids_orc = {r[0] for r in orc[2:-1] if r[0]}
             pendencias_escopo = 0
+            esperadas = {"art-orcamento"}
+            if revisao is not None:
+                esperadas.update(d["id"] for d in revisao["decididos"] if d.get("id") in _DECISOES_DOCUMENTAIS)
+            presentes = set()
             if "DECISÕES" in w:
                 for row in list(w["DECISÕES"].values)[1:]:
                     if not row or row[0] is None:
                         continue
                     dec_reg = {"id": row[0], "decisao": row[3], "servico_id": row[8] if len(row) > 8 else None}
                     dec_reg["exige_confirmacao"] = len(row) > 9 and row[9]
-                    documental = dec_reg["id"] in {"art-orcamento", "matriz-riscos", "origem-recurso", "recurso-misto"}
+                    documental = dec_reg["id"] in _DECISOES_DOCUMENTAIS
                     if (_pendencia_preco_ou_escopo(dec_reg, ids_orc)
-                            or exigir_documentacao and documental and (row[3] != "manter" or not row[4])):
+                            or exigir_documentacao and documental
+                            and (row[3] != "manter" or len(row) <= 4 or not isinstance(row[4], str)
+                                 or not row[4].strip() or row[0] in presentes)):
                         pendencias_escopo += 1
+                    presentes.add(row[0])
+            if exigir_documentacao:
+                faltam = esperadas - presentes
+                pendencias_escopo += len(faltam)
+                dados["decisoes_ausentes"] = sorted(faltam)
             dados.update(total=float(total), abc=float(_numero(abc[-1][2])),
                          entradas=[(r[0], *r[2:7], r[11]) for r in orc[2:-1] if r[0]],
                          sem_preco=parciais.count(None), bdi_pendente=bdi_pendente,
@@ -1087,9 +1108,16 @@ def conferir_final_civil(planilhas):
     """Confere a identidade, as entradas e a aritmética dos três anexos."""
     import sei_montagem as M
 
+    pasta = Path(planilhas["onerado"]).parent
+    try:
+        revisao = json.loads((pasta / "resultado.json").read_text(encoding="utf-8"))
+        if not isinstance(revisao["decididos"], list) or not all(isinstance(d, dict) for d in revisao["decididos"]):
+            raise ValueError("Decisões inválidas")
+    except (OSError, ValueError, KeyError, TypeError):
+        return {"coerentes": False, "erros": 1, "mensagens": ["Resultado da revisão civil ausente ou inválido."]}
     erros = []
     conferidas = {}
-    with TemporaryDirectory(prefix=".conferir-civil-", dir=Path(planilhas["onerado"]).parent) as tmp:
+    with TemporaryDirectory(prefix=".conferir-civil-", dir=pasta) as tmp:
         for papel in M.PAPEIS:
             try:
                 arq = Path(tmp) / f"{papel}.xlsx"
@@ -1097,14 +1125,16 @@ def conferir_final_civil(planilhas):
                     if wb._external_links:
                         raise ValueError("A planilha tem vínculos externos.")
                 copyfile(planilhas[papel], arq)
-                conf = _checagem(M.recalcular(arq), papel, exigir_documentacao=True)
+                conf = _checagem(M.recalcular(arq), papel, exigir_documentacao=True, revisao=revisao)
                 conferidas[papel] = conf
                 if conf.get("sem_preco"):
                     erros.append(f"{papel}: {conf['sem_preco']} item(ns) sem preço ou BDI.")
                 if conf.get("bdi_pendente"):
                     erros.append(f"{papel}: {conf['bdi_pendente']} item(ns) com BDI a decidir.")
                 if conf.get("pendencias_escopo"):
-                    erros.append(f"{papel}: {conf['pendencias_escopo']} pendência(s) que afetam preço ou escopo em Decisões.")
+                    ausentes = conf.get("decisoes_ausentes")
+                    detalhe = f" Registros ausentes: {', '.join(ausentes)}." if ausentes else ""
+                    erros.append(f"{papel}: {conf['pendencias_escopo']} pendência(s) em Decisões.{detalhe}")
             except (ValueError, RuntimeError, OSError, BadZipFile, InvalidFileException, IndexError) as erro:
                 erros.append(f"{papel}: {erro}")
     coerentes = len(conferidas) == len(M.PAPEIS)

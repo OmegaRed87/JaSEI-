@@ -696,9 +696,7 @@ def _fontes_civis(digitos, numero, est):
     return sorted(set(fontes))
 
 
-def _recursos_processo(numero):
-    from sei_normas_edificacao import identificar_recurso
-
+def _documentos_recurso(numero, *, ler_conteudo=True):
     pasta = AN.pasta_do_processo(numero)
     documentos = []
     if pasta:
@@ -716,10 +714,10 @@ def _recursos_processo(numero):
                              r"matriz de risco|repasse|oficio|\bdfd\b|\betp\b|projeto basico|despacho|memorando|"
                              r"estudo tecnico preliminar|formalizacao da demanda|orcamentaria", titulo):
                 continue
-            textos = [nome]
+            textos = [nome.strip() or arquivo]
             original = Path(doc["original"]) if doc.get("original") else None
-            candidatos = [pasta / "documentos" / Path(arquivo).name] if arquivo else []
-            if original:
+            candidatos = [pasta / "documentos" / Path(arquivo).name] if arquivo and ler_conteudo else []
+            if original and ler_conteudo:
                 candidatos.append(pasta / original)
             for arq in dict.fromkeys(candidatos):
                 if not arq.is_file():
@@ -737,10 +735,25 @@ def _recursos_processo(numero):
                     except (OSError, ValueError, RuntimeError):
                         continue
             documentos.append((doc.get("ordem") or doc.get("id") or arquivo, "\n".join(textos)))
-    return identificar_recurso(documentos)
+    return documentos
+
+
+def _recursos_processo(numero):
+    from sei_normas_edificacao import identificar_recurso
+
+    return identificar_recurso(_documentos_recurso(numero))
 
 
 _recursos_civis = _recursos_processo
+
+
+def _origem_do_orcamento(numero, info, detectar):
+    from sei_normas_edificacao import confirmar_recurso, identificar_documentos_recurso
+
+    origem = confirmar_recurso(None, info)
+    if origem.get("confirmado_no_formulario"):
+        return {**origem, **identificar_documentos_recurso(_documentos_recurso(numero, ler_conteudo=False))}
+    return detectar(numero)
 
 
 def _menu_civil(digitos, numero, fontes, est, msg_id):
@@ -897,7 +910,7 @@ def sugestoes_do_claude(dir_rev, data_base, *, modalidade=None):
             vigente.restaurar()
 
 
-def _validar_sugestoes_orcamento(M, sug, data_base, *, modalidade=None, origem_recurso=None):
+def _validar_sugestoes_orcamento(M, sug, data_base, *, modalidade=None, origem_recurso=None, grupo=None):
     if isinstance(sug, dict):
         for k in ("premissas", "pranchas", "resumo"):
             if sug.get(k) is None:
@@ -914,6 +927,8 @@ def _validar_sugestoes_orcamento(M, sug, data_base, *, modalidade=None, origem_r
     opcoes_validacao = {**opcoes}
     if origem_recurso:
         opcoes_validacao["origem_recurso"] = origem_recurso
+    if grupo:
+        opcoes_validacao["grupo"] = grupo
     validado = M.validar_sugestoes(sug, data_base, **opcoes_validacao)
     return _precos_por_regime(validado, data_base, **opcoes)
 
@@ -1321,8 +1336,7 @@ def _orcar_projeto(digitos):
         return
     usar_piloto = AN.piloto.no_piloto("orcamento")
     escopo, o_que_entra, frase_escopo = escopo_do_orcamento(digitos, est)
-    from sei_normas_edificacao import confirmar_recurso
-    origem_recurso = confirmar_recurso(_recursos_processo(numero), est.get("info"))
+    origem_recurso = _origem_do_orcamento(numero, est.get("info"), _recursos_processo)
     est = {**est, "_origem_recurso": origem_recurso}
     ass = _assinatura_orcamento(arqs, est, escopo)
     if usar_piloto:
@@ -1453,8 +1467,7 @@ def _revisao_orcamento(M, digitos, numero, arqs, mods, est, ass, escopo, o_que_e
         N.enviar(f"⏳ Orçando o projeto do processo <b>{N.esc(numero)}</b>: medindo, conferindo e preenchendo a planilha. "
                  "Leva de 5 a 20 min.", html=True)
         obra = (est.get("info") or {}).get("obra") or est.get("obra") or numero
-        from sei_normas_edificacao import confirmar_recurso
-        origem_recurso = est.get("_origem_recurso") or confirmar_recurso(_recursos_processo(numero), est.get("info"))
+        origem_recurso = est.get("_origem_recurso") or _origem_do_orcamento(numero, est.get("info"), _recursos_processo)
         if rev and _ler_levantamento_orcamento(anterior):
             r = M.revisar(numero, arqs, obra=obra, escopo=escopo, o_que_entra=o_que_entra,
                           origem_recurso=origem_recurso)
@@ -1664,8 +1677,7 @@ def _revisao_civil(M, digitos, numero, fontes, modelos, est):
     trabalho.mkdir(parents=True, exist_ok=True)
     info = {**(est.get("info") or {}), "numero": numero,
             "decisoes": est.get("decisoes") or [], "devolucoes": est.get("devolucoes") or []}
-    from sei_normas_edificacao import confirmar_recurso
-    info["origem_recurso"] = confirmar_recurso(_recursos_civis(numero), info)
+    info["origem_recurso"] = _origem_do_orcamento(numero, info, _recursos_civis)
     catalogo, db, bdi, insumos = _insumos_civis(modelos, info)
     info.update({k: insumos.get(k) for k in ("mes_planilha", "decisoes_edicao", "pendencias_edicao", "encargos")})
     hashes = {str(p): _hash_arquivo(p, n=40) for p in fontes}
@@ -1804,14 +1816,17 @@ def _hash_json_orcamento(dados):
 
 def _consolidar_sugestoes(grupos):
     sug = {k: [] for k in ("itens_sugeridos", "premissas", "pranchas")}
-    vistos = {k: set() for k in sug}
+    vistos = {k: {} for k in sug}
     for grupo in grupos:
         for k in sug:
             for item in grupo.get(k, []):
-                chave = _hash_json_orcamento(item)
+                chave = _hash_json_orcamento({campo: valor for campo, valor in item.items()
+                                             if campo != "aviso_normativo"} if k == "itens_sugeridos" else item)
                 if chave not in vistos[k]:
-                    vistos[k].add(chave)
-                    sug[k].append(item)
+                    vistos[k][chave] = dict(item)
+                    sug[k].append(vistos[k][chave])
+                elif k == "itens_sugeridos" and item.get("aviso_normativo"):
+                    vistos[k][chave].setdefault("aviso_normativo", item["aviso_normativo"])
     sug["resumo"] = "\n".join(g["resumo"] for g in grupos if g.get("resumo"))
     return sug
 
@@ -1836,14 +1851,14 @@ def _conferir_fontes_orcamento(arquivos, estado):
         raise ValueError("As fontes do orçamento mudaram durante a conferência. Peça o orçamento novamente.")
 
 
-def _revalidar_sugestoes_salvas(M, sug, db, *, modalidade=None, origem_recurso=None):
+def _revalidar_sugestoes_salvas(M, sug, db, *, modalidade=None, origem_recurso=None, grupo=None):
     # 2026-12-09 (dono): recompõe os preços do índice. Preserva a explicação de um código já descartado.
     itens = sug.get("itens_sugeridos") if isinstance(sug, dict) else None
     situacoes = [
         i.get("situacao") if isinstance(i, dict) and i.get("cod") is None else None
         for i in (itens if isinstance(itens, list) else [])
     ]
-    sug = _validar_sugestoes_orcamento(M, sug, db, modalidade=modalidade, origem_recurso=origem_recurso)
+    sug = _validar_sugestoes_orcamento(M, sug, db, modalidade=modalidade, origem_recurso=origem_recurso, grupo=grupo)
     for item, situacao in zip(sug["itens_sugeridos"], situacoes):
         if isinstance(situacao, str) and situacao.startswith(item["situacao"] + " (sugerido "):
             item["situacao"] = situacao
@@ -1909,7 +1924,7 @@ def _sugestoes_por_etapas(M, dir_rev, r, montagem):
     adotar_legado = mesmo_pedido and all(s.st_mtime_ns <= instante_legado for s in estado_fontes.values())
     fontes = {nome: _hash_arquivo(arquivo, n=40) for nome, arquivo in arquivos.items() if arquivo.is_file()}
     assinatura = {"revisao": montagem["assinatura_final"], "escopo_efetivo": montagem["escopo"], "data_base": db}
-    chave_sugestoes = [3] if modalidade != "retomada_edificacao" else [3, modalidade]
+    chave_sugestoes = [4] if modalidade != "retomada_edificacao" else [3, modalidade]
     grupos = {
         f"{nome}-{_hash_json_orcamento([*chave_sugestoes, grupo, db, fontes])}": dict(grupo, entradas=entradas + indices, indices=indices)
         for nome, grupo in _grupos_sugestoes(pedido, r, montagem["escopo"])
@@ -1945,6 +1960,7 @@ def _sugestoes_por_etapas(M, dir_rev, r, montagem):
     resultados = []
     try:
         for chave, grupo in grupos.items():
+            nome_grupo = grupo["pedido"]["grupo"]
             parcial = dir_rev.parent / "_sugestoes_grupos" / f"{chave}.json"
             dados = _ler_json_orcamento(parcial)
             sug = None
@@ -1952,7 +1968,7 @@ def _sugestoes_por_etapas(M, dir_rev, r, montagem):
             if dados.get("chave") == chave:
                 try:
                     conferida = _revalidar_sugestoes_salvas(M, dados.get("sugestoes"), db, modalidade=modalidade,
-                                                            origem_recurso=origem_recurso)
+                                                            origem_recurso=origem_recurso, grupo=nome_grupo)
                     if dados.get("hash_sugestoes") == _hash_json_orcamento(conferida):
                         sug = conferida
                 except (TypeError, ValueError):
@@ -1962,7 +1978,7 @@ def _sugestoes_por_etapas(M, dir_rev, r, montagem):
                     with AN.admitir_ia(tarefa, interativo=True, pasta=pasta, item=numero, etapa=chave) as decisao:
                         sug = _sugestoes_orcamento(dir_rev, painel, decisao=decisao, grupo=grupo)
                         sug = _validar_sugestoes_orcamento(M, sug, db, modalidade=modalidade,
-                                                           origem_recurso=origem_recurso)
+                                                           origem_recurso=origem_recurso, grupo=nome_grupo)
                         _conferir_fontes_orcamento(arquivos, estado_fontes)
                         dados = {"chave": chave, "sugestoes": sug, "hash_sugestoes": _hash_json_orcamento(sug),
                                  "conta": (decisao or {}).get("conta"),
@@ -2016,9 +2032,14 @@ def _assinatura_orcamento(arqs, est, escopo=None):
     ficam de fora: depois da R1 o modelo é a própria última revisão do robô e mudaria a cada rodada."""
     aprov = [(est.get("aprovada") or {}).get(p, {}).get("arquivo") for p in sorted(est.get("aprovada") or {})]
     partes = [json.dumps(est.get("info") or {}, sort_keys=True)]          # informações da obra mudaram = refazer
-    origem = (est.get("_origem_recurso") or {}).get("tipo")
-    if origem and origem != "nao_identificado":
-        partes.append(f"recurso:{origem}")
+    origem = est.get("_origem_recurso") or {}
+    tipo = origem.get("tipo")
+    if tipo and tipo != "nao_identificado":
+        partes.append(f"recurso:{tipo}")
+    for chave in ("evidencias", "instrumentos", "matriz_riscos"):
+        if origem.get(chave):
+            registros = sorted({json.dumps(registro, sort_keys=True, ensure_ascii=False) for registro in origem[chave]})
+            partes.append(json.dumps([chave, registros], ensure_ascii=False))
     if escopo:                                                            # escopo da análise mudou = refazer
         partes.append(f"escopo:{escopo}")
     if est.get("decisoes"):                                               # decisão nova do orçamentista = refazer

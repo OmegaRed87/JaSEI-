@@ -22,7 +22,8 @@ from sei_levantamento import achar_colunas, diverge, norm_rotulo, numero
 from sei_levantamento import revisao_do_desenho as L_revisao_do_desenho
 from sei_normas_edificacao import (
     AVISO_UNIAO, PARAMETROS, avaliar_cotacao, aviso_bdi, classificar_grupo_infra, divergencia_normativa,
-    ORIGENS_INFORMADAS, confirmar_recurso, escrever_mapa, normalizar_fonte_infra, ordem, preco_tabela, rascunho_jpr, reais_br, selecionar_edicoes, titulos_mapa, verba,
+    ORIGENS_INFORMADAS, REFERENCIA_MAPA_INFRA, confirmar_recurso, escrever_mapa, normalizar_fonte_infra,
+    ordem, preco_tabela, rascunho_jpr, reais_br, selecionar_edicoes, titulos_mapa, verba,
 )
 
 ENTRADAS_GAP = {"trecho": ("trecho",), "comp": ("comp.",), "secao": ("secao",), "tipo": ("tipo (simples",),
@@ -1418,22 +1419,33 @@ def _mapa_do_robo(ws):
 
 
 def _mapa_infra(wb):
-    from sei_planilha_edificacao import _pesquisa_devolvida
-
     for ws in wb.worksheets:
         if ws.title.startswith("Mapa") and _mapa_do_robo(ws):
-            return ws, {row[0]: _pesquisa_devolvida(row, row[0])
-                        for row in ws.iter_rows(min_row=2, values_only=True) if row[0]}
+            return ws, {row[0]: row for row in ws.iter_rows(min_row=2, values_only=True) if row[0]}
     return None, {}
+
+
+def _identidade_cotacao_infra(tipo, especificacao, un, regimes, referencia):
+    from sei_catalogo_edificacao import unidade_civil
+
+    return tipo, norm_rotulo(especificacao), unidade_civil(un), tuple(sorted(regimes)), referencia
 
 
 def _anotar_normas_infra(wb, modelo, res, lev, info, decisoes):
     mapa_anterior, devolvidas = _mapa_infra(wb)
     serv = {t: layout for t, layout in _abas_de_servico(wb).items() if not norm_rotulo(t).startswith("mapa")}
-    _aplicar_normas_infra(wb, modelo, serv, res, info, decisoes, devolvidas=devolvidas)
+    reutilizadas = _aplicar_normas_infra(wb, modelo, serv, res, info, decisoes, devolvidas=devolvidas)
     _abas_novas(wb, lev, res)
     nome_mapa = mapa_anterior.title if mapa_anterior is not None else "Mapa"
     if mapa_anterior is not None:
+        arquivadas = [row for id_, row in devolvidas.items() if id_ not in reutilizadas]
+        if arquivadas:
+            titulo = "Histórico de cotações"
+            if titulo not in wb.sheetnames:
+                historico = wb.create_sheet(titulo)
+                historico.append([*titulos_mapa(), REFERENCIA_MAPA_INFRA])
+            for row in arquivadas:
+                wb[titulo].append(row)
         del wb[nome_mapa]
     elif nome_mapa in wb.sheetnames:
         nome_mapa = "Mapa de cotações"
@@ -1776,6 +1788,10 @@ def _aplicar_normas_infra(wb, modelo, serv, res, info, decisoes, *, devolvidas=N
                         "origem": "Item sem código na tabela",
                     }
 
+            cot = cotacoes.get(f"cot-{grupo_nome}-{item_num or r}")
+            if cot is not None:
+                cot.setdefault("referencia_item", json.dumps([fonte, cod, solicitadas.get(fonte, "")], ensure_ascii=False))
+
             esperado = {"transportes": "SICRO", "demais": "SINAPI"}.get(ramo)
             if esperado and fonte in {"SICRO", "SINAPI"} and fonte != esperado:
                 motivo = f"{fonte} no item. Justifique a ausência ou inadequação de {esperado} (parâmetro I)."
@@ -1785,9 +1801,20 @@ def _aplicar_normas_infra(wb, modelo, serv, res, info, decisoes, *, devolvidas=N
                     tipo_normativo="adequacao_fonte", gravadas=gravadas))
     valores.close()
 
+    from sei_planilha_edificacao import _pesquisa_devolvida
+
+    reutilizadas = set()
     for c in cotacoes.values():
-        c.update((devolvidas or {}).get(c["id"], {}))
         c.setdefault("regimes", ["onerado", "desonerado"])
+        row = (devolvidas or {}).get(c["id"])
+        if row and len(row) > len(titulos_mapa()) and row[len(titulos_mapa())] is not None:
+            identidade_anterior = _identidade_cotacao_infra(
+                *row[1:4], str(row[4] or "").split(", "), row[len(titulos_mapa())])
+            identidade = _identidade_cotacao_infra(
+                c["tipo"], c["especificacao"], c["un"], c["regimes"], c.get("referencia_item"))
+            if identidade_anterior == identidade:
+                c.update(_pesquisa_devolvida(row, c["id"]))
+                reutilizadas.add(c["id"])
         c.setdefault("servicos", [])
         c.setdefault("pesquisa", dict.fromkeys(PARAMETROS))
         ramo_c = c.get("ramo") or "infraestrutura"
@@ -1800,6 +1827,7 @@ def _aplicar_normas_infra(wb, modelo, serv, res, info, decisoes, *, devolvidas=N
     res["fontes_usadas"] = sorted(fontes_usadas)
     res["origem_recurso"] = origem
     res["bdi_regimes"] = bdi_regimes
+    return reutilizadas
 
 
 # ---------------------------------------------------------------- o que o projeto não mede: herdado, composição, memória
@@ -2550,7 +2578,7 @@ def pdfs(dir_rev, planilhas=None):
                 for nome in list(wb.sheetnames):
                     if nome.startswith("Mapa") and _mapa_do_robo(wb[nome]):
                         del wb[nome]
-            for nome in TITULOS_EXTRAS + ("COMPARATIVO", IDENTIFICACAO):
+            for nome in TITULOS_EXTRAS + ("COMPARATIVO", IDENTIFICACAO, "Histórico de cotações"):
                 if nome in wb.sheetnames:
                     del wb[nome]
             for aba_, cel, *f0 in pintadas.get(p, []):
@@ -2790,7 +2818,7 @@ def pedir_sugestoes(dir_rev, data_base):
     return dir_rev / "sugestoes.json"
 
 
-def validar_sugestoes(sug, data_base, *, modalidade=None, origem_recurso=None):
+def validar_sugestoes(sug, data_base, *, modalidade=None, origem_recurso=None, grupo=None):
     """Código sugerido só fica se existir no índice da data-base; senão vira "sem código — cotação ou composição
     própria". Acrescenta o preço e a descrição da tabela para conferência."""
     import sei_tabelas
@@ -2803,7 +2831,9 @@ def validar_sugestoes(sug, data_base, *, modalidade=None, origem_recurso=None):
         tabela = norm_rotulo(it.get("tabela")).upper()
         tab = tabela.split(" ")[0]
         it.pop("aviso_normativo", None)
-        ramo = classificar_grupo_infra(it.get("grupo") or it.get("aba") or "")
+        ramo = classificar_grupo_infra(grupo or "")
+        if ramo == "duvida":
+            ramo = classificar_grupo_infra(it.get("grupo") or it.get("aba") or "")
         fonte_sugerida = normalizar_fonte_infra(tabela)
         esperado = {"transportes": "SICRO", "demais": "SINAPI"}.get(ramo)
         if modalidade != "retomada_edificacao" and esperado and fonte_sugerida in {"SICRO", "SINAPI"} and fonte_sugerida != esperado:

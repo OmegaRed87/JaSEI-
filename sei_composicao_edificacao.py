@@ -566,10 +566,14 @@ def _referencia_recortada(ref):
     return {k: ref.get(k) for k in (*_CHAVE, "descricao", "un")}
 
 
+def _base_compativel(ref, servico):
+    return FONTES.get(ref["fonte"]) == ref["categoria"] and _un(ref["un"]) == _un(servico["un"])
+
+
 def _recorte(contexto, servico, candidatos):
     referencias = [_referencia_recortada(ref) for ref in candidatos if ref["fonte"] in FONTES]
     for ref in referencias:
-        if (ref["categoria"] != FONTES[ref["fonte"]] or _un(ref["un"]) != _un(servico["un"])):
+        if not _base_compativel(ref, servico):
             continue
         for regime in REGIMES:
             try:
@@ -976,6 +980,11 @@ def resolver_grupo(numero: str, grupo: list[dict], catalogo: Path, dir_rev: Path
             elif proibida and not any(ref.get("fonte") == "SINAPI" and ref.get("categoria") == "composicao"
                                        for ref in busca["candidatos"]):
                 resultado.fonte_bloqueada(servico, [proibida])
+            elif id_ in soltos and not any(_base_compativel(ref, servico) for ref in busca["candidatos"]):
+                if proibida:
+                    resultado.fonte_bloqueada(servico, [proibida])
+                else:
+                    resultado.cotar_servico(servico, busca["motivo"] or "Sem base viável na data-base")
             else:
                 pendentes.append((servico, busca))
 

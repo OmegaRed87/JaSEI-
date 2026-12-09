@@ -15,6 +15,7 @@ import sei_unidades
 from jasei import analise as AN, nucleo as N
 from jasei.ia import etapas, piloto
 from sei_busca import normalizar
+from sei_normas_edificacao import verba
 from sei_texto import so_digitos
 
 
@@ -164,8 +165,13 @@ def _medida(linhas, resultado):
     if linhas_parcelas:
         ids_parcelas = {linha["id"] for linha in linhas_parcelas}
         soma = _valor("soma_ambientes", sum(p["quant"] for p in parcelas if p["id"] in ids_parcelas), linhas_parcelas)
+        totais_compativeis = [v for v in valores if v["tipo"] == "total_declarado"
+                              and v["quant"] == soma["quant"].quantize(
+                                  Decimal(1).scaleb(v["quant"].as_tuple().exponent), rounding=ROUND_HALF_UP)]
+        valores = [v for v in valores if v not in totais_compativeis]
         valores.insert(0, soma)
         if all(linha.get("remanescente") is True for linha in linhas_parcelas):
+            elegiveis = [v for v in elegiveis if v not in totais_compativeis]
             elegiveis.insert(0, soma)
     quantidades = {v["quant"] for v in elegiveis}
     residuais = [v for v in elegiveis if v["tipo"] == "residual"]
@@ -255,8 +261,7 @@ def conciliar_linhas(linhas: list[dict]) -> dict:
         na_memoria = tipo == "pendente" and memoria
         if ((tipo not in ("residual", "parcela", "total") and not na_memoria)
                 or not all(identidade)
-                or not _texto(linha.get("grupo")) or identidade[2] in {"vb", "vg", "verba", "genérica", "generica"}
-                or "verba" in identidade[0].split()):
+                or not _texto(linha.get("grupo")) or identidade[2] in {"genérica", "generica"} or verba(linha)):
             resultado["pendencias"].append(_registro(linha, linha.get("motivo") or
                                                      "linha sem serviço ou unidade identificável"))
             continue

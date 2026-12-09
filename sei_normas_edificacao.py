@@ -57,6 +57,16 @@ _CITACAO = re.compile(
     r"\b(?:lei(?: federal)? (?:n[o.]?\s*)?14[.]?133|in(?:strucao normativa)? (?:semad )?004|"
     r"art(?:igo)?[.]?\s*\d+|(?:nas|em) contratacoes que nao)\b"
 )
+_REGRA_GENERICA = re.compile(r"\b(?:nas|em|para|quando se tratar de) contratacoes\b|"
+                             r"\b(?:eventual|possibilidade de|pleito de|quando houver|caso haja)\b")
+_CONSULTA_PRECOS = re.compile(r"\b(?:precos?|custos?|tabelas?|referencias?)\b.*"
+                              r"\b(?:consult\w*|pesquis\w*|cotad\w*|obtidos?|extraidos?)\b|"
+                              r"\b(?:consulta|pesquisa|cotacao) (?:de precos|na|no|a)\b")
+_CUSTEIO = re.compile(r"\b(?:pagamento|custeio|financiamento|dotacao|empenho|"
+                      r"custead[oa]|financiad[oa]|provenientes?)\b")
+_ORACOES_RECURSO = re.compile(r"[;!?]\s*|(?<!\bart)(?<!\bn)\.\s+(?=[A-ZÁÉÍÓÚÃÕÇ])|"
+                             r",\s*(?=(?i:nos termos|conforme|segundo|mas|e o pagamento)\b)")
+_FONTE_FEDERAL = re.compile(_COD_FONTE + r"(?:220|[12]\.?(?:700|706)(?:\.\d+)?)\b")
 ORIGENS_INFORMADAS = {"municipal": "sem_uniao", "uniao": "uniao", "misto": "misto"}
 
 
@@ -125,41 +135,53 @@ def verba(item):
                           _descricao(item.get("descricao"))))
 
 
+def identificar_documentos_recurso(documentos):
+    """Extrai registros documentais dos títulos ou trechos já coletados."""
+    instrumentos, matriz = [], []
+    for documento, texto in documentos:
+        for literal in _ORACOES_RECURSO.split(texto):
+            linha = _descricao(literal)
+            if re.search(r"\bmatriz de riscos?\b", linha):
+                matriz.append(documento)
+            if (_TRANSFERENCIA.search(linha) and not _REGRA_GENERICA.search(linha)
+                    and not _CONSULTA_PRECOS.search(linha)):
+                instrumentos.append({"documento": documento, "trecho": literal.strip()[:300]})
+    return {"instrumentos": list({(e["documento"], e["trecho"]): e for e in instrumentos}.values()),
+            "matriz_riscos": list(dict.fromkeys(matriz))}
+
+
 def identificar_recurso(documentos):
     """Classifica evidências atribuídas aos documentos coletados, conservando o trecho."""
-    evidencias, instrumentos, matriz = [], [], []
+    evidencias, trechos = [], []
     for documento, texto in documentos:
         linhas = [re.sub(r"\s+", " ", l).strip() for l in texto.splitlines() if l.strip()]
         for i, literal in enumerate(linhas):
             linha = _descricao(literal)
-            if re.search(r"\bmatriz de riscos?\b", linha):
-                matriz.append(documento)
             # Alguns espelhos colocam a fonte em uma linha e o número na linha seguinte.
             if re.search(_COD_FONTE + r"$", linha) and i + 1 < len(linhas):
                 literal += " " + linhas[i + 1]
                 linha = _descricao(literal)
-            if re.search(r"\b(?:eventual|possibilidade de|pleito de)\b", linha):
-                continue
-            if _TRANSFERENCIA.search(linha):
-                instrumentos.append({"documento": documento, "trecho": literal[:300]})
-            citacao = bool(_CITACAO.search(linha))
-            sem_uniao = bool(_SEM_UNIAO.search(linha)) and not citacao
-            regra = _SEM_UNIAO.sub("", linha)
-            federal = (_FEDERAL.search(regra) or literal.strip() == "CAIXA") if not citacao else re.search(
-                _COD_FONTE + r"(?:220|[12]\.?(?:700|706)(?:\.\d+)?)\b", regra)
-            contrapartida = re.search(r"\bcontrapartida municipal\b", regra)
-            for tipo, confirmado in (("uniao", federal), ("sem_uniao", sem_uniao or _LOCAL.search(regra)),
-                                     ("contrapartida", contrapartida)):
-                if confirmado:
-                    evidencias.append({"tipo": tipo, "documento": documento, "trecho": literal[:300]})
+            trechos.append((documento, literal))
+            for oracao in _ORACOES_RECURSO.split(literal):
+                linha = _descricao(oracao)
+                if _REGRA_GENERICA.search(linha) or _CONSULTA_PRECOS.search(linha):
+                    continue
+                citado = _CITACAO.search(linha) and not _CUSTEIO.search(linha)
+                sem_uniao = not citado and _SEM_UNIAO.search(linha)
+                regra = _SEM_UNIAO.sub("", linha)
+                federal = (_FONTE_FEDERAL.search(regra) if citado else
+                           _FEDERAL.search(regra) or oracao.strip() == "CAIXA")
+                contrapartida = re.search(r"\bcontrapartida municipal\b", regra)
+                for tipo, confirmado in (("uniao", federal), ("sem_uniao", sem_uniao or _LOCAL.search(regra)),
+                                         ("contrapartida", contrapartida)):
+                    if confirmado:
+                        evidencias.append({"tipo": tipo, "documento": documento, "trecho": oracao.strip()[:300]})
     evidencias = list({(e["tipo"], e["documento"], e["trecho"]): e for e in evidencias}.values())
-    instrumentos = list({(e["documento"], e["trecho"]): e for e in instrumentos}.values())
     tipos = {e["tipo"] for e in evidencias}
     local = "sem_uniao" in tipos
     tipo = ("misto" if local or "contrapartida" in tipos else "uniao") if "uniao" in tipos else (
         "sem_uniao" if local else "nao_identificado")
-    return {"tipo": tipo, "evidencias": evidencias, "instrumentos": instrumentos,
-            "matriz_riscos": list(dict.fromkeys(matriz))}
+    return {"tipo": tipo, "evidencias": evidencias, **identificar_documentos_recurso(trechos)}
 
 
 def selecionar_edicoes(solicitadas, ultimas, gravadas):
@@ -303,6 +325,8 @@ def _referencia_complementar(ref, parametro, pesquisa, edital, *, ramo="edificac
             edital and data < _meses_antes(edital, 12)) else []
         return float(preco), aviso
     indice = _descricao(ref.get("indice"))
+    periodo, memoria = (_texto(ref.get(k)) for k in ("periodo", "memoria"))
+    atualizacao = bool(indice or periodo or memoria)
     avisos = []
     if parametro == "III":
         pesquisa_em = data_iso(acesso[:10])
@@ -311,11 +335,13 @@ def _referencia_complementar(ref, parametro, pesquisa, edital, *, ramo="edificac
         if ramo == "edificacao":
             if indice != "incc" or not _texto(ref.get("periodo")) or not _texto(ref.get("memoria")):
                 return None, ["Parâmetro III: registre INCC, período e memória da atualização do preço informado."]
-        elif data < pesquisa_em and not any(_texto(ref.get(k)) for k in ("indice", "periodo", "memoria")):
-            avisos.append("Parâmetro III: justifique a adoção do preço sem atualização.")
+        elif (data.year, data.month) < (pesquisa_em.year, pesquisa_em.month) and not (indice or periodo):
+            if re.fullmatch(r"sem atualizacao:\s*\S.*", _descricao(memoria), flags=re.S):
+                return float(preco), []
+            return None, ['Parâmetro III: registre a atualização ou escreva “Sem atualização: [justificativa]” na memória.']
     elif not edital or not _meses_antes(edital, 12) <= data <= edital:
         return None, ["Parâmetro IV: comprove emissão na base nacional no ano anterior ao edital/autorização."]
-    if any(_texto(ref.get(k)) for k in ("indice", "periodo", "memoria")):
+    if atualizacao:
         if ramo == "edificacao" and not (indice == "incc" and _texto(ref.get("periodo")) and _texto(ref.get("memoria"))):
             return None, ["Atualização em edificação: registre INCC, período e memória de cálculo."]
         if ramo != "edificacao" and not (indice and _texto(ref.get("periodo")) and _texto(ref.get("memoria"))):
@@ -399,8 +425,14 @@ def _criar_aba_mapa_padrao(wb, titulo, titulos, larguras):
     return ws
 
 
+REFERENCIA_MAPA_INFRA = "Referência do item"
+
+
 def escrever_mapa(wb, cotacoes, *, titulo="Mapa", criar_aba=None, escrever_linha=None):
     titulos = titulos_mapa()
+    infra = any("referencia_item" in c for c in cotacoes.values())
+    if infra:
+        titulos = (*titulos, REFERENCIA_MAPA_INFRA)
     larguras = (26, 12, 56, 9, 26, 12, 26, 32, 22, 44, 44, 22, *([30] * (len(titulos) - 12)))
     ws = criar_aba(wb, titulo, titulos, larguras) if criar_aba else _criar_aba_mapa_padrao(wb, titulo, titulos, larguras)
     ws.freeze_panes = "D2"
@@ -414,6 +446,9 @@ def escrever_mapa(wb, cotacoes, *, titulo="Mapa", criar_aba=None, escrever_linha
                    *((c.get("pesquisa") or {}).get(k) for k in PARAMETROS), *(c.get(k) for k in CAMPOS_MAPA),
                    *((c.get("complementar") or {}).get(k) for k in CAMPOS_COMPLEMENTARES),
                    *(f.get(k) for f in fornecedores for k in CAMPOS_FORNECEDOR))
+        if infra:
+            valores = (*valores[:len(titulos) - 1], *([None] * (len(titulos) - 1 - len(valores))),
+                       c.get("referencia_item"))
         if escrever_linha:
             linhas[id_] = escrever_linha(ws, valores)
         else:
