@@ -416,6 +416,7 @@ def _sandbox_ia():
 def _ambiente(destino, processo=None):
     """Adapta os pontos de configuração dos módulos civis para uma execução isolada."""
     from jasei import antigravity, contas_claude, cota_claude
+    from jasei.ia import perfis
 
     original = nucleo.BASE
     base = destino / ".execucao" / "robo"
@@ -491,6 +492,29 @@ def _ambiente(destino, processo=None):
         ):
             pilha.enter_context(patch.multiple(modulo, **campos))
         pilha.enter_context(sei_unidades.usar("GERCON"))
+        # Como o robô ao iniciar: as contas cadastradas depois das 7 de base (Codex 3 a 6) entram em AG.CONTAS;
+        # sem isso a identidade delas vinha do login do Claude e o seletor as recusava ("identidade da conta mudou").
+        pilha.enter_context(patch.dict(antigravity.CONTAS))
+        perfis.aplicar()
+        if os.environ.get("T5_CODEX_ACIMA_DO_TETO") == "1":
+            # 2026-12-10 (dono, só para este ensaio): Codex acima dos tetos (o limite real da conta segue valendo);
+            # as demais contas ficam de fora.
+            from jasei.ia import cotas, pausas
+            arq_cfg = base / "estado" / "gestao_ia.json"
+            cfg = json.loads(arq_cfg.read_text(encoding="utf-8"))
+            for conta, dados in cfg["contas"].items():
+                dados["ligada"] = dados.get("fabricante") == "codex"
+            gravar_atomico(arq_cfg, json.dumps(cfg, ensure_ascii=False, indent=2), 0o600)
+            tetos_orig = cotas.tetos
+            pilha.enter_context(patch.object(cotas, "tetos", lambda *a, **k: {**tetos_orig(*a, **k), "janela": 0.99, "semana": 0.99}))
+            pilha.enter_context(patch.object(pausas, "pausada", lambda *a, **k: None))
+            # a leitura só se renova chamando a conta; o próprio Codex recusa se a cota acabou de fato
+            pilha.enter_context(patch.object(contas_claude, "LEITURA_VELHA_H", 10_000))
+            # A previsão de chamada grande chega a 90 % da janela e nunca cabia; o limite real da conta decide.
+            from jasei.ia import historico
+            custo_orig = historico.custo_previsto
+            pilha.enter_context(patch.object(historico, "custo_previsto", lambda *a, **k: {
+                **(c := custo_orig(*a, **k)), "janela": min(c["janela"], 0.5)}))
         yield
 
 
@@ -1061,6 +1085,10 @@ Retorne um objeto com:
 - observacao: quais regiões ficaram ilegíveis ou se a página não tem itens.
 Nunca preencha lacunas com dados de outras revisões. Se o cabeçalho identificar outra revisão ou
 outro regime, devolva conflito com o trecho literal e não transcreva linhas dessa página.
+O nome da obra ou do bloco no cabeçalho (ex.: "OBRA: CMEI PADRÃO 2010 - BLOCO ADMINISTRATIVO - CONCLUSÃO") não é
+conflito: as páginas do relatório sintético de cada bloco pertencem a este documento. Página sem linha de revisão
+ou de referências segue a revisão 03 onerada do documento; só há conflito se o cabeçalho disser outra revisão
+(ex.: "REVISÃO: 2") ou outro regime (ex.: "DESONERADA").
 """
 
 
