@@ -1493,7 +1493,7 @@ def _orcar_projeto(digitos):
                                         escopo, o_que_entra, frase_escopo)
     ultima = M.pasta_obra(digitos) / f"R{est.get('rev')}" / "resultado.json"
     r = _ler_json_orcamento(ultima) if est.get("rev") and est.get("assinatura") == ass else {}
-    if r and _aviso_origem_da_revisao_confere(r, origem_recurso):
+    if r and _pode_reenviar_revisao(M, r, est, origem_recurso):
         N.enviar(f"🔄 Nada mudou nos arquivos do projeto, nas planilhas nem nas decisões desde a R{r['rev']}: reenvio a mesma revisão "
                "em vez de abrir outra.")
         for papel in M.PAPEIS:
@@ -1579,9 +1579,14 @@ def _escopo_legado_confere(dir_rev, escopo, o_que_entra):
     return o_que_entra in (None, "")
 
 
-def _aviso_origem_da_revisao_confere(resultado, origem):
+def _pode_reenviar_revisao(M, resultado, est, origem):
     gravada = resultado.get("origem_recurso")
-    return not gravada or gravada.get("aviso") == origem.get("aviso")
+    if resultado.get("versao_regras") is not None and (
+            resultado["versao_regras"] != VERSAO_REGRAS_MONTAGEM
+            or resultado.get("infra_aplicado") != M.assinatura_dados_infra(est.get("info"), est.get("decisoes"))
+            or not _planilhas_publicadas_conferem(M, est.get("ultima"), resultado)):
+        return False
+    return not est.get("aprovada") and (not gravada or gravada.get("aviso") == origem.get("aviso"))
 
 
 def _revisao_orcamento(M, digitos, numero, arqs, mods, est, ass, escopo, o_que_entra):
@@ -1597,7 +1602,7 @@ def _revisao_orcamento(M, digitos, numero, arqs, mods, est, ass, escopo, o_que_e
         diario = {"assinatura_final": ass, "escopo": efetivo, "legada": True}
     if (rev and diario.get("escopo") == efetivo and diario.get("assinatura_final") == ass
             and (r := _resultado_montado(M, dir_rev, rev))
-            and _aviso_origem_da_revisao_confere(r, est.get("_origem_recurso") or {})):
+            and _pode_reenviar_revisao(M, r, est, est.get("_origem_recurso") or {})):
         if legada:
             N._gravar_json_atomico(caminho_diario, diario)
         if est.get("assinatura") != ass:
@@ -1612,6 +1617,10 @@ def _revisao_orcamento(M, digitos, numero, arqs, mods, est, ass, escopo, o_que_e
                 "assinatura_final": ass_final}
     diario = pasta / f"_montagem_R{rev + 1}.json"
     r = _resultado_montado(M, dir_rev, rev + 1) if _ler_json_orcamento(diario) == registro else {}
+    if r.get("versao_regras") is not None and (
+            r.get("infra_aplicado") != M.assinatura_dados_infra(est.get("info"), est.get("decisoes"))
+            or not _planilhas_publicadas_conferem(M, r["planilhas"], r)):
+        r = {}
     if r:
         # A montagem terminou, mas caiu antes de apontar para a revisão e consumir a base aprovada.
         est = dict(est, rev=r["rev"], obra=r.get("obra") or numero, numero=numero, ultima=r["planilhas"])
@@ -2287,38 +2296,60 @@ def _assinatura_dados_civis(est):
     return assinatura([est.get("info") or {}, est.get("decisoes") or [], est.get("devolucoes") or []])
 
 
-def _revisao_compativel_para_juntada(M, digitos, est):
+def _planilhas_publicadas_conferem(M, plan, resultado):
+    if not isinstance(plan, dict) or {p: str(a) for p, a in plan.items()} != resultado.get("planilhas"):
+        return False
+    try:
+        return M.hashes_planilhas(plan) == resultado.get("hashes_planilhas")
+    except (OSError, KeyError):
+        return False
+
+
+def _revisao_compativel_para_juntada(M, digitos, est, plan):
     from sei_normas_edificacao import confirmar_recurso
 
     rev = est.get("rev")
     if rev:
         resultado = _ler_json_orcamento(M.pasta_obra(digitos) / f"R{rev}" / "resultado.json")
         origem = resultado.get("origem_recurso")
+        if est.get("modalidade") == "retomada_edificacao":
+            dados_conferem = est.get("civil_aplicado") == _assinatura_dados_civis(est)
+        else:
+            dados_conferem = resultado.get("infra_aplicado") == M.assinatura_dados_infra(
+                est.get("info"), est.get("decisoes"))
         if (resultado.get("rev") == rev and resultado.get("versao_regras") == VERSAO_REGRAS_MONTAGEM
                 and isinstance(origem, dict)
                 and origem.get("tipo") in ("nao_confirmado", "uniao", "misto", "sem_uniao")
-                and origem.get("tipo") == confirmar_recurso(origem, est.get("info"))["tipo"]):
-            return True
-    N.enviar("⚠️ Gere uma nova revisão em 📐 Orçar projeto para aplicar as regras vigentes e a origem de "
-             "✏️ Dados da obra antes de confirmar a juntada.",
+                and origem.get("tipo") == confirmar_recurso(origem, est.get("info"))["tipo"]
+                and dados_conferem
+                and _planilhas_publicadas_conferem(M, plan, resultado)):
+            return resultado
+    N.enviar("⚠️ Gere uma nova revisão em 📐 Orçar projeto para aplicar os dados da obra, as decisões "
+             "e as regras vigentes antes de confirmar a juntada.",
              botoes={"inline_keyboard": [[N.b("📐 Orçar projeto", f"op:ini:{digitos}")]]})
-    return False
+    return {}
 
 
-@FP.pesado("juntada de orçamento", processo=lambda digitos, rev_esperada=None: digitos, botao="oj:")
-def juntar_ao_sei(digitos, rev_esperada=None):
+def _assinatura_juntada(resultado, est):
+    return _hash_json_orcamento([resultado, est.get("numero"), est.get("info")])[:32]
+
+
+def _pedir_nova_confirmacao_juntada(digitos):
+    N.enviar("⚠️ Abra uma nova confirmação de juntada para a revisão publicada.",
+             botoes={"inline_keyboard": [[N.b("📎 Juntar ao SEI", f"oj:sei:{digitos}")]]})
+
+
+@FP.pesado("juntada de orçamento", processo=lambda digitos, confirmacao: digitos, botao="oj:")
+def juntar_ao_sei(digitos, confirmacao):
     M = _montagem()
     plan, est = _versao_final(digitos)
-    if not _revisao_compativel_para_juntada(M, digitos, est):
+    resultado = _revisao_compativel_para_juntada(M, digitos, est, plan)
+    if not resultado:
+        return
+    if confirmacao != _assinatura_juntada(resultado, est):
+        _pedir_nova_confirmacao_juntada(digitos)
         return
     numero = est.get("numero") or numero_do_processo(digitos)
-    if est.get("modalidade") == "retomada_edificacao":
-        if str(est.get("rev")) != rev_esperada or est.get("civil_aplicado") != _assinatura_dados_civis(est):
-            N.enviar("⚠️ Gere a revisão com as últimas decisões e devoluções e confirme a juntada nessa revisão.")
-            return
-    if not all(p.name and p.exists() for p in plan.values()):
-        N.enviar("❌ Não encontrei as três planilhas da versão final. Toque em 📐 Orçar projeto antes.")
-        return
     with _TRAVA_ORCANDO:
         if digitos in ORCANDO or M.estado_obra(digitos) != est:
             N.enviar("⚠️ O orçamento está sendo atualizado. Confirme a juntada na revisão publicada.")
@@ -2328,7 +2359,19 @@ def juntar_ao_sei(digitos, rev_esperada=None):
         if not N.tarefa.ocupar("juntar orçamento"):
             return
         try:
-            _juntar_ao_sei(M, digitos, plan, est, numero)
+            # Conferência e exportação leem a mesma cópia, mesmo se o original mudar após o clique.
+            dir_rev = M.pasta_obra(digitos) / f"R{est['rev']}"
+            with tempfile.TemporaryDirectory(prefix="juntada_", dir=dir_rev) as tmp:
+                try:
+                    copia = {p: Path(shutil.copyfile(a, Path(tmp) / f"{p}{a.suffix}")) for p, a in plan.items()}
+                    if M.hashes_planilhas(copia) != resultado["hashes_planilhas"]:
+                        _pedir_nova_confirmacao_juntada(digitos)
+                        return
+                    N._gravar_json_atomico(Path(tmp) / "resultado.json", resultado)
+                except OSError:
+                    _pedir_nova_confirmacao_juntada(digitos)
+                    return
+                _juntar_ao_sei(M, digitos, copia, est, numero)
         finally:
             N.tarefa.liberar()
     finally:
@@ -2496,6 +2539,9 @@ def _decisao_atual(it, decisoes):
     """(decisão gravada para o item, True se o valor do robô mudou mais de 2 % desde ela: volta a "a decidir")."""
     M = _montagem()
     d = next((x for x in decisoes if x.get("id") == it["id"]), None)
+    if not d and (legada := it.get("id_decisao_legada")):
+        d = next((x for x in decisoes if x.get("id") == legada
+                  and all(x.get(k) == it.get(k) for k in ("rev", "decisao", "justificativa", "quando"))), None)
     if d and it["id"] == "matriz-riscos" and d.get("documentos_matriz") != it.get("documentos_matriz"):
         return None, False
     ant, v = (d or {}).get("valor_robo"), it.get("valor")
@@ -3112,13 +3158,17 @@ def tratar_botao_orcar(acao, resto, msg_id, *, processo=""):
         N.editar(msg_id, f"✅ {N.esc(arq.name)} é agora a versão aprovada ({papel}). A próxima revisão parte dela.", html=True)
     elif acao == "oj" and sub == "sei":
         M = _montagem()
-        est = M.estado_obra(digitos)
-        if not _revisao_compativel_para_juntada(M, digitos, est):
+        plan, est = _versao_final(digitos)
+        if est.get("aprovada") and est.get("modalidade") != "retomada_edificacao":
+            N.editar(msg_id, "⏳ Vou montar uma nova revisão com as devoluções aprovadas. "
+                             "Confirme a juntada quando receber as três planilhas.")
+            N.em_thread(orcar_projeto, digitos)
             return
-        civil = est.get("modalidade") == "retomada_edificacao"
-        origem = "aprovada pelo orçamentista" if est.get("aprovada") else f"R{est.get('rev')}, que preparei"
-        confirma = f"oj:ok:{digitos}:{est.get('rev')}" if civil else f"oj:ok:{digitos}"
-        N.editar(msg_id, f"📎 <b>Juntar ao SEI</b> o orçamento ({origem}) do processo "
+        resultado = _revisao_compativel_para_juntada(M, digitos, est, plan)
+        if not resultado:
+            return
+        confirma = f"oj:ok:{digitos}:{_assinatura_juntada(resultado, est)}"
+        N.editar(msg_id, f"📎 <b>Juntar ao SEI</b> as três planilhas publicadas na R{est['rev']} do processo "
                        f"{N.esc(est.get('numero') or digitos)}?\nIncluo 3 PDFs como documento externo: Anexo V onerado, "
                        "Anexo V desonerado e Anexo VIII memória de cálculo. Antes, confiro a versão final; se houver "
                        "erro, não incluo nada. <b>Nada é assinado nem enviado.</b>", html=True,
@@ -3128,16 +3178,15 @@ def tratar_botao_orcar(acao, resto, msg_id, *, processo=""):
                  botoes={"inline_keyboard": [[N.b("📐 Orçar projeto", f"op:ini:{digitos}"),
                                               N.b("🗂️ Cartão", f"pc:{digitos}")]]})
     elif acao == "oj" and sub == "ok":
-        est = _montagem().estado_obra(digitos)
-        if est.get("modalidade") == "retomada_edificacao" and (
-                len(partes) != 3 or partes[2] != str(est.get("rev"))):
-            N.enviar("⚠️ Abra a confirmação de juntada na revisão atual.")
+        plan, est = _versao_final(digitos)
+        resultado = _revisao_compativel_para_juntada(_montagem(), digitos, est, plan)
+        if not resultado:
+            return
+        if len(partes) != 3 or partes[2] != _assinatura_juntada(resultado, est):
+            _pedir_nova_confirmacao_juntada(digitos)
             return
         N.editar(msg_id, "📎 Conferindo a versão final e juntando ao SEI…")
-        if est.get("modalidade") == "retomada_edificacao":
-            N.em_thread(juntar_ao_sei, digitos, partes[2])
-        else:
-            N.em_thread(juntar_ao_sei, digitos)
+        N.em_thread(juntar_ao_sei, digitos, partes[2])
     elif acao == "od" and sub == "lst":
         lista_decisoes(digitos, int(partes[2]) if len(partes) > 2 and partes[2].isdigit() else 1, msg_id)
     elif acao == "od" and sub in ("it", "m", "r", "a", "j") and len(partes) >= 4 and partes[3].isdigit():

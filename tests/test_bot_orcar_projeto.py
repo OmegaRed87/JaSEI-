@@ -55,7 +55,9 @@ class Base(unittest.TestCase):
                "conferencia": {"onerado": {"erros": erros}, "desonerado": {"erros": 0}}, "coerentes": coerentes,
                "planilhas": {k: str(v) for k, v in plan.items()}}
         if pronta_para_juntada:
-            res.update(versao_regras=VERSAO_REGRAS_MONTAGEM, origem_recurso=confirmar_recurso(None, est.get("info")))
+            res.update(versao_regras=VERSAO_REGRAS_MONTAGEM, origem_recurso=confirmar_recurso(None, est.get("info")),
+                       infra_aplicado=M.assinatura_dados_infra(est.get("info"), est.get("decisoes")),
+                       hashes_planilhas=M.hashes_planilhas(plan))
         (d / "resultado.json").write_text(json.dumps(res), encoding="utf-8")
         lev = L.levantamento([], escopo=escopo, o_que_entra=o_que_entra)
         (d / "levantamento.json").write_text(json.dumps(lev), encoding="utf-8")
@@ -388,7 +390,8 @@ class TestOrcarProjeto(Base):
         self.obra(pronta_para_juntada=True)
         sei_bot.G.tratar_botao_orcar("oj", f"sei:{DIG}", 1)
         self.assertEqual(self.preparar, [])
-        self.assertIn(f"oj:ok:{DIG}", self.botoes())
+        confirma = next(b for b in self.botoes() if b.startswith(f"oj:ok:{DIG}:"))
+        self.assertLessEqual(len(confirma.encode()), 64)
         pdfs = [self.p / n for n in M.NOMES_PDF.values()]
         for x in pdfs:
             x.write_bytes(b"%PDF")
@@ -396,13 +399,15 @@ class TestOrcarProjeto(Base):
                 patch.object(M, "pdfs", return_value=pdfs), \
                 patch.object(sei_bot.N, "verificar_sessao", return_value=0), \
                 patch.object(sei_bot.N, "Painel"), patch.object(sei_bot.N.tarefa, "ocupada", return_value=False):
-            sei_bot.G.tratar_botao_orcar("oj", f"ok:{DIG}", 1)
+            sei_bot.G.tratar_botao_orcar("oj", confirma.split(":", 1)[1], 1)
         self.assertEqual(self.preparar[0][:2], ["externo", NUM])
         novo = json.loads(Path(self.preparar[0][2]).read_text(encoding="utf-8"))
         self.assertEqual([Path(d["caminho"]).suffix for d in novo["classificacao"]], [".pdf"] * 3)
         self.assertTrue(all(d["formato"] == "nato-digital" for d in novo["classificacao"]))
 
     def juntar(self):
+        sei_bot.G.tratar_botao_orcar("oj", f"sei:{DIG}", 1)
+        confirma = next(b for b in self.botoes() if b.startswith(f"oj:ok:{DIG}:"))
         pdfs = [self.p / n for n in M.NOMES_PDF.values()]
         for x in pdfs:
             x.write_bytes(b"%PDF")
@@ -410,16 +415,22 @@ class TestOrcarProjeto(Base):
                 patch.object(M, "pdfs", return_value=pdfs), \
                 patch.object(sei_bot.N, "verificar_sessao", return_value=0), \
                 patch.object(sei_bot.N, "Painel"), patch.object(sei_bot.N.tarefa, "ocupada", return_value=False):
-            sei_bot.G.tratar_botao_orcar("oj", f"ok:{DIG}", 1)
+            sei_bot.G.tratar_botao_orcar("oj", confirma.split(":", 1)[1], 1)
         return Path(self.preparar[-1][2])
 
     def test_planilha_corrigida_volta_a_ser_juntada(self):
-        res = self.obra(pronta_para_juntada=True)
+        self.obra(pronta_para_juntada=True)
         sei = self.juntar()
         novo = json.loads(sei.read_text(encoding="utf-8"))
         novo["anexados"] = [d["arquivo"] for d in novo["classificacao"]]     # o SEI recebeu os três
         sei.write_text(json.dumps(novo), encoding="utf-8")
+        # Simula a publicação do novo conjunto após aplicar a correção.
+        res = self.obra(rev=2, pronta_para_juntada=True)
         Path(res["planilhas"]["onerado"]).write_bytes(b"corrigida")
+        res["hashes_planilhas"] = M.hashes_planilhas(res["planilhas"])
+        pasta = M.pasta_obra(DIG) / "R2"
+        (pasta / "resultado.json").write_text(json.dumps(res), encoding="utf-8")
+        (pasta / "sei.json").write_text(json.dumps(novo), encoding="utf-8")
         novo = json.loads(self.juntar().read_text(encoding="utf-8"))
         faltam = [d["arquivo"] for d in novo["classificacao"] if d["arquivo"] not in novo["anexados"]]
         self.assertEqual(len(faltam), 1)
@@ -510,19 +521,23 @@ class TestOrcarProjeto(Base):
 
     def test_juntar_bloqueado_com_erro_de_conferencia(self):
         self.obra(pronta_para_juntada=True)
+        sei_bot.G.tratar_botao_orcar("oj", f"sei:{DIG}", 1)
+        confirma = next(b for b in self.botoes() if b.startswith(f"oj:ok:{DIG}:"))
         with patch.object(M, "conferir_final", return_value={"erros": 2, "coerentes": True}), \
                 patch.object(sei_bot.N, "verificar_sessao", return_value=0), \
                 patch.object(sei_bot.N, "Painel"), patch.object(sei_bot.N.tarefa, "ocupada", return_value=False):
-            sei_bot.G.tratar_botao_orcar("oj", f"ok:{DIG}", 1)
+            sei_bot.G.tratar_botao_orcar("oj", confirma.split(":", 1)[1], 1)
         self.assertEqual(self.preparar, [])
         self.assertTrue(any("bloque" in t.lower() for t, _ in self.msgs))
 
     def test_juntar_trava_a_tarefa_antes_da_conferencia(self):
         self.obra(pronta_para_juntada=True)
+        sei_bot.G.tratar_botao_orcar("oj", f"sei:{DIG}", 1)
+        confirma = next(b for b in self.botoes() if b.startswith(f"oj:ok:{DIG}:"))
         vista = []
         with patch.object(M, "conferir_final",
                           side_effect=lambda p: (vista.append(sei_bot.N.tarefa.ocupada()), {"erros": 1, "coerentes": True})[1]):
-            sei_bot.G.juntar_ao_sei(DIG)
+            sei_bot.G.tratar_botao_orcar("oj", confirma.split(":", 1)[1], 1)
         self.assertEqual(vista, [True])
         self.assertFalse(sei_bot.N.tarefa.ocupada())               # liberada no fim, mesmo bloqueada
 
@@ -556,6 +571,127 @@ class TestOrcarProjeto(Base):
                     conferir.assert_not_called()
                     sessao.assert_not_called()
                 self.assertIn(f"op:ini:{DIG}", self.botoes())
+
+    def test_juntada_remonta_devolucoes_antes_de_pedir_confirmacao(self):
+        G = sei_bot.G
+        self.obra(rev=2, pronta_para_juntada=True)
+        for papel in M.PAPEIS:
+            antiga = self.p / f"{papel}.xlsx"
+            antiga.write_bytes(b"planilha municipal anterior")
+            M.marcar_aprovada(DIG, antiga, papel, "teste")
+        with patch.object(G, "orcar_projeto") as remontar, patch.object(G, "juntar_ao_sei") as juntar:
+            G.tratar_botao_orcar("oj", f"sei:{DIG}", 1)
+            remontar.assert_called_once_with(DIG)
+            juntar.assert_not_called()
+        self.assertFalse(any(b.startswith("oj:ok:") for b in self.botoes()))
+
+        self.ativar_etapas()
+        projeto = self.p / "projeto.dwg"
+        projeto.write_bytes(b"projeto")
+
+        def publicar(*args, origem_recurso, **kwargs):
+            self.assertTrue(all(p.read_bytes() == b"planilha municipal anterior"
+                                for p in G.modelos_para_orcar(DIG).values()))
+            self.assertEqual(origem_recurso["tipo"], "nao_confirmado")
+            resultado = self.obra(rev=3, pronta_para_juntada=True)
+            est = M.estado_obra(DIG)
+            est.pop("aprovada")
+            M.gravar_estado_obra(DIG, est)
+            return resultado
+
+        with patch.object(G, "arquivos_do_projeto", return_value=[projeto]), \
+             patch.object(G, "_recursos_processo", return_value={"tipo": "sem_uniao"}), \
+             patch.object(G, "numero_do_processo", return_value=NUM), \
+             patch.object(M, "revisar", side_effect=publicar) as revisar:
+            G.tratar_botao_orcar("oj", f"sei:{DIG}", 1)
+            revisar.assert_called_once()
+        self.assertEqual(self.preparar, [])
+        G.tratar_botao_orcar("oj", f"sei:{DIG}", 1)
+        self.assertIn("R3", self.msgs[-1][0])
+        self.assertTrue(any(b.startswith(f"oj:ok:{DIG}:") for b in self.botoes()))
+
+    def test_juntada_rejeita_planilhas_diferentes_do_registro(self):
+        G = sei_bot.G
+        resultado = self.obra(rev=2, pronta_para_juntada=True)
+        caminho = Path(resultado["planilhas"]["onerado"])
+        with patch.object(G, "juntar_ao_sei") as juntar:
+            for mudanca in ("caminho", "conteudo"):
+                with self.subTest(mudanca=mudanca):
+                    est = M.estado_obra(DIG)
+                    if mudanca == "caminho":
+                        substituta = self.p / caminho.name
+                        substituta.write_bytes(caminho.read_bytes())
+                        M.gravar_estado_obra(DIG, {**est, "ultima": {**est["ultima"], "onerado": str(substituta)}})
+                    else:
+                        M.gravar_estado_obra(DIG, {**est, "ultima": resultado["planilhas"]})
+                        caminho.write_bytes(b"alterada depois da montagem")
+                    G.tratar_botao_orcar("oj", f"sei:{DIG}", 1)
+                    self.assertEqual(self.botoes(), [f"op:ini:{DIG}"])
+            juntar.assert_not_called()
+
+    def test_confirmacao_de_infra_rejeita_revisao_ou_arquivo_alterado(self):
+        G = sei_bot.G
+        for rev, mudanca in ((2, "revisao"), (4, "arquivo")):
+            with self.subTest(mudanca=mudanca):
+                resultado = self.obra(rev=rev, pronta_para_juntada=True)
+                G.tratar_botao_orcar("oj", f"sei:{DIG}", rev)
+                botao = next(b for b in self.botoes() if b.startswith("oj:ok:"))
+                if mudanca == "revisao":
+                    self.obra(rev=rev + 1, pronta_para_juntada=True)
+                else:
+                    Path(resultado["planilhas"]["onerado"]).write_bytes(b"valores diferentes")
+                with patch.object(G, "juntar_ao_sei") as juntar:
+                    G.tratar_botao_orcar("oj", botao.split(":", 1)[1], rev)
+                    juntar.assert_not_called()
+                self.assertIn("confirma", self.msgs[-1][0].lower())
+
+    def test_juntada_revalida_confirmacao_ao_iniciar_tarefa(self):
+        G = sei_bot.G
+        self.obra(rev=2, pronta_para_juntada=True)
+        G.tratar_botao_orcar("oj", f"sei:{DIG}", 1)
+        botao = next(b for b in self.botoes() if b.startswith("oj:ok:"))
+        with patch.object(G.N, "em_thread") as agendar:
+            G.tratar_botao_orcar("oj", botao.split(":", 1)[1], 1)
+        agendar.assert_called_once()
+        tarefa, *args = agendar.call_args.args
+        self.obra(rev=3, pronta_para_juntada=True)
+        with patch.object(G, "_juntar_ao_sei") as juntar:
+            tarefa(*args)
+            juntar.assert_not_called()
+        self.assertIn("confirma", self.msgs[-1][0].lower())
+
+    def test_juntada_infra_exige_remontagem_quando_dados_ou_decisoes_mudam(self):
+        G = sei_bot.G
+        rev = 1
+        for campo in ("info", "decisoes"):
+            for etapa in ("abertura", "clique", "tarefa"):
+                with self.subTest(campo=campo, etapa=etapa):
+                    est = M.estado_obra(DIG)
+                    est.update(info={"largura_vala": 1.20}, decisoes=[])
+                    M.gravar_estado_obra(DIG, est)
+                    rev += 1
+                    self.obra(rev=rev, pronta_para_juntada=True)
+                    G.tratar_botao_orcar("oj", f"sei:{DIG}", 1)
+                    botao = next(b for b in self.botoes() if b.startswith("oj:ok:"))
+                    with patch.object(G.N, "em_thread") as agendar:
+                        G.tratar_botao_orcar("oj", botao.split(":", 1)[1], 1)
+                    agendar.assert_called_once()
+                    tarefa, *args = agendar.call_args.args
+                    est = M.estado_obra(DIG)
+                    est[campo] = ({"largura_vala": 2.40} if campo == "info" else [
+                        {"id": "escoramento", "decisao": "retirar", "justificativa": "Projeto revisado"},
+                    ])
+                    M.gravar_estado_obra(DIG, est)
+                    with patch.object(G, "_juntar_ao_sei") as juntar, patch.object(G.N, "em_thread") as fila:
+                        if etapa == "abertura":
+                            G.tratar_botao_orcar("oj", f"sei:{DIG}", 1)
+                        elif etapa == "clique":
+                            G.tratar_botao_orcar("oj", botao.split(":", 1)[1], 1)
+                        else:
+                            tarefa(*args)
+                        juntar.assert_not_called()
+                        fila.assert_not_called()
+                        self.assertEqual(self.botoes(), [f"op:ini:{DIG}"])
 
     def test_orcar_duas_vezes_ao_mesmo_tempo(self):
         sei_bot.G.ORCANDO.add(DIG)
@@ -1076,11 +1212,12 @@ class TestOrcarRetomadaCivil(Base):
         with patch.object(sei_bot.G, "juntar_ao_sei") as juntar:
             sei_bot.G.tratar_botao_orcar("oj", f"sei:{DIG}", 1)
             juntar.assert_not_called()
-            self.assertIn(f"oj:ok:{DIG}:2", self.botoes())
+            confirma = next(b for b in self.botoes() if b.startswith(f"oj:ok:{DIG}:"))
+            token = confirma.rsplit(":", 1)[1]
             sei_bot.G.tratar_botao_orcar("oj", f"ok:{DIG}:1", 1)
             juntar.assert_not_called()
-            sei_bot.G.tratar_botao_orcar("oj", f"ok:{DIG}:2", 1)
-            juntar.assert_called_once_with(DIG, "2")
+            sei_bot.G.tratar_botao_orcar("oj", confirma.split(":", 1)[1], 1)
+            juntar.assert_called_once_with(DIG, token)
 
         def exportar(arquivo, destino):
             self.assertIn("R2", destino.parts)
@@ -1095,11 +1232,17 @@ class TestOrcarRetomadaCivil(Base):
             destino.write_bytes(b"%PDF-simulado")
             return destino
 
+        def conferir_copia(planilhas):
+            self.assertEqual(M.hashes_planilhas(planilhas), r["hashes_planilhas"])
+            self.assertEqual(json.loads((planilhas["onerado"].parent / "resultado.json").read_text()), r)
+            self.assertTrue(all(planilhas[p] != Path(r["planilhas"][p]) for p in M.PAPEIS))
+            return {"erros": 0, "coerentes": True}
+
         with patch.object(sei_bot.G.SC, "sessao_para_tarefa", return_value=0), \
              patch.object(sei_bot.N, "Painel"), patch.object(sei_orcamento, "exportar_pdf", side_effect=exportar), \
-             patch.object(M, "conferir_final", return_value={"erros": 0, "coerentes": True}) as conferir:
-            sei_bot.G.tratar_botao_orcar("oj", f"ok:{DIG}:2", 1)
-        conferir.assert_called_once_with({papel: Path(nome) for papel, nome in r["planilhas"].items()})
+             patch.object(M, "conferir_final", side_effect=conferir_copia) as conferir:
+            sei_bot.G.tratar_botao_orcar("oj", confirma.split(":", 1)[1], 1)
+        conferir.assert_called_once()
         self.assertEqual(len(self.preparar), 1, self.msgs)
         anexos = json.loads(Path(self.preparar[0][-1]).read_text())["classificacao"]
         self.assertEqual([Path(a["caminho"]).name for a in anexos], list(M.NOMES_PDF.values()))

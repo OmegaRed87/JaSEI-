@@ -4,8 +4,10 @@ A planilha-modelo é uma "máquina": as abas de itens puxam a quantidade das aba
 O robô só preenche as células de entrada (sem fórmula) da 'L. GAP ', insere/apaga linhas sem quebrar as
 fórmulas, e acrescenta as abas ORIGEM e DIVERGÊNCIAS. Onde há fórmula no modelo, não escreve."""
 import ast
+import hashlib
 import operator
-from contextlib import closing
+from collections import Counter
+from contextlib import ExitStack, closing
 from copy import deepcopy
 import re
 import unicodedata
@@ -1435,13 +1437,18 @@ def _identidade_cotacao_infra(tipo, especificacao, un, regimes, referencia):
     return tipo, texto, unidade_civil(un), tuple(sorted(regimes)), referencia
 
 
-def _anotar_normas_infra(wb, modelo, res, lev, info, decisoes):
+def _abas_normativas(wb):
+    return {t: layout for t, layout in _abas_de_servico(wb).items() if not norm_rotulo(t).startswith("mapa")}
+
+
+def _anotar_normas_infra(wb, modelo, res, lev, info, decisoes, *, linhas=None, vinculos=None, origens=None):
     mapa_anterior, devolvidas = _mapa_infra(wb)
-    serv = {t: layout for t, layout in _abas_de_servico(wb).items() if not norm_rotulo(t).startswith("mapa")}
+    serv = _abas_normativas(wb)
     decisao_referencia = mapa_anterior is not None and (
         mapa_anterior.cell(row=1, column=len(titulos_mapa()) + 2).value == DECISAO_REFERENCIA_MAPA)
     reutilizadas = _aplicar_normas_infra(
-        wb, modelo, serv, res, info, decisoes, devolvidas=devolvidas, decisao_referencia=decisao_referencia)
+        wb, modelo, serv, res, info, decisoes, devolvidas=devolvidas, decisao_referencia=decisao_referencia,
+        linhas=linhas, vinculos=vinculos, origens=origens)
     _abas_novas(wb, lev, res)
     nome_mapa = mapa_anterior.title if mapa_anterior is not None else "Mapa"
     if mapa_anterior is not None:
@@ -1646,10 +1653,125 @@ def _decisao_normativa(id_, descricao, motivo, *, tipo_normativo=None, celulas=(
         "novo_valor": aceita.get("novo_valor"), "justificativa": aceita.get("justificativa"),
         "servidor": aceita.get("servidor"), "quando": aceita.get("quando"), "rev": aceita.get("rev"),
         **({"tipo_normativo": tipo_normativo} if tipo_normativo else {}),
+        **({"id_decisao_legada": aceita["id"]} if aceita.get("id") and aceita["id"] != id_ else {}),
     }
 
 
-def _aplicar_normas_infra(wb, modelo, serv, res, info, decisoes, *, devolvidas=None, decisao_referencia=False):
+def _linhas_normativas(wb, modelo, serv, *, historico=False):
+    linhas = {t: [] for t in serv}
+    with closing(openpyxl.load_workbook(modelo, read_only=True, data_only=True)) as valores:
+        for t, (lin, cols) in serv.items():
+            ws = wb[t]
+            linhas_cache = valores[t].iter_rows(min_row=lin + 2, max_row=ws.max_row, values_only=True)
+            for r, linha_cache in enumerate(linhas_cache, lin + 2):
+                nao_lidos = set()
+
+                def campo(k):
+                    col = cols.get(k)
+                    if col is None:
+                        return None
+                    v = ws.cell(r, col).value
+                    if formula(v):
+                        conta = _conta(v)
+                        valor = conta if conta is not None else linha_cache[col - 1] if col <= len(linha_cache) else None
+                        if valor is None:
+                            nao_lidos.add(k)
+                        return valor
+                    return v
+
+                item_num = str(campo("item") or "").strip()
+                desc_txt = str(campo("descricao") or "").strip()
+                un = str(campo("un") or "").strip()
+                tabela = str(campo("tabela") or "").strip()
+                cod = str(campo("codigo") or "").strip()
+                quant = numero(campo("quant"))
+                # Um parcial positivo também comprova quantidade positiva quando o cache
+                # da quantidade não está disponível (por exemplo, vínculo externo).
+                parcial = numero(campo("parcial"))
+                if (norm_rotulo(desc_txt).startswith(("subtotal", "total geral"))
+                        or un in ("-", "–", "—") or (
+                        quant is not None and quant <= 0 or not historico and quant is None and (parcial or 0) <= 0)):
+                    continue
+                if historico and nao_lidos.intersection({"item", "descricao", "un", "tabela", "codigo"}):
+                    raise ValueError(f"Identidade de serviço sem valor registrado em {t}, linha {r}")
+                if not desc_txt:
+                    continue
+                celula_item = ws.cell(r, cols.get("item", cols["descricao"])).coordinate
+                linhas[t].append((r, item_num or r, desc_txt, un, tabela, cod, campo("unit"), f"{t}!{celula_item}"))
+    return linhas
+
+
+def _identidade_decisao_servico(descricao, un):
+    _, texto, unidade, _, _ = _identidade_cotacao_infra("servico", descricao, un, (), ())
+    return texto, unidade
+
+
+def _vinculos_decisoes_normativas(regimes):
+    linhas_decisao = []
+    mesmas_especificacoes = set()
+    for regime, abas in regimes.items():
+        contagem = Counter()
+        for titulo, linhas in abas.items():
+            for _, item, desc, un, tabela, cod, _, endereco in linhas:
+                chave = f"{titulo.strip()}:{item}"
+                identidade = _identidade_decisao_servico(desc, un)
+                contagem[chave, identidade] += 1
+                campos = (*identidade, normalizar_fonte_infra(tabela, cod), cod)
+                linhas_decisao.append((regime, endereco, chave, identidade, campos))
+        mesmas_especificacoes.update(par for par, n in contagem.items() if n > 1)
+    ids, servicos = {}, {}
+    for regime, endereco, chave, identidade, campos in linhas_decisao:
+        if (chave, identidade) in mesmas_especificacoes:
+            campos = (*campos, regime, endereco)
+        sufixo = "@" + hashlib.sha256(json.dumps(campos, ensure_ascii=False).encode()).hexdigest()[:24]
+        ids[regime, endereco] = chave + sufixo
+        servicos.setdefault(chave, {}).setdefault(sufixo, []).append(f"{endereco} ({regime})")
+    return ids, servicos
+
+
+_ID_DECISAO_SERVICO = re.compile(r"(norma:(?:verba|mediana|fonte|adequacao|ramo):)(.+?)(@[0-9a-f]{24})?$")
+
+
+def _vinculos_revisao_legada(dir_rev):
+    """Usa os arquivos publicados da revisão em que a decisão foi registrada."""
+    try:
+        resultado = json.loads((dir_rev / "resultado.json").read_text(encoding="utf-8"))
+        if not isinstance(resultado, dict) or resultado.get("rev") != int(dir_rev.name[1:]):
+            return set(), {}
+        planilhas = {papel: dir_rev / f"{papel}.xlsx" for papel in PAPEIS}
+        if resultado.get("hashes_planilhas") and hashes_planilhas(planilhas) != resultado["hashes_planilhas"]:
+            return set(), {}
+        linhas = {}
+        for papel in ("onerado", "desonerado"):
+            with closing(openpyxl.load_workbook(planilhas[papel], keep_links=False)) as wb:
+                linhas[papel] = _linhas_normativas(wb, planilhas[papel], _abas_normativas(wb), historico=True)
+        decisoes = resultado.get("decididos")
+        ids = {d["id"] for d in decisoes if isinstance(d, dict) and isinstance(d.get("id"), str)} \
+            if isinstance(decisoes, list) else set()
+        return ids, _vinculos_decisoes_normativas(linhas)[1]
+    except (OSError, ValueError, KeyError, SyntaxError, zipfile.BadZipFile, openpyxl.utils.exceptions.InvalidFileException):
+        return set(), {}
+
+
+def _origens_decisoes_legadas(base_dir, rev, decisoes):
+    revisoes, origens = {}, {}
+    for d in decisoes or []:
+        id_ = d.get("id") or ""
+        item = _ID_DECISAO_SERVICO.fullmatch(id_)
+        anterior = d.get("rev")
+        if not item or item[3] or type(anterior) is not int or not 0 < anterior < rev:
+            continue
+        if anterior not in revisoes:
+            revisoes[anterior] = _vinculos_revisao_legada(base_dir.parent / f"R{anterior}")
+        ids, servicos = revisoes[anterior]
+        vinculos = servicos.get(item[2], {})
+        if id_ in ids and len(vinculos) == 1:
+            origens[id_] = next(iter(vinculos))
+    return origens
+
+
+def _aplicar_normas_infra(wb, modelo, serv, res, info, decisoes, *, devolvidas=None, decisao_referencia=False,
+                         linhas=None, vinculos=None, origens=None):
     """Aplica parâmetros legais (Lei 14.133 e IN 004/2026) à infraestrutura sem alterar os números."""
     info = info or {}
     origem = confirmar_recurso(info.get("origem_recurso"), info)
@@ -1708,8 +1830,31 @@ def _aplicar_normas_infra(wb, modelo, serv, res, info, decisoes, *, devolvidas=N
     referencias_servicos = {}
     fontes_usadas = set()
     indices = {}
-    valores = openpyxl.load_workbook(modelo, read_only=True, data_only=True)
-    for t, (lin, cols) in serv.items():
+    if linhas is None:
+        linhas = _linhas_normativas(wb, modelo, serv)
+    if vinculos is None:
+        vinculos = _vinculos_decisoes_normativas({res["regime"]: linhas})
+    ids_servicos, servicos = vinculos
+    res["itens_normativos_repetidos"] = sorted(chave for chave, por_id in servicos.items() if len(por_id) > 1)
+    historico = []
+    for id_, decisao in list(gravadas.items()):
+        item = _ID_DECISAO_SERVICO.fullmatch(id_)
+        if not item:
+            continue
+        prefixo, chave, sufixo = item.groups()
+        alternativas = servicos.get(chave, {})
+        confirmado = sufixo or (origens or {}).get(id_)
+        if confirmado in alternativas:
+            gravadas.setdefault(prefixo + chave + confirmado, decisao)
+            continue
+        historico.append(decisao)
+        if alternativas:
+            enderecos = sorted({endereco for locais in alternativas.values() for endereco in locais})
+            revisao = f" da R{decisao['rev']}" if decisao.get("rev") else ""
+            res["alertas"].append(f"{id_}: a confirmar o vínculo da justificativa anterior{revisao} com "
+                                  f"{', '.join(enderecos)}. Confira e decida por serviço em Decisões.")
+    res["decisoes_normativas_historicas"] = historico
+    for t, (_, cols) in serv.items():
         grupo_nome = t.strip()
         ramo = classificacao_grupos[grupo_nome]
         if grupos_obra == {"transportes"} and re.search(
@@ -1723,43 +1868,21 @@ def _aplicar_normas_infra(wb, modelo, serv, res, info, decisoes, *, devolvidas=N
                                                        f"Enquadramento do grupo {grupo_nome} (parâmetro I)", mot, gravadas=gravadas))
             res["alertas"].append(f"Grupo {grupo_nome}: {mot}")
         ws = wb[t]
-        linhas_cache = valores[t].iter_rows(min_row=lin + 2, max_row=ws.max_row, values_only=True)
-        for r, linha_cache in enumerate(linhas_cache, lin + 2):
-            def campo(k):
-                col = cols.get(k)
-                if col is None:
-                    return None
-                v = ws.cell(r, col).value
-                if formula(v):
-                    conta = _conta(v)
-                    return conta if conta is not None else linha_cache[col - 1] if col <= len(linha_cache) else None
-                return v
-
-            item_num = str(campo("item") or "").strip()
-            desc_txt = str(campo("descricao") or "").strip()
-            un = str(campo("un") or "").strip()
-            tabela = str(campo("tabela") or "").strip()
-            cod = str(campo("codigo") or "").strip()
-            quant = numero(campo("quant"))
-            # Um parcial positivo também comprova quantidade positiva quando o cache
-            # da quantidade não está disponível (por exemplo, vínculo externo).
-            parcial = numero(campo("parcial"))
-            if (not desc_txt or norm_rotulo(desc_txt).startswith(("subtotal", "total geral"))
-                    or un in ("-", "–", "—") or (
-                    quant is not None and quant <= 0 or quant is None and (parcial or 0) <= 0)):
-                continue
-            rotulo = f"{grupo_nome} item {item_num or r}"
+        for r, item_num, desc_txt, un, tabela, cod, unit, endereco in linhas[t]:
+            fonte = normalizar_fonte_infra(tabela, cod)
+            item_decisao = ids_servicos[res["regime"], endereco]
+            rotulo = f"{grupo_nome} item {item_num}"
+            rotulo_decisao = f"{rotulo} ({endereco}, {res['regime']})"
             if verba({"un": un, "descricao": desc_txt}):
                 cel_v = ws.cell(r, cols["un"] if "un" in cols else cols["descricao"]).coordinate
                 mot_v = "Verba vedada. Uso excepcional exige composição de custos ou orçamento estimado e decisão (IN 004, art. 19, §§ 1º e 2º)."
-                res["decididos"].append(_decisao_normativa(f"norma:verba:{grupo_nome}:{item_num or r}",
-                                                           f"{rotulo} — {desc_txt[:60]}", mot_v,
+                res["decididos"].append(_decisao_normativa(f"norma:verba:{item_decisao}",
+                                                           f"{rotulo_decisao} — {desc_txt[:60]}", mot_v,
                                                            celulas=[f"{grupo_nome}!{cel_v}"], gravadas=gravadas))
                 res["alertas"].append(f"{rotulo}: unidade 'verba' vedada em regra (IN 004, art. 19, §§ 1º e 2º).")
-            fonte = normalizar_fonte_infra(tabela, cod)
             if fonte:
                 fontes_usadas.add((fonte, solicitadas.get(fonte, ""), ""))
-            if fonte in ("SINAPI", "SICRO") and solicitadas.get(fonte) and campo("unit") is not None:
+            if fonte in ("SINAPI", "SICRO") and solicitadas.get(fonte) and unit is not None:
                 from sei_orcamento import oficial_do_item
                 from sei_tabelas import indice
                 if fonte not in indices:
@@ -1768,19 +1891,19 @@ def _aplicar_normas_infra(wb, modelo, serv, res, info, decisoes, *, devolvidas=N
                 oficial = oficial_do_item(indices, tab, cod, res["regime"])
                 if oficial and len(oficial[0]) > 3:
                     mediana = _num(oficial[0][3])
-                    unitario = numero(campo("unit"))
+                    unitario = numero(unit)
                     if mediana is not None and unitario is not None and unitario > mediana:
                         motivo = f"Preço unitário {unitario} supera a mediana publicada de {mediana} (IN 004, art. 23, § 1º)."
                         res["alertas"].append(f"{rotulo}: {motivo}")
                         res["decididos"].append(_decisao_normativa(
-                            f"norma:mediana:{grupo_nome}:{item_num or r}", rotulo, motivo, gravadas=gravadas))
+                            f"norma:mediana:{item_decisao}", rotulo_decisao, motivo, gravadas=gravadas))
             motivo_cotacao = None
             consultas_locais = []
             ramo_c = ramo if ramo != "duvida" else "infraestrutura"
             if divergencia_normativa({"fonte": fonte, "tabela": tabela, "codigo": cod}, origem):
                 cel_f = ws.cell(r, cols["tabela"] if "tabela" in cols else cols["descricao"]).coordinate
-                dec_div = _decisao_normativa(f"norma:fonte:{grupo_nome}:{item_num or r}",
-                                             f"{rotulo} — {desc_txt[:60]}", AVISO_UNIAO,
+                dec_div = _decisao_normativa(f"norma:fonte:{item_decisao}",
+                                             f"{rotulo_decisao} — {desc_txt[:60]}", AVISO_UNIAO,
                                              tipo_normativo="fonte_fora_da_ordem",
                                              celulas=[f"{grupo_nome}!{cel_f}"], gravadas=gravadas)
                 res["decididos"].append(dec_div)
@@ -1791,15 +1914,13 @@ def _aplicar_normas_infra(wb, modelo, serv, res, info, decisoes, *, devolvidas=N
             elif (origem.get("tipo") == "sem_uniao" and fonte
                   and fonte not in {"SICRO", "SINAPI", "GOINFRA", "ANP", "COMPOSICAO_PROPRIA"}):
                 res["decididos"].append(_decisao_normativa(
-                    f"norma:adequacao:{grupo_nome}:{item_num or r}", f"{rotulo} — {desc_txt[:60]}",
+                    f"norma:adequacao:{item_decisao}", f"{rotulo_decisao} — {desc_txt[:60]}",
                     f"Justifique a adequação de {fonte} ao objeto e a prioridade das fontes anteriores, conforme os arts. 15 e 16 da IN 004.",
                     tipo_normativo="adequacao_fonte", gravadas=gravadas))
             elif (not fonte or (cod in ("", "-") and fonte not in ("COMPOSICAO_PROPRIA", "ANP"))):
                 motivo_cotacao = "Item sem código na tabela"
 
             referencia = [fonte, cod, solicitadas.get(fonte, "")]
-            celula_item = ws.cell(r, cols.get("item", cols["descricao"])).coordinate
-            endereco = f"{t}!{celula_item}"
             if explicitas:
                 identidade = _identidade_cotacao_infra("servico", desc_txt, un, [res["regime"]], referencia)
                 for vinculo in (rotulo, f"{grupo_nome} {item_num or r}", endereco):
@@ -1819,9 +1940,8 @@ def _aplicar_normas_infra(wb, modelo, serv, res, info, decisoes, *, devolvidas=N
                 motivo = f"{fonte} no item. Justifique a ausência ou inadequação de {esperado} (parâmetro I)."
                 res["alertas"].append(f"{rotulo}: {motivo}")
                 res["decididos"].append(_decisao_normativa(
-                    f"norma:ramo:{grupo_nome}:{item_num or r}", rotulo, motivo,
+                    f"norma:ramo:{item_decisao}", rotulo_decisao, motivo,
                     tipo_normativo="adequacao_fonte", gravadas=gravadas))
-    valores.close()
 
     for base, linhas in linhas_cotacao.items():
         if len(linhas) == 1:
@@ -2405,6 +2525,19 @@ def _coerentes(res, saidas):
     return True
 
 
+def hashes_planilhas(planilhas):
+    hashes = {}
+    for papel in PAPEIS:
+        with Path(planilhas[papel]).open("rb") as arq:
+            hashes[papel] = hashlib.file_digest(arq, "sha256").hexdigest()
+    return hashes
+
+
+def assinatura_dados_infra(info, decisoes):
+    dados = json.dumps([info or {}, decisoes or []], sort_keys=True)
+    return hashlib.sha256(dados.encode()).hexdigest()
+
+
 def _resultado(dig, rev, obra, lev, res, saidas, base_dir, extra=None):
     import sei_orcamento
     out = {"rev": rev, "obra": obra, "feito_em": date.today().isoformat(), "arquivos": lev.get("arquivos", []),
@@ -2416,19 +2549,30 @@ def _resultado(dig, rev, obra, lev, res, saidas, base_dir, extra=None):
     decisoes_resultado = {}
     valores_grupos = {}
     bdi_recalculado = {}
-    for papel in ("onerado", "desonerado"):
-        dados = res[papel]
-        with tempfile.TemporaryDirectory(dir=base_dir) as tmp:
+    with ExitStack() as recursos:
+        calculadas, planilhas, linhas = {}, {}, {}
+        for papel in ("onerado", "desonerado"):
+            tmp = recursos.enter_context(tempfile.TemporaryDirectory(dir=base_dir))
             copia, al = copia_com_tabelas_locais(saidas[papel], Path(tmp) / f"{papel}.xlsx")
             out["alertas"] += [f"[{papel}] {a}" for a in al]
-            calc = recalcular(copia)
+            calc = calculadas[papel] = recalcular(copia)
+            if "_normas" in res[papel]:
+                wb = planilhas[papel] = recursos.enter_context(closing(openpyxl.load_workbook(saidas[papel], keep_links=True)))
+                linhas[papel] = _linhas_normativas(wb, calc, _abas_normativas(wb))
+
+        vinculos = _vinculos_decisoes_normativas(linhas)
+        _, decisoes = res["onerado"].get("_normas", (None, None))
+        origens = _origens_decisoes_legadas(base_dir, rev, decisoes)
+        for papel, calc in calculadas.items():
+            dados = res[papel]
             out[f"total_{papel}"] = total_geral(calc)
             if "_normas" in dados:
                 info, gravadas = dados.pop("_normas")
                 bdi_recalculado[papel] = _ler_bdi_planilha(calc, papel)
-                with closing(openpyxl.load_workbook(saidas[papel], keep_links=True)) as wb:
-                    _anotar_normas_infra(wb, calc, dados, lev, info, gravadas)
-                    wb.save(saidas[papel])
+                wb = planilhas[papel]
+                _anotar_normas_infra(wb, calc, dados, lev, info, gravadas, linhas=linhas[papel],
+                                     vinculos=vinculos, origens=origens)
+                wb.save(saidas[papel])
             for d in dados.get("decididos") or []:
                 if papel == "desonerado" and not (
                         d["id"].startswith(("norma:", "edicao-")) or d.get("tipo_normativo") or d["id"] in decisoes_resultado):
@@ -2446,13 +2590,16 @@ def _resultado(dig, rev, obra, lev, res, saidas, base_dir, extra=None):
             valores_grupos[papel] = {nome.strip(): total for nome, total in (conf.get("totais_abas") or {}).items()}
             out["conferencia"][papel] = {"erros": sum(1 for a in conf.get("achados", []) if a.get("nivel") == "erro"),
                                          "achados": conf.get("achados", [])[:40]}
-        anteriores = set(res["onerado"]["alertas"]) if papel == "desonerado" else set()
-        out["alertas"] += [f"[{papel}] {a}" for a in dados["alertas"] if a not in anteriores]
+            anteriores = set(res["onerado"]["alertas"]) if papel == "desonerado" else set()
+            out["alertas"] += [f"[{papel}] {a}" for a in dados["alertas"] if a not in anteriores]
     out["decididos"] = list(decisoes_resultado.values())
     out.update(extra or {})
     r_one = res.get("onerado") or {}
     origem = r_one.get("origem_recurso") or confirmar_recurso(None, {})
     r_des = res["desonerado"]
+    out["itens_normativos_repetidos"] = r_one.get("itens_normativos_repetidos", [])
+    out["decisoes_normativas_historicas"] = list({d["id"]: d for dados in (r_one, r_des)
+                                                  for d in dados.get("decisoes_normativas_historicas", [])}.values())
     classificacao = {**(r_des.get("classificacao_grupos") or {}), **(r_one.get("classificacao_grupos") or {})}
     ramos = set(classificacao.values()) - {"duvida"}
     ramo_obra = next(iter(ramos)) if len(ramos) == 1 else "infraestrutura"
@@ -2532,6 +2679,7 @@ def _resultado(dig, rev, obra, lev, res, saidas, base_dir, extra=None):
     )
     gravar_atomico(jpr, texto_jpr)
     out["justificativa_preco_referencial"] = str(jpr)
+    out["hashes_planilhas"] = hashes_planilhas(saidas)
     # 2026-12-05.9 (dono): publica o JSON inteiro de uma vez.
     gravar_atomico(base_dir / "resultado.json", json.dumps(out, ensure_ascii=False, indent=1, default=str))
     return out
@@ -2612,6 +2760,9 @@ def montar_orcamento(numero, arquivos, modelos, obra, rev, lev=None, decisoes=No
     lev = lev or sei_levantamento.levantamento(arquivos, escopo=escopo, o_que_entra=o_que_entra)
     est0 = estado_obra(dig)
     info, aprovada0 = dict(est0.get("info") or {}), est0.get("aprovada")   # info: formulário "Informações da obra" do bot
+    # Os três arquivos precisam refletir os mesmos dados e decisões.
+    decisoes = est0.get("decisoes") if decisoes is None else decisoes
+    infra_aplicado = assinatura_dados_infra(info, decisoes)
     if origem_recurso is not None:
         info["origem_recurso"] = origem_recurso
     # 2026-12-05.9 (dono): publica o JSON inteiro de uma vez.
@@ -2626,10 +2777,10 @@ def montar_orcamento(numero, arquivos, modelos, obra, rev, lev=None, decisoes=No
         for papel in PAPEIS:
             saidas[papel] = base_dir / f"{papel}.xlsx"
             res[papel] = preencher(caminhos_tmp[papel], lev, saidas[papel], obra, papel, info=info,
-                                   decisoes=decisoes if decisoes is not None else estado_obra(dig).get("decisoes"))
+                                   decisoes=decisoes)
     out = _resultado(dig, rev, obra, lev, res, saidas, base_dir,
                      {"numero": numero, "modelos": {p: str(m) for p, m in modelos.items()},
-                      "data_edital": info.get("data_edital")})
+                      "data_edital": info.get("data_edital"), "infra_aplicado": infra_aplicado})
     est = estado_obra(dig)
     est.update(rev=rev, obra=obra, numero=numero, ultima={p: str(s) for p, s in saidas.items()})
     if est.get("aprovada") == aprovada0:                  # a base aprovada já foi consumida por esta rodada;
@@ -2818,6 +2969,8 @@ def revisar(numero, arquivos, obra=None, lev=None, decisoes=None, escopo=None, o
     # 2026-12-05.9 (dono): publica o JSON inteiro de uma vez.
     gravar_atomico(base_dir / "levantamento.json", json.dumps(lev, ensure_ascii=False, indent=1, default=str))
     info = dict(est.get("info") or {})
+    decisoes = est.get("decisoes") if decisoes is None else decisoes
+    infra_aplicado = assinatura_dados_infra(info, decisoes)
     if origem_recurso is not None:
         info["origem_recurso"] = origem_recurso
     res, saidas, pintadas = {}, {}, {}
@@ -2834,13 +2987,13 @@ def revisar(numero, arquivos, obra=None, lev=None, decisoes=None, escopo=None, o
             ant = {_chave(t): t for t in (lev_ant.get("gap") or {}).get("trechos") or []}
             res[papel] = preencher(modelo, lev, saidas[papel], obra, papel, anterior=ant,
                                     info=info,
-                                    decisoes=decisoes if decisoes is not None else est.get("decisoes"))
+                                    decisoes=decisoes)
             valores = {(e["aba"], e["celula"]): wb0[e["aba"]][e["celula"]].value
                        for e in res[papel]["escritas"] if e["aba"] in wb0.sheetnames}
             pintadas[papel] = _comparativo(saidas[papel], comp, valores, res[papel]["escritas"])
     out = _resultado(dig, rev, obra, lev, res, saidas, base_dir,
                      {"numero": numero, "comparativo": comp, "base": base, "pintadas": pintadas,
-                      "data_edital": info.get("data_edital")})
+                      "data_edital": info.get("data_edital"), "infra_aplicado": infra_aplicado})
     aprovada0 = est.get("aprovada")
     est = estado_obra(dig)                                # relida: info/decisões/aprovada gravadas durante a revisão
     est.update(rev=rev, obra=obra, numero=numero, ultima={p: str(s) for p, s in saidas.items()})

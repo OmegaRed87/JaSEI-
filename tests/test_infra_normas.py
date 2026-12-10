@@ -554,6 +554,155 @@ class TestMontagemInfraNormas(unittest.TestCase):
         self.assertEqual(r["cotacoes"][cotacoes["Tubo DN 300"]["id"]]["preco"], 80)
         self.assertIsNone(r["cotacoes"][cotacoes["Caixa de inspeção"]["id"]]["preco"])
 
+    def test_itens_repetidos_exigem_decisoes_de_fonte_individuais(self):
+        modelo = self._mods(aba_extra="DRENAGEM", linha_extra={
+            "A": "9.1", "B": "I-G", "C": "300", "D": "Tubo DN 300", "E": "m", "G": 2,
+        })["onerado"]
+        with closing(openpyxl.load_workbook(modelo)) as wb:
+            for col, valor in {"A": "9.1", "B": "I-G", "C": "301", "D": "Caixa de inspeção", "E": "un", "G": 1}.items():
+                wb["DRENAGEM"][f"{col}11"] = valor
+            wb.save(modelo)
+        legada = {"id": "norma:fonte:DRENAGEM:9.1", "decisao": "manter", "justificativa": "Vistoria do tubo"}
+        info = {"origem_recurso": {"tipo": "uniao"}}
+        saida = self.p / "revisao.xlsx"
+        r = M.preencher(modelo, lev_completo(), saida, "Rua", "onerado", info=info, decisoes=[legada])
+        decisoes = r["divergencias_normativas"]
+        self.assertEqual(len({d["id"] for d in decisoes}), 2)
+        self.assertTrue(all(d["decisao"] == "a decidir" and not d["justificativa"] for d in decisoes))
+        self.assertTrue(any("a confirmar" in a and "DRENAGEM!A10" in a and "DRENAGEM!A11" in a for a in r["alertas"]))
+        self.assertEqual(r["decisoes_normativas_historicas"], [legada])
+
+        tubo = next(d for d in decisoes if "Tubo" in d["descricao"])
+        r = M.preencher(modelo, lev_completo(), saida, "Rua", "onerado",
+                        info=info, decisoes=[legada, {**legada, "id": tubo["id"]}])
+        tubo, caixa = r["divergencias_normativas"]
+        self.assertEqual((tubo["decisao"], tubo["justificativa"]), ("manter", "Vistoria do tubo"))
+        self.assertEqual((caixa["decisao"], caixa["justificativa"]), ("a decidir", None))
+
+    def test_resultado_preserva_decisoes_dos_dois_servicos_e_a_legada_no_historico(self):
+        mods = self._mods(aba_extra="DRENAGEM", linha_extra={
+            "A": "9.1", "B": "I-G", "C": "300", "D": "Tubo DN 300", "E": "m", "G": 2,
+        })
+        with closing(openpyxl.load_workbook(mods["onerado"])) as wb:
+            for col, valor in {"A": "9.1", "B": "I-G", "C": "301", "D": "Caixa de inspeção", "E": "un", "G": 1}.items():
+                wb["DRENAGEM"][f"{col}11"] = valor
+            wb.save(mods["onerado"])
+        with closing(openpyxl.load_workbook(mods["desonerado"])) as wb:
+            for col, valor in {"C": "301", "D": "Caixa de inspeção", "E": "un", "G": 1}.items():
+                wb["DRENAGEM"][f"{col}10"] = valor
+            wb.save(mods["desonerado"])
+        legada = {"id": "norma:fonte:DRENAGEM:9.1", "decisao": "manter", "justificativa": "Vistoria do tubo"}
+        args = {"lev": lev_completo(), "decisoes": [legada], "origem_recurso": {"tipo": "uniao"}}
+        numero = "23.18.000001744-2"
+        r = M.montar_orcamento(numero, [], mods, "Rua", 1, **args)
+        decisoes = [d for d in r["decididos"] if d["id"].startswith(legada["id"])]
+        self.assertEqual(len(decisoes), 2)
+        self.assertTrue(all(d["decisao"] == "a decidir" for d in decisoes))
+        self.assertEqual(r["decisoes_normativas_historicas"], [legada])
+        caixa_id = next(d["id"] for d in decisoes if "Caixa" in d["descricao"])
+        with closing(openpyxl.load_workbook(r["planilhas"]["desonerado"])) as wb:
+            caixa = next(row for row in wb["DECISÕES"].values if row[1] == caixa_id)
+            self.assertEqual(caixa[6], "a decidir")
+
+        # A justificativa antiga continua sem vínculo depois de retirar a linha do tubo.
+        finais = {**mods, "onerado": mods["desonerado"]}
+        r = M.montar_orcamento(numero, [], finais, "Rua", 2, **args)
+        caixa, = [d for d in r["decididos"] if d["id"].startswith(legada["id"])]
+        self.assertEqual((caixa["id"], caixa["decisao"]), (caixa_id, "a decidir"))
+
+    def test_decisao_de_fonte_de_item_unico_nao_passa_ao_servico_substituto(self):
+        mods = self._mods(aba_extra="DRENAGEM", linha_extra={
+            "A": "9.1", "B": "I-G", "C": "300", "D": "Tubo DN 300", "E": "m", "G": 2,
+        })
+        numero = "23.18.000001744-2"
+        args = {"lev": lev_completo(), "origem_recurso": {"tipo": "uniao"}}
+        r1 = M.montar_orcamento(numero, [], mods, "Rua", 1, **args)
+        tubo, = r1["divergencias_normativas"]
+        decisao = {"id": tubo["id"], "rev": 1, "decisao": "manter", "justificativa": "Vistoria do tubo"}
+        r2 = M.montar_orcamento(numero, [], mods, "Rua", 2, decisoes=[decisao], **args)
+        self.assertEqual(r2["divergencias_normativas"][0]["justificativa"], decisao["justificativa"])
+        for modelo in mods.values():
+            with closing(openpyxl.load_workbook(modelo)) as wb:
+                wb["DRENAGEM"]["D10"], wb["DRENAGEM"]["E10"] = "Caixa de inspeção", "un"
+                wb.save(modelo)
+        r3 = M.montar_orcamento(numero, [], mods, "Rua", 3, decisoes=[decisao], **args)
+        caixa, = r3["divergencias_normativas"]
+        self.assertNotEqual(caixa["id"], tubo["id"])
+        self.assertEqual((caixa["decisao"], caixa["justificativa"]), ("a decidir", None))
+
+    def test_mesma_descricao_com_codigos_distintos_entre_regimes_tem_decisoes_proprias(self):
+        mods = self._mods(aba_extra="DRENAGEM", linha_extra={
+            "A": "9.1", "B": "I-G", "C": "300", "D": "Tubo de concreto", "E": "m", "G": 2,
+        })
+        numero = "23.18.000001744-2"
+        args = {"lev": lev_completo(), "origem_recurso": {"tipo": "uniao"}}
+        r1 = M.montar_orcamento(numero, [], mods, "Rua", 1, **args)
+        tubo, = r1["divergencias_normativas"]
+        decisao = {"id": tubo["id"], "rev": 1, "decisao": "manter", "justificativa": "Código 300 vistoriado"}
+        with closing(openpyxl.load_workbook(mods["desonerado"])) as wb:
+            wb["DRENAGEM"]["C10"] = "600"
+            wb.save(mods["desonerado"])
+        r2 = M.montar_orcamento(numero, [], mods, "Rua", 2, decisoes=[decisao], **args)
+        self.assertEqual(len(r2["divergencias_normativas"]), 2)
+        for papel, esperado in (("onerado", "manter"), ("desonerado", "a decidir")):
+            with closing(openpyxl.load_workbook(r2["planilhas"][papel])) as wb:
+                linha, = [row for row in wb["DECISÕES"].values if str(row[1]).startswith("norma:fonte:DRENAGEM:9.1")]
+                self.assertEqual(linha[6], esperado)
+                self.assertIn(papel, linha[0])
+                self.assertIn("DRENAGEM!A10", linha[0])
+
+    def test_decisao_legada_so_reaplica_com_identidade_da_revisao_de_origem(self):
+        mods = self._mods(aba_extra="DRENAGEM", linha_extra={
+            "A": "9.1", "B": "I-G", "C": "300", "D": "Tubo de concreto", "E": "m", "G": 2,
+        })
+        numero = "23.18.000001744-2"
+        args = {"lev": lev_completo(), "origem_recurso": {"tipo": "uniao"}}
+        r1 = M.montar_orcamento(numero, [], mods, "Rua", 1, **args)
+        legada = {"id": "norma:fonte:DRENAGEM:9.1", "rev": 1, "decisao": "manter",
+                  "justificativa": "Código 300 vistoriado"}
+        publicado = Path(r1["planilhas"]["onerado"]).with_name("resultado.json")
+        for item in r1["decididos"]:
+            if item["id"] == r1["divergencias_normativas"][0]["id"]:
+                item["id"] = legada["id"]
+        publicado.write_text(json.dumps(r1), encoding="utf-8")
+        r2 = M.montar_orcamento(numero, [], mods, "Rua", 2, decisoes=[legada], **args)
+        self.assertEqual(r2["divergencias_normativas"][0]["justificativa"], legada["justificativa"])
+        for papel in ("onerado", "desonerado"):
+            with closing(openpyxl.load_workbook(mods[papel])) as wb:
+                wb["DRENAGEM"]["C10"] = "600"
+                wb.save(mods[papel])
+        r3 = M.montar_orcamento(numero, [], mods, "Rua", 3, decisoes=[legada], **args)
+        item, = r3["divergencias_normativas"]
+        self.assertEqual((item["decisao"], item["justificativa"]), ("a decidir", None))
+        self.assertEqual(r3["decisoes_normativas_historicas"], [legada])
+        self.assertTrue(any("a confirmar" in a and "DRENAGEM!A10 (onerado)" in a
+                            and "DRENAGEM!A10 (desonerado)" in a for a in r3["alertas"]))
+
+    def test_montagem_e_revisao_publicam_assinatura_dos_dados_efetivamente_usados(self):
+        mods = self._mods()
+        numero, dig = "23.18.000001744-2", "23180000017442"
+        iniciais = {"info": {"largura_vala": 1.20}, "decisoes": []}
+        novos = {"info": {"largura_vala": 2.40}, "decisoes": [
+            {"id": "art-orcamento", "decisao": "manter", "justificativa": "ART apresentada"},
+        ]}
+        M.gravar_estado_obra(dig, iniciais)
+        preencher = M.preencher
+        usados = []
+
+        def mudar_apos_primeira_planilha(*args, **kwargs):
+            usados.append((kwargs["info"]["largura_vala"], kwargs["decisoes"]))
+            if len(usados) == 1:
+                M.gravar_estado_obra(dig, {**M.estado_obra(dig), **novos})
+            return preencher(*args, **kwargs)
+
+        with mock.patch.object(M, "preencher", side_effect=mudar_apos_primeira_planilha):
+            montagem = M.montar_orcamento(numero, [], mods, "Rua", 1, lev=lev_completo())
+        revisao = M.revisar(numero, [], lev=lev_completo())
+        self.assertEqual(usados, [(1.20, [])] * len(M.PAPEIS))
+        for resultado, dados in ((montagem, iniciais), (revisao, novos)):
+            publicado = Path(resultado["planilhas"]["onerado"]).with_name("resultado.json")
+            self.assertEqual(json.loads(publicado.read_text())["infra_aplicado"], M.assinatura_dados_infra(**dados))
+
     def test_devolucao_preserva_edicao_de_cotacao_com_id_explicito(self):
         modelo = self._mods(aba_extra="DRENAGEM", linha_extra={
             "A": "9.1", "B": "I-G", "C": "300", "D": "Tubo DN 300", "E": "m", "G": 2,
@@ -718,7 +867,7 @@ class TestMontagemInfraNormas(unittest.TestCase):
             wb.save(mods["desonerado"])
         r = M.montar_orcamento("23.18.000001744-2", [], mods, "Rua", 1, lev=lev_completo(),
                               origem_recurso={"tipo": "uniao"})
-        self.assertIn("norma:fonte:PAV:1.1", {d["id"] for d in r["divergencias_normativas"]})
+        self.assertIn("norma:fonte:PAV:1.1", {d["id"].split("@", 1)[0] for d in r["divergencias_normativas"]})
         self.assertEqual(next(c for c in r["cotacoes"] if c["id"] == "cot-PAV-1.1")["regimes"], ["desonerado"])
         jpr = Path(r["justificativa_preco_referencial"]).read_text()
         self.assertIn("PAV item 1.1", jpr)

@@ -995,6 +995,7 @@ def montar_edificacao(dir_rev: Path, levantamento: dict, grupos: list[dict], inf
          "divergencias_normativas": [d for d in decisoes.values() if d.get("tipo_normativo") == "fonte_fora_da_ordem"],
          "justificativa_preco_referencial": str(jpr)}
     N._gravar_texto_atomico(jpr, _texto_jpr(r, itens, comps, decisoes, cotacoes, info))
+    r["hashes_planilhas"] = M.hashes_planilhas(planilhas)
     for item in itens:
         item["quant"] = float(item["quant"])
     r = json.loads(_json(r))

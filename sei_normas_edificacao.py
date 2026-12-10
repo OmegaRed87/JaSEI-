@@ -119,7 +119,7 @@ _TRECHO_CUSTEIO = re.compile(rf"\b(?:{_ROTULOS_CUSTEIO}|{_VERBOS_CUSTEIO}|"
                              r"siconv|transferegov|novo pac|fnde)\b", re.IGNORECASE)
 _FONTE_FEDERAL = re.compile(_COD_FONTE + r"(?:220|[12]\.?(?:700|706)(?:\.\d+)?)\b")
 ORIGENS_INFORMADAS = {"municipal": "sem_uniao", "uniao": "uniao", "misto": "misto"}
-VERSAO_REGRAS_MONTAGEM = 4
+VERSAO_REGRAS_MONTAGEM = 5
 AVISO_ORIGEM_NAO_CONFIRMADA = (
     "Origem do recurso não confirmada: apliquei as regras federais por precaução. "
     "Informe a origem em ✏️ Dados da obra para mudar."
