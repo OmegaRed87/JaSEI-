@@ -839,27 +839,28 @@ def disponivel(conta, *, grupo=None, cfg=None):
     return ligada(conta) and volta_cota(conta, grupo=grupo) is None
 
 
-def _avisar_chamada(inicio, tipo, conta, escolhido, numero, limite=False, tokens=None, custo=None):
+def _avisar_chamada(inicio, tipo, conta, escolhido, numero, limite=False, tokens=None, custo=None, janela=None):
     from jasei import cota_claude as Q
 
     try:
-        Q.avisar_uso_ia(inicio, tipo, conta, escolhido, tokens or {}, limite, numero=numero, custo=custo)
+        Q.avisar_uso_ia(inicio, tipo, conta, escolhido, tokens or {}, limite, numero=numero, custo=custo,
+                        janela=janela)
     except Exception as e:
         print(f"(aviso de uso das IAs: {e})")
 
 
-def _consumo_semanal(antes, depois, inicio=None):
-    """Variação da semana entre a leitura de antes e a de depois; só se a de antes for recente (senão mistura
-    o uso de outras sessões da conta)."""
+def _consumo_semanal(antes, depois, inicio=None, *, periodo="semana"):
+    """Variação da semana (ou da janela de 5 h, periodo="sessao") entre a leitura de antes e a de depois; só se a
+    de antes for recente (senão mistura o uso de outras sessões da conta)."""
     try:
         lido = datetime.fromisoformat(str(antes.get("lido_em")))
     except ValueError:
         return None
     if inicio is not None and (lido.tzinfo or abs(datetime.fromtimestamp(inicio) - lido) > timedelta(minutes=15)):
         return None
-    semana = antes.get("semana_reinicia")
-    if semana and semana == depois.get("semana_reinicia") and antes.get("lido_em") != depois.get("lido_em"):
-        anterior, atual = antes.get("semana_pct"), depois.get("semana_pct")
+    semana = antes.get(f"{periodo}_reinicia")
+    if semana and semana == depois.get(f"{periodo}_reinicia") and antes.get("lido_em") != depois.get("lido_em"):
+        anterior, atual = antes.get(f"{periodo}_pct"), depois.get(f"{periodo}_pct")
         if isinstance(anterior, (int, float)) and isinstance(atual, (int, float)) and atual > anterior:
             return atual - anterior
     return None
@@ -898,11 +899,12 @@ def rodar(numero, pasta, roteiro, *, conta="agy", painel=None, modelo_pedido=Non
             try:
                 uso_depois = (CC.ler().get("uso") or {}).get(conta) or {}
                 consumo = _consumo_semanal(uso_antes, uso_depois, inicio_real)
+                consumo_5h = _consumo_semanal(uso_antes, uso_depois, inicio_real, periodo="sessao")
             except Exception as e:                 # o aviso nunca derruba uma análise concluída
                 print(f"(consumo da chamada: {e})")
-                consumo = None
+                consumo = consumo_5h = None
             _avisar_chamada(inicio_real, tipo_uso, conta, escolhido, numero,
-                           motivo == "limite do plano", tokens, consumo)
+                           motivo == "limite do plano", tokens, consumo, consumo_5h)
 
     try:
         # 2026-12-06.7 (dono): prazo maior apenas para Gemini grande de fundo, à noite.

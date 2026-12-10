@@ -395,12 +395,12 @@ class Pedido5AvisosERelatorioTokensTests(_BasePlano):
 
             msg1 = N.enviar.call_args.args[0]
             self.assertIn("📊 <b>USO DAS IAs · ROTINA NOTURNA · ", msg1)
-            self.assertIn("🔢 1 chamada · 2,28 mi tokens · 0,82 % da semana da Conta 2", msg1)
+            self.assertIn("🔢 1 chamada · 2,28 mi tokens\n", msg1)
             self.assertIn("<b>26.18.000000224-7</b>\n📐 Projeto\n<b>Residencial Teste</b>", msg1)
-            self.assertIn("análise aprofundada · Claude 2 · Opus · 2 min · 2,28 mi tokens · 0,82 % da semana da Conta 2", msg1)
-            self.assertIn("🔑 <b>CONTAS</b>", msg1)
-            self.assertIn("✅ Claude 2 · 5 h 12 % (vira 15:00) · semana 25 %", msg1)
-            self.assertIn("Claude 1 · 5 h 38 % (vira 13:50) · semana 54 %", msg1)
+            self.assertIn("análise aprofundada · Claude 2 · Opus · 2 min\n", msg1)
+            # 2026-12-10 (dono): só a IA usada, com o gasto da chamada; as demais contas saem do cartão.
+            self.assertIn("🔑 <b>IA USADA</b>\nClaude 2 · Opus · 5 h ? · semana 0,82 % · 2,28 mi tokens · ≈ US$ 0,82", msg1)
+            self.assertNotIn("Claude 1 ·", msg1)
             self.assertIn("🔄 ", msg1)
 
             # Segunda chamada no mesmo bloco, trocando para conta1 → edita com N.ENTRE_ITENS e 2 linhas de %
@@ -414,8 +414,8 @@ class Pedido5AvisosERelatorioTokensTests(_BasePlano):
             msg2 = N.editar.call_args.args[1]
             self.assertIn(N.ENTRE_ITENS, msg2)
             self.assertIn("🔢 2 chamadas · 2,78 mi tokens", msg2)
-            self.assertIn("📊 0,82 % da semana da Conta 2", msg2)
-            self.assertIn("📊 0,50 % da semana da Conta 1", msg2)
+            self.assertIn("🔑 <b>IAs USADAS</b>\nClaude 2 · Opus · 5 h ? · semana 0,82 % · 2,28 mi tokens · ≈ US$ 0,82\n"
+                          "Claude 1 · Sonnet · 5 h ? · semana 0,50 % · 500 mil tokens · ≈ US$ 0,50", msg2)
 
             # Mudança de contexto (dom) → abre nova mensagem
             AN.TOKENS.ultimo = {"tk_entrada": 1000, "tk_gravado": 0, "tk_lido": 0, "tk_saida": 0}
