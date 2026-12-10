@@ -40,47 +40,102 @@ _TRANSFERENCIA = re.compile(
     r"siconv|transferegov|fnde|caixa economica federal)\b"
 )
 _COD_FONTE = r"\bfonte(?: orcamentaria)?\s*(?:n(?:[úu]mero|[oº°.]*)\s*)?[:. -]*"
+_VERBOS_CUSTEIO = r"pag[oa]|custead[oa]|financiad[oa]"
+_EXCLUSIVIDADE = r"(?:exclusivamente|somente|apenas|unicamente|integralmente)"
 _FEDERAL = re.compile(
-    r"\b(?:fnde|novo pac|pac\s*2|contrato de repasse|siconv|transferegov|"
+    r"\b(?:fnde|novo pac|tc pac|pac\s*2|contrato de repasse|siconv|transferegov|"
     r"caixa economica federal|ministerio das cidades|ministerio do desenvolvimento regional|"
     r"repasses? federa\w+|recursos? (?:federa\w+|da uniao|do ministerio)|"
+    rf"(?:{_VERBOS_CUSTEIO}) (?:{_EXCLUSIVIDADE} )?pel[ao] (?:uniao|governo federal)|"
     r"(?:repasse|convenio|transferencia) (?:da caixa|do ministerio|do governo federal))\b|"
     + _COD_FONTE + r"(?:220|[12]\.?(?:700|706)(?:\.\d+)?)\b"
 )
+_FONTE_LOCAL = re.compile(_COD_FONTE + r"(?:100|101|[12]\.?500(?:\.\d+)?)\b")
 _LOCAL = re.compile(
-    r"\b(?:tesouro municipal|recursos? (?:proprios?|municipa\w+|estadua\w+))\b|"
-    + _COD_FONTE + r"(?:100|101|[12]\.?500(?:\.\d+)?)\b"
+    r"\b(?:tesouro municipal|recursos? (?:proprios?|municipa\w+|estadua\w+|do municipio)|"
+    rf"(?:{_VERBOS_CUSTEIO}) (?:{_EXCLUSIVIDADE} )?pel[oa] (?:municipio|prefeitura)|"
+    r"(?:custeio|financiamento) municipal)\b"
 )
-_SEM_UNIAO = re.compile(r"\b(?:sem|nao (?:ha|envolv\w*|utiliz\w*))\s+(?:a utilizacao de )?"
-                        r"recursos? (?:federa\w+|da uniao)\b")
+_AUXILIAR_CUSTEIO = r"(?:e|foi|sera|seria|pode ser|podera ser)"
+_VERBO_NEGADO = rf"\bnao\s+(?:{_AUXILIAR_CUSTEIO}\s+(?:nem\s+{_AUXILIAR_CUSTEIO}\s+)?)?(?:{_VERBOS_CUSTEIO})\s+"
+_SEM_UNIAO = re.compile(
+    rf"(?:\b(?:sem|nao (?:ha|envolv\w*|utiliz\w*)|{_VERBO_NEGADO}(?:com|por))\s+(?:a utilizacao de )?"
+    r"recursos? (?:federa\w+|da uniao)|"
+    rf"{_VERBO_NEGADO}pel[oa] (?:uniao|governo federal))\b"
+)
+_CUSTEIO_LOCAL_NEGADO = re.compile(
+    rf"{_VERBO_NEGADO}(?:pel[oa] (?:municipio|prefeitura)|"
+    r"(?:com|por) recursos? (?:proprios?|municipa\w+|estadua\w+|do municipio))\b"
+)
+_EXCLUSIVIDADE_CUSTEIO = re.compile(
+    rf"\b{_EXCLUSIVIDADE}\s+(?:(?:{_VERBOS_CUSTEIO})\s+)?"
+    r"(?:(?:(?:com|por)\s+)?recursos?|pel[oa]\s+(?:uniao|governo federal|municipio|prefeitura))\b"
+)
+_NEGACAO_CUSTEIO_INCERTA = re.compile(rf"\bnao\b.*\b(?:{_VERBOS_CUSTEIO})\b")
+_REPASSE_NEGADO = re.compile(r"\bnao (?:havera|ha|houve|receb\w+|conta\w+ com)\b.*"
+                            r"\b(?:repasse|recursos?)\b")
 _CITACAO = re.compile(
     r"\b(?:lei(?: federal)? (?:n[o.]?\s*)?14[.]?133|in(?:strucao normativa)? (?:semad )?004|"
     r"art(?:igo)?[.]?\s*\d+|(?:nas|em) contratacoes que nao)\b"
 )
-_REGRA_GENERICA = re.compile(r"\b(?:nas|em|para|quando se tratar de) contratacoes\b|"
-                             r"\b(?:eventual|possibilidade de|pleito de|quando houver|caso haja)\b")
+_REGRA_GENERICA = re.compile(r"\b(?:nas|em|para|quando se tratar de) contratacoes\b")
 _CONSULTA_PRECOS = re.compile(r"\b(?:precos?|custos?|tabelas?|referencias?)\b.*"
-                              r"\b(?:consult\w*|pesquis\w*|cotad\w*|obtidos?|extraidos?)\b|"
-                              r"\b(?:consulta|pesquisa|cotacao) (?:de precos|na|no|a)\b|"
-                              r"\b(?:consult\w*|pesquis\w*|cot(?:acao|acoes|amos|ad\w*|ar))\b.*"
+                              r"\b(?:consult\w*|pesquis\w*|cotad\w*|obtidos?|extraidos?|fornecid\w*|levantad\w*)\b|"
+                              r"\b(?:(?:consulta|pesquisa|cotacao) (?:de precos|na|no|a)|fonte (?:de |dos )?precos)\b|"
+                              r"\b(?:consult\w*|pesquis\w*|cot(?:acao|acoes|amos|ad\w*|ar)|fornec\w*|informou|apresentou|disponibiliz\w*)\b.*"
                               r"\b(?:precos?|custos?|tabelas?|referencias?)\b")
-_CUSTEIO = re.compile(r"\b(?:pagamento|custeio|financiamento|dotacao|empenho|"
-                      r"custead[oa]|financiad[oa]|provenientes?)\b")
-_ROTULOS_CUSTEIO = r"pagamento|custeio|financiamento|dota[cç][aã]o|empenho"
+_ROTULOS_CUSTEIO = r"pagamento|custeio|financiamento|dota[cç][aã]o|empenho|origem dos? recursos?"
+_CUSTEIO = re.compile(rf"\b(?:pagamento|custeio|financiamento|dotacao|empenho|origem dos? recursos?|"
+                      rf"{_VERBOS_CUSTEIO})\b")
+_DECLARACAO_CUSTEIO = re.compile(
+    rf"\b(?:(?:{_VERBOS_CUSTEIO}) (?:{_EXCLUSIVIDADE} )?"
+    r"(?:(?:com|por) recursos?|pel[ao] (?:uniao|governo federal|municipio|prefeitura))|"
+    r"(?:custeio|financiamento) (?:d[ao] (?:uniao|governo federal|municipio|prefeitura)|com recursos?))\b"
+)
+_INCERTEZA_CUSTEIO = re.compile(r"\b(?:pode(?:ra|m|rao)?|eventua\w+|possibilidade|pleito|"
+                                r"prev(?:isao|ist[oa])|a (?:confirmar|definir)|nao confirmad[oa]|"
+                                r"em analise|em negociacao|sujeit[oa] a|quando houver|caso (?:haja|seja)|se (?:houver|for)|"
+                                r"ou (?:d[oa]s? |pel[oa] |recursos? ))\b")
+_INICIO_CUSTEIO = (rf"(?:[oa]s?\s+)?(?:{_ROTULOS_CUSTEIO}|"
+                   rf"(?:obra\s+)?(?:ser[aá]|pode(?:r[aá])?\s+ser)\s+(?:{_VERBOS_CUSTEIO})|"
+                   r"fonte (?:or[cç]ament[aá]ria|n[ºo.°]|[0-9]))")
+_INICIO_CONSULTA = (r"(?:[oa]s?\s+)?(?:pre[cç]os? (?:foram|s[aã]o|ser[aã]o|consultad\w+|fornecid\w+)|"
+                    r"(?:consulta|pesquisa|cota[cç][aã]o) (?:de pre[cç]os|na|no|a))")
 _ORACOES_RECURSO = re.compile(r"[;!?]\s*|(?<!\bart)(?<!\bn)\.\s+(?=[A-ZÁÉÍÓÚÃÕÇ])|"
-                             r",\s*(?=(?i:nos termos|conforme|segundo|mas)\b)|"
-                             rf"(?i:,?\s+e\s+(?=(?:[oa]\s+)?(?:{_ROTULOS_CUSTEIO}|"
-                             r"(?:a obra\s+)?ser[aá]\s+(?:custead[oa]|financiad[oa]))\b))")
-_BLOCOS_RECURSO = re.compile(rf"\n\s*\n|\n(?=\s*(?i:(?:[oa]\s+)?(?:{_ROTULOS_CUSTEIO}|fonte))\b)")
+                             r",\s*(?=(?i:mas)\b)|"
+                             rf"(?i:(?:,\s*|,?\s+e\s+|\s+que\s+)(?={_INICIO_CUSTEIO}\b)|"
+                             rf"(?:,\s*|,?\s+e\s+)(?={_INICIO_CONSULTA}\b))")
+_BLOCOS_RECURSO = re.compile(rf"\n\s*\n|\n(?=\s*(?i:{_INICIO_CUSTEIO}|{_INICIO_CONSULTA})\b)")
+_CUSTEIO_NA_CONSULTA = re.compile(
+    rf"\s+(?:para|na|da|e)\s+(?:a\s+)?(?=obra\s+(?:que\s+)?(?:n[aã]o\s+)?"
+    rf"(?:(?:[eé]|foi|ser[aá]|seria|pode ser|poder[aá] ser)\s+)?(?:{_VERBOS_CUSTEIO})\b)",
+    re.IGNORECASE,
+)
+_CONSULTA_APOS_CUSTEIO = re.compile(
+    r"\s+(?:tem|teve|usa|utiliza|adota|com|e)\s+(?=(?:os\s+)?pre[cç]os?\b)", re.IGNORECASE
+)
+_TRECHO_CUSTEIO = re.compile(rf"\b(?:{_ROTULOS_CUSTEIO}|{_VERBOS_CUSTEIO}|"
+                             r"fonte|recursos?|contrato de repasse|conv[eê]nio|contrapartida|"
+                             r"siconv|transferegov|novo pac|fnde)\b", re.IGNORECASE)
 _FONTE_FEDERAL = re.compile(_COD_FONTE + r"(?:220|[12]\.?(?:700|706)(?:\.\d+)?)\b")
 ORIGENS_INFORMADAS = {"municipal": "sem_uniao", "uniao": "uniao", "misto": "misto"}
+VERSAO_REGRAS_MONTAGEM = 4
+AVISO_ORIGEM_NAO_CONFIRMADA = (
+    "Origem do recurso não confirmada: apliquei as regras federais por precaução. "
+    "Informe a origem em ✏️ Dados da obra para mudar."
+)
 
 
 def confirmar_recurso(origem, info):
+    origem = dict(origem or {})
+    for campo in ("aviso", "confirmado_no_formulario", "confirmado_no_bot"):
+        origem.pop(campo, None)
     informado = ORIGENS_INFORMADAS.get((info or {}).get("recurso_informado"))
     if informado:
-        return {**(origem or {}), "tipo": informado, "confirmado_no_formulario": True}
-    return origem or {"tipo": "nao_identificado"}
+        return {**origem, "tipo": informado, "confirmado_no_formulario": True}
+    if origem.get("tipo") not in {"uniao", "misto"}:
+        origem["tipo"] = "nao_confirmado"
+    return {**origem, "aviso": AVISO_ORIGEM_NAO_CONFIRMADA}
 
 
 def documentos_matriz(origem):
@@ -148,7 +203,33 @@ def verba(item):
 def _oracoes_recurso(texto):
     # Uma quebra pode ser apenas a largura do PDF. Parágrafos e rótulos de custeio separam registros.
     for bloco in _BLOCOS_RECURSO.split(texto):
-        yield from _ORACOES_RECURSO.split(" ".join(bloco.split()))
+        for oracao in _ORACOES_RECURSO.split(" ".join(bloco.split())):
+            depois = _CUSTEIO_NA_CONSULTA.search(oracao)
+            if depois and _CONSULTA_PRECOS.search(_descricao(oracao[:depois.start()])):
+                yield oracao[:depois.start()]
+                yield oracao[depois.end():]
+                continue
+            antes = _CONSULTA_APOS_CUSTEIO.search(oracao)
+            if (antes and _CUSTEIO.search(_descricao(oracao[:antes.start()]))
+                    and _CONSULTA_PRECOS.search(_descricao(oracao[antes.end():]))):
+                yield oracao[:antes.start()]
+                yield oracao[antes.end():]
+                continue
+            antes, virgula, depois = oracao.partition(",")
+            if (virgula and _DECLARACAO_CUSTEIO.search(_descricao(antes))
+                    and _CONSULTA_PRECOS.search(_descricao(depois))):
+                yield antes
+                yield depois.strip()
+                continue
+            yield oracao
+
+
+def recorte_evidencia_recurso(trecho):
+    if len(trecho) <= 300:
+        return trecho
+    sinal = _TRECHO_CUSTEIO.search(trecho)
+    inicio = max(0, sinal.start() - 70) if sinal else 0
+    return ("…" if inicio else "") + trecho[inicio:inicio + 300] + ("…" if len(trecho) > inicio + 300 else "")
 
 
 def identificar_documentos_recurso(documentos):
@@ -160,7 +241,7 @@ def identificar_documentos_recurso(documentos):
             if re.search(r"\bmatriz de riscos?\b", linha):
                 matriz.append(documento)
             if (_TRANSFERENCIA.search(linha) and not _REGRA_GENERICA.search(linha)
-                    and not _CONSULTA_PRECOS.search(linha)):
+                    and not _INCERTEZA_CUSTEIO.search(linha) and not _CONSULTA_PRECOS.search(linha)):
                 instrumentos.append({"documento": documento, "trecho": literal.strip()[:300]})
     return {"instrumentos": list({(e["documento"], e["trecho"]): e for e in instrumentos}.values()),
             "matriz_riscos": list(dict.fromkeys(matriz))}
@@ -169,28 +250,81 @@ def identificar_documentos_recurso(documentos):
 def identificar_recurso(documentos):
     """Classifica evidências atribuídas aos documentos coletados, conservando o trecho."""
     documentos = list(documentos)
-    evidencias = []
+    evidencias, consultas = [], []
+    fonte_local = fonte_federal = local_exclusivo = federal_exclusivo = False
     for documento, texto in documentos:
         for oracao in _oracoes_recurso(texto):
             linha = _descricao(oracao)
-            if _REGRA_GENERICA.search(linha) or _CONSULTA_PRECOS.search(linha):
+            registro = {"documento": documento, "trecho": oracao.strip()}
+            if _CONSULTA_PRECOS.search(linha):
+                consultas.append(registro)
+                if not _REGRA_GENERICA.search(linha) and (
+                        _DECLARACAO_CUSTEIO.search(linha) or _FONTE_FEDERAL.search(linha)):
+                    evidencias.append({"tipo": "a_confirmar", **registro})
                 continue
-            citado = _CITACAO.search(linha) and not _CUSTEIO.search(linha)
-            sem_uniao = not citado and _SEM_UNIAO.search(linha)
-            regra = _SEM_UNIAO.sub("", linha)
-            federal = (_FONTE_FEDERAL.search(regra) if citado else
-                       _FEDERAL.search(regra) or oracao.strip() == "CAIXA")
-            contrapartida = re.search(r"\bcontrapartida municipal\b", regra)
-            for tipo, confirmado in (("uniao", federal), ("sem_uniao", sem_uniao or _LOCAL.search(regra)),
-                                     ("contrapartida", contrapartida)):
-                if confirmado:
-                    evidencias.append({"tipo": tipo, "documento": documento, "trecho": oracao.strip()[:300]})
+            custeio = _CUSTEIO.search(linha)
+            if _REGRA_GENERICA.search(linha):
+                continue
+            if _CITACAO.search(linha) and not custeio:
+                if _FONTE_FEDERAL.search(linha):
+                    evidencias.append({"tipo": "a_confirmar", **registro})
+                continue
+            sem_uniao = bool(_SEM_UNIAO.search(linha))
+            local_negado = bool(_CUSTEIO_LOCAL_NEGADO.search(linha))
+            regra = _CUSTEIO_LOCAL_NEGADO.sub("", _SEM_UNIAO.sub("", linha))
+            incerto = _INCERTEZA_CUSTEIO.search(linha) or _NEGACAO_CUSTEIO_INCERTA.search(regra)
+            codigo_local = bool(_FONTE_LOCAL.search(regra))
+            codigo_federal = bool(_FONTE_FEDERAL.search(regra))
+            federal = bool(_FEDERAL.search(regra)) and bool(
+                codigo_federal or custeio or re.search(
+                    r"\b(?:recursos?|repasses?|contrato de repasse|transferegov|siconv|novo pac|pac\s*2|"
+                    r"tc pac|convenio|transferencia)\b", regra))
+            local = sem_uniao or codigo_local or bool(_LOCAL.search(regra))
+            contrapartida = bool(re.search(r"\bcontrapartida municipal\b", regra))
+            # "Recursos municipais e da União" também declara as duas parcelas.
+            federal |= bool(re.search(r"\brecursos? (?:municipa\w+|proprios?) e (?:da uniao|federa\w+)\b", regra))
+            local |= bool(re.search(r"\brecursos? (?:da uniao|federa\w+) e (?:municipa\w+|do municipio)\b", regra))
+            tipo = None
+            if incerto and (custeio or federal or local or contrapartida):
+                tipo = "a_confirmar"
+            elif federal and (sem_uniao or _REPASSE_NEGADO.search(linha)):
+                tipo = "a_confirmar"
+            elif local_negado and (local or not federal):
+                tipo = "a_confirmar"
+            elif federal and (local or contrapartida):
+                tipo = "misto"
+            elif federal:
+                tipo = "uniao"
+            elif local:
+                tipo = "indicio_local"
+            elif contrapartida:
+                tipo = "contrapartida"
+            elif ((custeio and custeio.group() != linha.rstrip(" .:") and not _CITACAO.search(linha))
+                  or re.search(_COD_FONTE + r"\d", linha)):
+                tipo = "a_confirmar"
+            if tipo:
+                evidencias.append({"tipo": tipo, **registro})
+                if tipo != "a_confirmar":
+                    fonte_local |= codigo_local
+                    fonte_federal |= codigo_federal
+                    exclusivo = bool(_EXCLUSIVIDADE_CUSTEIO.search(regra))
+                    local_exclusivo |= sem_uniao or exclusivo and tipo == "indicio_local"
+                    federal_exclusivo |= exclusivo and tipo == "uniao"
+
     evidencias = list({(e["tipo"], e["documento"], e["trecho"]): e for e in evidencias}.values())
     tipos = {e["tipo"] for e in evidencias}
-    local = "sem_uniao" in tipos
-    tipo = ("misto" if local or "contrapartida" in tipos else "uniao") if "uniao" in tipos else (
-        "sem_uniao" if local else "nao_identificado")
-    return {"tipo": tipo, "evidencias": evidencias, **identificar_documentos_recurso(documentos)}
+    federal = bool(tipos & {"uniao", "misto"})
+    local = bool(tipos & {"indicio_local", "misto"})
+    misto = "misto" in tipos or (federal and ("contrapartida" in tipos or fonte_local and fonte_federal))
+    incerto = ("a_confirmar" in tipos or local_exclusivo and federal or federal_exclusivo and local
+               or (local_exclusivo or federal_exclusivo) and "contrapartida" in tipos
+               or federal and local and not misto)
+    tipo = "nao_confirmado" if incerto or not federal else "misto" if misto else "uniao"
+    return confirmar_recurso({
+        "tipo": tipo, "evidencias": evidencias,
+        "consultas_preco": list({(e["documento"], e["trecho"]): e for e in consultas}.values()),
+        **identificar_documentos_recurso(documentos),
+    }, {})
 
 
 def selecionar_edicoes(solicitadas, ultimas, gravadas):
@@ -352,15 +486,8 @@ def _referencia_complementar(ref, parametro, pesquisa, edital, *, ramo="edificac
         elif decisao not in ("", "atualizar"):
             return None, ["Parâmetro III: informe “manter” ou “atualizar” na decisão da referência."]
         elif (data.year, data.month) < (pesquisa_em.year, pesquisa_em.month) and not indice:
-            justificativa = _descricao(memoria)
-            if not decisao and (re.fullmatch(r"sem atualizacao:\s*\S.*", justificativa, flags=re.S)
-                    or re.search(r"\b(?:sem variacao|nao (?:houve|teve) (?:variacao|reajuste)|"
-                                 r"(?<!nao )(?:permaneceu|(?:se )?manteve(?:-se)?) "
-                                 r"(?:constante|estavel|inalterad[oa]|o mesmo valor)\b|"
-                                 r"(?:valor|preco) (?:foi )?mantido (?:pois|porque|devido a)\s+\S)",
-                                 justificativa)):
-                return float(preco), []
-            return None, ["Parâmetro III: registre a atualização ou justifique na memória a manutenção do preço."]
+            return None, ["Parâmetro III: no Mapa, selecione “manter” e justifique na memória, "
+                          "ou selecione “atualizar” e informe o índice, o período e a memória de cálculo."]
     elif not edital or not _meses_antes(edital, 12) <= data <= edital:
         return None, ["Parâmetro IV: comprove emissão na base nacional no ano anterior ao edital/autorização."]
     if atualizacao:
@@ -528,6 +655,8 @@ def rascunho_jpr(r, *, obra_padrao, titulo_grupos, linhas_grupos, fontes_usadas,
     linhas += [f"- {k}. {v}" for k, v in r["ordem_parametros"].items()]
     if origem.get("confirmado_no_formulario"):
         linhas.append("- Origem confirmada pelo orçamentista em Dados da obra.")
+    if origem.get("aviso"):
+        linhas.append(f"- {origem['aviso']}")
     linhas += [f"- Documento {e['documento']}: {e['trecho']}" for e in origem.get("evidencias", [])]
     linhas += [f"- Instrumento, doc. {e['documento']}: {e['trecho']}. Conferir regras da transferência."
                for e in origem.get("instrumentos", [])]

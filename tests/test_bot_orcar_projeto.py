@@ -10,6 +10,7 @@ from unittest.mock import patch
 import sei_bot
 import sei_levantamento as L
 import sei_montagem as M
+from sei_normas_edificacao import VERSAO_REGRAS_MONTAGEM, confirmar_recurso
 import sei_unidades as U
 
 NUM = "23.18.000001744-2"
@@ -41,21 +42,23 @@ class Base(unittest.TestCase):
         bt = (self.msgs[i][1].get("botoes") or {}).get("inline_keyboard") or []
         return [x["callback_data"] for linha in bt for x in linha]
 
-    def obra(self, erros=0, coerentes=True, *, rev=1, escopo=None, o_que_entra=None):
+    def obra(self, erros=0, coerentes=True, *, rev=1, escopo=None, o_que_entra=None, pronta_para_juntada=False):
         d = M.pasta_obra(DIG) / f"R{rev}"
         d.mkdir(parents=True)
         plan = {}
         for papel in M.PAPEIS:
             plan[papel] = d / f"{papel}.xlsx"
             plan[papel].write_bytes(b"x")
+        est = M.estado_obra(DIG)
         res = {"rev": rev, "obra": "AV. JOÃO LEITE", "total_onerado": 13848222.18, "total_desonerado": 13000000.0,
                "divergencias": 3, "sem_medida": 1, "alertas": ["premissa"], "nao_coube": ["PAV"],
                "conferencia": {"onerado": {"erros": erros}, "desonerado": {"erros": 0}}, "coerentes": coerentes,
                "planilhas": {k: str(v) for k, v in plan.items()}}
+        if pronta_para_juntada:
+            res.update(versao_regras=VERSAO_REGRAS_MONTAGEM, origem_recurso=confirmar_recurso(None, est.get("info")))
         (d / "resultado.json").write_text(json.dumps(res), encoding="utf-8")
         lev = L.levantamento([], escopo=escopo, o_que_entra=o_que_entra)
         (d / "levantamento.json").write_text(json.dumps(lev), encoding="utf-8")
-        est = M.estado_obra(DIG)
         M.gravar_estado_obra(DIG, {**est, "rev": rev, "obra": res["obra"], "numero": NUM,
                                    "ultima": res["planilhas"]})
         return res
@@ -70,6 +73,61 @@ class Base(unittest.TestCase):
 
 
 class TestNormasEdificacao(Base):
+    def _assert_leitura_incompleta(self, doc, corpo, fonte="Fonte nº 101"):
+        from sei_normas_edificacao import divergencia_normativa
+
+        documentos = self.p / "documentos"
+        documentos.mkdir(exist_ok=True)
+        (documentos / "021.txt").write_text(corpo, encoding="utf-8")
+        (documentos / "078.txt").write_text(fonte, encoding="utf-8")
+        (self.p / "dados.json").write_text(json.dumps({"documentos": [
+            {"ordem": 21, "nome": "Plano de Trabalho", "arquivo": "021.txt", **doc},
+            {"ordem": 78, "arquivo": "078.txt"},
+        ]}), encoding="utf-8")
+        G = sei_bot.G
+        with patch.object(G.AN, "pasta_do_processo", return_value=self.p):
+            origem = G._recursos_processo(NUM)
+        self.assertEqual(origem["tipo"], "nao_confirmado")
+        self.assertEqual(origem["aviso"], "Origem do recurso não confirmada: apliquei as regras federais por precaução. "
+                         "Informe a origem em ✏️ Dados da obra para mudar.")
+        self.assertTrue(divergencia_normativa({"fonte": "GOINFRA"}, origem))
+        self.assertTrue(any(e["documento"] == 21 and e["tipo"] == "a_confirmar" for e in origem["evidencias"]))
+
+    def test_r5_5_conversao_de_docx_ou_xlsx_incompleta(self):
+        for doc in ({"tipo": "nao_lido", "formato": "docx"},
+                    {"conversao_pendente": True, "formato": "xlsx"}):
+            with self.subTest(doc=doc):
+                self._assert_leitura_incompleta(doc, "[conversão não concluída]")
+
+    def test_r5_6_erro_de_pdf_nao_conta_como_texto(self):
+        documentos = self.p / "documentos"
+        documentos.mkdir()
+        (documentos / "021.pdf").write_bytes(b"PDF ilegivel")
+        for tipo in ("nao_abriu", "pdf"):
+            with self.subTest(tipo=tipo):
+                self._assert_leitura_incompleta(
+                    {"tipo": tipo, "original": "documentos/021.pdf", "formato": "pdf"},
+                    "[Erro ao ler PDF: arquivo ilegível]")
+
+    def test_r5_7_rodape_nao_encobre_ocr_faltando(self):
+        import pymupdf
+
+        documentos = self.p / "documentos"
+        documentos.mkdir()
+        with pymupdf.open() as pdf:
+            pdf.new_page()
+            pdf.new_page().insert_text((40, 40), "2")
+            pdf.save(documentos / "021.pdf")
+        for marca in ("", " (OCR)"):
+            with self.subTest(marca=marca):
+                self._assert_leitura_incompleta(
+                    {"tipo": "pdf", "original": "documentos/021.pdf", "formato": "pdf"},
+                    "[PDF de 2 página(s) com pouco ou nenhum texto: digitalizado ou desenho]\n"
+                    f"--- página 1 (OCR) ---\nPlano de Trabalho\n\n--- página 2{marca} ---\n2")
+
+    def test_r5_leitura_incompleta_prevalece_sobre_fonte_federal(self):
+        self._assert_leitura_incompleta({"tipo": "nao_lido"}, "[sem texto]", fonte="Fonte nº 220")
+
     def test_origem_recurso_lida_dos_documentos_coletados(self):
         documentos = self.p / "documentos"
         documentos.mkdir()
@@ -91,9 +149,168 @@ class TestNormasEdificacao(Base):
         (documentos / "075.txt").unlink()
         (documentos / "079.txt").unlink()
         with patch.object(sei_bot.G.AN, "pasta_do_processo", return_value=self.p):
-            self.assertEqual(sei_bot.G._recursos_civis(NUM)["tipo"], "sem_uniao")
+            self.assertEqual(sei_bot.G._recursos_civis(NUM)["tipo"], "nao_confirmado")
             (documentos / "078.txt").unlink()
-            self.assertEqual(sei_bot.G._recursos_civis(NUM)["tipo"], "nao_identificado")
+            self.assertEqual(sei_bot.G._recursos_civis(NUM)["tipo"], "nao_confirmado")
+
+    def test_anexo_pdf_com_titulo_generico_e_lido_e_reaproveitado(self):
+        import pymupdf
+
+        documentos = self.p / "documentos"
+        documentos.mkdir()
+        (self.p / "dados.json").write_text(json.dumps({"documentos": [
+            {"ordem": 21, "arquivo": "21.pdf", "titulo": "Anexo I – Plano de Trabalho"},
+        ]}))
+        with pymupdf.open() as pdf:
+            pdf.new_page().insert_text((40, 40), "Contrato de Repasse 912345/2025. Matriz de riscos.\nAnexo ao Plano de Trabalho da obra.")
+            pdf.save(documentos / "21.pdf")
+        G = sei_bot.G
+        with patch.object(G.AN, "pasta_do_processo", return_value=self.p), \
+             patch.object(pymupdf, "open", wraps=pymupdf.open) as abrir:
+            r = G._recursos_processo(NUM)
+            self.assertEqual(r["tipo"], "uniao")
+            self.assertEqual(r["matriz_riscos"], [21])
+            self.assertEqual([d["documento"] for d in r["instrumentos"]], [21])
+            self.assertEqual(G._recursos_processo(NUM), r)
+            abrir.assert_called_once()
+
+    def test_escolha_antiga_reabre_quando_muda_custeio_apos_preambulo(self):
+        G = sei_bot.G
+        prefixo = "Considerando o histórico administrativo desta contratação " * 8
+        documentos = [("21", prefixo + "financiamento a definir pela União"), ("78", "Fonte nº 101")]
+        with patch.object(G, "_documentos_recurso", return_value=documentos):
+            anterior = G._recursos_processo(NUM)
+            self.assertEqual(anterior["tipo"], "nao_confirmado")
+            chave_antiga = G._chave_confirmacao_recurso(anterior)
+            legado = {"confirmacao_recurso": {"escolha": "municipal", "evidencias": chave_antiga}}
+            self.assertEqual(G._origem_do_orcamento(NUM, legado, G._recursos_processo)["tipo"], "nao_confirmado")
+            documentos[0] = ("21", prefixo + "financiamento a definir pelo Município")
+            with patch.object(G.AN, "acesso_processo_avulso", return_value=True):
+                G._confirmar_origem_do_orcamento(DIG, "municipal", chave_antiga, 1)
+            self.assertNotIn("recurso_informado", M.estado_obra(DIG).get("info", {}))
+        aviso = self.msgs[-1][0]
+        self.assertIn("Documento 21", aviso)
+        self.assertIn("financiamento a definir pelo Município", aviso)
+        self.assertIn("Documento 78", aviso)
+        self.assertNotIn(prefixo, aviso)
+
+    def test_plano_docx_com_conversao_adiada_entra_na_decisao_de_custeio(self):
+        import sei_caixa
+
+        G = sei_bot.G
+        documentos = self.p / "documentos"
+        documentos.mkdir()
+        (documentos / "021.txt").write_text("[conversão adiada na coleta leve]", encoding="utf-8")
+        (documentos / "078.txt").write_text("Fonte nº 101", encoding="utf-8")
+        original = documentos / "021.docx"
+        original.write_bytes(b"original de teste")
+        (self.p / "dados.json").write_text(json.dumps({"documentos": [
+            {"ordem": 21, "tipo": "nao_lido", "nome": "Anexo I — Plano de Trabalho", "arquivo": "021.txt",
+             "original": "documentos/021.docx", "formato": "docx", "conversao_pendente": True},
+            {"ordem": 78, "arquivo": "078.txt"},
+        ]}), encoding="utf-8")
+        trecho = "A obra será custeada com recursos da União"
+        with patch.object(G.AN, "pasta_do_processo", return_value=self.p), \
+             patch.object(sei_caixa, "texto_de_escritorio", return_value=trecho) as extrair:
+            origem = G._recursos_processo(NUM)
+            self.assertEqual(origem["tipo"], "nao_confirmado")
+            self.assertIn({"documento": 21, "tipo": "uniao", "trecho": trecho},
+                          [{k: e[k] for k in ("documento", "tipo", "trecho")} for e in origem["evidencias"]])
+            self.assertEqual(G._recursos_processo(NUM), origem)
+            extrair.assert_called_once_with(b"original de teste", "docx", limite_texto=None)
+            original.write_bytes(b"versao ilegivel")
+            extrair.return_value = ""
+            pendente = G._recursos_processo(NUM)
+            self.assertEqual(pendente["tipo"], "nao_confirmado")
+            G._pedir_confirmacao_recurso(DIG, pendente)
+        self.assertIn("Documento 21", self.msgs[-1][0])
+        self.assertIn("Plano de Trabalho", self.msgs[-1][0])
+        self.assertIn("ilegível", self.msgs[-1][0])
+
+    def test_docx_longo_le_custeio_apos_o_limite_da_coleta(self):
+        import sei_caixa
+
+        documentos = self.p / "documentos"
+        documentos.mkdir()
+        (documentos / "021.docx").write_bytes(b"original de teste")
+        (documentos / "078.txt").write_text("Fonte nº 101", encoding="utf-8")
+        prefixo = "Histórico administrativo do projeto.\n\n" * 6_000
+        trecho = "A obra será custeada com recursos da União"
+        self.assertGreater(len(prefixo), sei_caixa.MAX_CHARS_ESCRITORIO)
+
+        def converter(_entrada, _formato, pasta):
+            (Path(pasta) / "anexo.txt").write_text(prefixo + trecho, encoding="utf-8")
+
+        G = sei_bot.G
+        with (patch.object(G.AN, "pasta_do_processo", return_value=self.p),
+              patch.object(sei_caixa, "_soffice", side_effect=converter)):
+            for leve in (True, False):
+                with self.subTest(leve=leve):
+                    doc = {"ordem": 21, "nome": "Plano de Trabalho", "arquivo": "021.txt",
+                           "original": "documentos/021.docx", "formato": "docx",
+                           "tipo": "nao_lido" if leve else "docx", "conversao_pendente": leve}
+                    corpo = ("[conversão adiada na coleta leve]" if leve else
+                             "[Documento DOCX convertido em texto pelo robô]\n"
+                             + sei_caixa.texto_de_escritorio(b"original de teste", "docx"))
+                    self.assertNotIn(trecho, corpo)
+                    (documentos / "021.txt").write_text(corpo, encoding="utf-8")
+                    (self.p / "dados.json").write_text(json.dumps({
+                        "documentos": [doc, {"ordem": 78, "arquivo": "078.txt"}],
+                    }), encoding="utf-8")
+                    origem = G._recursos_processo(NUM)
+                    self.assertEqual(origem["tipo"], "nao_confirmado")
+                    self.assertIn({"documento": 21, "tipo": "uniao", "trecho": trecho}, origem["evidencias"])
+                    G._pedir_confirmacao_recurso(DIG, origem)
+                    for esperado in ("Documento 21", trecho, "Documento 78", "Fonte nº 101"):
+                        self.assertIn(esperado, self.msgs[-1][0])
+            (documentos / "021.docx").unlink()
+            origem = G._recursos_processo(NUM)
+            self.assertEqual(origem["tipo"], "nao_confirmado")
+            pendencia, = [e for e in origem["evidencias"] if e["documento"] == 21]
+            self.assertIn("DOCX ilegível ou incompleto", pendencia["trecho"])
+
+    def test_plano_pdf_digitalizado_usa_ocr_ou_pergunta_com_documento(self):
+        import pymupdf
+
+        G = sei_bot.G
+        documentos = self.p / "documentos"
+        documentos.mkdir()
+        (documentos / "078.txt").write_text("Fonte nº 101", encoding="utf-8")
+        with pymupdf.open() as pdf:
+            pdf.new_page()
+            pdf.save(documentos / "021.pdf")
+        (self.p / "dados.json").write_text(json.dumps({"documentos": [
+            {"ordem": 21, "tipo": "pdf", "nome": "Anexo I — Plano de Trabalho", "arquivo": "021.txt",
+             "original": "documentos/021.pdf", "formato": "pdf"},
+            {"ordem": 78, "arquivo": "078.txt"},
+        ]}), encoding="utf-8")
+        aviso = "[PDF de 1 página(s) com pouco ou nenhum texto: digitalizado ou desenho]"
+        trecho = "A obra será custeada com recursos da União"
+        with patch.object(G.AN, "pasta_do_processo", return_value=self.p):
+            for texto, evidencia, tipo in (
+                    (aviso, "Plano de Trabalho", "a_confirmar"),
+                    (aviso + "\n--- página 1 (OCR) ---\n" + trecho, trecho, "uniao"),
+                    (aviso + "\n--- página 1 (OCR) ---\nFonte nº 101", "Fonte nº 101", "indicio_local")):
+                with self.subTest(texto=texto):
+                    (documentos / "021.txt").write_text(texto, encoding="utf-8")
+                    origem = G._recursos_processo(NUM)
+                    self.assertEqual(origem["tipo"], "nao_confirmado")
+                    registros = {e["documento"]: e for e in origem["evidencias"]}
+                    self.assertEqual(registros[21]["tipo"], tipo)
+                    self.assertIn(evidencia, registros[21]["trecho"])
+                    if origem["tipo"] == "nao_confirmado":
+                        G._pedir_confirmacao_recurso(DIG, origem)
+                        for esperado in ("Documento 21", evidencia, "Documento 78", "Fonte nº 101"):
+                            self.assertIn(esperado, self.msgs[-1][0])
+            (documentos / "021.pdf").unlink()
+            (documentos / "021.txt").write_text(
+                aviso.replace("1 página", "2 página") + "\n--- página 1 (OCR) ---\nFonte nº 101",
+                encoding="utf-8")
+            origem = G._recursos_processo(NUM)
+            self.assertEqual(origem["tipo"], "nao_confirmado")
+            pendencia, = [e for e in origem["evidencias"] if e["tipo"] == "a_confirmar"]
+            self.assertEqual(pendencia["documento"], 21)
+            self.assertIn("Plano de Trabalho", pendencia["trecho"])
 
     def test_encargos_sinapi_conferem_competencia_e_uf_do_relatorio(self):
         from sei_normas_edificacao import encargos_relatorio_sinapi
@@ -152,7 +369,7 @@ class TestOrcarProjeto(Base):
                 patch.object(sei_bot.US, "permitido", return_value=False):
             sei_bot.G.orcar_projeto(DIG)
         self.assertEqual(len(self.arquivos), 3)
-        self.assertNotIn(f"oj:sei:{DIG}", self.botoes())
+        self.assertTrue(all(f"oj:sei:{DIG}" not in self.botoes(i) for i in range(len(self.msgs))))
 
     def test_orcar_envia_tres_planilhas_e_botao_sei(self):
         self.ativar_etapas({"itens_sugeridos": [{"descricao": "BL"}]})
@@ -162,13 +379,13 @@ class TestOrcarProjeto(Base):
                 patch.object(M, "montar_orcamento", side_effect=self.publicar_montagem):
             sei_bot.G.orcar_projeto(DIG)
         self.assertEqual(sorted(a.name for a in self.arquivos), ["desonerado.xlsx", "memoria.xlsx", "onerado.xlsx"])
-        t = self.msgs[-1][0]
+        i = next(i for i in range(len(self.msgs)) if f"oj:sei:{DIG}" in self.botoes(i))
+        t = self.msgs[i][0]
         self.assertIn("13.848.222,18", t)
         self.assertIn("3 divergência", t)
-        self.assertIn(f"oj:sei:{DIG}", self.botoes())
 
     def test_juntar_ao_sei_pede_confirmacao(self):
-        self.obra()
+        self.obra(pronta_para_juntada=True)
         sei_bot.G.tratar_botao_orcar("oj", f"sei:{DIG}", 1)
         self.assertEqual(self.preparar, [])
         self.assertIn(f"oj:ok:{DIG}", self.botoes())
@@ -197,7 +414,7 @@ class TestOrcarProjeto(Base):
         return Path(self.preparar[-1][2])
 
     def test_planilha_corrigida_volta_a_ser_juntada(self):
-        res = self.obra()
+        res = self.obra(pronta_para_juntada=True)
         sei = self.juntar()
         novo = json.loads(sei.read_text(encoding="utf-8"))
         novo["anexados"] = [d["arquivo"] for d in novo["classificacao"]]     # o SEI recebeu os três
@@ -235,8 +452,64 @@ class TestOrcarProjeto(Base):
             for c in reversed(ctx):
                 c.__exit__(None, None, None)
 
+    def test_primeira_execucao_remonta_revisao_publicada_antes_da_atualizacao(self):
+        import hashlib
+
+        self.ativar_etapas()
+        anterior = self.obra()
+        arq = self.p / "a.dwg"
+        arq.write_bytes(b"AC1027")
+        G = sei_bot.G
+        est = M.estado_obra(DIG)
+        ass_antiga = hashlib.sha1(b"{}|a.dwg:" + hashlib.sha1(b"AC1027").hexdigest()[:12].encode()).hexdigest()
+        M.gravar_estado_obra(DIG, {**est, "assinatura": ass_antiga})
+        (M.pasta_obra(DIG) / "_montagem_R1.json").write_text(json.dumps({
+            "assinatura_final": ass_antiga, "escopo": {"escopo": None, "o_que_entra": None},
+        }))
+        with patch.object(G, "arquivos_do_projeto", return_value=[arq]), \
+             patch.object(G, "modelos_para_orcar", return_value={p: self.p / "m.xls" for p in M.PAPEIS}), \
+             patch.object(G, "numero_do_processo", return_value=NUM), \
+             patch.object(M, "revisar", side_effect=lambda *a, **k: self.obra(rev=2)) as revisar:
+            G.orcar_projeto(DIG)
+            revisar.assert_called_once()
+            self.assertEqual(len(self.arquivos), 3)
+            self.assertFalse(set(self.arquivos) & set(map(Path, anterior["planilhas"].values())))
+            G.orcar_projeto(DIG)
+            revisar.assert_called_once()
+            self.assertEqual(self.arquivos[:3], self.arquivos[3:])
+
+    def test_r5_monta_com_regras_federais_e_um_clique_grava_formulario_e_remonta(self):
+        from sei_normas_edificacao import divergencia_normativa
+
+        self.ativar_etapas()
+        G = sei_bot.G
+        documentos = [("21", "A obra será paga com recursos da União"), ("78", "Fonte nº 101")]
+        with patch.object(G, "_documentos_recurso", return_value=documentos), \
+             patch.object(G, "arquivos_do_projeto", return_value=[self.p / "a.dwg"]), \
+             patch.object(G, "modelos_para_orcar", return_value={p: self.p / "m.xls" for p in M.PAPEIS}), \
+             patch.object(G, "numero_do_processo", return_value=NUM), \
+             patch.object(M, "montar_orcamento", side_effect=self.publicar_montagem) as montar, \
+             patch.object(M, "revisar", side_effect=lambda *a, **k: self.obra(rev=2)) as revisar:
+            G.orcar_projeto(DIG)
+            montar.assert_called_once()
+            origem = montar.call_args.kwargs["origem_recurso"]
+            self.assertEqual(origem["tipo"], "nao_confirmado")
+            self.assertTrue(divergencia_normativa({"fonte": "GOINFRA"}, origem))
+            self.assertEqual(len(self.arquivos), 3)
+            aviso, opcoes = next((t, k) for t, k in self.msgs if origem["aviso"] in t)
+            for doc, trecho in documentos:
+                self.assertIn(doc, aviso)
+                self.assertIn(trecho, aviso)
+            botoes = opcoes["botoes"]["inline_keyboard"][0]
+            self.assertEqual([b["text"] for b in botoes], ["Municipal", "União", "Misto"])
+            G.tratar_botao_orcar("op", botoes[0]["callback_data"].split(":", 1)[1], 1)
+            revisar.assert_called_once()
+            self.assertEqual(revisar.call_args.kwargs["origem_recurso"]["tipo"], "sem_uniao")
+            self.assertEqual(M.estado_obra(DIG)["info"]["recurso_informado"], "municipal")
+            self.assertEqual(M.estado_obra(DIG)["rev"], 2)
+
     def test_juntar_bloqueado_com_erro_de_conferencia(self):
-        self.obra()
+        self.obra(pronta_para_juntada=True)
         with patch.object(M, "conferir_final", return_value={"erros": 2, "coerentes": True}), \
                 patch.object(sei_bot.N, "verificar_sessao", return_value=0), \
                 patch.object(sei_bot.N, "Painel"), patch.object(sei_bot.N.tarefa, "ocupada", return_value=False):
@@ -245,13 +518,44 @@ class TestOrcarProjeto(Base):
         self.assertTrue(any("bloque" in t.lower() for t, _ in self.msgs))
 
     def test_juntar_trava_a_tarefa_antes_da_conferencia(self):
-        self.obra()
+        self.obra(pronta_para_juntada=True)
         vista = []
         with patch.object(M, "conferir_final",
                           side_effect=lambda p: (vista.append(sei_bot.N.tarefa.ocupada()), {"erros": 1, "coerentes": True})[1]):
             sei_bot.G.juntar_ao_sei(DIG)
         self.assertEqual(vista, [True])
         self.assertFalse(sei_bot.N.tarefa.ocupada())               # liberada no fim, mesmo bloqueada
+
+    def test_juntada_encaminha_revisao_incompativel_para_remontagem(self):
+        G = sei_bot.G
+        for rev, (civil, versao, origem, formulario) in enumerate((
+            (False, None, "sem_uniao", None),
+            (True, None, "sem_uniao", None),
+            (False, 0, "sem_uniao", "municipal"),
+            (True, 0, "uniao", None),
+            (False, VERSAO_REGRAS_MONTAGEM, "sem_uniao", None),
+            (True, VERSAO_REGRAS_MONTAGEM, "sem_uniao", None),
+        ), 1):
+            with self.subTest(civil=civil, versao=versao, origem=origem, formulario=formulario):
+                resultado = self.obra(rev=rev)
+                resultado["origem_recurso"] = {"tipo": origem}
+                if versao is not None:
+                    resultado["versao_regras"] = versao
+                pasta = M.pasta_obra(DIG) / f"R{rev}"
+                (pasta / "resultado.json").write_text(json.dumps(resultado), encoding="utf-8")
+                est = {**M.estado_obra(DIG), "modalidade": "retomada_edificacao" if civil else None,
+                       "info": {"recurso_informado": formulario} if formulario else {}}
+                est["civil_aplicado"] = G._assinatura_dados_civis(est)
+                M.gravar_estado_obra(DIG, est)
+                confirmacao = f"ok:{DIG}:{rev}" if civil else f"ok:{DIG}"
+                G.tratar_botao_orcar("oj", f"sei:{DIG}", 1)
+                self.assertEqual(self.botoes(), [f"op:ini:{DIG}"])
+                with patch.object(M, "conferir_final", return_value={"erros": 1, "coerentes": True}) as conferir, \
+                     patch.object(G.SC, "sessao_para_tarefa") as sessao:
+                    G.tratar_botao_orcar("oj", confirmacao, 1)
+                    conferir.assert_not_called()
+                    sessao.assert_not_called()
+                self.assertIn(f"op:ini:{DIG}", self.botoes())
 
     def test_orcar_duas_vezes_ao_mesmo_tempo(self):
         sei_bot.G.ORCANDO.add(DIG)
@@ -460,6 +764,7 @@ class TestEscopo(Base):
             M.gravar_estado_obra(DIG, {"info": info})
         pasta = self.p / "proc"
         pasta.mkdir(exist_ok=True)
+        (pasta / "dados.json").write_text(json.dumps({"numero": NUM}), encoding="utf-8")
         if analise is not None:
             (pasta / "analise.json").write_text(json.dumps(analise), encoding="utf-8")
         with patch.object(sei_bot.G, "arquivos_do_projeto", return_value=[Path("a.dwg")]), \
@@ -468,7 +773,8 @@ class TestEscopo(Base):
                 patch.object(sei_bot.AN, "pasta_do_processo", return_value=pasta), \
                 patch.object(M, "montar_orcamento", side_effect=self.publicar_montagem) as montar:
             sei_bot.G.orcar_projeto(DIG)
-        return montar.call_args.kwargs, self.msgs[-1][0]
+        cartao = next(texto for texto, _ in self.msgs if texto.startswith("🎯 Escopo:"))
+        return montar.call_args.kwargs, cartao
 
     def test_escopo_da_analise(self):
         dem = {"peca": "orçamento de remanescente", "escopo": "remanescente", "o_que_entra": "o não executado",
@@ -557,6 +863,26 @@ class TestOrcarRetomadaCivil(Base):
         sei_bot.G._orcar_projeto(DIG)
         self.assertIn("falta o levantamento do que resta executar", self.msgs[-1][0])
 
+    def test_r5_retomada_civil_entrega_orcamento_com_aviso_e_escolha_opcional(self):
+        pasta = self.processo_civil()
+        (pasta / "documentos" / "034.txt").write_text(
+            "A concluir 2 unidades. A obra será paga com recursos da União.\n\nFonte nº 101")
+        G = sei_bot.G
+        resultado = {
+            "rev": 1, "modalidade": "retomada_edificacao", "total_onerado": 100, "total_desonerado": 110,
+            "planilhas": {p: self.p / f"{p}.xlsx" for p in M.PAPEIS},
+            "justificativa_preco_referencial": self.p / "jpr.md",
+        }
+        with (patch.object(G.AN, "acesso_processo_avulso", return_value=True),
+              patch.object(G, "_modelos_civis", return_value=[]),
+              patch.object(G, "_revisao_civil", return_value=(resultado, False)) as revisar):
+            G.orcar_projeto(DIG)
+        origem = revisar.call_args.args[-1]["_origem_recurso"]
+        self.assertEqual(origem["tipo"], "nao_confirmado")
+        self.assertEqual(len(self.arquivos), 4)
+        self.assertIn(origem["aviso"], self.msgs[-1][0])
+        self.assertTrue(any(botao.startswith(f"op:fonte:{DIG}:municipal:") for botao in self.botoes()))
+
     def test_retomada_com_drenagem_do_patio_aceita_levantamento_para_orcamento(self):
         pasta = self.processo_civil()
         (pasta / "analise.json").write_text(json.dumps({
@@ -589,9 +915,26 @@ class TestOrcarRetomadaCivil(Base):
         self.assertIn("orcamento", manifesto["motivo"])
         self.assertIn("aguardando IA", self.msgs[-1][0])
 
+    def test_civil_entrega_pendencias_quando_nenhum_servico_pode_ser_montado(self):
+        self.processo_civil()
+        G = sei_bot.G
+        dados = {"servicos": [], "pendencias": [{"id": "034:1:1", "motivo": "divergência no piso"}]}
+        relatorio = M.pasta_obra(DIG) / "_civil" / "levantamento.json"
+        relatorio.parent.mkdir(parents=True)
+        relatorio.write_text(json.dumps(dados))
+        with patch.object(G, "_insumos_civis", return_value=(None, {}, {}, {})), \
+             patch.object(G, "_modelos_civis", return_value=[]), \
+             patch.object(G.N, "BASE", Path(__file__).resolve().parents[1]), \
+             patch.object(G.AN, "acesso_processo_avulso", return_value=True), \
+             patch("sei_levantamento_edificacao.transcrever_remanescentes", return_value=dados):
+            G.orcar_projeto(DIG)
+        self.assertEqual(self.arquivos, [relatorio])
+        self.assertIn("ficaram pendentes", self.msgs[-1][0])
+
     def test_pavimentacao_de_acesso_a_escola_segue_fluxo_de_infraestrutura(self):
         pasta = self.p / "coleta_infra"
         pasta.mkdir(parents=True)
+        (pasta / "dados.json").write_text(json.dumps({"numero": NUM}), encoding="utf-8")
         (pasta / "analise.json").write_text(json.dumps({
             "classificacao": "Orçamento: elaboração a partir de projeto",
             "objeto": "Conclusão da pavimentação de acesso à escola",
@@ -692,7 +1035,7 @@ class TestOrcarRetomadaCivil(Base):
         teste.setUp()
         self.addCleanup(teste.doCleanups)
         teste.pasta = M.pasta_obra(DIG)
-        teste.info.update(origem_recurso={"tipo": "sem_uniao"},
+        teste.info.update(recurso_informado="municipal",
                           equipe=[{"descricao": "Engenheiro", "horas_por_mes": 40, "pessoas": 1}],
                           canteiro=[{"descricao": "Contêiner", "unidades": 1}])
         apoios, _ = servicos_de_apoio(teste.info)

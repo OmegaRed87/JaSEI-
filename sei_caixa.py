@@ -1457,9 +1457,10 @@ def _soffice(entrada, formato, pasta, timeout=300):
 
 
 @medir_etapa("libreoffice")
-def texto_de_escritorio(dados, fmt):
+def texto_de_escritorio(dados, fmt, *, limite_texto=MAX_CHARS_ESCRITORIO):
     """2026-11-07 (LibreOffice Writer e Tesseract instalados): texto de anexo Word/ODT/RTF, de planilha
-    (cada aba vira linhas "a | b | c") e de imagem (OCR). Devolve "" se não deu."""
+    (cada aba vira linhas "a | b | c") e de imagem (OCR). Devolve "" se não deu.
+    Para documentos de escritório, limite_texto=None mantém o texto integral."""
     import tempfile
     with tempfile.TemporaryDirectory() as tmp:
         arq = Path(tmp) / f"anexo.{fmt}"
@@ -1468,7 +1469,7 @@ def texto_de_escritorio(dados, fmt):
             if fmt in FORMATOS_TEXTO:
                 _soffice(arq, "txt:Text", tmp)
                 out = Path(tmp) / "anexo.txt"
-                return corrigir_texto(out.read_text(encoding="utf-8-sig", errors="replace"))[:MAX_CHARS_ESCRITORIO] \
+                return corrigir_texto(out.read_text(encoding="utf-8-sig", errors="replace"))[:limite_texto] \
                     if out.exists() else ""
             if fmt in FORMATOS_PLANILHA:
                 if fmt != "xlsx":
@@ -1487,7 +1488,7 @@ def texto_de_escritorio(dados, fmt):
                                 l = " | ".join(cel)
                                 linhas.append(l)
                                 total += len(l)
-                                if total > MAX_CHARS_ESCRITORIO:
+                                if limite_texto is not None and total > limite_texto:
                                     linhas.append("[… planilha cortada: o resto está no arquivo original]")
                                     return "\n".join(linhas)
                     return "\n".join(linhas)
@@ -1671,15 +1672,15 @@ def pdf_para_texto(dados, *, leve=False):
                     r = _ocr_com_saldo(pdf, vazias, chave=hashlib.sha1(dados).hexdigest())
                     if r is not None:
                         (ocr, parou), tentou = r, True
-                texto = "\n\n".join(f"--- página {i}{' (OCR)' if i - 1 in ocr else ''} ---\n{ocr.get(i - 1) or t}"
-                                    for i, t in enumerate(paginas, 1) if t or i - 1 in ocr)
+                texto = "\n\n".join(f"--- página {i}{' (OCR)' if ocr.get(i - 1) else ''} ---\n{ocr.get(i - 1) or t}"
+                                    for i, t in enumerate(paginas, 1))
                 if grandes:
                     avisos.append(f"[Desenho/prancha: {grandes} de {n} folha(s) maiores que A3; texto reagrupado por linha]")
                 if total < TEXTO_MINIMO_PAGINA * n:
                     avisos.append(f"[PDF de {n} página(s) com pouco ou nenhum texto: digitalizado ou desenho; "
                                   "veja as imagens das páginas, se houver]")
                 if tentou:                            # 2026-10-24.8: digitalizado datilografado sai bem no OCR
-                    if ocr:
+                    if any(ocr.values()):
                         avisos.append("[Texto das páginas marcadas (OCR) lido por OCR: pode ter erros; confira na imagem da página]")
                     else:                             # a marca evita reler o documento (cache_valido) sem fim
                         avisos.append("[OCR tentado: nenhum texto reconhecido]")
@@ -1693,8 +1694,9 @@ def pdf_para_texto(dados, *, leve=False):
     try:
         leitor = PdfReader(io.BytesIO(dados))
         paginas = [corrigir_texto(p.extract_text() or "").strip() for p in leitor.pages]
-        texto = "\n\n".join(f"--- página {i} ---\n{t}" for i, t in enumerate(paginas, 1) if t)
-        return texto or f"[PDF de {len(paginas)} página(s) sem texto extraível — provavelmente digitalizado]"
+        if not any(paginas):
+            return f"[PDF de {len(paginas)} página(s) sem texto extraível — provavelmente digitalizado]"
+        return "\n\n".join(f"--- página {i} ---\n{t}" for i, t in enumerate(paginas, 1))
     except Exception as e:
         return f"[Erro ao ler PDF: {e}]"
 

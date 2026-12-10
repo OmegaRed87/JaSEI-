@@ -16,13 +16,96 @@ from tests.test_montagem_decisoes import lev_completo, modelo as modelo_completo
 
 
 class TestNormasInfraBase(unittest.TestCase):
+    def _assert_precaucao_federal(self, documentos, trechos):
+        origem = NE.identificar_recurso(documentos)
+        self.assertEqual(origem["tipo"], "nao_confirmado")
+        self.assertEqual(origem["aviso"], "Origem do recurso não confirmada: apliquei as regras federais por precaução. "
+                         "Informe a origem em ✏️ Dados da obra para mudar.")
+        self.assertTrue(NE.divergencia_normativa({"fonte": "GOINFRA"}, origem))
+        self.assertEqual(NE.ordem(origem, ramo="transportes")["I"], "SICRO até a mediana")
+        self.assertEqual({e["documento"]: e["trecho"] for e in origem["evidencias"]}, trechos)
+
+    def test_r5_1_financiamento_nominal_dentro_da_consulta(self):
+        trechos = {"21": "Os preços da obra com financiamento da União foram consultados no SINAPI",
+                   "78": "Fonte nº 101"}
+        self._assert_precaucao_federal(trechos.items(), trechos)
+
+    def test_r5_2_negacao_com_oracao_intercalada(self):
+        trechos = {"21": "A obra não foi, segundo o ofício, financiada pela União"}
+        self._assert_precaucao_federal(trechos.items(), trechos)
+
+    def test_r5_3_negativa_de_repasse_ou_de_disponibilidade(self):
+        for texto in ("Não haverá repasse federal para a obra", "A obra não contará com recursos da União"):
+            with self.subTest(texto=texto):
+                self._assert_precaucao_federal([("21", texto)], {"21": texto})
+
+    def test_r5_4_integralmente_antes_do_verbo(self):
+        trechos = {"21": "A obra será integralmente financiada com recursos municipais",
+                   "75": "Fonte nº 220", "78": "Fonte nº 101"}
+        self._assert_precaucao_federal(trechos.items(), trechos)
+
+    def test_r5_8_fonte_explicita_em_citacao_legal(self):
+        trechos = {"21": "A Fonte nº 220 está autorizada para esta obra pelo art. 2 da lei municipal",
+                   "78": "Fonte nº 101"}
+        self._assert_precaucao_federal(trechos.items(), trechos)
+
+    def test_r5_so_o_formulario_autoriza_regras_municipais(self):
+        documentos = [("78", "Fonte nº 101")]
+        self._assert_precaucao_federal(documentos, dict(documentos))
+        for legado in (None, {"tipo": "a_confirmar"}, {"tipo": "sem_uniao", "confirmado_no_bot": True},
+                       {"tipo": "nao_identificado"}):
+            with self.subTest(legado=legado):
+                self.assertEqual(NE.confirmar_recurso(legado, {})["tipo"], "nao_confirmado")
+        for texto, tipo in (("Fonte nº 220", "uniao"), ("Fonte nº 220 e Fonte nº 101", "misto")):
+            with self.subTest(tipo=tipo):
+                origem = NE.identificar_recurso([("21", texto)])
+                self.assertEqual(origem["tipo"], tipo)
+                self.assertEqual(origem["aviso"], NE.AVISO_ORIGEM_NAO_CONFIRMADA)
+        manual = NE.confirmar_recurso(NE.identificar_recurso(documentos), {"recurso_informado": "municipal"})
+        self.assertEqual(manual["tipo"], "sem_uniao")
+        self.assertNotIn("aviso", manual)
+        self.assertIn("GOINFRA", NE.ordem(manual)["I"])
+
+    def test_custeio_ambiguo_ou_conflitante_preserva_os_trechos(self):
+        custeio = "Os preços foram consultados no SINAPI e a obra será paga com recursos da União"
+        r = NE.identificar_recurso([("21", custeio), ("78", "Fonte nº 101")])
+        self.assertEqual(r["tipo"], "nao_confirmado")
+        self.assertEqual({e["documento"] for e in r["evidencias"]}, {"21", "78"})
+        for texto in (custeio, "A obra será paga com recursos da União e os preços foram consultados no SINAPI",
+                      "Preços consultados no SINAPI para a obra que será paga com recursos da União"):
+            with self.subTest(texto=texto):
+                self.assertEqual(NE.identificar_recurso([("21", texto)])["tipo"], "uniao")
+        consulta = "A Caixa Econômica Federal forneceu os preços unitários"
+        r = NE.identificar_recurso([("21", consulta), ("78", "Fonte nº 101")])
+        self.assertEqual(r["tipo"], "nao_confirmado")
+        self.assertEqual(r["consultas_preco"][0]["trecho"], consulta)
+        r = NE.identificar_recurso([("21", "O custeio será definido posteriormente"), ("78", "Fonte nº 101")])
+        self.assertEqual(r["tipo"], "nao_confirmado")
+        self.assertEqual(NE.identificar_recurso([])["tipo"], "nao_confirmado")
+        self.assertEqual(NE.identificar_recurso([("21", "Financiamento indefinido")])["tipo"], "nao_confirmado")
+        self.assertEqual(NE.identificar_recurso([("21", "A obra pode ser paga com recursos da União")])["tipo"],
+                         "nao_confirmado")
+        self.assertEqual(NE.identificar_recurso([("21", "Pagamento com recursos municipais e da União")])["tipo"],
+                         "misto")
+
+    def test_referencia_antiga_com_texto_livre_pede_decisao_explicita(self):
+        ref = {"parametro": "III", "documento": "Contrato 10", "preco": 80, "data": "2026-01-01",
+               "acesso": "2026-12-01", "memoria": "O preço permaneceu estável até junho e subiu 12% em julho"}
+        cotacao = {"pesquisa": dict.fromkeys(("I", "II"), "Ausência registrada"), "complementar": ref}
+        r = NE.avaliar_cotacao(cotacao, "2026-12-09", ramo="transportes")
+        self.assertIsNone(r["preco"])
+        self.assertEqual(r["situacao"], "pesquisa pendente")
+        self.assertTrue(any("manter" in aviso and "Mapa" in aviso for aviso in r["alertas"]))
+        ref.update(decisao_atualizacao="manter", memoria="Preço vigente comprovado no aditivo.")
+        self.assertEqual(NE.avaliar_cotacao(cotacao, "2026-12-09", ramo="transportes")["preco"], 80)
+
     def test_consulta_e_custeio_em_ordens_e_linhas_distintas(self):
         casos = (
-            ("Consultamos a Caixa Econômica Federal para obter os preços unitários", "sem_uniao"),
-            ("Consultamos a Caixa Econômica Federal\npara obter os preços unitários", "sem_uniao"),
-            ("Os preços foram consultados no SINAPI e o pagamento será feito com recursos da União", "misto"),
-            ("Os preços foram consultados no SINAPI e o pagamento será feito\ncom recursos da União", "misto"),
-            ("Os preços foram consultados no SINAPI\nO pagamento será feito com recursos da União", "misto"),
+            ("Consultamos a Caixa Econômica Federal para obter os preços unitários", "nao_confirmado"),
+            ("Consultamos a Caixa Econômica Federal\npara obter os preços unitários", "nao_confirmado"),
+            ("Os preços foram consultados no SINAPI e o pagamento será feito com recursos da União", "nao_confirmado"),
+            ("Os preços foram consultados no SINAPI e o pagamento será feito\ncom recursos da União", "nao_confirmado"),
+            ("Os preços foram consultados no SINAPI\nO pagamento será feito com recursos da União", "nao_confirmado"),
         )
         for texto, esperado in casos:
             with self.subTest(texto=texto):
@@ -30,7 +113,7 @@ class TestNormasInfraBase(unittest.TestCase):
                 self.assertEqual(r["tipo"], esperado)
                 self.assertFalse(r["instrumentos"])
         regra = "Em contratações com recursos da União e recursos municipais, observar a norma."
-        self.assertEqual(NE.identificar_recurso([("1", regra)])["tipo"], "nao_identificado")
+        self.assertEqual(NE.identificar_recurso([("1", regra)])["tipo"], "nao_confirmado")
 
     def test_referencia_similar_mantida_com_periodo_e_justificativa(self):
         ref = {"parametro": "III", "documento": "Contrato 10", "preco": 80, "data": "2026-01-01",
@@ -39,7 +122,7 @@ class TestNormasInfraBase(unittest.TestCase):
         for memoria in ("Sem atualização: série constante.", "A série permaneceu constante no período."):
             with self.subTest(memoria=memoria):
                 ref["memoria"] = memoria
-                self.assertEqual(NE.avaliar_cotacao(cotacao, "2026-12-09", ramo="transportes")["preco"], 80)
+                self.assertIsNone(NE.avaliar_cotacao(cotacao, "2026-12-09", ramo="transportes")["preco"])
         for sem_justificativa in ("R$ 80", "A série não permaneceu constante no período."):
             ref["memoria"] = sem_justificativa
             self.assertIsNone(NE.avaliar_cotacao(cotacao, "2026-12-09", ramo="transportes")["preco"])
@@ -51,11 +134,11 @@ class TestNormasInfraBase(unittest.TestCase):
     def test_origem_explica_fonte_numerada_repasse_e_citacao_legal(self):
         casos = [
             ("Fonte nº 101 e Fonte nº 220", "misto"),
-            ("Solicitação de dotação com recursos próprios do Tesouro Municipal", "sem_uniao"),
+            ("Solicitação de dotação com recursos próprios do Tesouro Municipal", "nao_confirmado"),
             ("Contrato de Repasse 912345/2025 via Transferegov. Contrapartida municipal", "misto"),
             ("Novo PAC — Ministério das Cidades / Caixa Econômica Federal", "uniao"),
-            ("Fonte: Tribunal de Contas da União. Nas contratações que não envolvam recursos da União", "nao_identificado"),
-            ("Nos termos do art. 23 da Lei 14.133, os recursos da União seguem ordem própria", "nao_identificado"),
+            ("Fonte: Tribunal de Contas da União. Nas contratações que não envolvam recursos da União", "nao_confirmado"),
+            ("Nos termos do art. 23 da Lei 14.133, os recursos da União seguem ordem própria", "nao_confirmado"),
         ]
         for texto, esperado in casos:
             with self.subTest(texto=texto):
@@ -66,17 +149,95 @@ class TestNormasInfraBase(unittest.TestCase):
 
     def test_financiamento_distingue_consulta_regra_e_custeio(self):
         casos = [
-            ([("1", "Os preços foram consultados na Caixa Econômica Federal")], "nao_identificado"),
-            ([("1", "Em contratações com recursos da União, observar o regulamento federal")], "nao_identificado"),
+            ([("1", "Os preços foram consultados na Caixa Econômica Federal")], "nao_confirmado"),
+            ([("1", "Em contratações com recursos da União, observar o regulamento federal")], "nao_confirmado"),
             ([("1", "O pagamento será feito com recursos da União, nos termos do art. 23")], "uniao"),
             ([("1", "Os preços foram consultados na Caixa Econômica Federal; o pagamento será "
-                    "feito com recursos próprios do Tesouro Municipal.")], "sem_uniao"),
+                    "feito com recursos próprios do Tesouro Municipal.")], "nao_confirmado"),
             ([("1", "O pagamento será feito com recursos da União, nos termos do art. 23"),
-              ("2", "Fonte nº 101")], "misto"),
+              ("2", "Fonte nº 101")], "nao_confirmado"),
         ]
         for documentos, esperado in casos:
             with self.subTest(documentos=documentos):
                 self.assertEqual(NE.identificar_recurso(documentos)["tipo"], esperado)
+
+    def test_consulta_e_custeio_na_mesma_frase_sao_evidencias_distintas(self):
+        r = NE.identificar_recurso([
+            ("21", "Os preços foram consultados no SINAPI para a obra financiada com recursos da União"),
+            ("78", "Fonte nº 101"),
+        ])
+        self.assertEqual(r["tipo"], "nao_confirmado")
+        self.assertEqual({e["documento"]: e["trecho"] for e in r["evidencias"]}, {
+            "21": "obra financiada com recursos da União", "78": "Fonte nº 101",
+        })
+        self.assertEqual(r["consultas_preco"][0]["trecho"], "Os preços foram consultados no SINAPI")
+        r = NE.identificar_recurso([
+            ("21", "A obra financiada com recursos da União tem preços consultados no SINAPI"),
+            ("78", "Fonte nº 101"),
+        ])
+        self.assertEqual(r["tipo"], "nao_confirmado")
+        self.assertEqual(r["consultas_preco"][0]["trecho"], "preços consultados no SINAPI")
+
+    def test_negativa_de_financiamento_nao_atribui_recursos_a_uniao(self):
+        for texto in ("A obra não será financiada pela União", "A obra não é custeada com recursos da União",
+                      "A obra não será paga pelo Governo Federal"):
+            with self.subTest(texto=texto):
+                r = NE.identificar_recurso([("21", texto)])
+                self.assertEqual(r["tipo"], "nao_confirmado")
+                self.assertEqual([e["tipo"] for e in r["evidencias"]], ["indicio_local"])
+                self.assertEqual(NE.identificar_recurso([("21", texto), ("75", "Fonte nº 220")])["tipo"],
+                                 "nao_confirmado")
+        parcial = NE.identificar_recurso([("21", "A obra não será financiada exclusivamente pela União")])
+        self.assertEqual(parcial["tipo"], "nao_confirmado")
+
+    def test_custeio_antes_de_consulta_com_verbo_no_passado(self):
+        r = NE.identificar_recurso([
+            ("21", "A obra financiada pela União teve os preços consultados no SINAPI"),
+            ("78", "Fonte nº 101"),
+        ])
+        self.assertEqual(r["tipo"], "nao_confirmado")
+        self.assertEqual({e["documento"]: e["trecho"] for e in r["evidencias"]}, {
+            "21": "A obra financiada pela União", "78": "Fonte nº 101",
+        })
+        self.assertEqual(r["consultas_preco"][0]["trecho"], "os preços consultados no SINAPI")
+        trecho = "Na obra financiada pela União, a equipe consultou os preços no SINAPI"
+        r = NE.identificar_recurso([("21", trecho), ("78", "Fonte nº 101")])
+        self.assertEqual(r["tipo"], "nao_confirmado")
+        self.assertEqual({e["documento"] for e in r["evidencias"]}, {"21", "78"})
+        self.assertIn("financiada pela União", r["evidencias"][0]["trecho"])
+        self.assertEqual(NE.identificar_recurso([("21", trecho)])["tipo"], "uniao")
+
+    def test_negacao_com_por_recursos_ou_auxiliares_coordenados(self):
+        for texto in ("A obra não será financiada por recursos da União",
+                      "A obra não foi nem será financiada pela União"):
+            with self.subTest(texto=texto):
+                r = NE.identificar_recurso([("21", texto)])
+                self.assertEqual(r["tipo"], "nao_confirmado")
+                self.assertEqual(r["evidencias"], [{"documento": "21", "trecho": texto, "tipo": "indicio_local"}])
+                r = NE.identificar_recurso([("21", texto), ("75", "Fonte nº 220")])
+                self.assertEqual(r["tipo"], "nao_confirmado")
+                self.assertEqual({e["documento"] for e in r["evidencias"]}, {"21", "75"})
+        trecho = "A obra não foi, ao que consta, financiada pela União"
+        r = NE.identificar_recurso([("21", trecho), ("78", "Fonte nº 101")])
+        self.assertEqual(r["tipo"], "nao_confirmado")
+        self.assertIn({"documento": "21", "trecho": trecho, "tipo": "a_confirmar"}, r["evidencias"])
+
+    def test_custeio_integral_municipal_conflita_com_as_duas_fontes(self):
+        trecho = "A obra será custeada integralmente com recursos municipais"
+        self.assertEqual(NE.identificar_recurso([("21", trecho)])["tipo"], "nao_confirmado")
+        r = NE.identificar_recurso([("21", trecho), ("75", "Fonte nº 220"), ("78", "Fonte nº 101")])
+        self.assertEqual(r["tipo"], "nao_confirmado")
+        self.assertEqual({e["documento"] for e in r["evidencias"]}, {"21", "75", "78"})
+
+    def test_exclusividade_municipal_conflita_com_as_duas_fontes(self):
+        fontes = [("75", "Fonte nº 220"), ("78", "Fonte nº 101")]
+        r = NE.identificar_recurso([("21", "A obra será custeada exclusivamente com recursos municipais"), *fontes])
+        self.assertEqual(r["tipo"], "nao_confirmado")
+        self.assertEqual({e["documento"] for e in r["evidencias"]}, {"21", "75", "78"})
+        misto = NE.identificar_recurso([("21", "A obra será custeada com recursos municipais e da União"), *fontes])
+        self.assertEqual(misto["tipo"], "misto")
+        misto = NE.identificar_recurso([("21", "Os recursos municipais serão aplicados apenas na obra"), *fontes])
+        self.assertEqual(misto["tipo"], "misto")
 
     def test_referencia_similar_com_periodo_exige_atualizacao_ou_justificativa(self):
         ref = {"parametro": "III", "documento": "Contrato 10", "preco": 80,
@@ -88,7 +249,7 @@ class TestNormasInfraBase(unittest.TestCase):
         ref["memoria"] = "R$ 80"
         self.assertIsNone(NE.avaliar_cotacao(cotacao, "2026-12-09", ramo="transportes")["preco"])
         ref["memoria"] = "Sem atualização: a série manteve o mesmo valor no período."
-        self.assertEqual(NE.avaliar_cotacao(cotacao, "2026-12-09", ramo="transportes")["preco"], 80)
+        self.assertIsNone(NE.avaliar_cotacao(cotacao, "2026-12-09", ramo="transportes")["preco"])
         del ref["memoria"]
         ref["data"] = "2026-12-02"
         ref["acesso"] = "2026-12-09"
@@ -125,7 +286,7 @@ class TestNormasInfraBase(unittest.TestCase):
         self.assertIn("INCC", NE.ordem({"tipo": "uniao"})["III"])
 
     def test_divergencia_normativa_infra_goinfra_seinfra(self):
-        for tipo in ("uniao", "misto", "nao_identificado"):
+        for tipo in ("uniao", "misto", "nao_confirmado"):
             origem = {"tipo": tipo}
             self.assertTrue(NE.divergencia_normativa({"fonte": "GOINFRA"}, origem))
             self.assertTrue(NE.divergencia_normativa({"fonte": "GOINFRA_INFRA"}, origem))
@@ -317,7 +478,7 @@ class TestMontagemInfraNormas(unittest.TestCase):
             ws["A12"], ws["D12"], ws["E12"] = "9.3", "Subtotal", "-"
             wb.save(mods["onerado"])
         alvo = self.p / "r1.xlsx"
-        dados = {"origem_recurso": {"tipo": "sem_uniao"}}
+        dados = {"recurso_informado": "municipal"}
         r = M.preencher(mods["onerado"], lev_completo(), alvo, "Rua", "onerado", info=dados)
         self.assertIn("cot-DRENAGEM-9.1", r["cotacoes"])
         self.assertNotIn("cot-DRENAGEM-9.2", r["cotacoes"])
@@ -348,13 +509,58 @@ class TestMontagemInfraNormas(unittest.TestCase):
         r = M.preencher(r1, lev_completo(), r2, "Rua", "onerado", info=info)
         self.assertFalse(r["cotacoes"]["cot-DRENAGEM-9.1"].get("fornecedores"))
 
+    def test_itens_repetidos_tem_cotacoes_distintas_e_reabrem_pesquisa_legada(self):
+        modelo = self._mods(aba_extra="DRENAGEM", linha_extra={
+            "A": "9.1", "D": "Tubo DN 300", "E": "m", "G": 2,
+        })["onerado"]
+        info = {"data_edital": "2026-12-01"}
+        antiga, nova, devolvida, revisada = (self.p / f"{n}.xlsx" for n in ("antiga", "nova", "devolvida", "revisada"))
+        r1 = M.preencher(modelo, lev_completo(), antiga, "Rua", "onerado", info=info)
+        pesquisa = {
+            "pesquisa": dict.fromkeys(NE.PARAMETROS, "Consulta documentada"),
+            "composicao": "1 m", "justificativa_tecnica": "Tubo de 300 mm",
+            "fornecedores": [{"fornecedor": f"Proposta {i}", "preco": 80, "data": "2026-10-01",
+                              "documento": f"Proposta {i}", "justificativa": "Fornecedor local"} for i in range(3)],
+        }
+        r1["cotacoes"]["cot-DRENAGEM-9.1"].update(pesquisa)
+        with closing(openpyxl.load_workbook(antiga)) as wb:
+            del wb["Mapa"]
+            NE.escrever_mapa(wb, r1["cotacoes"])
+            ws = wb["DRENAGEM"]
+            ws["A11"], ws["D11"], ws["E11"], ws["G11"] = "9.1", "Caixa de inspeção", "un", 1
+            wb.save(antiga)
+            del wb["Mapa"]
+            wb.save(modelo)
+        for entrada, saida in ((modelo, nova), (antiga, devolvida)):
+            with self.subTest(entrada=entrada.name):
+                r = M.preencher(entrada, lev_completo(), saida, "Rua", "onerado", info=info)
+                cotacoes = {c["especificacao"]: c for c in r["cotacoes"].values()
+                            if c["id"].startswith("cot-DRENAGEM-")}
+                self.assertEqual(set(cotacoes), {"Tubo DN 300", "Caixa de inspeção"})
+                self.assertNotEqual(cotacoes["Tubo DN 300"]["servicos"], cotacoes["Caixa de inspeção"]["servicos"])
+                for c in cotacoes.values():
+                    self.assertIsNone(c["preco"])
+                    self.assertEqual(c["situacao"], "pesquisa pendente")
+                if entrada == antiga:
+                    self.assertTrue(any("a confirmar" in aviso and "DRENAGEM!A10" in aviso and "DRENAGEM!A11" in aviso
+                                        for aviso in r["alertas"]))
+        cotacoes["Tubo DN 300"].update(pesquisa)
+        with closing(openpyxl.load_workbook(devolvida)) as wb:
+            self.assertTrue(any("Proposta 0" in row for row in wb["Histórico de cotações"].values))
+            del wb["Mapa"]
+            NE.escrever_mapa(wb, r["cotacoes"])
+            wb.save(devolvida)
+        r = M.preencher(devolvida, lev_completo(), revisada, "Rua", "onerado", info=info)
+        self.assertEqual(r["cotacoes"][cotacoes["Tubo DN 300"]["id"]]["preco"], 80)
+        self.assertIsNone(r["cotacoes"][cotacoes["Caixa de inspeção"]["id"]]["preco"])
+
     def test_devolucao_preserva_edicao_de_cotacao_com_id_explicito(self):
         modelo = self._mods(aba_extra="DRENAGEM", linha_extra={
             "A": "9.1", "B": "I-G", "C": "300", "D": "Tubo DN 300", "E": "m", "G": 2,
         })["onerado"]
         cot = {"id": "cot-tubo", "tipo": "servico", "especificacao": "Tubo DN 300", "un": "m",
                "servicos": ["DRENAGEM item 9.1"], "referencia": {"codigo": "300"}}
-        info = {"origem_recurso": {"tipo": "sem_uniao"}, "cotacoes": [cot]}
+        info = {"recurso_informado": "municipal", "cotacoes": [cot]}
         r1, r2 = self.p / "r1.xlsx", self.p / "r2.xlsx"
         M.preencher(modelo, lev_completo(), r1, "Rua", "onerado", info=info)
         with closing(openpyxl.load_workbook(r1)) as wb:
@@ -374,6 +580,89 @@ class TestMontagemInfraNormas(unittest.TestCase):
             wb.save(r1)
         r = M.preencher(r1, lev_completo(), r2, "Rua", "onerado", info=info)
         self.assertFalse(r["cotacoes"]["cot-tubo"].get("fornecedores"))
+
+    def test_cotacao_explicita_reabre_com_um_vinculo_nao_resolvido(self):
+        modelo = self._mods(aba_extra="DRENAGEM", linha_extra={
+            "A": "9.1", "D": "Tubo DN 300", "E": "m", "G": 2,
+        })["onerado"]
+        cot = {"id": "cot-tubo", "tipo": "servico", "especificacao": "Tubo", "un": "m",
+               "servicos": ["DRENAGEM item 9.1", "DRENAGEM!A3"],
+               "fornecedores": [{"fornecedor": "Fornecedor da configuração"}]}
+        info = {"recurso_informado": "municipal", "cotacoes": [cot]}
+        r1, r2 = self.p / "r1.xlsx", self.p / "r2.xlsx"
+        M.preencher(modelo, lev_completo(), r1, "Rua", "onerado", info=info)
+        with closing(openpyxl.load_workbook(r1)) as wb:
+            ws = wb["Mapa"]
+            linha = next(c.row for c in ws["A"] if c.value == "cot-tubo")
+            ws.cell(linha, NE.titulos_mapa().index("Fornecedor 1") + 1, "Fornecedor anterior")
+            wb.save(r1)
+        r = M.preencher(r1, lev_completo(), r2, "Rua", "onerado", info=info)
+        atual = r["cotacoes"]["cot-tubo"]
+        self.assertFalse(atual.get("fornecedores"))
+        self.assertIsNone(atual["preco"])
+        self.assertTrue(any("DRENAGEM!A3" in aviso for aviso in atual["alertas"]))
+
+    def test_mapa_reabre_cotacao_explicita_quando_editam_servicos(self):
+        modelo = self._mods(aba_extra="DRENAGEM", linha_extra={
+            "A": "9.1", "B": "I-G", "C": "300", "D": "Tubo DN 300", "E": "m", "G": 2,
+        })["onerado"]
+        vinculo = "DRENAGEM item 9.1"
+        cot = {"id": "cot-tubo", "tipo": "servico", "especificacao": "Tubo", "un": "m",
+               "servicos": [vinculo], "pesquisa": dict.fromkeys(("I", "II"), "Ausência registrada"),
+               "complementar": {"parametro": "III", "documento": "Contrato 10", "preco": 80,
+                                "data": "2026-12-01", "acesso": "2026-12-09"}}
+        info = {"recurso_informado": "municipal", "cotacoes": [cot]}
+        r1, devolvida, r2 = (self.p / f"{nome}.xlsx" for nome in ("r1", "devolvida", "r2"))
+        r = M.preencher(modelo, lev_completo(), r1, "Rua", "onerado", info=info)
+        self.assertEqual(r["cotacoes"]["cot-tubo"]["preco"], 80)
+        r = M.preencher(r1, lev_completo(), r2, "Rua", "onerado", info=info)
+        self.assertEqual(r["cotacoes"]["cot-tubo"]["preco"], 80)
+        for servicos, vinculo_editado in ((f"{vinculo}, DRENAGEM!A99", "DRENAGEM!A99"),
+                                          (f"{vinculo}, DRENAGEM!A10", "DRENAGEM!A10"),
+                                          (None, vinculo)):
+            with self.subTest(servicos=servicos), closing(openpyxl.load_workbook(r1)) as wb:
+                ws = wb["Mapa"]
+                linha = next(c.row for c in ws["A"] if c.value == "cot-tubo")
+                ws.cell(linha, NE.titulos_mapa().index("Serviços") + 1).value = servicos
+                wb.save(devolvida)
+                r = M.preencher(devolvida, lev_completo(), r2, "Rua", "onerado", info=info)
+                atual = r["cotacoes"]["cot-tubo"]
+                self.assertIsNone(atual["preco"])
+                self.assertEqual(atual["situacao"], "pesquisa pendente")
+                self.assertTrue(any(vinculo_editado in aviso for aviso in atual["alertas"]))
+                with closing(openpyxl.load_workbook(r2)) as revisao:
+                    self.assertIn("Histórico de cotações", revisao.sheetnames)
+
+    def test_mapa_reabre_pesquisa_automatica_quando_editam_servicos(self):
+        modelo = self._mods(aba_extra="DRENAGEM", linha_extra={
+            "A": "9.1", "D": "Tubo DN 300", "E": "m", "G": 2,
+        })["onerado"]
+        info = {"recurso_informado": "municipal"}
+        id_ = "cot-DRENAGEM-9.1"
+        r1, devolvida, r2 = (self.p / f"{nome}.xlsx" for nome in ("r1", "devolvida", "r2"))
+        r = M.preencher(modelo, lev_completo(), r1, "Rua", "onerado", info=info)
+        r["cotacoes"][id_].update(
+            pesquisa=dict.fromkeys(("I", "II"), "Ausência registrada"),
+            complementar={"parametro": "III", "documento": "Contrato 10", "preco": 80,
+                          "data": "2026-12-01", "acesso": "2026-12-09"})
+        with closing(openpyxl.load_workbook(r1)) as wb:
+            del wb["Mapa"]
+            NE.escrever_mapa(wb, r["cotacoes"])
+            wb.save(r1)
+            ws = wb["Mapa"]
+            linha = next(c.row for c in ws["A"] if c.value == id_)
+            coluna = NE.titulos_mapa().index("Serviços") + 1
+            ws.cell(linha, coluna).value = "DRENAGEM!A99"
+            wb.save(devolvida)
+        r = M.preencher(r1, lev_completo(), r2, "Rua", "onerado", info=info)
+        self.assertEqual(r["cotacoes"][id_]["preco"], 80)
+        r = M.preencher(devolvida, lev_completo(), r2, "Rua", "onerado", info=info)
+        atual = r["cotacoes"][id_]
+        self.assertIsNone(atual["preco"])
+        self.assertEqual(atual["situacao"], "pesquisa pendente")
+        self.assertTrue(any("DRENAGEM!A99" in aviso for aviso in atual["alertas"]))
+        with closing(openpyxl.load_workbook(r2)) as revisao:
+            self.assertIn("Histórico de cotações", revisao.sheetnames)
 
     def test_mapa_devolve_quatro_fornecedores_e_referencia(self):
         from sei_planilha_edificacao import _pesquisa_devolvida
@@ -444,7 +733,8 @@ class TestMontagemInfraNormas(unittest.TestCase):
 
         M.gravar_estado_obra("23180000017442", {
             "info": {
-                "origem_recurso": {"tipo": "sem_uniao", "evidencias": [{"tipo": "sem_uniao", "documento": "078", "trecho": "Fonte 101"}]},
+                "recurso_informado": "municipal",
+                "origem_recurso": {"evidencias": [{"tipo": "indicio_local", "documento": "078", "trecho": "Fonte 101"}]},
                 "ultimas_edicoes": {"SINAPI": "2026-08", "SICRO": "2026-08"},
             }
         })
@@ -470,8 +760,8 @@ class TestMontagemInfraNormas(unittest.TestCase):
             M.pdfs(Path(r["planilhas"]["onerado"]).parent, r["planilhas"])
         self.assertTrue(vistos and all("Mapa" not in n and "DECISÕES" not in n for n in vistos))
 
-    def test_uniao_misto_nao_identificado_bloqueiam_goinfra_e_seinfra(self):
-        for tipo in ("uniao", "misto", "nao_identificado"):
+    def test_uniao_misto_nao_confirmado_bloqueiam_goinfra_e_seinfra(self):
+        for tipo in ("uniao", "misto", "nao_confirmado"):
             with self.subTest(tipo=tipo):
                 mods = self._mods(tabela_gap="GOINFRA REF.", cod_gap="41811", tabela_pav="C", cod_pav="20-005")
                 M.gravar_estado_obra("23180000017442", {
@@ -483,8 +773,11 @@ class TestMontagemInfraNormas(unittest.TestCase):
                 self.assertTrue(all(NE.AVISO_UNIAO in d["motivo"] for d in divs))
                 ids = {d["id"] for d in r["decididos"]}
                 self.assertIn("matriz-riscos", ids)
-                if tipo == "nao_identificado":
-                    self.assertIn("origem-recurso", ids)
+                if tipo == "nao_confirmado":
+                    self.assertNotIn("origem-recurso", ids)
+                    self.assertIn(f"[onerado] {NE.AVISO_ORIGEM_NAO_CONFIRMADA}", r["alertas"])
+                    self.assertIn(NE.AVISO_ORIGEM_NAO_CONFIRMADA,
+                                  Path(r["justificativa_preco_referencial"]).read_text(encoding="utf-8"))
                 if tipo == "misto":
                     self.assertIn("recurso-misto", ids)
                 self.assertGreaterEqual(r["cotacoes_abertas"], 2)
@@ -492,7 +785,7 @@ class TestMontagemInfraNormas(unittest.TestCase):
     def test_grupo_duvidoso_e_verba_proibida_vao_para_decisoes(self):
         mods = self._mods(aba_extra="SERVIÇOS DIVERSOS",
                           linha_extra={"A": "9.1", "B": "SINAPI", "C": "99", "D": "Verba para apoio", "E": "vb", "G": 1, "H": 100, "I": 122, "J": 122})
-        M.gravar_estado_obra("23180000017442", {"info": {"origem_recurso": {"tipo": "sem_uniao"}}})
+        M.gravar_estado_obra("23180000017442", {"info": {"recurso_informado": "municipal"}})
         r = M.montar_orcamento("23.18.000001744-2", [], mods, "RUA X", 1, lev=lev_completo())
         self.assertEqual(r["classificacao_grupos"]["SERVIÇOS DIVERSOS"], "duvida")
         self.assertTrue(any("SERVIÇOS DIVERSOS" in d["descricao"] for d in r["decididos"]))
@@ -503,7 +796,7 @@ class TestMontagemInfraNormas(unittest.TestCase):
         mods = self._mods()
         M.gravar_estado_obra("23180000017442", {
             "info": {
-                "origem_recurso": {"tipo": "sem_uniao"},
+                "recurso_informado": "municipal",
                 "ultimas_edicoes": {"SINAPI": "2026-10", "SICRO": "2026-08"},
             }
         })
@@ -529,7 +822,7 @@ class TestMontagemInfraNormas(unittest.TestCase):
         wb["BDI"]["B4"] = 0.04
         wb.save(mods["desonerado"])
         wb.close()
-        M.gravar_estado_obra("23180000017442", {"info": {"origem_recurso": {"tipo": "sem_uniao"}}})
+        M.gravar_estado_obra("23180000017442", {"info": {"recurso_informado": "municipal"}})
         r = M.montar_orcamento("23.18.000001744-2", [], mods, "RUA X", 1, lev=lev_completo())
         self.assertTrue(any("só pelo ISS" in a for a in r["alertas"]), r["alertas"])
 
@@ -550,7 +843,7 @@ class TestMontagemInfraNormas(unittest.TestCase):
             ],
         }
         M.gravar_estado_obra("23180000017442", {
-            "info": {"origem_recurso": {"tipo": "sem_uniao"}, "data_edital": "2026-12-09", "cotacoes": [cotacao]},
+            "info": {"recurso_informado": "municipal", "data_edital": "2026-12-09", "cotacoes": [cotacao]},
         })
         r = M.montar_orcamento("23.18.000001744-2", [], mods, "RUA X", 1, lev=lev_completo())
         cot = next(c for c in r["cotacoes"] if c["id"] == "cot-tubo")
@@ -706,7 +999,7 @@ class TestGerconInfraNormas(unittest.TestCase):
         }))
         with mock.patch.object(G.AN, "pasta_do_processo", return_value=pasta):
             origem = G._recursos_processo("23.18.000001744-2")
-        self.assertEqual(origem["tipo"], "sem_uniao")
+        self.assertEqual(origem["tipo"], "nao_confirmado")
         self.assertNotEqual(G._assinatura_orcamento([], {}), G._assinatura_orcamento([], {"_origem_recurso": origem}))
         self.assertEqual(NE.confirmar_recurso(origem, {"recurso_informado": "misto"})["tipo"], "misto")
         self.assertIn("origem do recurso", G.FORM_INFO_OBRA)

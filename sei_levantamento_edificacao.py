@@ -116,13 +116,33 @@ def _arredondado(quant, publicado):
 def _confere_total(soma, total):
     publicado = total["quant"]
     return (publicado == _arredondado(soma["quant"], publicado)
-            or publicado in (p["quant"] for p in soma.get("publicados", ())))
+            or any(p["tipo"] == "soma_parcelas_publicadas"
+                   and p["expoente_publicado"] <= publicado.as_tuple().exponent
+                   and _arredondado(p["quant"], publicado) == publicado
+                   for p in soma.get("publicados", ())))
+
+
+def _publicacao_direta(valor):
+    return valor["tipo"] == "total_declarado" or valor.get("publicacao_direta", False)
+
+
+def _ordem_medida(valor):
+    if valor["tipo"] == "residual":
+        return 0, 0
+    if not _publicacao_direta(valor):
+        return 1, 0
+    return 2, valor["quant"].as_tuple().exponent
 
 
 def _quantidades_conferem(valores):
-    somas = [v for v in valores if v["tipo"] == "soma_ambientes"]
-    quantidades = {v["quant"] for v in valores if v["tipo"] != "total_declarado"
-                   or not any(_confere_total(soma, v) for soma in somas)}
+    if not valores:
+        return True
+    if all(_publicacao_direta(v) for v in valores):
+        precisa = min(valores, key=_ordem_medida)["quant"]
+        return all(_arredondado(precisa, v["quant"]) == v["quant"] for v in valores)
+    calculadas = [v for v in valores if v["tipo"] == "soma_ambientes" and not _publicacao_direta(v)]
+    quantidades = {v["quant"] for v in valores
+                   if not (_publicacao_direta(v) and any(_confere_total(soma, v) for soma in calculadas))}
     return len(quantidades) <= 1
 
 
@@ -142,8 +162,7 @@ def _medida(linhas, resultado):
                     declarado = _decimal(linha.get("valor"))
                 except ValueError:
                     continue
-                publicado = Decimal(1).scaleb(min(-2, declarado.as_tuple().exponent))
-                if declarado != parcela["quant"].quantize(publicado, rounding=ROUND_HALF_UP):
+                if declarado != _arredondado(parcela["quant"], declarado):
                     incompleta |= linha.get("remanescente") is True
                     resultado["divergencias"].append({
                         "linhas": [linha["id"]],
@@ -184,26 +203,30 @@ def _medida(linhas, resultado):
     if linhas_parcelas:
         ids_parcelas = {linha["id"] for linha in linhas_parcelas}
         soma = _valor("soma_ambientes", sum(p["quant"] for p in parcelas if p["id"] in ids_parcelas), linhas_parcelas)
+        soma["publicacao_direta"] = len(linhas_parcelas) == 1 and all(
+            p["operacao"] == "valor" and p.get("desconto") is None and p.get("multiplicador") is None
+            for p in parcelas if p["id"] in ids_parcelas)
         soma["publicados"] = []
         if len(parcelas_publicadas) == len(linhas_parcelas):
-            soma["publicados"].append(_valor("soma_parcelas_publicadas", sum(parcelas_publicadas), linhas_parcelas))
+            publicada = _valor("soma_parcelas_publicadas", sum(parcelas_publicadas), linhas_parcelas)
+            publicada["expoente_publicado"] = max(p.as_tuple().exponent for p in parcelas_publicadas)
+            soma["publicados"].append(publicada)
         totais_compativeis = [v for v in valores if v["tipo"] == "total_declarado"
-                              and _confere_total(soma, v)]
+                              and not soma["publicacao_direta"] and _confere_total(soma, v)]
         soma["publicados"].extend(totais_compativeis)
         valores = [v for v in valores if v not in totais_compativeis]
         valores.insert(0, soma)
         if all(linha.get("remanescente") is True for linha in linhas_parcelas):
             elegiveis = [v for v in elegiveis if v not in totais_compativeis]
             elegiveis.insert(0, soma)
-    quantidades = {v["quant"] for v in elegiveis}
     residuais = [v for v in elegiveis if v["tipo"] == "residual"]
     if residuais:
         elegiveis = residuais
-        quantidades = {v["quant"] for v in residuais}
-    apta = (not incompleta or bool(residuais)) and len(quantidades) == 1
+    concordam = _quantidades_conferem(elegiveis)
+    apta = elegiveis and (not incompleta or bool(residuais)) and concordam
     return {"linhas": linhas, "valores": valores, "parcelas": parcelas,
-            "conflito": len(quantidades) > 1 or (incompleta and bool(elegiveis)),
-            "escolha": elegiveis[0] if apta else None}
+            "conflito": not concordam or (incompleta and bool(elegiveis)),
+            "escolha": min(elegiveis, key=_ordem_medida) if apta else None}
 
 
 def _conciliar_local(identidade, local, medidas, resultado, bloqueada):
@@ -211,17 +234,17 @@ def _conciliar_local(identidade, local, medidas, resultado, bloqueada):
     valores = [valor for medida in medidas for valor in medida["valores"]]
     ids = [linha["id"] for linha in linhas]
     escolhas = [m["escolha"] for m in medidas if m["escolha"]] if not bloqueada else []
-    ordem = {"residual": 0, "soma_ambientes": 1, "total_declarado": 2}
-    escolhas.sort(key=lambda v: ordem[v["tipo"]])
-    escolha = escolhas[0] if escolhas else None
+    escolha = min(escolhas, key=_ordem_medida, default=None)
+    conflito_medidas = any(m["conflito"] for m in medidas)
     if escolha:
         residual = escolha["tipo"] == "residual"
         comparaveis = [v for v in escolhas if (v["tipo"] == "residual") == residual]
         concordam = (len({max(v["quant"], Decimal(0)) for v in comparaveis}) == 1 if residual
                      else _quantidades_conferem(comparaveis))
-        if not concordam or (not residual and any(m["conflito"] for m in medidas)):
+        if not concordam or (not residual and conflito_medidas):
             escolha = None
-    if not _quantidades_conferem(valores):
+    conflito = not _quantidades_conferem(valores)
+    if conflito:
         resultado["divergencias"].append({
             "linhas": ids, "localizacao": local, "valores": valores,
             "escolhido": escolha,
@@ -231,7 +254,9 @@ def _conciliar_local(identidade, local, medidas, resultado, bloqueada):
         pendentes = {p.get("id") for p in resultado["pendencias"] if isinstance(p, dict)}
         for linha in linhas:
             if linha["id"] not in pendentes:
-                resultado["pendencias"].append(_registro(linha, "quantidade a concluir sem confirmação"))
+                motivo = ("divergência entre quantidades publicadas ou calculadas"
+                          if conflito or conflito_medidas else "quantidade a concluir sem confirmação")
+                resultado["pendencias"].append(_registro(linha, motivo))
         return
 
     # Usa a descrição e unidade transcritas da fonte escolhida.

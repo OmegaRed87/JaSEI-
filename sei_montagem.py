@@ -24,7 +24,7 @@ from sei_levantamento import revisao_do_desenho as L_revisao_do_desenho
 from sei_normas_edificacao import (
     AVISO_UNIAO, DECISAO_REFERENCIA_MAPA, PARAMETROS, avaliar_cotacao, aviso_bdi, classificar_grupo_infra,
     divergencia_normativa,
-    ORIGENS_INFORMADAS, confirmar_recurso, escrever_mapa, normalizar_fonte_infra,
+    ORIGENS_INFORMADAS, VERSAO_REGRAS_MONTAGEM, confirmar_recurso, escrever_mapa, normalizar_fonte_infra,
     documentos_matriz, ordem, preco_tabela, rascunho_jpr, reais_br, selecionar_edicoes, titulos_mapa, verba,
 )
 
@@ -1677,9 +1677,8 @@ def _aplicar_normas_infra(wb, modelo, serv, res, info, decisoes, *, devolvidas=N
          "Providenciar ART do orçamento assinada pelo responsável técnico (art. 19, § 6º).",
          "ART do orçamento pendente de juntada e assinatura (IN 004/2026-SEMAD, art. 19, § 6º)."),
     ]
-    if origem.get("tipo") == "nao_identificado":
-        especiais.append(("origem-recurso", "Origem do recurso", "confirmar a origem do recurso",
-                          "confirmar a origem do recurso — aplicada a ordem da União até confirmação."))
+    if origem.get("aviso"):
+        res["alertas"].append(origem["aviso"])
     if origem.get("tipo") == "misto":
         especiais.append(("recurso-misto", "Recurso misto",
                           "Conferir o instrumento de transferência e avaliar a separação das parcelas financiadas.",
@@ -1704,6 +1703,8 @@ def _aplicar_normas_infra(wb, modelo, serv, res, info, decisoes, *, devolvidas=N
     divergencias_normativas = []
     explicitas = {c["id"]: deepcopy(c) for c in (info.get("cotacoes") or []) if isinstance(c, dict) and c.get("id")}
     cotacoes = dict(explicitas)
+    linhas_cotacao = {}
+    cotacoes_legadas_ambiguas = set()
     referencias_servicos = {}
     fontes_usadas = set()
     indices = {}
@@ -1773,6 +1774,9 @@ def _aplicar_normas_infra(wb, modelo, serv, res, info, decisoes, *, devolvidas=N
                         res["alertas"].append(f"{rotulo}: {motivo}")
                         res["decididos"].append(_decisao_normativa(
                             f"norma:mediana:{grupo_nome}:{item_num or r}", rotulo, motivo, gravadas=gravadas))
+            motivo_cotacao = None
+            consultas_locais = []
+            ramo_c = ramo if ramo != "duvida" else "infraestrutura"
             if divergencia_normativa({"fonte": fonte, "tabela": tabela, "codigo": cod}, origem):
                 cel_f = ws.cell(r, cols["tabela"] if "tabela" in cols else cols["descricao"]).coordinate
                 dec_div = _decisao_normativa(f"norma:fonte:{grupo_nome}:{item_num or r}",
@@ -1782,15 +1786,8 @@ def _aplicar_normas_infra(wb, modelo, serv, res, info, decisoes, *, devolvidas=N
                 res["decididos"].append(dec_div)
                 divergencias_normativas.append(dec_div)
                 res["alertas"].append(f"{rotulo} ({fonte} {cod}): {AVISO_UNIAO}")
-                cot_id = f"cot-{grupo_nome}-{item_num or r}"
-                if cot_id not in cotacoes:
-                    ramo_c = ramo if ramo != "duvida" else "infraestrutura"
-                    cotacoes[cot_id] = {
-                        "id": cot_id, "tipo": "servico", "especificacao": desc_txt or rotulo, "un": un or "un",
-                        "regimes": [res["regime"]], "servicos": [rotulo], "ramo": ramo_c,
-                        "origem": f"Fonte fora da ordem: {fonte} {cod}".strip(),
-                        "consultas_locais": [f"{ordem(origem, ramo=ramo_c)['I']}. {AVISO_UNIAO}"],
-                    }
+                motivo_cotacao = f"Fonte fora da ordem: {fonte} {cod}".strip()
+                consultas_locais = [f"{ordem(origem, ramo=ramo_c)['I']}. {AVISO_UNIAO}"]
             elif (origem.get("tipo") == "sem_uniao" and fonte
                   and fonte not in {"SICRO", "SINAPI", "GOINFRA", "ANP", "COMPOSICAO_PROPRIA"}):
                 res["decididos"].append(_decisao_normativa(
@@ -1798,23 +1795,24 @@ def _aplicar_normas_infra(wb, modelo, serv, res, info, decisoes, *, devolvidas=N
                     f"Justifique a adequação de {fonte} ao objeto e a prioridade das fontes anteriores, conforme os arts. 15 e 16 da IN 004.",
                     tipo_normativo="adequacao_fonte", gravadas=gravadas))
             elif (not fonte or (cod in ("", "-") and fonte not in ("COMPOSICAO_PROPRIA", "ANP"))):
-                cot_id = f"cot-{grupo_nome}-{item_num or r}"
-                if cot_id not in cotacoes:
-                    cotacoes[cot_id] = {
-                        "id": cot_id, "tipo": "servico", "especificacao": desc_txt or rotulo, "un": un or "un",
-                        "regimes": [res["regime"]], "servicos": [rotulo],
-                        "ramo": ramo if ramo != "duvida" else "infraestrutura",
-                        "origem": "Item sem código na tabela",
-                    }
+                motivo_cotacao = "Item sem código na tabela"
 
             referencia = [fonte, cod, solicitadas.get(fonte, "")]
+            celula_item = ws.cell(r, cols.get("item", cols["descricao"])).coordinate
+            endereco = f"{t}!{celula_item}"
             if explicitas:
                 identidade = _identidade_cotacao_infra("servico", desc_txt, un, [res["regime"]], referencia)
-                referencias_servicos[norm_rotulo(rotulo)] = identidade
-                referencias_servicos[norm_rotulo(f"{grupo_nome} {item_num or r}")] = identidade
-            cot = cotacoes.get(f"cot-{grupo_nome}-{item_num or r}")
-            if cot is not None:
-                cot.setdefault("referencia_item", json.dumps(referencia, ensure_ascii=False))
+                for vinculo in (rotulo, f"{grupo_nome} {item_num or r}", endereco):
+                    chave = norm_rotulo(vinculo)
+                    referencias_servicos[chave] = identidade if chave not in referencias_servicos else None
+            cot = None
+            if motivo_cotacao:
+                cot = {"tipo": "servico", "especificacao": desc_txt, "un": un or "un", "regimes": [res["regime"]],
+                       "servicos": [rotulo], "ramo": ramo_c, "origem": motivo_cotacao}
+                if consultas_locais:
+                    cot["consultas_locais"] = consultas_locais
+            cot_id = f"cot-{grupo_nome}-{item_num or r}"
+            linhas_cotacao.setdefault(cot_id, []).append((endereco, cot, referencia))
 
             esperado = {"transportes": "SICRO", "demais": "SINAPI"}.get(ramo)
             if esperado and fonte in {"SICRO", "SINAPI"} and fonte != esperado:
@@ -1825,29 +1823,88 @@ def _aplicar_normas_infra(wb, modelo, serv, res, info, decisoes, *, devolvidas=N
                     tipo_normativo="adequacao_fonte", gravadas=gravadas))
     valores.close()
 
+    for base, linhas in linhas_cotacao.items():
+        if len(linhas) == 1:
+            _, cot, referencia = linhas[0]
+            if base not in cotacoes and cot is not None:
+                cotacoes[base] = dict(cot, id=base)
+            if base in cotacoes:
+                atual = cotacoes[base]
+                atual.setdefault("referencia_item", json.dumps(referencia, ensure_ascii=False))
+            continue
+        if base in (devolvidas or {}):
+            cotacoes_legadas_ambiguas.add(base)
+            enderecos = ", ".join(endereco for endereco, _, _ in linhas)
+            res["alertas"].append(f"{base}: a confirmar o vínculo da pesquisa anterior com {enderecos}. "
+                                  "Confira o Histórico de cotações e preencha a pesquisa por serviço no Mapa.")
+        for endereco, cot, referencia in linhas:
+            if cot is None:
+                continue
+            id_ = f"{base}@{endereco}"
+            while id_ in linhas_cotacao or id_ in cotacoes:
+                id_ += "@"
+            cot["servicos"] = [f"{cot['servicos'][0]} ({endereco})"]
+            cotacoes[id_] = dict(cot, id=id_, referencia_item=json.dumps(referencia, ensure_ascii=False))
+
     from sei_planilha_edificacao import _pesquisa_devolvida
 
     reutilizadas = set()
+    coluna_servicos = titulos_mapa().index("Serviços")
     for c in cotacoes.values():
         c.setdefault("regimes", ["onerado", "desonerado"])
-        if c["id"] in explicitas:
+        row = (devolvidas or {}).get(c["id"]) if c["id"] not in cotacoes_legadas_ambiguas else None
+        ref_anterior = row[len(titulos_mapa())] if row and len(row) > len(titulos_mapa()) else None
+        faltam, mudaram = [], []
+        explicita = c["id"] in explicitas
+        servicos = c.get("servicos") or []
+        vinculos_anteriores = set(servicos)
+        if explicita:
+            vinculos = {s: referencias_servicos.get(norm_rotulo(s)) for s in servicos}
+            faltam = [s for s, identidade in vinculos.items() if identidade is None]
             c["referencia_item"] = json.dumps(
-                [c.get("referencia_item"), c.get("referencia"),
-                 {s: referencias_servicos.get(norm_rotulo(s)) for s in c.get("servicos") or []}],
+                [c.get("referencia_item"), c.get("referencia"), vinculos],
                 ensure_ascii=False, sort_keys=True, default=str)
-        row = (devolvidas or {}).get(c["id"])
-        if row and len(row) > len(titulos_mapa()) and row[len(titulos_mapa())] is not None:
+            if row:
+                try:
+                    _, _, anteriores = json.loads(ref_anterior)
+                except (TypeError, ValueError):
+                    anteriores = {}
+                if not isinstance(anteriores, dict):
+                    anteriores = {}
+                vinculos_anteriores = anteriores.keys()
+                atuais = json.loads(c["referencia_item"])[2]
+                mudaram = [s for s in vinculos_anteriores | atuais.keys()
+                           if s not in faltam and (s not in anteriores or s not in atuais
+                                                   or anteriores[s] != atuais[s])]
+        if row:
+            celula = str(row[coluna_servicos] or "").strip()
+            if celula != ", ".join(servicos):
+                devolvidos = {s.strip() for s in celula.split(", ") if s.strip()}
+                if explicita:
+                    faltam.extend(s for s in sorted(devolvidos - vinculos_anteriores)
+                                  if s not in faltam and referencias_servicos.get(norm_rotulo(s)) is None)
+                mudaram = set(mudaram) | (devolvidos ^ vinculos_anteriores)
+            mudaram = sorted(set(mudaram) - set(faltam))
+        if ref_anterior is not None and not faltam and not mudaram:
             identidade_anterior = _identidade_cotacao_infra(
-                *row[1:4], str(row[4] or "").split(", "), row[len(titulos_mapa())])
+                *row[1:4], str(row[4] or "").split(", "), ref_anterior)
             identidade = _identidade_cotacao_infra(
                 c["tipo"], c["especificacao"], c["un"], c["regimes"], c.get("referencia_item"))
             if identidade_anterior == identidade:
                 c.update(_pesquisa_devolvida(row, c["id"], referencia_infra=True, decisao_referencia=decisao_referencia))
                 reutilizadas.add(c["id"])
+        if explicita and (faltam or row and c["id"] not in reutilizadas):
+            # Não copie ao novo Mapa a pesquisa da configuração quando o vínculo falhou.
+            c.update(_pesquisa_devolvida((), c["id"]))
         c.setdefault("servicos", [])
         c.setdefault("pesquisa", dict.fromkeys(PARAMETROS))
         ramo_c = c.get("ramo") or "infraestrutura"
         c.update(avaliar_cotacao(c, info.get("data_edital"), ramo=ramo_c if ramo_c != "duvida" else "infraestrutura"))
+        if faltam or mudaram:
+            avisos = [f"Confira o vínculo {s}: serviço não identificado." for s in faltam]
+            avisos.extend(f"Confira o vínculo {s}: serviço diferente da revisão anterior." for s in mudaram)
+            c.update(preco=None, metodo=None, situacao="pesquisa pendente", alertas=[*avisos, *c["alertas"]])
+            res["alertas"].extend(f'{c["id"]}: {aviso}' for aviso in avisos)
     res["classificacao_grupos"] = classificacao_grupos
     res["divergencias_normativas"] = divergencias_normativas
     res["cotacoes"] = cotacoes
@@ -2394,7 +2451,7 @@ def _resultado(dig, rev, obra, lev, res, saidas, base_dir, extra=None):
     out["decididos"] = list(decisoes_resultado.values())
     out.update(extra or {})
     r_one = res.get("onerado") or {}
-    origem = r_one.get("origem_recurso") or {"tipo": "nao_identificado"}
+    origem = r_one.get("origem_recurso") or confirmar_recurso(None, {})
     r_des = res["desonerado"]
     classificacao = {**(r_des.get("classificacao_grupos") or {}), **(r_one.get("classificacao_grupos") or {})}
     ramos = set(classificacao.values()) - {"duvida"}
@@ -2437,6 +2494,7 @@ def _resultado(dig, rev, obra, lev, res, saidas, base_dir, extra=None):
     ]
     out.update({
         "numero": (extra or {}).get("numero") or dig,
+        "versao_regras": VERSAO_REGRAS_MONTAGEM,
         "origem_recurso": origem,
         "ordem_parametros": ordem(origem, ramo=ramo_obra),
         "classificacao_grupos": classificacao,
@@ -2828,7 +2886,7 @@ def pedir_sugestoes(dir_rev, data_base):
     ler = lambda n: json.loads((dir_rev / n).read_text(encoding="utf-8")) if (dir_rev / n).exists() else {}
     res = ler("resultado.json")
     origem = res.get("origem_recurso")
-    origem_para_indices = origem or {"tipo": "nao_identificado"}
+    origem_para_indices = origem or {}
     indices = [str(sei_tabelas.INDICE / f"{nome}_{mes}.json") for f, mes in data_base.items()
                for nome in FONTES_INDICE.get(f.upper(), (f.upper(),))
                if not divergencia_normativa({"fonte": nome}, origem_para_indices)

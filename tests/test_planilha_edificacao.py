@@ -262,6 +262,8 @@ class TestPlanilhaEdificacao(unittest.TestCase):
         self.assertIsNone(r["vantajoso"])
 
     def test_jpr_art_bdi_verba_e_reajuste(self):
+        from sei_normas_edificacao import AVISO_ORIGEM_NAO_CONFIRMADA
+
         self.bdi["onerado"]["parametros"] = [["ISS", .02, "H1"], ["Administração Central", .05, "H2"]]
         self.bdi["desonerado"]["parametros"] = [["ISS", .04, "H1"], ["Administração Central", .05, "H2"]]
         self.grupo["itens"].append(dict(self.item, id="v1", un="vb", descricao="Verba para instalações"))
@@ -269,6 +271,10 @@ class TestPlanilhaEdificacao(unittest.TestCase):
         jpr = Path(r["justificativa_preco_referencial"])
         self.assertEqual(jpr.parent, self.pasta / "R1")
         texto = jpr.read_text(encoding="utf-8")
+        self.assertEqual(r["origem_recurso"]["tipo"], "nao_confirmado")
+        self.assertIn(AVISO_ORIGEM_NAO_CONFIRMADA, r["alertas"])
+        self.assertIn(AVISO_ORIGEM_NAO_CONFIRMADA, texto)
+        self.assertNotIn("origem-recurso", {d["id"] for d in r["decididos"]})
         for trecho in ("Valor por bloco", "SINAPI", "BDI e encargos", "Declaração de compatibilidade", "____"):
             self.assertIn(trecho, texto)
         self.assertEqual({i["id"] for i in r["itens"]}, {"s1"})

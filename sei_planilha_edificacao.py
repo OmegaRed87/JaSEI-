@@ -23,8 +23,8 @@ from jasei import nucleo as N
 from sei_catalogo_edificacao import REGIMES
 from sei_normas_edificacao import (
     CAMPOS_COMPLEMENTARES, CAMPOS_FORNECEDOR, CAMPOS_MAPA, EXCECAO_COTACAO, N_FORNECEDORES, PARAMETROS,
-    avaliar_cotacao, aviso_bdi, data_iso, documentos_matriz, escrever_mapa, ordem, preco_tabela, rascunho_jpr,
-    reais_br, verba,
+    VERSAO_REGRAS_MONTAGEM, avaliar_cotacao, aviso_bdi, confirmar_recurso, data_iso, documentos_matriz, escrever_mapa, ordem, preco_tabela,
+    rascunho_jpr, reais_br, verba,
 )
 from sei_texto import so_digitos
 
@@ -300,9 +300,6 @@ def _preparar(levantamento, grupos, info, data_base):
     especiais = list(info.get("decisoes_edicao") or [])
     especiais.append({"id": "art-orcamento", "descricao": "Responsabilidade técnica",
                       "motivo": "Providenciar ART do orçamento assinada pelo responsável técnico (art. 19, § 6º)."})
-    if origem.get("tipo") == "nao_identificado":
-        especiais.append({"id": "origem-recurso", "descricao": "Origem do recurso",
-                          "motivo": "confirmar a origem do recurso"})
     if origem.get("tipo") == "misto":
         especiais.append({"id": "recurso-misto", "descricao": "Recurso misto",
                           "motivo": "Conferir o instrumento de transferência e avaliar a separação das parcelas financiadas."})
@@ -904,7 +901,7 @@ def montar_edificacao(dir_rev: Path, levantamento: dict, grupos: list[dict], inf
     """Monta, recalcula e confere os três editáveis antes de publicar resultado.json."""
     import sei_montagem as M
 
-    info = {**info, "origem_recurso": info.get("origem_recurso") or {"tipo": "nao_identificado"}}
+    info = {**info, "origem_recurso": confirmar_recurso(info.get("origem_recurso"), info)}
     dir_rev = Path(dir_rev).resolve()
     dir_rev.mkdir(parents=True, exist_ok=True)
     nome_rev = re.fullmatch(r"R(\d+)", dir_rev.name)
@@ -928,8 +925,8 @@ def montar_edificacao(dir_rev: Path, levantamento: dict, grupos: list[dict], inf
     origem = info["origem_recurso"]
     if origem.get("tipo") == "misto":
         alertas.append("Recurso misto: aplicada a ordem da União em toda a obra. Avalie em Decisões a separação das parcelas.")
-    if origem.get("tipo") == "nao_identificado":
-        alertas.append("confirmar a origem do recurso — aplicada a ordem da União até confirmação.")
+    if origem.get("aviso"):
+        alertas.append(origem["aviso"])
     alertas.extend(aviso_bdi(bdi))
     for fonte, motivo in (info.get("pendencias_edicao") or {}).items():
         alertas.append(f"{fonte}: {motivo}.")
@@ -993,7 +990,7 @@ def montar_edificacao(dir_rev: Path, levantamento: dict, grupos: list[dict], inf
          "total_desonerado": totais["desonerado"], "vantajoso": vantajoso, "comparaveis": comparaveis,
          "cotacoes_abertas": abertas, "cotacoes": list(cotacoes.values()), "itens": itens,
          "data_base": data_base, "mes_planilha": mes, "bdi": bdi, "aprovada": aprovadas,
-         "origem_recurso": origem, "ordem_parametros": ordem(origem), "edicoes": edicoes,
+         "versao_regras": VERSAO_REGRAS_MONTAGEM, "origem_recurso": origem, "ordem_parametros": ordem(origem), "edicoes": edicoes,
          "data_edital": info.get("data_edital"), "encargos": info.get("encargos") or {},
          "divergencias_normativas": [d for d in decisoes.values() if d.get("tipo_normativo") == "fonte_fora_da_ordem"],
          "justificativa_preco_referencial": str(jpr)}

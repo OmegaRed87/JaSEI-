@@ -69,6 +69,74 @@ class LevantamentoEdificacaoTest(unittest.TestCase):
         self.assertFalse(r["divergencias"])
         self.assertFalse(L.conciliar_linhas([parcela, total, {**confirmacao, "valor": "3,37"}])["servicos"])
 
+    def test_confirmacao_por_parcela_direta_e_precisao_publicada(self):
+        comum = {"localizacao": "Pátio", "remanescente": True, "memoria": "piso"}
+        for publicado in ("3,4", "3,38"):
+            with self.subTest(publicado=publicado):
+                parcela = linha("034", 1, "parcela", "Piso", operacao="produto",
+                                operandos=["2,33", "1,45"], valor=publicado, **comum)
+                confirmacao = linha("037", 1, "parcela", "Piso", valor=publicado, **comum)
+                for dados in ([parcela], [confirmacao, parcela]):
+                    r = L.conciliar_linhas(dados)
+                    item, = r["servicos"]
+                    self.assertEqual(item["quant"], Decimal("3.3785"))
+                    self.assertFalse(r["divergencias"])
+                r = L.conciliar_linhas([parcela, {**confirmacao, "valor": "3,5"}])
+                self.assertFalse(r["servicos"])
+                self.assertTrue(r["divergencias"])
+                pendencias = [p for p in r["pendencias"] if isinstance(p, dict)]
+                self.assertEqual({p["id"] for p in pendencias}, {parcela["id"], confirmacao["id"]})
+                self.assertTrue(all("divergência" in p["motivo"] for p in pendencias))
+
+    def test_confirmacao_preserva_zeros_da_precisao_publicada(self):
+        comum = {"localizacao": "Pátio", "remanescente": True, "memoria": "piso"}
+        parcela = linha("034", 1, "parcela", "Piso", operacao="produto",
+                        operandos=["2,33", "1,45"], valor="3,4", **comum)
+        total = linha("034", 2, "total", "Piso", valor="3,4", **comum)
+        for tipo in ("parcela", "total"):
+            with self.subTest(tipo=tipo):
+                confirmacao = linha("037", 1, tipo, "Piso", valor="3,40", **comum)
+                r = L.conciliar_linhas([parcela, total, confirmacao])
+                self.assertFalse(r["servicos"])
+                self.assertTrue(r["divergencias"])
+                self.assertEqual({p["id"] for p in r["pendencias"] if isinstance(p, dict)},
+                                 {parcela["id"], total["id"], confirmacao["id"]})
+        r = L.conciliar_linhas([parcela, {**total, "valor": "3,40"}])
+        self.assertFalse(r["servicos"])
+        self.assertTrue(r["pendencias"])
+
+    def test_publicacoes_diretas_compativeis_conservam_a_mais_precisa(self):
+        comum = {"localizacao": "Pátio", "remanescente": True, "memoria": "piso"}
+        for tipos in (("parcela", "parcela"), ("total", "total"), ("parcela", "total")):
+            for valores in (("3,4", "3,38"), ("3,38", "3,4")):
+                with self.subTest(tipos=tipos, valores=valores):
+                    dados = [linha(doc, 1, tipo, "Piso", valor=valor, **comum)
+                             for doc, tipo, valor in zip(("034", "037"), tipos, valores)]
+                    r = L.conciliar_linhas(dados)
+                    self.assertEqual([s["quant"] for s in r["servicos"]], [Decimal("3.38")])
+                    self.assertEqual({o["documento"] for o in r["servicos"][0]["origens"]}, {"034", "037"})
+                    self.assertFalse(r["divergencias"])
+                    self.assertFalse(r["pendencias"])
+
+    def test_soma_publicada_nao_herda_a_precisao_da_parcela_mais_precisa(self):
+        comum = {"localizacao": "Pátio", "remanescente": True, "memoria": "piso"}
+        parcelas = [
+            linha("034", 1, "parcela", "Piso", operacao="produto", operandos=["2,33", "1,45"],
+                  valor="3,4", **comum),
+            linha("034", 2, "parcela", "Piso", valor="1,00", **comum),
+        ]
+        total = linha("037", 1, "total", "Piso", valor="4,40", **comum)
+        r = L.conciliar_linhas([*parcelas, total])
+        self.assertFalse(r["servicos"])
+        self.assertTrue(r["divergencias"])
+        self.assertEqual({p["id"] for p in r["pendencias"] if isinstance(p, dict)},
+                         {item["id"] for item in [*parcelas, total]})
+        for publicado in ("4,4", "4,38"):
+            with self.subTest(publicado=publicado):
+                r = L.conciliar_linhas([*parcelas, {**total, "valor": publicado}])
+                self.assertEqual([s["quant"] for s in r["servicos"]], [Decimal("4.3785")])
+                self.assertFalse(r["divergencias"])
+
     def test_total_confere_pela_soma_das_parcelas_publicadas(self):
         comum = {"remanescente": True, "memoria": "piso"}
         parcelas = [linha("034", n, "parcela", "Piso", operacao="produto",

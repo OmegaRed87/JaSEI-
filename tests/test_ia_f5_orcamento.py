@@ -397,6 +397,16 @@ class OrcamentoF5(unittest.TestCase):
         self.assertEqual(len(self.pedidos()), 3)
         self.assertFalse((dir_rev / "_sugestoes_pendentes.json").exists())
 
+    def test_r5_refaz_revisao_legada_com_origem_pendente_nas_decisoes(self):
+        dir_rev = self.montagem_legada()
+        resultado = self.ler("resultado.json")
+        resultado["origem_recurso"] = {"tipo": "nao_identificado"}
+        resultado["decididos"] = [{"id": "origem-recurso", "decisao": "a decidir"}]
+        N._gravar_json_atomico(dir_rev / "resultado.json", resultado)
+        G.orcar_projeto(DIG)
+        self.revisar.assert_called_once()
+        self.assertEqual(self.revisar.call_args.kwargs["origem_recurso"]["tipo"], "nao_confirmado")
+
     def test_queda_antes_de_gravar_estado_e_depois_antes_da_assinatura(self):
         gravar = M.gravar_estado_obra
         with patch.object(M, "gravar_estado_obra", side_effect=Queda):
