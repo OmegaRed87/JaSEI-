@@ -725,8 +725,9 @@ def atualizar_gemini(agora=None, *, todas=False):
             AG.ler_uso(pid)
 
 
-def atualizar_uso_periodico(agora=None, intervalo_min=None):
-    """2026-12-08 (dono): lê o uso das contas ligadas sem trocar o login ativo."""
+def atualizar_uso_periodico(agora=None, intervalo_min=None, forcar=False):
+    """2026-12-08 (dono): lê o uso das contas ligadas sem trocar o login ativo.
+    forcar (09/12, dono): pedido do admin lê todas, até a recente e o Codex esgotado."""
     intervalo_min = N.LEITURA_USO_MIN if intervalo_min is None else intervalo_min
     if intervalo_min <= 0 or N.KILL["ativo"]:
         return []
@@ -762,7 +763,7 @@ def atualizar_uso_periodico(agora=None, intervalo_min=None):
                 mesmo_login = mesmo_login and (uso.get("org") or "") == login.get("org", "")
             if externa and not codex:
                 mesmo_login = mesmo_login and (uso.get("grupo") or "Gemini Models") == AG.grupo_uso(pid, d)
-            if mesmo_login:
+            if mesmo_login and not forcar:
                 virada = _hora(uso.get("semana_reinicia"))
                 if codex and (uso.get("semana_pct") or 0) >= 1 and virada and not virada.tzinfo and virada > agora:
                     continue

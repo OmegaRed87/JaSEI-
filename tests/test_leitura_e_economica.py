@@ -46,6 +46,21 @@ class LeituraPeriodicaTests(unittest.TestCase):
             evento.assert_called_once_with("leitura_uso", conta="conta1", erro="RuntimeError('falhou')")
             imprimir.assert_called_once()
 
+    def test_forcar_le_recente_e_codex_esgotado(self):
+        # 09/12 (dono): no pedido do admin, nenhuma conta fica de fora
+        recente = {"lido_em": (AGORA - timedelta(minutes=1)).isoformat()}
+        registro = {"perfis": [], "uso": {
+            "codex": dict(recente, semana_pct=1, semana_reinicia=(AGORA + timedelta(days=1)).isoformat()),
+            "codex2": recente}}
+        with patch.object(CC, "ler", return_value=registro), patch.object(CC, "_slots", return_value=["codex", "codex2"]), \
+                patch.object(CC.AG, "identidade", return_value={}), patch.object(CC.AG, "ligada", return_value=True), \
+                patch.object(CC.AG, "ler_uso", return_value=recente) as externas, \
+                patch("jasei.ia.piloto.ligado", return_value=False), \
+                patch.object(N, "KILL", {"ativo": False}), patch.object(N, "LEITURA_USO_MIN", 30):
+            self.assertEqual([], CC.atualizar_uso_periodico(AGORA))
+            self.assertEqual(["codex", "codex2"], CC.atualizar_uso_periodico(AGORA, intervalo_min=0.01, forcar=True))
+            self.assertEqual(["codex", "codex2"], [c.args[0] for c in externas.call_args_list])
+
     def test_desliga_a_leitura(self):
         with patch.object(CC, "ler") as ler, patch.object(N, "KILL", {"ativo": True}):
             self.assertEqual([], CC.atualizar_uso_periodico(AGORA, intervalo_min=30))
