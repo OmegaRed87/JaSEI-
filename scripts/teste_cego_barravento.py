@@ -415,7 +415,7 @@ def _sandbox_ia():
 @contextmanager
 def _ambiente(destino, processo=None):
     """Adapta os pontos de configuração dos módulos civis para uma execução isolada."""
-    from jasei import antigravity, cota_claude
+    from jasei import antigravity, contas_claude, cota_claude
 
     original = nucleo.BASE
     base = destino / ".execucao" / "robo"
@@ -481,6 +481,9 @@ def _ambiente(destino, processo=None):
             (nucleo, {"BASE": base, "PASTA_LOGS": base / "logs", "enviar": lambda *args, **kwargs: None}),
             (sei_unidades, {"BASE": base}),
             (cota_claude, {"PASTA_COTAS": base / "estado" / "_cotas"}),
+            # unittest.mock (usado aqui) faz contas_claude.arq() esconder o registro real, como na suíte de testes;
+            # o ensaio usa IA de verdade e precisa das leituras de uso reais.
+            (contas_claude, {"arq": lambda: nucleo.PRIVADO / "contas_claude.json"}),
             (antigravity, {"AREAS": base / "agy_areas", "_comando_avulso": avulso}),
             (tabelas, {"INDICE": base / "tabelas" / "indice", "ANALITICO": base / "tabelas" / "analitico"}),
             (analise, {"ARQ_CORTES": base / "logs" / "cortes.jsonl", "comando_claude": claude,
@@ -1070,6 +1073,8 @@ def _transcrever_gabarito(entradas, pedido):
         raise analise.EsperaIA({"motivo": "Piloto desligado para a tarefa orcamento."}, item=NUMERO, etapa="066")
     with piloto.chamada("orcamento", interativo=True, tamanho=tamanho) as decisao:
         if not decisao["ok"]:
+            for oferta, motivo in (decisao.get("descartes") or {}).items():   # por que cada conta ficou de fora
+                print(f"  {oferta}: {motivo}", file=sys.stderr)
             raise analise.EsperaIA(decisao, item=NUMERO, etapa="066")
         try:
             arquivos = analise.executar_arquivos_avulsos(
@@ -1518,6 +1523,8 @@ def main():
     except analise.EsperaIA as espera:
         quando = f" até {espera.espera_ate}" if espera.espera_ate else ""
         print(f"Ensaio pausado{quando} ({espera.motivo}). Retome com o mesmo comando e destino.", file=sys.stderr)
+        for oferta, motivo in espera.descartes.items():
+            print(f"  {oferta} [{espera.etapa or 'previsão'}]: {motivo}", file=sys.stderr)
         return 75
     except (OSError, ValueError, RuntimeError) as erro:
         print(f"Falha no ensaio do Barravento ({erro}).", file=sys.stderr)

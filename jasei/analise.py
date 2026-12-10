@@ -1617,6 +1617,7 @@ class EsperaIA(ValueError):
     def __init__(self, decisao, *, item="", etapa=""):
         self.motivo = decisao["motivo"]
         self.espera_ate = decisao.get("espera_ate")
+        self.descartes = decisao.get("descartes") or {}
         self.item, self.etapa, self.unidade = item, etapa, sei_unidades.ativa()
         super().__init__(Q.aviso_pedido_ia(self.espera_ate))
 
