@@ -7,7 +7,11 @@ from statistics import mean
 
 _UNIDADES_SEINFRA = re.compile(r"\b(?:SEINFRA|Infraestrutura\s+Urbana|SUPOSI|DIRPPO|GEREST|GERAAM)\b", re.I)
 _GERCON = re.compile(r"\bGERCON\b", re.I)
-_SAUDE = re.compile(r"\b(?:SMS|Sa[úu]de)\b", re.I)
+_SAUDE = r"\b(?:SMS|(?:Secretaria\s+(?:Municipal\s+)?de\s+)?Sa[úu]de)\b"
+_GERCON_SAUDE = re.compile(
+    rf"\bGERCON\b(?:\)?\s*[/·–-]\s*|\s*\(\s*|\s+da\s+){_SAUDE}"
+    rf"|{_SAUDE}\s*[/·–-]\s*\bGERCON\b", re.I,
+)
 _NOME_SEINFRA = r"(?:Secretaria\s+Municipal\s+de\s+)?Infraestrutura\s+Urbana\b"
 _VINCULO_NEGADO = r"é\s+(?:a\s+)?da"
 _NOMES_SEINFRA = (rf"(?:SEINFRA\b(?:\s*\(\s*{_NOME_SEINFRA}\s*\))?"
@@ -19,13 +23,14 @@ _GERCON_NEGADA = re.compile(rf"\bnão\s+(?:à|{_VINCULO_NEGADO})\s+GERCON\b", re
 _LIMITE_ORACAO = re.compile(r"[.!?;\n]+|\b(?:mas|porém|contudo)\b", re.I)
 
 
-def eh_seinfra(texto: str) -> bool:
+def eh_seinfra(texto: str, *, gercon_da_saude: bool = False) -> bool:
     if _UNIDADES_SEINFRA.search(_SEINFRA_NEGADA.sub("", texto)):
         return True
-    if _SAUDE.search(texto):
+    if gercon_da_saude:
         return False
     for oracao in _LIMITE_ORACAO.split(texto):
-        if _GERCON.search(_GERCON_NEGADA.sub("", oracao)) and not any(
+        gercon = _GERCON_SAUDE.sub("", _GERCON_NEGADA.sub("", oracao))
+        if _GERCON.search(gercon) and not any(
                 negacao["vinculo"] for negacao in _SEINFRA_NEGADA.finditer(oracao)):
             return True
     return False
@@ -48,8 +53,9 @@ def comparar_marcas(gold: dict, teste: dict, atos: dict) -> dict:
         if marca:
             perdidas.append(uid)
             ato = atos.get(uid, {})
-            texto = " ".join((ato.get("titulo", ""), ato.get("secao", ""), anotacao))
-            if eh_seinfra(texto):
+            titulo, secao = ato.get("titulo", ""), ato.get("secao", "")
+            gercon_da_saude = bool(_GERCON_SAUDE.search(titulo) and re.fullmatch(_SAUDE, secao.strip(), re.I))
+            if eh_seinfra(" ".join((titulo, secao, anotacao)), gercon_da_saude=gercon_da_saude):
                 perdidas_seinfra.append(uid)
     return {"concordancia": iguais / len(gold) if gold else 0.0, "estrelas_gold": estrelas_gold,
             "perdidas": perdidas, "a_mais": a_mais, "pulados": pulados, "perdidas_seinfra": perdidas_seinfra}

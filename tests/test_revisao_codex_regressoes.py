@@ -510,7 +510,7 @@ class RevisaoCodexTests(unittest.TestCase):
                   {"n": 2, "total": 2, "ids": ["A02"], "texto": "2"}]
         respostas = [
             (True, "A01 | · | outro ato\nFIM DA PARTE 1/2"),
-            (True, "A02 | + | continuação\nFIM DA PARTE 2/2"),
+            (True, "A02 | · | + continuação\nFIM DA PARTE 2/2"),
             (True, "A02 | · | texto base\nFIM DA PARTE 2/2"),
         ]
         arq = self.pasta / "teste.json"

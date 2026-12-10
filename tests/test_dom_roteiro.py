@@ -52,10 +52,11 @@ class RoteiroDiarioTests(unittest.TestCase):
     def test_parte_incompleta_preserva_linhas_e_fica_pendente(self):
         eds = [{"dia": "2026-12-09", "num": 1, "letra": "A", "paginas": ["Texto do ato. " * 4],
                 "atos": [{"titulo": titulo, "secao": "", "pag": 1} for titulo in ("Portaria", "Despacho")]}]
-        for respostas, faltam in (
-            (["FIM DA PARTE 1/1"] * 2, ["A01", "A02"]),
-            (["A01 | · | Portaria\nFIM DA PARTE 1/1", "A02 | + | Complemento\nFIM DA PARTE 1/1"], ["A02"]),
-            (["A01 | · | Portaria\nA02 | · | Despacho\nFIM DA PARTE 1/2", "FIM DA PARTE 1/1"], []),
+        for respostas, faltam, resumo in (
+            (["FIM DA PARTE 1/1"] * 2, ["A01", "A02"], None),
+            (["A01 | · | Portaria\nFIM DA PARTE 1/1", "A02 | + | Complemento\nFIM DA PARTE 1/1"],
+             ["A02"], "Resumo do complemento"),
+            (["A01 | · | Portaria\nA02 | · | Despacho\nFIM DA PARTE 1/2", "FIM DA PARTE 1/1"], [], None),
         ):
             with self.subTest(respostas=respostas), TemporaryDirectory() as tmp, patch.object(dm, "PASTA", Path(tmp)):
                 rodar = Mock(side_effect=[(True, resposta) for resposta in respostas])
@@ -71,15 +72,16 @@ class RoteiroDiarioTests(unittest.TestCase):
                 self.assertNotIn("final", guardada)
                 ids = faltam or ["A01", "A02"]
                 resposta = "\n".join([*(f"{uid} | · | Ato" for uid in ids), "FIM DA PARTE 1/1"])
-                retomar = Mock(return_value=(True, resposta))
+                retomar = Mock(side_effect=[(True, resposta), (True, resumo)])
                 completa = dm.ler_completo(eds, "padrao", [], retomar)
                 self.assertTrue(completa["ok"])
-                self.assertTrue(completa["nada"])
-                retomar.assert_called_once()
-                self.assertIn(f"IDs, na ordem: {', '.join(ids)}.", retomar.call_args.args[0])
+                self.assertEqual(completa["final"], resumo or "NADA_RELEVANTE")
+                self.assertIn(f"IDs, na ordem: {', '.join(ids)}.", retomar.call_args_list[0].args[0])
+                if resumo:
+                    self.assertIn("Complemento", retomar.call_args.args[1])
                 reaproveitada = dm.ler_completo(eds, "padrao", [], retomar)
                 self.assertTrue(reaproveitada["reaproveitada"])
-                retomar.assert_called_once()
+                self.assertEqual(retomar.call_count, 2 if resumo else 1)
 
     def test_leitura_guardada_exige_linhas_e_marcador(self):
         eds = [{"dia": "2026-12-09", "num": 1, "letra": "A", "paginas": ["Texto do ato. " * 4],
@@ -122,7 +124,7 @@ class RoteiroDiarioTests(unittest.TestCase):
             completa = dm.ler_completo(eds, "padrao", [], rodar)
             self.assertTrue(completa["ok"])
             self.assertEqual(completa["linhas"]["A01"], [False, "Portaria"])
-            self.assertEqual(dm.ler_leitura(eds, chave)["modelo"], "opus")
+            self.assertEqual(dm.ler_leitura(eds, completa["chave"])["modelo"], "opus")
             self.assertTrue(dm.ler_completo(eds, "padrao", [], rodar)["reaproveitada"])
             self.assertEqual(rodar.call_count, 3)
 
@@ -142,22 +144,25 @@ class RoteiroDiarioTests(unittest.TestCase):
                 self.conferir_continuacao_pendente(texto)
 
     def test_marcador_sozinho_confirma_parte_sem_ids(self):
-        resultado, gravada, chamadas = self.ler_duas_partes("FIM DA PARTE 2/2")
+        resultado, gravada, rodar = self.ler_duas_partes("FIM DA PARTE 2/2")
         self.assertTrue(resultado["ok"])
         self.assertTrue(gravada["partes"]["2"]["ok"])
-        self.assertEqual(chamadas, 2)
+        self.assertEqual(rodar.call_count, 2)
 
-    def test_continuacao_valida_confirma_parte_e_anota_o_ato(self):
-        resultado, gravada, chamadas = self.ler_duas_partes(
-            "A02 | + | Complemento\nFIM DA PARTE 2/2"
+    def test_continuacao_importante_sem_estrela_entra_no_resumo(self):
+        resultado, gravada, rodar = self.ler_duas_partes(
+            "A02 | + | Prorroga a obra por 30 dias.\nFIM DA PARTE 2/2", resumo="Prazo prorrogado"
         )
         self.assertTrue(resultado["ok"])
+        self.assertFalse(resultado["nada"])
+        self.assertEqual(resultado["final"], "Prazo prorrogado")
         self.assertTrue(gravada["partes"]["2"]["ok"])
         self.assertEqual(resultado["linhas"]["A01"], [False, "Primeiro ato"])
-        self.assertEqual(resultado["linhas"]["A02"], [False, "Segundo ato (continua:) Complemento"])
-        self.assertEqual(chamadas, 2)
+        self.assertEqual(resultado["linhas"]["A02"], [True, "Segundo ato (continua:) Prorroga a obra por 30 dias."])
+        self.assertIn("Prorroga a obra por 30 dias.", rodar.call_args.args[1])
+        self.assertEqual(rodar.call_count, 3)
 
-    def ler_duas_partes(self, resposta):
+    def ler_duas_partes(self, resposta, *, resumo=None):
         eds = [{"dia": "2026-12-09", "num": 1, "letra": "A",
                 "paginas": ["Texto dos atos. " * 2_600, "Continuação do segundo ato. " * 1_500],
                 "atos": [{"titulo": "Primeiro ato", "secao": "", "pag": 1},
@@ -166,15 +171,15 @@ class RoteiroDiarioTests(unittest.TestCase):
         self.assertEqual((partes[1]["ids"], partes[1]["continua"]), ([], "A02"))
         rodar = Mock(side_effect=[
             (True, "A01 | · | Primeiro ato\nA02 | · | Segundo ato\nFIM DA PARTE 1/2"),
-            (True, resposta), (True, resposta),
+            (True, resposta), (True, resumo or resposta),
         ])
         with TemporaryDirectory() as tmp:
             arq = Path(tmp) / "leitura.json"
             resultado = dm.ler_completo(eds, "padrao", [], rodar, arq=arq)
-            return resultado, json.loads(arq.read_bytes()), rodar.call_count
+            return resultado, json.loads(arq.read_bytes()), rodar
 
     def conferir_continuacao_pendente(self, resposta):
-        resultado, gravada, chamadas = self.ler_duas_partes(resposta)
+        resultado, gravada, rodar = self.ler_duas_partes(resposta)
         self.assertFalse(gravada["partes"]["2"]["ok"])
         self.assertFalse(resultado["ok"])
         self.assertIn("A parte 2/2", resultado["parou"])
@@ -182,7 +187,7 @@ class RoteiroDiarioTests(unittest.TestCase):
         self.assertEqual(resultado["linhas"]["A01"], [False, "Primeiro ato"])
         self.assertEqual(resultado["linhas"]["A02"], [False, "Segundo ato"])
         self.assertEqual(resultado["cobertura"]["partes_ok"], 1)
-        self.assertEqual(chamadas, 3)
+        self.assertEqual(rodar.call_count, 3)
 
     def test_parte_que_comeca_no_suplemento_nao_continua_ato_da_edicao_principal(self):
         eds = [{"dia": "2026-12-09", "num": num, "letra": letra, "paginas": [f"Edição {letra}. " * 4_000],
@@ -259,6 +264,32 @@ class RoteiroDiarioTests(unittest.TestCase):
                 self.assertEqual(rodar.call_args.args[1].count("Local informado"), 1)
                 self.assertEqual(dm.ler_leitura(eds, completa["chave"])["modelo"], ["opus", "sonnet"])
 
+    def test_repeticao_preserva_estrela_da_linha_principal_e_autoria(self):
+        eds = [{"dia": "2026-12-09", "num": 1, "letra": "A", "paginas": ["Texto do ato."],
+                "atos": [{"titulo": "Aditivo", "secao": "", "pag": 1}]}]
+        anotacao = "Prorroga a obra por 30 dias."
+        for retomar in (False, True):
+            with self.subTest(retomar=retomar), TemporaryDirectory() as tmp, patch.object(dm, "PASTA", Path(tmp)):
+                respostas = [(True, f"A01 | ★ | {anotacao}", "sonnet")]
+                if retomar:
+                    respostas.append((False, "cota"))
+                respostas.extend([
+                    (True, "A01 | · | Aditivo.\nFIM DA PARTE 1/1", "opus"),
+                    (True, "Resumo da prorrogação", "opus"),
+                ])
+                rodar = Mock(side_effect=respostas)
+                if retomar:
+                    parcial = dm.ler_completo(eds, "padrao", [], rodar)
+                    self.assertFalse(parcial["ok"])
+                    self.assertFalse(parcial["nada"])
+                    self.assertEqual(parcial["cobertura"]["partes_ok"], 0)
+                completa = dm.ler_completo(eds, "padrao", [], rodar)
+                self.assertTrue(completa["ok"])
+                self.assertEqual(completa["final"], "Resumo da prorrogação")
+                self.assertEqual(completa["linhas"]["A01"], [True, anotacao])
+                self.assertIn(anotacao, rodar.call_args.args[1])
+                self.assertEqual(dm.ler_leitura(eds, completa["chave"])["modelo"], ["opus", "sonnet"])
+
     def test_marcador_rejeitado_sem_anotacao_nao_atribui_autoria(self):
         eds = [{"dia": "2026-12-09", "num": 1, "letra": "A", "paginas": ["Texto do ato."],
                 "atos": [{"titulo": "Portaria", "secao": "", "pag": 1}]}]
@@ -288,6 +319,40 @@ class RoteiroDiarioTests(unittest.TestCase):
             completa = dm.ler_completo(eds, "padrao", [], rodar)
             self.assertTrue(completa["ok"])
             self.assertEqual(dm.ler_leitura(eds, completa["chave"])["modelo"], ["opus", "sonnet"])
+
+    def test_parte_sem_ids_preserva_estrela_ate_confirmacao(self):
+        eds = [{"dia": "2026-12-09", "num": 1, "letra": "A",
+                "paginas": ["Texto do ato. " * 3_000, "Continuação do ato. " * 2_500],
+                "atos": [{"titulo": "Portaria", "secao": "", "pag": 1}]}]
+        partes, _ = dm.montar_partes(eds)
+        self.assertEqual((partes[1]["ids"], partes[1]["continua"]), ([], "A01"))
+        for retomar in (False, True):
+            with self.subTest(retomar=retomar), TemporaryDirectory() as tmp, patch.object(dm, "PASTA", Path(tmp)):
+                respostas = [
+                    (True, "A01 | · | Portaria\nFIM DA PARTE 1/2", "opus"),
+                    (True, "A01 | ★ | + Prorroga prazo da obra.", "sonnet"),
+                ]
+                if retomar:
+                    respostas.append((False, "cota"))
+                respostas.extend([(True, "FIM DA PARTE 2/2", "opus"), (True, "Resumo do prazo", "opus")])
+                rodar = Mock(side_effect=respostas)
+                if retomar:
+                    parcial = dm.ler_completo(eds, "padrao", [], rodar)
+                    self.assertFalse(parcial["ok"])
+                    self.assertFalse(parcial["nada"])
+                    self.assertEqual(parcial["cobertura"]["partes_ok"], 1)
+                    self.assertEqual(parcial["linhas"]["A01"], [False, "Portaria"])
+                    gravada = dm.ler_leitura(eds, parcial["chave"])
+                    self.assertFalse(gravada["partes"]["2"]["ok"])
+                    self.assertIn("A01", gravada["continuacoes"])
+                completa = dm.ler_completo(eds, "padrao", [], rodar)
+                self.assertTrue(completa["ok"])
+                self.assertFalse(completa["nada"])
+                self.assertEqual(completa["cobertura"]["partes_ok"], 2)
+                self.assertEqual(completa["final"], "Resumo do prazo")
+                self.assertEqual(completa["linhas"]["A01"], [True, "Portaria (continua:) Prorroga prazo da obra."])
+                self.assertIn("Prorroga prazo da obra.", rodar.call_args.args[1])
+                self.assertEqual(dm.ler_leitura(eds, completa["chave"])["modelo"], ["opus", "sonnet"])
 
     def test_resumo_invalido_deixa_apenas_etapa_final_pendente(self):
         eds = [{"dia": "2026-12-09", "num": 1, "letra": "A", "paginas": ["Texto do ato. " * 4],

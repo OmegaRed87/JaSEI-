@@ -240,6 +240,22 @@ def dom_teste_modelos(modelos=("haiku",), dias=None):
             dom_ler(*seguinte[1:])
 
 
+def _motivo_referencia_dom(dm, ref, atos, dia):
+    gold = (ref or {}).get("linhas") or {}
+    if not (ref and atos and atos.keys() <= gold.keys() and not (ref.get("cobertura") or {}).get("faltam")):
+        return "sem leitura do Opus completa"
+    if not dm.resumo_referencia_valido(ref.get("final")):
+        return "resumo guardado inválido"
+    modelo = dm.modelo_leitura(ref, dia)
+    autores = modelo if isinstance(modelo, list) else [modelo]
+    if not autores or any(not isinstance(autor, str) or not autor for autor in autores):
+        return "autoria indeterminada"
+    if not all(autor == "opus" or autor.startswith("claude-opus-") for autor in autores):
+        nome = ", ".join(autores) if isinstance(modelo, list) else modelo.capitalize()
+        return f"leitura guardada com {nome}"
+    return ""
+
+
 def _dom_medir_edicoes(dm, modelos, dias):
     recente = dias is None
     inicio = datetime.now()
@@ -256,26 +272,21 @@ def _dom_medir_edicoes(dm, modelos, dias):
             continue
         chave = dm.chave_leitura(eds, "padrao", palavras) if eds else None
         ref = dm.ler_leitura(eds, chave) if chave else None
-        gold = (ref or {}).get("linhas") or {}
         atos = dm.unidades(eds)
-        motivo = ""
-        if not (ref and atos and atos.keys() <= gold.keys() and not (ref.get("cobertura") or {}).get("faltam")):
-            motivo = "sem leitura do Opus completa"
-        elif not dm.resumo_referencia_valido(ref.get("final")):
-            motivo = "resumo guardado inválido"
-        else:
-            modelo_ref = dm.modelo_leitura(ref, dia)
-            autores = modelo_ref if isinstance(modelo_ref, list) else [modelo_ref]
-            if not autores or any(not isinstance(autor, str) or not autor for autor in autores):
-                motivo = "autoria indeterminada"
-            elif not all(autor == "opus" or autor.startswith("claude-opus-") for autor in autores):
-                nome_ref = ", ".join(autores) if isinstance(modelo_ref, list) else modelo_ref.capitalize()
-                motivo = f"leitura guardada com {nome_ref}"
+        motivo = _motivo_referencia_dom(dm, ref, atos, dia)
+        if motivo and chave:
+            chave_operacional = dm.chave_leitura_operacional(chave)
+            if dm.caminho_leitura(eds, chave_operacional).is_file():
+                operacional = dm.ler_leitura(eds, chave_operacional)
+                motivo_operacional = _motivo_referencia_dom(dm, operacional, atos, dia)
+                if not motivo_operacional or ref is None:
+                    ref, motivo = operacional, motivo_operacional
         if motivo:
             resultados.append({"dia": dia, "motivo": motivo})
             linhas.append(f"{dia}: {motivo}.")
             continue
 
+        gold = ref["linhas"]
         if not iniciou:
             N.enviar(f"🧪 Teste de modelos no Diário Oficial · {', '.join(modelos)}", chat=N.CHAT_ID)
             iniciou = True

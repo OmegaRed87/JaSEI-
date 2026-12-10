@@ -80,6 +80,33 @@ class ComparacaoTests(unittest.TestCase):
         self.assertFalse(eh_seinfra("O ato foi encaminhado ao gabinete, não à GERCON e não à SEINFRA."))
         self.assertFalse(eh_seinfra("A portaria foi encaminhada à GERCON/SMS e não à SEINFRA."))
 
+    def test_interlocutora_da_saude_nao_apaga_gercon(self):
+        from jasei.dom_medicao import comparar_marcas, eh_seinfra
+
+        for anotacao in ("A GERCON solicitou parecer. A Secretaria de Saúde enviou a resposta.",
+                         "A GERCON solicitou parecer à Secretaria Municipal de Saúde.",
+                         "A GERCON/SMS enviou a resposta. A GERCON solicitou parecer."):
+            with self.subTest(anotacao=anotacao):
+                gold = {**self.gold, "A3": [True, anotacao]}
+                self.assertEqual(comparar_marcas(gold, self.teste, {})["perdidas_seinfra"], ["A3"])
+        self.assertFalse(eh_seinfra("A GERCON da Secretaria Municipal de Saúde solicitou parecer."))
+        self.assertFalse(eh_seinfra("A GERCON (SMS) solicitou parecer."))
+
+    def test_gercon_da_saude_repetida_na_anotacao_nao_conta_como_perda_seinfra(self):
+        from jasei.dom_medicao import comparar_marcas
+
+        atos = {"A3": {"titulo": "Portaria GERCON/SMS", "secao": "Secretaria Municipal de Saúde"}}
+        for complemento, esperadas in (
+            ("", []),
+            (" O extrato também cita a GEREST.", ["A3"]),
+            (" A GERCON/SEINFRA é outra unidade citada.", ["A3"]),
+        ):
+            with self.subTest(complemento=complemento):
+                gold = {**self.gold, "A3": [True, f"Extrato de contrato da GERCON.{complemento}"]}
+                medida = comparar_marcas(gold, self.teste, atos)
+                self.assertIn("A3", medida["perdidas"])
+                self.assertEqual(medida["perdidas_seinfra"], esperadas)
+
 
 class MedicaoTests(unittest.TestCase):
     def mock(self, alvo, nome, **opcoes):
@@ -111,7 +138,7 @@ class MedicaoTests(unittest.TestCase):
                 chamar.assert_not_called()
                 enviar.assert_called_once_with(f"Argumento não reconhecido em /domteste: {token}", chat=1)
 
-    def preparar_medicao(self):
+    def preparar_medicao(self, *, leitura_real=False):
         sem_ref, dia = date(2026, 11, 20), date(2026, 11, 27)
         pasta = Path(self.enterContext(tempfile.TemporaryDirectory()))
         self.mock(dm, "PASTA", new=pasta / "dom")
@@ -127,7 +154,8 @@ class MedicaoTests(unittest.TestCase):
         eds = [ed]
         self.mock(dm, "edicoes_locais", side_effect=lambda d: [{**ed, "dia": d.isoformat()}])
         ref = {"final": "Resumo antigo", "cobertura": {"faltam": []}, "linhas": {"A01": [True, "Anotação antiga"]}}
-        self.mock(dm, "ler_leitura", side_effect=lambda eds, chave: ref if eds[0]["dia"] == dia.isoformat() else None)
+        if not leitura_real:
+            self.mock(dm, "ler_leitura", side_effect=lambda eds, chave: ref if eds[0]["dia"] == dia.isoformat() else None)
         chave = dm.chave_leitura(eds, "padrao", [])
         dm.gravar_leitura(eds, chave, ref)
         return sem_ref, dia, anexo, dm.caminho_leitura(eds, chave)
@@ -209,21 +237,71 @@ class MedicaoTests(unittest.TestCase):
         self.assertNotEqual(primeiro_resumo, segundo_resumo)
 
     def test_busca_recente_pula_recusa_curta_e_usa_a_edicao_anterior(self):
-        _, dia, anexo, leitura = self.preparar_medicao()
+        _, dia, anexo, leitura = self.preparar_medicao(leitura_real=True)
+        recente = date(2026, 11, 28)
         self.mock(D, "datetime").now.return_value = datetime(2026, 11, 28, 10, 30)
         self.mock(D.Q, "pct_semana", return_value="0% da semana")
         ref = {**json.loads(leitura.read_bytes()), "modelo": "opus"}
-        recusa = {**ref, "final": "Não recebi as anotações para escrever o resumo."}
-        dm.ler_leitura.side_effect = lambda eds, chave: recusa if eds[0]["dia"] == "2026-11-28" else ref
+        eds = dm.edicoes_locais(recente)
+        chave = dm.chave_leitura(eds, "padrao", [])
         rodar = self.mock(D, "dom_claude", return_value=(True, "A01 | · | Portaria\nFIM DA PARTE 1/1", "haiku"))
+        for recusa in ("Não recebi as anotações para escrever o resumo.",
+                       "Não recebi o arquivo com as anotações.", "As anotações não foram fornecidas.",
+                       "O arquivo com as anotações não foi enviado."):
+            with self.subTest(recusa=recusa):
+                rodar.reset_mock()
+                anexo.reset_mock()
+                dm.gravar_leitura(eds, chave, {**ref, "final": recusa})
+                D.dom_teste_modelos()
+                rodar.assert_called_once()
+                relatorio, referencia, _ = [envio.args[1] for envio in anexo.call_args_list]
+                self.assertEqual(referencia.parent.parent, dm.pasta_do_dia(dia))
+                self.assertEqual(referencia.read_text(encoding="utf-8"), ref["final"])
+                self.assertIn("2026-11-28: resumo guardado inválido", relatorio.read_text(encoding="utf-8"))
 
+    def test_releitura_operacional_preserva_referencia_do_opus(self):
+        _, dia, _, leitura = self.preparar_medicao(leitura_real=True)
+        eds = dm.edicoes_locais(dia)
+        chave = dm.chave_leitura(eds, "padrao", [])
+        ref = {**json.loads(leitura.read_bytes()), "modelo": "opus", "final": "Portaria da GEREST (pág. 1)."}
+        dm.gravar_leitura(eds, chave, ref)
+        original = leitura.read_bytes()
+        rodar = self.mock(D, "dom_claude", side_effect=[
+            (False, "cota"),
+            (True, "A01 | · | Portaria\nFIM DA PARTE 1/1", "sonnet"),
+            (True, "A01 | · | Portaria\nFIM DA PARTE 1/1", "haiku"),
+        ])
+        parcial = dm.ler_completo(eds, "padrao", [], rodar)
+        self.assertFalse(parcial["ok"])
+        self.assertEqual(parcial["parou"], "cota")
+        self.assertNotEqual(parcial["chave"], chave)
+        self.assertEqual(leitura.read_bytes(), original)
+        self.assertNotIn("final", dm.ler_leitura(eds, parcial["chave"]))
+        completa = dm.ler_completo(eds, "padrao", [], rodar)
+        self.assertTrue(completa["ok"])
+        self.assertEqual(completa["chave"], parcial["chave"])
+        self.assertEqual(leitura.read_bytes(), original)
+        D.dom_teste_modelos(("haiku",), [dia])
+        self.assertEqual(rodar.call_count, 3)
+        relatorio, = dm.PASTA.joinpath("_medicao").glob("*.md")
+        self.assertIn("1 ★ perdidas", N.enviar.call_args.args[0])
+        self.assertIn("| Total de edições: 1 | Média: 0.0%", relatorio.read_text(encoding="utf-8"))
+
+    def test_medicao_usa_opus_operacional_quando_falta_referencia_legada_valida(self):
+        _, dia, anexo, leitura = self.preparar_medicao(leitura_real=True)
+        self.mock(D, "datetime").now.return_value = datetime(2026, 11, 27, 10, 30)
+        self.mock(D.Q, "pct_semana", return_value="0% da semana")
+        eds = dm.edicoes_locais(dia)
+        leitura.write_text(json.dumps({"final": "Não consigo ler o arquivo."}), encoding="utf-8")
+        resumo = "Portaria do GEREST (pág. 1)."
+        rodar = self.mock(D, "dom_claude", side_effect=[
+            (True, "A01 | ★ | Portaria\nFIM DA PARTE 1/1", "opus"), (True, resumo, "opus"),
+            (True, "A01 | · | Portaria\nFIM DA PARTE 1/1", "haiku"),
+        ])
+        self.assertTrue(dm.ler_completo(eds, "padrao", [], rodar)["ok"])
         D.dom_teste_modelos()
-
-        rodar.assert_called_once()
-        relatorio, referencia, _ = [envio.args[1] for envio in anexo.call_args_list]
-        self.assertEqual(referencia.parent.parent, dm.pasta_do_dia(dia))
-        self.assertEqual(referencia.read_text(encoding="utf-8"), ref["final"])
-        self.assertIn("2026-11-28: resumo guardado inválido", relatorio.read_text(encoding="utf-8"))
+        self.assertEqual(rodar.call_count, 3)
+        self.assertEqual(anexo.call_args_list[1].args[1].read_text(encoding="utf-8"), resumo)
 
     def test_avisa_por_arquivo_pendente_e_mantem_anexos_para_reenvio(self):
         _, _, anexo, _ = self.preparar_medicao()
