@@ -61,11 +61,17 @@ _REGRA_GENERICA = re.compile(r"\b(?:nas|em|para|quando se tratar de) contratacoe
                              r"\b(?:eventual|possibilidade de|pleito de|quando houver|caso haja)\b")
 _CONSULTA_PRECOS = re.compile(r"\b(?:precos?|custos?|tabelas?|referencias?)\b.*"
                               r"\b(?:consult\w*|pesquis\w*|cotad\w*|obtidos?|extraidos?)\b|"
-                              r"\b(?:consulta|pesquisa|cotacao) (?:de precos|na|no|a)\b")
+                              r"\b(?:consulta|pesquisa|cotacao) (?:de precos|na|no|a)\b|"
+                              r"\b(?:consult\w*|pesquis\w*|cot(?:acao|acoes|amos|ad\w*|ar))\b.*"
+                              r"\b(?:precos?|custos?|tabelas?|referencias?)\b")
 _CUSTEIO = re.compile(r"\b(?:pagamento|custeio|financiamento|dotacao|empenho|"
                       r"custead[oa]|financiad[oa]|provenientes?)\b")
+_ROTULOS_CUSTEIO = r"pagamento|custeio|financiamento|dota[cç][aã]o|empenho"
 _ORACOES_RECURSO = re.compile(r"[;!?]\s*|(?<!\bart)(?<!\bn)\.\s+(?=[A-ZÁÉÍÓÚÃÕÇ])|"
-                             r",\s*(?=(?i:nos termos|conforme|segundo|mas|e o pagamento)\b)")
+                             r",\s*(?=(?i:nos termos|conforme|segundo|mas)\b)|"
+                             rf"(?i:,?\s+e\s+(?=(?:[oa]\s+)?(?:{_ROTULOS_CUSTEIO}|"
+                             r"(?:a obra\s+)?ser[aá]\s+(?:custead[oa]|financiad[oa]))\b))")
+_BLOCOS_RECURSO = re.compile(rf"\n\s*\n|\n(?=\s*(?i:(?:[oa]\s+)?(?:{_ROTULOS_CUSTEIO}|fonte))\b)")
 _FONTE_FEDERAL = re.compile(_COD_FONTE + r"(?:220|[12]\.?(?:700|706)(?:\.\d+)?)\b")
 ORIGENS_INFORMADAS = {"municipal": "sem_uniao", "uniao": "uniao", "misto": "misto"}
 
@@ -75,6 +81,10 @@ def confirmar_recurso(origem, info):
     if informado:
         return {**(origem or {}), "tipo": informado, "confirmado_no_formulario": True}
     return origem or {"tipo": "nao_identificado"}
+
+
+def documentos_matriz(origem):
+    return sorted({str(doc) for doc in origem.get("matriz_riscos") or []})
 
 
 def ordem(origem, *, ramo="edificacao"):
@@ -135,11 +145,17 @@ def verba(item):
                           _descricao(item.get("descricao"))))
 
 
+def _oracoes_recurso(texto):
+    # Uma quebra pode ser apenas a largura do PDF. Parágrafos e rótulos de custeio separam registros.
+    for bloco in _BLOCOS_RECURSO.split(texto):
+        yield from _ORACOES_RECURSO.split(" ".join(bloco.split()))
+
+
 def identificar_documentos_recurso(documentos):
     """Extrai registros documentais dos títulos ou trechos já coletados."""
     instrumentos, matriz = [], []
     for documento, texto in documentos:
-        for literal in _ORACOES_RECURSO.split(texto):
+        for literal in _oracoes_recurso(texto):
             linha = _descricao(literal)
             if re.search(r"\bmatriz de riscos?\b", linha):
                 matriz.append(documento)
@@ -152,36 +168,29 @@ def identificar_documentos_recurso(documentos):
 
 def identificar_recurso(documentos):
     """Classifica evidências atribuídas aos documentos coletados, conservando o trecho."""
-    evidencias, trechos = [], []
+    documentos = list(documentos)
+    evidencias = []
     for documento, texto in documentos:
-        linhas = [re.sub(r"\s+", " ", l).strip() for l in texto.splitlines() if l.strip()]
-        for i, literal in enumerate(linhas):
-            linha = _descricao(literal)
-            # Alguns espelhos colocam a fonte em uma linha e o número na linha seguinte.
-            if re.search(_COD_FONTE + r"$", linha) and i + 1 < len(linhas):
-                literal += " " + linhas[i + 1]
-                linha = _descricao(literal)
-            trechos.append((documento, literal))
-            for oracao in _ORACOES_RECURSO.split(literal):
-                linha = _descricao(oracao)
-                if _REGRA_GENERICA.search(linha) or _CONSULTA_PRECOS.search(linha):
-                    continue
-                citado = _CITACAO.search(linha) and not _CUSTEIO.search(linha)
-                sem_uniao = not citado and _SEM_UNIAO.search(linha)
-                regra = _SEM_UNIAO.sub("", linha)
-                federal = (_FONTE_FEDERAL.search(regra) if citado else
-                           _FEDERAL.search(regra) or oracao.strip() == "CAIXA")
-                contrapartida = re.search(r"\bcontrapartida municipal\b", regra)
-                for tipo, confirmado in (("uniao", federal), ("sem_uniao", sem_uniao or _LOCAL.search(regra)),
-                                         ("contrapartida", contrapartida)):
-                    if confirmado:
-                        evidencias.append({"tipo": tipo, "documento": documento, "trecho": oracao.strip()[:300]})
+        for oracao in _oracoes_recurso(texto):
+            linha = _descricao(oracao)
+            if _REGRA_GENERICA.search(linha) or _CONSULTA_PRECOS.search(linha):
+                continue
+            citado = _CITACAO.search(linha) and not _CUSTEIO.search(linha)
+            sem_uniao = not citado and _SEM_UNIAO.search(linha)
+            regra = _SEM_UNIAO.sub("", linha)
+            federal = (_FONTE_FEDERAL.search(regra) if citado else
+                       _FEDERAL.search(regra) or oracao.strip() == "CAIXA")
+            contrapartida = re.search(r"\bcontrapartida municipal\b", regra)
+            for tipo, confirmado in (("uniao", federal), ("sem_uniao", sem_uniao or _LOCAL.search(regra)),
+                                     ("contrapartida", contrapartida)):
+                if confirmado:
+                    evidencias.append({"tipo": tipo, "documento": documento, "trecho": oracao.strip()[:300]})
     evidencias = list({(e["tipo"], e["documento"], e["trecho"]): e for e in evidencias}.values())
     tipos = {e["tipo"] for e in evidencias}
     local = "sem_uniao" in tipos
     tipo = ("misto" if local or "contrapartida" in tipos else "uniao") if "uniao" in tipos else (
         "sem_uniao" if local else "nao_identificado")
-    return {"tipo": tipo, "evidencias": evidencias, **identificar_documentos_recurso(trechos)}
+    return {"tipo": tipo, "evidencias": evidencias, **identificar_documentos_recurso(documentos)}
 
 
 def selecionar_edicoes(solicitadas, ultimas, gravadas):
@@ -326,7 +335,8 @@ def _referencia_complementar(ref, parametro, pesquisa, edital, *, ramo="edificac
         return float(preco), aviso
     indice = _descricao(ref.get("indice"))
     periodo, memoria = (_texto(ref.get(k)) for k in ("periodo", "memoria"))
-    atualizacao = bool(indice or periodo or memoria)
+    decisao = _descricao(ref.get("decisao_atualizacao"))
+    atualizacao = bool(indice or periodo or memoria or decisao)
     avisos = []
     if parametro == "III":
         pesquisa_em = data_iso(acesso[:10])
@@ -335,10 +345,22 @@ def _referencia_complementar(ref, parametro, pesquisa, edital, *, ramo="edificac
         if ramo == "edificacao":
             if indice != "incc" or not _texto(ref.get("periodo")) or not _texto(ref.get("memoria")):
                 return None, ["Parâmetro III: registre INCC, período e memória da atualização do preço informado."]
-        elif (data.year, data.month) < (pesquisa_em.year, pesquisa_em.month) and not (indice or periodo):
-            if re.fullmatch(r"sem atualizacao:\s*\S.*", _descricao(memoria), flags=re.S):
+        elif decisao == "manter":
+            if not indice and re.search(r"[a-z]{3,}", _descricao(memoria)):
                 return float(preco), []
-            return None, ['Parâmetro III: registre a atualização ou escreva “Sem atualização: [justificativa]” na memória.']
+            return None, ["Parâmetro III: para manter o preço, deixe o índice em branco e justifique na memória."]
+        elif decisao not in ("", "atualizar"):
+            return None, ["Parâmetro III: informe “manter” ou “atualizar” na decisão da referência."]
+        elif (data.year, data.month) < (pesquisa_em.year, pesquisa_em.month) and not indice:
+            justificativa = _descricao(memoria)
+            if not decisao and (re.fullmatch(r"sem atualizacao:\s*\S.*", justificativa, flags=re.S)
+                    or re.search(r"\b(?:sem variacao|nao (?:houve|teve) (?:variacao|reajuste)|"
+                                 r"(?<!nao )(?:permaneceu|(?:se )?manteve(?:-se)?) "
+                                 r"(?:constante|estavel|inalterad[oa]|o mesmo valor)\b|"
+                                 r"(?:valor|preco) (?:foi )?mantido (?:pois|porque|devido a)\s+\S)",
+                                 justificativa)):
+                return float(preco), []
+            return None, ["Parâmetro III: registre a atualização ou justifique na memória a manutenção do preço."]
     elif not edital or not _meses_antes(edital, 12) <= data <= edital:
         return None, ["Parâmetro IV: comprove emissão na base nacional no ano anterior ao edital/autorização."]
     if atualizacao:
@@ -397,12 +419,16 @@ CAMPOS_COMPLEMENTARES = {"parametro": "Parâmetro complementar (II, III ou IV)",
 N_FORNECEDORES = 3
 
 
+def titulos_fornecedores(inicio, fim):
+    return tuple(f"{titulo} {i}" for i in range(inicio, fim + 1) for titulo in CAMPOS_FORNECEDOR.values())
+
+
 def titulos_mapa():
     return ("ID", "Tipo", "Especificação", "Un.", "Regimes", "Preço apurado", "Origem", "Serviços",
             "Situação", "Consultas locais", "Alertas", "Método",
             *(f"Pesquisa {k}: documento e motivo da ausência/inadequação" for k in PARAMETROS),
             *CAMPOS_MAPA.values(), *CAMPOS_COMPLEMENTARES.values(),
-            *(f"{titulo} {i}" for i in range(1, N_FORNECEDORES + 1) for titulo in CAMPOS_FORNECEDOR.values()))
+            *titulos_fornecedores(1, N_FORNECEDORES))
 
 
 def _valor_celula_mapa(v):
@@ -426,13 +452,17 @@ def _criar_aba_mapa_padrao(wb, titulo, titulos, larguras):
 
 
 REFERENCIA_MAPA_INFRA = "Referência do item"
+DECISAO_REFERENCIA_MAPA = "Decisão da referência (manter/atualizar)"
 
 
 def escrever_mapa(wb, cotacoes, *, titulo="Mapa", criar_aba=None, escrever_linha=None):
     titulos = titulos_mapa()
+    fim_base = len(titulos)
     infra = any("referencia_item" in c for c in cotacoes.values())
     if infra:
-        titulos = (*titulos, REFERENCIA_MAPA_INFRA)
+        titulos = (*titulos, REFERENCIA_MAPA_INFRA, DECISAO_REFERENCIA_MAPA)
+    n_fornecedores = max((len(c.get("fornecedores") or []) for c in cotacoes.values()), default=0)
+    titulos += titulos_fornecedores(N_FORNECEDORES + 1, n_fornecedores)
     larguras = (26, 12, 56, 9, 26, 12, 26, 32, 22, 44, 44, 22, *([30] * (len(titulos) - 12)))
     ws = criar_aba(wb, titulo, titulos, larguras) if criar_aba else _criar_aba_mapa_padrao(wb, titulo, titulos, larguras)
     ws.freeze_panes = "D2"
@@ -447,8 +477,9 @@ def escrever_mapa(wb, cotacoes, *, titulo="Mapa", criar_aba=None, escrever_linha
                    *((c.get("complementar") or {}).get(k) for k in CAMPOS_COMPLEMENTARES),
                    *(f.get(k) for f in fornecedores for k in CAMPOS_FORNECEDOR))
         if infra:
-            valores = (*valores[:len(titulos) - 1], *([None] * (len(titulos) - 1 - len(valores))),
-                       c.get("referencia_item"))
+            valores = (*valores[:fim_base], *([None] * (fim_base - len(valores))),
+                       c.get("referencia_item"), (c.get("complementar") or {}).get("decisao_atualizacao"),
+                       *valores[fim_base:])
         if escrever_linha:
             linhas[id_] = escrever_linha(ws, valores)
         else:

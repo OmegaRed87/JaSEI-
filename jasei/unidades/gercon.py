@@ -696,7 +696,17 @@ def _fontes_civis(digitos, numero, est):
     return sorted(set(fontes))
 
 
-def _documentos_recurso(numero, *, ler_conteudo=True):
+@functools.lru_cache(maxsize=128)
+def _texto_documento_recurso(arquivo, _estado):
+    if arquivo.suffix.lower() == ".txt":
+        return arquivo.read_text(encoding="utf-8", errors="replace")
+    import pymupdf
+
+    with pymupdf.open(arquivo) as pdf:
+        return "\n\n".join(p.get_text() for p in pdf)
+
+
+def _documentos_recurso(numero):
     pasta = AN.pasta_do_processo(numero)
     documentos = []
     if pasta:
@@ -716,25 +726,19 @@ def _documentos_recurso(numero, *, ler_conteudo=True):
                 continue
             textos = [nome.strip() or arquivo]
             original = Path(doc["original"]) if doc.get("original") else None
-            candidatos = [pasta / "documentos" / Path(arquivo).name] if arquivo and ler_conteudo else []
-            if original and ler_conteudo:
+            candidatos = [pasta / "documentos" / Path(arquivo).name] if arquivo else []
+            if original:
                 candidatos.append(pasta / original)
             for arq in dict.fromkeys(candidatos):
-                if not arq.is_file():
+                if arq.suffix.lower() not in {".txt", ".pdf"} or not arq.is_file():
                     continue
-                if arq.suffix.lower() == ".txt":
-                    try:
-                        textos.append(arq.read_text(encoding="utf-8", errors="replace"))
-                    except OSError:
-                        continue
-                elif arq.suffix.lower() == ".pdf":
-                    import pymupdf
-                    try:
-                        with pymupdf.open(arq) as pdf:
-                            textos.extend(p.get_text() for p in pdf)
-                    except (OSError, ValueError, RuntimeError):
-                        continue
-            documentos.append((doc.get("ordem") or doc.get("id") or arquivo, "\n".join(textos)))
+                try:
+                    st = arq.stat()
+                    estado = st.st_ino, st.st_size, st.st_mtime_ns, st.st_ctime_ns
+                    textos.append(_texto_documento_recurso(arq, estado))
+                except (OSError, ValueError, RuntimeError):
+                    continue
+            documentos.append((doc.get("ordem") or doc.get("id") or arquivo, "\n\n".join(textos)))
     return documentos
 
 
@@ -752,7 +756,7 @@ def _origem_do_orcamento(numero, info, detectar):
 
     origem = confirmar_recurso(None, info)
     if origem.get("confirmado_no_formulario"):
-        return {**origem, **identificar_documentos_recurso(_documentos_recurso(numero, ler_conteudo=False))}
+        return {**origem, **identificar_documentos_recurso(_documentos_recurso(numero))}
     return detectar(numero)
 
 
@@ -1865,6 +1869,38 @@ def _revalidar_sugestoes_salvas(M, sug, db, *, modalidade=None, origem_recurso=N
     return sug
 
 
+def _revalidar_publicacao_legada(M, legado, db, grupos, *, modalidade, origem_recurso):
+    from sei_normas_edificacao import classificar_grupo_infra
+
+    opcoes = {"modalidade": modalidade, "origem_recurso": origem_recurso}
+    if modalidade == "retomada_edificacao":
+        return _revalidar_sugestoes_salvas(M, legado, db, **opcoes)
+
+    itens = legado.get("itens_sugeridos")
+    if not isinstance(itens, list):
+        raise ValueError("A publicação legada está sem lista de sugestões.")
+    por_grupo = {}
+    for pos, item in enumerate(itens):
+        if not isinstance(item, dict):
+            raise ValueError("A publicação legada contém uma sugestão inválida.")
+        grupo = item.get("grupo") or item.get("aba") or ""
+        ramo = classificar_grupo_infra(grupo, descricao=item.get("descricao") or "")
+        if ramo == "duvida":
+            if str(grupo).strip().lower() != "geral" and grupos != {"geral"}:
+                raise ValueError("A publicação legada contém uma sugestão sem disciplina comprovada.")
+            ramo = "geral"
+        por_grupo.setdefault(ramo, []).append((pos, item))
+    conferida = _revalidar_sugestoes_salvas(M, {**legado, "itens_sugeridos": []}, db, **opcoes)
+    conferida["itens_sugeridos"] = [None] * len(itens)
+    for ramo, grupo_itens in por_grupo.items():
+        grupo = {"transportes": "pavimentacao", "demais": "drenagem", "geral": "geral"}[ramo]
+        validada = _revalidar_sugestoes_salvas(
+            M, {"itens_sugeridos": [item for _, item in grupo_itens]}, db, grupo=grupo, **opcoes)
+        for (pos, _), item in zip(grupo_itens, validada["itens_sugeridos"]):
+            conferida["itens_sugeridos"][pos] = item
+    return conferida
+
+
 def _publicacao_legada_orcamento(dir_rev, r):
     # 2026-12-09 (dono): o pedido precisa vir depois dos insumos e antes da publicação legada.
     pedido = dir_rev / "sugestoes_pedido.json"
@@ -1924,7 +1960,7 @@ def _sugestoes_por_etapas(M, dir_rev, r, montagem):
     adotar_legado = mesmo_pedido and all(s.st_mtime_ns <= instante_legado for s in estado_fontes.values())
     fontes = {nome: _hash_arquivo(arquivo, n=40) for nome, arquivo in arquivos.items() if arquivo.is_file()}
     assinatura = {"revisao": montagem["assinatura_final"], "escopo_efetivo": montagem["escopo"], "data_base": db}
-    chave_sugestoes = [4] if modalidade != "retomada_edificacao" else [3, modalidade]
+    chave_sugestoes = [5] if modalidade != "retomada_edificacao" else [3, modalidade]
     grupos = {
         f"{nome}-{_hash_json_orcamento([*chave_sugestoes, grupo, db, fontes])}": dict(grupo, entradas=entradas + indices, indices=indices)
         for nome, grupo in _grupos_sugestoes(pedido, r, montagem["escopo"])
@@ -1941,7 +1977,9 @@ def _sugestoes_por_etapas(M, dir_rev, r, montagem):
         return publicada
     if adotar_legado:
         try:
-            legado = _revalidar_sugestoes_salvas(M, legado, db, modalidade=modalidade, origem_recurso=origem_recurso)
+            legado = _revalidar_publicacao_legada(
+                M, legado, db, {g["pedido"]["grupo"] for g in grupos.values()},
+                modalidade=modalidade, origem_recurso=origem_recurso)
         except (TypeError, ValueError):
             legado = {}
         if legado:
@@ -2281,6 +2319,8 @@ def _decisao_atual(it, decisoes):
     """(decisão gravada para o item, True se o valor do robô mudou mais de 2 % desde ela: volta a "a decidir")."""
     M = _montagem()
     d = next((x for x in decisoes if x.get("id") == it["id"]), None)
+    if d and it["id"] == "matriz-riscos" and d.get("documentos_matriz") != it.get("documentos_matriz"):
+        return None, False
     ant, v = (d or {}).get("valor_robo"), it.get("valor")
     if d and isinstance(ant, (int, float)) and isinstance(v, (int, float)) and M.diverge(ant, v):
         return None, True
@@ -2411,6 +2451,8 @@ def gravar_decisao(digitos, it, rev, decisao, novo_valor=None, justificativa="")
     d = {"id": it["id"], "decisao": decisao, "novo_valor": novo_valor, "justificativa": justificativa.strip(),
          "servidor": US.nome_de(N.chat_atual()), "quando": datetime.now().isoformat(timespec="seconds"),
          "rev": int(rev), "valor_robo": it.get("valor")}
+    if it.get("documentos_matriz"):
+        d["documentos_matriz"] = it["documentos_matriz"]
     try:
         M.validar_decisoes([d])
     except ValueError as e:
@@ -2433,6 +2475,8 @@ def gravar_decisao(digitos, it, rev, decisao, novo_valor=None, justificativa="")
             if it["id"] in {"art-orcamento", "matriz-riscos", "recurso-misto"}:
                 if decisao != "manter" or not d["justificativa"]:
                     return "use Manter e informe o documento ou a providência adotada"
+                if it["id"] == "matriz-riscos" and item_atual.get("documentos_matriz"):
+                    d["documentos_matriz"] = item_atual["documentos_matriz"]
             elif it["id"].startswith("edicao-") or item_atual.get("tipo_normativo") == "adequacao_fonte":
                 if (decisao == "manter" and not d["justificativa"] or decisao not in ("manter", "retirar")
                         or decisao == "retirar" and it["id"].startswith("edicao-")):
@@ -2440,7 +2484,8 @@ def gravar_decisao(digitos, it, rev, decisao, novo_valor=None, justificativa="")
             elif decisao != "retirar" and (not any(i["id"] == item_atual.get("servico_id") for i in r.get("itens", []))
                     or it["id"].startswith("bdi-") or item_atual.get("tipo_normativo") == "fonte_fora_da_ordem"):
                 return "resolva a pendência na fonte, em Dados da obra ou na devolução da planilha"
-            if any(all(x.get(k) == d.get(k) for k in ("id", "decisao", "novo_valor", "justificativa", "rev"))
+            if any(all(x.get(k) == d.get(k) for k in (
+                    "id", "decisao", "novo_valor", "justificativa", "rev", "documentos_matriz"))
                    for x in est.get("decisoes") or []):
                 return ""
         elif _exige_motivo_tecnico(it) and (decisao != "manter" or not d["justificativa"]):

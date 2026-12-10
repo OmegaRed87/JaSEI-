@@ -109,11 +109,28 @@ def _valor(tipo, quant, linhas):
     return {"tipo": tipo, "quant": quant, "origens": [_origem(linha) for linha in linhas]}
 
 
+def _arredondado(quant, publicado):
+    return quant.quantize(Decimal(1).scaleb(publicado.as_tuple().exponent), rounding=ROUND_HALF_UP)
+
+
+def _confere_total(soma, total):
+    publicado = total["quant"]
+    return (publicado == _arredondado(soma["quant"], publicado)
+            or publicado in (p["quant"] for p in soma.get("publicados", ())))
+
+
+def _quantidades_conferem(valores):
+    somas = [v for v in valores if v["tipo"] == "soma_ambientes"]
+    quantidades = {v["quant"] for v in valores if v["tipo"] != "total_declarado"
+                   or not any(_confere_total(soma, v) for soma in somas)}
+    return len(quantidades) <= 1
+
+
 def _medida(linhas, resultado):
     """Calcula uma quantidade por residual ou memória, com as alternativas declaradas."""
     valores, parcelas = [], []
     incompleta = False
-    elegiveis, linhas_parcelas = [], []
+    elegiveis, linhas_parcelas, parcelas_publicadas = [], [], []
     for linha in linhas:
         try:
             tipo = linha["tipo"]
@@ -134,6 +151,8 @@ def _medida(linhas, resultado):
                                     _valor("parcela_transcrita", declarado, [linha])],
                         "motivo": "parcela calculada diverge do valor transcrito",
                     })
+                else:
+                    parcelas_publicadas.append(declarado)
             elif tipo == "total":
                 quant = _decimal(linha.get("valor"))
                 if quant < 0:
@@ -165,9 +184,12 @@ def _medida(linhas, resultado):
     if linhas_parcelas:
         ids_parcelas = {linha["id"] for linha in linhas_parcelas}
         soma = _valor("soma_ambientes", sum(p["quant"] for p in parcelas if p["id"] in ids_parcelas), linhas_parcelas)
+        soma["publicados"] = []
+        if len(parcelas_publicadas) == len(linhas_parcelas):
+            soma["publicados"].append(_valor("soma_parcelas_publicadas", sum(parcelas_publicadas), linhas_parcelas))
         totais_compativeis = [v for v in valores if v["tipo"] == "total_declarado"
-                              and v["quant"] == soma["quant"].quantize(
-                                  Decimal(1).scaleb(v["quant"].as_tuple().exponent), rounding=ROUND_HALF_UP)]
+                              and _confere_total(soma, v)]
+        soma["publicados"].extend(totais_compativeis)
         valores = [v for v in valores if v not in totais_compativeis]
         valores.insert(0, soma)
         if all(linha.get("remanescente") is True for linha in linhas_parcelas):
@@ -193,11 +215,13 @@ def _conciliar_local(identidade, local, medidas, resultado, bloqueada):
     escolhas.sort(key=lambda v: ordem[v["tipo"]])
     escolha = escolhas[0] if escolhas else None
     if escolha:
-        quantidades = {max(v["quant"], Decimal(0)) for v in escolhas
-                       if (v["tipo"] == "residual") == (escolha["tipo"] == "residual")}
-        if len(quantidades) > 1 or (escolha["tipo"] != "residual" and any(m["conflito"] for m in medidas)):
+        residual = escolha["tipo"] == "residual"
+        comparaveis = [v for v in escolhas if (v["tipo"] == "residual") == residual]
+        concordam = (len({max(v["quant"], Decimal(0)) for v in comparaveis}) == 1 if residual
+                     else _quantidades_conferem(comparaveis))
+        if not concordam or (not residual and any(m["conflito"] for m in medidas)):
             escolha = None
-    if len({v["quant"] for v in valores}) > 1:
+    if not _quantidades_conferem(valores):
         resultado["divergencias"].append({
             "linhas": ids, "localizacao": local, "valores": valores,
             "escolhido": escolha,

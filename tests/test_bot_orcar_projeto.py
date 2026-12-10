@@ -8,6 +8,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 import sei_bot
+import sei_levantamento as L
 import sei_montagem as M
 import sei_unidades as U
 
@@ -40,21 +41,32 @@ class Base(unittest.TestCase):
         bt = (self.msgs[i][1].get("botoes") or {}).get("inline_keyboard") or []
         return [x["callback_data"] for linha in bt for x in linha]
 
-    def obra(self, erros=0, coerentes=True):
-        d = M.pasta_obra(DIG) / "R1"
+    def obra(self, erros=0, coerentes=True, *, rev=1, escopo=None, o_que_entra=None):
+        d = M.pasta_obra(DIG) / f"R{rev}"
         d.mkdir(parents=True)
         plan = {}
         for papel in M.PAPEIS:
             plan[papel] = d / f"{papel}.xlsx"
             plan[papel].write_bytes(b"x")
-        res = {"rev": 1, "obra": "AV. JOÃO LEITE", "total_onerado": 13848222.18, "total_desonerado": 13000000.0,
+        res = {"rev": rev, "obra": "AV. JOÃO LEITE", "total_onerado": 13848222.18, "total_desonerado": 13000000.0,
                "divergencias": 3, "sem_medida": 1, "alertas": ["premissa"], "nao_coube": ["PAV"],
                "conferencia": {"onerado": {"erros": erros}, "desonerado": {"erros": 0}}, "coerentes": coerentes,
                "planilhas": {k: str(v) for k, v in plan.items()}}
         (d / "resultado.json").write_text(json.dumps(res), encoding="utf-8")
-        M.gravar_estado_obra(DIG, {"rev": 1, "obra": "AV. JOÃO LEITE", "numero": NUM,
-                                   "ultima": {k: str(v) for k, v in plan.items()}})
+        lev = L.levantamento([], escopo=escopo, o_que_entra=o_que_entra)
+        (d / "levantamento.json").write_text(json.dumps(lev), encoding="utf-8")
+        est = M.estado_obra(DIG)
+        M.gravar_estado_obra(DIG, {**est, "rev": rev, "obra": res["obra"], "numero": NUM,
+                                   "ultima": res["planilhas"]})
         return res
+
+    def ativar_etapas(self, sugestoes=None):
+        self.enterContext(patch.object(sei_bot.AN.piloto, "no_piloto", return_value=True))
+        self.enterContext(patch.object(sei_bot.AN, "pasta_do_processo", return_value=None))
+        self.enterContext(patch.object(sei_bot.G, "_sugestoes_por_etapas", return_value=sugestoes or {}))
+
+    def publicar_montagem(self, _numero, _arqs, _mods, _obra, rev, *, escopo, o_que_entra, **_):
+        return self.obra(rev=rev, escopo=escopo, o_que_entra=o_que_entra)
 
 
 class TestNormasEdificacao(Base):
@@ -132,24 +144,22 @@ class TestOrcarProjeto(Base):
         self.assertIn("orçamento pronto", t.lower())
 
     def test_botao_sei_some_para_quem_nao_pode(self):
-        res = self.obra()
+        self.ativar_etapas()
         with patch.object(sei_bot.G, "arquivos_do_projeto", return_value=[Path("a.dwg")]), \
                 patch.object(sei_bot.G, "modelos_para_orcar", return_value={p: Path("m.xls") for p in M.PAPEIS}), \
                 patch.object(sei_bot.G, "numero_do_processo", return_value=NUM), \
-                patch.object(M, "montar_orcamento", return_value=res), patch.object(M, "estado_obra", return_value={}), \
-                patch.object(sei_bot.G, "sugestoes_do_claude", return_value={}), \
+                patch.object(M, "montar_orcamento", side_effect=self.publicar_montagem), \
                 patch.object(sei_bot.US, "permitido", return_value=False):
             sei_bot.G.orcar_projeto(DIG)
+        self.assertEqual(len(self.arquivos), 3)
         self.assertNotIn(f"oj:sei:{DIG}", self.botoes())
 
     def test_orcar_envia_tres_planilhas_e_botao_sei(self):
-        res = self.obra()
+        self.ativar_etapas({"itens_sugeridos": [{"descricao": "BL"}]})
         with patch.object(sei_bot.G, "arquivos_do_projeto", return_value=[Path("a.dwg")]), \
                 patch.object(sei_bot.G, "modelos_para_orcar", return_value={p: Path("m.xls") for p in M.PAPEIS}), \
                 patch.object(sei_bot.G, "numero_do_processo", return_value=NUM), \
-                patch.object(M, "estado_obra", return_value={}), \
-                patch.object(M, "montar_orcamento", return_value=res), \
-                patch.object(sei_bot.G, "sugestoes_do_claude", return_value={"itens_sugeridos": [{"descricao": "BL"}]}):
+                patch.object(M, "montar_orcamento", side_effect=self.publicar_montagem):
             sei_bot.G.orcar_projeto(DIG)
         self.assertEqual(sorted(a.name for a in self.arquivos), ["desonerado.xlsx", "memoria.xlsx", "onerado.xlsx"])
         t = self.msgs[-1][0]
@@ -199,23 +209,25 @@ class TestOrcarProjeto(Base):
         self.assertIn("Onerado", faltam[0])
 
     def test_orcar_de_novo_sem_mudanca_reenvia_a_ultima(self):
-        res = self.obra()
+        self.ativar_etapas()
+        self.obra()
         kw = dict(arquivos_do_projeto=[Path(self.p / "a.dwg")], modelos_para_orcar={p: self.p / "m.xls" for p in M.PAPEIS},
-                  numero_do_processo=NUM, sugestoes_do_claude={})
+                  numero_do_processo=NUM)
         (self.p / "a.dwg").write_bytes(b"AC1027")
         (self.p / "m.xls").write_bytes(b"x")
         ctx = [patch.object(sei_bot.G, k, return_value=v) for k, v in kw.items()]
         for c in ctx:
             c.__enter__()
         try:
-            with patch.object(M, "revisar", return_value={**res, "rev": 2}) as rev:
+            with patch.object(M, "revisar", side_effect=lambda *a, **k: self.obra(
+                    rev=M.estado_obra(DIG)["rev"] + 1, escopo=k["escopo"], o_que_entra=k["o_que_entra"])) as rev:
                 sei_bot.G.orcar_projeto(DIG)
                 self.assertEqual(rev.call_count, 1)
                 n = len(self.arquivos)
                 sei_bot.G.orcar_projeto(DIG)
                 self.assertEqual(rev.call_count, 1)              # nada mudou: não abre R3
                 self.assertEqual(len(self.arquivos), n + 3)      # reenvia as três planilhas da última revisão
-                self.assertTrue(any("nada mudou" in t.lower() for t, _ in self.msgs))
+                self.assertTrue(any("Reenvio as planilhas da R2" in t for t, _ in self.msgs))
                 (self.p / "a.dwg").write_bytes(b"AC1027 rev 04")
                 sei_bot.G.orcar_projeto(DIG)
                 self.assertEqual(rev.call_count, 2)
@@ -387,12 +399,16 @@ class TestDecisoesOrcamentista(Base):
 
     def test_refazer_chama_a_revisao_com_as_decisoes_e_respeita_a_trava(self):
         sei_bot.G.tratar_botao_orcar("od", f"m:{DIG}:1:0", 1)
+        self.ativar_etapas()
         vistas = []
+
+        def revisar(*_, escopo, o_que_entra, **__):
+            vistas.append(self.decisoes())
+            return self.obra(rev=2, escopo=escopo, o_que_entra=o_que_entra)
+
         with patch.object(sei_bot.G, "arquivos_do_projeto", return_value=[Path("a.dwg")]), \
                 patch.object(sei_bot.G, "modelos_para_orcar", return_value={p: Path("m.xls") for p in M.PAPEIS}), \
-                patch.object(sei_bot.G, "sugestoes_do_claude", return_value={}), \
-                patch.object(M, "revisar", side_effect=lambda *a, **k: (vistas.append(self.decisoes()),
-                                                                       {**self.res, "rev": 2})[1]) as rev:
+                patch.object(M, "revisar", side_effect=revisar) as rev:
             sei_bot.G.ORCANDO.add(DIG)
             try:
                 sei_bot.G.tratar_botao_orcar("od", f"gen:{DIG}", 1)
@@ -439,7 +455,9 @@ class TestDecisoesOrcamentista(Base):
 class TestEscopo(Base):
     """Task 12: o 📐 Orçar projeto usa demanda.escopo da análise do processo; o formulário vale mais."""
     def orcar(self, analise=None, info=None):
-        res = self.obra()
+        self.ativar_etapas()
+        if info:
+            M.gravar_estado_obra(DIG, {"info": info})
         pasta = self.p / "proc"
         pasta.mkdir(exist_ok=True)
         if analise is not None:
@@ -448,9 +466,7 @@ class TestEscopo(Base):
                 patch.object(sei_bot.G, "modelos_para_orcar", return_value={p: Path("m.xls") for p in M.PAPEIS}), \
                 patch.object(sei_bot.G, "numero_do_processo", return_value=NUM), \
                 patch.object(sei_bot.AN, "pasta_do_processo", return_value=pasta), \
-                patch.object(M, "estado_obra", return_value={"info": info} if info else {}), \
-                patch.object(M, "montar_orcamento", return_value=res) as montar, \
-                patch.object(sei_bot.G, "sugestoes_do_claude", return_value={}):
+                patch.object(M, "montar_orcamento", side_effect=self.publicar_montagem) as montar:
             sei_bot.G.orcar_projeto(DIG)
         return montar.call_args.kwargs, self.msgs[-1][0]
 
@@ -654,10 +670,23 @@ class TestOrcarRetomadaCivil(Base):
         self.assertEqual(info_lida["modalidade_bdi"], "GLOBAL")
 
     def test_decisao_devolucao_e_juntada_respeitam_revisao(self):
-        from test_planilha_edificacao import TestPlanilhaEdificacao
+        from tests.test_planilha_edificacao import TestPlanilhaEdificacao
         from openpyxl import load_workbook
         import sei_orcamento
+        import sei_planilha_edificacao as C
         from sei_planilha_edificacao import IDENTIFICACAO, servicos_de_apoio
+
+        totais = {}
+        escrever_orcamento = C._orcamento
+
+        def escrever(wb, itens, comps, decisoes, cotacoes, mapa, regime, info, taxas):
+            dados = escrever_orcamento(wb, itens, comps, decisoes, cotacoes, mapa, regime, info, taxas)
+            totais[regime] = float(dados[3])
+            return dados
+
+        self.enterContext(patch.object(C, "_orcamento", side_effect=escrever))
+        self.enterContext(patch.object(M, "recalcular", side_effect=lambda arquivo: arquivo))
+        self.enterContext(patch.object(C, "_checagem", side_effect=lambda _, papel: {"total": totais.get(papel)}))
 
         teste = TestPlanilhaEdificacao()
         teste.setUp()
@@ -724,8 +753,10 @@ class TestOrcarRetomadaCivil(Base):
             return destino
 
         with patch.object(sei_bot.G.SC, "sessao_para_tarefa", return_value=0), \
-             patch.object(sei_bot.N, "Painel"), patch.object(sei_orcamento, "exportar_pdf", side_effect=exportar):
+             patch.object(sei_bot.N, "Painel"), patch.object(sei_orcamento, "exportar_pdf", side_effect=exportar), \
+             patch.object(M, "conferir_final", return_value={"erros": 0, "coerentes": True}) as conferir:
             sei_bot.G.tratar_botao_orcar("oj", f"ok:{DIG}:2", 1)
+        conferir.assert_called_once_with({papel: Path(nome) for papel, nome in r["planilhas"].items()})
         self.assertEqual(len(self.preparar), 1, self.msgs)
         anexos = json.loads(Path(self.preparar[0][-1]).read_text())["classificacao"]
         self.assertEqual([Path(a["caminho"]).name for a in anexos], list(M.NOMES_PDF.values()))

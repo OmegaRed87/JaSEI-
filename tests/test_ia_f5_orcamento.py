@@ -180,6 +180,30 @@ class OrcamentoF5(unittest.TestCase):
         G.orcar_projeto(DIG)
         self.assertEqual(M.estado_obra(DIG)["rev"], 3)
 
+    def test_origem_informada_preserva_matriz_e_instrumento_no_corpo(self):
+        processo = self.pasta / "coleta"
+        documentos = processo / "documentos"
+        documentos.mkdir(parents=True)
+        arquivo = documentos / "21.txt"
+        arquivo.write_text("Anexo: matriz de riscos. Contrato de Repasse 123 via Transferegov.", encoding="utf-8")
+        N._gravar_json_atomico(processo / "dados.json", {
+            "documentos": [{"ordem": "21", "titulo": "Projeto Básico", "arquivo": arquivo.name}],
+        })
+        self.coleta.return_value = processo
+        detectar = self.mock(G, "_recursos_civis", return_value={"tipo": "uniao"})
+        insumos = self.mock(G, "_insumos_civis", side_effect=ValueError("fim da coleta"))
+        with self.assertRaisesRegex(ValueError, "fim da coleta"):
+            G._revisao_civil(M, DIG, NUM, [], {}, {"info": {"recurso_informado": "municipal"}})
+        detectar.assert_not_called()
+        origem = insumos.call_args.args[1]["origem_recurso"]
+        self.assertEqual(origem["tipo"], "sem_uniao")
+        self.assertEqual(origem["matriz_riscos"], ["21"])
+        self.assertEqual([i["documento"] for i in origem["instrumentos"]], ["21"])
+        arquivo.write_text("Projeto revisado sem anexos.", encoding="utf-8")
+        origem = G._origem_do_orcamento(NUM, {"recurso_informado": "municipal"}, detectar)
+        self.assertEqual(origem["matriz_riscos"], [])
+        self.assertEqual(origem["instrumentos"], [])
+
     def test_origem_informada_dispensa_classificacao_na_infraestrutura(self):
         M.gravar_estado_obra(DIG, {"info": {"recurso_informado": "municipal"}})
         processo = self.pasta / "coleta"
@@ -194,7 +218,8 @@ class OrcamentoF5(unittest.TestCase):
         detectar = self.mock(G, "_recursos_processo", return_value={"tipo": "uniao"})
         with patch("pymupdf.open") as abrir_pdf:
             G.orcar_projeto(DIG)
-        abrir_pdf.assert_not_called()
+            G.orcar_projeto(DIG)
+        self.assertEqual(abrir_pdf.call_count, 2)
         detectar.assert_not_called()
         origem = self.montar.call_args.kwargs["origem_recurso"]
         self.assertEqual(origem["tipo"], "sem_uniao")
@@ -249,13 +274,34 @@ class OrcamentoF5(unittest.TestCase):
         dir_rev = self.montagem_legada()
         alvo = M.pedir_sugestoes(dir_rev, self.db.return_value)
         sug = G._validar_sugestoes_orcamento(M, {"itens_sugeridos": [
-            {"descricao": "Sugestão legada", "cod": "123", "tabela": "SINAPI REF."},
+            {"descricao": "Sugestão legada", "cod": "123", "tabela": "SINAPI REF.", "grupo": "geral"},
         ]}, self.db.return_value)
         N._gravar_json_atomico(alvo, sug)
         G.orcar_projeto(DIG)
         self.executar.assert_not_called()
         self.revisar.assert_not_called()
         self.assertEqual(self.ler("sugestoes.json")["itens_sugeridos"], sug["itens_sugeridos"])
+        self.assertEqual(self.manifesto()["pendentes"], [])
+
+    def test_publicacao_legada_inferida_pelo_servico_e_revalidada_por_ramo(self):
+        dir_rev = self.montagem_legada()
+        alvo = M.pedir_sugestoes(dir_rev, self.db.return_value)
+        N._gravar_json_atomico(alvo, {"itens_sugeridos": [
+            {"descricao": "Pavimentação (CBUQ)", "cod": "123", "tabela": "SINAPI REF."},
+        ]})
+        G.orcar_projeto(DIG)
+        item, = self.ler("sugestoes.json")["itens_sugeridos"]
+        self.assertIn("SICRO", item.get("aviso_normativo", ""))
+        self.executar.assert_not_called()
+
+    def test_publicacao_legada_sem_disciplina_comprovada_refaz_recortes(self):
+        dir_rev = self.montagem_legada()
+        alvo = M.pedir_sugestoes(dir_rev, self.db.return_value)
+        N._gravar_json_atomico(alvo, {"itens_sugeridos": [
+            {"descricao": "Serviço genérico", "cod": "123", "tabela": "SINAPI REF."},
+        ]})
+        G.orcar_projeto(DIG)
+        self.assertEqual([nome for nome, _ in self.pedidos()], ["drenagem", "pavimentacao", "geral"])
         self.assertEqual(self.manifesto()["pendentes"], [])
 
     def test_publicacao_legada_com_outra_data_base_exige_novas_sugestoes(self):

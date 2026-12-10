@@ -31,6 +31,21 @@ class TestPlanilhaEdificacao(unittest.TestCase):
         return C.montar_edificacao(self.pasta / f"R{rev}", {}, grupos or [self.grupo], {**self.info, **info},
                                    self.base, self.bdi)
 
+    def test_matriz_reabre_quando_muda_conjunto_de_documentos(self):
+        def decisao(matrizes, decisoes):
+            info = {"origem_recurso": {"tipo": "sem_uniao", "matriz_riscos": matrizes},
+                    "decisoes": decisoes}
+            _, _, registros, _, _ = C._preparar({}, [self.grupo], info, self.base)
+            return registros["matriz-riscos"]
+
+        inicial = decisao(["099"], [])
+        aceita = {**inicial, "decisao": "manter", "justificativa": "Conferida matriz 099"}
+        self.assertEqual(decisao(["099"], [aceita])["decisao"], "manter")
+        nova = decisao(["099", "100"], [aceita])
+        self.assertEqual(nova["decisao"], "a decidir")
+        self.assertFalse(nova.get("justificativa"))
+        self.assertIn("100", nova["motivo"])
+
     def test_conferencia_final_rejeita_aba_ou_decisao_documental_excluida(self):
         import json
         import sei_montagem as M

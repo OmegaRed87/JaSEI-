@@ -16,6 +16,38 @@ from tests.test_montagem_decisoes import lev_completo, modelo as modelo_completo
 
 
 class TestNormasInfraBase(unittest.TestCase):
+    def test_consulta_e_custeio_em_ordens_e_linhas_distintas(self):
+        casos = (
+            ("Consultamos a Caixa Econômica Federal para obter os preços unitários", "sem_uniao"),
+            ("Consultamos a Caixa Econômica Federal\npara obter os preços unitários", "sem_uniao"),
+            ("Os preços foram consultados no SINAPI e o pagamento será feito com recursos da União", "misto"),
+            ("Os preços foram consultados no SINAPI e o pagamento será feito\ncom recursos da União", "misto"),
+            ("Os preços foram consultados no SINAPI\nO pagamento será feito com recursos da União", "misto"),
+        )
+        for texto, esperado in casos:
+            with self.subTest(texto=texto):
+                r = NE.identificar_recurso([("1", texto), ("2", "Fonte nº 101")])
+                self.assertEqual(r["tipo"], esperado)
+                self.assertFalse(r["instrumentos"])
+        regra = "Em contratações com recursos da União e recursos municipais, observar a norma."
+        self.assertEqual(NE.identificar_recurso([("1", regra)])["tipo"], "nao_identificado")
+
+    def test_referencia_similar_mantida_com_periodo_e_justificativa(self):
+        ref = {"parametro": "III", "documento": "Contrato 10", "preco": 80, "data": "2026-01-01",
+               "acesso": "2026-12-01", "periodo": "jan–dez/2026"}
+        cotacao = {"pesquisa": dict.fromkeys(("I", "II"), "Ausência registrada"), "complementar": ref}
+        for memoria in ("Sem atualização: série constante.", "A série permaneceu constante no período."):
+            with self.subTest(memoria=memoria):
+                ref["memoria"] = memoria
+                self.assertEqual(NE.avaliar_cotacao(cotacao, "2026-12-09", ramo="transportes")["preco"], 80)
+        for sem_justificativa in ("R$ 80", "A série não permaneceu constante no período."):
+            ref["memoria"] = sem_justificativa
+            self.assertIsNone(NE.avaliar_cotacao(cotacao, "2026-12-09", ramo="transportes")["preco"])
+        ref.update(decisao_atualizacao="manter", memoria="A composição publicada segue vigente na data da pesquisa.")
+        self.assertEqual(NE.avaliar_cotacao(cotacao, "2026-12-09", ramo="transportes")["preco"], 80)
+        ref["memoria"] = ""
+        self.assertIsNone(NE.avaliar_cotacao(cotacao, "2026-12-09", ramo="transportes")["preco"])
+
     def test_origem_explica_fonte_numerada_repasse_e_citacao_legal(self):
         casos = [
             ("Fonte nº 101 e Fonte nº 220", "misto"),
@@ -299,6 +331,64 @@ class TestMontagemInfraNormas(unittest.TestCase):
             wb.save(alvo)
         r2 = M.preencher(alvo, lev_completo(), self.p / "r2.xlsx", "Rua", "onerado", info=dados)
         self.assertEqual(r2["cotacoes"]["cot-DRENAGEM-9.1"]["fornecedores"][0]["fornecedor"], "Fornecedor aprovado")
+
+    def test_devolucao_de_tubo_com_operador_oposto_reabre_cotacao(self):
+        modelo = self._mods(aba_extra="DRENAGEM", linha_extra={
+            "A": "9.1", "B": "I-G", "C": "300", "D": "Tubo para pressão ≤ 10 bar", "E": "m", "G": 2,
+        })["onerado"]
+        info = {"origem_recurso": {"tipo": "uniao"}}
+        r1, r2 = self.p / "r1.xlsx", self.p / "r2.xlsx"
+        M.preencher(modelo, lev_completo(), r1, "Rua", "onerado", info=info)
+        with closing(openpyxl.load_workbook(r1)) as wb:
+            ws = wb["Mapa"]
+            linha = next(c.row for c in ws["A"] if c.value == "cot-DRENAGEM-9.1")
+            ws.cell(linha, NE.titulos_mapa().index("Fornecedor 1") + 1, "Proposta para pressão baixa")
+            wb["DRENAGEM"]["D10"] = "Tubo para pressão ≥ 10 bar"
+            wb.save(r1)
+        r = M.preencher(r1, lev_completo(), r2, "Rua", "onerado", info=info)
+        self.assertFalse(r["cotacoes"]["cot-DRENAGEM-9.1"].get("fornecedores"))
+
+    def test_devolucao_preserva_edicao_de_cotacao_com_id_explicito(self):
+        modelo = self._mods(aba_extra="DRENAGEM", linha_extra={
+            "A": "9.1", "B": "I-G", "C": "300", "D": "Tubo DN 300", "E": "m", "G": 2,
+        })["onerado"]
+        cot = {"id": "cot-tubo", "tipo": "servico", "especificacao": "Tubo DN 300", "un": "m",
+               "servicos": ["DRENAGEM item 9.1"], "referencia": {"codigo": "300"}}
+        info = {"origem_recurso": {"tipo": "sem_uniao"}, "cotacoes": [cot]}
+        r1, r2 = self.p / "r1.xlsx", self.p / "r2.xlsx"
+        M.preencher(modelo, lev_completo(), r1, "Rua", "onerado", info=info)
+        with closing(openpyxl.load_workbook(r1)) as wb:
+            ws = wb["Mapa"]
+            linha = next(c.row for c in ws["A"] if c.value == "cot-tubo")
+            ws.cell(linha, NE.titulos_mapa().index("Fornecedor 1") + 1, "Fornecedor revisado")
+            wb.save(r1)
+        r = M.preencher(r1, lev_completo(), r2, "Rua", "onerado", info=info)
+        self.assertEqual(r["cotacoes"]["cot-tubo"].get("fornecedores"), [{"fornecedor": "Fornecedor revisado"}])
+        for alteracao in ({"referencia": {"codigo": "600"}}, {"servicos": ["DRENAGEM item 9.2"]}):
+            with self.subTest(alteracao=alteracao):
+                dados = {**info, "cotacoes": [{**cot, **alteracao}]}
+                r = M.preencher(r1, lev_completo(), r2, "Rua", "onerado", info=dados)
+                self.assertFalse(r["cotacoes"]["cot-tubo"].get("fornecedores"))
+        with closing(openpyxl.load_workbook(r1)) as wb:
+            wb["DRENAGEM"]["D10"] = "Tubo DN 600"
+            wb.save(r1)
+        r = M.preencher(r1, lev_completo(), r2, "Rua", "onerado", info=info)
+        self.assertFalse(r["cotacoes"]["cot-tubo"].get("fornecedores"))
+
+    def test_mapa_devolve_quatro_fornecedores_e_referencia(self):
+        from sei_planilha_edificacao import _pesquisa_devolvida
+
+        fornecedores = [{"fornecedor": f"Fornecedor {i}", "preco": 100 + i} for i in range(4)]
+        cot = {"tipo": "servico", "especificacao": "Tubo", "un": "m", "referencia_item": "DN 300",
+               "fornecedores": fornecedores, "complementar": {"decisao_atualizacao": "manter"}}
+        with closing(openpyxl.Workbook()) as wb:
+            NE.escrever_mapa(wb, {"cot-tubo": cot})
+            cabecalho, row = list(wb["Mapa"].values)
+        self.assertEqual(row[cabecalho.index(NE.REFERENCIA_MAPA_INFRA)], "DN 300")
+        self.assertIn("Fornecedor 4", cabecalho)
+        editados = _pesquisa_devolvida(row, "cot-tubo", referencia_infra=True, decisao_referencia=True)
+        self.assertEqual(editados["fornecedores"], fornecedores)
+        self.assertEqual(editados["complementar"]["decisao_atualizacao"], "manter")
 
     def test_mapa_nao_reutiliza_cotacao_quando_muda_identidade(self):
         mods = self._mods(aba_extra="DRENAGEM",

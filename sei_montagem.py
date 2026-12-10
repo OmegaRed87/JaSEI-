@@ -8,6 +8,7 @@ import operator
 from contextlib import closing
 from copy import deepcopy
 import re
+import unicodedata
 from pathlib import Path
 
 import openpyxl
@@ -21,9 +22,10 @@ from openpyxl.formula.translate import Translator
 from sei_levantamento import achar_colunas, diverge, norm_rotulo, numero
 from sei_levantamento import revisao_do_desenho as L_revisao_do_desenho
 from sei_normas_edificacao import (
-    AVISO_UNIAO, PARAMETROS, avaliar_cotacao, aviso_bdi, classificar_grupo_infra, divergencia_normativa,
-    ORIGENS_INFORMADAS, REFERENCIA_MAPA_INFRA, confirmar_recurso, escrever_mapa, normalizar_fonte_infra,
-    ordem, preco_tabela, rascunho_jpr, reais_br, selecionar_edicoes, titulos_mapa, verba,
+    AVISO_UNIAO, DECISAO_REFERENCIA_MAPA, PARAMETROS, avaliar_cotacao, aviso_bdi, classificar_grupo_infra,
+    divergencia_normativa,
+    ORIGENS_INFORMADAS, confirmar_recurso, escrever_mapa, normalizar_fonte_infra,
+    documentos_matriz, ordem, preco_tabela, rascunho_jpr, reais_br, selecionar_edicoes, titulos_mapa, verba,
 )
 
 ENTRADAS_GAP = {"trecho": ("trecho",), "comp": ("comp.",), "secao": ("secao",), "tipo": ("tipo (simples",),
@@ -1428,13 +1430,18 @@ def _mapa_infra(wb):
 def _identidade_cotacao_infra(tipo, especificacao, un, regimes, referencia):
     from sei_catalogo_edificacao import unidade_civil
 
-    return tipo, norm_rotulo(especificacao), unidade_civil(un), tuple(sorted(regimes)), referencia
+    # Símbolos e caixa podem distinguir especificações (por exemplo, ≤/≥ e mPa/MPa).
+    texto = " ".join(unicodedata.normalize("NFC", str(especificacao or "")).split())
+    return tipo, texto, unidade_civil(un), tuple(sorted(regimes)), referencia
 
 
 def _anotar_normas_infra(wb, modelo, res, lev, info, decisoes):
     mapa_anterior, devolvidas = _mapa_infra(wb)
     serv = {t: layout for t, layout in _abas_de_servico(wb).items() if not norm_rotulo(t).startswith("mapa")}
-    reutilizadas = _aplicar_normas_infra(wb, modelo, serv, res, info, decisoes, devolvidas=devolvidas)
+    decisao_referencia = mapa_anterior is not None and (
+        mapa_anterior.cell(row=1, column=len(titulos_mapa()) + 2).value == DECISAO_REFERENCIA_MAPA)
+    reutilizadas = _aplicar_normas_infra(
+        wb, modelo, serv, res, info, decisoes, devolvidas=devolvidas, decisao_referencia=decisao_referencia)
     _abas_novas(wb, lev, res)
     nome_mapa = mapa_anterior.title if mapa_anterior is not None else "Mapa"
     if mapa_anterior is not None:
@@ -1442,10 +1449,14 @@ def _anotar_normas_infra(wb, modelo, res, lev, info, decisoes):
         if arquivadas:
             titulo = "Histórico de cotações"
             if titulo not in wb.sheetnames:
-                historico = wb.create_sheet(titulo)
-                historico.append([*titulos_mapa(), REFERENCIA_MAPA_INFRA])
+                wb.create_sheet(titulo)
+            historico = wb[titulo]
+            colunas = [c.value for c in mapa_anterior[1]]
+            for coluna, nome in enumerate(colunas, 1):
+                if nome is not None:
+                    historico.cell(1, coluna, nome)
             for row in arquivadas:
-                wb[titulo].append(row)
+                historico.append(row)
         del wb[nome_mapa]
     elif nome_mapa in wb.sheetnames:
         nome_mapa = "Mapa de cotações"
@@ -1638,7 +1649,7 @@ def _decisao_normativa(id_, descricao, motivo, *, tipo_normativo=None, celulas=(
     }
 
 
-def _aplicar_normas_infra(wb, modelo, serv, res, info, decisoes, *, devolvidas=None):
+def _aplicar_normas_infra(wb, modelo, serv, res, info, decisoes, *, devolvidas=None, decisao_referencia=False):
     """Aplica parâmetros legais (Lei 14.133 e IN 004/2026) à infraestrutura sem alterar os números."""
     info = info or {}
     origem = confirmar_recurso(info.get("origem_recurso"), info)
@@ -1673,19 +1684,27 @@ def _aplicar_normas_infra(wb, modelo, serv, res, info, decisoes, *, devolvidas=N
         especiais.append(("recurso-misto", "Recurso misto",
                           "Conferir o instrumento de transferência e avaliar a separação das parcelas financiadas.",
                           "Recurso misto: aplicada a ordem da União em toda a obra. Avalie em Decisões a separação das parcelas."))
-    if origem.get("matriz_riscos"):
+    matrizes = documentos_matriz(origem)
+    if matrizes:
         especiais.append(("matriz-riscos", "Matriz de riscos",
-                          f"Conferir a matriz de riscos dos documentos {origem['matriz_riscos']}.",
-                          f"Matriz de riscos identificada nos documentos {origem['matriz_riscos']}: conferir necessidade de alocação de riscos (art. 29)."))
+                          f"Conferir a matriz de riscos dos documentos {matrizes}.",
+                          f"Matriz de riscos identificada nos documentos {matrizes}: conferir necessidade de alocação de riscos (art. 29)."))
+        if (gravadas.get("matriz-riscos") or {}).get("documentos_matriz") != matrizes:
+            gravadas.pop("matriz-riscos", None)
     for id_, desc, mot, alerta in especiais:
-        res["decididos"].append(_decisao_normativa(id_, desc, mot, gravadas=gravadas))
+        decisao = _decisao_normativa(id_, desc, mot, gravadas=gravadas)
+        if id_ == "matriz-riscos":
+            decisao["documentos_matriz"] = matrizes
+        res["decididos"].append(decisao)
         res["alertas"].append(alerta)
 
     classificacao_grupos = {t.strip(): classificar_grupo_infra(t) for t in serv}
     grupos_obra = {classificacao_grupos[t.strip()] for t in serv
                    if not re.search(r"\b(?:prel\w*|administrac\w*|canteiro)\b", norm_rotulo(t))}
     divergencias_normativas = []
-    cotacoes = {c["id"]: deepcopy(c) for c in (info.get("cotacoes") or []) if isinstance(c, dict) and c.get("id")}
+    explicitas = {c["id"]: deepcopy(c) for c in (info.get("cotacoes") or []) if isinstance(c, dict) and c.get("id")}
+    cotacoes = dict(explicitas)
+    referencias_servicos = {}
     fontes_usadas = set()
     indices = {}
     valores = openpyxl.load_workbook(modelo, read_only=True, data_only=True)
@@ -1788,9 +1807,14 @@ def _aplicar_normas_infra(wb, modelo, serv, res, info, decisoes, *, devolvidas=N
                         "origem": "Item sem código na tabela",
                     }
 
+            referencia = [fonte, cod, solicitadas.get(fonte, "")]
+            if explicitas:
+                identidade = _identidade_cotacao_infra("servico", desc_txt, un, [res["regime"]], referencia)
+                referencias_servicos[norm_rotulo(rotulo)] = identidade
+                referencias_servicos[norm_rotulo(f"{grupo_nome} {item_num or r}")] = identidade
             cot = cotacoes.get(f"cot-{grupo_nome}-{item_num or r}")
             if cot is not None:
-                cot.setdefault("referencia_item", json.dumps([fonte, cod, solicitadas.get(fonte, "")], ensure_ascii=False))
+                cot.setdefault("referencia_item", json.dumps(referencia, ensure_ascii=False))
 
             esperado = {"transportes": "SICRO", "demais": "SINAPI"}.get(ramo)
             if esperado and fonte in {"SICRO", "SINAPI"} and fonte != esperado:
@@ -1806,6 +1830,11 @@ def _aplicar_normas_infra(wb, modelo, serv, res, info, decisoes, *, devolvidas=N
     reutilizadas = set()
     for c in cotacoes.values():
         c.setdefault("regimes", ["onerado", "desonerado"])
+        if c["id"] in explicitas:
+            c["referencia_item"] = json.dumps(
+                [c.get("referencia_item"), c.get("referencia"),
+                 {s: referencias_servicos.get(norm_rotulo(s)) for s in c.get("servicos") or []}],
+                ensure_ascii=False, sort_keys=True, default=str)
         row = (devolvidas or {}).get(c["id"])
         if row and len(row) > len(titulos_mapa()) and row[len(titulos_mapa())] is not None:
             identidade_anterior = _identidade_cotacao_infra(
@@ -1813,7 +1842,7 @@ def _aplicar_normas_infra(wb, modelo, serv, res, info, decisoes, *, devolvidas=N
             identidade = _identidade_cotacao_infra(
                 c["tipo"], c["especificacao"], c["un"], c["regimes"], c.get("referencia_item"))
             if identidade_anterior == identidade:
-                c.update(_pesquisa_devolvida(row, c["id"]))
+                c.update(_pesquisa_devolvida(row, c["id"], referencia_infra=True, decisao_referencia=decisao_referencia))
                 reutilizadas.add(c["id"])
         c.setdefault("servicos", [])
         c.setdefault("pesquisa", dict.fromkeys(PARAMETROS))

@@ -400,7 +400,7 @@ def _estado_arquivo(caminho):
 
 def _estado(arquivos, edicoes):
     indices = [p for fonte, mes in edicoes.items() for p in _caminhos_indice(fonte, mes)]
-    return {"versao": 5, "edicoes": edicoes,
+    return {"versao": 5, "versao_validacao_civil": U._VERSAO_VALIDACAO_CIVIL, "edicoes": edicoes,
             "arquivos": {str(p): _estado_arquivo(p) for p in [*arquivos, *indices]},
             "sinapi": U.entradas_sinapi_civil(edicoes["SINAPI"]) if "SINAPI" in edicoes else {},
             "goinfra_civis": U.entradas_civis(edicoes["GOINFRA_CIVIS"]) if "GOINFRA_CIVIS" in edicoes else {},

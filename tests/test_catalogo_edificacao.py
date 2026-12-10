@@ -100,6 +100,20 @@ class TestCatalogoEdificacao(unittest.TestCase):
             dados["_bdi"] = dict.fromkeys(REGIMES, 0)
         T._gravar_indice(fonte, mes, dados)
 
+    def test_sqlite_publicado_revalida_indice_ao_mudar_versao_civil(self):
+        mes = "2026-08"
+        consulta = {"descricao": "Serviço de teste", "un": "m"}
+        dados = {"onerado": {"composicao": {"123": [10, consulta["descricao"], consulta["un"]]}}}
+        with patch.object(U, "garantir_sinapi_civil", return_value=dados) as garantir:
+            C.preparar_catalogo(self.catalogo, [], {"SINAPI": mes})
+            self.assertEqual(C.buscar_servico(self.catalogo, consulta)["oficial"]["precos"]["onerado"], 10)
+            with patch.object(U, "_VERSAO_VALIDACAO_CIVIL", U._VERSAO_VALIDACAO_CIVIL + 1):
+                garantir.return_value = {}
+                C.preparar_catalogo(self.catalogo, [], {"SINAPI": mes})
+                C.preparar_catalogo(self.catalogo, [], {"SINAPI": mes})
+            self.assertEqual(garantir.call_count, 2)
+        self.assertFalse(C.buscar_servico(self.catalogo, consulta).get("oficial"))
+
     def test_preco_goinfra_so_desconta_bdi_declarado(self):
         dados = {"onerado": {"servico": {"021399": [123.19, "Teste", "un"]}}}
         ref = C._referencia("GOINFRA_CIVIS", "2026-06", dados, "servico", "021399")

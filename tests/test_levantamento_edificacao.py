@@ -56,6 +56,29 @@ class LevantamentoEdificacaoTest(unittest.TestCase):
         self.assertFalse(divergente["servicos"])
         self.assertTrue(divergente["divergencias"])
 
+    def test_documento_confirma_memoria_na_precisao_publicada(self):
+        comum = {"localizacao": "Pátio", "remanescente": True, "memoria": "piso"}
+        parcela = linha("034", 1, "parcela", "Piso", operacao="produto",
+                        operandos=["2,33", "1,45"], valor="3,38", **comum)
+        total = linha("034", 2, "total", "Piso", valor="3,38", **comum)
+        confirmacao = linha("037", 1, "total", "Piso", valor="3,38", **comum)
+        r = L.conciliar_linhas([parcela, total, confirmacao])
+        item, = r["servicos"]
+        self.assertEqual(item["quant"], Decimal("3.3785"))
+        self.assertEqual(len(item["origens"]), 3)
+        self.assertFalse(r["divergencias"])
+        self.assertFalse(L.conciliar_linhas([parcela, total, {**confirmacao, "valor": "3,37"}])["servicos"])
+
+    def test_total_confere_pela_soma_das_parcelas_publicadas(self):
+        comum = {"remanescente": True, "memoria": "piso"}
+        parcelas = [linha("034", n, "parcela", "Piso", operacao="produto",
+                          operandos=["3,334", "1"], valor="3,33", **comum) for n in (1, 2)]
+        total = linha("034", 3, "total", "Piso", valor="6,66", **comum)
+        r = L.conciliar_linhas([*parcelas, total])
+        self.assertEqual([s["quant"] for s in r["servicos"]], [Decimal("6.668")])
+        self.assertFalse(r["divergencias"])
+        self.assertFalse(L.conciliar_linhas([*parcelas, {**total, "valor": "6,65"}])["servicos"])
+
     def test_verba_na_descricao_e_unidade_mensuravel(self):
         placa = linha("034", 1, "residual", "Instalação de placa de identificação da verba federal",
                       coluna="A concluir", valor="3")

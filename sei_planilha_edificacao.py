@@ -23,7 +23,8 @@ from jasei import nucleo as N
 from sei_catalogo_edificacao import REGIMES
 from sei_normas_edificacao import (
     CAMPOS_COMPLEMENTARES, CAMPOS_FORNECEDOR, CAMPOS_MAPA, EXCECAO_COTACAO, N_FORNECEDORES, PARAMETROS,
-    avaliar_cotacao, aviso_bdi, data_iso, escrever_mapa, ordem, preco_tabela, rascunho_jpr, reais_br, verba,
+    avaliar_cotacao, aviso_bdi, data_iso, documentos_matriz, escrever_mapa, ordem, preco_tabela, rascunho_jpr,
+    reais_br, verba,
 )
 from sei_texto import so_digitos
 
@@ -305,9 +306,10 @@ def _preparar(levantamento, grupos, info, data_base):
     if origem.get("tipo") == "misto":
         especiais.append({"id": "recurso-misto", "descricao": "Recurso misto",
                           "motivo": "Conferir o instrumento de transferência e avaliar a separação das parcelas financiadas."})
-    if origem.get("matriz_riscos"):
+    if matrizes := documentos_matriz(origem):
         especiais.append({"id": "matriz-riscos", "descricao": "Matriz de riscos",
-                          "motivo": f"Conferir a matriz de riscos dos documentos {origem['matriz_riscos']}."})
+                          "motivo": f"Conferir a matriz de riscos dos documentos {matrizes}.",
+                          "documentos_matriz": matrizes})
     decisoes.update({d["id"]: deepcopy(d) for d in especiais})
     impedidos = set()
     for id_, item in list(itens.items()):
@@ -359,6 +361,8 @@ def _preparar(levantamento, grupos, info, data_base):
                  origem=d.get("origem") or d["motivo"], valor=None if valor is None else float(valor),
                  unidade=servico.get("un"), decisao=d.get("decisao") or "a decidir")
         aceita = gravadas.get(id_)
+        if aceita and id_ == "matriz-riscos" and aceita.get("documentos_matriz") != d["documentos_matriz"]:
+            aceita = None
         if (aceita and id_ in {"art-orcamento", "matriz-riscos", "recurso-misto"}
                 and aceita["decisao"] == "manter" and aceita.get("justificativa", "").strip()):
             d.update(aceita)
@@ -448,7 +452,7 @@ def _mapa(wb, cotacoes):
     return escrever_mapa(wb, cotacoes, criar_aba=_aba, escrever_linha=_linha)
 
 
-def _pesquisa_devolvida(row, id_):
+def _pesquisa_devolvida(row, id_, *, referencia_infra=False, decisao_referencia=False):
     def ler(campos, inicio, numericos=()):
         dados = {}
         for i, k in enumerate(campos, inicio):
@@ -477,8 +481,14 @@ def _pesquisa_devolvida(row, id_):
                 **{k: None for k in _CAMPOS_MAPA}, **ler(_CAMPOS_MAPA, inicio_mapa),
                 "complementar": ler(_CAMPOS_COMPLEMENTARES, inicio_complementares, ("preco",)),
                 "fornecedores": []}
-    for n in range(_N_FORNECEDORES):
-        fornecedor = ler(_CAMPOS_FORNECEDOR, inicio_fornecedores + n * len(_CAMPOS_FORNECEDOR), ("preco",))
+    passo = len(_CAMPOS_FORNECEDOR)
+    fim_base = inicio_fornecedores + _N_FORNECEDORES * passo
+    if decisao_referencia:
+        pesquisa["complementar"].update(ler(("decisao_atualizacao",), fim_base + 1))
+    colunas = (*range(inicio_fornecedores, fim_base, passo),
+               *range(fim_base + int(referencia_infra) + int(decisao_referencia), len(row), passo))
+    for coluna in colunas:
+        fornecedor = ler(_CAMPOS_FORNECEDOR, coluna, ("preco",))
         if fornecedor:
             pesquisa["fornecedores"].append(fornecedor)
     return pesquisa
