@@ -89,6 +89,16 @@ class SeletorTests(unittest.TestCase):
                          tuple(escolha[k] for k in ("ok", "conta", "modelo", "camada")))
         self.assertIn("semana", escolha["descartes"]["conta1/sonnet"])
 
+    def test_conta_sem_leitura_nao_herda_a_virada_distante(self):
+        # Astra 10/12: sem leitura válida na "dia", reavalia na cadência das leituras, não na virada do Sol.
+        self.cfg["contas"]["codex2"]["ligada"] = True
+        self.leitura("conta1", 0.1, valida=False, motivo="leitura velha (mais de 6 h)")
+        self.leitura("conta3", 0.1, valida=False, motivo="leitura velha (mais de 6 h)")
+        self.leitura("codex2", 0.1, semana=0.99, semana_vira=self.agora + timedelta(days=4))
+        escolha = self.escolher("analise", interativo=False)
+        self.assertFalse(escolha["ok"])
+        self.assertIsNone(escolha["espera_ate"])
+
     def test_dia_com_vaga_fica_na_dia(self):
         self.cfg["contas"]["codex2"]["ligada"] = True
         self.leitura("conta1", 0.1)

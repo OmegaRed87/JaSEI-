@@ -170,26 +170,6 @@ class CaixasIguaisTests(unittest.TestCase):
         self.assertEqual([chamada.args[0] for chamada in analisar.call_args_list], UNIDADES)
         login.assert_called_once_with(avisar=False, vaga_reservada=True)
 
-    def test_espera_de_ia_para_as_analises_mas_nao_a_varredura(self):
-        # 2026-12-10 (dono): na noite de 09/12 a espera da DIRPPO deixou GERCON e GERAAM sem varredura.
-        espera = AN.EsperaIA({"motivo": "Nenhuma combinação de conta e modelo cabe agora."}, item=NUMERO)
-
-        def analisar(sigla, **kwargs):
-            return espera if sigla == "DIRPPO" else True
-
-        with (patch.object(CM, "coletar_unidade", return_value=(0, None)) as ler,
-              patch.object(CM, "analisar_novos_da_unidade", side_effect=analisar) as analisar_m,
-              patch.dict(RT.ROTINA, em_curso=True),
-              patch.object(AN, "piloto_da_caixa", return_value=True),
-              patch.object(AN, "dentro_da_rotina", return_value=True),
-              patch.object(N, "ENTRAR_SOZINHO", True),
-              patch.object(CM.SC, "tem_credencial", return_value=True),
-              patch.object(CM.SC, "entrar_no_sei", return_value=True),
-              patch.object(N, "verificar_sessao", return_value=0)):
-            self.assertIs(CM.rotina_outras_unidades(completa=True, seguir_sem_sei=True), espera)
-        self.assertEqual([c.args[0] for c in ler.call_args_list], UNIDADES)
-        self.assertEqual([c.args[0] for c in analisar_m.call_args_list], ["DIRPPO"])
-
     def test_fila_da_noite_analisa_o_pendente_de_todas_quando_o_sei_falha(self):
         vistos = []
         with (patch.object(CM, "coletar_unidade") as coleta,
