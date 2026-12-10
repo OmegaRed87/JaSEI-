@@ -971,10 +971,10 @@ def rotina_outras_unidades(*, completa=False, noite=None, recuperacao_diurna=Fal
                         resultado = analisar_novos_da_unidade(
                             sigla, notificar=notificar, recuperacao_diurna=recuperacao_diurna,
                             dia_notificacao=dia_dados, noite=noite, na_rotina=seguir_sem_sei, so_fila=so_fila)
-                        # 2026-12-09 (dono): só a espera de IA pausa as demais caixas.
+                        # 2026-12-09 (dono): só a espera de IA pausa as análises das demais caixas.
+                        # 2026-12-10 (dono): a varredura (sem IA) das caixas seguintes continua; a rotina pausa depois.
                         if isinstance(resultado, AN.EsperaIA):
                             esperas.append(resultado)
-                            coleta_parada.set()
                             return
                         if acompanhar_caixas and resultado is not False and not parar_analise():
                             RT.gravar_rotina(caixas_feitas=[*(RT.ROTINA.get("caixas_feitas") or []), sigla])

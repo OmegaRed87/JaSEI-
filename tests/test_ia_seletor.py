@@ -77,6 +77,25 @@ class SeletorTests(unittest.TestCase):
         self.assertFalse(self.escolher(interativo=False)["ok"])
         self.assertIn("semana", self.escolher()["descartes"]["conta1/opus"])
 
+    def test_dia_lotada_sobe_para_complexa(self):
+        # 2026-12-10 (dono): noite de 09/12 parou com os Codex livres; a análise sobe para o Sol quando a "dia" lota.
+        self.cfg["contas"]["codex2"]["ligada"] = True
+        self.assertEqual(["dia", "complexa"], list(catalogo.camadas_da_tarefa(self.cfg, "analise")))
+        self.leitura("conta1", 0.1, semana=0.97)
+        self.leitura("conta3", 0.1, semana=0.97)
+        self.leitura("codex2", 0.1)
+        escolha = self.escolher("analise", interativo=False)
+        self.assertEqual((True, "codex2", "sol", "complexa"),
+                         tuple(escolha[k] for k in ("ok", "conta", "modelo", "camada")))
+        self.assertIn("semana", escolha["descartes"]["conta1/sonnet"])
+
+    def test_dia_com_vaga_fica_na_dia(self):
+        self.cfg["contas"]["codex2"]["ligada"] = True
+        self.leitura("conta1", 0.1)
+        self.leitura("codex2", 0.1)
+        escolha = self.escolher("analise", interativo=False)
+        self.assertEqual(("dia", "sonnet"), (escolha["camada"], escolha["modelo"]))
+
     def test_leitura_velha_descarta_a_conta(self):
         uso = {"conta1": {"sessao_pct": 0.10, "semana_pct": 0.20,
                          "lido_em": (self.agora - timedelta(hours=6, seconds=1)).isoformat()}}
