@@ -21,14 +21,18 @@ import uuid
 from datetime import date, datetime, timedelta
 from pathlib import Path
 
+from sei_arquivo import gravar_atomico
 import jasei.nucleo as N  # noqa: E402,F401
 import jasei.avisos_norma as AV
 from jasei import antigravity as AG
+from jasei.dom_medicao import comparar_marcas, relatorio_md
 from jasei.ia import piloto
 
 
 PASTA_DOM_CLAUDE = Path.home() / ".cache" / "sei_dom_claude"   # fora de ~/sei_coleta: o CLAUDE.md do SEI não entra
 DOM_SEM_FERRAMENTAS = ["Bash", "Read", "Write", "Edit", "Glob", "Grep", "WebFetch", "WebSearch", "NotebookEdit", "Task"]
+DOM_MODELOS_TESTE = ("haiku", "sonnet", "opus", "sol", "neon")
+DOM_PILOTO_DESLIGADO = "piloto desligado para o Diário"
 DOM = {"ativo": False, "parar": False, "proc": None, "fila": [], "trava": threading.Lock(), "atual": "",
        "ultima_busca": "", "ultima_retomada": 0.0}
 DOM_FOCO = {}                    # chat → dia (aaaa-mm-dd) da edição em uso na tela do Diário
@@ -65,14 +69,18 @@ def dom_pode_ler(chat=None):
     return US.permitido(US.nivel_de(chat or N.chat_atual()), comando="/varrer")
 
 
-def dom_claude(instrucao, texto, modelo=None, acum=None, *, chat=None):
-    """Uma parte da leitura do Diário: o texto vai pela entrada padrão e o Claude responde sem ferramentas.
-    Respeita o limite do plano (cota_permite, sem o teto da janela de 5 h) e registra o consumo como "dom"."""
+def dom_claude(instrucao, texto, modelo=None, acum=None, *, chat=None, com_modelo=False):
+    """Executa uma chamada do Diário e, se solicitado, informa o modelo usado em caso de sucesso."""
     if DOM["parar"] or N.KILL["ativo"]:
         return False, "parado a pedido"
     # 2026-12-09 (dono): também no teste, o modelo pedido precisa de uma oferta autorizada.
     if not piloto.no_piloto("dom"):
-        return _dom_claude(instrucao, texto, modelo, acum, chat=chat)
+        if modelo in ("sol", "neon"):
+            return False, DOM_PILOTO_DESLIGADO
+        if com_modelo:
+            modelo = modelo or N.DOM_MODELO or N.CLAUDE_MODELO
+        ok, resposta = _dom_claude(instrucao, texto, modelo, acum, chat=chat)
+        return (ok, resposta, modelo) if ok and com_modelo else (ok, resposta)
     chat = N.chat_de_ia() if chat is None else chat
     opcoes = {"restricoes": {"modelos": [modelo]}} if modelo is not None else {}
     with piloto.chamada("dom", interativo=bool(chat), **opcoes) as d:
@@ -87,7 +95,7 @@ def dom_claude(instrucao, texto, modelo=None, acum=None, *, chat=None):
             ok, resposta = _dom_ag(instrucao, texto, d, fundo=chat == 0)
         if ok and "resultado" in d:
             d["resultado"] = "ok"
-        return ok, resposta
+        return (ok, resposta, d["id_cli"]) if ok and com_modelo else (ok, resposta)
 
 
 def _dom_ag(instrucao, texto, d, *, fundo):
@@ -96,8 +104,10 @@ def _dom_ag(instrucao, texto, d, *, fundo):
         with tempfile.TemporaryDirectory(prefix="jasei-dom-") as tmp:
             parte = Path(tmp) / "diario.txt"
             parte.write_text(texto, encoding="utf-8")
+            pedido = instrucao(transporte="arquivo") if callable(instrucao) else (
+                instrucao + "\n" + modulo_dom().LEITURA_ARQUIVO)
             resposta, _ = AG.executar_tarefa(
-                d["conta"], "", "dom", instrucao + "\nLeia o texto em diario.txt em vez da entrada padrão.",
+                d["conta"], "", "dom", pedido,
                 [(parte, parte.name)], texto_final=True, modelo_pedido=d["id_cli"], decisao_piloto=d,
                 parar_extra=lambda: DOM["parar"], timeout_s=N.DOM_TIMEOUT_MIN * 60, fundo=fundo)
     except (OSError, ValueError, AG.SlotIndisponivel) as erro:
@@ -118,6 +128,8 @@ def _dom_claude(instrucao, texto, modelo, acum, *, chat, decisao_piloto=None):
             return False, f"COTA_RESERVADA: {motivo}"
     PASTA_DOM_CLAUDE.mkdir(parents=True, exist_ok=True)
     modelo = modelo or N.DOM_MODELO or N.CLAUDE_MODELO
+    if callable(instrucao):
+        instrucao = instrucao(transporte="stdin")
     AN.USO_MODELO.nome = modelo
     cmd = ([claude, "-p", instrucao, "--output-format", "json", "--tools", "",
             "--disallowedTools", ",".join(DOM_SEM_FERRAMENTAS)]
@@ -179,101 +191,172 @@ def _dom_claude(instrucao, texto, modelo, acum, *, chat, decisao_piloto=None):
     return True, resposta
 
 
-def dom_teste_modelos(modelos=("haiku",)):
-    """🧪 2026-10-30.1 (pedido do Gustavo): relê com outro(s) modelo(s) a edição mais recente que já tem a leitura
-    padrão completa (feita com DOM_MODELO/CLAUDE_MODELO) e manda ao administrador a comparação: tempo, consumo,
-    tokens, atos com ★ em comum e diferentes, e os dois resumos em arquivo. A leitura em uso não é tocada: a do
-    teste fica em leituras_teste/ da pasta do dia."""
-    if DOM["ativo"]:
+def _consumo_leitura_guardada(ref):
+    soma = {"consumo": 0.0, "tokens": 0, "saida": 0, "chamadas": 0}
+    ini, fim = ref.get("inicio"), ref.get("fim")
+    if not ini or not fim:
+        return soma
+    try:
+        with (N.BASE / "logs" / "eventos.jsonl").open(encoding="utf-8") as eventos:
+            for linha in eventos:
+                if '"dom"' not in linha:
+                    continue
+                e = json.loads(linha)
+                if e.get("tipo") == "claude" and e.get("chamada") == "dom" and ini <= e.get("t", "")[:16] <= fim:
+                    soma["consumo"] += e.get("consumo") or 0.0
+                    soma["saida"] += e.get("tk_saida") or 0
+                    soma["tokens"] += sum(e.get(k) or 0 for k in ("tk_entrada", "tk_gravado", "tk_lido", "tk_saida"))
+                    soma["chamadas"] += 1
+    except (OSError, ValueError):
+        pass
+    return soma
+
+
+def _resumo_consumo(acum):
+    return (f"{acum.get('chamadas', 0)} chamadas · {acum.get('tokens', 0) / 1000:.0f} mil tokens · "
+            f"saída {acum.get('saida', 0) / 1000:.0f} mil · {Q.pct_semana(acum.get('consumo', 0.0))}")
+
+
+def dom_teste_modelos(modelos=("haiku",), dias=None):
+    """Relê edições locais para medir concordância com a leitura padrão guardada."""
+    modelos = tuple(dict.fromkeys(m for m in modelos if m in DOM_MODELOS_TESTE))
+    if not modelos:
+        return
+    with DOM["trava"]:
+        ocupado = DOM["ativo"]
+        if not ocupado:
+            DOM.update(ativo=True, parar=False, atual=f"teste de modelos ({', '.join(modelos)})", dono=None)
+    if ocupado:
         N.enviar("⏳ Há uma leitura do Diário Oficial em andamento; o teste de modelos fica para depois.", chat=N.CHAT_ID)
         return
-    dm = modulo_dom()
-    ref = eds = None
-    for i in range(0, 21):
-        d = datetime.now().date() - timedelta(days=i)
-        eds_d = dm.edicoes_locais(d)
-        if not eds_d:
-            continue
-        r = dm.ler_leitura(eds_d, dm.chave_leitura(eds_d, "padrao", []))
-        if r and r.get("final") and not (r.get("cobertura") or {}).get("faltam"):
-            ref, eds = r, eds_d
-            break
-    if not ref:
-        N.enviar("❔ Não encontrei edição do Diário Oficial com a leitura padrão completa nos últimos 21 dias.", chat=N.CHAT_ID)
-        return
-    dia = date.fromisoformat(eds[0]["dia"])
-    base_modelo = N.DOM_MODELO or N.CLAUDE_MODELO
-    ev_ref = {"consumo": 0.0, "tokens": 0, "saida": 0, "chamadas": 0}
-    try:                                          # o que a leitura em uso gastou (eventos entre o início e o fim)
-        ini, fim = ref.get("inicio", ""), ref.get("fim", "") or "9999"
-        for l in open(N.BASE / "logs" / "eventos.jsonl", encoding="utf-8"):
-            if '"dom"' not in l:
-                continue
-            e = json.loads(l)
-            if e.get("tipo") == "claude" and e.get("chamada") == "dom" and ini <= e.get("t", "")[:16] <= fim:
-                ev_ref["consumo"] += e.get("consumo") or 0.0
-                ev_ref["saida"] += e.get("tk_saida") or 0
-                ev_ref["tokens"] += sum(e.get(k) or 0 for k in ("tk_entrada", "tk_gravado", "tk_lido", "tk_saida"))
-                ev_ref["chamadas"] += 1
-    except Exception:
-        pass
-    estrela = lambda r: {k for k, v in (r.get("linhas") or {}).items() if v and v[0]}
-    ref_rel = estrela(ref)
-    pasta_t = dm.pasta_do_dia(dia) / "leituras_teste"
-    pasta_t.mkdir(parents=True, exist_ok=True)
-    arq_ref = pasta_t / f"resumo_{base_modelo}.md"
-    arq_ref.write_text(ref["final"], encoding="utf-8")
-    N.enviar(f"📊 <b>Teste de modelos no Diário Oficial</b> · edição de {dia:%d/%m/%Y} ({N.esc(dm.resumo_edicoes(eds))})\n"
-           f"Referência: a leitura em uso ({base_modelo.capitalize()}). Relendo com: "
-           f"{', '.join(m.capitalize() for m in modelos)}…", html=True, chat=N.CHAT_ID)
-    with DOM["trava"]:
-        if DOM["ativo"]:
-            N.enviar("⏳ Há uma leitura do Diário Oficial em andamento; o teste de modelos fica para depois.", chat=N.CHAT_ID)
-            return
-        DOM.update(ativo=True, parar=False, atual=f"teste de modelos ({', '.join(modelos)})", dono=None)
-    linhas = [f"📊 <b>Diário Oficial · comparação de modelos</b> · {dia:%d/%m/%Y}", "",
-              f"<b>{base_modelo.capitalize()}</b> (em uso): {len(ref_rel)} atos com ★ · {ev_ref['chamadas']} chamadas · "
-              f"{ev_ref['tokens'] / 1000:.0f} mil tokens · saída {ev_ref['saida'] / 1000:.0f} mil · "
-              f"{Q.pct_semana(ev_ref['consumo'])}"]
-    arquivos = [arq_ref]
     try:
-        for modelo in modelos:
-            acum = {}
-            chave = dm.chave_leitura(eds, "padrao", dom_palavras_todas())
-            res = dm.ler_completo(eds, "padrao", dom_palavras_todas(),
-                                  lambda i, t, m=modelo, a=acum: dom_claude(i, t, modelo=m, acum=a),
-                                  parar=lambda: DOM["parar"], refazer=True, arq=pasta_t / f"{chave}_{modelo}.json")
-            N.evento("dom", etapa="teste_modelo", modelo=modelo, dia=dia.isoformat(), ok=res["ok"], **acum)
-            if not res["ok"]:
-                linhas.append(f"\n<b>{modelo.capitalize()}</b>: não terminou ({N.esc(res.get('parou', ''))[:200]})")
-                continue
-            rel = estrela(res)
-            comum, so_ref, so_novo = ref_rel & rel, ref_rel - rel, rel - ref_rel
-            texto_ato = lambda k, r: N.esc(((r.get("linhas") or {}).get(k) or [0, ""])[1][:110])
-            linhas += ["", f"<b>{modelo.capitalize()}</b>: {len(rel)} atos com ★ · {acum.get('chamadas', 0)} chamadas · "
-                           f"{acum.get('tokens', 0) / 1000:.0f} mil tokens · saída {acum.get('saida', 0) / 1000:.0f} mil · "
-                           f"{Q.pct_semana(acum.get('consumo', 0.0))} · {N.duracao(acum.get('segundos', 0))}",
-                       f"• ★ em comum: {len(comum)} · só no {base_modelo.capitalize()}: {len(so_ref)} · "
-                       f"só no {modelo.capitalize()}: {len(so_novo)}"]
-            linhas += [f"  − perdeu: {texto_ato(k, ref)}" for k in sorted(so_ref)[:8]]
-            linhas += [f"  + a mais: {texto_ato(k, res)}" for k in sorted(so_novo)[:8]]
-            if ev_ref["consumo"]:
-                linhas.append(f"• Consumo: {acum.get('consumo', 0.0) / ev_ref['consumo']:.0%} do {base_modelo.capitalize()}")
-            arq = pasta_t / f"resumo_{modelo}.md"
-            arq.write_text(res["final"], encoding="utf-8")
-            arquivos.append(arq)
+        _dom_medir_edicoes(modulo_dom(), modelos, dias)
     finally:
         with DOM["trava"]:
-            DOM.update(ativo=False, atual="")
-            seguinte = DOM["fila"].pop(0) if DOM["fila"] else None     # pedidos que chegaram durante o teste
-    linhas += ["", "<i>Os resumos de cada modelo vêm a seguir em arquivo. Para trocar o modelo do Diário, mude "
-                   "DOM_MODELO no topo do sei_bot.py (ou peça aqui).</i>"]
-    N.enviar("\n".join(linhas), html=True, chat=N.CHAT_ID)
-    for arq in arquivos:
-        R.enviar_pdf(N.CHAT_ID, arq, f"📰 Resumo do Diário de {dia:%d/%m} · {arq.stem.split('_', 1)[1].capitalize()}")
-    if seguinte:
-        N.ATUAL.chat = seguinte[0]
-        dom_ler(*seguinte[1:])
+            DOM.update(ativo=False, atual="", parar=False)
+            seguinte = DOM["fila"].pop(0) if DOM["fila"] else None
+        if seguinte:
+            N.ATUAL.chat = seguinte[0]
+            dom_ler(*seguinte[1:])
+
+
+def _dom_medir_edicoes(dm, modelos, dias):
+    recente = dias is None
+    inicio = datetime.now()
+    datas = [inicio.date() - timedelta(days=i) for i in range(21)] if recente else list(dict.fromkeys(dias))
+    resultados, arquivos = [], []
+    linhas = ["📊 Diário Oficial · comparação de modelos"]
+    palavras = dom_palavras_todas()
+    iniciou = False
+    for dia in datas:
+        if DOM["parar"] or N.KILL["ativo"]:
+            break
+        eds = dm.edicoes_locais(dia)
+        if recente and not eds:
+            continue
+        chave = dm.chave_leitura(eds, "padrao", palavras) if eds else None
+        ref = dm.ler_leitura(eds, chave) if chave else None
+        gold = (ref or {}).get("linhas") or {}
+        atos = dm.unidades(eds)
+        motivo = ""
+        if not (ref and atos and atos.keys() <= gold.keys() and not (ref.get("cobertura") or {}).get("faltam")):
+            motivo = "sem leitura do Opus completa"
+        elif not dm.resumo_referencia_valido(ref.get("final")):
+            motivo = "resumo guardado inválido"
+        else:
+            modelo_ref = dm.modelo_leitura(ref, dia)
+            autores = modelo_ref if isinstance(modelo_ref, list) else [modelo_ref]
+            if not autores or any(not isinstance(autor, str) or not autor for autor in autores):
+                motivo = "autoria indeterminada"
+            elif not all(autor == "opus" or autor.startswith("claude-opus-") for autor in autores):
+                nome_ref = ", ".join(autores) if isinstance(modelo_ref, list) else modelo_ref.capitalize()
+                motivo = f"leitura guardada com {nome_ref}"
+        if motivo:
+            resultados.append({"dia": dia, "motivo": motivo})
+            linhas.append(f"{dia}: {motivo}.")
+            continue
+
+        if not iniciou:
+            N.enviar(f"🧪 Teste de modelos no Diário Oficial · {', '.join(modelos)}", chat=N.CHAT_ID)
+            iniciou = True
+        pasta_t = dm.pasta_do_dia(dia) / "leituras_teste"
+        pasta_t.mkdir(parents=True, exist_ok=True)
+        linhas.append(f"\n{dia} · {dm.resumo_edicoes(eds)}")
+        consumo_ref = 0.0
+        if recente:
+            uso_ref = _consumo_leitura_guardada(ref)
+            consumo_ref = uso_ref["consumo"]
+            linhas.append(f"Opus guardado: {sum(marca for marca, _ in gold.values())} atos com ★ · {_resumo_consumo(uso_ref)}")
+            arq = pasta_t / "resumo_referencia.md"
+            gravar_atomico(arq, ref["final"])
+            arquivos.append((arq, f"📰 Resumo guardado do Diário de {dia:%d/%m} · Opus"))
+        for modelo in modelos:
+            if DOM["parar"] or N.KILL["ativo"]:
+                break
+            acum = {}
+            arq = pasta_t / f"{chave}_{modelo}.json"
+            if modelo in ("sol", "neon") and not piloto.no_piloto("dom"):
+                res = {"ok": False, "parou": DOM_PILOTO_DESLIGADO}
+            else:
+                try:
+                    res = dm.ler_completo(eds, "padrao", palavras,
+                                          functools.partial(dom_claude, modelo=modelo, acum=acum, com_modelo=True),
+                                          parar=lambda: DOM["parar"] or N.KILL["ativo"], refazer=True, arq=arq,
+                                          transporte_dinamico=True)
+                except Exception as erro:
+                    res = {"ok": False, "parou": f"{type(erro).__name__}: {erro}"[:300]}
+            N.evento("dom", etapa="teste_modelo", modelo=modelo, dia=dia.isoformat(), ok=res["ok"], **acum)
+            if not res["ok"]:
+                motivo = res.get("parou") or "a leitura não terminou"
+                resultados.append({"dia": dia, "modelo": modelo, "motivo": motivo})
+                linhas.append(f"{modelo}: não terminou ({motivo[:200]})")
+                continue
+            medida = comparar_marcas(gold, res["linhas"], atos)
+            resultados.append({"dia": dia, "modelo": modelo, "medida": medida,
+                               "gold": gold, "linhas": res["linhas"], "atos": atos})
+            linhas.append(f"{modelo}: {medida['concordancia']:.1%} de concordância · "
+                          f"{len(medida['perdidas'])} ★ perdidas · {len(medida['a_mais'])} ★ a mais · "
+                          f"{len(medida['pulados'])} IDs pulados · "
+                          f"{len(medida['perdidas_seinfra'])} ★ perdidas da SEINFRA")
+            if recente:
+                perdidas, a_mais = medida["perdidas"], medida["a_mais"]
+                comum = medida["estrelas_gold"] - len(perdidas)
+                linhas.append(f"• ★ em comum: {comum} · só no Opus: "
+                              f"{len(perdidas)} · só no {modelo.capitalize()}: {len(a_mais)}")
+                linhas.extend(f"  − perdeu: {gold[uid][1][:110]}" for uid in sorted(perdidas)[:8])
+                linhas.extend(f"  + a mais: {res['linhas'][uid][1][:110]}" for uid in sorted(a_mais)[:8])
+                if modelo in ("haiku", "sonnet", "opus"):
+                    linhas.append(f"• {_resumo_consumo(acum)} · {N.duracao(acum.get('segundos', 0))}")
+                    if consumo_ref:
+                        linhas.append(f"• Consumo: {acum.get('consumo', 0.0) / consumo_ref:.0%} da leitura guardada")
+                arq = pasta_t / f"resumo_{modelo}.md"
+                gravar_atomico(arq, res["final"])
+                arquivos.append((arq, f"📰 Resumo do Diário de {dia:%d/%m} · {modelo.capitalize()}"))
+        if recente:
+            break
+
+    if DOM["parar"] or N.KILL["ativo"]:
+        linhas.append("🛑 Teste parado a pedido.")
+    elif recente and not iniciou:
+        linhas[0] = "❔ Não encontrei edição do Diário Oficial com referência válida do Opus nos últimos 21 dias."
+        N.enviar("\n".join(linhas), chat=N.CHAT_ID)
+        return
+    pasta = dm.pasta_do_dia(inicio.date()).parent / "_medicao"
+    pasta.mkdir(parents=True, exist_ok=True)
+    relatorio = pasta / f"{inicio:%Y-%m-%d_%H%M}.md"
+    gravar_atomico(relatorio, relatorio_md(resultados))
+    N.enviar("\n".join(linhas), chat=N.CHAT_ID)
+    pasta_pendentes, pendentes = None, []
+    for arq, legenda in [(relatorio, "📊 Medição de modelos do Diário Oficial"), *arquivos]:
+        if not R.enviar_pdf(N.CHAT_ID, arq, legenda):
+            if pasta_pendentes is None:
+                pasta_pendentes = Path(tempfile.mkdtemp(prefix=f"pendentes-{inicio:%Y-%m-%d_%H%M}-", dir=pasta))
+            copia = pasta_pendentes / arq.name
+            gravar_atomico(copia, arq.read_bytes())
+            pendentes.append(f"• {copia}")
+    if pendentes:
+        N.enviar("⚠️ Arquivos com envio pendente no Telegram. Cópias guardadas para reenvio:\n"
+                 + "\n".join(pendentes), chat=N.CHAT_ID)
 
 
 def dom_foco(dm, chat=None):
@@ -551,8 +634,8 @@ def _dom_ler(pedido, dia_iso, automatico, refazer):
         painel["ultima"] = time.time()
 
     chat = 0 if automatico else N.chat_de_ia()
-    res = dm.ler_completo(eds, pedido, palavras, lambda i, t: dom_claude(i, t, chat=chat),
-                          progresso, parar=lambda: DOM["parar"], refazer=refazer)
+    res = dm.ler_completo(eds, pedido, palavras, functools.partial(dom_claude, chat=chat, com_modelo=True),
+                          progresso, parar=lambda: DOM["parar"], refazer=refazer, transporte_dinamico=True)
     N.evento("dom", finalidade="dom", chat=chat, dia=dia.isoformat(), ok=res["ok"], parou=res.get("parou", "")[:120],
            lidos=res["cobertura"]["lidos"], atos=res["cobertura"]["atos"], reaproveitada=res.get("reaproveitada"))
     if not res["ok"]:
@@ -654,7 +737,8 @@ def dom_avisos_de_impacto(dm, dia, eds, res):
     if not candidatos:
         return
 
-    ok, resposta = dom_claude(dm.instrucao_impacto(dia, caixas), "\n".join(candidatos.values()), chat=0)
+    ok, resposta = dom_claude(functools.partial(dm.instrucao_impacto, dia, caixas),
+                              "\n".join(candidatos.values()), chat=0)
     if not ok:
         return
     atos = dm.ler_impacto(resposta, candidatos, caixas)
@@ -683,7 +767,8 @@ def dom_avisos_de_impacto(dm, dia, eds, res):
         integral = dm.texto_do_ato(eds, uid)
         if not integral:
             continue
-        ok, aviso = dom_claude(dm.instrucao_aviso(dia, titulo, afetadas, ato.get("tipo", "norma")), integral, chat=0)
+        ok, aviso = dom_claude(functools.partial(dm.instrucao_aviso, dia, titulo, afetadas, ato.get("tipo", "norma")),
+                               integral, chat=0)
         if not ok or not aviso.strip():
             continue
         _, ini, fim = dm.paginas_do_ato(eds, uid)

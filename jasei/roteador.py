@@ -167,8 +167,25 @@ def tratar(msg):
         AN.cmd_agy(texto)
         return
     if comando == "/domteste":                   # 🧪 Diário Oficial com outros modelos (administrador)
-        modelos = tuple(m for m in texto.lower().split()[1:] if m in ("haiku", "sonnet", "opus")) or ("haiku",)
-        N.em_thread(D.dom_teste_modelos, modelos)
+        modelos, dias = [], []
+        for arg in texto.split()[1:]:
+            if arg.lower() in D.DOM_MODELOS_TESTE:
+                modelos.append(arg.lower())
+                continue
+            if re.fullmatch(r"[0-9]{4}-[0-9]{2}-[0-9]{2}", arg):
+                try:
+                    dias.append(date.fromisoformat(arg))
+                except ValueError:
+                    pass
+                else:
+                    continue
+            N.enviar(f"Argumento não reconhecido em /domteste: {arg}", chat=chat)
+            return
+        modelos = tuple(modelos) or ("haiku",)
+        if dias:
+            N.em_thread(D.dom_teste_modelos, modelos, dias)
+        else:
+            N.em_thread(D.dom_teste_modelos, modelos)
         return
     if comando == "/tokens":                     # 🧮 gestão dos tokens da conta (administrador)
         m = re.search(r"\d+", texto[7:])

@@ -508,13 +508,18 @@ class RevisaoCodexTests(unittest.TestCase):
         eds = [{"dia": "2026-11-28", "paginas": ["página 1", "página 2"]}]
         partes = [{"n": 1, "total": 2, "ids": ["A01"], "texto": "1"},
                   {"n": 2, "total": 2, "ids": ["A02"], "texto": "2"}]
-        respostas = [(True, "A01 | · | outro ato\nA02 | + | continuação"), (True, "A02 | · | texto base")]
+        respostas = [
+            (True, "A01 | · | outro ato\nFIM DA PARTE 1/2"),
+            (True, "A02 | + | continuação\nFIM DA PARTE 2/2"),
+            (True, "A02 | · | texto base\nFIM DA PARTE 2/2"),
+        ]
         arq = self.pasta / "teste.json"
         with patch.object(sei_dom, "chave_leitura", return_value="simulacao"), \
              patch.object(sei_dom, "montar_partes", return_value=(partes, {"A01": {}, "A02": {}})), \
              patch.object(sei_dom, "instrucao_parte", return_value="leia a parte"), \
              patch.object(sei_dom, "gravar_leitura", wraps=sei_dom.gravar_leitura) as gravar:
             res = sei_dom.ler_completo(eds, "padrao", [], Mock(side_effect=respostas), refazer=True, arq=arq)
+        self.assertTrue(res["ok"])
         self.assertEqual([False, "texto base (continua:) continuação"], res["linhas"]["A02"])
         self.assertTrue(all(c.kwargs["arq"] == arq for c in gravar.call_args_list))
 

@@ -97,8 +97,8 @@ class AvisosDeImpactoTests(unittest.TestCase):
                 D.dom_avisos_de_impacto(dm, dia, [ed], res)
 
             triagem, resumo = claude.call_args_list
-            self.assertIn("GERCON: Pesquisa de preços.", triagem.args[0])
-            self.assertNotIn("Omitir", triagem.args[0])
+            self.assertIn("GERCON: Pesquisa de preços.", triagem.args[0]())
+            self.assertNotIn("Omitir", triagem.args[0]())
             self.assertEqual(triagem.args[1], f"A01 | · | {titulo} | Muda a pesquisa de preços.")
             self.assertEqual(resumo.args[1], "Regras para pesquisa de precos.\n\nVigencia imediata.")
             self.assertEqual([chamada.kwargs for chamada in (triagem, resumo)], [{"chat": 0}, {"chat": 0}])
