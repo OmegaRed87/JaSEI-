@@ -45,6 +45,10 @@ class TestEstado(Base):
 
 class WB:
     sheetnames = []
+    worksheets = []
+
+    def close(self):
+        pass
 
 
 class TestRevisaoNaoApaga(Base):

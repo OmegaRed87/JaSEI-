@@ -3,6 +3,7 @@ import inspect
 import json
 import tempfile
 import unittest
+from sei_levantamento import norm_rotulo
 from contextlib import contextmanager, nullcontext
 from datetime import datetime
 from pathlib import Path
@@ -481,7 +482,7 @@ class FluxosF4(BaseF4):
         montagem = Mock(PAPEIS=("onerado",), estado_obra=Mock(return_value=estado),
                         pasta_obra=Mock(return_value=pasta_obra),
                         montar_orcamento=Mock(side_effect=montar), pedir_sugestoes=Mock(side_effect=preparar),
-                        validar_sugestoes=Mock(side_effect=lambda s, _: s))
+                        validar_sugestoes=Mock(side_effect=lambda s, *_, **__: s), norm_rotulo=norm_rotulo)
         self.mock(gercon, "_montagem", return_value=montagem)
         self.decidir.side_effect = [RECUSA, oferta()]
         gercon._orcar_projeto("26180000000011")

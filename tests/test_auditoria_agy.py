@@ -320,7 +320,8 @@ class JuntarCancelarTests(_Base):
         import json
         G = sei_bot.G
         with patch.object(G, "_tem", return_value=True), patch.object(N, "editar") as ed, \
-                patch.object(G, "_versao_final", return_value=(None, {"rev": 1})):
+                patch.object(G, "_versao_final", return_value=(None, {"rev": 1})), \
+                patch.object(G, "_revisao_compativel_para_juntada", return_value={"rev": 1}):
             G.tratar_botao_orcar("oj", "sei:25180000039803", 5)
             self.assertIn("oj:x:25180000039803", json.dumps(ed.call_args.kwargs["botoes"]))
             G.tratar_botao_orcar("oj", "x:25180000039803", 5)
