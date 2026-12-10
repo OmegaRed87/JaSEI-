@@ -124,9 +124,9 @@ class TesteCegoBarravento(unittest.TestCase):
             ("066-com-dois-alvos",
              [evento(f"Gerado documento público {corte['id']} e {primario['id']}", producao["data"]), eventos[3]],
              set()),
-            ("066-apenas-registrado",
+            ("066-apenas-registrado",   # o registro do 066 é o corte: o gabarito entrou no processo ali
              [evento(f"Registro de documento externo {corte['id']}", producao["data"]), eventos[3]],
-             set()),
+             {"037"}),
         ):
             with self.subTest(nome=nome):
                 gravar(self.processo / "dados.json", {"numero": cego.NUMERO, "documentos": self.entrada,
@@ -136,7 +136,8 @@ class TesteCegoBarravento(unittest.TestCase):
                 self.assertEqual({d["ordem"] for d in manifesto["admitidos"]}, esperado)
                 motivos = {d["ordem"]: d["motivo"] for d in manifesto["excluidos"]}
                 for ordem in {"034", "036", "037"} - esperado:
-                    self.assertIn("posterior" if esperado and ordem == "034" else "cronologia", motivos[ordem])
+                    posterior = esperado and ordem == "034" and nome != "066-apenas-registrado"  # lá o 034 não tem evento
+                    self.assertIn("posterior" if posterior else "cronologia", motivos[ordem])
 
     def test_cronologia_concilia_precisoes_sem_aceitar_conflitos(self):
         self.documento(34, "31/08/2026")

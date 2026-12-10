@@ -161,8 +161,9 @@ def _documentos(processo):
             if doc.get("data_producao"):
                 datas.add(str(doc["data_producao"]).strip())
                 evidencia = evidencia or "data de produção no cadastro"
-            if not datas and int(doc["ordem"]) != 66:
-                # O registro prova que o anexo já existia nessa data.
+            if not datas:
+                # O registro prova que o anexo já existia nessa data; no 066 é o instante em que o gabarito entrou
+                # no processo, e o corte é esse (Claude, 10/12: sem ele nenhum levantamento era admitido).
                 datas = eventos.get((numero[1], "registro"), set())
                 evidencia = "registro de documento externo"
         bruto = _consolidar_datas(datas)
