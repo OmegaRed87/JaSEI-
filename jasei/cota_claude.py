@@ -748,48 +748,59 @@ def _somar_item(a, b):
     return a
 
 
-def _texto_item(it):
-    hora = f"{it['ini']:%H:%M}" + (f"–{it['fim']:%H:%M}" if f"{it['fim']:%H:%M}" != f"{it['ini']:%H:%M}" else "")
-    linha = (f"🕒 {hora} {ROTULO_CHAMADA.get(it['tipo'], it['tipo'])}"
-             + (f" · {N.esc(', '.join(it['modelos']))}" if it["modelos"] else "")
-             + (f" · {N.plural(it['n'], 'chamada')}" if it["n"] > 1 else "")
-             + f" · {N.duracao(it['segundos'])}"
-             + (" · 🛑 atingiu o limite" if it["limite"] else ""))
-    return f"{it['cab']}\n{linha}"
+def _rotulo_negrito(rotulo):
+    """'Codex 1 · GPT-6.2-Sol' → nome da conta em negrito, modelo em texto normal."""
+    conta, _, modelo = rotulo.partition(" · ")
+    return f"<b>{N.esc(conta)}</b>" + (f" · {N.esc(modelo)}" if modelo else "")
 
 
-def _rodape_contas(inicio_iso, agora, itens=()):
-    """2026-12-10 (dono): só as IAs usadas no cartão, cada uma com o gasto (5 h, semana, tokens, valor estimado)."""
-    por_conta = {}
+def _bloco_ias(itens):
+    """2026-12-10 (dono, modelo do cartão; visual revisto com o Gemini 4 Neon): duas linhas por IA usada,
+    o gasto (5 h e semana) e depois chamadas, tokens, valor estimado e duração."""
+    por_ia = {}
     for it in itens:
-        g = por_conta.setdefault(it["conta"], {"modelos": [], "tk": 0, "jan": None, "sem": None, "usd": None})
-        g["modelos"] += [m for m in it["modelos"] if m not in g["modelos"]]
-        g["tk"] += it["tk"]
-        for k in ("jan", "sem", "usd"):
-            g[k] = _somar_valor(g[k], it.get(k))
-    linhas = ["🔑 <b>IA USADA</b>" if len(por_conta) == 1 else "🔑 <b>IAs USADAS</b>"]
-    for conta, g in por_conta.items():
-        partes = [N.esc(", ".join(g["modelos"]) or CC.nome_conta_ia(conta)),
-                  "5 h " + (_pct_gasto(g["jan"]) if g["jan"] is not None else "?"),
-                  "semana " + (_pct_gasto(g["sem"]) if g["sem"] is not None else "?"),
-                  _fmt_tokens(g["tk"]) if g["tk"] else "tokens ?",
-                  ("≈ US$ " + f"{g['usd']:.2f}".replace(".", ",")) if g["usd"] is not None else "valor ?"]
-        linhas.append(" · ".join(partes))
+        for rotulo in it["modelos"] or [CC.nome_conta_ia(it["conta"])]:
+            g = por_ia.setdefault((it["conta"], rotulo), {"n": 0, "seg": 0.0, "tk": 0, "jan": None, "sem": None,
+                                                          "usd": None, "limite": False})
+            g["n"] += it["n"]
+            g["seg"] += it["segundos"]
+            g["tk"] += it["tk"]
+            g["limite"] = g["limite"] or it["limite"]
+            for k in ("jan", "sem", "usd"):
+                g[k] = _somar_valor(g[k], it.get(k))
+            break                      # um item é de uma IA; o 1º rótulo basta
+    linhas = []
+    for (_, rotulo), g in por_ia.items():
+        def pct(v):
+            return f"<b>{_pct_gasto(v)}</b>" if v is not None else "<i>sem dado</i>"
+        linhas.append(f"🧠 {_rotulo_negrito(rotulo)} · 5 h {pct(g['jan'])} · semana {pct(g['sem'])}")
+        gasto = (f"{_fmt_tokens(g['tk'])}" + (" ≈ US$ " + f"{g['usd']:.2f}".replace(".", ",") if g["usd"] is not None else "")
+                 if g["tk"] else ("≈ US$ " + f"{g['usd']:.2f}".replace(".", ",") if g["usd"] is not None
+                                  else "<i>tokens e valor não informados</i>"))
+        linhas.append(f"🔢 {N.plural(g['n'], 'chamada')} · {gasto} · {N.duracao(g['seg'])}")
+        if g["limite"]:
+            linhas.append("🛑 <b>Atingiu o limite do plano</b>")
+    return linhas
+
+
+def _trocas_de_conta(inicio_iso):
     d_cc = CC.ler()
+    linhas = []
     for tr in [tr for tr in (d_cc.get("trocas") or [])
                if tr.get("em", "") >= inicio_iso and tr.get("por") != "administrador"]:
         motivo = f" ({N.esc(tr['motivo'])})" if tr.get("motivo") else ""
         linhas.append(f"🔄 {tr['em'][11:16]} {CC.nome(tr['de'])} → {CC.nome(tr['para'])}{motivo}")
-    return "\n".join(linhas)
+    return linhas
 
 
 def _montar_aviso_claude(contexto, dia, inicio_iso, itens, custo_por_conta, tk, agora):
-    n = sum(it["n"] for it in itens)
     titulo = f"📊 <b>USO DAS IAs · {N.esc(contexto)} · {dia:%d/%m/%Y}</b>"
-    cabecalho = f"{titulo}\n🔢 {N.plural(n, 'chamada')}" + (f" · {_fmt_tokens(tk)}" if tk else "")
-    corpo = N.ENTRE_ITENS.join(_texto_item(it) for it in itens)
-    rodape = _rodape_contas(inicio_iso, agora, itens)
-    return f"{cabecalho}\n\n{corpo}" + (f"{N.ENTRE_ITENS}{rodape}" if rodape else "")
+    topo = "\n".join([titulo, *_bloco_ias(itens), *_trocas_de_conta(inicio_iso)])
+    cabs = []
+    for it in itens:                  # o mesmo processo aparece uma vez, mesmo com IAs diferentes
+        if it["cab"] not in cabs:
+            cabs.append(it["cab"])
+    return f"{topo}\n\n" + N.ENTRE_ITENS.join(cabs)
 
 
 def avisar_uso_claude(inicio_ts, tipo, custo, limite, *, perfil=None):

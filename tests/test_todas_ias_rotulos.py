@@ -58,10 +58,9 @@ class TodasIAsRotulos(unittest.TestCase):
         cartao = enviar.call_args.args[0]
         self.assertIn("📊 <b>USO DAS IAs ·", cartao)
         self.assertIn(cabecalho, cartao)
-        self.assertIn("análise aprofundada · Gemini 1 · Hydrogen", cartao)
         # 2026-12-10 (dono): o rodapé mostra só a IA usada e o gasto dela; o Gemini não informa tokens nem uso.
-        rodape = cartao.split("🔑 <b>IA USADA</b>\n", 1)[1]
-        self.assertEqual(rodape, "Gemini 1 · Hydrogen · 5 h ? · semana ? · tokens ? · valor ?")
+        self.assertIn("🧠 <b>Gemini 1</b> · Hydrogen · 5 h <i>sem dado</i> · semana <i>sem dado</i>\n"
+                      "🔢 1 chamada · <i>tokens e valor não informados</i> · ", cartao)
         self.assertNotIn("✅", cartao)
 
     def test_cartao_codex_exibe_tokens_e_consumo_medido(self):
@@ -79,10 +78,8 @@ class TodasIAsRotulos(unittest.TestCase):
                             {"tk_entrada": 900_000, "tk_lido": 1_000_000, "tk_saida": 10_000},
                             False, custo=consumo, janela=0.02)
         cartao = enviar.call_args.args[0]
-        self.assertIn("análise aprofundada · Codex 2 · gpt-6.2-astra · 6 min", cartao)
-        self.assertIn("🔢 1 chamada · 1,91 mi tokens", cartao)
-        self.assertIn("🔑 <b>IA USADA</b>\nCodex 2 · gpt-6.2-astra · 5 h 2,0 % · semana 1,1 % · 1,91 mi tokens"
-                      " · ≈ US$ 1,91", cartao)
+        self.assertIn("🧠 <b>Codex 2</b> · gpt-6.2-astra · 5 h <b>2,0 %</b> · semana <b>1,1 %</b>\n"
+                      "🔢 1 chamada · 1,91 mi tokens ≈ US$ 1,91 · 6 min", cartao)
         self.assertEqual("gemini-4-neon", Q._chave_preco("Gemini 4 Neon (High)"))
 
     def test_painel_claude_usa_perfil_ativo_e_modelo_da_chamada(self):
