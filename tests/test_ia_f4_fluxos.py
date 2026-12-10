@@ -763,3 +763,18 @@ class FluxosF4(BaseF4):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class FilaEconomicaNome20261210(unittest.TestCase):
+    def test_fila_antiga_migra_para_nome_com_sublinhado(self):
+        import tempfile
+        from pathlib import Path
+        from unittest import mock
+        from jasei import analise as AN
+        with tempfile.TemporaryDirectory() as d:
+            (Path(d) / "estado").mkdir()
+            (Path(d) / "estado" / "fila_economica.json").write_text('[{"numero": "1"}]')
+            with mock.patch.object(AN.sei_unidades, "raiz", return_value=Path(d)):
+                self.assertEqual("_fila_economica.json", AN.arq_fila_economica().name)
+                self.assertEqual([{"numero": "1"}], AN.ler_fila_economica())
+                self.assertFalse((Path(d) / "estado" / "fila_economica.json").exists())
