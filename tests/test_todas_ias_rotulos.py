@@ -59,14 +59,10 @@ class TodasIAsRotulos(unittest.TestCase):
         self.assertIn("📊 <b>USO DAS IAs ·", cartao)
         self.assertIn(cabecalho, cartao)
         self.assertIn("análise aprofundada · Gemini 1 · Hydrogen", cartao)
-        self.assertNotIn("tokens", cartao)
-        rodape = cartao.split("🔑 <b>CONTAS</b>\n", 1)[1]
-        self.assertEqual(len(rodape.splitlines()), 7)
-        for conta in ("Claude 1", "✅ Claude 2", "Claude 3", "✅ Gemini 1", "Gemini 2", "Codex 1", "Codex 2"):
-            self.assertIn(conta + " · ", rodape)
-        self.assertIn("✅ Gemini 1 · 5 h 31 % · semana 48 %", rodape)
-        self.assertIn("Codex 1 · 5 h 5 % · semana 21 %", rodape)
-        self.assertIn("Codex 2 · desligada", rodape)
+        # 2026-12-10 (dono): o rodapé mostra só a IA usada e o gasto dela; o Gemini não informa tokens nem uso.
+        rodape = cartao.split("🔑 <b>IA USADA</b>\n", 1)[1]
+        self.assertEqual(rodape, "Gemini 1 · Hydrogen · 5 h ? · semana ? · tokens ? · valor ?")
+        self.assertNotIn("✅", cartao)
 
     def test_cartao_codex_exibe_tokens_e_consumo_medido(self):
         antes = {"semana_reinicia": "2099-01-02T08:00", "semana_pct": 0.20, "lido_em": "2099-01-01T08:00"}
@@ -76,14 +72,18 @@ class TodasIAsRotulos(unittest.TestCase):
         with (
             patch.object(AG, "_modelos_codex", return_value=[]),
             patch.object(Q, "AVISO_CLAUDE", {"msg": None}),
-            patch.object(Q, "_rodape_contas", return_value=""),
+            patch.object(Q, "_usd_por_token", return_value=1e-6),
             patch.object(N, "enviar", return_value=42) as enviar,
         ):
             Q.avisar_uso_ia(time.time() - 360, "minuciosa", "codex2", "gpt-6.2-astra",
                             {"tk_entrada": 900_000, "tk_lido": 1_000_000, "tk_saida": 10_000},
-                            False, custo=consumo)
-        self.assertIn("análise aprofundada · Codex 2 · gpt-6.2-astra · 6 min · 1,91 mi tokens"
-                      " · 1,1 % da semana do Codex 2", enviar.call_args.args[0])
+                            False, custo=consumo, janela=0.02)
+        cartao = enviar.call_args.args[0]
+        self.assertIn("análise aprofundada · Codex 2 · gpt-6.2-astra · 6 min", cartao)
+        self.assertIn("🔢 1 chamada · 1,91 mi tokens", cartao)
+        self.assertIn("🔑 <b>IA USADA</b>\nCodex 2 · gpt-6.2-astra · 5 h 2,0 % · semana 1,1 % · 1,91 mi tokens"
+                      " · ≈ US$ 1,91", cartao)
+        self.assertEqual("gemini-4-neon", Q._chave_preco("Gemini 4 Neon (High)"))
 
     def test_painel_claude_usa_perfil_ativo_e_modelo_da_chamada(self):
         proc = Mock(returncode=0)
