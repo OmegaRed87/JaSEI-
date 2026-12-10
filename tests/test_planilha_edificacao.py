@@ -443,3 +443,14 @@ class TestPlanilhaEdificacao(unittest.TestCase):
         self.assertIn("123", str(linha_s1[3]))
         self.assertTrue(any(row[0] == "SINAPI" and row[1] == "Edição da referência" for row in linhas[1:]))
         self.assertTrue(any(row[0] == "ex1" for row in linhas[1:]))
+
+
+class TestIdentidadeDecisaoBase(unittest.TestCase):
+    def test_trocar_base_de_precos_muda_a_identidade(self):
+        from sei_montagem import _vinculos_decisoes_normativas
+        def linhas(tabela):
+            return {"desonerado": {"DRENAGEM": [(9, "9.1", "Tubo DN 300", "m", tabela, "300", 10.0, "DRENAGEM!A9")]}}
+        a = _vinculos_decisoes_normativas(linhas("SEINFRA base SINAPI"))[0]
+        b = _vinculos_decisoes_normativas(linhas("SEINFRA base GOINFRA"))[0]
+        self.assertNotEqual(a["desonerado", "DRENAGEM!A9"], b["desonerado", "DRENAGEM!A9"])
+        self.assertEqual(a, _vinculos_decisoes_normativas(linhas("SEINFRA  base sinapi"))[0])

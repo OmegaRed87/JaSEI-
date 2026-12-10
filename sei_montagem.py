@@ -1716,7 +1716,8 @@ def _vinculos_decisoes_normativas(regimes):
                 chave = f"{titulo.strip()}:{item}"
                 identidade = _identidade_decisao_servico(desc, un)
                 contagem[chave, identidade] += 1
-                campos = (*identidade, normalizar_fonte_infra(tabela, cod), cod)
+                # a base ("SEINFRA base SINAPI" × "base GOINFRA") também separa: decisão de uma base não vale na outra
+                campos = (*identidade, normalizar_fonte_infra(tabela, cod), " ".join(str(tabela or "").upper().split()), cod)
                 linhas_decisao.append((regime, endereco, chave, identidade, campos))
         mesmas_especificacoes.update(par for par, n in contagem.items() if n > 1)
     ids, servicos = {}, {}
