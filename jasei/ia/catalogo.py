@@ -36,9 +36,9 @@ PADRAO = {
     },
     "camadas": {
         "complexa": ["opus", "sol", "neon"],
-        "dia": ["neon", "hydrogen", "sonnet"],
+        "dia": ["neon", "sol", "sonnet"],            # 2026-12-10 (dono): tabela de níveis — Sol é equilíbrio; Neon no lugar do Argon (só orquestrador)
         "planejamento": ["astra", "carbon"],
-        "economica": ["haiku", "terra", "luna"],
+        "economica": ["haiku", "terra", "luna", "hydrogen"],   # 2026-12-10 (dono): Hydrogen é o nível rápido e econômico
     },
     "tarefas": {
         "minuciosa": "complexa", "analise_empreendimento": "complexa", "orcamento": "complexa",
@@ -408,9 +408,6 @@ def camadas_da_tarefa(cfg, tarefa):
     tarefa_norm = _chave_tarefa(tarefa)
     camada = camada_da_tarefa(cfg, tarefa_norm)
     yield camada
-    if camada == "dia":
-        # 2026-12-10 (dono): com a "dia" lotada, sobe para a complexa (Sol do Codex) em vez de parar a rotina.
-        yield "complexa"
     if camada != "economica" and (tarefa_norm in cfg["economica_liberada"] or tarefa in cfg["economica_liberada"]):
         yield "economica"
 

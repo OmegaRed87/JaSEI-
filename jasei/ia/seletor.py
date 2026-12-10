@@ -88,9 +88,7 @@ def escolher(tarefa, *, interativo, agora, cfg, leituras, inventario, custo,
     lote_dia = cfg["tetos"]["lote_dia"]
     noite = cotas.noite(agora)
     descartes, bloqueadas = {}, []
-    fim_pausas = []
-    sem_leitura = None          # índice da primeira camada com oferta sem leitura válida
-    for n_camada, camada in enumerate(catalogo.camadas_da_tarefa(cfg, tarefa)):
+    for camada in catalogo.camadas_da_tarefa(cfg, tarefa):
         aprovadas = []
         for conta, modelo in catalogo._ofertas_da_camada(cfg, camada, inventario, agora=agora):
             dados_modelo = cfg["modelos"][modelo]
@@ -114,15 +112,13 @@ def escolher(tarefa, *, interativo, agora, cfg, leituras, inventario, custo,
             pausa = pausas.pausada(conta, agora, leitura)
             if pausa:
                 descartes[oferta] = f"pausada (atingiu o teto + 10 pontos percentuais) até {pausa['ate']:%d/%m %H:%M}"
-                fim_pausas.append(pausa["ate"])
                 continue
             if bloqueado_ate is not None and bloqueado_ate > agora:
                 descartes[oferta] = f"conta bloqueada até {bloqueado_ate:%H:%M}"
-                bloqueadas.append((leitura, adicional, dados_conta, bloqueado_ate, n_camada))
+                bloqueadas.append((leitura, adicional, dados_conta, bloqueado_ate))
                 continue
             if not leitura or not leitura.get("valida") or any(leitura.get(p) is None for p in _PERIODOS):
                 descartes[oferta] = (leitura or {}).get("motivo") or "sem leitura válida"
-                sem_leitura = n_camada if sem_leitura is None else sem_leitura
                 continue
 
             limite = cotas.tetos(leitura, agora, noite=noite, interativo=interativo, lote_dia=lote_dia,
@@ -134,7 +130,7 @@ def escolher(tarefa, *, interativo, agora, cfg, leituras, inventario, custo,
             excedidos = [periodo for periodo in _PERIODOS if folgas[periodo] < 0]
             if excedidos:
                 descartes[oferta] = "uso projetado acima do teto: " + ", ".join(excedidos)
-                bloqueadas.append((leitura, adicional, dados_conta, None, n_camada))
+                bloqueadas.append((leitura, adicional, dados_conta, None))
                 continue
 
             uso_proporcional = uso_recente.get(conta, 0) / dados_conta["capacidade"]
@@ -155,13 +151,8 @@ def escolher(tarefa, *, interativo, agora, cfg, leituras, inventario, custo,
 
     viradas = (_proxima_virada(leitura, agora, adicional, interativo, lote_dia,
                                dados_conta=dados_conta, bloqueado_ate=bloqueado_ate, tarefa=tarefa)
-               for leitura, adicional, dados_conta, bloqueado_ate, _ in bloqueadas)
-    # 2026-12-10 (Astra): o fim de uma pausa também é uma oportunidade de reavaliar.
-    espera = min((v for v in (*viradas, *(f for f in fim_pausas if f > agora)) if v is not None), default=None)
-    if sem_leitura is not None and not any(n <= sem_leitura for *_, n in bloqueadas):
-        # 2026-12-10 (Astra): a camada preferida só está sem leitura e pode caber logo; a virada distante de uma
-        # camada posterior (ex.: Sol com a semana cheia) não vale para ela: reavalia na cadência das leituras.
-        espera = None
+               for leitura, adicional, dados_conta, bloqueado_ate in bloqueadas)
+    espera = min((virada for virada in viradas if virada is not None), default=None)
     return {
         "ok": False, "espera_ate": espera,
         "motivo": "Nenhuma combinação de conta e modelo cabe agora." if descartes else "Nenhuma conta com modelo disponível para a tarefa.",
