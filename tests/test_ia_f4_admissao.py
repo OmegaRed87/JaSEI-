@@ -123,6 +123,8 @@ class GrupoCotaTests(BaseF4Tests):
         cfg = self._cfg_so_agy()
         cfg["contas"]["agy"]["grupo_cota"] = "agy"
         cfg["contas"]["agy2"]["grupo_cota"] = "agy"
+        # 2026-12-10: Hydrogen saiu da camada dia; libera a análise na econômica para as duas contas ofertarem.
+        cfg["economica_liberada"] = ["analise"]
         self.mock(catalogo, "ler", return_value=cfg)
 
         # Só agy tem leitura; agy2 herda a leitura mais recente do grupo e capacidade continua 1.0 (não soma 2.0).

@@ -36,9 +36,9 @@ PADRAO = {
     },
     "camadas": {
         "complexa": ["opus", "sol", "neon"],
-        "dia": ["neon", "hydrogen", "sonnet"],
+        "dia": ["neon", "sol", "sonnet"],            # 2026-12-10 (dono): tabela de níveis — Sol é equilíbrio; Neon no lugar do Argon (só orquestrador)
         "planejamento": ["astra", "carbon"],
-        "economica": ["haiku", "terra", "luna"],
+        "economica": ["haiku", "terra", "luna", "hydrogen"],   # 2026-12-10 (dono): Hydrogen é o nível rápido e econômico
     },
     "tarefas": {
         "minuciosa": "complexa", "analise_empreendimento": "complexa", "orcamento": "complexa",
