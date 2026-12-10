@@ -3762,7 +3762,15 @@ FILA_ECONOMICA_TRAVA = threading.Lock()
 
 
 def arq_fila_economica():
-    return sei_unidades.raiz() / "estado" / "fila_economica.json"
+    # 2026-12-10: com "_" na frente, como todo arquivo de estado que não é processo (a lista quebrava a caixa).
+    arq = sei_unidades.raiz() / "estado" / "_fila_economica.json"
+    antigo = arq.with_name("fila_economica.json")
+    if antigo.exists() and not arq.exists():
+        try:
+            antigo.replace(arq)
+        except OSError:
+            pass
+    return arq
 
 
 def ler_fila_economica():
