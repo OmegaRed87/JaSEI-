@@ -136,23 +136,55 @@ class ServicosAvulsos(unittest.TestCase):
         self.assertEqual([c.args[0] for c in self.executor.call_args_list], ["agy", "codex2"])
         AN.N.Painel.return_value.concluir.assert_called_once_with("Tente novamente às 18:00.", "⚠️")
 
-    def test_restrito_nao_chega_ao_executor(self):
+    def test_restrito_de_outra_unidade_nao_chega_ao_executor(self):
         self.gravar(self.pasta / "dados.json", {"numero": NUMERO, "acesso_restrito": True})
+        AN.inspecionar_coletas.return_value = ({DIGITOS}, set())
         self.redigir()
         self.executor.assert_not_called()
 
-    def test_orcamento_restrito_mesmo_com_permissao_no_bot(self):
-        for flags in ({"restrito": True}, {"acesso_restrito": True},
-                      {"acesso_coletado": "restrito"}, {"acesso_restrito": None}):
+    def test_restrito_da_propria_caixa_chega_ao_executor(self):
+        # 2026-12-11 (dono): restrito que tramitou pela caixa ativa vai a qualquer IA.
+        unidade = AN.sei_unidades.perfis()[AN.sei_unidades.ativa()]["sei"]
+        self.gravar(self.pasta / "dados.json", {"numero": NUMERO, "acesso_restrito": "Acesso Restrito",
+                                                "unidade": unidade})
+        self.assertTrue(AN.acesso_processo_avulso(NUMERO))
+        self.assertEqual(AN.inspecionar_coletas.call_args.args[0], {unidade})
+        self.redigir()
+        self.executor.assert_called_once()
+
+    def test_restrito_sem_prova_de_tramite_pela_caixa_ativa_nunca_vai(self):
+        # Mesmo fora da lista de ocultos: sem a caixa ativa no trâmite da pasta, ou com pasta de outro número.
+        unidade = AN.sei_unidades.perfis()[AN.sei_unidades.ativa()]["sei"]
+        for dados in ({"numero": NUMERO, "acesso_restrito": True, "unidade": "OUTRA/UNIDADE"},
+                      {"numero": NUMERO, "acesso_coletado": "restrito", "unidade": "OUTRA/UNIDADE"},
+                      {"numero": "26.18.000000002-2", "acesso_restrito": True, "unidade": unidade},
+                      {"acesso_restrito": True, "unidade": unidade}):
+            with self.subTest(dados=dados):
+                self.gravar(self.pasta / "dados.json", dados)
+                self.assertFalse(AN.acesso_processo_avulso(NUMERO))
+                with self.assertRaises(ValueError):
+                    AN.entradas_processo_avulso(NUMERO, self.pasta)
+                with self.assertRaises(ValueError):
+                    AN.entradas_processo_avulso("", self.pasta)
+
+    def test_orcamento_restrito_de_outra_unidade_mesmo_com_permissao_no_bot(self):
+        AN.inspecionar_coletas.return_value = ({DIGITOS}, set())
+        for flags in ({"restrito": True}, {"acesso_restrito": True}, {"acesso_coletado": "restrito"}):
             with self.subTest(flags=flags):
                 self.gravar(self.pasta / "dados.json", flags)
                 self.assertEqual(G.sugestoes_do_claude(self.rev, {}), {})
                 self.executor.assert_not_called()
 
+    def test_orcamento_com_acesso_nao_lido_nunca_vai(self):
+        self.gravar(self.pasta / "dados.json", {"acesso_restrito": None})
+        self.assertEqual(G.sugestoes_do_claude(self.rev, {}), {})
+        self.executor.assert_not_called()
+
     def test_recoleta_restrita_revoga_acesso_e_impede_publicacao(self):
         def responder(*args, **kwargs):
             resposta = self.responder(*args, **kwargs)
             self.gravar(self.pasta / "dados.json", {"restrito": True})
+            AN.inspecionar_coletas.return_value = ({DIGITOS}, set())
             verificacoes.append(kwargs["acesso_ok"]())
             return resposta
 

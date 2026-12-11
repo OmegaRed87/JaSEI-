@@ -11,6 +11,7 @@ from sei_texto import documento_editavel, so_digitos  # noqa: E402
 from sei_arquivo import gravar_atomico
 from sei_resumo import (REFERENCIA_CONTEXTO_RELACIONADOS, RE_LEITURA_FALTOU, achar_pasta_relacionada,
                         cobertura_com_lacunas, ler_json, sem_acento_txt)
+from sei_visibilidade import _unidades_do_tramite
 from sei_visibilidade import (CAMPO_SERVIDORES_DONO, CAMPOS_SERVIDORES, inspecionar_coletas,
                               ocorrencias_servidores)
 import fcntl
@@ -1539,7 +1540,7 @@ def aviso_sem_ia_avulsa():
     return PG.aviso_sem_ia(agora)
 
 
-def _pasta_avulsa_restrita(pasta):
+def _pasta_avulsa_restrita(pasta, *, nivel_restrito_ok=False):
     if not pasta:
         return False
     pasta = Path(pasta)
@@ -1549,23 +1550,44 @@ def _pasta_avulsa_restrita(pasta):
         dados = ler_json(AG.arquivo_da_pasta(pasta, "dados.json"))
     except (OSError, ValueError):
         return True
-    return (not isinstance(dados, dict) or bool(dados.get("restrito")) or bool(dados.get("acesso_restrito"))
-            or dados.get("acesso_coletado") == "restrito"
-            or ("acesso_restrito" in dados and dados["acesso_restrito"] is None))
+    if not isinstance(dados, dict) or ("acesso_restrito" in dados and dados["acesso_restrito"] is None):
+        return True
+    return not nivel_restrito_ok and bool(dados.get("restrito") or dados.get("acesso_restrito")
+                                          or dados.get("acesso_coletado") == "restrito")
+
+
+def _unidade_sei_ativa():
+    return (sei_unidades.perfis().get(sei_unidades.ativa()) or {}).get("sei")
+
+
+def _restrito_da_unidade_ativa(numero, pasta):
+    """2026-12-11 (dono): restrito só vai a uma IA com prova, na própria pasta, de trâmite pela caixa ativa."""
+    unidade = _unidade_sei_ativa()
+    if not (unidade and numero and pasta):
+        return False
+    try:
+        dados = ler_json(AG.arquivo_da_pasta(Path(pasta), "dados.json"))
+    except (OSError, ValueError):
+        return False
+    return (isinstance(dados, dict) and so_digitos(str(dados.get("numero") or "")) == so_digitos(numero)
+            and unidade in _unidades_do_tramite(Path(pasta), dados))
 
 
 def acesso_processo_avulso(numero):
     if not numero:
         return True
-    ocultos, _ = inspecionar_coletas(set(), numero)
+    unidade = _unidade_sei_ativa()
+    ocultos, _ = inspecionar_coletas({unidade} if unidade else set(), numero)
     if so_digitos(numero) in ocultos or not US.pode_ver_processo(N.chat_atual(), numero):
         return False
-    return not _pasta_avulsa_restrita(pasta_do_processo(numero))
+    pasta = pasta_do_processo(numero)
+    return not _pasta_avulsa_restrita(pasta, nivel_restrito_ok=_restrito_da_unidade_ativa(numero, pasta))
 
 
 def entradas_processo_avulso(numero, pasta):
     """Apenas a coleta vigente da unidade, com documentos e resultados de leitura."""
-    if not acesso_processo_avulso(numero) or _pasta_avulsa_restrita(pasta):
+    if not acesso_processo_avulso(numero) or _pasta_avulsa_restrita(
+            pasta, nivel_restrito_ok=_restrito_da_unidade_ativa(numero, pasta)):
         raise ValueError(US.NEGADO_RESTRITO)
     if not pasta:
         return []

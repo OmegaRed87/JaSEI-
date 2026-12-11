@@ -64,7 +64,7 @@ memória do Pi. A frente 5 é pequena e já tem gabarito: pode correr em paralel
 - Raspberry Pi com 8 GB: uma análise de gabarito por vez, nunca com o robô analisando (o `gabarito.py rodar` já recusa com
   MemAvailable < 2,5 GB). Suíte inteira só pelo Claude, sozinha.
 - A cota do Claude é a mesma da rotina do robô. Medir o Claude no gabarito gasta essa cota: fazer de dia, avisando antes.
-- Codex 3 a 6 estão no mesmo workspace e param juntos se ele ficar sem créditos.
+- Codex 2 a 6 estão no mesmo workspace, mas cada conta tem cota e créditos próprios (dono, 11/12/2026): uma sem crédito não para as outras.
 - Os agentes de fora não fazem commit. O Claude revisa, roda os testes e commita. A instalação é feita de dia, com o robô
   ocioso e com o ok do dono.
 - As instruções valem para todas as unidades (CLAUDE.md comum + perfil por unidade). Mudança no CLAUDE.md comum afeta todas.
