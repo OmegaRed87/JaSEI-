@@ -323,7 +323,7 @@ class PergunteAmbitoGeral(unittest.TestCase):
                   patch.object(sei_bot.RT, "avisar_rotina_em_curso"),
                   patch.object(N, "enviar") as enviar,
                   patch.object(sei_bot.CM, "gerar_e_enviar_planilha") as gerar):
-                sei_bot.RO.tratar({"chat": {"id": chat}, "text": "/planilha"})
+                sei_bot.RO.tratar({"chat": {"id": chat}, "text": "/planilha_ja"})
                 gerar.assert_called_once()
                 aviso = enviar.call_args.args[0]
                 self.assertIn("pode sair incompleta", aviso)

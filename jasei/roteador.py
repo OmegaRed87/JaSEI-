@@ -303,6 +303,8 @@ def tratar(msg):
     elif comando == "/distribuir":
         DIST.abrir()
     elif comando == "/planilha":
+        CM.perguntar_planilha()
+    elif comando == "/planilha_ja":
         if N.tarefa.ocupada():
             detalhe = f": {N.tarefa.nome}" if chat == N.CHAT_ID else ""
             N.enviar(f"⚠️ Estou fazendo outra tarefa{detalhe}. A planilha pode sair incompleta; "
@@ -742,6 +744,9 @@ def tratar_botao(cq):
                 N.enviar("🔑 Abrindo o login do claude.ai no navegador do SEI…")
                 N.em_thread(Q.entrar_no_claude)
                 return
+            if resto == "planilha_atualizar":
+                N.em_thread(RT.planilha_atualizada)
+                return
             if resto == "entrar":
                 if not SC.tem_credencial():
                     N.enviar("🔑 Não há senha do SEI guardada, então não consigo entrar sozinho. O administrador guarda a senha no "
@@ -750,7 +755,7 @@ def tratar_botao(cq):
                 else:
                     entrar_no_sei_pedido()
                 return
-            comando = {"caixa": "/caixa", "painel": "/pendencias", "gargalos": "/gargalos", "reuniao": "/reuniao", "novidades": "/novidades", "status": "/status", "planilha": "/planilha",
+            comando = {"caixa": "/caixa", "painel": "/pendencias", "gargalos": "/gargalos", "reuniao": "/reuniao", "novidades": "/novidades", "status": "/status", "planilha": "/planilha", "planilha_ja": "/planilha_ja",
                        "palavras": "/palavras", "desempenho": "/desempenho",
                        "minutas": "/minutas"}.get(resto)
             if comando:
