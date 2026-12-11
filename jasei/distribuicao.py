@@ -139,12 +139,19 @@ _PAVIMENTACAO = r"paviment\w*|terraplen\w*|recape\w*|asfalt\w*"
 _ARQUITETURA = r"arquitet\w*"
 _EDIFICACAO = r"escolas?|cmeis?|predios?|pracas?|edific\w*|imovel|imoveis|parques?"
 _FUNDACAO = r"fundac(?:ao|oes)"
+_FUNDACAO_TIPO = r"profundas?|rasas?|superficiais?|estruturais?"
+_FUNDACAO_INSTITUCIONAL = re.compile(
+    rf"\bFundação(?=\s+(?:d[aeo]s?\s+)?(?!(?i:{_FUNDACAO_TIPO})\b)[A-ZÀ-ÖØ-Þ])")
 _FUNDACAO_TECNICA = (rf"projetos? de {_FUNDACAO}|"
                     rf"(?:dimensionamento|execucao|reforco) (?:das? |de ){_FUNDACAO}|"
-                    r"fundac(?:ao|oes) (?:profundas?|rasas?|superficiais?|estruturais?)")
-_ADMINISTRATIVO = (r"(?:compra(?:r)?|aquisicao) (?:de )?materia(?:l|is)|materia(?:l|is) de expediente|"
+                    rf"{_FUNDACAO} (?:{_FUNDACAO_TIPO})")
+_ORCAMENTO_PEDIDO = (r"^(?:(?:solicita\w*|elabora\w*|analisa\w*|revisa\w*|atualiza\w*) (?:[oa]s? |d[eo] )?)*"
+                     r"orcamentos?\b")
+_ADMINISTRATIVO = (r"^(?:(?:solicita\w*|encaminha\w*) (?:[oa]s? |d[aeo] )?)*"
+                   r"(?:(?:compra(?:r)?|adquirir|aquisicao) (?:de )?materia(?:l|is) de expediente|"
+                   r"materia(?:l|is) de expediente|"
                    r"expediente (?:administrativ\w*|d[ao]s? \w+)|"
-                   r"(?:rotina|assunto|demanda|gestao) administrativ\w*")
+                   r"(?:rotina|assunto|demanda|gestao) administrativ\w*)\b")
 _PROJETOS = {
     "arquitetura": _ARQUITETURA,
     "drenagem": _DRENAGEM,
@@ -175,7 +182,8 @@ def destinos(equipe, assuntos, processo, marcador="", *, unidade=None):
     equipe = equipe_sei(equipe)
     unidade = unidade or sei_unidades.ativa()
     if unidade in ("GEREST", "GERCON"):
-        pedido = _normalizar(f"{processo.pedido} {processo.pedido_completo}")
+        texto = f"{processo.pedido} {processo.pedido_completo}"
+        pedido = _normalizar(texto)
         marcadores = _normalizar(" ".join(processo.marcadores or (marcador or processo.sugestao,)))
         pessoal = _tem(pedido, _PESSOAL) or _tem(marcadores, _PESSOAL)
         if unidade == "GEREST":
@@ -183,7 +191,7 @@ def destinos(equipe, assuntos, processo, marcador="", *, unidade=None):
                 return [m for m, p in equipe.items() if p.get("area") == "Administrativo"]
             if _normalizar(processo.classificacao) != "elaboracao de estudo, projeto ou termo de referencia":
                 return [m for m, p in equipe.items() if p.get("especialidade", "").startswith("Analista")]
-            disciplinas = _disciplinas(_PROJETOS, pedido)
+            disciplinas = _disciplinas(_PROJETOS, _normalizar(_FUNDACAO_INSTITUCIONAL.sub("instituição", texto)))
             if not disciplinas and _tem(pedido, _FUNDACAO):
                 return []
             disciplinas = disciplinas or _disciplinas(_PROJETOS, marcadores)
@@ -194,10 +202,13 @@ def destinos(equipe, assuntos, processo, marcador="", *, unidade=None):
                         if (especialidade := _normalizar(p.get("especialidade", ""))).startswith("projetista")
                         and _tem(especialidade, disciplinas[0])]
         else:
-            if (pessoal or _tem(marcadores, r"licitac\w*|administrativ\w*")
-                    or _tem(pedido, _ADMINISTRATIVO)):
+            finalidades = [_normalizar(t.strip()) for t in (processo.pedido, processo.pedido_completo)]
+            disciplinas = _disciplinas(_ORCAMENTOS, pedido)
+            orcamento_tecnico = disciplinas and any(re.match(_ORCAMENTO_PEDIDO, t) for t in finalidades)
+            if not orcamento_tecnico and (pessoal or _tem(marcadores, r"licitac\w*|administrativ\w*")
+                                          or any(re.match(_ADMINISTRATIVO, t) for t in finalidades)):
                 return [m for m, p in equipe.items() if p.get("area") == "Gerência"]
-            disciplinas = _disciplinas(_ORCAMENTOS, pedido) or _disciplinas(_ORCAMENTOS_GENERICOS, pedido)
+            disciplinas = disciplinas or _disciplinas(_ORCAMENTOS_GENERICOS, pedido)
             if len(disciplinas) == 1:
                 return [m for m, p in equipe.items() if _normalizar(p.get("area", "")) == disciplinas[0]
                         and _normalizar(p.get("especialidade", "")).startswith("orcamentista")]

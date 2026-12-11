@@ -290,6 +290,48 @@ class NoiteF4(BaseF4):
                 renovar.assert_called_once_with(frescas=True)
                 self.assertEqual(RT.ROTINA["espera_ia"]["espera_ate"], (proxima + timedelta(minutes=5)).isoformat())
 
+    def test_reinicio_normaliza_esperas_da_minuciosa_e_retoma_fundo(self):
+        agora = VIRADA.replace(hour=4, minute=44)
+        proxima = agora + timedelta(minutes=30)
+        distante = agora + timedelta(days=3)
+        unidade = sei_unidades.ativa()
+        espera = {"noite": NOITE, "unidade": unidade, "item": NUMERO, "espera_ate": distante.isoformat()}
+        self.relogio.now.return_value = agora
+        RT.ROTINA.clear()
+        RT._restaurar_esperas_ia({"em_curso": True, "etapa": "analise",
+                                "espera_fundo_ia": {**espera, "etapa": "fundo"},
+                                "espera_continua_ia": {**espera, "etapa": "continua"}})
+
+        salvo = RT.ler_interrupcao()[1]
+        self.assertTrue(salvo["em_curso"])
+        self.assertFalse(RT.ROTINA.get("em_curso"))
+        for campo in ("espera_fundo_ia", "espera_continua_ia"):
+            self.assertEqual(salvo[campo]["espera_ate"], proxima.isoformat())
+            self.assertEqual(salvo[campo]["previsao_virada"], distante.isoformat())
+
+        renovar = self.mock(RT, "ler_uso_de_todas")
+        self.mock(RT, "candidatos_minuciosa", return_value=[(unidade, NUMERO)])
+        tentar = self.mock(RT, "minuciosa_de_fundo", return_value="ok")
+        RT._fundo_pelo_piloto({})
+        renovar.assert_not_called()
+        tentar.assert_not_called()
+        self.relogio.now.return_value = proxima
+        RT._fundo_pelo_piloto({})
+        renovar.assert_called_once_with(frescas=True)
+        tentar.assert_called_once_with(NUMERO, "fundo")
+
+    def test_reinicio_respeita_o_corte_do_fundo_e_a_janela_da_continua(self):
+        agora = VIRADA.replace(hour=5, minute=50)
+        fim = agora.replace(hour=6, minute=0)
+        self.relogio.now.return_value = agora
+        espera = {"noite": NOITE, "espera_ate": (agora + timedelta(days=3)).isoformat()}
+        RT.ROTINA.clear()
+        RT._restaurar_esperas_ia({"espera_fundo_ia": espera, "espera_continua_ia": espera})
+
+        self.assertLess(datetime.fromisoformat(RT.ROTINA["espera_fundo_ia"]["espera_ate"]), fim)
+        self.assertEqual(RT.ROTINA["espera_continua_ia"]["espera_ate"],
+                         (agora + timedelta(minutes=30)).isoformat())
+
     def test_minuciosa_reconsulta_seletor_na_proxima_tentativa_do_manifesto(self):
         from jasei.ia import etapas
 

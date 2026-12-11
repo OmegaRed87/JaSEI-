@@ -176,6 +176,11 @@ def arquivos_login(pid):
     return (Path.home() / ".claude.json" if _padrao(pid) else p / ".claude.json"), p / ".credentials.json"
 
 
+def tem_credencial(pid):
+    """Confere a credencial do perfil antes de usar a identidade para admissão."""
+    return pasta(pid) is not None and arquivos_login(pid)[1].is_file()
+
+
 def identidade(pid):
     try:
         if pasta(pid) is None:

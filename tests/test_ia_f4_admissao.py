@@ -4,6 +4,7 @@ from contextlib import contextmanager, nullcontext
 from copy import deepcopy
 from datetime import datetime, timedelta
 import json
+import os
 from pathlib import Path
 import tempfile
 from threading import Barrier, Event
@@ -17,6 +18,10 @@ from jasei.ia import admin, catalogo, cotas, descoberta, historico, piloto, sele
 
 
 AGORA = datetime(2026, 12, 9, 14, 0)
+IDENTIDADE_CLAUDE = CC.identidade
+IDENTIDADE_AG = AG.identidade
+CREDENCIAL_CLAUDE = CC.tem_credencial
+CREDENCIAL_AG = AG.tem_credencial_agy
 
 
 class BaseF4Tests(unittest.TestCase):
@@ -43,6 +48,8 @@ class BaseF4Tests(unittest.TestCase):
         self.mock(CC, "arq", lambda: self.base / "privado" / "contas_claude.json")
         for provedor in (CC, AG):
             self.mock(provedor, "identidade", return_value={}, side_effect=lambda c: {"email": f"{c}@example.com"})
+        self.mock(CC, "tem_credencial", return_value=True)
+        self.mock(AG, "tem_credencial_agy", return_value=True)
         self.mock(AG, "ligada", return_value=True)
         self.mock(CC, "ligado", return_value=True)
         self.mock(descoberta, "ler_inventario", return_value={"contas": {}})
@@ -682,6 +689,65 @@ class RepeticaoComandoNegadoTests(BaseF4Tests):
 
 
 class RestricoesEDecisaoSimuladaTests(BaseF4Tests):
+    def test_claude_com_email_residual_e_sem_credencial_nao_e_admitido(self):
+        perfil = self.base / "perfil-claude"
+        perfil.mkdir()
+        identidade = {"email": "claude@example.test", "org": "Org"}
+        CC._gravar({"ativo": "conta1", "perfis": [{"id": "conta1", "dir": str(perfil)}],
+                    "uso": {"conta1": self._uso_recente(identidade)}})
+        with (patch.object(CC, "identidade", new=IDENTIDADE_CLAUDE),
+              patch.object(CC, "tem_credencial", new=CREDENCIAL_CLAUDE)):
+            (perfil / ".claude.json").write_text(json.dumps({"oauthAccount": {
+                "emailAddress": identidade["email"], "organizationName": identidade["org"]}}))
+            self.assertTrue(cotas.leituras(AGORA)["conta1"]["valida"])
+            sondar = self.mock(piloto, "_renovar_sonda")
+            restricoes = {"contas": ["conta1"]}
+            d = piloto.decidir("analise", interativo=True, agora=AGORA, restricoes=restricoes)
+            self.assertFalse(d["ok"], d)
+            self.assertIsNone(d["espera_ate"])
+            sondar.assert_not_called()
+
+            (perfil / ".credentials.json").write_text('{"claudeAiOauth":{"accessToken":"simulado"}}')
+            with piloto.chamada("analise", interativo=True, agora=AGORA, restricoes=restricoes) as d:
+                self.assertTrue(d["ok"], d)
+
+    def test_gemini_apos_rotacao_usa_identidade_salva_ate_encerrar_sessao(self):
+        perfil = self.base / "perfil-agy" / "antigravity-cli"
+        logs = perfil / "log"
+        logs.mkdir(parents=True)
+        token = perfil / "antigravity-oauth-token"
+        token.write_text("credencial simulada")
+        antigo, novo = logs / "antigo.log", logs / "novo.log"
+        identidade = {"email": "gemini@example.test", "org": "Google"}
+        antigo.write_text(f"authenticated successfully as {identidade['email']}\n")
+        CC._gravar({"ativo": "conta1", "perfis": [{"id": "conta1", "dir": str(self.base / "claude")}],
+                    "uso": {"agy": self._uso_recente(identidade, grupo="Gemini Models")}})
+        self.enterContext(patch.dict(AG.CONTAS["agy"], estado_cli=perfil.parent))
+        with (patch.object(AG, "identidade", new=IDENTIDADE_AG),
+              patch.object(AG, "tem_credencial_agy", new=CREDENCIAL_AG)):
+            self.assertEqual(catalogo._identidade_conta("agy", "gemini"), identidade)
+            novo.write_text("novo log da sessão\n")
+            os.utime(antigo, ns=(1, 1))
+            self.assertEqual(AG.identidade("agy"), {})
+            self.assertEqual(catalogo._identidade_conta("agy", "gemini"), identidade)
+            self.assertTrue(cotas.leituras(AGORA)["agy"]["valida"])
+
+            sondar = self.mock(piloto, "_renovar_sonda")
+            restricoes = {"contas": ["agy"]}
+            with piloto.chamada("analise", interativo=True, agora=AGORA, restricoes=restricoes) as d:
+                self.assertTrue(d["ok"], d)
+                self.assertEqual(d["conta"], "agy")
+            token.unlink()
+            d = piloto.decidir("analise", interativo=True, agora=AGORA, restricoes=restricoes)
+            self.assertFalse(d["ok"], d)
+            self.assertIsNone(d["espera_ate"])
+            sondar.assert_not_called()
+
+    def _uso_recente(self, identidade, **extra):
+        return {**identidade, **extra, "sessao_pct": 0.1, "semana_pct": 0.1,
+                "sessao_reinicia": (AGORA + timedelta(hours=3)).isoformat(),
+                "semana_reinicia": (AGORA + timedelta(days=4)).isoformat(), "lido_em": AGORA.isoformat()}
+
     def test_codex_sem_login_nao_entra_na_sonda_nem_na_espera(self):
         AG.identidade.side_effect = None
         sondar = self.mock(piloto, "_renovar_sonda")
@@ -749,6 +815,8 @@ class RevisaoF4Tests(BaseF4Tests):
             for conta in ("agy", "agy2"):
                 cfg["contas"][conta]["grupo_cota"] = "agy"
         self.mock(catalogo, "ler", return_value=cfg)
+        if "conta1" in contas:
+            self.mock(CC, "ativo", return_value="conta1")
         return cfg
 
     def test_fim_real_e_leitura_durante_cli(self):

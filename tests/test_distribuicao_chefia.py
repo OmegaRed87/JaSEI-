@@ -169,7 +169,10 @@ class DistribuicaoTests(TestCase):
         for pedido, marcador, esperados in (
             ("Avaliar o pedido anexo", "Elaboração de Orçamento Infra", []),
             ("Comprar material de expediente para a escola", "Convênios", ["m939021"]),
+            ("Adquirir materiais de expediente para a escola", "Convênios", ["m939021"]),
             ("Encaminhar expediente da escola", "Convênios", ["m939021"]),
+            ("Elaborar orçamento de aquisição de materiais para pavimentação asfáltica",
+             "Elaboração de Orçamento Infra", ["m1526111", "m1526731"]),
         ):
             with self.subTest(pedido=pedido):
                 processo = replace(base, pedido=pedido, marcadores=(marcador,))
@@ -180,9 +183,13 @@ class DistribuicaoTests(TestCase):
         for pedido, especialidade in (
             ("Elaborar projetos arquitetônico e elétrico para a escola", ""),
             ("Elaborar o projeto da Fundação Municipal de Ensino", ""),
+            ("Elaborar projeto de Fundação Municipal de Ensino", ""),
+            ("Elaborar projeto de Fundação de Saúde", ""),
+            ("Elaborar projeto elétrico de Fundação Municipal de Ensino", "Projetista · Elétrico"),
             ("Elaborar o projeto da Fundação Escola Municipal", ""),
             ("Elaborar o projeto arquitetônico da escola", "Projetista · Arquitetura"),
             ("Dimensionamento de fundações profundas", "Projetista · Estrutural"),
+            ("Elaborar projeto de Fundação Profunda", "Projetista · Estrutural"),
         ):
             with self.subTest(pedido=pedido):
                 processo = D.Processo(N1, self.base, pedido, (), "", "", False, True,

@@ -233,13 +233,23 @@ def contas_com_login(cfg):
     por_catalogo = ligado()
     disponiveis = set()
     for conta, dados in cfg["contas"].items():
-        claude = dados["fabricante"] == "claude"
+        fabricante = dados["fabricante"]
+        claude = fabricante == "claude"
         ativa = (catalogo.conta_ligada(cfg, conta) if por_catalogo else
                  CC.ligado(conta) if claude else AG.ligada(conta))
-        if ativa:
-            ident = CC.identidade(conta) if claude else AG.identidade(conta) if conta in AG.CONTAS else {}
-            if ident and ident.get("email"):
-                disponiveis.add(conta)
+        if not ativa:
+            continue
+        if claude:
+            ident = CC.identidade(conta) if CC.tem_credencial(conta) else {}
+        elif conta not in AG.CONTAS:
+            continue
+        elif fabricante == "gemini":
+            # O log pode rodar com a sessão aberta. A credencial continua no perfil.
+            ident = catalogo._identidade_conta(conta, fabricante) if AG.tem_credencial_agy(conta) else {}
+        else:
+            ident = AG.identidade(conta)
+        if ident.get("email"):
+            disponiveis.add(conta)
     return disponiveis
 
 

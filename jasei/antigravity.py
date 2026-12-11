@@ -229,6 +229,7 @@ def ler_uso(conta, grupo=None, *, forcar=False):
 
 
 MODELO_SONDA_CODEX = "gpt-6-luna"
+ARQ_CREDENCIAL_AGY = "antigravity-oauth-token"
 
 
 def _chamada_minima_codex(conta):
@@ -256,6 +257,11 @@ def _chamada_minima_codex(conta):
             # 2026-12-06.8 (dono): a sonda do Codex também usa IA.
             N.evento("chamada_ia", finalidade="plano", chat=N.chat_de_ia(), conta=conta, modelo=escolhido,
                      codigo=codigo, segundos=round(time.time() - inicio), **_tokens_codex(conta, Path(tmp), inicio))
+
+
+def tem_credencial_agy(conta):
+    estado = CONTAS[conta]["estado_cli"] / "antigravity-cli"
+    return (estado / ARQ_CREDENCIAL_AGY).is_file()
 
 
 def identidade(conta):
@@ -513,7 +519,7 @@ def _preparar_estado_avulso(conta, home, pilha):
     else:
         estado /= "antigravity-cli"
         copia /= "antigravity-cli"
-        nomes = ("antigravity-oauth-token", "installation_id", "jetski_state.pbtxt", "settings.json")
+        nomes = (ARQ_CREDENCIAL_AGY, "installation_id", "jetski_state.pbtxt", "settings.json")
     copia.mkdir(parents=True)
     for nome in nomes:
         origem = estado / nome

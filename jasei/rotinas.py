@@ -157,6 +157,14 @@ ETAPAS_ROTINA = {"varredura": "1. varredura completa das caixas", "analise": "2.
 RETOMADA = {"id": 0, "msg": None, "escolhido": False}
 
 
+def _gravar_estado_rotina(estado):
+    try:
+        (N.BASE / "estado").mkdir(parents=True, exist_ok=True)
+        N._gravar_json_atomico(N.BASE / "estado" / "_rotina.json", estado)
+    except Exception as e:
+        print(f"(não gravei o estado da rotina: {e})")
+
+
 def gravar_rotina(**campos):
     """Guarda em estado/_rotina.json a noite, se a rotina está em curso e em que etapa: é o que permite retomá-la
     quando o robô reinicia (reinstalação, queda de energia, serviço reiniciado)."""
@@ -174,14 +182,10 @@ def gravar_rotina(**campos):
                     ROTINA[k] = v
             ROTINA["_carregado"] = True
         ROTINA.update(campos)
-        try:
-            (N.BASE / "estado").mkdir(parents=True, exist_ok=True)
-            campos = ("ultima", "em_curso", "etapa", "inicio", "parou_em", "recuperada", "recuperacao_em_curso",
-                      "espera_ia", "espera_fundo_ia", "espera_continua_ia", "saidas_feitas", "caixas_feitas",
-                      "revisoes_por_caixa", "revisoes_validas", "revisoes_alertas")
-            N._gravar_json_atomico(N.BASE / "estado" / "_rotina.json", {k: ROTINA.get(k, "") for k in campos})
-        except Exception as e:
-            print(f"(não gravei o estado da rotina: {e})")
+        campos = ("ultima", "em_curso", "etapa", "inicio", "parou_em", "recuperada", "recuperacao_em_curso",
+                  "espera_ia", "espera_fundo_ia", "espera_continua_ia", "saidas_feitas", "caixas_feitas",
+                  "revisoes_por_caixa", "revisoes_validas", "revisoes_alertas")
+        _gravar_estado_rotina({k: ROTINA.get(k, "") for k in campos})
 
 
 def _hora_local(prazo):
@@ -3006,19 +3010,41 @@ def _restaurar_esperas_ia(rot):
                       "espera_fundo_ia", "espera_continua_ia"):
             if campo in rot:
                 ROTINA[campo] = rot[campo]
+        campos_rotina = {}
         if espera := rot.get("espera_ia"):
-            agora = datetime.now()
-            campos = dict(em_curso=False, ultima=rot.get("ultima", ""), etapa=rot.get("etapa", ""),
-                          parou_em=rot.get("parou_em", ""), inicio=rot.get("inicio", ""))
-            if (espera.get("noite") == f"noite {AN.data_da_noite(agora).isoformat()}"
-                    and AN.dentro_da_rotina(agora=agora)):
-                previsao = _hora_local(espera.get("previsao_virada", espera.get("espera_ate")))
-                normalizada = {**espera, "previsao_virada": previsao.isoformat() if previsao else None,
-                               "espera_ate": prazo_da_espera(espera.get("espera_ate"), agora).isoformat()}
-                if normalizada != espera:
-                    gravar_rotina(espera_ia=normalizada, **campos)
-                    return
-            ROTINA.update(espera_ia=espera, **campos)
+            campos_rotina = dict(em_curso=False, ultima=rot.get("ultima", ""), etapa=rot.get("etapa", ""),
+                                 parou_em=rot.get("parou_em", ""), inicio=rot.get("inicio", ""))
+            ROTINA.update(espera_ia=espera, **campos_rotina)
+        campos_espera = ("espera_ia", "espera_fundo_ia", "espera_continua_ia")
+        if not any(rot.get(campo) for campo in campos_espera):
+            return
+        agora = datetime.now()
+        if not AN.dentro_da_rotina(agora=agora):
+            return
+        noite = f"noite {AN.data_da_noite(agora).isoformat()}"
+        alteradas = {}
+        for campo in campos_espera:
+            espera = rot.get(campo)
+            if not espera or espera.get("noite") != noite:
+                continue
+            previsao = _hora_local(espera.get("previsao_virada", espera.get("espera_ate")))
+            tentativa = prazo_da_espera(espera.get("espera_ate"), agora)
+            if campo == "espera_fundo_ia":
+                # Deixa tempo para o laço acordar antes do corte. A contínua também roda de dia.
+                limite = AN.fim_da_noite(agora) - timedelta(seconds=30)
+                if agora < limite:
+                    tentativa = min(tentativa, limite)
+            normalizada = {**espera, "previsao_virada": previsao.isoformat() if previsao else None,
+                           "espera_ate": tentativa.isoformat()}
+            if normalizada != espera:
+                alteradas[campo] = normalizada
+        if alteradas:
+            if "espera_ia" in alteradas:
+                gravar_rotina(**campos_rotina, **alteradas)
+            else:
+                # A decisão de retomar a execução interrompida usa o retrato salvo.
+                ROTINA.update(alteradas)
+                _gravar_estado_rotina({**rot, **alteradas})
 
 
 def retomar_depois_de_reiniciar(ex, rot):
