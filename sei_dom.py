@@ -1073,11 +1073,14 @@ _RECUSA_RESUMO = re.compile(
     r"|(?:fazer|gerar|escrever|produzir)\s+(?:o\s+|um\s+)?resumo)"
     r"|(?:tenho|tive)\s+acesso)\b", re.I,
 )
+_ARQUIVO_OU_TEXTO = r"(?:arquivo|texto)(?:\s+(?:com\s+(?:as\s+)?|de\s+|das\s+)anotações)?"
 _SEM_ANOTACOES_REFERENCIA = re.compile(
     r"^(?:(?:desculpe|lamento)[,.!]\s*(?:mas\s+)?)?"
-    r"(?:(?:ainda\s+)?não\s+recebi\s+(?:o\s+arquivo\s+com\s+)?(?:as\s+)?anotações"
-    r"|(?:as\s+)?anotações\s+(?:ainda\s+)?não\s+foram\s+(?:fornecidas|enviadas)"
-    r"|(?:o\s+)?arquivo\s+com\s+(?:as\s+)?anotações\s+(?:ainda\s+)?não\s+foi\s+(?:fornecido|enviado))\b", re.I,
+    rf"(?:(?:ainda\s+)?não\s+recebi\s+(?:(?:o\s+)?{_ARQUIVO_OU_TEXTO}|(?:as\s+)?anotações)\b"
+    rf"|(?:(?:o\s+)?{_ARQUIVO_OU_TEXTO}|(?:as\s+)?anotações)\s+(?:ainda\s+)?"
+    r"(?:não\s+(?:foi|foram)\s+(?:fornecid|enviad|anexad|recebid)(?:o|as)"
+    r"|não\s+(?:(?:está|estão)\s+)?disponíve(?:l|is)|(?:está|estão)\s+(?:ausentes?|indisponíve(?:l|is)))\b"
+    rf"|(?:ausência\s+(?:do|de)\s+|não\s+há\s+|sem\s+(?:o\s+)?){_ARQUIVO_OU_TEXTO}[.!?]?$)", re.I,
 )
 
 
@@ -1299,10 +1302,18 @@ def ler_completo(eds, pedido, palavras, rodar, progresso=lambda *a: None, parar=
                     if not any(item[:2] == [relevante, extra] for item in extras):
                         extras.append([relevante, extra, autores])
             for uid, linha in novas.items():
-                if uid in linhas and linhas[uid][0] and not linha[0]:
-                    continue
+                if uid in linhas and linhas[uid][0]:
+                    if not linha[0]:
+                        continue
+                    texto = linhas[uid][1]
+                    separador = " (continua:) "
+                    if linha[1] not in texto.split(separador):
+                        texto = f"{texto}{separador}{linha[1]}"
+                    linha = (True, texto)
+                    autores_linhas[uid] = list(dict.fromkeys(autores_linhas.get(uid, []) + autores))
+                else:
+                    autores_linhas[uid] = autores
                 linhas[uid] = linha
-                autores_linhas[uid] = autores
             reg = {"ok": fim and not faltam, "fim": fim, "total": p["total"],
                    "versao_validacao": VERSAO_VALIDACAO_PARTE,
                    "ids": p["ids"], "faltam": faltam, "quando": datetime.now().isoformat(timespec="minutes")}

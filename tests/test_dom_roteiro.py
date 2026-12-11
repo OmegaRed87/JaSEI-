@@ -290,6 +290,25 @@ class RoteiroDiarioTests(unittest.TestCase):
                 self.assertIn(anotacao, rodar.call_args.args[1])
                 self.assertEqual(dm.ler_leitura(eds, completa["chave"])["modelo"], ["opus", "sonnet"])
 
+    def test_repeticao_com_duas_estrelas_preserva_fatos_e_autoria(self):
+        eds = [{"dia": "2026-12-09", "num": 1, "letra": "A", "paginas": ["Texto do ato."],
+                "atos": [{"titulo": "Aditivo", "secao": "", "pag": 1}]}]
+        prazo = "Prorroga a obra por 30 dias."
+        reajuste = "Reajusta o preço em 5%."
+        for segunda in (reajuste, prazo):
+            with self.subTest(segunda=segunda), TemporaryDirectory() as tmp, patch.object(dm, "PASTA", Path(tmp)):
+                rodar = Mock(side_effect=[
+                    (True, f"A01 | ★ | {prazo}", "sonnet"),
+                    (True, f"A01 | ★ | {segunda}\nFIM DA PARTE 1/1", "opus"),
+                    (True, "Resumo do aditivo", "opus"),
+                ])
+                completa = dm.ler_completo(eds, "padrao", [], rodar)
+                self.assertTrue(completa["ok"])
+                entrada_resumo = rodar.call_args.args[1]
+                self.assertEqual(entrada_resumo.count(prazo), 1)
+                self.assertIn(segunda, entrada_resumo)
+                self.assertEqual(dm.ler_leitura(eds, completa["chave"])["modelo"], ["opus", "sonnet"])
+
     def test_marcador_rejeitado_sem_anotacao_nao_atribui_autoria(self):
         eds = [{"dia": "2026-12-09", "num": 1, "letra": "A", "paginas": ["Texto do ato."],
                 "atos": [{"titulo": "Portaria", "secao": "", "pag": 1}]}]

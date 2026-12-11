@@ -107,6 +107,18 @@ class ComparacaoTests(unittest.TestCase):
                 self.assertIn("A3", medida["perdidas"])
                 self.assertEqual(medida["perdidas_seinfra"], esperadas)
 
+    def test_gercon_da_saude_com_sigla_na_secao(self):
+        from jasei.dom_medicao import comparar_marcas
+
+        gold = {"A01": [True, "Extrato do contrato da GERCON."]}
+        teste = {"A01": [False, "Extrato do contrato."]}
+        for secao in ("Secretaria Municipal de Saúde", "Secretaria Municipal de Saúde (SMS)"):
+            with self.subTest(secao=secao):
+                atos = {"A01": {"titulo": "Portaria GERCON/SMS", "secao": secao}}
+                medida = comparar_marcas(gold, teste, atos)
+                self.assertEqual(medida["perdidas"], ["A01"])
+                self.assertEqual(medida["perdidas_seinfra"], [])
+
 
 class MedicaoTests(unittest.TestCase):
     def mock(self, alvo, nome, **opcoes):
@@ -254,6 +266,29 @@ class MedicaoTests(unittest.TestCase):
                 dm.gravar_leitura(eds, chave, {**ref, "final": recusa})
                 D.dom_teste_modelos()
                 rodar.assert_called_once()
+                relatorio, referencia, _ = [envio.args[1] for envio in anexo.call_args_list]
+                self.assertEqual(referencia.parent.parent, dm.pasta_do_dia(dia))
+                self.assertEqual(referencia.read_text(encoding="utf-8"), ref["final"])
+                self.assertIn("2026-11-28: resumo guardado inválido", relatorio.read_text(encoding="utf-8"))
+
+    def test_busca_recente_pula_resumo_sem_insumo_e_usa_a_edicao_anterior(self):
+        _, dia, anexo, leitura = self.preparar_medicao(leitura_real=True)
+        recente = date(2026, 11, 28)
+        self.mock(D, "datetime").now.return_value = datetime(2026, 11, 28, 10, 30)
+        self.mock(D.Q, "pct_semana", return_value="0% da semana")
+        ref = {**json.loads(leitura.read_bytes()), "modelo": "opus"}
+        edicoes = dm.edicoes_locais.side_effect
+        dm.edicoes_locais.side_effect = lambda data: edicoes(data) if data in (dia, recente) else []
+        eds = dm.edicoes_locais(recente)
+        chave = dm.chave_leitura(eds, "padrao", [])
+        self.mock(D, "dom_claude", return_value=(True, "A01 | · | Portaria\nFIM DA PARTE 1/1", "haiku"))
+        for recusa in ("O arquivo de anotações não foi enviado.", "As anotações não foram anexadas.",
+                       "O texto não foi recebido.", "O arquivo não está disponível.", "Texto não disponível.",
+                       "Ausência do texto das anotações."):
+            with self.subTest(recusa=recusa):
+                anexo.reset_mock()
+                dm.gravar_leitura(eds, chave, {**ref, "final": recusa})
+                D.dom_teste_modelos()
                 relatorio, referencia, _ = [envio.args[1] for envio in anexo.call_args_list]
                 self.assertEqual(referencia.parent.parent, dm.pasta_do_dia(dia))
                 self.assertEqual(referencia.read_text(encoding="utf-8"), ref["final"])

@@ -7,7 +7,9 @@ from statistics import mean
 
 _UNIDADES_SEINFRA = re.compile(r"\b(?:SEINFRA|Infraestrutura\s+Urbana|SUPOSI|DIRPPO|GEREST|GERAAM)\b", re.I)
 _GERCON = re.compile(r"\bGERCON\b", re.I)
-_SAUDE = r"\b(?:SMS|(?:Secretaria\s+(?:Municipal\s+)?de\s+)?Sa[úu]de)\b"
+_NOME_SAUDE = r"(?:Secretaria\s+(?:Municipal\s+)?de\s+)?Sa[úu]de"
+_SAUDE = rf"\b(?:SMS|{_NOME_SAUDE})\b"
+_SECAO_SAUDE = re.compile(rf"(?:SMS|{_NOME_SAUDE}(?:\s*\(\s*SMS\s*\))?)", re.I)
 _GERCON_SAUDE = re.compile(
     rf"\bGERCON\b(?:\)?\s*[/·–-]\s*|\s*\(\s*|\s+da\s+){_SAUDE}"
     rf"|{_SAUDE}\s*[/·–-]\s*\bGERCON\b", re.I,
@@ -54,7 +56,7 @@ def comparar_marcas(gold: dict, teste: dict, atos: dict) -> dict:
             perdidas.append(uid)
             ato = atos.get(uid, {})
             titulo, secao = ato.get("titulo", ""), ato.get("secao", "")
-            gercon_da_saude = bool(_GERCON_SAUDE.search(titulo) and re.fullmatch(_SAUDE, secao.strip(), re.I))
+            gercon_da_saude = bool(_GERCON_SAUDE.search(titulo) and _SECAO_SAUDE.fullmatch(secao.strip()))
             if eh_seinfra(" ".join((titulo, secao, anotacao)), gercon_da_saude=gercon_da_saude):
                 perdidas_seinfra.append(uid)
     return {"concordancia": iguais / len(gold) if gold else 0.0, "estrelas_gold": estrelas_gold,
