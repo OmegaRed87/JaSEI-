@@ -721,6 +721,8 @@ def atualizar_leituras(agora=None, todas=False):
 
 def atualizar_gemini(agora=None, *, todas=False):
     for pid in AG.CONTAS:
+        if AG.eh_codex(pid) and not AG.identidade(pid):
+            continue
         if todas or (AG.disponivel(pid) and not leitura_vale(pid, agora)):
             AG.ler_uso(pid)
 
@@ -754,6 +756,8 @@ def atualizar_uso_periodico(agora=None, intervalo_min=None, forcar=False):
             codex = AG.eh_codex(pid)
             if externa:
                 login = AG.identidade(pid)
+                if codex and not login:
+                    continue
                 if not codex:
                     login = login or (d.get("identidades") or {}).get(pid, {})
             else:

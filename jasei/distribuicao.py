@@ -7,6 +7,7 @@ from pathlib import Path
 import re
 from tempfile import TemporaryDirectory
 from time import monotonic
+from unicodedata import normalize
 from uuid import uuid4
 
 import sei_resumo as R
@@ -25,6 +26,7 @@ class Processo:
     anotado: bool
     visualizado: bool
     classificacao: str = ""
+    pedido_completo: str = ""
 
 
 @dataclass
@@ -41,6 +43,7 @@ class Revisao:
     escolhas: dict = field(default_factory=dict)
     plano: list | None = None
     rodizio: dict | None = None
+    carga: Counter | None = None
 
 
 _SESSOES = {}
@@ -80,19 +83,23 @@ def _processo_da_pasta(pasta, catalogo):
     anotado = dados.get("anotacao") or _registro_recente(registros, "anotacao_aplicada", dados)
     return Processo(numero, pasta, " ".join(pedido.split())[:160] if isinstance(pedido, str) else "",
                     marcadores, sugestao if sugestao in catalogo else "", responsavel, bool(anotado),
-                    not dados.get("nao_visualizado"), str(analise.get("classificacao") or ""))
+                    not dados.get("nao_visualizado"), str(analise.get("classificacao") or ""),
+                    R.texto(analise.get("pedido")))
 
 
-def processos_da_caixa(chat, catalogo, *, apenas_pendentes=True):
+def processos_da_caixa(chat, catalogo, *, apenas_pendentes=True, carga=None):
     processos = {}
     caixa = (sei_unidades.raiz() / "caixa").resolve()
     for pasta in R.pastas_da_caixa():
         if not pasta.resolve().is_relative_to(caixa):
             continue
         p = _processo_da_pasta(pasta, catalogo)
-        if p and not (apenas_pendentes and p.marcadores and p.responsavel) and US.pode_ver_processo(chat, p.numero):
+        if p:
             processos[p.numero] = p
-    return processos
+    if carga is not None:
+        carga.update(p.responsavel for p in processos.values() if p.responsavel)
+    return {n: p for n, p in processos.items()
+            if not (apenas_pendentes and p.marcadores and p.responsavel) and US.pode_ver_processo(chat, n)}
 
 
 def _base_sugestao(processo):
@@ -116,15 +123,73 @@ def sugestao_vigente_no_disco(item):
     equipe, assuntos = sei_unidades.equipe(unidade)
     if not p or p.numero != item["numero"] or not _item_vigente(p, item, equipe):
         return False
-    return not item.get("matricula") or item["matricula"] in destinos(equipe, assuntos, p)
+    return not item.get("matricula") or item["matricula"] in destinos(equipe, assuntos, p, unidade=unidade)
 
 
 def equipe_sei(equipe):
     return {m: p for m, p in equipe.items() if p.get("usa_sei") is True and re.fullmatch(r"m\d+", m)}
 
 
-def destinos(equipe, assuntos, processo, marcador=""):
+_PESSOAL = (r"pessoal|rh|recursos humanos|estagio probatorio|progressao (?:horizontal|funcional)|"
+            r"frequencia funcional|folha de pagamento|ferias|licenca (?:premio|medica|maternidade|paternidade)")
+_DRENAGEM = r"drenag\w*|corregos?|galerias? (?:de )?(?:aguas )?pluvia(?:l|is)|bocas? de lobo"
+_PAVIMENTACAO = r"paviment\w*|terraplen\w*|recape\w*|asfalt\w*"
+_CIVIL = r"arquitet\w*|escolas?|cmeis?|predios?|pracas?|edific\w*|imovel|imoveis|parques?"
+_PROJETOS = {
+    "drenagem": _DRENAGEM,
+    "pavimentacao": _PAVIMENTACAO,
+    "eletrico": r"eletri\w*|iluminacao|subestac\w*",
+    "estrutural": r"estrutur\w*|fundac\w*",
+    "hidrossanitario": r"hidrossanit\w*|sanitar\w*|esgot\w*|instalac\w* hidraul\w*",
+    "acessibilidade": r"acessib\w*|piso tatil",
+}
+_ORCAMENTOS = {"infraestrutura": rf"{_DRENAGEM}|{_PAVIMENTACAO}|oaes?|taludes?|pontes?|viadutos?",
+               "civil": _CIVIL}
+_ORCAMENTOS_GENERICOS = {"infraestrutura": r"infraestrutura|infra", "civil": r"civil|reformas?"}
+
+
+def _normalizar(texto):
+    return normalize("NFKD", texto.lower()).encode("ascii", "ignore").decode()
+
+
+def _tem(texto, palavras):
+    return re.search(rf"\b(?:{palavras})\b", texto) is not None
+
+
+def _disciplinas(regras, texto):
+    return [nome for nome, palavras in regras.items() if _tem(texto, palavras)]
+
+
+def destinos(equipe, assuntos, processo, marcador="", *, unidade=None):
     equipe = equipe_sei(equipe)
+    unidade = unidade or sei_unidades.ativa()
+    if unidade in ("GEREST", "GERCON"):
+        pedido = _normalizar(f"{processo.pedido} {processo.pedido_completo}")
+        marcadores = _normalizar(" ".join(processo.marcadores or (marcador or processo.sugestao,)))
+        pessoal = _tem(pedido, _PESSOAL) or _tem(marcadores, _PESSOAL)
+        if unidade == "GEREST":
+            if pessoal:
+                return [m for m, p in equipe.items() if p.get("area") == "Administrativo"]
+            if _normalizar(processo.classificacao) != "elaboracao de estudo, projeto ou termo de referencia":
+                return [m for m, p in equipe.items() if p.get("especialidade", "").startswith("Analista")]
+            disciplinas = _disciplinas(_PROJETOS, pedido) or _disciplinas(_PROJETOS, marcadores)
+            if not disciplinas and _tem(pedido, rf"{_CIVIL}|reformas?"):
+                disciplinas = ["arquitetura"]
+            if len(disciplinas) == 1:
+                return [m for m, p in equipe.items()
+                        if (especialidade := _normalizar(p.get("especialidade", ""))).startswith("projetista")
+                        and _tem(especialidade, disciplinas[0])]
+        else:
+            if (pessoal or _tem(marcadores, r"licitac\w*|administrativ\w*")
+                    or _tem(pedido, r"(?:rotina|assunto|expediente|demanda|gestao) administrativ\w*")):
+                return [m for m, p in equipe.items() if p.get("area") == "Gerência"]
+            disciplinas = (_disciplinas(_ORCAMENTOS, pedido) or _disciplinas(_ORCAMENTOS_GENERICOS, pedido)
+                           or _disciplinas(_ORCAMENTOS, marcadores)
+                           or _disciplinas(_ORCAMENTOS_GENERICOS, marcadores))
+            if len(disciplinas) == 1:
+                return [m for m, p in equipe.items() if _normalizar(p.get("area", "")) == disciplinas[0]
+                        and _normalizar(p.get("especialidade", "")).startswith("orcamentista")]
+        return []
     for nome in (*processo.marcadores, marcador or processo.sugestao):
         candidatos = assuntos.get(nome)
         if isinstance(candidatos, list):
@@ -152,6 +217,8 @@ def _chave_rodizio(candidatos):
 
 def sugerir_plano(revisao, rodizio):
     ultimos = rodizio.copy()
+    carga = (revisao.carga.copy() if revisao.carga is not None
+             else Counter(p.responsavel for p in revisao.processos if p.responsavel))
     plano = []
     for processo in revisao.processos:
         if not processo.visualizado:
@@ -159,14 +226,19 @@ def sugerir_plano(revisao, rodizio):
         escolhas = {}
         if not processo.marcadores and processo.sugestao:
             escolhas["marcador"] = processo.sugestao
-        candidatos = destinos(revisao.equipe, revisao.assuntos, processo)
+        candidatos = destinos(revisao.equipe, revisao.assuntos, processo, unidade=revisao.unidade)
         if not processo.responsavel and candidatos:
             chave = _chave_rodizio(candidatos)
             ultimo = ultimos.get(chave)
             i = (candidatos.index(ultimo) + 1) % len(candidatos) if ultimo in candidatos else 0
-            escolhas["matricula"] = candidatos[i]
+            preferencia = candidatos[i:] + candidatos[:i]
+            escolhido = preferencia[0]
+            if revisao.unidade in ("GEREST", "GERCON"):
+                escolhido = min(preferencia, key=lambda m: carga[m])
+                carga[escolhido] += 1
+            escolhas["matricula"] = escolhido
             if len(candidatos) > 1:
-                ultimos[chave] = candidatos[i]
+                ultimos[chave] = escolhido
         if item := montar_item(processo, escolhas, revisao.equipe):
             plano.append({**item, "base_sugestao": _base_sugestao(processo)})
     return plano
@@ -187,11 +259,12 @@ def abrir(msg_id=None):
         return _responder(msg_id, "🔒 Distribuição disponível para a chefia desta unidade.")
     equipe, assuntos = sei_unidades.equipe(unidade)
     marcadores = sei_unidades.marcadores(unidade)
-    processos = list(processos_da_caixa(chat, marcadores).values())
+    carga = Counter()
+    processos = list(processos_da_caixa(chat, marcadores, carga=carga).values())
     if not processos:
         _SESSOES.pop(chat, None)
         return _responder(msg_id, f"Todos os processos disponíveis da {unidade} têm responsável e marcador.")
-    revisao = Revisao(unidade, processos, marcadores, equipe, assuntos)
+    revisao = Revisao(unidade, processos, marcadores, equipe, assuntos, carga=carga)
     _SESSOES[chat] = revisao
     return mostrar(revisao, msg_id)
 
@@ -226,12 +299,15 @@ def mostrar(revisao, msg_id):
                 prefixo = "✓ " if escolhas.get("marcador") == m else "⭐ " if m == processo.sugestao else ""
                 linhas.append([botao(prefixo + m, f"m:{i}")])
         if not processo.responsavel:
-            sugeridos = destinos(revisao.equipe, revisao.assuntos, processo, escolhas.get("marcador", ""))
+            sugeridos = destinos(revisao.equipe, revisao.assuntos, processo, escolhas.get("marcador", ""),
+                                 unidade=revisao.unidade)
+            if revisao.carga is not None and revisao.unidade in ("GEREST", "GERCON"):
+                sugeridos.sort(key=lambda m: revisao.carga[m])
             equipe = list(equipe_sei(revisao.equipe).items())
             grupos = defaultdict(list)
             if sugeridos:
                 indices = {m: i for i, (m, _) in enumerate(equipe)}
-                grupos["Sugestões pelo marcador"] = [botao(("✓ " if m == responsavel else "⭐ ") + revisao.equipe[m]["nome"],
+                grupos["Sugestões de responsável"] = [botao(("✓ " if m == responsavel else "⭐ ") + revisao.equipe[m]["nome"],
                                                            f"s:{indices[m]}") for m in sugeridos]
             for i, (matricula, pessoa) in enumerate(equipe):
                 if matricula not in sugeridos:
@@ -402,7 +478,8 @@ def registrar_resultado(plano, atuais, resultado, chat, revisao):
             N.evento("erro", onde="registro da distribuição", processo=numero, erro=str(erro)[:200])
             falhas.append(numero)
         if rodizio is not None and "atribuicao_aplicada" in registros:
-            candidatos = destinos(revisao.equipe, revisao.assuntos, atuais[numero], item.get("marcador", ""))
+            candidatos = destinos(revisao.equipe, revisao.assuntos, atuais[numero], item.get("marcador", ""),
+                                  unidade=revisao.unidade)
             if len(candidatos) > 1:
                 rodizio[_chave_rodizio(candidatos)] = item["matricula"]
     if rodizio is not None and rodizio != revisao.rodizio:

@@ -1743,9 +1743,12 @@ async def _gravar_marcador(page, estado, numero, nome):
     return f"marcador '{nome}' posto"
 
 
-async def _gravar_anotacao(page, estado, numero, texto):
+async def _gravar_anotacao(page, estado, numero, texto, anotacao_de=None):
     tela = await _abrir_tela(page, estado, numero, "anotacao")
-    if await _ler_anotacao(tela):
+    atual = await _ler_anotacao(tela)
+    if anotacao_de is not None and atual.split() != anotacao_de.split():
+        return "anotação atual difere da esperada; nada feito"
+    if anotacao_de is None and atual:
         return "já tinha anotação; nada feito"
     await tela.locator("#txaDescricao").fill(texto)
     if await tela.locator("#chkSinPrioridade").is_checked():
@@ -1793,13 +1796,17 @@ def _opcao_da_matricula(opcoes, matricula):
     return candidatas[0]
 
 
-async def _gravar_atribuicao(page, estado, numero, matricula):
+async def _gravar_atribuicao(page, estado, numero, matricula, trocar_de=None):
     sigla = "SEINFRA/" + sei_unidades.ativa()
     atual = await _atribuido_na_unidade(page, estado, numero, sigla)
-    if atual:
+    if trocar_de is not None and atual != trocar_de:
+        return f"responsável atual: {atual or 'nenhum'} (esperava {trocar_de}); nada feito"
+    if trocar_de is None and atual:
         return f"já atribuído a {atual}; nada feito"
     tela = await _abrir_tela(page, estado, numero, "atribuir")
-    _, _, opcoes = await _ler_atribuicao(tela)
+    selecionado, rotulo_atual, opcoes = await _ler_atribuicao(tela)
+    if trocar_de is not None and selecionado and (selecionado, rotulo_atual) != _opcao_da_matricula(opcoes, trocar_de):
+        return "responsável mudou na tela de atribuição; nada feito"
     valor, rotulo = _opcao_da_matricula(opcoes, matricula)
     await tela.locator("#selAtribuicao").select_option(value=valor)
     if (await _ler_atribuicao(tela))[:2] != (valor, rotulo):
@@ -1825,11 +1832,14 @@ async def ver_unidades(page, estado, numeros):
     return {"ok": True, "acao": "ver-unidades", "itens": saida, "mensagem": "lido"}
 
 
-def _validar_plano_distribuicao(plano):
+_CONDICOES_DISTRIBUICAO = {"trocar_de": "matricula", "anotacao_de": "anotacao"}
+
+
+def _validar_plano_distribuicao(plano, *, admin=False):
     if not isinstance(plano, list) or not plano:
         raise ValueError("O plano deve conter uma lista de itens.")
     acoes = {"marcador", "matricula", "anotacao"}
-    campos = {"numero", "responsavel_nota", "base_sugestao"} | acoes
+    campos = {"numero", "responsavel_nota", "base_sugestao"} | acoes | _CONDICOES_DISTRIBUICAO.keys()
     for i, item in enumerate(plano, 1):
         if not isinstance(item, dict):
             raise ValueError(f"Item {i}: esperado um objeto.")
@@ -1841,12 +1851,18 @@ def _validar_plano_distribuicao(plano):
             raise ValueError(f"{nome}: número de processo inválido.")
         if item.keys() - campos or not item.keys() & acoes:
             raise ValueError(f"{nome}: campos desconhecidos ou nenhuma ação.")
-        for chave in item.keys() & (acoes | {"responsavel_nota"}):
+        for chave in item.keys() & (acoes | {"responsavel_nota"} | _CONDICOES_DISTRIBUICAO.keys()):
             valor = item[chave]
             if not isinstance(valor, str) or not valor.strip():
                 raise ValueError(f"{nome}: campo '{chave}' vazio ou inválido.")
-            if chave in ("matricula", "responsavel_nota") and not re.fullmatch(r"m[0-9]+", valor):
+            if chave in ("matricula", "responsavel_nota", "trocar_de") and not re.fullmatch(r"m[0-9]+", valor):
                 raise ValueError(f"{nome}: matrícula inválida em '{chave}'.")
+        for condicao, acao in _CONDICOES_DISTRIBUICAO.items():
+            if condicao in item:
+                if not admin or "base_sugestao" in item:
+                    raise ValueError(f"{nome}: '{condicao}' é reservado ao plano manual do administrador.")
+                if acao not in item:
+                    raise ValueError(f"{nome}: '{condicao}' exige '{acao}'.")
         if "responsavel_nota" in item and "anotacao" not in item:
             raise ValueError(f"{nome}: 'responsavel_nota' exige 'anotacao'.")
         if "base_sugestao" in item:
@@ -1871,7 +1887,7 @@ async def aplicar_lote(page, estado, plano, *, relatar=None):
         return {"ok": ok, "acao": "aplicar-lote", "itens": feito, "mensagem": mensagem}
 
     try:
-        _validar_plano_distribuicao(plano)
+        _validar_plano_distribuicao(plano, admin=estado.get("distribuicao_admin") is True)
     except ValueError as e:
         return resultado(False, str(e))
     if not callable(estado.get("autorizar_distribuicao")):
@@ -1908,7 +1924,7 @@ async def aplicar_lote(page, estado, plano, *, relatar=None):
                     relatar(resultado(False, f"Execução interrompida durante {chave} em {numero}."))
                 if chave == "marcador" and marcadores:
                     r[chave] = "já tinha marcador; nada feito"
-                elif chave == "atribuir" and responsavel:
+                elif chave == "atribuir" and responsavel and "trocar_de" not in item:
                     r[chave] = f"já atribuído a {responsavel}; nada feito"
                 elif chave == "atribuir" and base is not None:
                     esperados = [item["marcador"]] if item.get("marcador") else base["marcadores"]
@@ -1921,7 +1937,9 @@ async def aplicar_lote(page, estado, plano, *, relatar=None):
                     if atual != item["responsavel_nota"]:
                         r[chave] = "responsável mudou; nada feito"
                 if chave not in r:
-                    r[chave] = await fn(page, estado, numero, valor)
+                    condicao = {"atribuir": "trocar_de", "anotacao": "anotacao_de"}.get(chave)
+                    kwargs = {condicao: item[condicao]} if condicao in item else {}
+                    r[chave] = await fn(page, estado, numero, valor, **kwargs)
                 if relatar:
                     relatar(resultado(False, f"Execução interrompida após {chave} em {numero}."))
         except AcessoDistribuicaoRevogado as e:
@@ -1978,13 +1996,14 @@ async def principal(args):
     if acao == "aplicar-lote":
         try:
             plano = json.loads(Path(args[1]).read_text(encoding="utf-8"))
-            _validar_plano_distribuicao(plano)
             chat = int(os.environ.get("SEI_DISTRIBUICAO_CHAT", "0"))
-            if not chat:
-                raise ValueError("A distribuição exige confirmação da chefia pelo robô.")
-            from jasei import usuarios
+            from jasei import nucleo, usuarios
             from jasei.distribuicao import sugestao_vigente_no_disco
 
+            estado["distribuicao_admin"] = bool(chat and chat == nucleo.CHAT_ID)
+            _validar_plano_distribuicao(plano, admin=estado["distribuicao_admin"])
+            if not chat:
+                raise ValueError("A distribuição exige confirmação da chefia pelo robô.")
             estado["autorizar_distribuicao"] = lambda num: (
                 usuarios.pode_distribuir(chat, sei_unidades.ativa()) and usuarios.pode_ver_processo(chat, num))
             estado["validar_sugestao"] = sugestao_vigente_no_disco

@@ -236,6 +236,23 @@ class NoiteF4(BaseF4):
         continuar_mock.assert_called_once_with(pular_saidas=False, pular_profundas=False)
         self.assertEqual([e["etapa"] for e in self.pausas()], ["saidas", "retomou"])
 
+    def test_virada_depois_da_noite_reavalia_em_ate_meia_hora(self):
+        agora = VIRADA.replace(hour=4, minute=44)
+
+        class Relogio(datetime):
+            @classmethod
+            def now(cls):
+                return cls.fromisoformat(agora.isoformat())
+
+        self.mock(RT, "datetime", new=Relogio)
+        self.mock(N, "LEITURA_USO_MIN", new=60)
+        distante = agora + timedelta(days=2)
+        RT.pausar_rotina_ia(AN.EsperaIA({**PAUSA, "espera_ate": distante.isoformat()}))
+        self.assertEqual(RT.ROTINA["espera_ia"]["espera_ate"], (agora + timedelta(minutes=30)).isoformat())
+        proxima = agora + timedelta(minutes=40)
+        RT.pausar_rotina_ia(AN.EsperaIA({**PAUSA, "espera_ate": proxima.isoformat()}))
+        self.assertEqual(RT.ROTINA["espera_ia"]["espera_ate"], proxima.isoformat())
+
     def test_erro_nas_novidades_nao_inicia_triagem(self):
         self.mock(AN, "contar_sem_analise", return_value=1)
         self.mock(AN, "novidades_pendentes", return_value=[NUMERO])

@@ -9,7 +9,7 @@ import tempfile
 from threading import Barrier, Event
 from types import SimpleNamespace
 import unittest
-from unittest.mock import MagicMock, patch
+from unittest.mock import DEFAULT, MagicMock, patch
 
 import sei_bot  # noqa: F401
 from jasei import antigravity as AG, contas_claude as CC, nucleo as N
@@ -42,7 +42,8 @@ class BaseF4Tests(unittest.TestCase):
         piloto.marcar_reinicio()
         self.mock(CC, "arq", lambda: self.base / "privado" / "contas_claude.json")
         self.mock(CC, "identidade", return_value={})
-        self.mock(AG, "identidade", return_value={})
+        self.mock(AG, "identidade", return_value={},
+                  side_effect=lambda c: {"email": f"{c}@example.com"} if AG.eh_codex(c) else DEFAULT)
         self.mock(AG, "ligada", return_value=True)
         self.mock(CC, "ligado", return_value=True)
         self.mock(descoberta, "ler_inventario", return_value={"contas": {}})
@@ -618,6 +619,14 @@ class RepeticaoComandoNegadoTests(BaseF4Tests):
 
 
 class RestricoesEDecisaoSimuladaTests(BaseF4Tests):
+    def test_codex_sem_login_nao_entra_na_sonda_nem_na_espera(self):
+        AG.identidade.side_effect = None
+        sondar = self.mock(piloto, "_renovar_sonda")
+        d = piloto.decidir("analise", interativo=False, agora=AGORA, restricoes={"contas": ["codex"]})
+        self.assertFalse(d["ok"])
+        self.assertIsNone(d["espera_ate"])
+        sondar.assert_not_called()
+
     def test_restricoes_limita_contas_e_modelos(self):
         cfg = deepcopy(catalogo.PADRAO)
         self.mock(catalogo, "ler", return_value=cfg)
@@ -751,14 +760,14 @@ class RevisaoF4Tests(BaseF4Tests):
         d = piloto.decidir("triagem", interativo=True, agora=AGORA + timedelta(seconds=5))
         self.assertFalse(d["ok"], d)
 
-    def test_bloqueio_sem_leitura_devolve_hora_da_espera(self):
+    def test_bloqueio_sem_leitura_nao_define_hora_da_espera(self):
         self.configurar("agy", "agy2", grupo=True)
         volta = AGORA + timedelta(hours=2)
         N._gravar_json_atomico(self.base / "estado" / AG.ARQ_COTA, {"agy": volta.isoformat()})
         self.mock(CC, "ler", return_value={})
         d = piloto.decidir("analise", interativo=True, agora=AGORA)
         self.assertFalse(d["ok"])
-        self.assertEqual(d["espera_ate"], volta)
+        self.assertIsNone(d["espera_ate"])
 
     def test_claude_parcial_recusa_e_so_quita_semana(self):
         self.configurar("conta1")

@@ -232,10 +232,11 @@ def _ofertas_candidatas(cfg, tarefa, inventario, restricoes, agora, grupo_exigid
     modelos_ok = set(restricoes["modelos"]) if restricoes and restricoes.get("modelos") is not None else None
     contas = cfg["contas"]
     por_catalogo = ligado()
+    sem_login = {conta for conta in contas if AG.eh_codex(conta) and not AG.identidade(conta)}
     candidatas = []
     for camada in catalogo.camadas_da_tarefa(cfg, tarefa):
         for conta, modelo in catalogo._ofertas_da_camada(cfg, camada, inventario, agora=agora):
-            if conta not in contas:
+            if conta not in contas or conta in sem_login:
                 continue
             ativa = (catalogo.conta_ligada(cfg, conta) if por_catalogo else
                      CC.ligado(conta) if contas[conta]["fabricante"] == "claude" else AG.ligada(conta))

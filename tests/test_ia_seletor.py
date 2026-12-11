@@ -185,6 +185,26 @@ class SeletorTests(unittest.TestCase):
         self.assertTrue(self.escolher()["ok"])
         self.assertEqual(0.70, self.leituras["conta1"]["janela"])
 
+    def test_espera_primeira_virada_apta_ignora_bloqueio_sem_leitura(self):
+        self.agora = datetime(2026, 12, 11, 4, 44)
+        cedo = self.agora + timedelta(minutes=10)
+        tarde = self.agora + timedelta(hours=1)
+        self.leitura("conta1", 0.89, janela_vira=tarde)
+        self.leitura("conta3", 0.89, janela_vira=cedo)
+        self.cfg["contas"]["codex"]["ligada"] = True
+        self.leituras["codex"] = {"valida": False, "bloqueado_ate": self.agora + timedelta(minutes=1)}
+        self.assertEqual(self.escolher(interativo=False)["espera_ate"], cedo)
+        del self.leituras["conta1"], self.leituras["conta3"]
+        self.assertIsNone(self.escolher(interativo=False)["espera_ate"])
+
+    def test_leitura_invalida_de_outro_slot_nao_bloqueia_grupo_compartilhado(self):
+        for conta in ("conta1", "conta3"):
+            self.cfg["contas"][conta]["grupo_cota"] = "mesma-cota"
+        self.leitura("conta1", 0.15)
+        self.leitura("conta3", None, valida=False, lido_em=self.agora + timedelta(seconds=1),
+                     bloqueado_ate=self.agora + timedelta(days=2))
+        self.assertTrue(self.escolher()["ok"])
+
     def test_teto_real_limita_o_lote_mesmo_com_teto_configurado_maior(self):
         self.cfg["tetos"]["lote_dia"] = 1.0
         self.leitura("conta1", 0.89)

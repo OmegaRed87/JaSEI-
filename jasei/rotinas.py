@@ -202,11 +202,16 @@ def espera_rotina_ativa(espera):
     return bool(tarefa and AN.piloto.no_piloto(tarefa))
 
 
-def _estado_espera(espera, noite, etapa):
+def _estado_espera(espera, noite, etapa, *, ate_fim_da_noite=False):
+    agora = datetime.now()
     ate = espera.espera_ate
+    if ate_fim_da_noite and ate:
+        # O relógio só retoma a pausa durante a noite que a registrou.
+        hora = _hora_espera({"espera_ate": ate.isoformat() if isinstance(ate, datetime) else ate})
+        if hora >= AN.fim_da_noite(agora):
+            ate = None
     if not ate:
-        # 2026-12-09 (dono): sem virada, reavalia na cadência das leituras.
-        ate = datetime.now() + timedelta(minutes=N.LEITURA_USO_MIN or 30)
+        ate = agora + timedelta(minutes=min(N.LEITURA_USO_MIN or 30, 30))
     return {"noite": noite, "etapa": etapa, "unidade": espera.unidade, "item": espera.item,
             "motivo": espera.motivo, "espera_ate": ate.isoformat() if isinstance(ate, datetime) else ate}
 
@@ -215,7 +220,7 @@ def pausar_rotina_ia(espera):
     # 2026-12-09 (dono): a espera sobrevive à liberação da vaga e ao reinício.
     with ROTINA_TRAVA:
         etapa = ROTINA.get("etapa") or "analise"
-        registro = _estado_espera(espera, ROTINA["ultima"], espera.etapa or etapa)
+        registro = _estado_espera(espera, ROTINA["ultima"], espera.etapa or etapa, ate_fim_da_noite=True)
         registro["etapa_rotina"] = etapa
         anterior = ROTINA.get("espera_ia")
         nova_pausa = registro != anterior

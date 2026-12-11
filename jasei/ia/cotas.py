@@ -93,6 +93,8 @@ def leituras(agora=None):
         if not isinstance(uso, dict):
             continue
         ident = _identidade_conta(conta, reg)
+        if AG.eh_codex(conta) and not ident:
+            continue
         norm = _normalizar_uso(uso, agora, ident=ident)
         grupos_conta = uso_grupos.get(conta)
         if isinstance(grupos_conta, dict) and grupos_conta:
@@ -106,6 +108,8 @@ def leituras(agora=None):
         if conta in resultado or not isinstance(grupos_conta, dict) or not grupos_conta:
             continue
         ident = _identidade_conta(conta, reg)
+        if AG.eh_codex(conta) and not ident:
+            continue
         grupos_norm = {
             grupo: _normalizar_uso(u_g, agora, ident=ident)
             for grupo, u_g in grupos_conta.items()
@@ -159,10 +163,6 @@ def leitura_do_grupo(cfg, leituras_mapa, conta, modelo, agora=None):
         l_m = (leituras_mapa or {}).get(membro)
         if not isinstance(l_m, dict) or not l_m:
             continue
-        for chave_bloq in ("bloqueado_ate", "bloqueada_ate"):
-            b = _dt_valor(l_m.get(chave_bloq))
-            if b is not None and b > agora:
-                bloqueios.append(b)
         cand = None
         if fab == "gemini" and gu:
             grupos = l_m.get("grupos")
@@ -177,18 +177,17 @@ def leitura_do_grupo(cfg, leituras_mapa, conta, modelo, agora=None):
             cand = l_m
         if not isinstance(cand, dict) or not cand:
             continue
-        for chave_bloq in ("bloqueado_ate", "bloqueada_ate"):
-            b = _dt_valor(cand.get(chave_bloq))
-            if b is not None and b > agora:
-                bloqueios.append(b)
+        if cand.get("valida") and all(cand.get(p) is not None for p in ("janela", "semana")):
+            for fonte in (l_m, cand):
+                for chave_bloq in ("bloqueado_ate", "bloqueada_ate"):
+                    b = _dt_valor(fonte.get(chave_bloq))
+                    if b is not None and b > agora:
+                        bloqueios.append(b)
         lido_em = _dt_valor(cand.get("lido_em"))
-        candidatos.append((lido_em is not None, lido_em or datetime.min, bool(cand.get("valida")), -idx, cand))
+        candidatos.append((bool(cand.get("valida")), lido_em is not None, lido_em or datetime.min, -idx, cand))
 
     max_bloqueio = max(bloqueios, default=None)
     if not candidatos:
-        if max_bloqueio is not None:
-            return {"valida": False, "bloqueado_ate": max_bloqueio,
-                    "motivo": f"conta bloqueada até {max_bloqueio:%H:%M}"}
         return None
     escolhida = max(candidatos, key=lambda item: item[:4])[-1].copy()
     janela_vira = _dt_valor(escolhida.get("janela_vira"))

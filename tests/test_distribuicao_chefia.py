@@ -1,6 +1,8 @@
 """Cobertura offline da distribuição da chefia e da planilha por caixa."""
 import json
 import io
+from collections import Counter
+from dataclasses import replace
 from datetime import datetime, timedelta
 from html.parser import HTMLParser
 from pathlib import Path
@@ -115,18 +117,51 @@ class DistribuicaoTests(TestCase):
             clique("primeiro")
             confirmar.assert_called_once_with(revisao, 123, primeiro=True)
 
-    def test_sugestoes_rodam_duplas_e_preservam_campos_existentes(self):
+    def test_sugestoes_usam_menor_carga_e_preservam_campos_existentes(self):
         self.processo()
         self.processo(N2, marcadores=["Elaboração de Orçamento Civil"], anotacao="já existe")
         self.processo(N3, atribuido_a=MONICA)
         revisao = self.revisao()
         plano = D.sugerir_plano(revisao, {})
-        self.assertEqual([i.get("matricula") for i in plano], [MONICA, JOAO, None])
-        self.assertEqual(plano[1], {"numero": N2, "matricula": JOAO,
+        self.assertEqual([i.get("matricula") for i in plano], [JOAO, "m1526618", None])
+        self.assertEqual(plano[1], {"numero": N2, "matricula": "m1526618",
                                     "base_sugestao": {"marcadores": ["Elaboração de Orçamento Civil"],
                                                       "sugestao": MARC, "classificacao": ""}})
         self.assertEqual(plano[2]["responsavel_nota"], MONICA)
         self.assertEqual(D.sugerir_plano(revisao, {D._chave_rodizio([MONICA, JOAO]): MONICA})[0]["matricula"], JOAO)
+
+    def test_destinos_por_objeto_e_classificacao(self):
+        base = D.Processo(N1, self.base, "", (), "", "", False, True)
+        gerest, assuntos = U.equipe("GEREST")
+        projeto = replace(base, classificacao="Elaboração de estudo, projeto ou termo de referência")
+        drenagem = replace(projeto, pedido_completo="Elaborar estudo de galeria de águas pluviais")
+        analise = replace(drenagem, classificacao="Manifestação técnica")
+        pessoal = replace(base, marcadores=("RECURSOS HUMANOS",))
+        revisao = D.Revisao("GEREST", [drenagem], [], gerest, assuntos, carga=Counter({"m1526200": 2}))
+        self.assertEqual(D.sugerir_plano(revisao, {})[0]["matricula"], "m1219766")
+        self.assertEqual(D.destinos(gerest, assuntos, analise, unidade="GEREST"),
+                         ["m1526723", "m1527932", "m1617192"])
+        self.assertEqual(D.destinos(gerest, assuntos, pessoal, unidade="GEREST"), ["m1042009"])
+        self.assertEqual(D.destinos(gerest, assuntos, projeto, unidade="GEREST"), [])
+
+        convenio = replace(base, marcadores=("Convênios",))
+        for pedido, esperados in (
+            ("Recuperar córrego", {"m1526111", "m1526731"}),
+            ("Reforma do CMEI", {MONICA, JOAO, "m1526618"}),
+            ("Prorrogar a vigência", set()),
+        ):
+            self.assertEqual(set(D.destinos(self.equipe, self.assuntos, replace(convenio, pedido=pedido))), esperados)
+        licitacao = replace(convenio, marcadores=("Licitações SEINFRA",), pedido="Escola")
+        self.assertEqual(D.destinos(self.equipe, self.assuntos, licitacao), ["m939021"])
+
+    def test_abertura_conta_atribuicao_ja_marcada_na_caixa(self):
+        self.processo()
+        self.processo(N2, marcadores=[MARC], atribuido_a=MONICA)
+        with patch.object(D, "mostrar"):
+            D.abrir(123)
+        revisao = D._SESSOES[99]
+        self.assertEqual([p.numero for p in revisao.processos], [N1])
+        self.assertEqual(D.sugerir_plano(revisao, {})[0]["matricula"], JOAO)
 
     def test_resultado_parcial_registra_e_preserva_aplicados_apos_reanalise(self):
         pasta = self.processo()
@@ -165,7 +200,7 @@ class DistribuicaoTests(TestCase):
         self.assertEqual(completo["marcador_aplicado"]["valor"], MARC)
         self.assertEqual(completo["anotacao_aplicada"]["valor"], plano[0]["anotacao"])
         self.assertFalse(sei_resumo.arquivo_distribuicao(N2).exists())
-        self.assertEqual(sei_resumo.ler_json(D._rodizio()), {D._chave_rodizio([MONICA, JOAO]): MONICA})
+        self.assertEqual(sei_resumo.ler_json(D._rodizio()), {D._chave_rodizio([MONICA, JOAO, "m1526618"]): MONICA})
         self.assertNotIn(N1, D.processos_da_caixa(99, self.marcadores))
 
         gravar(arq, {"pedido": "Nova análise"})
@@ -411,6 +446,41 @@ class _OpcoesHTML(HTMLParser):
 
 
 class AtribuicaoHTMLTests(IsolatedAsyncioTestCase):
+    async def test_lote_manual_condiciona_troca_e_nota_aos_valores_atuais(self):
+        p = sei_preparar
+        plano = [{"numero": N1, "matricula": MONICA, "trocar_de": JOAO,
+                  "anotacao": "Nota nova", "anotacao_de": "Nota do robô"}]
+        estado = {"autorizar_distribuicao": lambda _: True, "distribuicao_admin": True}
+        tela = MagicMock()
+        campo = tela.locator.return_value
+        campo.select_option = AsyncMock()
+        campo.fill = AsyncMock()
+        campo.click = AsyncMock()
+        campo.is_checked = AsyncMock(return_value=False)
+        opcoes = [("1", f"{JOAO} - João"), ("2", f"{MONICA} - Monica")]
+        with (patch.object(p, "_abrir_tela", return_value=tela) as abrir,
+              patch.object(p, "_ler_marcadores", return_value=[]),
+              patch.object(p, "_atribuido_na_unidade", side_effect=[JOAO, JOAO, MONICA, MONICA, MONICA]),
+              patch.object(p, "_ler_atribuicao", side_effect=[(*opcao, opcoes) for opcao in opcoes]),
+              patch.object(p, "_ler_anotacao", side_effect=[" Nota\n do  robô ", "Nota nova", "Nota de outra pessoa"]),
+              patch.object(p.asyncio, "sleep", new_callable=AsyncMock)):
+            resultado = await p.aplicar_lote(None, estado, plano)
+            recusado = await p.aplicar_lote(None, estado, plano)
+            chamadas = abrir.await_count
+            invalido = await p.aplicar_lote(None, estado, plano + [{"numero": N2, "trocar_de": JOAO, "anotacao": "X"}])
+            sem_admin = await p.aplicar_lote(None, {**estado, "distribuicao_admin": False}, plano)
+            self.assertEqual(abrir.await_count, chamadas)
+
+        self.assertEqual(resultado["itens"], [{"numero": N1, "atribuir": f"atribuído a {MONICA} - Monica",
+                                               "anotacao": "anotação gravada"}])
+        self.assertIn("nada feito", recusado["itens"][0]["atribuir"])
+        self.assertIn("nada feito", recusado["itens"][0]["anotacao"])
+        self.assertFalse(invalido["ok"])
+        self.assertFalse(sem_admin["ok"])
+        campo.select_option.assert_awaited_once_with(value="2")
+        campo.fill.assert_awaited_once_with("Nota nova")
+        self.assertEqual(campo.click.await_count, 2)
+
     async def test_seleciona_matricula_unica_na_captura_e_confere_antes_e_depois(self):
         captura = Path("/home/gustavo/sei_coleta/diagnostico/captura_telas_20261210_164740")
         arquivo = next(captura.glob("*atribuir_frame4_ifrVisualizacao.html"), None)
