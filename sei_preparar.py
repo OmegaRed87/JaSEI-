@@ -1805,7 +1805,8 @@ async def _gravar_atribuicao(page, estado, numero, matricula, trocar_de=None):
         return f"já atribuído a {atual}; nada feito"
     tela = await _abrir_tela(page, estado, numero, "atribuir")
     selecionado, rotulo_atual, opcoes = await _ler_atribuicao(tela)
-    if trocar_de is not None and selecionado and (selecionado, rotulo_atual) != _opcao_da_matricula(opcoes, trocar_de):
+    if bool(selecionado) != bool(atual) or (
+            atual and (selecionado, rotulo_atual) != _opcao_da_matricula(opcoes, atual)):
         return "responsável mudou na tela de atribuição; nada feito"
     valor, rotulo = _opcao_da_matricula(opcoes, matricula)
     await tela.locator("#selAtribuicao").select_option(value=valor)

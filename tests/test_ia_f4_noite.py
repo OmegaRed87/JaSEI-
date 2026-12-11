@@ -19,6 +19,8 @@ PAUSA = dict(ok=False, motivo="Teto de cota", espera_ate=VIRADA)
 class NoiteF4(BaseF4):
     def setUp(self):
         super().setUp()
+        self.relogio = self.mock(RT, "datetime", wraps=datetime)
+        self.relogio.now.return_value = VIRADA - timedelta(minutes=20)
         self.mock(N, "ROTINA_ATIVA", new=True)
         self.mock(N, "ROTINA_HORA", new="22:00")
         self.mock(N, "ROTINA_FIM", new="06:00")
@@ -77,12 +79,13 @@ class NoiteF4(BaseF4):
         self.mock(AN, "ARQ_ROTINA_ESTENDIDA", new=extensao)
         hora = VIRADA.replace(hour=7)
         relogio = self.mock(AN, "datetime", wraps=datetime)
-        relogio.now.return_value = hora
+        relogio.now.return_value = self.relogio.now.return_value = hora - timedelta(minutes=20)
         RT.gravar_rotina(etapa="saidas")
         RT.pausar_rotina_ia(AN.EsperaIA({**PAUSA, "espera_ate": hora}, item=NUMERO))
         ex, rot = RT.ler_interrupcao()
         RT.ROTINA.clear()
         RT.retomar_depois_de_reiniciar(ex, rot)
+        relogio.now.return_value = self.relogio.now.return_value = hora
         renovar = self.mock(RT, "ler_uso_de_todas")
         self.mock(N.tarefa, "ocupar", return_value=True)
         continuar = self.mock(RT, "rotina_continuar", side_effect=lambda **_: RT.gravar_rotina(
@@ -130,7 +133,7 @@ class NoiteF4(BaseF4):
         self.mock(N, "LEITURA_USO_MIN", new=30)
         self.mock(RT, "_ultima_leitura_uso", new=VIRADA - timedelta(minutes=10))
         relogio = self.mock(AN, "datetime", wraps=datetime)
-        relogio.now.return_value = VIRADA
+        relogio.now.return_value = self.relogio.now.return_value = VIRADA
         self.mock(AN, "contar_sem_analise", return_value=1)
         self.mock(AN, "novidades_pendentes", return_value=[NUMERO])
         self.mock(CM, "rotina_outras_unidades", side_effect=lambda **_: AN._analisar_caixa_em_lotes(
@@ -238,20 +241,89 @@ class NoiteF4(BaseF4):
 
     def test_virada_depois_da_noite_reavalia_em_ate_meia_hora(self):
         agora = VIRADA.replace(hour=4, minute=44)
-
-        class Relogio(datetime):
-            @classmethod
-            def now(cls):
-                return cls.fromisoformat(agora.isoformat())
-
-        self.mock(RT, "datetime", new=Relogio)
+        self.relogio.now.return_value = agora
         self.mock(N, "LEITURA_USO_MIN", new=60)
         distante = agora + timedelta(days=2)
-        RT.pausar_rotina_ia(AN.EsperaIA({**PAUSA, "espera_ate": distante.isoformat()}))
-        self.assertEqual(RT.ROTINA["espera_ia"]["espera_ate"], (agora + timedelta(minutes=30)).isoformat())
-        proxima = agora + timedelta(minutes=40)
-        RT.pausar_rotina_ia(AN.EsperaIA({**PAUSA, "espera_ate": proxima.isoformat()}))
-        self.assertEqual(RT.ROTINA["espera_ia"]["espera_ate"], proxima.isoformat())
+        tentativa = (agora + timedelta(minutes=30)).isoformat()
+        for previsao in (distante, agora + timedelta(minutes=40)):
+            with self.subTest(previsao=previsao):
+                RT.pausar_rotina_ia(AN.EsperaIA({**PAUSA, "espera_ate": previsao.isoformat()}))
+                self.assertEqual(RT.ROTINA["espera_ia"]["espera_ate"], tentativa)
+                self.assertEqual(RT.ROTINA["espera_ia"]["previsao_virada"], previsao.isoformat())
+        _, rot = RT.ler_interrupcao()
+        legado = rot["espera_ia"]
+        legado.pop("previsao_virada")
+        legado["espera_ate"] = distante.isoformat()
+        RT.ROTINA.clear()
+        RT._restaurar_esperas_ia(rot)
+        espera = RT.ler_interrupcao()[1]["espera_ia"]
+        self.assertEqual(espera["espera_ate"], tentativa)
+        self.assertEqual(espera["previsao_virada"], distante.isoformat())
+
+    def test_prazo_vencido_ou_invalido_respeita_intervalo_apos_reinicio_e_nova_recusa(self):
+        agora = VIRADA.replace(hour=4, minute=44)
+        proxima = agora + timedelta(minutes=5)
+        self.mock(N, "LEITURA_USO_MIN", new=1)
+        self.mock(RT, "_ultima_leitura_uso", new=agora - timedelta(hours=1))
+        renovar = self.mock(RT, "ler_uso_de_todas")
+        self.mock(N.tarefa, "ocupar", return_value=True)
+
+        def recusar(**_):
+            prazo = RT.proxima_leitura_uso(self.relogio.now())
+            self.assertEqual(prazo, self.relogio.now())
+            RT.pausar_rotina_ia(AN.EsperaIA({**PAUSA, "espera_ate": prazo}, item=NUMERO))
+
+        self.mock(RT, "rotina_continuar", side_effect=recusar)
+        for prazo in (agora.isoformat(), "inválido"):
+            with self.subTest(prazo=prazo):
+                renovar.reset_mock()
+                self.relogio.now.return_value = agora
+                RT.ROTINA.clear()
+                espera = {"etapa": "saidas", "etapa_rotina": "saidas", "noite": NOITE, "espera_ate": prazo}
+                RT._restaurar_esperas_ia({"ultima": NOITE, "etapa": "saidas", "espera_ia": espera})
+                self.assertEqual(RT.ROTINA["espera_ia"]["espera_ate"], proxima.isoformat())
+                RT.retomar_espera_relogio(agora + timedelta(seconds=30))
+                renovar.assert_not_called()
+                self.relogio.now.return_value = proxima
+                RT.retomar_espera_relogio(proxima)
+                RT.retomar_espera_relogio(proxima + timedelta(seconds=30))
+                renovar.assert_called_once_with(frescas=True)
+                self.assertEqual(RT.ROTINA["espera_ia"]["espera_ate"], (proxima + timedelta(minutes=5)).isoformat())
+
+    def test_minuciosa_reconsulta_seletor_na_proxima_tentativa_do_manifesto(self):
+        from jasei.ia import etapas
+
+        agora = VIRADA.replace(hour=4, minute=44)
+        distante = agora + timedelta(days=2)
+        proxima = agora + timedelta(minutes=30)
+        relogio = self.mock(AN, "datetime", wraps=datetime)
+        relogio.now.return_value = self.relogio.now.return_value = agora
+        self.mock(sei_unidades, "BASE", new=self.base)
+        self.mock(AN, "acesso_processo_avulso", return_value=True)
+        self.mock(AN, "instrucao_de", return_value="Faça a análise minuciosa")
+        self.mock(AN, "preparar_contexto_relacionados")
+        self.decidir.side_effect = [{**PAUSA, "espera_ate": distante},
+                                   {**PAUSA, "espera_ate": distante, "motivo": "Reavaliada"}]
+        self.gravar("dados.json", {"documentos": [{"nome": "Ofício", "id": 1, "arquivo": "oficio.txt"}]})
+        (self.pasta / "documentos").mkdir()
+        (self.pasta / "documentos" / "oficio.txt").write_text("Objeto do pedido")
+
+        def analisar():
+            with self.assertRaises(AN.EsperaIA) as recusa:
+                AN._minuciosa_por_etapas(NUMERO, self.pasta, None, None, {}, manual=False, interativo=False)
+            return recusa.exception
+
+        RT.pausar_rotina_ia(analisar())
+        manifesto = etapas.ler(NUMERO, RT.TAREFA_MINUCIOSA)
+        self.assertEqual(manifesto["espera_ate"], proxima.isoformat())
+        self.assertEqual(manifesto["previsao_virada"], distante.isoformat())
+        self.assertEqual(RT.ROTINA["espera_ia"]["espera_ate"], manifesto["espera_ate"])
+        relogio.now.return_value = proxima - timedelta(seconds=1)
+        self.assertEqual(analisar().proxima_tentativa, proxima)
+        self.decidir.assert_called_once()
+        relogio.now.return_value = proxima
+        self.assertEqual(analisar().motivo, "Reavaliada")
+        self.assertEqual(self.decidir.call_count, 2)
 
     def test_erro_nas_novidades_nao_inicia_triagem(self):
         self.mock(AN, "contar_sem_analise", return_value=1)

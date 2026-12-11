@@ -1621,6 +1621,7 @@ class EsperaIA(ValueError):
     def __init__(self, decisao, *, item="", etapa=""):
         self.motivo = decisao["motivo"]
         self.espera_ate = decisao.get("espera_ate")
+        self.proxima_tentativa = decisao.get("proxima_tentativa")
         self.item, self.etapa, self.unidade = item, etapa, sei_unidades.ativa()
         super().__init__(Q.aviso_pedido_ia(self.espera_ate))
 
@@ -2081,14 +2082,22 @@ def _minuciosa_por_etapas(numero, pasta, painel, pedido, dados, *, manual, inter
     manifesto = trabalho.manifesto()
     if manifesto.get("sem_avanco", 0) >= RT.CONTINUACOES_SEM_AVANCO and not manual:
         return False, "parcial"
-    if not interativo and manifesto.get("espera_ate") and RT._hora_espera(manifesto) > datetime.now():
-        raise EsperaIA({"motivo": manifesto.get("motivo") or "Cota em espera.",
-                        "espera_ate": manifesto["espera_ate"]}, item=numero)
+    if not interativo and manifesto.get("espera_ate"):
+        previsao = manifesto.get("previsao_virada", manifesto["espera_ate"])
+        proxima = RT._hora_local(manifesto["espera_ate"])
+        if "previsao_virada" not in manifesto and (ultima := RT._hora_local(manifesto.get("ultima_tentativa"))):
+            proxima = RT.prazo_da_espera(proxima, ultima)
+        if proxima and proxima > datetime.now():
+            raise EsperaIA({"motivo": manifesto.get("motivo") or "Cota em espera.",
+                            "espera_ate": previsao, "proxima_tentativa": proxima}, item=numero)
     interativo, restricoes = trabalho.pedido(interativo=interativo, restricoes=restricoes)
 
     def guardar_espera(espera):
-        ate = espera.espera_ate or RT.proxima_leitura_uso(datetime.now())
-        trabalho.registrar(None, espera_ate=ate, motivo=espera.motivo)
+        agora = datetime.now()
+        previsao = RT._hora_local(espera.espera_ate)
+        ate = RT.prazo_da_espera(previsao or RT.proxima_leitura_uso(agora), agora)
+        espera.proxima_tentativa = ate
+        trabalho.registrar(None, espera_ate=ate, motivo=espera.motivo, previsao_virada=previsao)
 
     if not decisao:
         try:

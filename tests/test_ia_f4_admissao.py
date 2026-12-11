@@ -9,10 +9,10 @@ import tempfile
 from threading import Barrier, Event
 from types import SimpleNamespace
 import unittest
-from unittest.mock import DEFAULT, MagicMock, patch
+from unittest.mock import MagicMock, patch
 
 import sei_bot  # noqa: F401
-from jasei import antigravity as AG, contas_claude as CC, nucleo as N
+from jasei import antigravity as AG, contas_claude as CC, cota_claude as Q, nucleo as N
 from jasei.ia import admin, catalogo, cotas, descoberta, historico, piloto, seletor
 
 
@@ -41,9 +41,8 @@ class BaseF4Tests(unittest.TestCase):
         self.enterContext(patch.object(piloto, "_BLOQUEIOS", {}))
         piloto.marcar_reinicio()
         self.mock(CC, "arq", lambda: self.base / "privado" / "contas_claude.json")
-        self.mock(CC, "identidade", return_value={})
-        self.mock(AG, "identidade", return_value={},
-                  side_effect=lambda c: {"email": f"{c}@example.com"} if AG.eh_codex(c) else DEFAULT)
+        for provedor in (CC, AG):
+            self.mock(provedor, "identidade", return_value={}, side_effect=lambda c: {"email": f"{c}@example.com"})
         self.mock(AG, "ligada", return_value=True)
         self.mock(CC, "ligado", return_value=True)
         self.mock(descoberta, "ler_inventario", return_value={"contas": {}})
@@ -177,19 +176,82 @@ class GrupoCotaTests(BaseF4Tests):
         volta = AGORA + timedelta(hours=2)
         N._gravar_json_atomico(self.base / "estado" / AG.ARQ_COTA, {"agy": volta.isoformat()})
 
-        self.assertEqual(AG.volta_cota("agy", AGORA), volta)
-        self.assertEqual(AG.volta_cota("agy2", AGORA), volta)
-
         self.mock(cotas, "leituras", return_value={
-            "agy2": {
+            "agy": {
                 "janela": 0.10, "janela_vira": AGORA + timedelta(hours=3),
                 "semana": 0.10, "semana_vira": AGORA + timedelta(days=4),
                 "lido_em": AGORA, "valida": True, "motivo": "", "grupo": "Gemini Models",
             },
         })
-        d = piloto.decidir("analise", interativo=True, agora=AGORA)
+        self.assertEqual(AG.volta_cota("agy", AGORA), volta)
+        self.assertEqual(AG.volta_cota("agy2", AGORA), volta)
+        d = piloto.decidir("analise", interativo=True, agora=AGORA, restricoes={"contas": ["agy2"]})
         self.assertFalse(d["ok"])
         self.assertEqual(d["espera_ate"], volta)
+
+    def test_bloqueio_legado_sem_login_ou_leitura_nao_contamina_grupo(self):
+        cfg = self._cfg_so_agy()
+        for conta, dados in cfg["contas"].items():
+            dados["ligada"] = conta in ("codex", "codex2")
+        cfg["contas"]["codex2"]["grupo_cota"] = "codex"
+        self.mock(catalogo, "ler", return_value=cfg)
+        self.mock(piloto, "ligado", return_value=True)
+        self.mock(AG, "datetime", wraps=datetime).now.return_value = AGORA
+        volta = AGORA + timedelta(hours=2)
+        caminho = self.base / "estado" / AG.ARQ_COTA
+        N._gravar_json_atomico(caminho, {"codex2": volta.isoformat()})
+        valida = {"janela": 0.1, "janela_vira": AGORA + timedelta(hours=3),
+                  "semana": 0.1, "semana_vira": AGORA + timedelta(days=4), "lido_em": AGORA, "valida": True}
+        leituras = self.mock(cotas, "leituras")
+        for tem_login, leitura_vizinha in ((False, valida), (True, None), (True, {**valida, "valida": False})):
+            with self.subTest(tem_login=tem_login, leitura_vizinha=leitura_vizinha):
+                AG.identidade.side_effect = lambda c: (
+                    {"email": f"{c}@example.com"} if c == "codex" or tem_login else {})
+                leituras.return_value = {"codex": valida}
+                if leitura_vizinha is not None:
+                    leituras.return_value["codex2"] = leitura_vizinha
+                d = piloto.decidir("analise", interativo=True, agora=AGORA, restricoes={"contas": ["codex"]})
+                self.assertTrue(d["ok"], d)
+                piloto.liberar(d["ident"])
+                self.assertIsNone(AG.volta_cota("codex", AGORA, cfg=cfg))
+                self.assertTrue(AG.disponivel("codex", cfg=cfg))
+
+        grupo = json.dumps(("codex", "codex", ""))
+        N._gravar_json_atomico(caminho, {grupo: volta.isoformat()})
+        d = piloto.decidir("analise", interativo=True, agora=AGORA, restricoes={"contas": ["codex"]})
+        self.assertFalse(d["ok"], d)
+        self.assertEqual(d["espera_ate"], volta)
+        self.assertFalse(AG.disponivel("codex", cfg=cfg))
+
+    def test_login_fisico_e_exigido_tambem_do_claude_e_gemini(self):
+        cfg = deepcopy(catalogo.PADRAO)
+        self.mock(catalogo, "ler", return_value=cfg)
+        AG.identidade.side_effect = CC.identidade.side_effect = None
+        valida = {"janela": 0.1, "semana": 0.1, "lido_em": AGORA, "valida": True}
+        self.mock(cotas, "leituras", return_value={"conta1": valida, "agy": valida})
+        sonda = self.mock(piloto, "_renovar_sonda")
+        for conta in ("conta1", "agy"):
+            with self.subTest(conta=conta):
+                d = piloto.decidir("analise", interativo=True, agora=AGORA, restricoes={"contas": [conta]})
+                self.assertFalse(d["ok"], d)
+                self.assertIsNone(d["espera_ate"])
+        sonda.assert_not_called()
+
+    def test_bloqueio_legado_do_claude_sem_login_nao_contamina_grupo(self):
+        cfg = deepcopy(catalogo.PADRAO)
+        cfg["contas"]["conta2"]["grupo_cota"] = "conta1"
+        self.mock(catalogo, "ler", return_value=cfg)
+        self.mock(piloto, "ligado", return_value=True)
+        CC.identidade.side_effect = lambda c: {"email": "conta1@example.com"} if c == "conta1" else {}
+        valida = {"janela": 0.1, "janela_vira": AGORA + timedelta(hours=3),
+                  "semana": 0.1, "semana_vira": AGORA + timedelta(days=4), "lido_em": AGORA, "valida": True}
+        self.mock(cotas, "leituras", return_value={"conta1": valida, "conta2": valida})
+        volta = AGORA + timedelta(hours=2)
+        N._gravar_json_atomico(Q._arq_cota_perfil_fallback("conta2"), {"bloqueado_ate": volta.isoformat()})
+        d = piloto.decidir("analise", interativo=True, agora=AGORA, restricoes={"contas": ["conta1"]})
+        self.assertTrue(d["ok"], d)
+        piloto.liberar(d["ident"])
+        self.assertTrue(Q.cota_permite(agora=AGORA, perfil="conta1", so_limite_real=True)[0])
 
     def test_grupos_de_modelo_independentes_e_troca_de_identidade(self):
         cfg = deepcopy(catalogo.PADRAO)
@@ -231,6 +293,7 @@ class GrupoCotaTests(BaseF4Tests):
             },
         }
         self.mock(CC, "ler", return_value=uso_reg)
+        AG.identidade.side_effect = None
         AG.identidade.return_value = {"email": "u1@gmail.com", "org": "Google"}
         leituras = cotas.leituras(AGORA)
         r = seletor.escolher("analise", interativo=True, agora=AGORA, cfg=cfg, leituras=leituras,

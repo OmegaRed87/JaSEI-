@@ -374,15 +374,16 @@ def _arquivar_cota_piloto(ident, *, extras=()):
     N._gravar_json_atomico(arq, cota)
 
 
-def cota_por_identidade(pid, agora=None, cfg=None):
+def cota_por_identidade(pid, agora=None, cfg=None, *, membros=None):
     """2026-12-09 (dono): lê cota e bloqueios do perfil por identidade/grupo, sem depender de CC.ativo()."""
     from jasei.ia import catalogo, cotas
 
     agora = agora or datetime.now()
     cfg = catalogo.ler() if cfg is None else cfg
-    membros = list(cotas.membros_grupo(cfg, pid))
-    if pid not in membros:
-        membros.append(pid)
+    if membros is None:
+        membros = list(cotas.membros_grupo(cfg, pid))
+        if pid not in membros:
+            membros.append(pid)
     arqs, idents = [], []
     arq_legado = _arq_cota()
     conta_global = _identidade_cota_global(ler_cota()) if arq_legado.exists() else {}
@@ -401,13 +402,14 @@ def cota_por_identidade(pid, agora=None, cfg=None):
     return _ler_cotas(arqs, agora)
 
 
-def _uso_do_perfil(pid, agora=None, cfg=None):
+def _uso_do_perfil(pid, agora=None, cfg=None, *, membros=None):
     from jasei.ia import catalogo, cotas
 
     cfg = catalogo.ler() if cfg is None else cfg
-    membros = list(cotas.membros_grupo(cfg, pid))
-    if pid not in membros:
-        membros.append(pid)
+    if membros is None:
+        membros = list(cotas.membros_grupo(cfg, pid))
+        if pid not in membros:
+            membros.append(pid)
     reg = CC.ler()
     usos = reg.get("uso") or {}
     melhor = None
@@ -444,11 +446,13 @@ def cota_permite(agora=None, previsto=0.0, ignorar_janela=False, regra_manha=Tru
     por_identidade = piloto.ligado()
     conta = perfil or CC.ativo()
     outra = perfil is not None and perfil != CC.ativo()
+    if por_identidade:
+        cfg = catalogo.ler_piloto()
+        com_login = piloto.contas_com_login(cfg)
+        leituras = piloto.leituras_com_login(com_login, agora)
+        membros = dict.fromkeys([conta, *cotas.membros_com_leitura(cfg, conta, leituras, "claude", "")])
     if CC.arq().exists():
         if por_identidade:
-            membros = list(cotas.membros_grupo(catalogo.ler(), conta))
-            if conta not in membros:
-                membros.insert(0, conta)
             for membro in membros:
                 motivo_r = CC.restricao(membro, agora)
                 if motivo_r:                     # 2026-11-27.12: regra temporária da conta vale até para /profunda
@@ -462,7 +466,7 @@ def cota_permite(agora=None, previsto=0.0, ignorar_janela=False, regra_manha=Tru
     if N.pedido_do_admin():                      # 2026-12-01.5 (dono): pedido do administrador pelo Telegram ignora
         so_limite_real, regra_manha = True, False  # teto, pausa semanal e manhã; limite real e regra da conta valem
     if por_identidade:
-        c = cota_por_identidade(conta, agora=agora)
+        c = cota_por_identidade(conta, agora=agora, cfg=cfg, membros=membros)
     else:
         c = CC._cota_salva(conta) if outra else ler_cota()
     if not so_limite_real:
@@ -481,7 +485,7 @@ def cota_permite(agora=None, previsto=0.0, ignorar_janela=False, regra_manha=Tru
         tipo, bloq = _limite_lido(agora, c)
     if (not bloq or bloq <= agora) and so_limite_real:
         if por_identidade:
-            d_pl = _uso_do_perfil(conta, agora)
+            d_pl = _uso_do_perfil(conta, agora, cfg, membros=membros)
         else:
             d_pl = ((CC.ler().get("uso") or {}).get(conta) if outra else PLANO.get("dados")) or {}
         for chave_p in ("semana", "sessao"):

@@ -163,6 +163,52 @@ class DistribuicaoTests(TestCase):
         self.assertEqual([p.numero for p in revisao.processos], [N1])
         self.assertEqual(D.sugerir_plano(revisao, {})[0]["matricula"], JOAO)
 
+    def test_gercon_exige_objeto_e_prioriza_finalidade_administrativa(self):
+        self.processo()
+        base = self.revisao().processos[0]
+        for pedido, marcador, esperados in (
+            ("Avaliar o pedido anexo", "Elaboração de Orçamento Infra", []),
+            ("Comprar material de expediente para a escola", "Convênios", ["m939021"]),
+            ("Encaminhar expediente da escola", "Convênios", ["m939021"]),
+        ):
+            with self.subTest(pedido=pedido):
+                processo = replace(base, pedido=pedido, marcadores=(marcador,))
+                self.assertEqual(D.destinos(self.equipe, self.assuntos, processo), esperados)
+
+    def test_gerest_so_sugere_uma_disciplina_explicita_e_fundacao_tecnica(self):
+        equipe, assuntos = U.equipe("GEREST")
+        for pedido, especialidade in (
+            ("Elaborar projetos arquitetônico e elétrico para a escola", ""),
+            ("Elaborar o projeto da Fundação Municipal de Ensino", ""),
+            ("Elaborar o projeto da Fundação Escola Municipal", ""),
+            ("Elaborar o projeto arquitetônico da escola", "Projetista · Arquitetura"),
+            ("Dimensionamento de fundações profundas", "Projetista · Estrutural"),
+        ):
+            with self.subTest(pedido=pedido):
+                processo = D.Processo(N1, self.base, pedido, (), "", "", False, True,
+                                     "Elaboração de estudo, projeto ou termo de referência")
+                candidatos = D.destinos(equipe, assuntos, processo, unidade="GEREST")
+                self.assertEqual(bool(candidatos), bool(especialidade))
+                self.assertEqual({equipe[m]["especialidade"] for m in candidatos},
+                                 {especialidade} if especialidade else set())
+
+    def test_menor_carga_usa_troca_confirmada_depois_da_coleta(self):
+        self.processo()
+        coleta = "2026-12-10T15:00:00"
+        self.processo(N2, marcadores=[MARC], atribuido_a=MONICA, coletado_em=coleta)
+        registro = sei_resumo.arquivo_distribuicao(N2)
+        for em, responsavel, sugerido in (
+            ("2026-12-10T14:59:00", MONICA, JOAO),
+            ("2026-12-10T15:01:00", JOAO, MONICA),
+        ):
+            with self.subTest(em=em):
+                gravar(registro, {"atribuicao_aplicada": {"em": em, "valor": JOAO}})
+                with patch.object(D, "mostrar"):
+                    D.abrir(123)
+                revisao = D._SESSOES[99]
+                self.assertEqual(revisao.carga, Counter({responsavel: 1}))
+                self.assertEqual(D.sugerir_plano(revisao, {})[0]["matricula"], sugerido)
+
     def test_resultado_parcial_registra_e_preserva_aplicados_apos_reanalise(self):
         pasta = self.processo()
         self.processo(N2)
@@ -446,6 +492,26 @@ class _OpcoesHTML(HTMLParser):
 
 
 class AtribuicaoHTMLTests(IsolatedAsyncioTestCase):
+    async def test_divergencia_entre_arvore_e_formulario_impede_gravacao_nos_dois_modos(self):
+        p = sei_preparar
+        opcoes = [("1", "m1 - Primeiro"), ("2", "m2 - Segundo"), ("3", "m3 - Terceiro")]
+        for arvore, trocar_de, formulario in (("m1", "m1", ("", "")),
+                                              ("", None, opcoes[2]),
+                                              ("m1", "m1", opcoes[2])):
+            with self.subTest(trocar_de=trocar_de, formulario=formulario):
+                tela = MagicMock()
+                campo = tela.locator.return_value
+                campo.select_option = AsyncMock()
+                campo.click = AsyncMock()
+                with (patch.object(p, "_abrir_tela", return_value=tela),
+                      patch.object(p, "_atribuido_na_unidade", side_effect=[arvore, "m2"]),
+                      patch.object(p, "_ler_atribuicao", side_effect=[(*formulario, opcoes), (*opcoes[1], opcoes)]),
+                      patch.object(p.asyncio, "sleep", new_callable=AsyncMock)):
+                    resultado = await p._gravar_atribuicao(None, {}, N1, "m2", trocar_de=trocar_de)
+                self.assertIn("responsável mudou", resultado)
+                campo.select_option.assert_not_awaited()
+                campo.click.assert_not_awaited()
+
     async def test_lote_manual_condiciona_troca_e_nota_aos_valores_atuais(self):
         p = sei_preparar
         plano = [{"numero": N1, "matricula": MONICA, "trocar_de": JOAO,

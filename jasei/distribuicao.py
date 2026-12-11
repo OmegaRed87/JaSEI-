@@ -61,6 +61,8 @@ def _registro_recente(registros, campo, dados):
 
 
 def _processo_da_pasta(pasta, catalogo):
+    from sei_planilha import com_distribuicao
+
     dados = R.ler_json(pasta / "dados.json")
     numero = dados.get("numero", "")
     if not re.fullmatch(r"\d{2}\.\d{1,2}\.\d{9}-\d", numero):
@@ -73,10 +75,10 @@ def _processo_da_pasta(pasta, catalogo):
         return None
     dados.update({k: lista[k] for k in ("marcadores", "atribuido_a", "anotacao", "nao_visualizado", "coletado_em")
                   if k in lista})
+    dados = com_distribuicao(dados)
     registros = R.ler_json(R.arquivo_distribuicao(numero))
-    marcador = _registro_recente(registros, "marcador_aplicado", dados)
-    marcadores = tuple(dados.get("marcadores") or ([marcador] if marcador else []))
-    responsavel = dados.get("atribuido_a") or _registro_recente(registros, "atribuicao_aplicada", dados)
+    marcadores = tuple(dados.get("marcadores") or ())
+    responsavel = dados.get("atribuido_a") or ""
     analise, _ = R.analise_de(pasta, dados)
     sugestao = analise.get("marcador_sugerido")
     pedido = analise.get("pedido_curto")
@@ -134,17 +136,26 @@ _PESSOAL = (r"pessoal|rh|recursos humanos|estagio probatorio|progressao (?:horiz
             r"frequencia funcional|folha de pagamento|ferias|licenca (?:premio|medica|maternidade|paternidade)")
 _DRENAGEM = r"drenag\w*|corregos?|galerias? (?:de )?(?:aguas )?pluvia(?:l|is)|bocas? de lobo"
 _PAVIMENTACAO = r"paviment\w*|terraplen\w*|recape\w*|asfalt\w*"
-_CIVIL = r"arquitet\w*|escolas?|cmeis?|predios?|pracas?|edific\w*|imovel|imoveis|parques?"
+_ARQUITETURA = r"arquitet\w*"
+_EDIFICACAO = r"escolas?|cmeis?|predios?|pracas?|edific\w*|imovel|imoveis|parques?"
+_FUNDACAO = r"fundac(?:ao|oes)"
+_FUNDACAO_TECNICA = (rf"projetos? de {_FUNDACAO}|"
+                    rf"(?:dimensionamento|execucao|reforco) (?:das? |de ){_FUNDACAO}|"
+                    r"fundac(?:ao|oes) (?:profundas?|rasas?|superficiais?|estruturais?)")
+_ADMINISTRATIVO = (r"(?:compra(?:r)?|aquisicao) (?:de )?materia(?:l|is)|materia(?:l|is) de expediente|"
+                   r"expediente (?:administrativ\w*|d[ao]s? \w+)|"
+                   r"(?:rotina|assunto|demanda|gestao) administrativ\w*")
 _PROJETOS = {
+    "arquitetura": _ARQUITETURA,
     "drenagem": _DRENAGEM,
     "pavimentacao": _PAVIMENTACAO,
     "eletrico": r"eletri\w*|iluminacao|subestac\w*",
-    "estrutural": r"estrutur\w*|fundac\w*",
+    "estrutural": rf"estrutur\w*|{_FUNDACAO_TECNICA}",
     "hidrossanitario": r"hidrossanit\w*|sanitar\w*|esgot\w*|instalac\w* hidraul\w*",
     "acessibilidade": r"acessib\w*|piso tatil",
 }
 _ORCAMENTOS = {"infraestrutura": rf"{_DRENAGEM}|{_PAVIMENTACAO}|oaes?|taludes?|pontes?|viadutos?",
-               "civil": _CIVIL}
+               "civil": rf"{_ARQUITETURA}|{_EDIFICACAO}"}
 _ORCAMENTOS_GENERICOS = {"infraestrutura": r"infraestrutura|infra", "civil": r"civil|reformas?"}
 
 
@@ -172,8 +183,11 @@ def destinos(equipe, assuntos, processo, marcador="", *, unidade=None):
                 return [m for m, p in equipe.items() if p.get("area") == "Administrativo"]
             if _normalizar(processo.classificacao) != "elaboracao de estudo, projeto ou termo de referencia":
                 return [m for m, p in equipe.items() if p.get("especialidade", "").startswith("Analista")]
-            disciplinas = _disciplinas(_PROJETOS, pedido) or _disciplinas(_PROJETOS, marcadores)
-            if not disciplinas and _tem(pedido, rf"{_CIVIL}|reformas?"):
+            disciplinas = _disciplinas(_PROJETOS, pedido)
+            if not disciplinas and _tem(pedido, _FUNDACAO):
+                return []
+            disciplinas = disciplinas or _disciplinas(_PROJETOS, marcadores)
+            if not disciplinas and _tem(pedido, rf"{_EDIFICACAO}|reformas?"):
                 disciplinas = ["arquitetura"]
             if len(disciplinas) == 1:
                 return [m for m, p in equipe.items()
@@ -181,11 +195,9 @@ def destinos(equipe, assuntos, processo, marcador="", *, unidade=None):
                         and _tem(especialidade, disciplinas[0])]
         else:
             if (pessoal or _tem(marcadores, r"licitac\w*|administrativ\w*")
-                    or _tem(pedido, r"(?:rotina|assunto|expediente|demanda|gestao) administrativ\w*")):
+                    or _tem(pedido, _ADMINISTRATIVO)):
                 return [m for m, p in equipe.items() if p.get("area") == "Gerência"]
-            disciplinas = (_disciplinas(_ORCAMENTOS, pedido) or _disciplinas(_ORCAMENTOS_GENERICOS, pedido)
-                           or _disciplinas(_ORCAMENTOS, marcadores)
-                           or _disciplinas(_ORCAMENTOS_GENERICOS, marcadores))
+            disciplinas = _disciplinas(_ORCAMENTOS, pedido) or _disciplinas(_ORCAMENTOS_GENERICOS, pedido)
             if len(disciplinas) == 1:
                 return [m for m, p in equipe.items() if _normalizar(p.get("area", "")) == disciplinas[0]
                         and _normalizar(p.get("especialidade", "")).startswith("orcamentista")]

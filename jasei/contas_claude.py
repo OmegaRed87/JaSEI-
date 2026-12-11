@@ -178,6 +178,8 @@ def arquivos_login(pid):
 
 def identidade(pid):
     try:
+        if pasta(pid) is None:
+            return {}
         c = json.loads(arquivos_login(pid)[0].read_text(encoding="utf-8")).get("oauthAccount") or {}
     except Exception:
         return {}

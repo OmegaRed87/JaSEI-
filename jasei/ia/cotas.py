@@ -153,6 +153,30 @@ def _dt_valor(valor):
     return None
 
 
+def _leitura_da_conta(leituras_mapa, conta, fabricante, grupo):
+    leitura = (leituras_mapa or {}).get(conta)
+    if not isinstance(leitura, dict) or not leitura:
+        return None
+    if fabricante != "gemini" or not grupo:
+        return leitura
+    grupos = leitura.get("grupos")
+    if isinstance(grupos, dict) and isinstance(grupos.get(grupo), dict):
+        return grupos[grupo]
+    if grupo == (leitura.get("grupo") or "Gemini Models"):
+        return leitura
+    return None
+
+
+def _leitura_valida(leitura):
+    return (bool(leitura) and leitura.get("valida")
+            and all(leitura.get(p) is not None for p in ("janela", "semana")))
+
+
+def membros_com_leitura(cfg, conta, leituras, fabricante, grupo):
+    return [m for m in membros_grupo(cfg, conta)
+            if _leitura_valida(_leitura_da_conta(leituras, m, fabricante, grupo))]
+
+
 def leitura_do_grupo(cfg, leituras_mapa, conta, modelo, agora=None):
     """2026-12-09 (dono): escolhe a leitura mais recente entre os membros do grupo e propaga bloqueio."""
     agora = agora or datetime.now()
@@ -160,25 +184,11 @@ def leitura_do_grupo(cfg, leituras_mapa, conta, modelo, agora=None):
     candidatos = []
     bloqueios = []
     for idx, membro in enumerate(membros_grupo(cfg, conta)):
-        l_m = (leituras_mapa or {}).get(membro)
-        if not isinstance(l_m, dict) or not l_m:
+        cand = _leitura_da_conta(leituras_mapa, membro, fab, gu)
+        if not cand:
             continue
-        cand = None
-        if fab == "gemini" and gu:
-            grupos = l_m.get("grupos")
-            if isinstance(grupos, dict) and gu in grupos and isinstance(grupos[gu], dict):
-                cand = grupos[gu]
-            elif l_m.get("grupo"):
-                if l_m.get("grupo") == gu:
-                    cand = l_m
-            elif gu == "Gemini Models":
-                cand = l_m
-        else:
-            cand = l_m
-        if not isinstance(cand, dict) or not cand:
-            continue
-        if cand.get("valida") and all(cand.get(p) is not None for p in ("janela", "semana")):
-            for fonte in (l_m, cand):
+        if _leitura_valida(cand):
+            for fonte in (leituras_mapa[membro], cand):
                 for chave_bloq in ("bloqueado_ate", "bloqueada_ate"):
                     b = _dt_valor(fonte.get(chave_bloq))
                     if b is not None and b > agora:

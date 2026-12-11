@@ -710,8 +710,8 @@ def _chave_cota(conta, grupo, cfg):
     return fabricante, catalogo.grupo_cota(cfg, conta), grupo
 
 
-def volta_cota(conta, agora=None, *, grupo=None, cfg=None):
-    from jasei.ia import catalogo, cotas
+def volta_cota(conta, agora=None, *, grupo=None, cfg=None, membros_legados=None):
+    from jasei.ia import catalogo, cotas, piloto
 
     salvas = _cotas()
     if conta not in CONTAS or not salvas:
@@ -723,9 +723,15 @@ def volta_cota(conta, agora=None, *, grupo=None, cfg=None):
     # 2026-12-09 (dono): bloqueios novos são específicos do fabricante, cota e grupo de uso.
     chaves = [json.dumps(_chave_cota(conta, grupo, cfg))]
     # 2026-12-09 (dono): bloqueio legado do slot vale para o grupo de uso do seu modelo padrão.
-    chaves.extend(membro for membro in cotas.membros_grupo(cfg, conta)
-                  if membro in salvas and membro in CONTAS
-                  and grupo == ("" if eh_codex(membro) else grupo_uso(membro)))
+    legados = {m for m in cotas.membros_grupo(cfg, conta)
+               if m in salvas and m in CONTAS and grupo == ("" if eh_codex(m) else grupo_uso(m))}
+    if membros_legados is None:
+        membros_legados = {conta}
+        if legados - membros_legados:
+            fab = "codex" if eh_codex(conta) else "gemini"
+            leituras = piloto.leituras_com_login(piloto.contas_com_login(cfg), agora)
+            membros_legados.update(cotas.membros_com_leitura(cfg, conta, leituras, fab, grupo))
+    chaves.extend(legados.intersection(membros_legados))
     voltas = []
     for chave in chaves:
         try:
@@ -835,7 +841,7 @@ def disponivel(conta, *, grupo=None, cfg=None):
     if piloto.ligado():
         # 2026-12-09 (dono): com piloto ligado, disponibilidade vem do catálogo.
         cfg = catalogo.ler_piloto() if cfg is None else cfg
-        return catalogo.conta_ligada(cfg, conta) and volta_cota(conta, grupo=grupo, cfg=cfg) is None
+        return conta in piloto.contas_com_login(cfg) and volta_cota(conta, grupo=grupo, cfg=cfg) is None
     return ligada(conta) and volta_cota(conta, grupo=grupo) is None
 
 
