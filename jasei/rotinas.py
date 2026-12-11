@@ -3019,13 +3019,15 @@ def _restaurar_esperas_ia(rot):
         if not any(rot.get(campo) for campo in campos_espera):
             return
         agora = datetime.now()
-        if not AN.dentro_da_rotina(agora=agora):
-            return
+        de_noite = AN.dentro_da_rotina(agora=agora)
         noite = f"noite {AN.data_da_noite(agora).isoformat()}"
         alteradas = {}
         for campo in campos_espera:
             espera = rot.get(campo)
-            if not espera or espera.get("noite") != noite:
+            if not espera:
+                continue
+            # A contínua também roda de dia: a espera dela é encurtada a qualquer hora e de qualquer noite.
+            if campo != "espera_continua_ia" and (not de_noite or espera.get("noite") != noite):
                 continue
             previsao = _hora_local(espera.get("previsao_virada", espera.get("espera_ate")))
             tentativa = prazo_da_espera(espera.get("espera_ate"), agora)

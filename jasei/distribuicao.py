@@ -138,17 +138,12 @@ _DRENAGEM = r"drenag\w*|corregos?|galerias? (?:de )?(?:aguas )?pluvia(?:l|is)|bo
 _PAVIMENTACAO = r"paviment\w*|terraplen\w*|recape\w*|asfalt\w*"
 _ARQUITETURA = r"arquitet\w*"
 _EDIFICACAO = r"escolas?|cmeis?|predios?|pracas?|edific\w*|imovel|imoveis|parques?"
+# "Fundação" é ambígua (estrutura × instituição, ex.: Fundação Municipal de Ensino): sempre escolha manual.
 _FUNDACAO = r"fundac(?:ao|oes)"
-_FUNDACAO_TIPO = r"profundas?|rasas?|superficiais?|estruturais?"
-_FUNDACAO_INSTITUCIONAL = re.compile(
-    rf"\bFundação(?=\s+(?:d[aeo]s?\s+)?(?!(?i:{_FUNDACAO_TIPO})\b)[A-ZÀ-ÖØ-Þ])")
-_FUNDACAO_TECNICA = (rf"projetos? de {_FUNDACAO}|"
-                    rf"(?:dimensionamento|execucao|reforco) (?:das? |de ){_FUNDACAO}|"
-                    rf"{_FUNDACAO} (?:{_FUNDACAO_TIPO})")
 _ORCAMENTO_PEDIDO = (r"^(?:(?:solicita\w*|elabora\w*|analisa\w*|revisa\w*|atualiza\w*) (?:[oa]s? |d[eo] )?)*"
                      r"orcamentos?\b")
 _ADMINISTRATIVO = (r"^(?:(?:solicita\w*|encaminha\w*) (?:[oa]s? |d[aeo] )?)*"
-                   r"(?:(?:compra(?:r)?|adquirir|aquisicao) (?:de )?materia(?:l|is) de expediente|"
+                   r"(?:(?:compra(?:r)?|adquirir|aquisicao) (?:de )?materia(?:l|is)|"
                    r"materia(?:l|is) de expediente|"
                    r"expediente (?:administrativ\w*|d[ao]s? \w+)|"
                    r"(?:rotina|assunto|demanda|gestao) administrativ\w*)\b")
@@ -157,7 +152,7 @@ _PROJETOS = {
     "drenagem": _DRENAGEM,
     "pavimentacao": _PAVIMENTACAO,
     "eletrico": r"eletri\w*|iluminacao|subestac\w*",
-    "estrutural": rf"estrutur\w*|{_FUNDACAO_TECNICA}",
+    "estrutural": r"estrutur\w*",
     "hidrossanitario": r"hidrossanit\w*|sanitar\w*|esgot\w*|instalac\w* hidraul\w*",
     "acessibilidade": r"acessib\w*|piso tatil",
 }
@@ -191,9 +186,9 @@ def destinos(equipe, assuntos, processo, marcador="", *, unidade=None):
                 return [m for m, p in equipe.items() if p.get("area") == "Administrativo"]
             if _normalizar(processo.classificacao) != "elaboracao de estudo, projeto ou termo de referencia":
                 return [m for m, p in equipe.items() if p.get("especialidade", "").startswith("Analista")]
-            disciplinas = _disciplinas(_PROJETOS, _normalizar(_FUNDACAO_INSTITUCIONAL.sub("instituição", texto)))
-            if not disciplinas and _tem(pedido, _FUNDACAO):
+            if _tem(pedido, _FUNDACAO):
                 return []
+            disciplinas = _disciplinas(_PROJETOS, pedido)
             disciplinas = disciplinas or _disciplinas(_PROJETOS, marcadores)
             if not disciplinas and _tem(pedido, rf"{_EDIFICACAO}|reformas?"):
                 disciplinas = ["arquitetura"]

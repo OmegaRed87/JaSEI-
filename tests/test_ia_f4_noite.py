@@ -332,6 +332,18 @@ class NoiteF4(BaseF4):
         self.assertEqual(RT.ROTINA["espera_continua_ia"]["espera_ate"],
                          (agora + timedelta(minutes=30)).isoformat())
 
+    def test_reinicio_de_dia_encurta_so_a_espera_da_continua(self):
+        # Astra 3ª revisão: reinício às 06h05 deixava a contínua parada ~54 h.
+        agora = VIRADA.replace(hour=6, minute=5)
+        self.relogio.now.return_value = agora
+        espera = {"noite": NOITE, "espera_ate": (agora + timedelta(hours=54)).isoformat()}
+        RT.ROTINA.clear()
+        RT._restaurar_esperas_ia({"espera_fundo_ia": espera, "espera_continua_ia": espera})
+
+        self.assertEqual(RT.ROTINA["espera_continua_ia"]["espera_ate"],
+                         (agora + timedelta(minutes=30)).isoformat())
+        self.assertEqual(RT.ROTINA["espera_fundo_ia"], espera)
+
     def test_minuciosa_reconsulta_seletor_na_proxima_tentativa_do_manifesto(self):
         from jasei.ia import etapas
 
