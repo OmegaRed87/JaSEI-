@@ -4,8 +4,13 @@ A planilha-modelo é uma "máquina": as abas de itens puxam a quantidade das aba
 O robô só preenche as células de entrada (sem fórmula) da 'L. GAP ', insere/apaga linhas sem quebrar as
 fórmulas, e acrescenta as abas ORIGEM e DIVERGÊNCIAS. Onde há fórmula no modelo, não escreve."""
 import ast
+import hashlib
 import operator
+from collections import Counter
+from contextlib import ExitStack, closing
+from copy import deepcopy
 import re
+import unicodedata
 from pathlib import Path
 
 import openpyxl
@@ -18,6 +23,12 @@ from openpyxl.formula.translate import Translator
 
 from sei_levantamento import achar_colunas, diverge, norm_rotulo, numero
 from sei_levantamento import revisao_do_desenho as L_revisao_do_desenho
+from sei_normas_edificacao import (
+    AVISO_UNIAO, DECISAO_REFERENCIA_MAPA, PARAMETROS, avaliar_cotacao, aviso_bdi, classificar_grupo_infra,
+    divergencia_normativa,
+    ORIGENS_INFORMADAS, VERSAO_REGRAS_MONTAGEM, confirmar_recurso, escrever_mapa, normalizar_fonte_infra,
+    documentos_matriz, ordem, preco_tabela, rascunho_jpr, reais_br, selecionar_edicoes, titulos_mapa, verba,
+)
 
 ENTRADAS_GAP = {"trecho": ("trecho",), "comp": ("comp.",), "secao": ("secao",), "tipo": ("tipo (simples",),
                 "classe": ("classificacao tubo",), "prof_mont": ("prof. pv mont",), "prof_jus": ("prof. pv jus",),
@@ -1109,17 +1120,19 @@ def _obra_e_herdado(wb, obra, res):
 
 GRUPOS_AVISO = ("Revisão do projeto", "Premissa × projetista", "Composição × premissa",
                 "Quantidades herdadas da planilha-modelo", "Memória de cálculo", "Premissas e informações da obra",
-                "Planilha-modelo e preenchimento", "Não lançado (lançar à mão)")
+                "Conformidade legal (Lei 14.133 / IN 004)", "Planilha-modelo e preenchimento", "Não lançado (lançar à mão)")
 
 
 def _grupo_aviso(t):
     n = norm_rotulo(t)
     for chave, g in (("revisao do projeto", 0), ("premissa projetista", 1), ("bocas de lobo", 1), ("composicao de escoramento", 2),
                      ("herdadas", 3), ("memoria de calculo", 4), ("premissas da planilha", 5), ("informad", 5),
-                     ("data-base", 5), ("bdi", 5)):
+                     ("data-base", 5), ("recurso", 6), ("art ", 6), ("verba", 6), ("edicao", 6), ("so pelo iss", 6),
+                     ("cotacao", 6), ("mediana", 6), ("fora da ordem", 6), ("enquadramento", 6), ("matriz de riscos", 6),
+                     ("bdi", 5)):
         if chave in n:
             return GRUPOS_AVISO[g]
-    return GRUPOS_AVISO[6]
+    return GRUPOS_AVISO[7]
 
 
 def _abas_novas(wb, lev, res):
@@ -1193,15 +1206,80 @@ ORIGEM_BOT = "informado no bot"
 _ARITMETICA = re.compile(r"^=[\d.,+\-*/() ]+$")         # soma digitada (=37+6): pode ser trocada
 
 
-def ler_info(texto):
+def ler_dados_civis(texto):
+    """Cada linha de equipe ou canteiro acrescenta um recurso à relação informada."""
+    info, erros = {}, []
+    for linha in texto.splitlines():
+        chave, sep, valor = linha.partition(":")
+        chave = norm_rotulo(chave)
+        if chave not in ("equipe", "canteiro") or not sep:
+            continue
+        recursos = info.setdefault(chave, [])
+        if not valor.strip():
+            continue
+        partes = [v.strip() for v in valor.split("|")]
+        n = 3 if chave == "equipe" else 2
+        medidas = [numero(v) for v in partes[1:]]
+        if len(partes) != n or not partes[0] or any(v is None or not 0 < v < float("inf") for v in medidas):
+            erros.append(f"{chave}: informe descrição | " +
+                         ("horas por mês | pessoas" if chave == "equipe" else "unidades por mês"))
+            continue
+        recurso = {"descricao": partes[0]}
+        recurso.update(zip(("horas_por_mes", "pessoas") if chave == "equipe" else ("unidades",), medidas))
+        if any(r["descricao"] == recurso["descricao"] for r in recursos):
+            erros.append(f"{chave}: recurso repetido ({recurso['descricao']})")
+        else:
+            recursos.append(recurso)
+    return info, erros
+
+
+def _normalizar_modalidade_bdi(valor):
+    limpo = re.sub(r"[.\s_-]", "", norm_rotulo(valor))
+    if limpo in ("pu", "epu", "precounitario", "empreitadaporprecounitario"):
+        return "P.U."
+    if limpo in ("global", "epg", "precoglobal", "empreitadaporprecoglobal"):
+        return "GLOBAL"
+    return None
+
+
+def ler_info(texto, *, civil=False):
     """Linhas "chave: valor" da resposta do formulário → ({chave: valor}, [erros]). Valor vazio = usar o modelo."""
     from sei_levantamento import numero
-    info, erros = {}, []
+    info, erros = ler_dados_civis(str(texto or "")) if civil else ({}, [])
     for linha in str(texto or "").splitlines():
         if ":" not in linha:
             continue
         k, v = (x.strip() for x in linha.split(":", 1))
         chave = INFO_CHAVES.get(norm_rotulo(k))
+        if civil and norm_rotulo(k) in ("equipe", "canteiro"):
+            continue
+        if civil and norm_rotulo(k) in ("modalidade bdi", "modalidade_bdi", "bdi modalidade", "modalidade"):
+            if not v or v in ("-", "—"):
+                info["modalidade_bdi"] = None
+            elif (modo := _normalizar_modalidade_bdi(v)):
+                info["modalidade_bdi"] = modo
+            else:
+                erros.append(f"{k}: informe P.U. ou GLOBAL")
+            continue
+        if norm_rotulo(k) in ("origem do recurso", "recurso"):
+            valor = norm_rotulo(v)
+            if not valor or v in ("-", "—"):
+                info["recurso_informado"] = None
+            elif valor in ORIGENS_INFORMADAS:
+                info["recurso_informado"] = valor
+            else:
+                erros.append(f"{k}: informe municipal, união ou misto")
+            # Municipal afrouxa as regras: só vale com esta marca, que só o formulário grava.
+            info["municipal_pelo_formulario"] = info.get("recurso_informado") == "municipal"
+            continue
+        if norm_rotulo(k) in ("data do edital", "data da autorizacao"):
+            from sei_normas_edificacao import data_iso
+            data = data_iso(v)
+            if v and not data:
+                erros.append(f"{k}: informe a data como DD/MM/AAAA ou AAAA-MM-DD")
+            else:
+                info["data_edital"] = data.isoformat() if data else None
+            continue
         if not chave:
             erros.append(f"campo desconhecido: {k}")
         elif not v or v in ("-", "—"):
@@ -1342,6 +1420,62 @@ def _do_resultado(xlsx, chave):
         return None
 
 
+def _mapa_do_robo(ws):
+    return tuple(c.value for c in ws[1][:len(titulos_mapa())]) == titulos_mapa()
+
+
+def _mapa_infra(wb):
+    for ws in wb.worksheets:
+        if ws.title.startswith("Mapa") and _mapa_do_robo(ws):
+            return ws, {row[0]: row for row in ws.iter_rows(min_row=2, values_only=True) if row[0]}
+    return None, {}
+
+
+def _identidade_cotacao_infra(tipo, especificacao, un, regimes, referencia):
+    from sei_catalogo_edificacao import unidade_civil
+
+    # Símbolos e caixa podem distinguir especificações (por exemplo, ≤/≥ e mPa/MPa).
+    texto = " ".join(unicodedata.normalize("NFC", str(especificacao or "")).split())
+    return tipo, texto, unidade_civil(un), tuple(sorted(regimes)), referencia
+
+
+def _abas_normativas(wb):
+    return {t: layout for t, layout in _abas_de_servico(wb).items() if not norm_rotulo(t).startswith("mapa")}
+
+
+def _anotar_normas_infra(wb, modelo, res, lev, info, decisoes, *, linhas=None, vinculos=None, origens=None):
+    mapa_anterior, devolvidas = _mapa_infra(wb)
+    serv = _abas_normativas(wb)
+    decisao_referencia = mapa_anterior is not None and (
+        mapa_anterior.cell(row=1, column=len(titulos_mapa()) + 2).value == DECISAO_REFERENCIA_MAPA)
+    reutilizadas = _aplicar_normas_infra(
+        wb, modelo, serv, res, info, decisoes, devolvidas=devolvidas, decisao_referencia=decisao_referencia,
+        linhas=linhas, vinculos=vinculos, origens=origens)
+    _abas_novas(wb, lev, res)
+    nome_mapa = mapa_anterior.title if mapa_anterior is not None else "Mapa"
+    if mapa_anterior is not None:
+        arquivadas = [row for id_, row in devolvidas.items() if id_ not in reutilizadas]
+        if arquivadas:
+            titulo = "Histórico de cotações"
+            if titulo not in wb.sheetnames:
+                wb.create_sheet(titulo)
+            historico = wb[titulo]
+            colunas = [c.value for c in mapa_anterior[1]]
+            for coluna, nome in enumerate(colunas, 1):
+                if nome is not None:
+                    historico.cell(1, coluna, nome)
+            for row in arquivadas:
+                historico.append(row)
+        del wb[nome_mapa]
+    elif nome_mapa in wb.sheetnames:
+        nome_mapa = "Mapa de cotações"
+        sufixo = 2
+        while nome_mapa in wb.sheetnames:
+            nome_mapa = f"Mapa de cotações {sufixo}"
+            sufixo += 1
+    escrever_mapa(wb, res["cotacoes"], titulo=nome_mapa)
+
+
 def preencher(modelo, lev, saida, obra, regime, anterior=None, info=None, decisoes=None):
     """Preenche a planilha-modelo (xlsx) com o levantamento e grava em saida. regime: "onerado" | "desonerado" |
     "memoria" (só informativo: o modelo de cada regime já traz suas tabelas). decisoes: decisões do orçamentista
@@ -1391,10 +1525,537 @@ def preencher(modelo, lev, saida, obra, regime, anterior=None, info=None, deciso
                               "poços (o item mudou); as calçadas e a soma da coluna B.L já contaram as bocas de "
                               "lobo desses trechos — decida o item de novo")
     res["decididos"] = _decididos(wb, res, serv)
-    _abas_novas(wb, lev, res)
+    if (info or {}).get("_normas_apos_recalculo") and regime != "memoria":
+        res["_normas"] = (info, decisoes)
+    else:
+        _anotar_normas_infra(wb, modelo, res, lev, info, decisoes)
     Path(saida).parent.mkdir(parents=True, exist_ok=True)
     wb.save(saida)
     return res
+
+
+def _edicoes_infra(modelo, info, alertas):
+    """Lê as competências declaradas na planilha-modelo e combina com as informadas."""
+    import sei_orcamento
+    solicitadas = {}
+    try:
+        wf = openpyxl.load_workbook(modelo)
+        wv = openpyxl.load_workbook(modelo, data_only=True)
+        try:
+            dec, texto_db, _, texto_resumo = sei_orcamento.ler_data_base(wv, wf)
+        finally:
+            wf.close()
+            wv.close()
+        for f, ms in sei_orcamento.declarados_do_texto(texto_resumo or texto_db or "").items():
+            dec.setdefault(f, set()).update(ms)
+        solicitadas = {f: min(ms) for f, ms in dec.items() if ms}
+        for f, meses in dec.items():
+            if len(meses) > 1:
+                alertas.append(f"{f}: competências conflitantes na planilha ({', '.join(sorted(meses))}).")
+    except Exception:
+        solicitadas = {}
+    informadas = sei_orcamento.declarados_do_texto(info.get("data_base") or "")
+    for fonte, meses in informadas.items():
+        if len(meses) == 1:
+            solicitadas.setdefault(fonte, next(iter(meses)))
+    solicitadas.update({k: v for k, v in (info.get("edicoes") or {}).items() if v})
+    return solicitadas
+
+
+def _ultimas_edicoes_infra(info):
+    if info.get("ultimas_edicoes") is not None:
+        return dict(info["ultimas_edicoes"])
+    try:
+        import sei_orcamento
+        _, ultimas = sei_orcamento.referencias_padrao()
+        return {k: v for k, v in (ultimas or {}).items() if v}
+    except Exception:
+        return {}
+
+
+def _ler_bdi_planilha(arq, regime):
+    """Lê o cabeçalho do RESUMO e os quadros do regime na aba BDI."""
+    from sei_orcamento import bdis
+
+    with closing(openpyxl.load_workbook(arq, data_only=True, keep_links=False)) as wb:
+        rs = aba(wb, "RESUMO")
+        normal, reduzido = bdis(rs) if rs is not None else (None, None)
+        taxas = {}
+        if rs is not None:
+            for row in rs.iter_rows(max_row=8, values_only=True):
+                for j, valor in enumerate(row):
+                    rotulo = norm_rotulo(valor).rstrip(" =:")
+                    if rotulo not in {"bdi", "bdi reduzido", "bdi diferenciado"}:
+                        continue
+                    primeiro = next((v for v in row[j + 1:] if v is not None), None)
+                    if (valor := _num(primeiro)) is not None:
+                        taxas.setdefault("normal" if rotulo == "bdi" else "reduzido", valor)
+        normal, reduzido = taxas.get("normal", normal), taxas.get("reduzido", reduzido)
+        ws = aba(wb, "BDI")
+        parametros = []
+        if ws is not None:
+            linhas = list(ws.values)
+            quadros = {}
+            for i, row in enumerate(linhas):
+                for j, valor in enumerate(row):
+                    rot = norm_rotulo(valor)
+                    if re.search(r"\b(?:des)?onerad[oa]\b", rot) and re.search(r"\bbdi\b|\biss\b|\bagetop\b", rot):
+                        quadros.setdefault(j, (i, rot))
+            colunas = sorted(quadros)
+            por_regime = rf"\b{regime[:-1]}[oa]\b"
+            for n, inicio in enumerate(colunas or [0]):
+                i, rot = quadros.get(inicio, (-1, regime))
+                if not re.search(por_regime, rot):
+                    continue
+                fim = colunas[n + 1] if n + 1 < len(colunas) else ws.max_column
+                faixa = "reduzido" if "reduz" in rot or any(
+                    re.search(por_regime, quadros[c][1]) for c in colunas[:n]) else "normal"
+                adotado = next((pos for row in linhas[i + 1:i + 6]
+                                for pos in range(inicio, min(fim, len(row)))
+                                if norm_rotulo(row[pos]).startswith(("adotado", "adotada"))), None)
+                for row in linhas[i + 1:]:
+                    if adotado is not None:
+                        presentes = [v for v in row[inicio:adotado] if v is not None]
+                        nome = next((v for v in reversed(presentes) if isinstance(v, str)), None)
+                        v = _num(row[adotado])
+                        if v is not None and nome and not norm_rotulo(nome).startswith(("total", "bdi")):
+                            parametros.append([nome, v, faixa])
+                        continue
+                    for pos in range(inicio, min(fim - 1, len(row) - 1)):
+                        nome = row[pos]
+                        v = _num(row[pos + 1])
+                        if v is not None and isinstance(nome, str) and not any(
+                                k in norm_rotulo(nome) for k in ("componente", "descricao", "total", "bdi")):
+                            parametros.append([nome, v, faixa])
+                            break
+        return {"normal": normal, "reduzido": reduzido, "parametros": parametros}
+
+
+def _bdi_regimes_modelos(modelos):
+    regimes = {}
+    for regime in ("onerado", "desonerado"):
+        arq = modelos.get(regime)
+        if not arq:
+            continue
+        dados = _ler_bdi_planilha(arq, regime)
+        if dados:
+            regimes[regime] = dados
+    return regimes
+
+
+def _decisao_normativa(id_, descricao, motivo, *, tipo_normativo=None, celulas=(), valor=None, unidade="", gravadas=None):
+    aceita = (gravadas or {}).get(id_) or {}
+    if aceita.get("decisao") != "manter" or not (aceita.get("justificativa") or "").strip():
+        aceita = {}
+    dec = aceita.get("decisao") or "a decidir"
+    return {
+        "id": id_, "descricao": descricao, "unidade": unidade, "valor": valor,
+        "origem": motivo, "motivo": motivo, "celulas": list(celulas), "parciais": [],
+        "_quant": [], "_cels": [], "rs": None, "decisao": dec,
+        "novo_valor": aceita.get("novo_valor"), "justificativa": aceita.get("justificativa"),
+        "servidor": aceita.get("servidor"), "quando": aceita.get("quando"), "rev": aceita.get("rev"),
+        **({"tipo_normativo": tipo_normativo} if tipo_normativo else {}),
+        **({"id_decisao_legada": aceita["id"]} if aceita.get("id") and aceita["id"] != id_ else {}),
+    }
+
+
+def _linhas_normativas(wb, modelo, serv, *, historico=False):
+    linhas = {t: [] for t in serv}
+    with closing(openpyxl.load_workbook(modelo, read_only=True, data_only=True)) as valores:
+        for t, (lin, cols) in serv.items():
+            ws = wb[t]
+            linhas_cache = valores[t].iter_rows(min_row=lin + 2, max_row=ws.max_row, values_only=True)
+            for r, linha_cache in enumerate(linhas_cache, lin + 2):
+                nao_lidos = set()
+
+                def campo(k):
+                    col = cols.get(k)
+                    if col is None:
+                        return None
+                    v = ws.cell(r, col).value
+                    if formula(v):
+                        conta = _conta(v)
+                        valor = conta if conta is not None else linha_cache[col - 1] if col <= len(linha_cache) else None
+                        if valor is None:
+                            nao_lidos.add(k)
+                        return valor
+                    return v
+
+                item_num = str(campo("item") or "").strip()
+                desc_txt = str(campo("descricao") or "").strip()
+                un = str(campo("un") or "").strip()
+                tabela = str(campo("tabela") or "").strip()
+                cod = str(campo("codigo") or "").strip()
+                quant = numero(campo("quant"))
+                # Um parcial positivo também comprova quantidade positiva quando o cache
+                # da quantidade não está disponível (por exemplo, vínculo externo).
+                parcial = numero(campo("parcial"))
+                if (norm_rotulo(desc_txt).startswith(("subtotal", "total geral"))
+                        or un in ("-", "–", "—") or (
+                        quant is not None and quant <= 0 or not historico and quant is None and (parcial or 0) <= 0)):
+                    continue
+                if historico and nao_lidos.intersection({"item", "descricao", "un", "tabela", "codigo"}):
+                    raise ValueError(f"Identidade de serviço sem valor registrado em {t}, linha {r}")
+                if not desc_txt:
+                    continue
+                celula_item = ws.cell(r, cols.get("item", cols["descricao"])).coordinate
+                linhas[t].append((r, item_num or r, desc_txt, un, tabela, cod, campo("unit"), f"{t}!{celula_item}"))
+    return linhas
+
+
+def _identidade_decisao_servico(descricao, un):
+    _, texto, unidade, _, _ = _identidade_cotacao_infra("servico", descricao, un, (), ())
+    return texto, unidade
+
+
+def _vinculos_decisoes_normativas(regimes):
+    linhas_decisao = []
+    mesmas_especificacoes = set()
+    for regime, abas in regimes.items():
+        contagem = Counter()
+        for titulo, linhas in abas.items():
+            for _, item, desc, un, tabela, cod, _, endereco in linhas:
+                chave = f"{titulo.strip()}:{item}"
+                identidade = _identidade_decisao_servico(desc, un)
+                contagem[chave, identidade] += 1
+                # a base ("SEINFRA base SINAPI" × "base GOINFRA") também separa: decisão de uma base não vale na outra
+                campos = (*identidade, normalizar_fonte_infra(tabela, cod), " ".join(str(tabela or "").upper().split()), cod)
+                linhas_decisao.append((regime, endereco, chave, identidade, campos))
+        mesmas_especificacoes.update(par for par, n in contagem.items() if n > 1)
+    ids, servicos = {}, {}
+    for regime, endereco, chave, identidade, campos in linhas_decisao:
+        if (chave, identidade) in mesmas_especificacoes:
+            campos = (*campos, regime, endereco)
+        sufixo = "@" + hashlib.sha256(json.dumps(campos, ensure_ascii=False).encode()).hexdigest()[:24]
+        ids[regime, endereco] = chave + sufixo
+        servicos.setdefault(chave, {}).setdefault(sufixo, []).append(f"{endereco} ({regime})")
+    return ids, servicos
+
+
+_ID_DECISAO_SERVICO = re.compile(r"(norma:(?:verba|mediana|fonte|adequacao|ramo):)(.+?)(@[0-9a-f]{24})?$")
+
+
+def _vinculos_revisao_legada(dir_rev):
+    """Usa os arquivos publicados da revisão em que a decisão foi registrada."""
+    try:
+        resultado = json.loads((dir_rev / "resultado.json").read_text(encoding="utf-8"))
+        if not isinstance(resultado, dict) or resultado.get("rev") != int(dir_rev.name[1:]):
+            return set(), {}
+        planilhas = {papel: dir_rev / f"{papel}.xlsx" for papel in PAPEIS}
+        hashes = resultado.get("hashes_planilhas")
+        if not hashes or hashes_planilhas(planilhas) != hashes:
+            return set(), {}
+        linhas = {}
+        for papel in ("onerado", "desonerado"):
+            with closing(openpyxl.load_workbook(planilhas[papel], keep_links=False)) as wb:
+                linhas[papel] = _linhas_normativas(wb, planilhas[papel], _abas_normativas(wb), historico=True)
+        rotulos = {}
+        for regime, abas in linhas.items():
+            for titulo, servicos in abas.items():
+                grupo = titulo.strip()
+                for _, item, desc, _, _, _, _, endereco in servicos:
+                    rotulo = f"{grupo} item {item}"
+                    rotulos.setdefault(f"{grupo}:{item}", set()).update({
+                        (rotulo, desc[:60]), (f"{rotulo} ({endereco}, {regime})", desc[:60]),
+                    })
+        ids = set()
+        decisoes = resultado.get("decididos")
+        for d in decisoes if isinstance(decisoes, list) else []:
+            if not isinstance(d, dict) or not isinstance(d.get("id"), str):
+                continue
+            item = _ID_DECISAO_SERVICO.fullmatch(d["id"])
+            if not item or item[3]:
+                continue
+            com_descr = item[1] in {"norma:verba:", "norma:fonte:", "norma:adequacao:"}
+            if any(d.get("descricao") == (f"{rotulo} — {desc}" if com_descr else rotulo)
+                   for rotulo, desc in rotulos.get(item[2], ())):
+                ids.add(d["id"])
+        return ids, _vinculos_decisoes_normativas(linhas)[1]
+    except (OSError, ValueError, KeyError, SyntaxError, zipfile.BadZipFile, openpyxl.utils.exceptions.InvalidFileException):
+        return set(), {}
+
+
+def _origens_decisoes_legadas(base_dir, rev, decisoes):
+    revisoes, origens = {}, {}
+    for d in decisoes or []:
+        id_ = d.get("id") or ""
+        item = _ID_DECISAO_SERVICO.fullmatch(id_)
+        anterior = d.get("rev")
+        if not item or item[3] or type(anterior) is not int or not 0 < anterior < rev:
+            continue
+        if anterior not in revisoes:
+            revisoes[anterior] = _vinculos_revisao_legada(base_dir.parent / f"R{anterior}")
+        ids, servicos = revisoes[anterior]
+        vinculos = servicos.get(item[2], {})
+        if id_ in ids and len(vinculos) == 1:
+            origens[id_] = next(iter(vinculos))
+    return origens
+
+
+def _aplicar_normas_infra(wb, modelo, serv, res, info, decisoes, *, devolvidas=None, decisao_referencia=False,
+                         linhas=None, vinculos=None, origens=None):
+    """Aplica parâmetros legais (Lei 14.133 e IN 004/2026) à infraestrutura sem alterar os números."""
+    info = info or {}
+    origem = confirmar_recurso(info.get("origem_recurso"), info)
+    gravadas = {d["id"]: d for d in (decisoes or []) if d.get("id")}
+    solicitadas = _edicoes_infra(modelo, info, res["alertas"])
+    ultimas = _ultimas_edicoes_infra(info)
+    verificaveis = {f: m for f, m in solicitadas.items() if f in ultimas}
+    edicoes, decs_edicao = selecionar_edicoes(verificaveis, ultimas, decisoes or [])
+    edicoes.update({f: m for f, m in solicitadas.items() if f not in ultimas})
+    for d_ed in decs_edicao:
+        reg = _decisao_normativa(d_ed["id"], d_ed["descricao"], d_ed["motivo"], gravadas=gravadas)
+        if d_ed.get("decisao") == "manter" and d_ed.get("justificativa"):
+            reg.update(decisao="manter", justificativa=d_ed["justificativa"])
+        res["decididos"].append(reg)
+        if reg["decisao"] != "manter" or not reg["justificativa"]:
+            res["alertas"].append(f"{d_ed['descricao']}: {d_ed['motivo']}")
+
+    bdi_regimes = info.get("bdi_regimes") or {}
+    for aviso in aviso_bdi(bdi_regimes):
+        if aviso not in res["alertas"]:
+            res["alertas"].append(aviso)
+
+    especiais = [
+        ("art-orcamento", "Responsabilidade técnica",
+         "Providenciar ART do orçamento assinada pelo responsável técnico (art. 19, § 6º).",
+         "ART do orçamento pendente de juntada e assinatura (IN 004/2026-SEMAD, art. 19, § 6º)."),
+    ]
+    if origem.get("aviso"):
+        res["alertas"].append(origem["aviso"])
+    if origem.get("tipo") == "misto":
+        especiais.append(("recurso-misto", "Recurso misto",
+                          "Conferir o instrumento de transferência e avaliar a separação das parcelas financiadas.",
+                          "Recurso misto: aplicada a ordem da União em toda a obra. Avalie em Decisões a separação das parcelas."))
+    matrizes = documentos_matriz(origem)
+    if matrizes:
+        especiais.append(("matriz-riscos", "Matriz de riscos",
+                          f"Conferir a matriz de riscos dos documentos {matrizes}.",
+                          f"Matriz de riscos identificada nos documentos {matrizes}: conferir necessidade de alocação de riscos (art. 29)."))
+        if (gravadas.get("matriz-riscos") or {}).get("documentos_matriz") != matrizes:
+            gravadas.pop("matriz-riscos", None)
+    for id_, desc, mot, alerta in especiais:
+        decisao = _decisao_normativa(id_, desc, mot, gravadas=gravadas)
+        if id_ == "matriz-riscos":
+            decisao["documentos_matriz"] = matrizes
+        res["decididos"].append(decisao)
+        res["alertas"].append(alerta)
+
+    classificacao_grupos = {t.strip(): classificar_grupo_infra(t) for t in serv}
+    grupos_obra = {classificacao_grupos[t.strip()] for t in serv
+                   if not re.search(r"\b(?:prel\w*|administrac\w*|canteiro)\b", norm_rotulo(t))}
+    divergencias_normativas = []
+    explicitas = {c["id"]: deepcopy(c) for c in (info.get("cotacoes") or []) if isinstance(c, dict) and c.get("id")}
+    cotacoes = dict(explicitas)
+    linhas_cotacao = {}
+    cotacoes_legadas_ambiguas = set()
+    referencias_servicos = {}
+    fontes_usadas = set()
+    indices = {}
+    if linhas is None:
+        linhas = _linhas_normativas(wb, modelo, serv)
+    if vinculos is None:
+        vinculos = _vinculos_decisoes_normativas({res["regime"]: linhas})
+    ids_servicos, servicos = vinculos
+    res["itens_normativos_repetidos"] = sorted(chave for chave, por_id in servicos.items() if len(por_id) > 1)
+    historico = []
+    for id_, decisao in list(gravadas.items()):
+        item = _ID_DECISAO_SERVICO.fullmatch(id_)
+        if not item:
+            continue
+        prefixo, chave, sufixo = item.groups()
+        alternativas = servicos.get(chave, {})
+        confirmado = sufixo or (origens or {}).get(id_)
+        if confirmado in alternativas:
+            gravadas.setdefault(prefixo + chave + confirmado, decisao)
+            continue
+        historico.append(decisao)
+        if alternativas:
+            enderecos = sorted({endereco for locais in alternativas.values() for endereco in locais})
+            revisao = f" da R{decisao['rev']}" if decisao.get("rev") else ""
+            res["alertas"].append(f"{id_}: a confirmar o vínculo da justificativa anterior{revisao} com "
+                                  f"{', '.join(enderecos)}. Confira e decida por serviço em Decisões.")
+    res["decisoes_normativas_historicas"] = historico
+    for t, (_, cols) in serv.items():
+        grupo_nome = t.strip()
+        ramo = classificacao_grupos[grupo_nome]
+        if grupos_obra == {"transportes"} and re.search(
+                r"\b(?:prel\w*|administrac\w*|canteiro)\b", norm_rotulo(t)):
+            ramo = "transportes"
+        classificacao_grupos[grupo_nome] = ramo
+        if ramo == "duvida":
+            mot = ("Grupo sem enquadramento inequívoco entre infraestrutura de transportes (SICRO) e demais obras/serviços (SINAPI). "
+                   "Confirme em Decisões (IN 004, art. 15, I).")
+            res["decididos"].append(_decisao_normativa(f"norma:grupo:{grupo_nome}",
+                                                       f"Enquadramento do grupo {grupo_nome} (parâmetro I)", mot, gravadas=gravadas))
+            res["alertas"].append(f"Grupo {grupo_nome}: {mot}")
+        ws = wb[t]
+        for r, item_num, desc_txt, un, tabela, cod, unit, endereco in linhas[t]:
+            fonte = normalizar_fonte_infra(tabela, cod)
+            item_decisao = ids_servicos[res["regime"], endereco]
+            rotulo = f"{grupo_nome} item {item_num}"
+            rotulo_decisao = f"{rotulo} ({endereco}, {res['regime']})"
+            if verba({"un": un, "descricao": desc_txt}):
+                cel_v = ws.cell(r, cols["un"] if "un" in cols else cols["descricao"]).coordinate
+                mot_v = "Verba vedada. Uso excepcional exige composição de custos ou orçamento estimado e decisão (IN 004, art. 19, §§ 1º e 2º)."
+                res["decididos"].append(_decisao_normativa(f"norma:verba:{item_decisao}",
+                                                           f"{rotulo_decisao} — {desc_txt[:60]}", mot_v,
+                                                           celulas=[f"{grupo_nome}!{cel_v}"], gravadas=gravadas))
+                res["alertas"].append(f"{rotulo}: unidade 'verba' vedada em regra (IN 004, art. 19, §§ 1º e 2º).")
+            if fonte:
+                fontes_usadas.add((fonte, solicitadas.get(fonte, ""), ""))
+            if fonte in ("SINAPI", "SICRO") and solicitadas.get(fonte) and unit is not None:
+                from sei_orcamento import oficial_do_item
+                from sei_tabelas import indice
+                if fonte not in indices:
+                    indices[fonte] = indice(fonte, solicitadas[fonte])
+                tab = "SINAPI INS." if tabela.upper() == "I-S" else tabela
+                oficial = oficial_do_item(indices, tab, cod, res["regime"])
+                if oficial and len(oficial[0]) > 3:
+                    mediana = _num(oficial[0][3])
+                    unitario = numero(unit)
+                    if mediana is not None and unitario is not None and unitario > mediana:
+                        motivo = f"Preço unitário {unitario} supera a mediana publicada de {mediana} (IN 004, art. 23, § 1º)."
+                        res["alertas"].append(f"{rotulo}: {motivo}")
+                        res["decididos"].append(_decisao_normativa(
+                            f"norma:mediana:{item_decisao}", rotulo_decisao, motivo, gravadas=gravadas))
+            motivo_cotacao = None
+            consultas_locais = []
+            ramo_c = ramo if ramo != "duvida" else "infraestrutura"
+            if divergencia_normativa({"fonte": fonte, "tabela": tabela, "codigo": cod}, origem):
+                cel_f = ws.cell(r, cols["tabela"] if "tabela" in cols else cols["descricao"]).coordinate
+                dec_div = _decisao_normativa(f"norma:fonte:{item_decisao}",
+                                             f"{rotulo_decisao} — {desc_txt[:60]}", AVISO_UNIAO,
+                                             tipo_normativo="fonte_fora_da_ordem",
+                                             celulas=[f"{grupo_nome}!{cel_f}"], gravadas=gravadas)
+                res["decididos"].append(dec_div)
+                divergencias_normativas.append(dec_div)
+                res["alertas"].append(f"{rotulo} ({fonte} {cod}): {AVISO_UNIAO}")
+                motivo_cotacao = f"Fonte fora da ordem: {fonte} {cod}".strip()
+                consultas_locais = [f"{ordem(origem, ramo=ramo_c)['I']}. {AVISO_UNIAO}"]
+            elif (origem.get("tipo") == "sem_uniao" and fonte
+                  and fonte not in {"SICRO", "SINAPI", "GOINFRA", "ANP", "COMPOSICAO_PROPRIA"}):
+                res["decididos"].append(_decisao_normativa(
+                    f"norma:adequacao:{item_decisao}", f"{rotulo_decisao} — {desc_txt[:60]}",
+                    f"Justifique a adequação de {fonte} ao objeto e a prioridade das fontes anteriores, conforme os arts. 15 e 16 da IN 004.",
+                    tipo_normativo="adequacao_fonte", gravadas=gravadas))
+            elif (not fonte or (cod in ("", "-") and fonte not in ("COMPOSICAO_PROPRIA", "ANP"))):
+                motivo_cotacao = "Item sem código na tabela"
+
+            referencia = [fonte, cod, solicitadas.get(fonte, "")]
+            if explicitas:
+                identidade = _identidade_cotacao_infra("servico", desc_txt, un, [res["regime"]], referencia)
+                for vinculo in (rotulo, f"{grupo_nome} {item_num or r}", endereco):
+                    chave = norm_rotulo(vinculo)
+                    referencias_servicos[chave] = identidade if chave not in referencias_servicos else None
+            cot = None
+            if motivo_cotacao:
+                cot = {"tipo": "servico", "especificacao": desc_txt, "un": un or "un", "regimes": [res["regime"]],
+                       "servicos": [rotulo], "ramo": ramo_c, "origem": motivo_cotacao}
+                if consultas_locais:
+                    cot["consultas_locais"] = consultas_locais
+            cot_id = f"cot-{grupo_nome}-{item_num or r}"
+            linhas_cotacao.setdefault(cot_id, []).append((endereco, cot, referencia))
+
+            esperado = {"transportes": "SICRO", "demais": "SINAPI"}.get(ramo)
+            if esperado and fonte in {"SICRO", "SINAPI"} and fonte != esperado:
+                motivo = f"{fonte} no item. Justifique a ausência ou inadequação de {esperado} (parâmetro I)."
+                res["alertas"].append(f"{rotulo}: {motivo}")
+                res["decididos"].append(_decisao_normativa(
+                    f"norma:ramo:{item_decisao}", rotulo_decisao, motivo,
+                    tipo_normativo="adequacao_fonte", gravadas=gravadas))
+
+    for base, linhas in linhas_cotacao.items():
+        if len(linhas) == 1:
+            _, cot, referencia = linhas[0]
+            if base not in cotacoes and cot is not None:
+                cotacoes[base] = dict(cot, id=base)
+            if base in cotacoes:
+                atual = cotacoes[base]
+                atual.setdefault("referencia_item", json.dumps(referencia, ensure_ascii=False))
+            continue
+        if base in (devolvidas or {}):
+            cotacoes_legadas_ambiguas.add(base)
+            enderecos = ", ".join(endereco for endereco, _, _ in linhas)
+            res["alertas"].append(f"{base}: a confirmar o vínculo da pesquisa anterior com {enderecos}. "
+                                  "Confira o Histórico de cotações e preencha a pesquisa por serviço no Mapa.")
+        for endereco, cot, referencia in linhas:
+            if cot is None:
+                continue
+            id_ = f"{base}@{endereco}"
+            while id_ in linhas_cotacao or id_ in cotacoes:
+                id_ += "@"
+            cot["servicos"] = [f"{cot['servicos'][0]} ({endereco})"]
+            cotacoes[id_] = dict(cot, id=id_, referencia_item=json.dumps(referencia, ensure_ascii=False))
+
+    from sei_planilha_edificacao import _pesquisa_devolvida
+
+    reutilizadas = set()
+    coluna_servicos = titulos_mapa().index("Serviços")
+    for c in cotacoes.values():
+        c.setdefault("regimes", ["onerado", "desonerado"])
+        row = (devolvidas or {}).get(c["id"]) if c["id"] not in cotacoes_legadas_ambiguas else None
+        ref_anterior = row[len(titulos_mapa())] if row and len(row) > len(titulos_mapa()) else None
+        faltam, mudaram = [], []
+        explicita = c["id"] in explicitas
+        servicos = c.get("servicos") or []
+        vinculos_anteriores = set(servicos)
+        if explicita:
+            vinculos = {s: referencias_servicos.get(norm_rotulo(s)) for s in servicos}
+            faltam = [s for s, identidade in vinculos.items() if identidade is None]
+            c["referencia_item"] = json.dumps(
+                [c.get("referencia_item"), c.get("referencia"), vinculos],
+                ensure_ascii=False, sort_keys=True, default=str)
+            if row:
+                try:
+                    _, _, anteriores = json.loads(ref_anterior)
+                except (TypeError, ValueError):
+                    anteriores = {}
+                if not isinstance(anteriores, dict):
+                    anteriores = {}
+                vinculos_anteriores = anteriores.keys()
+                atuais = json.loads(c["referencia_item"])[2]
+                mudaram = [s for s in vinculos_anteriores | atuais.keys()
+                           if s not in faltam and (s not in anteriores or s not in atuais
+                                                   or anteriores[s] != atuais[s])]
+        if row:
+            celula = str(row[coluna_servicos] or "").strip()
+            if celula != ", ".join(servicos):
+                devolvidos = {s.strip() for s in celula.split(", ") if s.strip()}
+                if explicita:
+                    faltam.extend(s for s in sorted(devolvidos - vinculos_anteriores)
+                                  if s not in faltam and referencias_servicos.get(norm_rotulo(s)) is None)
+                mudaram = set(mudaram) | (devolvidos ^ vinculos_anteriores)
+            mudaram = sorted(set(mudaram) - set(faltam))
+        if ref_anterior is not None and not faltam and not mudaram:
+            identidade_anterior = _identidade_cotacao_infra(
+                *row[1:4], str(row[4] or "").split(", "), ref_anterior)
+            identidade = _identidade_cotacao_infra(
+                c["tipo"], c["especificacao"], c["un"], c["regimes"], c.get("referencia_item"))
+            if identidade_anterior == identidade:
+                c.update(_pesquisa_devolvida(row, c["id"], referencia_infra=True, decisao_referencia=decisao_referencia))
+                reutilizadas.add(c["id"])
+        if explicita and (faltam or row and c["id"] not in reutilizadas):
+            # Não copie ao novo Mapa a pesquisa da configuração quando o vínculo falhou.
+            c.update(_pesquisa_devolvida((), c["id"]))
+        c.setdefault("servicos", [])
+        c.setdefault("pesquisa", dict.fromkeys(PARAMETROS))
+        ramo_c = c.get("ramo") or "infraestrutura"
+        c.update(avaliar_cotacao(c, info.get("data_edital"), ramo=ramo_c if ramo_c != "duvida" else "infraestrutura"))
+        if faltam or mudaram:
+            avisos = [f"Confira o vínculo {s}: serviço não identificado." for s in faltam]
+            avisos.extend(f"Confira o vínculo {s}: serviço diferente da revisão anterior." for s in mudaram)
+            c.update(preco=None, metodo=None, situacao="pesquisa pendente", alertas=[*avisos, *c["alertas"]])
+            res["alertas"].extend(f'{c["id"]}: {aviso}' for aviso in avisos)
+    res["classificacao_grupos"] = classificacao_grupos
+    res["divergencias_normativas"] = divergencias_normativas
+    res["cotacoes"] = cotacoes
+    res["edicoes"] = solicitadas
+    res["edicoes_efetivas"] = edicoes
+    res["fontes_usadas"] = sorted(fontes_usadas)
+    res["origem_recurso"] = origem
+    res["bdi_regimes"] = bdi_regimes
+    return reutilizadas
 
 
 # ---------------------------------------------------------------- o que o projeto não mede: herdado, composição, memória
@@ -1433,7 +2094,8 @@ def _valores_modelo(modelo, serv):
                 if pega("descricao") is not None or pega("parcial") is not None:
                     out[t][r] = (pega("descricao"), pega("parcial"))
     finally:
-        wb.close()
+        if hasattr(wb, "close"):
+            wb.close()
     return out
 
 
@@ -1623,6 +2285,9 @@ def _aplicar_decisoes(wb, res, decisoes):
     res["_decisoes"] = {}
     for d in decisoes or []:
         id_ = d.get("id")
+        if ((id_ or "").startswith(("norma:", "edicao-"))
+                or id_ in {"origem-recurso", "art-orcamento", "recurso-misto", "matriz-riscos"}):
+            continue
         if id_ not in res["_robo"]:
             res["alertas"].append(f"Decisão do orçamentista sobre \"{id_}\": o item não existe nesta revisão — não "
                                   "aplicada")
@@ -1773,7 +2438,7 @@ import json  # noqa: E402
 import shutil  # noqa: E402
 import tempfile  # noqa: E402
 import zipfile  # noqa: E402
-from datetime import date  # noqa: E402
+from datetime import date, datetime  # noqa: E402
 from urllib.parse import quote, unquote  # noqa: E402
 
 import sei_tabelas_unidade  # noqa: E402
@@ -1882,6 +2547,19 @@ def _coerentes(res, saidas):
     return True
 
 
+def hashes_planilhas(planilhas):
+    hashes = {}
+    for papel in PAPEIS:
+        with Path(planilhas[papel]).open("rb") as arq:
+            hashes[papel] = hashlib.file_digest(arq, "sha256").hexdigest()
+    return hashes
+
+
+def assinatura_dados_infra(info, decisoes):
+    dados = json.dumps([info or {}, decisoes or []], sort_keys=True)
+    return hashlib.sha256(dados.encode()).hexdigest()
+
+
 def _resultado(dig, rev, obra, lev, res, saidas, base_dir, extra=None):
     import sei_orcamento
     out = {"rev": rev, "obra": obra, "feito_em": date.today().isoformat(), "arquivos": lev.get("arquivos", []),
@@ -1890,26 +2568,140 @@ def _resultado(dig, rev, obra, lev, res, saidas, base_dir, extra=None):
            "sem_medida": len(lev.get("sem_medida") or []),
            "alertas": [], "nao_coube": [], "conferencia": {}, "coerentes": _coerentes(res, saidas),
            "planilhas": {p: str(s) for p, s in saidas.items()}}
-    for papel in PAPEIS:
-        out["alertas"] += [f"[{papel}] {a}" for a in res[papel]["alertas"]] if papel == "onerado" else []
-        out["nao_coube"] += res[papel]["nao_coube"] if papel == "onerado" else []
-    out["decididos"] = [{**{k: v for k, v in x.items() if not k.startswith("_")},
-                         "parciais": [f"{a.strip()}!{c}" for a, c in x["parciais"]]}
-                        for x in res["onerado"].get("decididos") or []]
-    for papel in ("onerado", "desonerado"):
-        with tempfile.TemporaryDirectory(dir=base_dir) as tmp:
+    decisoes_resultado = {}
+    valores_grupos = {}
+    bdi_recalculado = {}
+    with ExitStack() as recursos:
+        calculadas, planilhas, linhas = {}, {}, {}
+        for papel in ("onerado", "desonerado"):
+            tmp = recursos.enter_context(tempfile.TemporaryDirectory(dir=base_dir))
             copia, al = copia_com_tabelas_locais(saidas[papel], Path(tmp) / f"{papel}.xlsx")
             out["alertas"] += [f"[{papel}] {a}" for a in al]
-            calc = recalcular(copia)
+            calc = calculadas[papel] = recalcular(copia)
+            if "_normas" in res[papel]:
+                wb = planilhas[papel] = recursos.enter_context(closing(openpyxl.load_workbook(saidas[papel], keep_links=True)))
+                linhas[papel] = _linhas_normativas(wb, calc, _abas_normativas(wb))
+
+        vinculos = _vinculos_decisoes_normativas(linhas)
+        _, decisoes = res["onerado"].get("_normas", (None, None))
+        origens = _origens_decisoes_legadas(base_dir, rev, decisoes)
+        for papel, calc in calculadas.items():
+            dados = res[papel]
             out[f"total_{papel}"] = total_geral(calc)
-            _rs_decididos(calc, res[papel].get("decididos") or [], out["decididos"],
+            if "_normas" in dados:
+                info, gravadas = dados.pop("_normas")
+                bdi_recalculado[papel] = _ler_bdi_planilha(calc, papel)
+                wb = planilhas[papel]
+                _anotar_normas_infra(wb, calc, dados, lev, info, gravadas, linhas=linhas[papel],
+                                     vinculos=vinculos, origens=origens)
+                wb.save(saidas[papel])
+            for d in dados.get("decididos") or []:
+                if papel == "desonerado" and not (
+                        d["id"].startswith(("norma:", "edicao-")) or d.get("tipo_normativo") or d["id"] in decisoes_resultado):
+                    continue
+                decisoes_resultado.setdefault(d["id"], {
+                    **{k: v for k, v in d.items() if not k.startswith("_")},
+                    "parciais": [f"{a.strip()}!{c}" for a, c in d["parciais"]],
+                })
+            _rs_decididos(calc, dados.get("decididos") or [], list(decisoes_resultado.values()),
                           "rs" if papel == "onerado" else "rs_desonerado")
             if papel == "onerado":
                 out["bdi"], out["premissas"] = _bdi_resumo(calc), premissas_do_modelo(calc)
+                out["nao_coube"] = dados["nao_coube"]
             conf = sei_orcamento.conferir(calc)
+            valores_grupos[papel] = {nome.strip(): total for nome, total in (conf.get("totais_abas") or {}).items()}
             out["conferencia"][papel] = {"erros": sum(1 for a in conf.get("achados", []) if a.get("nivel") == "erro"),
                                          "achados": conf.get("achados", [])[:40]}
+            anteriores = set(res["onerado"]["alertas"]) if papel == "desonerado" else set()
+            out["alertas"] += [f"[{papel}] {a}" for a in dados["alertas"] if a not in anteriores]
+    out["decididos"] = list(decisoes_resultado.values())
     out.update(extra or {})
+    r_one = res.get("onerado") or {}
+    origem = r_one.get("origem_recurso") or confirmar_recurso(None, {})
+    r_des = res["desonerado"]
+    out["itens_normativos_repetidos"] = r_one.get("itens_normativos_repetidos", [])
+    out["decisoes_normativas_historicas"] = list({d["id"]: d for dados in (r_one, r_des)
+                                                  for d in dados.get("decisoes_normativas_historicas", [])}.values())
+    classificacao = {**(r_des.get("classificacao_grupos") or {}), **(r_one.get("classificacao_grupos") or {})}
+    ramos = set(classificacao.values()) - {"duvida"}
+    ramo_obra = next(iter(ramos)) if len(ramos) == 1 else "infraestrutura"
+    edicoes_por_regime = {"onerado": r_one.get("edicoes") or {}, "desonerado": r_des.get("edicoes") or {}}
+    edicoes_raw = {**edicoes_por_regime["desonerado"], **edicoes_por_regime["onerado"]}
+    efetivas = {**(r_des.get("edicoes_efetivas") or {}), **(r_one.get("edicoes_efetivas") or {})}
+    acesso = datetime.now().astimezone().isoformat(timespec="minutes")
+    edicoes = {f: {"competencia": m, "data_base": m, "acesso": acesso, "situacao": "consultada"}
+               for f, m in edicoes_raw.items()}
+    cotacoes = []
+    for c in (r_one.get("cotacoes") or {}).values():
+        cotacoes.append(c)
+    for c in (r_des.get("cotacoes") or {}).values():
+        c1 = (r_one.get("cotacoes") or {}).get(c["id"])
+        if c1 and all(c.get(k) == c1.get(k) for k in set(c) | set(c1) if k != "regimes"):
+            c1["regimes"] = list(dict.fromkeys(c1["regimes"] + c["regimes"]))
+        else:
+            cotacoes.append(c)
+    bdi_regimes = deepcopy(r_one.get("bdi_regimes") or {})
+    for papel, valores in bdi_recalculado.items():
+        taxas = bdi_regimes.setdefault(papel, {})
+        taxas.update({k: v for k, v in valores.items() if v is not None and v != []})
+    for aviso in aviso_bdi(bdi_regimes):
+        if aviso not in r_one["alertas"] and "onerado" in bdi_recalculado:
+            out["alertas"].append(f"[onerado] {aviso}")
+            for papel in bdi_recalculado:
+                with closing(openpyxl.load_workbook(saidas[papel], keep_links=True)) as wb:
+                    wb["AVISOS"].append([_grupo_aviso(aviso), aviso, None])
+                    wb.save(saidas[papel])
+    bdi_linhas = []
+    for regime in ("onerado", "desonerado"):
+        dados = bdi_regimes.get(regime) or {}
+        taxas = [f"{k} {v:.2%}" for k in ("normal", "reduzido") if isinstance((v := dados.get(k)), (int, float))]
+        bdi_linhas.append(f"- {regime}: BDI {', '.join(taxas) or 'na aba BDI'}. Conferir composição e encargos na planilha.")
+    linhas_grupos = [
+        f"- {grupo} — onerado {reais_br(valores_grupos['onerado'].get(grupo))}, "
+        f"desonerado {reais_br(valores_grupos['desonerado'].get(grupo))}. Parâmetro I = {'SICRO' if r_g == 'transportes' else 'SINAPI' if r_g == 'demais' else 'a decidir em Decisões'} ({r_g})"
+        for grupo, r_g in classificacao.items()
+    ]
+    out.update({
+        "numero": (extra or {}).get("numero") or dig,
+        "versao_regras": VERSAO_REGRAS_MONTAGEM,
+        "origem_recurso": origem,
+        "ordem_parametros": ordem(origem, ramo=ramo_obra),
+        "classificacao_grupos": classificacao,
+        "divergencias_normativas": list({d["id"]: d for dados in (r_des, r_one)
+                                         for d in dados.get("divergencias_normativas") or []}.values()),
+        "cotacoes": cotacoes,
+        "cotacoes_abertas": sum(c.get("preco") is None for c in cotacoes),
+        "edicoes": edicoes,
+        "edicoes_por_regime": edicoes_por_regime,
+        "edicoes_efetivas": efetivas,
+        "mes_planilha": max(edicoes_raw.values(), default=""),
+        "data_edital": (extra or {}).get("data_edital"),
+    })
+    jpr = base_dir / "justificativa_preco_referencial.md"
+    info_jpr = {"data_edital": out.get("data_edital")}
+    texto_jpr = rascunho_jpr(
+        out,
+        obra_padrao="Obra de infraestrutura urbana (drenagem/pavimentação).",
+        titulo_grupos="Enquadramento dos grupos (parâmetro I)",
+        linhas_grupos=linhas_grupos or ["- Sem grupos de serviço identificados nas abas."],
+        fontes_usadas=set(r_one.get("fontes_usadas") or ()) | set(r_des.get("fontes_usadas") or ()),
+        bdi_linhas=bdi_linhas,
+        encargos_linhas=[],
+        metodo_texto="Referências oficiais na ordem aplicável: SICRO para infraestrutura de transportes e SINAPI "
+                     "para demais obras e serviços, limitados à mediana publicada (art. 23, § 1º). "
+                     "Nas cotações subsidiárias documentadas, o método segue o art. 22 da IN 004.",
+        decisoes=out["decididos"],
+        cotacoes=cotacoes,
+        info=info_jpr,
+        extra_iii=[f"- {f}: competência {mes} declarada no regime {regime}."
+                   for regime, declaradas in edicoes_por_regime.items() for f, mes in declaradas.items()
+                   if mes != edicoes_raw[f]]
+        + [f"- {f}: competência {mes} para sugestões de novas referências." for f, mes in efetivas.items()
+           if f in edicoes_raw and mes != edicoes_raw[f]],
+    )
+    gravar_atomico(jpr, texto_jpr)
+    out["justificativa_preco_referencial"] = str(jpr)
+    out["hashes_planilhas"] = hashes_planilhas(saidas)
     # 2026-12-05.9 (dono): publica o JSON inteiro de uma vez.
     gravar_atomico(base_dir / "resultado.json", json.dumps(out, ensure_ascii=False, indent=1, default=str))
     return out
@@ -1971,7 +2763,17 @@ def _para_xlsx_modelo(arq, pasta):
     return Path(sei_orcamento.para_xlsx(arq, pasta)) if Path(arq).suffix.lower() != ".xlsx" else Path(arq)
 
 
-def montar_orcamento(numero, arquivos, modelos, obra, rev, lev=None, decisoes=None, escopo=None, o_que_entra=None):
+def _converter_modelos(modelos, diretorio):
+    convertidos = {}
+    for papel in PAPEIS:
+        pasta = Path(diretorio) / papel
+        pasta.mkdir()
+        convertidos[papel] = _para_xlsx_modelo(modelos[papel], pasta)
+    return convertidos
+
+
+def montar_orcamento(numero, arquivos, modelos, obra, rev, lev=None, decisoes=None, escopo=None, o_que_entra=None,
+                     origem_recurso=None):
     """escopo/o_que_entra: demanda.escopo da análise do processo ou do formulário (sei_levantamento.levantamento)."""
     import sei_levantamento
     dig = re.sub(r"\D", "", numero)
@@ -1979,18 +2781,28 @@ def montar_orcamento(numero, arquivos, modelos, obra, rev, lev=None, decisoes=No
     base_dir.mkdir(parents=True, exist_ok=True)
     lev = lev or sei_levantamento.levantamento(arquivos, escopo=escopo, o_que_entra=o_que_entra)
     est0 = estado_obra(dig)
-    info, aprovada0 = est0.get("info"), est0.get("aprovada")   # info: formulário "Informações da obra" do bot
+    info, aprovada0 = dict(est0.get("info") or {}), est0.get("aprovada")   # info: formulário "Informações da obra" do bot
+    # Os três arquivos precisam refletir os mesmos dados e decisões.
+    decisoes = est0.get("decisoes") if decisoes is None else decisoes
+    infra_aplicado = assinatura_dados_infra(info, decisoes)
+    if origem_recurso is not None:
+        info["origem_recurso"] = origem_recurso
     # 2026-12-05.9 (dono): publica o JSON inteiro de uma vez.
     gravar_atomico(base_dir / "levantamento.json", json.dumps(lev, ensure_ascii=False, indent=1, default=str))
     res, saidas = {}, {}
     with tempfile.TemporaryDirectory(dir=base_dir) as tmp:
+        caminhos_tmp = _converter_modelos(modelos, tmp)
+        bdi_regimes = _bdi_regimes_modelos(caminhos_tmp)
+        if bdi_regimes and "bdi_regimes" not in info:
+            info["bdi_regimes"] = bdi_regimes
+        info["_normas_apos_recalculo"] = True
         for papel in PAPEIS:
-            modelo = _para_xlsx_modelo(modelos[papel], tmp)
             saidas[papel] = base_dir / f"{papel}.xlsx"
-            res[papel] = preencher(modelo, lev, saidas[papel], obra, papel, info=info,
-                                   decisoes=decisoes if decisoes is not None else estado_obra(dig).get("decisoes"))
+            res[papel] = preencher(caminhos_tmp[papel], lev, saidas[papel], obra, papel, info=info,
+                                   decisoes=decisoes)
     out = _resultado(dig, rev, obra, lev, res, saidas, base_dir,
-                     {"modelos": {p: str(m) for p, m in modelos.items()}})
+                     {"numero": numero, "modelos": {p: str(m) for p, m in modelos.items()},
+                      "data_edital": info.get("data_edital"), "infra_aplicado": infra_aplicado})
     est = estado_obra(dig)
     est.update(rev=rev, obra=obra, numero=numero, ultima={p: str(s) for p, s in saidas.items()})
     if est.get("aprovada") == aprovada0:                  # a base aprovada já foi consumida por esta rodada;
@@ -2010,6 +2822,8 @@ def _fill_de(d):
 def pdfs(dir_rev, planilhas=None):
     """PDFs dos Anexos V (onerado, desonerado) e VIII (memória) das planilhas indicadas (padrão: as da revisão)."""
     import sei_orcamento
+    from sei_planilha_edificacao import IDENTIFICACAO
+
     dir_rev = Path(dir_rev)
     planilhas = planilhas or {p: dir_rev / f"{p}.xlsx" for p in PAPEIS}
     try:
@@ -2020,7 +2834,11 @@ def pdfs(dir_rev, planilhas=None):
     with tempfile.TemporaryDirectory(dir=dir_rev) as tmp:
         for p in PAPEIS:            # o anexo oficial sai sem as abas do robô e sem o amarelo da revisão
             wb = openpyxl.load_workbook(_para_xlsx_modelo(planilhas[p], tmp), keep_links=True)
-            for nome in TITULOS_EXTRAS + ("COMPARATIVO",):
+            if IDENTIFICACAO not in wb.sheetnames:
+                for nome in list(wb.sheetnames):
+                    if nome.startswith("Mapa") and _mapa_do_robo(wb[nome]):
+                        del wb[nome]
+            for nome in TITULOS_EXTRAS + ("COMPARATIVO", IDENTIFICACAO, "Histórico de cotações"):
                 if nome in wb.sheetnames:
                     del wb[nome]
             for aba_, cel, *f0 in pintadas.get(p, []):
@@ -2028,6 +2846,7 @@ def pdfs(dir_rev, planilhas=None):
                     wb[aba_][cel].fill = _fill_de(f0[0]) if f0 and f0[0] else PatternFill()
             limpa = Path(tmp) / f"{Path(NOMES_PDF[p]).stem}.xlsx"
             wb.save(limpa)
+            wb.close()
             saida.append(sei_orcamento.exportar_pdf(limpa, dir_rev / "pdf" / NOMES_PDF[p]))
     return saida
 
@@ -2069,6 +2888,23 @@ def marcar_aprovada(dig, arquivo, papel, origem):
     """Guarda uma cópia da planilha aprovada pelo orçamentista (papel: onerado | desonerado | memoria)."""
     if papel not in PAPEIS:
         raise ValueError(papel)
+    est = estado_obra(dig)
+    if est.get("modalidade") == "retomada_edificacao":
+        from sei_planilha_edificacao import ler_devolucao_civil
+
+        r = json.loads((pasta_obra(dig) / f"R{est['rev']}" / "resultado.json").read_text(encoding="utf-8"))
+        if r["rev"] != est["rev"] or r["numero"] != est["numero"]:
+            raise ValueError("A revisão civil publicada diverge do estado da obra.")
+        dev = ler_devolucao_civil(Path(arquivo), r)
+        if dev["papel"] != papel:
+            raise ValueError("O papel escolhido difere do papel da planilha devolvida.")
+        dev["origem"] = origem
+        devolucoes = est.setdefault("devolucoes", [])
+        if not any({k: v for k, v in d.items() if k != "quando"} == dev for d in devolucoes):
+            dev["quando"] = datetime.now().isoformat(timespec="seconds")
+            devolucoes.append(dev)
+            gravar_estado_obra(dig, est)
+        return
     destino = pasta_obra(dig) / "aprovada" / f"{papel}{Path(arquivo).suffix.lower()}"
     destino.parent.mkdir(parents=True, exist_ok=True)
     shutil.copy(arquivo, destino)
@@ -2131,7 +2967,8 @@ def _comparativo(arq, comp, base_valores, escritas):
     return pintadas
 
 
-def revisar(numero, arquivos, obra=None, lev=None, decisoes=None, escopo=None, o_que_entra=None):
+def revisar(numero, arquivos, obra=None, lev=None, decisoes=None, escopo=None, o_que_entra=None,
+            origem_recurso=None):
     """Revisão nova do projeto: novo levantamento sobre a versão aprovada (ou a última do robô). As decisões do
     orçamentista (padrão: estado_obra[dig]["decisoes"]) valem de novo pelo id do item."""
     import sei_levantamento
@@ -2153,21 +2990,32 @@ def revisar(numero, arquivos, obra=None, lev=None, decisoes=None, escopo=None, o
     base_dir.mkdir(parents=True, exist_ok=True)
     # 2026-12-05.9 (dono): publica o JSON inteiro de uma vez.
     gravar_atomico(base_dir / "levantamento.json", json.dumps(lev, ensure_ascii=False, indent=1, default=str))
+    info = dict(est.get("info") or {})
+    decisoes = est.get("decisoes") if decisoes is None else decisoes
+    infra_aplicado = assinatura_dados_infra(info, decisoes)
+    if origem_recurso is not None:
+        info["origem_recurso"] = origem_recurso
     res, saidas, pintadas = {}, {}, {}
     with tempfile.TemporaryDirectory(dir=base_dir) as tmp:
+        caminhos_tmp = _converter_modelos(base, tmp)
+        bdi_regimes = _bdi_regimes_modelos(caminhos_tmp)
+        if bdi_regimes and "bdi_regimes" not in info:
+            info["bdi_regimes"] = bdi_regimes
+        info["_normas_apos_recalculo"] = True
         for papel in PAPEIS:
-            modelo = _para_xlsx_modelo(base[papel], tmp)
+            modelo = caminhos_tmp[papel]
             wb0 = openpyxl.load_workbook(modelo)
             saidas[papel] = base_dir / f"{papel}.xlsx"
             ant = {_chave(t): t for t in (lev_ant.get("gap") or {}).get("trechos") or []}
             res[papel] = preencher(modelo, lev, saidas[papel], obra, papel, anterior=ant,
-                                    info=est.get("info"),
-                                    decisoes=decisoes if decisoes is not None else est.get("decisoes"))
+                                    info=info,
+                                    decisoes=decisoes)
             valores = {(e["aba"], e["celula"]): wb0[e["aba"]][e["celula"]].value
                        for e in res[papel]["escritas"] if e["aba"] in wb0.sheetnames}
             pintadas[papel] = _comparativo(saidas[papel], comp, valores, res[papel]["escritas"])
     out = _resultado(dig, rev, obra, lev, res, saidas, base_dir,
-                     {"comparativo": comp, "base": base, "pintadas": pintadas})
+                     {"numero": numero, "comparativo": comp, "base": base, "pintadas": pintadas,
+                      "data_edital": info.get("data_edital"), "infra_aplicado": infra_aplicado})
     aprovada0 = est.get("aprovada")
     est = estado_obra(dig)                                # relida: info/decisões/aprovada gravadas durante a revisão
     est.update(rev=rev, obra=obra, numero=numero, ultima={p: str(s) for p, s in saidas.items()})
@@ -2211,54 +3059,107 @@ def pedir_sugestoes(dir_rev, data_base):
     import sei_tabelas
     dir_rev = Path(dir_rev)
     ler = lambda n: json.loads((dir_rev / n).read_text(encoding="utf-8")) if (dir_rev / n).exists() else {}
+    res = ler("resultado.json")
+    origem = res.get("origem_recurso")
+    origem_para_indices = origem or {}
     indices = [str(sei_tabelas.INDICE / f"{nome}_{mes}.json") for f, mes in data_base.items()
                for nome in FONTES_INDICE.get(f.upper(), (f.upper(),))
-               if (sei_tabelas.INDICE / f"{nome}_{mes}.json").exists() or nome == f.upper()]
+               if not divergencia_normativa({"fonte": nome}, origem_para_indices)
+               and ((sei_tabelas.INDICE / f"{nome}_{mes}.json").exists() or nome == f.upper())]
     pedido = {"levantamento": str(dir_rev / "levantamento.json"), "levantamento_dados": ler("levantamento.json"),
               "itens_do_modelo": _itens_do_modelo(dir_rev / "onerado.xlsx"),
-              "nao_coube": ler("resultado.json").get("nao_coube", []),
-              "decididos_pelo_robo": ler("resultado.json").get("decididos", []), "data_base": data_base, "indices": indices}
+              "nao_coube": res.get("nao_coube", []),
+              "decididos_pelo_robo": res.get("decididos", []), "data_base": data_base, "indices": indices}
+    if origem:
+        pedido["origem_recurso"] = origem
+        pedido["ordem_parametros"] = res.get("ordem_parametros") or ordem(origem, ramo="infraestrutura")
+    if res.get("classificacao_grupos"):
+        pedido["classificacao_grupos"] = res["classificacao_grupos"]
     # 2026-12-05.9 (dono): publica o JSON inteiro de uma vez.
     gravar_atomico(dir_rev / "sugestoes_pedido.json", json.dumps(pedido, ensure_ascii=False, indent=1, default=str))
     return dir_rev / "sugestoes.json"
 
 
-def validar_sugestoes(sug, data_base):
+def validar_sugestoes(sug, data_base, *, modalidade=None, origem_recurso=None, grupo=None):
     """Código sugerido só fica se existir no índice da data-base; senão vira "sem código — cotação ou composição
     própria". Acrescenta o preço e a descrição da tabela para conferência."""
     import sei_tabelas
+    if modalidade == "retomada_edificacao":
+        from sei_catalogo_edificacao import referencia_sugerida
+
     meses = {nome: mes for f, mes in data_base.items() for nome in FONTES_INDICE.get(f.upper(), (f.upper(),))}
+    indices_civis = {}
     for it in sug.get("itens_sugeridos") or []:
         tabela = norm_rotulo(it.get("tabela")).upper()
         tab = tabela.split(" ")[0]
+        it.pop("aviso_normativo", None)
+        ramo = classificar_grupo_infra(grupo or "")
+        if ramo == "duvida":
+            ramo = classificar_grupo_infra(it.get("grupo") or it.get("aba") or "")
+        fonte_sugerida = normalizar_fonte_infra(tabela)
+        esperado = {"transportes": "SICRO", "demais": "SINAPI"}.get(ramo)
+        if modalidade != "retomada_edificacao" and esperado and fonte_sugerida in {"SICRO", "SINAPI"} and fonte_sugerida != esperado:
+            it["aviso_normativo"] = f"Justifique a ausência ou inadequação de {esperado} (parâmetro I)."
         for campo in ("fonte_validada", "mes_validado", "categoria_validada", "preco_tabela", "descricao_tabela",
-                      "un_tabela", "preco_onerado", "preco_desonerado"):
+                      "un_tabela", "preco_onerado", "preco_desonerado", "bloqueio_normativo", "verba_proibida"):
             it.pop(campo, None)
-        cod = str(it.get("cod") or "").strip()
-        if tab in ("SICRO", "DNIT") and cod.isdigit():
+        cod = str(it.get("cod") or it.get("cod_sugerido") or "").strip()
+        if modalidade == "retomada_edificacao":
+            if not cod:
+                situacao = it.get("situacao")
+                it.update(cod=None, situacao=situacao if isinstance(situacao, str) and situacao else "sem código")
+                continue
+            ref, motivo = referencia_sugerida(it, data_base, indices_civis)
+            if ref:
+                preco = next((p for p in ref["precos"].values() if p is not None), None)
+                it.update(cod=ref["codigo"], fonte_validada=ref["fonte"], mes_validado=ref["mes"],
+                          categoria_validada=ref["categoria"], preco_tabela=preco,
+                          descricao_tabela=ref["descricao"], un_tabela=ref["un"],
+                          situacao=motivo or f"código conferido em {ref['fonte']} {ref['mes']}")
+            else:
+                it.update(cod=None, situacao=f"{motivo} (sugerido {cod})")
+            continue
+        if verba(it):
+            it.update(cod=None, verba_proibida=True,
+                      situacao="verba vedada (IN 004, art. 19, §§ 1º e 2º) — especifique unidade mensurável ou composição")
+            continue
+        if origem_recurso and tab and divergencia_normativa({"fonte": tab, "tabela": tabela, "codigo": cod}, origem_recurso):
+            it.update(cod=None, cod_sugerido=cod or None, bloqueio_normativo=True, situacao=AVISO_UNIAO)
+            continue
+        fonte_busca = normalizar_fonte_infra(tabela, cod)
+        if fonte_busca == "SICRO" and cod.isdigit():
             cod = cod.zfill(7)                      # a tabela do SICRO guarda o zero à esquerda
-        nomes = [n for n in FONTES_INDICE.get(tab, tuple(meses)) if n in meses]
+        nomes = [n for n in FONTES_INDICE.get(tab, FONTES_INDICE.get(fonte_busca, tuple(meses))) if n in meses]
         achados = []
         for fonte in nomes if cod else ():
             idx = sei_tabelas.indice(fonte, meses[fonte]) or {}
             categoria = None
-            if fonte == "SINAPI" and tab == "SINAPI":
-                if "INS" in tabela:
+            if fonte == "SINAPI" and fonte_busca == "SINAPI":
+                if "INS" in tabela or tab == "I-S":
                     categoria = "insumo"
                 elif "REF" in tabela:
                     categoria = "composicao"
+            elif fonte.startswith("GOINFRA") and tab == "I-G":
+                categoria = "material"
             achados = [(tipo, cat[cod]) for regime in ("onerado", "desonerado")
                        for tipo, cat in (idx.get(regime) or {}).items()
                        if (categoria is None or tipo == categoria) and isinstance(cat, dict) and cod in cat]
             if achados:
                 break
         if achados:
+            if origem_recurso and divergencia_normativa({"fonte": fonte, "tabela": tabela, "codigo": cod}, origem_recurso):
+                it.update(cod=None, cod_sugerido=cod or None, bloqueio_normativo=True, situacao=AVISO_UNIAO)
+                continue
+            it.pop("cod_sugerido", None)
             it.update(cod=cod, fonte_validada=fonte, mes_validado=meses[fonte])
             if fonte == "SINAPI" and len({tipo for tipo, _ in achados}) > 1:
                 it.update(categoria_validada=None, situacao="código SINAPI ambíguo: informe insumo ou composição")
                 continue
             categoria, registro = achados[0]
             preco, descricao, unidade = registro[:3]
+            if len(registro) > 3 and _num(registro[3]) is not None:
+                teto = preco_tabela({"fonte": fonte, "precos": {"valor": preco}, "mediana": {"valor": registro[3]}}, "valor")
+                preco = float(teto) if teto is not None else preco
             it.update(categoria_validada=categoria, preco_tabela=preco, descricao_tabela=descricao, un_tabela=unidade,
                       situacao=f"código conferido em {fonte} {meses[fonte]}")
         else:
@@ -2370,6 +3271,10 @@ def conferir_final(planilhas):
     desonerado recalculados, a memória (Anexo VIII) sem #REF! e na data-base do Anexo V, e as entradas das abas de
     levantamento iguais nos três arquivos. "mensagens" explica cada erro da memória."""
     import sei_orcamento
+    from sei_planilha_edificacao import conferir_final_civil, planilha_civil
+
+    if planilha_civil(planilhas["onerado"]):
+        return conferir_final_civil(planilhas)
     erros, msgs = 0, []
     with tempfile.TemporaryDirectory(dir=Path(planilhas["onerado"]).parent) as tmp:
         x, calc = {}, {}

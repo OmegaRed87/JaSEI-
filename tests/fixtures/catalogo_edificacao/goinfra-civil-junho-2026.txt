@@ -1,0 +1,4 @@
+Tabela de Preços:   TABELA DE CUSTOS DE OBRAS CIVIS - T343 - JUNHO/2026 - SEM DESONERAÇÃO                         Data Base: 01/06/2026
+Auxiliar                                                                                                       obra
+164       SERVIÇOS PRELIMINARES
+021399   CONSUMO DE ESGOTO                                                               m3          9,83        0,00               9,83

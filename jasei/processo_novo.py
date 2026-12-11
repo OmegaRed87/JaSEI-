@@ -4,6 +4,7 @@ import functools
 import hashlib
 import sei_unidades
 from sei_texto import so_digitos  # noqa: E402
+from sei_resumo import tem_analise
 import json
 import os
 import re
@@ -165,7 +166,7 @@ def processo_montado(numero):
             return
         painel.concluir("Li o processo no SEI." + ("" if codigo == 0 else " A leitura teve problema; sigo com o que foi lido."),
                         "✅" if codigo == 0 else "⚠️")
-        if (pasta / "analise.json").exists():         # já analisado: direto às pendências (refazer fica no botão)
+        if tem_analise(pasta):                       # já analisado: direto às pendências (refazer fica no botão)
             N.enviar("Este processo já tem análise. Quer refazer antes ou seguir com ela?",
                    botoes={"inline_keyboard": [[N.b("▶️ Escolher doc", f"px:{so_digitos(numero)}")],
                                                [N.b("🔬 Aprofundada", f"np:ap:{nid}"), N.b("🧠 Reanalisar", f"np:as:{nid}")]]})
@@ -694,13 +695,16 @@ def corrigir_novo(nid, texto):
     mostrar_novo(nid)
 
 
-def rodar_preparar(args, painel, de=0.0, ate=1.0):
+def rodar_preparar(args, painel, de=0.0, ate=1.0, *, chat_distribuicao=None):
     """sei_preparar.py dentro da tarefa atual (bloqueia). Devolve o _preparar.json."""
     if N.KILL["ativo"]:                            # 🛑 Finalizar tudo: nada de SEI, nem pedido
         return {"ok": False, "mensagem": N.MSG_TRAVADO}
+    env = {**N.env_unidade(), "PYTHONUNBUFFERED": "1"}
+    if args[0] == "aplicar-lote" and chat_distribuicao is not None:
+        env["SEI_DISTRIBUICAO_CHAT"] = str(chat_distribuicao)
     proc = subprocess.Popen([N.PY, "sei_preparar.py", *args], cwd=N.BASE, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
                             stdin=subprocess.DEVNULL, text=True, bufsize=1,
-                            env={**N.env_unidade(), "PYTHONUNBUFFERED": "1"})
+                            env=env)
     with N.acompanhar_subprocesso(proc):
         ultimas = []
         for linha in proc.stdout:
@@ -710,16 +714,23 @@ def rodar_preparar(args, painel, de=0.0, ate=1.0):
             m = re.match(r"\[(\d+)/(\d+)\]\s+(.+)", linha)
             if m:
                 i, total = int(m.group(1)), int(m.group(2))
-                painel.atualizar(de + (ate - de) * (i - 1) / total, etapa=f"Documento {i} de {total}", detalhe=m.group(3)[:60])
+                item = "Processo" if args[0] == "aplicar-lote" else "Documento"
+                painel.atualizar(de + (ate - de) * (i - 1) / total, etapa=f"{item} {i} de {total}", detalhe=m.group(3)[:60])
             elif linha.startswith("ETAPA:"):
                 painel.atualizar(etapa=linha[6:].strip()[:90])
         codigo = proc.wait()
     try:
         if codigo == 6:                          # OCUPADO: o _preparar.json que existe é de outra execução, não deste pedido
             raise RuntimeError("ocupado")
-        r = json.loads((sei_unidades.raiz() / "envios" / "_preparar.json").read_text(encoding="utf-8"))
-        if not isinstance(r, dict) or r.get("acao") != args[0] or (codigo != 0 and r.get("ok")):
+        resultado = (Path(args[2]) if args[0] == "aplicar-lote" and len(args) == 3
+                     else sei_unidades.raiz() / "envios" / "_preparar.json")
+        r = json.loads(resultado.read_text(encoding="utf-8"))
+        if not isinstance(r, dict) or r.get("acao") != args[0]:
             raise ValueError("resultado inválido")
+        if codigo != 0 and r.get("ok"):
+            if args[0] != "aplicar-lote" or len(args) != 3:
+                raise ValueError("resultado inválido")
+            r.update(ok=False, mensagem="O lote confirmou os itens listados, mas houve erro ao finalizar a sessão.")
     except Exception:
         r = {"ok": False, "mensagem": "\n".join(ultimas[-4:]) or f"A tarefa no SEI não terminou (código {codigo})."}
     N.evento("preparar", acao=args[0], ok=r.get("ok"), mensagem=str(r.get("mensagem", ""))[:200])
@@ -995,7 +1006,7 @@ def tratar_botao_novo(acao, resto, msg_id):
         if msg_id:
             CM.trocar_botoes(msg_id, {"inline_keyboard": []})
         n = ler_novo(nid) or {}
-        if n.get("numero") and (AN.pasta_do_processo(n["numero"]) or Path("/nao")).joinpath("analise.json").exists():
+        if n.get("numero") and tem_analise(AN.pasta_do_processo(n["numero"])):
             RD.produzir_analise(so_digitos(n["numero"]), nid)
         elif n.get("numero"):
             RD.oferecer_peca(so_digitos(n["numero"]), nid)

@@ -187,3 +187,55 @@ class TestPreencher(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TrabalhandoAgoraTests(unittest.TestCase):
+    """10/12/2026: RH e fora da matéria não entram; sem andamento, o mais urgente."""
+
+    def test_rh_fora_e_prioridade(self):
+        import sei_planilha as SP
+        self.assertTrue(SP.fora_do_trabalho({"Pedido (em poucas palavras)": "Reprogramação de férias de servidor"}))
+        self.assertTrue(SP.fora_do_trabalho({"Classificação": "Não é competência da unidade (encaminhar)"}))
+        self.assertFalse(SP.fora_do_trabalho({"Pedido (em poucas palavras)": "Orçamento da obra do CMEI"}))
+        self.assertLess(SP.ordem_prioridade({"Prioridade": "alta — prazo"}), SP.ordem_prioridade({"Prioridade": "baixa"}))
+
+
+class ComDistribuicaoTests(unittest.TestCase):
+    """11/12/2026: troca gravada pelo robô depois da coleta vale sobre o responsável antigo."""
+
+    def test_troca_mais_nova_que_a_coleta_vence(self):
+        import tempfile, json
+        from pathlib import Path
+        from unittest.mock import patch
+        import sei_planilha as SP
+        with tempfile.TemporaryDirectory() as d:
+            arq = Path(d) / "r.json"
+            arq.write_text(json.dumps({"atribuicao_aplicada": {"valor": "m2", "em": "2026-12-11T06:40:00"}}))
+            with patch("sei_resumo.arquivo_distribuicao", return_value=arq):
+                novo = SP.com_distribuicao({"numero": "1", "coletado_em": "2026-12-11T02:00:00", "atribuido_a": "m1"})
+                velho = SP.com_distribuicao({"numero": "1", "coletado_em": "2026-12-11T08:00:00", "atribuido_a": "m1"})
+        self.assertEqual(novo["atribuido_a"], "m2")
+        self.assertEqual(velho["atribuido_a"], "m1")
+
+
+class JudicialTests(unittest.TestCase):
+    """11/12/2026: aba Judiciais; menção de passagem ao MP no pedido não basta."""
+
+    def test_deteccao_e_orgao(self):
+        import sei_planilha as SP
+        mp = SP.info_judicial({}, {"pedido": "Interessado: a 7ª Promotoria de Justiça de Goiânia pede informações. Chefia: informar.",
+                                   "prazo_externo": {"prazo": "2026-12-20"}})
+        self.assertEqual(mp["orgao"], "7ª Promotoria de Justiça de Goiânia")
+        self.assertEqual(f"{mp['prazo']:%d/%m/%Y}", "20/12/2026")
+        self.assertIsNotNone(SP.info_judicial({"tipo": "Cumprimento de Decisão Judicial"}, {}))
+        self.assertIsNone(SP.info_judicial({}, {"pedido": "Chefia: orçar a obra que o Ministério Público acompanha."}))
+
+
+class PedidoSemResumoTests(unittest.TestCase):
+    """11/12/2026: sem pedido curto, a coluna Pedido mostra tipo e especificação do SEI (só fora do modo restrito)."""
+
+    def test_fallback_no_codigo(self):
+        import inspect, sei_planilha as SP
+        fonte = inspect.getsource(SP.main)
+        self.assertIn('or curto(l["_pedido"], 90)', fonte)
+        self.assertLess(fonte.index('l["_assunto"] = ""'), fonte.index('or l.get("_assunto", "")'))

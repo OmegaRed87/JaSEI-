@@ -323,7 +323,7 @@ class PergunteAmbitoGeral(unittest.TestCase):
                   patch.object(sei_bot.RT, "avisar_rotina_em_curso"),
                   patch.object(N, "enviar") as enviar,
                   patch.object(sei_bot.CM, "gerar_e_enviar_planilha") as gerar):
-                sei_bot.RO.tratar({"chat": {"id": chat}, "text": "/planilha"})
+                sei_bot.RO.tratar({"chat": {"id": chat}, "text": "/planilha_ja"})
                 gerar.assert_called_once()
                 aviso = enviar.call_args.args[0]
                 self.assertIn("pode sair incompleta", aviso)
@@ -378,7 +378,7 @@ class PergunteAmbitoGeral(unittest.TestCase):
                 def gerar_e_mudar_acesso(**kwargs):
                     resultado = gerar(**kwargs)
                     self.assertEqual(resultado, 0)
-                    self.assertEqual(len(list(kwargs["diretorio"].glob("planilha_caixa_*.xlsx"))), 1)
+                    self.assertEqual(len(list(kwargs["diretorio"].glob("Caixa *.xlsx"))), 1)
                     if mudanca == "visibilidade":
                         self.processo("GERAAM", FECHADO, restrito=True)
                     else:
@@ -697,7 +697,7 @@ class PergunteAmbitoGeral(unittest.TestCase):
             with patch.object(N, "enviar_arquivo", side_effect=verificar) as enviar:
                 sei_bot.CM.gerar_e_enviar_planilha()
             enviar.assert_called_once()
-            self.assertFalse(list(caixa.glob("planilha_caixa_*.xlsx")))
+            self.assertFalse(list(caixa.glob("planilha_caixa_*.xlsx")) + list(caixa.glob("Caixa *.xlsx")))
 
 
     def test_cartao_publico_omite_numero_e_motivo_de_relacionado_restrito(self):

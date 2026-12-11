@@ -10,6 +10,23 @@ from uuid import uuid4
 
 
 @contextmanager
+def trava_arquivo_analise(numero):
+    import fcntl
+
+    import sei_unidades
+    from sei_texto import so_digitos
+
+    chave = so_digitos(numero)
+    if not chave:
+        raise ValueError("Número de processo inválido.")
+    pasta = sei_unidades.estado("_travas_analise")
+    pasta.mkdir(parents=True, exist_ok=True)
+    with (pasta / f"{chave}.lock").open("ab") as arquivo:
+        fcntl.flock(arquivo, fcntl.LOCK_EX)
+        yield
+
+
+@contextmanager
 def caminho_atomico(destino, modo=None):
     destino = Path(destino)
     temporario = destino.with_name(f".{destino.stem}-{get_ident()}-{uuid4().hex}.tmp{destino.suffix}")

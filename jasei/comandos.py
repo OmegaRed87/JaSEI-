@@ -550,13 +550,47 @@ def detalhe_erro(texto, *, chat=None):
     return f"\n<code>{N.h_(texto)}</code>" if texto and US.nivel_de(destino) == "admin" else ""
 
 
+def ultima_leitura_caixa():
+    """Quando o robô leu a lista da caixa no SEI pela última vez (varredura, conferência do dia ou rotina)."""
+    horas = []
+    for nome in ("_ordem_caixa.json", "_ordem_conferida.json"):
+        try:
+            horas.append(datetime.fromisoformat(json.loads((sei_unidades.raiz() / "estado" / nome).read_text(encoding="utf-8"))["em"]))
+        except (OSError, ValueError, KeyError, TypeError):
+            pass
+    return max(horas, default=None)
+
+
+def quando_texto(momento, agora=None):
+    agora = agora or datetime.now()
+    dias = (agora.date() - momento.date()).days
+    dia = {0: "hoje", 1: "ontem"}.get(dias, f"{momento:%d/%m}")
+    return f"{dia} às {momento:%H:%M}"
+
+
+def perguntar_planilha():
+    """11/12/2026 (dono): antes de gerar, diz de quando são os dados e oferece atualizar a caixa primeiro."""
+    sigla, quando = sei_unidades.ativa(), ultima_leitura_caixa()
+    leitura = quando_texto(quando) if quando else "sem registro"
+    N.enviar(f"📊 <b>Planilha da caixa {sigla}</b>\n\n"
+             f"🕒 Última leitura da caixa no SEI: <b>{leitura}</b>.\n"
+             "O responsável, o marcador e quem está na caixa são dessa leitura. Pedido, prioridade e prazo vêm da "
+             "análise mais recente de cada processo.\n\n"
+             "Posso mandar agora com esses dados ou fazer antes uma varredura rápida da caixa no SEI. A varredura "
+             "relê só o que mudou e pode levar de alguns minutos a cerca de meia hora, conforme o quanto a caixa "
+             "mudou e a fila do robô.",
+             html=True, botoes={"inline_keyboard": [[N.b("📊 Mandar com esses dados", "go:planilha_ja")],
+                                                   [N.b("🔄 Atualizar a caixa antes", "go:planilha_atualizar")]]})
+
+
 def gerar_e_enviar_planilha(legenda_extra=""):
+    import sei_planilha
+
     chat = N.chat_atual()
     if chat != N.CHAT_ID:
         if sei_unidades.ativa() not in US.unidades_do_chat(chat):
             US.avisar_bloqueio()
             return
-        import sei_planilha
         with tempfile.TemporaryDirectory(prefix="jasei-planilha-") as pasta:
             diretorio = Path(pasta)
             try:
@@ -571,7 +605,7 @@ def gerar_e_enviar_planilha(legenda_extra=""):
             if (sei_unidades.ativa() in US.unidades_do_chat(chat)
                     and filtro.visiveis <= atual.visiveis):
                 # 2026-12-05.11 (dono): trata a geração sem arquivo de saída.
-                planilha = next(diretorio.glob("planilha_caixa_*.xlsx"), None)
+                planilha = sei_planilha.localizar_planilha(diretorio, sei_unidades.ativa())
                 if planilha is None:
                     N.enviar("⚠️ Não consegui gerar a planilha da caixa. Tente de novo em alguns minutos.")
                     return
@@ -588,8 +622,8 @@ def gerar_e_enviar_planilha(legenda_extra=""):
         return
     saida = (r.stdout + r.stderr).strip()
     pasta = pasta_mais_recente()
-    planilhas = sorted(pasta.glob("planilha_caixa_*.xlsx")) if pasta else []
-    if r.returncode != 0 or not planilhas:
+    planilha = sei_planilha.localizar_planilha(pasta, sei_unidades.ativa())
+    if r.returncode != 0 or not planilha:
         N.enviar("⚠️ Não consegui gerar a planilha. Tente de novo em alguns minutos. Se o problema continuar, avise o administrador."
                  + detalhe_erro(saida[-500:]), html=True)
         return
@@ -598,7 +632,7 @@ def gerar_e_enviar_planilha(legenda_extra=""):
     if m:
         resumo = (f"📥 {m[1]} na {sei_unidades.ativa()} · {m[2]} saíram" + (f" · {m[3]} sem análise" if m[3] != "0" else "")
                   + (f" · {N.plural(int(m[4]), 'não visualizado')}" if m[4] else ""))
-    N.enviar_arquivo(planilhas[-1], f"📊 Planilha da caixa {sei_unidades.ativa()} · {datetime.now():%d/%m %H:%M}\n{resumo}\n{legenda_extra}".strip())
+    N.enviar_arquivo(planilha, f"📊 Planilha da caixa {sei_unidades.ativa()} · {datetime.now():%d/%m %H:%M}\n{resumo}\n{legenda_extra}".strip())
 
 
 ENTRAR_E_REPETIR_MIN = 30          # entrar no SEI sozinho e repetir a varredura: no máximo uma vez nesse intervalo
@@ -910,8 +944,27 @@ def analisar_novos_da_unidade(sigla, *, notificar=False, recuperacao_diurna=Fals
                 if espera:
                     return espera
         if not N.tarefa_interrompida():
-            gerar_planilha_silenciosa()
+            if na_rotina and N.ANALISE_ATIVA and AN.piloto.ligado() and AN.dentro_da_rotina(margem_min=5):
+                from ferramentas.pedido_curto import preencher_marcadores, preencher_pedidos_curtos
+
+                try:
+                    preencher_pedidos_curtos(sigla, parar=lambda: not AN.dentro_da_rotina(margem_min=5))
+                    preencher_marcadores(sigla, parar=lambda: not AN.dentro_da_rotina(margem_min=5))
+                except Exception as erro:
+                    N.evento("erro", onde="pedido_curto", unidade=sigla, erro=repr(erro)[:300])
+            if not N.tarefa_interrompida():
+                gerar_planilha_silenciosa()
         return resultado
+
+
+def completar_pedidos_curtos(sigla, parar):
+    """11/12/2026 (dono): na rotina, a análise que saiu sem o pedido curto ganha o campo (a planilha não fica vazia)."""
+    try:
+        from ferramentas.pedido_curto import preencher_pedidos_curtos
+        if feitos := preencher_pedidos_curtos(sigla, parar=parar):
+            N.evento("pedido_curto", unidade=sigla, resultado="rotina", preenchidos=feitos)
+    except Exception as e:
+        N.evento("erro", onde="pedido curto na rotina", unidade=sigla, erro=repr(e)[:300])
 
 
 def rotina_outras_unidades(*, completa=False, noite=None, recuperacao_diurna=False, preparar=None,
@@ -978,6 +1031,7 @@ def rotina_outras_unidades(*, completa=False, noite=None, recuperacao_diurna=Fal
                             return
                         if acompanhar_caixas and resultado is not False and not parar_analise():
                             RT.gravar_rotina(caixas_feitas=[*(RT.ROTINA.get("caixas_feitas") or []), sigla])
+                            completar_pedidos_curtos(sigla, parar_analise)
                     except Exception as e:
                         N.evento("erro", onde="análise da unidade em paralelo", unidade=sigla, erro=repr(e)[:300])
                     finally:

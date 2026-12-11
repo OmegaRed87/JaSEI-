@@ -40,6 +40,7 @@ class PilotoTests(unittest.TestCase):
         self.mock(CC, "ligado", return_value=True)
         self.cfg = deepcopy(catalogo.PADRAO)
         self.mock(catalogo, "ler", return_value=self.cfg)
+        self.mock(piloto, "contas_com_login", return_value=set(self.cfg["contas"]))  # login tem teste próprio
         self.inventario = self.mock(descoberta, "ler_inventario", return_value={"contas": {}})
         self.leituras = self.mock(cotas, "leituras", return_value={})
         self.prever_custo = historico.custo_previsto

@@ -3,6 +3,7 @@ import inspect
 import json
 import tempfile
 import unittest
+from sei_levantamento import norm_rotulo
 from contextlib import contextmanager, nullcontext
 from datetime import datetime
 from pathlib import Path
@@ -481,7 +482,7 @@ class FluxosF4(BaseF4):
         montagem = Mock(PAPEIS=("onerado",), estado_obra=Mock(return_value=estado),
                         pasta_obra=Mock(return_value=pasta_obra),
                         montar_orcamento=Mock(side_effect=montar), pedir_sugestoes=Mock(side_effect=preparar),
-                        validar_sugestoes=Mock(side_effect=lambda s, _: s))
+                        validar_sugestoes=Mock(side_effect=lambda s, *_, **__: s), norm_rotulo=norm_rotulo)
         self.mock(gercon, "_montagem", return_value=montagem)
         self.decidir.side_effect = [RECUSA, oferta()]
         gercon._orcar_projeto("26180000000011")
@@ -763,3 +764,18 @@ class FluxosF4(BaseF4):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class FilaEconomicaNome20261210(unittest.TestCase):
+    def test_fila_antiga_migra_para_nome_com_sublinhado(self):
+        import tempfile
+        from pathlib import Path
+        from unittest import mock
+        from jasei import analise as AN
+        with tempfile.TemporaryDirectory() as d:
+            (Path(d) / "estado").mkdir()
+            (Path(d) / "estado" / "fila_economica.json").write_text('[{"numero": "1"}]')
+            with mock.patch.object(AN.sei_unidades, "raiz", return_value=Path(d)):
+                self.assertEqual("_fila_economica.json", AN.arq_fila_economica().name)
+                self.assertEqual([{"numero": "1"}], AN.ler_fila_economica())
+                self.assertFalse((Path(d) / "estado" / "fila_economica.json").exists())

@@ -1,5 +1,5 @@
 """Escolhe uma oferta da camada da tarefa pelo uso previsto e pelas viradas."""
-from datetime import datetime
+from datetime import datetime, timedelta
 
 from jasei import contas_claude as CC
 from jasei import nucleo as N
@@ -18,21 +18,19 @@ def _folgas(leitura, tetos, adicional):
 
 
 def _proxima_virada(leitura, agora, adicional, interativo, lote_dia, *, dados_conta=None, bloqueado_ate=None,
-                    tarefa=None):
-    # 2026-12-09 (dono): sem os dois percentuais, só sabemos quando termina o bloqueio.
-    if bloqueado_ate and any(leitura.get(periodo) is None for periodo in _PERIODOS):
-        return bloqueado_ate
+                    pausa_ate=None, tarefa=None):
     viradas = {leitura[f"{periodo}_vira"] for periodo in _PERIODOS
                if leitura.get(f"{periodo}_vira") is not None and leitura[f"{periodo}_vira"] > agora}
-    if bloqueado_ate is not None and bloqueado_ate > agora:
-        viradas.add(bloqueado_ate)
+    viradas.update(ate for ate in (bloqueado_ate, pausa_ate) if ate is not None and ate > agora)
     futura = leitura.copy()
     for virada in sorted(viradas):
         for periodo in _PERIODOS:
             if futura.get(f"{periodo}_vira") == virada:
                 futura[periodo] = 0.0
-                futura[f"{periodo}_vira"] = None
+                futura[f"{periodo}_vira"] = virada + timedelta(days=7) if periodo == "semana" else None
         if bloqueado_ate is not None and virada < bloqueado_ate:
+            continue
+        if pausa_ate is not None and virada < pausa_ate and pausas._acima(futura, virada):
             continue
         noite_v = cotas.noite(virada)
         limites = cotas.tetos(futura, virada, noite=noite_v, interativo=interativo, lote_dia=lote_dia,
@@ -104,21 +102,22 @@ def escolher(tarefa, *, interativo, agora, cfg, leituras, inventario, custo,
             # 2026-12-09 (dono): leitura, reserva e bloqueio valem no grupo de cota x grupo de uso.
             leitura = (leituras.get(chave_g) if ofertas is not None
                        else cotas.leitura_do_grupo(cfg, leituras, conta, modelo, agora=agora))
+            if not leitura or not leitura.get("valida") or any(leitura.get(p) is None for p in _PERIODOS):
+                descartes[oferta] = (leitura or {}).get("motivo") or "sem leitura válida"
+                continue
             dados_conta = cfg["contas"][conta]
             previsto = custo(modelo, tarefa, conta)
             reserva = _reserva_grupo(cfg, conta, chave_g, reservas, reservas_grupo)
             adicional = {periodo: previsto[periodo] + reserva.get(periodo, 0.0) for periodo in _PERIODOS}
             bloqueado_ate = leitura.get("bloqueado_ate") if leitura else None
             pausa = pausas.pausada(conta, agora, leitura)
+            pausa_ate = pausa["ate"] if pausa else None
             if pausa:
                 descartes[oferta] = f"pausada (atingiu o teto + 10 pontos percentuais) até {pausa['ate']:%d/%m %H:%M}"
-                continue
-            if bloqueado_ate is not None and bloqueado_ate > agora:
+            elif bloqueado_ate is not None and bloqueado_ate > agora:
                 descartes[oferta] = f"conta bloqueada até {bloqueado_ate:%H:%M}"
-                bloqueadas.append((leitura, adicional, dados_conta, bloqueado_ate))
-                continue
-            if not leitura or not leitura.get("valida") or any(leitura.get(p) is None for p in _PERIODOS):
-                descartes[oferta] = (leitura or {}).get("motivo") or "sem leitura válida"
+            if oferta in descartes:
+                bloqueadas.append((leitura, adicional, dados_conta, bloqueado_ate, pausa_ate))
                 continue
 
             limite = cotas.tetos(leitura, agora, noite=noite, interativo=interativo, lote_dia=lote_dia,
@@ -130,7 +129,7 @@ def escolher(tarefa, *, interativo, agora, cfg, leituras, inventario, custo,
             excedidos = [periodo for periodo in _PERIODOS if folgas[periodo] < 0]
             if excedidos:
                 descartes[oferta] = "uso projetado acima do teto: " + ", ".join(excedidos)
-                bloqueadas.append((leitura, adicional, dados_conta, None))
+                bloqueadas.append((leitura, adicional, dados_conta, None, None))
                 continue
 
             uso_proporcional = uso_recente.get(conta, 0) / dados_conta["capacidade"]
@@ -150,8 +149,8 @@ def escolher(tarefa, *, interativo, agora, cfg, leituras, inventario, custo,
             }
 
     viradas = (_proxima_virada(leitura, agora, adicional, interativo, lote_dia,
-                               dados_conta=dados_conta, bloqueado_ate=bloqueado_ate, tarefa=tarefa)
-               for leitura, adicional, dados_conta, bloqueado_ate in bloqueadas)
+                               dados_conta=dados_conta, bloqueado_ate=bloqueado_ate, pausa_ate=pausa_ate, tarefa=tarefa)
+               for leitura, adicional, dados_conta, bloqueado_ate, pausa_ate in bloqueadas)
     espera = min((virada for virada in viradas if virada is not None), default=None)
     return {
         "ok": False, "espera_ate": espera,

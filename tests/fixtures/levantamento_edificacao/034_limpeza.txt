@@ -1,0 +1,37 @@
+--- página 1 ---
+SERVIÇOS PRELIMINARES
+Demais serviços preliminares precisam ser orçados novamente.
+ENTULHO e TRANSPORTE
+LIMPEZA/MANUTENÇÃO
+Limpeza vegetação
+comp. (m)
+largura
+(m)
+área (m2)
+desconto
+(m2)
+qtd
+ÁREA (m2)
+área do gramado- calçada acessível - Rua
+Percival
+87,70
+1
+87,70
+limpeza da área
+área permeável externa
+86,42
+1
+86,42
+área externa do CMEI, próx.ao embarque e desembarque
+área permeável interna
+1184,49
+1
+1184,49
+áreas internas
+piso intertravado
+657,04
+1
+657,04
+limpeza da vegetação e manutenção das áreas danificadas
+TOTAL (m2)
+2015,65

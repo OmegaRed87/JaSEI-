@@ -31,6 +31,9 @@ __pycache__/
 /unidades/*/minutas/
 /unidades/*/relatorios/
 !/tests/
+!/scripts/
+/scripts/*
+!/scripts/teste_cego_barravento.py
 /unidades/*/.claude/
 /unidades/*/normas
 /unidades/*/modelos

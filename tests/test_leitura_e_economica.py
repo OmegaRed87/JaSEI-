@@ -29,13 +29,14 @@ class LeituraPeriodicaTests(unittest.TestCase):
             "uso": {
                 "conta1": velha, "conta2": recente, "conta3": velha,
                 "agy": dict(recente, email="antigo@example.com"), "agy2": velha,
-                "codex": dict(velha, semana_pct=1, semana_reinicia=(AGORA + timedelta(days=1)).isoformat()),
-                "codex2": velha,
+                "codex": dict(velha, email="codex@example.com", semana_pct=1,
+                              semana_reinicia=(AGORA + timedelta(days=1)).isoformat()),
+                "codex2": dict(velha, email="codex2@example.com"),
             },
         }
         with patch.object(CC, "ler", return_value=registro), patch.object(CC, "identidade", return_value={}), \
                 patch.object(CC.AG, "identidade", side_effect=lambda pid: (
-                    {"email": "atual@example.com", "org": "Google"} if pid == "agy" else {})), \
+                    {"email": "atual@example.com", "org": "Google"} if pid == "agy" else {"email": f"{pid}@example.com"})), \
                 patch.object(CC, "ler_uso", side_effect=RuntimeError("falhou")) as claude, \
                 patch.object(CC.AG, "ler_uso", return_value=velha) as externas, \
                 patch.object(N, "KILL", {"ativo": False}), patch.object(N, "LEITURA_USO_MIN", 30), \
@@ -50,10 +51,12 @@ class LeituraPeriodicaTests(unittest.TestCase):
         # 09/12 (dono): no pedido do admin, nenhuma conta fica de fora
         recente = {"lido_em": (AGORA - timedelta(minutes=1)).isoformat()}
         registro = {"perfis": [], "uso": {
-            "codex": dict(recente, semana_pct=1, semana_reinicia=(AGORA + timedelta(days=1)).isoformat()),
-            "codex2": recente}}
+            "codex": dict(recente, email="codex@example.com", semana_pct=1,
+                          semana_reinicia=(AGORA + timedelta(days=1)).isoformat()),
+            "codex2": dict(recente, email="codex2@example.com")}}
         with patch.object(CC, "ler", return_value=registro), patch.object(CC, "_slots", return_value=["codex", "codex2"]), \
-                patch.object(CC.AG, "identidade", return_value={}), patch.object(CC.AG, "ligada", return_value=True), \
+                patch.object(CC.AG, "identidade", side_effect=lambda pid: {"email": f"{pid}@example.com"}), \
+                patch.object(CC.AG, "ligada", return_value=True), \
                 patch.object(CC.AG, "ler_uso", return_value=recente) as externas, \
                 patch("jasei.ia.piloto.ligado", return_value=False), \
                 patch.object(N, "KILL", {"ativo": False}), patch.object(N, "LEITURA_USO_MIN", 30):

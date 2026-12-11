@@ -692,11 +692,12 @@ async def trocar_pagina(page, seletor, indice):
     await asyncio.sleep(PAUSA * 2)
 
 
-async def listar_com_nova_tentativa(page, estado, tabela):
+async def listar_com_nova_tentativa(page, estado, tabela, *, exigir_tabela=False):
     """listar_caixa com uma nova tentativa depois de recuperar a aba (17/11/2026 13:05: a página 2 da caixa não
     terminou de carregar e a rápida inteira caiu). Na 2ª falha, ou se não for queda, o erro segue."""
+    opcoes = {"exigir_tabela": True} if exigir_tabela else {}
     try:
-        return await listar_caixa(page, estado, tabela)
+        return await listar_caixa(page, estado, tabela, **opcoes)
     except (SessaoPerdida, SemConexao, ListaIncompleta):
         raise
     except Exception as e:
@@ -704,7 +705,7 @@ async def listar_com_nova_tentativa(page, estado, tabela):
             raise
         print(f"      erro ao listar {tabela}: {e}"[:300], flush=True)
         await recuperar_conexao(page, estado)          # SemConexao: interrompe a varredura
-        return await listar_caixa(page, estado, tabela)
+        return await listar_caixa(page, estado, tabela, **opcoes)
 
 
 async def nao_visualizado_na_caixa(page, estado, numero):
@@ -714,11 +715,30 @@ async def nao_visualizado_na_caixa(page, estado, numero):
                for it in await listar_com_nova_tentativa(page, estado, "Recebidos"))
 
 
-async def listar_caixa(page, estado, tabela):
+async def listar_caixa(page, estado, tabela, *, exigir_tabela=False):
     """tabela = 'Recebidos' ou 'Gerados'. Lê todas as páginas usando o seletor de página
     que fica no fim da coluna (o mesmo que você usa à mão)."""
     id_tabela = f"tblProcessos{tabela}"
-    itens = await avaliar(page, JS_LISTA, id_tabela)
+
+    async def ler_pagina():
+        js = JS_LISTA
+        if exigir_tabela:
+            js = """(id) => {
+                const tabelas = document.querySelectorAll('table[id="' + id + '"]');
+                if (tabelas.length !== 1 || !tabelas[0].getClientRects().length || !tabelas[0].rows.length)
+                    return null;
+                const lidos = (""" + JS_LISTA + """)(id);
+                const linhas = [...tabelas[0].rows].filter(tr => tr.querySelector('td') && !tr.querySelector('th'));
+                const processos = linhas.filter(tr =>
+                    !/^(?:nenhum (?:processo|registro)(?: encontrado)?)[.!]?$/i.test(tr.innerText.trim()));
+                return lidos.length === processos.length ? lidos : null;
+            }"""
+        lidos = await avaliar(page, js, id_tabela)
+        if exigir_tabela and not isinstance(lidos, list):
+            raise ListaIncompleta(f"não foi possível ler a tabela de {tabela}")
+        return lidos
+
+    itens = await ler_pagina()
     pag = await avaliar(page, JS_PAGINACAO, id_tabela)
     if pag and pag["total"] > 1:
         print(f"   {tabela}: {pag['total']} páginas")
@@ -736,7 +756,7 @@ async def listar_caixa(page, estado, tabela):
             agora = await avaliar(page, JS_PAGINACAO, id_tabela)
             if not agora or agora["atual"] != k:
                 raise ListaIncompleta(f"a lista de {tabela} não foi para a página {k + 1} de {pag['total']}")
-            paginas[k] = await avaliar(page, JS_LISTA, id_tabela)
+            paginas[k] = await ler_pagina()
         itens = [it for k in sorted(paginas) for it in paginas[k]]
         info = await avaliar(page, JS_PAGINACAO, id_tabela)     # volta para a 1ª página
         if info and info["atual"] != 0:
@@ -1457,9 +1477,10 @@ def _soffice(entrada, formato, pasta, timeout=300):
 
 
 @medir_etapa("libreoffice")
-def texto_de_escritorio(dados, fmt):
+def texto_de_escritorio(dados, fmt, *, limite_texto=MAX_CHARS_ESCRITORIO):
     """2026-11-07 (LibreOffice Writer e Tesseract instalados): texto de anexo Word/ODT/RTF, de planilha
-    (cada aba vira linhas "a | b | c") e de imagem (OCR). Devolve "" se não deu."""
+    (cada aba vira linhas "a | b | c") e de imagem (OCR). Devolve "" se não deu.
+    Para documentos de escritório, limite_texto=None mantém o texto integral."""
     import tempfile
     with tempfile.TemporaryDirectory() as tmp:
         arq = Path(tmp) / f"anexo.{fmt}"
@@ -1468,7 +1489,7 @@ def texto_de_escritorio(dados, fmt):
             if fmt in FORMATOS_TEXTO:
                 _soffice(arq, "txt:Text", tmp)
                 out = Path(tmp) / "anexo.txt"
-                return corrigir_texto(out.read_text(encoding="utf-8-sig", errors="replace"))[:MAX_CHARS_ESCRITORIO] \
+                return corrigir_texto(out.read_text(encoding="utf-8-sig", errors="replace"))[:limite_texto] \
                     if out.exists() else ""
             if fmt in FORMATOS_PLANILHA:
                 if fmt != "xlsx":
@@ -1487,7 +1508,7 @@ def texto_de_escritorio(dados, fmt):
                                 l = " | ".join(cel)
                                 linhas.append(l)
                                 total += len(l)
-                                if total > MAX_CHARS_ESCRITORIO:
+                                if limite_texto is not None and total > limite_texto:
                                     linhas.append("[… planilha cortada: o resto está no arquivo original]")
                                     return "\n".join(linhas)
                     return "\n".join(linhas)
@@ -1671,15 +1692,15 @@ def pdf_para_texto(dados, *, leve=False):
                     r = _ocr_com_saldo(pdf, vazias, chave=hashlib.sha1(dados).hexdigest())
                     if r is not None:
                         (ocr, parou), tentou = r, True
-                texto = "\n\n".join(f"--- página {i}{' (OCR)' if i - 1 in ocr else ''} ---\n{ocr.get(i - 1) or t}"
-                                    for i, t in enumerate(paginas, 1) if t or i - 1 in ocr)
+                texto = "\n\n".join(f"--- página {i}{' (OCR)' if ocr.get(i - 1) else ''} ---\n{ocr.get(i - 1) or t}"
+                                    for i, t in enumerate(paginas, 1))
                 if grandes:
                     avisos.append(f"[Desenho/prancha: {grandes} de {n} folha(s) maiores que A3; texto reagrupado por linha]")
                 if total < TEXTO_MINIMO_PAGINA * n:
                     avisos.append(f"[PDF de {n} página(s) com pouco ou nenhum texto: digitalizado ou desenho; "
                                   "veja as imagens das páginas, se houver]")
                 if tentou:                            # 2026-10-24.8: digitalizado datilografado sai bem no OCR
-                    if ocr:
+                    if any(ocr.values()):
                         avisos.append("[Texto das páginas marcadas (OCR) lido por OCR: pode ter erros; confira na imagem da página]")
                     else:                             # a marca evita reler o documento (cache_valido) sem fim
                         avisos.append("[OCR tentado: nenhum texto reconhecido]")
@@ -1693,8 +1714,9 @@ def pdf_para_texto(dados, *, leve=False):
     try:
         leitor = PdfReader(io.BytesIO(dados))
         paginas = [corrigir_texto(p.extract_text() or "").strip() for p in leitor.pages]
-        texto = "\n\n".join(f"--- página {i} ---\n{t}" for i, t in enumerate(paginas, 1) if t)
-        return texto or f"[PDF de {len(paginas)} página(s) sem texto extraível — provavelmente digitalizado]"
+        if not any(paginas):
+            return f"[PDF de {len(paginas)} página(s) sem texto extraível — provavelmente digitalizado]"
+        return "\n\n".join(f"--- página {i} ---\n{t}" for i, t in enumerate(paginas, 1))
     except Exception as e:
         return f"[Erro ao ler PDF: {e}]"
 

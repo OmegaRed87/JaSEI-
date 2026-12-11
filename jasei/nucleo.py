@@ -144,7 +144,7 @@ DIAS_PRIORIDADE_MEDIA = 500     # 2026-12-04 (dono): processos normais com >= 50
 
 # Regra geral (sempre, em qualquer horário): limite esgotado bloqueia; limite semanal previsto para o dia vale para
 # todo uso automático; reta final libera tudo. Fora das duas rotinas (ex.: 7h–8h) só a regra geral vale.
-ROTINA_DIAS = (6, 0, 1, 2, 3)   # 2026-11-27.6: domingo a quinta às 22h (as noites antes dos dias úteis). Dia em que a rotina COMEÇA: 0 = segunda … 4 = sexta. Com a rotina à meia-noite,
+ROTINA_DIAS = tuple(range(7))   # 11/12/2026 (dono): todas as noites, inclusive fim de semana e feriado. Antes, 2026-11-27.6: domingo a quinta às 22h (as noites antes dos dias úteis). Dia em que a rotina COMEÇA: 0 = segunda … 4 = sexta. Com a rotina à meia-noite,
 
                                 # são as mesmas noites que antecedem os dias úteis — às 20:00 elas começavam na
                                 # véspera (domingo a quinta). Mudar ROTINA_HORA de lado da meia-noite move isto junto.
@@ -406,6 +406,14 @@ def dia_com_expediente(d):
         return sei_relatorio.dia_util(d)
     except Exception:
         return d.weekday() < 5
+
+
+ROTINA_FERIADOS = True          # 11/12/2026 (dono): a rotina roda também na véspera de feriado e de ponto facultativo
+
+
+def noite_de_expediente(noite):
+    """A noite tem rotina pelo calendário: sempre, com ROTINA_FERIADOS; senão só antes de dia com expediente."""
+    return ROTINA_FERIADOS or dia_com_expediente(dia_util_da_noite(noite))
 
 
 def dia_util_da_noite(noite):

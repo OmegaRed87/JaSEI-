@@ -1,0 +1,671 @@
+{
+  "Orçamento": {
+    "A7": "TABELAS REFERENCIAIS: SINAPI Julho 2026 - GOINFRA Abril 2026 - SEM DESONERAÇÃO",
+    "A12": "ITEM",
+    "B12": "REF",
+    "C12": "COD",
+    "D12": "DESCRIÇÃO DOS SERVIÇOS",
+    "E12": "UND",
+    "F12": "QDE",
+    "G12": "PREÇO UNITÁRIO",
+    "I12": "PREÇO",
+    "A16": "1.1",
+    "B16": "C",
+    "C16": "C01",
+    "D16": [
+      "LIGAÇÃO PROVISÓRIA LUZ E FORÇA - PD. GOINFRA",
+      "=VLOOKUP($C16,Composições!$B$6:$I$5395,2,FALSE)"
+    ],
+    "E16": [
+      "UN",
+      "=VLOOKUP($C16,Composições!$B$6:$I$5395,3,FALSE)"
+    ],
+    "F16": 0.5,
+    "G16": [
+      5648.839999999999,
+      "=VLOOKUP($C16,Composições!$B$6:$I$9944,7,FALSE)"
+    ],
+    "H16": [
+      6958.81,
+      "=ROUND(G16*(1+$J$3),2)"
+    ],
+    "I16": [
+      3479.41,
+      "=ROUND(H16*F16,2)"
+    ],
+    "A18": "1.3",
+    "B18": "S",
+    "C18": 103689,
+    "D18": [
+      "FORNECIMENTO E INSTALAÇÃO DE PLACA DE OBRA COM CHAPA GALVANIZADA E ESTRUTURA DE MADEIRA. AF_03/2022_PS",
+      "=VLOOKUP($C18,'[1]COMPOSIÇÕES ONERADAS'!$G$7:$M$10000,2,FALSE)"
+    ],
+    "E18": [
+      "M2",
+      "=VLOOKUP($C18,'[1]COMPOSIÇÕES ONERADAS'!$G$7:$M$10000,3,FALSE)"
+    ],
+    "F18": 8.8,
+    "G18": [
+      498.31,
+      "=VLOOKUP($C18,'[1]COMPOSIÇÕES ONERADAS'!$G$7:$M$10000,5,FALSE)"
+    ],
+    "H18": [
+      613.87,
+      "=ROUND(G18*(1+$J$3),2)"
+    ],
+    "I18": 5402.06
+  },
+  "Composições": {
+    "A10": "REF",
+    "B10": "C01",
+    "C10": "LIGAÇÃO PROVISÓRIA LUZ E FORÇA - PD. GOINFRA",
+    "D10": "UN",
+    "E10": "CONSUMO",
+    "F10": "PREÇO \nUNITÁRIO",
+    "G10": "PREÇO \nTOTAL",
+    "H10": [
+      5648.839999999999,
+      "=G48"
+    ],
+    "A11": "S",
+    "B11": 88247,
+    "C11": [
+      "AUXILIAR DE ELETRICISTA COM ENCARGOS COMPLEMENTARES",
+      "=VLOOKUP(B11,'[1]COMPOSIÇÕES ONERADAS'!$G$7:$L$10000,2,FALSE)"
+    ],
+    "D11": [
+      "H",
+      "=VLOOKUP(B11,'[1]COMPOSIÇÕES ONERADAS'!$G$7:$L$10000,3,FALSE)"
+    ],
+    "E11": 16.66,
+    "F11": [
+      24.27,
+      "=VLOOKUP(B11,'[1]COMPOSIÇÕES ONERADAS'!$G$7:$L$10000,5,FALSE)"
+    ],
+    "G11": [
+      404.34,
+      "=ROUND(E11*F11,2)"
+    ],
+    "A12": "S",
+    "B12": 88264,
+    "C12": [
+      "ELETRICISTA COM ENCARGOS COMPLEMENTARES",
+      "=VLOOKUP(B12,'[1]COMPOSIÇÕES ONERADAS'!$G$7:$L$10000,2,FALSE)"
+    ],
+    "D12": [
+      "H",
+      "=VLOOKUP(B12,'[1]COMPOSIÇÕES ONERADAS'!$G$7:$L$10000,3,FALSE)"
+    ],
+    "E12": 16.66,
+    "F12": [
+      34.12,
+      "=VLOOKUP(B12,'[1]COMPOSIÇÕES ONERADAS'!$G$7:$L$10000,5,FALSE)"
+    ],
+    "G12": 568.44,
+    "A13": "S",
+    "B13": 88377,
+    "C13": [
+      "OPERADOR DE BETONEIRA ESTACIONÁRIA/MISTURADOR COM ENCARGOS COMPLEMENTARES",
+      "=VLOOKUP(B13,'[1]COMPOSIÇÕES ONERADAS'!$G$7:$L$10000,2,FALSE)"
+    ],
+    "D13": [
+      "H",
+      "=VLOOKUP(B13,'[1]COMPOSIÇÕES ONERADAS'!$G$7:$L$10000,3,FALSE)"
+    ],
+    "E13": 0.5872,
+    "F13": [
+      21.64,
+      "=VLOOKUP(B13,'[1]COMPOSIÇÕES ONERADAS'!$G$7:$L$10000,5,FALSE)"
+    ],
+    "G13": 12.71,
+    "A14": "S",
+    "B14": 88316,
+    "C14": [
+      "SERVENTE COM ENCARGOS COMPLEMENTARES",
+      "=VLOOKUP(B14,'[1]COMPOSIÇÕES ONERADAS'!$G$7:$L$10000,2,FALSE)"
+    ],
+    "D14": [
+      "H",
+      "=VLOOKUP(B14,'[1]COMPOSIÇÕES ONERADAS'!$G$7:$L$10000,3,FALSE)"
+    ],
+    "E14": 5.5907,
+    "F14": [
+      23.53,
+      "=VLOOKUP(B14,'[1]COMPOSIÇÕES ONERADAS'!$G$7:$L$10000,5,FALSE)"
+    ],
+    "G14": 131.55,
+    "A15": "I-G",
+    "B15": 3939,
+    "C15": [
+      "DISPOSITIVO DE PROTEÇÃO CONTRA SURTOS(DPS) 275V DE 8 A 40KA",
+      "=VLOOKUP($B15,[4]Relatório!$A$9:$F$2500,2,FALSE)"
+    ],
+    "D15": [
+      "un",
+      "=VLOOKUP($B15,[4]Relatório!$A$9:$F$2500,3,FALSE)"
+    ],
+    "E15": 0.75,
+    "F15": [
+      56.71,
+      "=VLOOKUP($B15,[4]Relatório!$A$9:$F$2051,4,FALSE)"
+    ],
+    "G15": 42.53,
+    "A16": "I-G",
+    "B16": 3022,
+    "C16": [
+      "BASE DZ DE 25A A 63A",
+      "=VLOOKUP($B16,[4]Relatório!$A$9:$F$2500,2,FALSE)"
+    ],
+    "D16": [
+      "un",
+      "=VLOOKUP($B16,[4]Relatório!$A$9:$F$2500,3,FALSE)"
+    ],
+    "E16": 1,
+    "F16": [
+      38.08,
+      "=VLOOKUP($B16,[4]Relatório!$A$9:$F$2051,4,FALSE)"
+    ],
+    "G16": 38.08,
+    "A17": "I-G",
+    "B17": 3042,
+    "C17": [
+      "BOTOEIRA \"LIGA-DESLIGA\" PARA INSTALAÇÃO EM PORTA DE QUADRO",
+      "=VLOOKUP($B17,[4]Relatório!$A$9:$F$2500,2,FALSE)"
+    ],
+    "D17": [
+      "un",
+      "=VLOOKUP($B17,[4]Relatório!$A$9:$F$2500,3,FALSE)"
+    ],
+    "E17": 1,
+    "F17": [
+      44,
+      "=VLOOKUP($B17,[4]Relatório!$A$9:$F$2051,4,FALSE)"
+    ],
+    "G17": 44,
+    "A18": "I-G",
+    "B18": 3106,
+    "C18": [
+      "CABO FLEXÍVEL, PVC (70° C), 450/750 V, 16 MM2",
+      "=VLOOKUP($B18,[4]Relatório!$A$9:$F$2500,2,FALSE)"
+    ],
+    "D18": [
+      "m",
+      "=VLOOKUP($B18,[4]Relatório!$A$9:$F$2500,3,FALSE)"
+    ],
+    "E18": 5.1,
+    "F18": [
+      13.46,
+      "=VLOOKUP($B18,[4]Relatório!$A$9:$F$2051,4,FALSE)"
+    ],
+    "G18": 68.65,
+    "A19": "I-G",
+    "B19": 2255,
+    "C19": [
+      "CADEADO SIMPLES EM LATÃO Nº 20",
+      "=VLOOKUP($B19,[4]Relatório!$A$9:$F$2500,2,FALSE)"
+    ],
+    "D19": [
+      "un",
+      "=VLOOKUP($B19,[4]Relatório!$A$9:$F$2500,3,FALSE)"
+    ],
+    "E19": 1.25,
+    "F19": [
+      17.04,
+      "=VLOOKUP($B19,[4]Relatório!$A$9:$F$2051,4,FALSE)"
+    ],
+    "G19": 21.3,
+    "A20": "I-G",
+    "B20": 3131,
+    "C20": [
+      "CAIXA DE PASSAGEM METALICA DE EMBUTIR 40X40X15 CM",
+      "=VLOOKUP($B20,[4]Relatório!$A$9:$F$2500,2,FALSE)"
+    ],
+    "D20": [
+      "un",
+      "=VLOOKUP($B20,[4]Relatório!$A$9:$F$2500,3,FALSE)"
+    ],
+    "E20": 1.25,
+    "F20": [
+      74.74,
+      "=VLOOKUP($B20,[4]Relatório!$A$9:$F$2051,4,FALSE)"
+    ],
+    "G20": 93.43,
+    "A21": "I-G",
+    "B21": 3138,
+    "C21": [
+      "CAIXA METALICA RETANGULAR 4\"X2\"X2\"",
+      "=VLOOKUP($B21,[4]Relatório!$A$9:$F$2500,2,FALSE)"
+    ],
+    "D21": [
+      "un",
+      "=VLOOKUP($B21,[4]Relatório!$A$9:$F$2500,3,FALSE)"
+    ],
+    "E21": 0.5,
+    "F21": [
+      2.74,
+      "=VLOOKUP($B21,[4]Relatório!$A$9:$F$2051,4,FALSE)"
+    ],
+    "G21": 1.37,
+    "A22": "I-G",
+    "B22": 3174,
+    "C22": [
+      "CHAVE TRIPOLAR TIPO PACCO 63A",
+      "=VLOOKUP($B22,[4]Relatório!$A$9:$F$2500,2,FALSE)"
+    ],
+    "D22": [
+      "un",
+      "=VLOOKUP($B22,[4]Relatório!$A$9:$F$2500,3,FALSE)"
+    ],
+    "E22": 1,
+    "F22": [
+      266.86,
+      "=VLOOKUP($B22,[4]Relatório!$A$9:$F$2051,4,FALSE)"
+    ],
+    "G22": 266.86,
+    "A23": "I-S",
+    "B23": 1379,
+    "C23": [
+      "CIMENTO PORTLAND COMPOSTO CP II-32",
+      "=VLOOKUP($B23,'[2]INSUMO ONERADO'!$A$8:$E$10000,2,FALSE)"
+    ],
+    "D23": [
+      "KG",
+      "=VLOOKUP($B23,'[2]INSUMO ONERADO'!$A$8:$E$10000,3,FALSE)"
+    ],
+    "E23": 58.2297,
+    "F23": [
+      0.8,
+      "=VLOOKUP($B23,'[2]INSUMO ONERADO'!$A$8:$E$10000,5,FALSE)"
+    ],
+    "G23": 46.58,
+    "A24": "I-G",
+    "B24": 3215,
+    "C24": [
+      "CONTATOR TRIPOLAR - 25A, 500V NOMINAL, COMANDO 220V, CATEGORIA AC-3.",
+      "=VLOOKUP($B24,[4]Relatório!$A$9:$F$2500,2,FALSE)"
+    ],
+    "D24": [
+      "un",
+      "=VLOOKUP($B24,[4]Relatório!$A$9:$F$2500,3,FALSE)"
+    ],
+    "E24": 1,
+    "F24": [
+      166.15,
+      "=VLOOKUP($B24,[4]Relatório!$A$9:$F$2051,4,FALSE)"
+    ],
+    "G24": 166.15,
+    "A25": "I-G",
+    "B25": 3259,
+    "C25": [
+      "DISJUNTOR MONOPOLAR DE 10 A 32-A",
+      "=VLOOKUP($B25,[4]Relatório!$A$9:$F$2500,2,FALSE)"
+    ],
+    "D25": [
+      "un",
+      "=VLOOKUP($B25,[4]Relatório!$A$9:$F$2500,3,FALSE)"
+    ],
+    "E25": 0.25,
+    "F25": [
+      10.43,
+      "=VLOOKUP($B25,[4]Relatório!$A$9:$F$2051,4,FALSE)"
+    ],
+    "G25": 2.61,
+    "A26": "I-G",
+    "B26": 3261,
+    "C26": [
+      "DISJUNTOR TRIPOLAR 40 A 50A",
+      "=VLOOKUP($B26,[4]Relatório!$A$9:$F$2500,2,FALSE)"
+    ],
+    "D26": [
+      "un",
+      "=VLOOKUP($B26,[4]Relatório!$A$9:$F$2500,3,FALSE)"
+    ],
+    "E26": 0.75,
+    "F26": [
+      60.28,
+      "=VLOOKUP($B26,[4]Relatório!$A$9:$F$2051,4,FALSE)"
+    ],
+    "G26": 45.21,
+    "A27": "I-G",
+    "B27": 3262,
+    "C27": [
+      "DISJUNTOR TRIPOLAR DE 10 A 35-A",
+      "=VLOOKUP($B27,[4]Relatório!$A$9:$F$2500,2,FALSE)"
+    ],
+    "D27": [
+      "un",
+      "=VLOOKUP($B27,[4]Relatório!$A$9:$F$2500,3,FALSE)"
+    ],
+    "E27": 1.25,
+    "F27": [
+      51.75,
+      "=VLOOKUP($B27,[4]Relatório!$A$9:$F$2051,4,FALSE)"
+    ],
+    "G27": 64.69,
+    "A28": "I-G",
+    "B28": 3269,
+    "C28": [
+      "DISJUNTOR TRIPOLAR DE 60 A 100-A",
+      "=VLOOKUP($B28,[4]Relatório!$A$9:$F$2500,2,FALSE)"
+    ],
+    "D28": [
+      "un",
+      "=VLOOKUP($B28,[4]Relatório!$A$9:$F$2500,3,FALSE)"
+    ],
+    "E28": 0.25,
+    "F28": [
+      243.91,
+      "=VLOOKUP($B28,[4]Relatório!$A$9:$F$2051,4,FALSE)"
+    ],
+    "G28": 60.98,
+    "A29": "I-G",
+    "B29": 3313,
+    "C29": [
+      "FIO ISOLADO 750 V, PIRASTIC 10 MM2",
+      "=VLOOKUP($B29,[4]Relatório!$A$9:$F$2500,2,FALSE)"
+    ],
+    "D29": [
+      "m",
+      "=VLOOKUP($B29,[4]Relatório!$A$9:$F$2500,3,FALSE)"
+    ],
+    "E29": 125.5875,
+    "F29": [
+      11.5,
+      "=VLOOKUP($B29,[4]Relatório!$A$9:$F$2051,4,FALSE)"
+    ],
+    "G29": 1444.26,
+    "A30": "I-G",
+    "B30": 3314,
+    "C30": [
+      "FIO ISOLADO 750 V, PIRASTIC 2,5 MM2",
+      "=VLOOKUP($B30,[4]Relatório!$A$9:$F$2500,2,FALSE)"
+    ],
+    "D30": [
+      "m",
+      "=VLOOKUP($B30,[4]Relatório!$A$9:$F$2500,3,FALSE)"
+    ],
+    "E30": 159.375,
+    "F30": [
+      3.2,
+      "=VLOOKUP($B30,[4]Relatório!$A$9:$F$2051,4,FALSE)"
+    ],
+    "G30": 510,
+    "A31": "I-G",
+    "B31": 3318,
+    "C31": [
+      "FITA DE AUTO FUSAO, ROLO DE 10,00 M",
+      "=VLOOKUP($B31,[4]Relatório!$A$9:$F$2500,2,FALSE)"
+    ],
+    "D31": [
+      "un",
+      "=VLOOKUP($B31,[4]Relatório!$A$9:$F$2500,3,FALSE)"
+    ],
+    "E31": 0.5,
+    "F31": [
+      32.87,
+      "=VLOOKUP($B31,[4]Relatório!$A$9:$F$2051,4,FALSE)"
+    ],
+    "G31": 16.44,
+    "A32": "I-G",
+    "B32": 3320,
+    "C32": [
+      "FITA ISOLANTE, ROLO DE 20,00 M",
+      "=VLOOKUP($B32,[4]Relatório!$A$9:$F$2500,2,FALSE)"
+    ],
+    "D32": [
+      "un",
+      "=VLOOKUP($B32,[4]Relatório!$A$9:$F$2500,3,FALSE)"
+    ],
+    "E32": 0.5,
+    "F32": [
+      10,
+      "=VLOOKUP($B32,[4]Relatório!$A$9:$F$2051,4,FALSE)"
+    ],
+    "G32": 5,
+    "A33": "I-G",
+    "B33": 3323,
+    "C33": [
+      "FUSIVEL DZ RETARDADO DE 35A A 63A",
+      "=VLOOKUP($B33,[4]Relatório!$A$9:$F$2500,2,FALSE)"
+    ],
+    "D33": [
+      "un",
+      "=VLOOKUP($B33,[4]Relatório!$A$9:$F$2500,3,FALSE)"
+    ],
+    "E33": 1,
+    "F33": [
+      7.05,
+      "=VLOOKUP($B33,[4]Relatório!$A$9:$F$2051,4,FALSE)"
+    ],
+    "G33": 7.05,
+    "A34": "I-G",
+    "B34": 3329,
+    "C34": [
+      "HASTE COPPERWELD  5/8\" X 2,40 M COM CONECTOR",
+      "=VLOOKUP($B34,[4]Relatório!$A$9:$F$2500,2,FALSE)"
+    ],
+    "D34": [
+      "un",
+      "=VLOOKUP($B34,[4]Relatório!$A$9:$F$2500,3,FALSE)"
+    ],
+    "E34": 1.25,
+    "F34": [
+      157.75,
+      "=VLOOKUP($B34,[4]Relatório!$A$9:$F$2051,4,FALSE)"
+    ],
+    "G34": 197.19,
+    "A35": "I-G",
+    "B35": 3752,
+    "C35": [
+      "INTERRUPTOR PARA QUADRO DE COMANDO",
+      "=VLOOKUP($B35,[4]Relatório!$A$9:$F$2500,2,FALSE)"
+    ],
+    "D35": [
+      "un",
+      "=VLOOKUP($B35,[4]Relatório!$A$9:$F$2500,3,FALSE)"
+    ],
+    "E35": 1,
+    "F35": [
+      19.23,
+      "=VLOOKUP($B35,[4]Relatório!$A$9:$F$2051,4,FALSE)"
+    ],
+    "G35": 19.23,
+    "A36": "I-G",
+    "B36": 3337,
+    "C36": [
+      "INTERRUPTOR SIMPLES (1 SECAO) - (SUPORTE+MÓDULO+ESPELHO)",
+      "=VLOOKUP($B36,[4]Relatório!$A$9:$F$2500,2,FALSE)"
+    ],
+    "D36": [
+      "un",
+      "=VLOOKUP($B36,[4]Relatório!$A$9:$F$2500,3,FALSE)"
+    ],
+    "E36": 1.5,
+    "F36": [
+      8.89,
+      "=VLOOKUP($B36,[4]Relatório!$A$9:$F$2051,4,FALSE)"
+    ],
+    "G36": 13.34,
+    "A37": "I-G",
+    "B37": 3349,
+    "C37": [
+      "ISOLADOR ROLDANA PVC GRANDE (103)",
+      "=VLOOKUP($B37,[4]Relatório!$A$9:$F$2500,2,FALSE)"
+    ],
+    "D37": [
+      "un",
+      "=VLOOKUP($B37,[4]Relatório!$A$9:$F$2500,3,FALSE)"
+    ],
+    "E37": 21,
+    "F37": [
+      0.71,
+      "=VLOOKUP($B37,[4]Relatório!$A$9:$F$2051,4,FALSE)"
+    ],
+    "G37": 14.91,
+    "A38": "I-G",
+    "B38": 2425,
+    "C38": [
+      "PARAFUSO 12,5 X 130 C/PORCA E ARRUELA",
+      "=VLOOKUP($B38,[4]Relatório!$A$9:$F$2500,2,FALSE)"
+    ],
+    "D38": [
+      "un",
+      "=VLOOKUP($B38,[4]Relatório!$A$9:$F$2500,3,FALSE)"
+    ],
+    "E38": 16,
+    "F38": [
+      4.47,
+      "=VLOOKUP($B38,[4]Relatório!$A$9:$F$2051,4,FALSE)"
+    ],
+    "G38": 71.52,
+    "A39": "I-G",
+    "B39": 3389,
+    "C39": [
+      "PARAFUSO DE AJUSTE TIPO DZ ATE 63A",
+      "=VLOOKUP($B39,[4]Relatório!$A$9:$F$2500,2,FALSE)"
+    ],
+    "D39": [
+      "un",
+      "=VLOOKUP($B39,[4]Relatório!$A$9:$F$2500,3,FALSE)"
+    ],
+    "E39": 1,
+    "F39": [
+      18.94,
+      "=VLOOKUP($B39,[4]Relatório!$A$9:$F$2051,4,FALSE)"
+    ],
+    "G39": 18.94,
+    "A40": "I-G",
+    "B40": 3742,
+    "C40": [
+      "QUADRO DE DISTRIBUICAO DE EMBUTIR EM PVC CB 12E - 80A",
+      "=VLOOKUP($B40,[4]Relatório!$A$9:$F$2500,2,FALSE)"
+    ],
+    "D40": [
+      "un",
+      "=VLOOKUP($B40,[4]Relatório!$A$9:$F$2500,3,FALSE)"
+    ],
+    "E40": 0.25,
+    "F40": [
+      104.44,
+      "=VLOOKUP($B40,[4]Relatório!$A$9:$F$2051,4,FALSE)"
+    ],
+    "G40": 26.11,
+    "A41": "I-G",
+    "B41": 3751,
+    "C41": [
+      "RELE DE FALTA DE FASE 380 V - 60 HZ",
+      "=VLOOKUP($B41,[4]Relatório!$A$9:$F$2500,2,FALSE)"
+    ],
+    "D41": [
+      "un",
+      "=VLOOKUP($B41,[4]Relatório!$A$9:$F$2500,3,FALSE)"
+    ],
+    "E41": 1,
+    "F41": [
+      133.16,
+      "=VLOOKUP($B41,[4]Relatório!$A$9:$F$2051,4,FALSE)"
+    ],
+    "G41": 133.16,
+    "A42": "I-G",
+    "B42": 3764,
+    "C42": [
+      "RELE DE SOBRECORRENTE 16 - 36A",
+      "=VLOOKUP($B42,[4]Relatório!$A$9:$F$2500,2,FALSE)"
+    ],
+    "D42": [
+      "un",
+      "=VLOOKUP($B42,[4]Relatório!$A$9:$F$2500,3,FALSE)"
+    ],
+    "E42": 1,
+    "F42": [
+      138.3,
+      "=VLOOKUP($B42,[4]Relatório!$A$9:$F$2051,4,FALSE)"
+    ],
+    "G42": 138.3,
+    "A43": "I-G",
+    "B43": 3604,
+    "C43": [
+      "SOQUETE INDUSTRIAL 1570 PARA USO AO TEMPO",
+      "=VLOOKUP($B43,[4]Relatório!$A$9:$F$2500,2,FALSE)"
+    ],
+    "D43": [
+      "un",
+      "=VLOOKUP($B43,[4]Relatório!$A$9:$F$2500,3,FALSE)"
+    ],
+    "E43": 6.25,
+    "F43": [
+      15.9,
+      "=VLOOKUP($B43,[4]Relatório!$A$9:$F$2051,4,FALSE)"
+    ],
+    "G43": 99.38,
+    "A44": "I-G",
+    "B44": 3459,
+    "C44": [
+      "TAMPA TIPO DZ ATE 63A",
+      "=VLOOKUP($B44,[4]Relatório!$A$9:$F$2500,2,FALSE)"
+    ],
+    "D44": [
+      "un",
+      "=VLOOKUP($B44,[4]Relatório!$A$9:$F$2500,3,FALSE)"
+    ],
+    "E44": 1,
+    "F44": [
+      17.57,
+      "=VLOOKUP($B44,[4]Relatório!$A$9:$F$2051,4,FALSE)"
+    ],
+    "G44": 17.57,
+    "A45": "I-G",
+    "B45": 3477,
+    "C45": [
+      "TOMADA HEXAGONAL 2P + T - 20A - 250V (SUPORTE+MÓDULO+ESPELHO)",
+      "=VLOOKUP($B45,[4]Relatório!$A$9:$F$2500,2,FALSE)"
+    ],
+    "D45": [
+      "un",
+      "=VLOOKUP($B45,[4]Relatório!$A$9:$F$2500,3,FALSE)"
+    ],
+    "E45": 0.5,
+    "F45": [
+      13.43,
+      "=VLOOKUP($B45,[4]Relatório!$A$9:$F$2051,4,FALSE)"
+    ],
+    "G45": 6.72,
+    "A46": "I-G",
+    "B46": 2133,
+    "C46": [
+      "VIGOTA DE MADEIRA 6x12",
+      "=VLOOKUP($B46,[4]Relatório!$A$9:$F$2500,2,FALSE)"
+    ],
+    "D46": [
+      "m",
+      "=VLOOKUP($B46,[4]Relatório!$A$9:$F$2500,3,FALSE)"
+    ],
+    "E46": 26,
+    "F46": [
+      30.3,
+      "=VLOOKUP($B46,[4]Relatório!$A$9:$F$2051,4,FALSE)"
+    ],
+    "G46": 787.8,
+    "A47": "I-G",
+    "B47": 4050,
+    "C47": [
+      "LÂMPADA BULBO LED, BASE E27, BIVOLT 12/15 W, 1000 A 1400 LUMENS, LUZ BRANCA",
+      "=VLOOKUP($B47,[4]Relatório!$A$9:$F$2500,2,FALSE)"
+    ],
+    "D47": [
+      "un",
+      "=VLOOKUP($B47,[4]Relatório!$A$9:$F$2500,3,FALSE)"
+    ],
+    "E47": 6.25,
+    "F47": [
+      6.79,
+      "=VLOOKUP($B47,[4]Relatório!$A$9:$F$2051,4,FALSE)"
+    ],
+    "G47": 42.44,
+    "C48": "CUSTO TOTAL ",
+    "G48": [
+      5648.839999999999,
+      "=SUM(G11:G47)"
+    ]
+  }
+}

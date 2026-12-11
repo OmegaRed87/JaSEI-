@@ -119,6 +119,7 @@ class AceiteFase4(unittest.TestCase):
         N._gravar_json_atomico(self.perfil / ".claude.json", {
             "oauthAccount": {"emailAddress": "conta1@example.test"},
         })
+        N._gravar_json_atomico(self.perfil / ".credentials.json", {"claudeAiOauth": {}})
         registro = N.PRIVADO / "contas_claude.json"
         self.trocar(CC, "arq", lambda: registro)
         N._gravar_json_atomico(registro, {
@@ -224,16 +225,20 @@ class AceiteFase4(unittest.TestCase):
 
         ex, rot = RT.ler_interrupcao()
         espera = rot["espera_ia"]
+        proxima = datetime.fromisoformat(espera["espera_ate"])
+        self.assertLessEqual(proxima, self.agora + timedelta(minutes=30))
         self.assertFalse(rot["em_curso"])
         self.assertEqual(espera, {
             "noite": NOITE, "etapa_rotina": "analise", "etapa": "fila", "unidade": self.unidade,
-            "item": SEGUNDO, "motivo": "Nenhuma combinação de conta e modelo cabe agora.", "espera_ate": VIRADA_JANELA.isoformat(),
+            "item": SEGUNDO, "motivo": "Nenhuma combinação de conta e modelo cabe agora.",
+            # Próxima tentativa em até 30 min; a virada prevista fica guardada à parte.
+            "espera_ate": proxima.isoformat(), "previsao_virada": VIRADA_JANELA.isoformat(),
         })
 
         self.reiniciar_memoria()
         RT.retomar_depois_de_reiniciar(ex, rot)
         self.assertEqual(RT.ROTINA["espera_ia"], espera)
-        self.agora = VIRADA_JANELA - timedelta(seconds=1)
+        self.agora = proxima - timedelta(seconds=1)
         RT.retomar_espera_relogio(self.agora)
         self.assertEqual(len(self.sondas), 1)
         self.assertEqual(len(self.execucoes), 1)

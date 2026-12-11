@@ -395,12 +395,11 @@ class Pedido5AvisosERelatorioTokensTests(_BasePlano):
 
             msg1 = N.enviar.call_args.args[0]
             self.assertIn("📊 <b>USO DAS IAs · ROTINA NOTURNA · ", msg1)
-            self.assertIn("🔢 1 chamada · 2,28 mi tokens · 0,82 % da semana da Conta 2", msg1)
+            self.assertIn("🧠 <b>Claude 2</b> · Opus · 5 h <i>sem dado</i> · semana <b>0,82 %</b>\n"
+                          "🔢 1 chamada · 2,28 mi tokens ≈ US$ 0,82 · 2 min", msg1)
             self.assertIn("<b>26.18.000000224-7</b>\n📐 Projeto\n<b>Residencial Teste</b>", msg1)
-            self.assertIn("análise aprofundada · Claude 2 · Opus · 2 min · 2,28 mi tokens · 0,82 % da semana da Conta 2", msg1)
-            self.assertIn("🔑 <b>CONTAS</b>", msg1)
-            self.assertIn("✅ Claude 2 · 5 h 12 % (vira 15:00) · semana 25 %", msg1)
-            self.assertIn("Claude 1 · 5 h 38 % (vira 13:50) · semana 54 %", msg1)
+            # 2026-12-10 (dono): só a IA usada, com o gasto da chamada; as demais contas saem do cartão.
+            self.assertNotIn("Claude 1 ·", msg1)
             self.assertIn("🔄 ", msg1)
 
             # Segunda chamada no mesmo bloco, trocando para conta1 → edita com N.ENTRE_ITENS e 2 linhas de %
@@ -412,10 +411,10 @@ class Pedido5AvisosERelatorioTokensTests(_BasePlano):
             AN.TOKENS.ultimo = {"tk_entrada": 10_000, "tk_gravado": 0, "tk_lido": 490_000, "tk_saida": 0}
             Q.avisar_uso_claude(time.time() - 60, "analise", 0.50, False)
             msg2 = N.editar.call_args.args[1]
-            self.assertIn(N.ENTRE_ITENS, msg2)
-            self.assertIn("🔢 2 chamadas · 2,78 mi tokens", msg2)
-            self.assertIn("📊 0,82 % da semana da Conta 2", msg2)
-            self.assertIn("📊 0,50 % da semana da Conta 1", msg2)
+            self.assertNotIn(N.ENTRE_ITENS, msg2)          # mesmo processo: aparece uma vez
+            self.assertIn("🔢 1 chamada · 2,28 mi tokens ≈ US$ 0,82 · 2 min\n"
+                          "🧠 <b>Claude 1</b> · Sonnet · 5 h <i>sem dado</i> · semana <b>0,50 %</b>\n"
+                          "🔢 1 chamada · 500 mil tokens ≈ US$ 0,50 · 1 min", msg2)
 
             # Mudança de contexto (dom) → abre nova mensagem
             AN.TOKENS.ultimo = {"tk_entrada": 1000, "tk_gravado": 0, "tk_lido": 0, "tk_saida": 0}
@@ -646,7 +645,10 @@ class Agrupado2026112709(_BasePlano):
         d["ativo"] = "conta1"                          # passou para outra conta no meio: linha separada
         CC._gravar(d)
         Q.avisar_uso_claude(time.time() - 15, "dom", 0.10, False)
-        self.assertEqual(2, N.editar.call_args.args[1].count("📰 <b>Diário Oficial</b>"))
+        # 2026-12-10 (dono): cada conta tem a sua linha 🧠; o Diário aparece uma vez só.
+        txt = N.editar.call_args.args[1]
+        self.assertEqual(2, txt.count("🧠 "))
+        self.assertEqual(1, txt.count("📰 <b>Diário Oficial</b>"))
 
 
 class RestricaoTemporaria2026112712(_BasePlano):

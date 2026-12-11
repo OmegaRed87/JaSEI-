@@ -176,8 +176,15 @@ def arquivos_login(pid):
     return (Path.home() / ".claude.json" if _padrao(pid) else p / ".claude.json"), p / ".credentials.json"
 
 
+def tem_credencial(pid):
+    """Confere a credencial do perfil antes de usar a identidade para admissão."""
+    return pasta(pid) is not None and arquivos_login(pid)[1].is_file()
+
+
 def identidade(pid):
     try:
+        if pasta(pid) is None:
+            return {}
         c = json.loads(arquivos_login(pid)[0].read_text(encoding="utf-8")).get("oauthAccount") or {}
     except Exception:
         return {}
@@ -721,6 +728,8 @@ def atualizar_leituras(agora=None, todas=False):
 
 def atualizar_gemini(agora=None, *, todas=False):
     for pid in AG.CONTAS:
+        if AG.eh_codex(pid) and not AG.identidade(pid):
+            continue
         if todas or (AG.disponivel(pid) and not leitura_vale(pid, agora)):
             AG.ler_uso(pid)
 
@@ -754,6 +763,8 @@ def atualizar_uso_periodico(agora=None, intervalo_min=None, forcar=False):
             codex = AG.eh_codex(pid)
             if externa:
                 login = AG.identidade(pid)
+                if codex and not login:
+                    continue
                 if not codex:
                     login = login or (d.get("identidades") or {}).get(pid, {})
             else:

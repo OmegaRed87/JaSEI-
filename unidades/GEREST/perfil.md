@@ -19,3 +19,40 @@
 | SEINFRA/GEREST | Gerência de Estudos e Projetos — art. 23 | Despacho 466/2026 |
 | DIRPPO | Diretoria de Políticas e Programação de Obras de Infraestrutura Urbana — art. 21 | Despacho 433/2026 |
 | SEINFRA/SUPOSI | Superintendência de Obras e Serviços de Infraestrutura Urbana — art. 20 | cabeçalho do Despacho 6212/2026 (proc. 26.17.000001058-7) |
+
+## Equipe da unidade
+
+Informada pelo dono em 10/12/2026. Use esta lista para dizer quem cuida de cada assunto e para sugerir a quem atribuir um processo. Pessoas que aparecem na lista de usuários do SEI ou nos andamentos, mas não estão aqui, não trabalham na GEREST. É o caso das diretorias e de servidores de outras unidades que só remetem processos.
+
+**Gerência**
+- Paulo Henrique Gomes Silva (m1657445): gerente, nomeado recentemente.
+
+**Infraestrutura**
+- Bruno Araújo da Silva (m1526200): projetista de drenagem urbana e ex-gerente. Conhece bem o andamento dos processos e as respostas da área.
+- Gustavo de Lemos Nunes (m1526723): tecnólogo e ex-gerente. Analisa empreendimentos (Grupo de Análise de Projetos, GAP) e responde bem sobre processos administrativos e andamento.
+- Marcelo Lopes Ferreira (m1219766): engenheiro civil, projetista de drenagem urbana (GAP).
+- Diego Pereira Marques (m1527932): engenheiro, analisa empreendimentos de galerias de águas pluviais.
+- Leandro de Santana Souza (m1526154): projetista de pavimentação e terraplenagem de obras menores. Analisa empreendimentos de pavimentação e terraplenagem.
+- Rafael Zanelati Ribeiro (m1528505): projetista de pavimentação e terraplenagem.
+- Gabriel de Sousa Meira (m1617192): engenheiro, doutor em análises espaciais. Trabalha com licenciamento ambiental e regularização fundiária.
+
+**Edificações (civil)**
+- Ludimila Mutão Moreira (m842770): arquiteta e ex-gerente. Projeta praças, parques, escolas e outras obras.
+- Bethânia Oliveira Brunes (m892220): arquiteta. Projeta escolas, praças, parques e obras civis em geral.
+- Cylaine Moura de Oliveira (m842745): arquiteta. Projeta escolas, praças e obras civis em geral.
+- Thayze Pereira Rodrigues (m641944): arquiteta. Projeta escolas, praças e obras civis em geral.
+- Débora de Souza Pires Pimentel (m890669): arquiteta, projetista de acessibilidade. Responde pelos processos de acessibilidade.
+- Marcus Miranda Magalhães (m386138): engenheiro, projetista hidrossanitário.
+- Genésio Osmani Maggi Filho (m908134): engenheiro civil e eletricista, projetista estrutural (fundações e estruturas metálicas).
+- Efraim Soares Bernardes (m1532049): engenheiro civil, projetista estrutural (estruturas metálicas).
+- Ricardo Lacerda do Carmo Faria (m861367): engenheiro eletricista, projetista elétrico.
+- Felipe de Sousa Nobre (m1526375): engenheiro eletricista, projetista elétrico.
+- Eduardo Fernandes Kruk de Oliveira (m1651170): engenheiro eletricista, projetista elétrico.
+
+**Administrativo**
+- Paulo Everardo Almeida de Sousa (m1042009): faz a triagem e a organização dos processos.
+
+**Para as análises**
+- Marcelo, Genésio, Rafael e Felipe estão começando a usar o SEI (11/12/2026) e recebem processos da sua área como os demais. Processo atribuído a eles sem andamento recente ainda não indica abandono: não aponte demora só por isso.
+- Quando indicar o responsável técnico, use a especialidade acima. Exemplos: drenagem fica com Bruno ou Marcelo, acessibilidade com Débora, estrutura com Genésio ou Efraim.
+- **Regra de distribuição (dono, 11/12/2026).** Os projetistas recebem só processos que pedem projeto: elaboração de estudo, projeto ou termo de referência, na especialidade de cada um. Os demais vão para os analistas (Gustavo de Lemos, Diego e Gabriel Meira), pela menor carga. Isso inclui manifestação técnica, informação, vistoria, laudo, análise de projeto, diligência, ciência e encaminhamento. Assuntos de pessoal ficam com o administrativo (Paulo Everardo).
