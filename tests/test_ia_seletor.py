@@ -112,6 +112,8 @@ class SeletorTests(unittest.TestCase):
         self.leitura("conta1", 0.81)
         self.assertFalse(self.escolher(interativo=False)["ok"])
 
+    @patch.multiple("jasei.nucleo", ROTINA_DIAS=(6, 0, 1, 2, 3), ROTINA_FERIADOS=False)   # calendário antigo (dom–qui)
+
     def test_madrugada_pertence_a_noite_anterior_ate_as_6h(self):
         sexta = datetime(2026, 12, 11, 5, 59)
         self.agora = sexta

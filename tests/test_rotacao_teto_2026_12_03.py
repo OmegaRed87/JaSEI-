@@ -12,6 +12,7 @@ DIA = datetime(2026, 11, 27, 14, 0)   # sexta: as três já passaram da última 
 
 
 class MenosAcimaTests(_Noite):
+    @patch.multiple("jasei.nucleo", ROTINA_DIAS=(6, 0, 1, 2, 3), ROTINA_FERIADOS=False)   # calendário antigo (dom–qui)
     def test_escolhe_a_de_maior_folga_e_empate_fica(self):
         self.uso({"conta1": 0.835, "conta2": 0.95, "conta3": 0.82}, lido="2026-11-27T13:50:00")
         self.assertEqual("conta3", CC.menos_acima_do_teto(DIA, "conta2"))   # folgas -0,035 / -0,15 / -0,02
@@ -71,6 +72,8 @@ class PisoNoRodizioTests(_Base):
     """2026-12-03.2 (dono): com várias contas, o piso (noites que faltam só para a conta) não sobe o teto."""
     C = {"reset_semanal": "seg 04:00", "pp_janela_obs": {"x": 0.089}}
     QUINTA = datetime(2026, 12, 3, 4, 10)          # conta vira seg 04:00: só 4 janelas de noite até lá → piso 68 %
+
+    @patch.multiple("jasei.nucleo", ROTINA_DIAS=(6, 0, 1, 2, 3), ROTINA_FERIADOS=False)   # calendário antigo (dom–qui)
 
     def test_conta_sozinha_tem_piso_e_em_rodizio_so_a_tabela(self):
         with patch.object(CC, "em_rodizio", return_value=False):
