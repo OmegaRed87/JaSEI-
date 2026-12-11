@@ -9,7 +9,7 @@ from jasei import nucleo as N
 
 _ECONOMICOS = frozenset({"haiku", "terra", "luna", "hydrogen"})
 _INTERMEDIARIOS = frozenset({"sonnet", "neon", "sol"})
-_PONTA = frozenset({"opus", "carbon", "astra"})
+_PONTA = frozenset({"opus", "carbon", "astra", "astra63"})   # 2026-12-11 (dono): astra63 = gpt-6.3-astra
 
 _TAREFAS_ECONOMICAS_MIN = frozenset({"triagem", "contexto"})
 _TAREFAS_PESADAS = frozenset({

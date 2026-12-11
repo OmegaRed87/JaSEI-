@@ -41,7 +41,7 @@ class CodexTests(unittest.TestCase):
         self.assertTrue(AG.eh_codex("codex2"))
         self.assertTrue(perfil["ligada"])
         self.assertEqual(perfil["estado_cli"], Path.home() / ".codex-conta2")
-        self.assertEqual(perfil["modelo"], "gpt-6.2-astra")
+        self.assertEqual(perfil["modelo"], "gpt-6.3-astra")
         self.assertEqual(AG.sessoes_codex("codex"), AG.CODEX_SESSOES)
         self.assertEqual(AG.sessoes_codex("codex2"), AG.AREAS.parent / "codex_sessoes_codex2")
         self.assertNotEqual(AG.sessoes_codex("codex"), AG.sessoes_codex("codex2"))
@@ -902,7 +902,7 @@ class IntegracaoTests(unittest.TestCase):
             resultado, = [c.kwargs for c in evento.call_args_list if c.args == ("analise_processo",)]
             self.assertEqual((resultado["conta"], resultado["resultado"]), ("codex2", "ok"))
             agy.assert_called_once_with(NUMERO, Path(d), "analisar-minucioso.md", conta="codex2",
-                                        painel=None, modelo_configurado="gpt-6.2-astra", fundo=True, instrucao="instrução")
+                                        painel=None, modelo_configurado="gpt-6.3-astra", fundo=True, instrucao="instrução")
             claude.assert_not_called()
 
     def test_rodizio_nao_volta_ao_claude_sem_limite(self):
@@ -981,7 +981,7 @@ class IntegracaoTests(unittest.TestCase):
             self.assertEqual(AN.analisar_processo_agora(NUMERO, comando="triar-processo.md"), (True, ""))
             self.assertEqual(json.loads((Path(d) / "analise.json").read_text())["profundidade"], "triagem")
             rodar.assert_called_once_with(NUMERO, Path(d), "triar-processo.md", conta="codex2",
-                                          painel=None, modelo_configurado="gpt-6.2-astra", instrucao="instrução")
+                                          painel=None, modelo_configurado="gpt-6.3-astra", instrucao="instrução")
             claude.assert_not_called()
             resultado, = [c.kwargs for c in evento.call_args_list if c.args == ("analise_noite",)]
             self.assertEqual((resultado["finalidade"], resultado["conta"], resultado["resultado"]),

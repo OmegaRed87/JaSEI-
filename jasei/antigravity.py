@@ -35,7 +35,7 @@ CONTAS = {
                   estado_cli=HOME / ".codex", modelo="gpt-6.2-sol", ligada=True),
     # 2026-12-07 (dono): segunda conta do Codex, modelo padrão GPT-6.2-Astra
     "codex2": dict(tipo="codex", nome="Codex 2", bin=HOME / ".local/bin/codex", home=HOME,
-                   estado_cli=HOME / ".codex-conta2", modelo="gpt-6.2-astra", ligada=True),
+                   estado_cli=HOME / ".codex-conta2", modelo="gpt-6.3-astra", ligada=True),
 }
 # 2026-12-04.5 (dono): opção para testar o sandbox interno do Codex dentro do bwrap.
 CODEX_SANDBOX = ("-s", "workspace-write")

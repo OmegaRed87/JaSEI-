@@ -174,7 +174,7 @@ CLASSES_OPUS = ("Análise/aprovação de projeto", "Vistoria / laudo técnico", 
 # 2026-12-08.6 (dono): medição com o modelo de ponta de cada fabricante (Claude Opus, Gemini Neon, Codex Sol),
 # em toda análise e redação do processo, não só na profunda
 CLASSES_MODELO_DE_PONTA = ("Medição: análise e aferição",)
-MODELO_DE_PONTA = {"agy": "Gemini 4 Neon (High)", "codex": "gpt-6.2-astra"}   # 2026-12-08.14 (dono): medição com Opus, Neon ou Astra
+MODELO_DE_PONTA = {"agy": "Gemini 4 Neon (High)", "codex": "gpt-6.3-astra"}   # 2026-12-08.14 (dono): medição com Opus, Neon ou Astra; 2026-12-11 Astra 6.3
 CLASSES_OPUS += CLASSES_GERCON_ORCAMENTO          # 2026-11-11: orçamento e TR da GERCON sempre com a profunda (Opus)
 CLASSES_PROFUNDA_AUTO = CLASSES_OPUS + ("Elaboração de estudo, projeto ou termo de referência",)
 
