@@ -62,6 +62,11 @@ console.log(JSON.stringify({r, caixas: Object.values(CKEDITOR.instances).map(i =
         r = self.colocar(["", "", ""], "Análise")
         self.assertEqual(["", "<p>CORPO</p>", ""], r)
 
+    def test_analise_apaga_a_caixa_com_o_numero(self):
+        # 2026-12-11 (dono): Análise 12399103 saiu com "ANÁLISE Nº 12399103/2026" repetindo o número do SEI
+        r = self.colocar(["<p>ANÁLISE Nº 12399103/2026</p>", ""], "Análise")
+        self.assertEqual(["", "<p>CORPO</p>"], r)
+
     def test_despacho_titulo_numerado(self):
         r = self.colocar(["<p>Despacho Nº 608/2026</p>", "", "", ""], "Despacho")
         self.assertEqual(["<p>Despacho Nº 608/2026</p>", "", "<p>CORPO</p>", ""], r)

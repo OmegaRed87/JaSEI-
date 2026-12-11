@@ -649,6 +649,9 @@ JS_COLOCAR_TEXTO = """([html, tipo]) => {
         destino.setData(html);
         ementas.forEach(i => i.setData(''));
         datas.forEach(i => i.setData(''));
+        // 2026-12-11 (dono): na Análise a 1ª caixa repete "ANÁLISE Nº x/2026" (o SEI já numera): fica vazia
+        if (/^an[aá]lise/i.test(tipo || '')) inst.filter(i => ehTitulo(i) && /^an[aá]lise/i.test(soTexto(i.getData())))
+            .forEach(i => i.setData(''));
         const fixas = Object.values(CKEDITOR.instances).filter(i => i.readOnly
             && /Goi[aâ]nia\\s*[,-]\\s*\\d{1,2}(º|°)?\\s+de\\s+\\S+\\s+de\\s+\\d{4}/i.test(soTexto(i.getData()))).length;
         return 'ok:' + datas.length + ':' + fixas + ':' + (corpo.indexOf(destino) + 1) + '/' + corpo.length
