@@ -106,6 +106,7 @@ def abrir(processo, tarefa, *, assinatura, pendentes) -> dict:
             existente["etapa"] = "concluido" if not novos_pendentes else "em_andamento"
             existente["sem_avanco"] = 0
             existente["espera_ate"] = None
+            existente["previsao_virada"] = None
             existente["motivo"] = ""
             N._gravar_json_atomico(caminho, existente, indent=2)
             return deepcopy(existente)
@@ -123,6 +124,7 @@ def abrir(processo, tarefa, *, assinatura, pendentes) -> dict:
             "concluidos": {},
             "sem_avanco": sem_avanco_ini,
             "espera_ate": None,
+            "previsao_virada": None,
             "motivo": "",
             "ultima_tentativa": None,
         }
@@ -158,7 +160,8 @@ def confirmar(processo, tarefa, chave, *, ref, conta=None, modelo=None) -> dict:
         return deepcopy(m)
 
 
-def registrar_tentativa(processo, tarefa, *, avancou: bool | None, espera_ate=None, motivo="") -> dict:
+def registrar_tentativa(processo, tarefa, *, avancou: bool | None, espera_ate=None, motivo="",
+                        previsao_virada=None) -> dict:
     """2026-12-09 (dono): atualiza sem_avanco (avancou=None preserva em espera de cota)."""
     caminho = _caminho(processo, tarefa)
     with _trava(caminho):
@@ -169,7 +172,9 @@ def registrar_tentativa(processo, tarefa, *, avancou: bool | None, espera_ate=No
             m["sem_avanco"] = 0
         elif avancou is False:
             m["sem_avanco"] = int(m.get("sem_avanco") or 0) + 1
-        m["espera_ate"] = espera_ate.isoformat(timespec="seconds") if isinstance(espera_ate, datetime) else espera_ate
+        m["espera_ate"] = espera_ate.isoformat() if isinstance(espera_ate, datetime) else espera_ate
+        m["previsao_virada"] = (previsao_virada.isoformat() if isinstance(previsao_virada, datetime)
+                                else previsao_virada)
         m["motivo"] = str(motivo or "")
         m["ultima_tentativa"] = _agora_iso()
         N._gravar_json_atomico(caminho, m, indent=2)

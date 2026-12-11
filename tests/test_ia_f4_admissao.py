@@ -4,6 +4,7 @@ from contextlib import contextmanager, nullcontext
 from copy import deepcopy
 from datetime import datetime, timedelta
 import json
+import os
 from pathlib import Path
 import tempfile
 from threading import Barrier, Event
@@ -12,11 +13,15 @@ import unittest
 from unittest.mock import MagicMock, patch
 
 import sei_bot  # noqa: F401
-from jasei import antigravity as AG, contas_claude as CC, nucleo as N
+from jasei import antigravity as AG, contas_claude as CC, cota_claude as Q, nucleo as N
 from jasei.ia import admin, catalogo, cotas, descoberta, historico, piloto, seletor
 
 
 AGORA = datetime(2026, 12, 9, 14, 0)
+IDENTIDADE_CLAUDE = CC.identidade
+IDENTIDADE_AG = AG.identidade
+CREDENCIAL_CLAUDE = CC.tem_credencial
+CREDENCIAL_AG = AG.tem_credencial_agy
 
 
 class BaseF4Tests(unittest.TestCase):
@@ -41,8 +46,10 @@ class BaseF4Tests(unittest.TestCase):
         self.enterContext(patch.object(piloto, "_BLOQUEIOS", {}))
         piloto.marcar_reinicio()
         self.mock(CC, "arq", lambda: self.base / "privado" / "contas_claude.json")
-        self.mock(CC, "identidade", return_value={})
-        self.mock(AG, "identidade", return_value={})
+        for provedor in (CC, AG):
+            self.mock(provedor, "identidade", return_value={}, side_effect=lambda c: {"email": f"{c}@example.com"})
+        self.mock(CC, "tem_credencial", return_value=True)
+        self.mock(AG, "tem_credencial_agy", return_value=True)
         self.mock(AG, "ligada", return_value=True)
         self.mock(CC, "ligado", return_value=True)
         self.mock(descoberta, "ler_inventario", return_value={"contas": {}})
@@ -57,7 +64,7 @@ class MigracaoECatalogoTests(BaseF4Tests):
         }), encoding="utf-8")
 
         self.assertTrue(piloto.ligado())
-        self.assertEqual(len(piloto.tarefas()), 15)
+        self.assertEqual(len(piloto.tarefas()), 16)   # + pedido_curto (10/12)
         for t in ("minuciosa", "analise_empreendimento", "medicao", "revisao",
                   "orcamento", "redacao", "pensar", "analise_economica", "melhoria"):
             self.assertTrue(piloto.no_piloto(t))
@@ -123,6 +130,8 @@ class GrupoCotaTests(BaseF4Tests):
         cfg = self._cfg_so_agy()
         cfg["contas"]["agy"]["grupo_cota"] = "agy"
         cfg["contas"]["agy2"]["grupo_cota"] = "agy"
+        # 2026-12-10: Hydrogen saiu da camada dia; libera a análise na econômica para as duas contas ofertarem.
+        cfg["economica_liberada"] = ["analise"]
         self.mock(catalogo, "ler", return_value=cfg)
 
         # Só agy tem leitura; agy2 herda a leitura mais recente do grupo e capacidade continua 1.0 (não soma 2.0).
@@ -174,19 +183,82 @@ class GrupoCotaTests(BaseF4Tests):
         volta = AGORA + timedelta(hours=2)
         N._gravar_json_atomico(self.base / "estado" / AG.ARQ_COTA, {"agy": volta.isoformat()})
 
-        self.assertEqual(AG.volta_cota("agy", AGORA), volta)
-        self.assertEqual(AG.volta_cota("agy2", AGORA), volta)
-
         self.mock(cotas, "leituras", return_value={
-            "agy2": {
+            "agy": {
                 "janela": 0.10, "janela_vira": AGORA + timedelta(hours=3),
                 "semana": 0.10, "semana_vira": AGORA + timedelta(days=4),
                 "lido_em": AGORA, "valida": True, "motivo": "", "grupo": "Gemini Models",
             },
         })
-        d = piloto.decidir("analise", interativo=True, agora=AGORA)
+        self.assertEqual(AG.volta_cota("agy", AGORA), volta)
+        self.assertEqual(AG.volta_cota("agy2", AGORA), volta)
+        d = piloto.decidir("analise", interativo=True, agora=AGORA, restricoes={"contas": ["agy2"]})
         self.assertFalse(d["ok"])
         self.assertEqual(d["espera_ate"], volta)
+
+    def test_bloqueio_legado_sem_login_ou_leitura_nao_contamina_grupo(self):
+        cfg = self._cfg_so_agy()
+        for conta, dados in cfg["contas"].items():
+            dados["ligada"] = conta in ("codex", "codex2")
+        cfg["contas"]["codex2"]["grupo_cota"] = "codex"
+        self.mock(catalogo, "ler", return_value=cfg)
+        self.mock(piloto, "ligado", return_value=True)
+        self.mock(AG, "datetime", wraps=datetime).now.return_value = AGORA
+        volta = AGORA + timedelta(hours=2)
+        caminho = self.base / "estado" / AG.ARQ_COTA
+        N._gravar_json_atomico(caminho, {"codex2": volta.isoformat()})
+        valida = {"janela": 0.1, "janela_vira": AGORA + timedelta(hours=3),
+                  "semana": 0.1, "semana_vira": AGORA + timedelta(days=4), "lido_em": AGORA, "valida": True}
+        leituras = self.mock(cotas, "leituras")
+        for tem_login, leitura_vizinha in ((False, valida), (True, None), (True, {**valida, "valida": False})):
+            with self.subTest(tem_login=tem_login, leitura_vizinha=leitura_vizinha):
+                AG.identidade.side_effect = lambda c: (
+                    {"email": f"{c}@example.com"} if c == "codex" or tem_login else {})
+                leituras.return_value = {"codex": valida}
+                if leitura_vizinha is not None:
+                    leituras.return_value["codex2"] = leitura_vizinha
+                d = piloto.decidir("analise", interativo=True, agora=AGORA, restricoes={"contas": ["codex"]})
+                self.assertTrue(d["ok"], d)
+                piloto.liberar(d["ident"])
+                self.assertIsNone(AG.volta_cota("codex", AGORA, cfg=cfg))
+                self.assertTrue(AG.disponivel("codex", cfg=cfg))
+
+        grupo = json.dumps(("codex", "codex", ""))
+        N._gravar_json_atomico(caminho, {grupo: volta.isoformat()})
+        d = piloto.decidir("analise", interativo=True, agora=AGORA, restricoes={"contas": ["codex"]})
+        self.assertFalse(d["ok"], d)
+        self.assertEqual(d["espera_ate"], volta)
+        self.assertFalse(AG.disponivel("codex", cfg=cfg))
+
+    def test_login_fisico_e_exigido_tambem_do_claude_e_gemini(self):
+        cfg = deepcopy(catalogo.PADRAO)
+        self.mock(catalogo, "ler", return_value=cfg)
+        AG.identidade.side_effect = CC.identidade.side_effect = None
+        valida = {"janela": 0.1, "semana": 0.1, "lido_em": AGORA, "valida": True}
+        self.mock(cotas, "leituras", return_value={"conta1": valida, "agy": valida})
+        sonda = self.mock(piloto, "_renovar_sonda")
+        for conta in ("conta1", "agy"):
+            with self.subTest(conta=conta):
+                d = piloto.decidir("analise", interativo=True, agora=AGORA, restricoes={"contas": [conta]})
+                self.assertFalse(d["ok"], d)
+                self.assertIsNone(d["espera_ate"])
+        sonda.assert_not_called()
+
+    def test_bloqueio_legado_do_claude_sem_login_nao_contamina_grupo(self):
+        cfg = deepcopy(catalogo.PADRAO)
+        cfg["contas"]["conta2"]["grupo_cota"] = "conta1"
+        self.mock(catalogo, "ler", return_value=cfg)
+        self.mock(piloto, "ligado", return_value=True)
+        CC.identidade.side_effect = lambda c: {"email": "conta1@example.com"} if c == "conta1" else {}
+        valida = {"janela": 0.1, "janela_vira": AGORA + timedelta(hours=3),
+                  "semana": 0.1, "semana_vira": AGORA + timedelta(days=4), "lido_em": AGORA, "valida": True}
+        self.mock(cotas, "leituras", return_value={"conta1": valida, "conta2": valida})
+        volta = AGORA + timedelta(hours=2)
+        N._gravar_json_atomico(Q._arq_cota_perfil_fallback("conta2"), {"bloqueado_ate": volta.isoformat()})
+        d = piloto.decidir("analise", interativo=True, agora=AGORA, restricoes={"contas": ["conta1"]})
+        self.assertTrue(d["ok"], d)
+        piloto.liberar(d["ident"])
+        self.assertTrue(Q.cota_permite(agora=AGORA, perfil="conta1", so_limite_real=True)[0])
 
     def test_grupos_de_modelo_independentes_e_troca_de_identidade(self):
         cfg = deepcopy(catalogo.PADRAO)
@@ -228,6 +300,7 @@ class GrupoCotaTests(BaseF4Tests):
             },
         }
         self.mock(CC, "ler", return_value=uso_reg)
+        AG.identidade.side_effect = None
         AG.identidade.return_value = {"email": "u1@gmail.com", "org": "Google"}
         leituras = cotas.leituras(AGORA)
         r = seletor.escolher("analise", interativo=True, agora=AGORA, cfg=cfg, leituras=leituras,
@@ -616,6 +689,73 @@ class RepeticaoComandoNegadoTests(BaseF4Tests):
 
 
 class RestricoesEDecisaoSimuladaTests(BaseF4Tests):
+    def test_claude_com_email_residual_e_sem_credencial_nao_e_admitido(self):
+        perfil = self.base / "perfil-claude"
+        perfil.mkdir()
+        identidade = {"email": "claude@example.test", "org": "Org"}
+        CC._gravar({"ativo": "conta1", "perfis": [{"id": "conta1", "dir": str(perfil)}],
+                    "uso": {"conta1": self._uso_recente(identidade)}})
+        with (patch.object(CC, "identidade", new=IDENTIDADE_CLAUDE),
+              patch.object(CC, "tem_credencial", new=CREDENCIAL_CLAUDE)):
+            (perfil / ".claude.json").write_text(json.dumps({"oauthAccount": {
+                "emailAddress": identidade["email"], "organizationName": identidade["org"]}}))
+            self.assertTrue(cotas.leituras(AGORA)["conta1"]["valida"])
+            sondar = self.mock(piloto, "_renovar_sonda")
+            restricoes = {"contas": ["conta1"]}
+            d = piloto.decidir("analise", interativo=True, agora=AGORA, restricoes=restricoes)
+            self.assertFalse(d["ok"], d)
+            self.assertIsNone(d["espera_ate"])
+            sondar.assert_not_called()
+
+            (perfil / ".credentials.json").write_text('{"claudeAiOauth":{"accessToken":"simulado"}}')
+            with piloto.chamada("analise", interativo=True, agora=AGORA, restricoes=restricoes) as d:
+                self.assertTrue(d["ok"], d)
+
+    def test_gemini_apos_rotacao_usa_identidade_salva_ate_encerrar_sessao(self):
+        perfil = self.base / "perfil-agy" / "antigravity-cli"
+        logs = perfil / "log"
+        logs.mkdir(parents=True)
+        token = perfil / "antigravity-oauth-token"
+        token.write_text("credencial simulada")
+        antigo, novo = logs / "antigo.log", logs / "novo.log"
+        identidade = {"email": "gemini@example.test", "org": "Google"}
+        antigo.write_text(f"authenticated successfully as {identidade['email']}\n")
+        CC._gravar({"ativo": "conta1", "perfis": [{"id": "conta1", "dir": str(self.base / "claude")}],
+                    "uso": {"agy": self._uso_recente(identidade, grupo="Gemini Models")}})
+        self.enterContext(patch.dict(AG.CONTAS["agy"], estado_cli=perfil.parent))
+        with (patch.object(AG, "identidade", new=IDENTIDADE_AG),
+              patch.object(AG, "tem_credencial_agy", new=CREDENCIAL_AG)):
+            self.assertEqual(catalogo._identidade_conta("agy", "gemini"), identidade)
+            novo.write_text("novo log da sessão\n")
+            os.utime(antigo, ns=(1, 1))
+            self.assertEqual(AG.identidade("agy"), {})
+            self.assertEqual(catalogo._identidade_conta("agy", "gemini"), identidade)
+            self.assertTrue(cotas.leituras(AGORA)["agy"]["valida"])
+
+            sondar = self.mock(piloto, "_renovar_sonda")
+            restricoes = {"contas": ["agy"]}
+            with piloto.chamada("analise", interativo=True, agora=AGORA, restricoes=restricoes) as d:
+                self.assertTrue(d["ok"], d)
+                self.assertEqual(d["conta"], "agy")
+            token.unlink()
+            d = piloto.decidir("analise", interativo=True, agora=AGORA, restricoes=restricoes)
+            self.assertFalse(d["ok"], d)
+            self.assertIsNone(d["espera_ate"])
+            sondar.assert_not_called()
+
+    def _uso_recente(self, identidade, **extra):
+        return {**identidade, **extra, "sessao_pct": 0.1, "semana_pct": 0.1,
+                "sessao_reinicia": (AGORA + timedelta(hours=3)).isoformat(),
+                "semana_reinicia": (AGORA + timedelta(days=4)).isoformat(), "lido_em": AGORA.isoformat()}
+
+    def test_codex_sem_login_nao_entra_na_sonda_nem_na_espera(self):
+        AG.identidade.side_effect = None
+        sondar = self.mock(piloto, "_renovar_sonda")
+        d = piloto.decidir("analise", interativo=False, agora=AGORA, restricoes={"contas": ["codex"]})
+        self.assertFalse(d["ok"])
+        self.assertIsNone(d["espera_ate"])
+        sondar.assert_not_called()
+
     def test_restricoes_limita_contas_e_modelos(self):
         cfg = deepcopy(catalogo.PADRAO)
         self.mock(catalogo, "ler", return_value=cfg)
@@ -675,6 +815,8 @@ class RevisaoF4Tests(BaseF4Tests):
             for conta in ("agy", "agy2"):
                 cfg["contas"][conta]["grupo_cota"] = "agy"
         self.mock(catalogo, "ler", return_value=cfg)
+        if "conta1" in contas:
+            self.mock(CC, "ativo", return_value="conta1")
         return cfg
 
     def test_fim_real_e_leitura_durante_cli(self):
@@ -749,14 +891,14 @@ class RevisaoF4Tests(BaseF4Tests):
         d = piloto.decidir("triagem", interativo=True, agora=AGORA + timedelta(seconds=5))
         self.assertFalse(d["ok"], d)
 
-    def test_bloqueio_sem_leitura_devolve_hora_da_espera(self):
+    def test_bloqueio_sem_leitura_nao_define_hora_da_espera(self):
         self.configurar("agy", "agy2", grupo=True)
         volta = AGORA + timedelta(hours=2)
         N._gravar_json_atomico(self.base / "estado" / AG.ARQ_COTA, {"agy": volta.isoformat()})
         self.mock(CC, "ler", return_value={})
         d = piloto.decidir("analise", interativo=True, agora=AGORA)
         self.assertFalse(d["ok"])
-        self.assertEqual(d["espera_ate"], volta)
+        self.assertIsNone(d["espera_ate"])
 
     def test_claude_parcial_recusa_e_so_quita_semana(self):
         self.configurar("conta1")

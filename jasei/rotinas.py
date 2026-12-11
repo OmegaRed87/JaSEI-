@@ -1,5 +1,7 @@
 """jasei/rotinas.py - parte do robô do Já SEI! separada do sei_bot.py.
 O que ainda mora no sei_bot.py é chamado por B.nome; o de outros módulos, pelo alias deles."""
+from contextlib import contextmanager
+from sei_arquivo import trava_arquivo_analise
 import functools
 import hashlib
 import sei_unidades
@@ -155,6 +157,14 @@ ETAPAS_ROTINA = {"varredura": "1. varredura completa das caixas", "analise": "2.
 RETOMADA = {"id": 0, "msg": None, "escolhido": False}
 
 
+def _gravar_estado_rotina(estado):
+    try:
+        (N.BASE / "estado").mkdir(parents=True, exist_ok=True)
+        N._gravar_json_atomico(N.BASE / "estado" / "_rotina.json", estado)
+    except Exception as e:
+        print(f"(não gravei o estado da rotina: {e})")
+
+
 def gravar_rotina(**campos):
     """Guarda em estado/_rotina.json a noite, se a rotina está em curso e em que etapa: é o que permite retomá-la
     quando o robô reinicia (reinstalação, queda de energia, serviço reiniciado)."""
@@ -172,21 +182,30 @@ def gravar_rotina(**campos):
                     ROTINA[k] = v
             ROTINA["_carregado"] = True
         ROTINA.update(campos)
-        try:
-            (N.BASE / "estado").mkdir(parents=True, exist_ok=True)
-            campos = ("ultima", "em_curso", "etapa", "inicio", "parou_em", "recuperada", "recuperacao_em_curso",
-                      "espera_ia", "espera_fundo_ia", "espera_continua_ia", "saidas_feitas", "caixas_feitas",
-                      "revisoes_por_caixa", "revisoes_validas", "revisoes_alertas")
-            N._gravar_json_atomico(N.BASE / "estado" / "_rotina.json", {k: ROTINA.get(k, "") for k in campos})
-        except Exception as e:
-            print(f"(não gravei o estado da rotina: {e})")
+        campos = ("ultima", "em_curso", "etapa", "inicio", "parou_em", "recuperada", "recuperacao_em_curso",
+                  "espera_ia", "espera_fundo_ia", "espera_continua_ia", "saidas_feitas", "caixas_feitas",
+                  "revisoes_por_caixa", "revisoes_validas", "revisoes_alertas")
+        _gravar_estado_rotina({k: ROTINA.get(k, "") for k in campos})
+
+
+def _hora_local(prazo):
+    try:
+        hora = datetime.fromisoformat(prazo) if isinstance(prazo, str) else prazo
+        return hora.astimezone().replace(tzinfo=None) if hora.tzinfo is not None else hora
+    except (AttributeError, OverflowError, OSError, TypeError, ValueError):
+        return None
 
 
 def _hora_espera(espera):
-    try:
-        return datetime.fromisoformat(espera["espera_ate"]).astimezone().replace(tzinfo=None)
-    except (KeyError, TypeError, ValueError):
-        return datetime.now()
+    return _hora_local(espera.get("espera_ate")) or datetime.now()
+
+
+def prazo_da_espera(previsao, agora):
+    hora = _hora_local(previsao)
+    if hora is not None and hora > agora:
+        return min(hora, agora + timedelta(minutes=30))
+    intervalo = max(5, min(N.LEITURA_USO_MIN or 30, 30))
+    return agora + timedelta(minutes=intervalo)
 
 
 def espera_rotina_ativa(espera):
@@ -201,12 +220,12 @@ def espera_rotina_ativa(espera):
 
 
 def _estado_espera(espera, noite, etapa):
-    ate = espera.espera_ate
-    if not ate:
-        # 2026-12-09 (dono): sem virada, reavalia na cadência das leituras.
-        ate = datetime.now() + timedelta(minutes=N.LEITURA_USO_MIN or 30)
+    agora = datetime.now()
+    previsao = _hora_local(espera.espera_ate)
+    ate = prazo_da_espera(espera.proxima_tentativa or previsao, agora)
     return {"noite": noite, "etapa": etapa, "unidade": espera.unidade, "item": espera.item,
-            "motivo": espera.motivo, "espera_ate": ate.isoformat() if isinstance(ate, datetime) else ate}
+            "motivo": espera.motivo, "espera_ate": ate.isoformat(),
+            "previsao_virada": previsao.isoformat() if previsao else None}
 
 
 def pausar_rotina_ia(espera):
@@ -285,6 +304,13 @@ def trava_processo(numero):
         if chave not in _TRAVAS_PROCESSO:
             _TRAVAS_PROCESSO[chave] = threading.Lock()
         return _TRAVAS_PROCESSO[chave]
+
+
+@contextmanager
+def trava_campos_da_analise(numero):
+    """Serializa a transação da análise com os demais gravadores."""
+    with trava_processo(numero), trava_arquivo_analise(numero):
+        yield
 
 
 def _status_minuc():
@@ -613,9 +639,9 @@ class EtapasMinuciosa:
     def nome_item(chave):
         return hashlib.sha256(chave.encode("utf-8")).hexdigest() + ".json"
 
-    def registrar(self, avancou, espera_ate=None, motivo=""):
+    def registrar(self, avancou, espera_ate=None, motivo="", *, previsao_virada=None):
         self.etapas.registrar_tentativa(self.numero, TAREFA_MINUCIOSA, avancou=avancou,
-                                        espera_ate=espera_ate, motivo=motivo)
+                                        espera_ate=espera_ate, motivo=motivo, previsao_virada=previsao_virada)
 
     def pedido(self, *, interativo, restricoes=None):
         arq = self.registros / "pedido.json"
@@ -2213,8 +2239,10 @@ def montar_resumo_noite(inicio, fim, eventos, registro, uso_inicio, *, saidas, p
         etapa = ultima_espera["etapa"]
         etapa = ETAPAS_ROTINA.get(etapa, etapa)
         cab += ["", f"⏳ Última espera registrada em {N.esc(etapa)} às {ultima_espera['t'][11:16]}.",
-                f"Motivo: {N.esc(ultima_espera.get('motivo', ''))}",
-                f"Previsão registrada: {Q.quando_tentar(ultima_espera['espera_ate'])}."]
+                f"Motivo: {N.esc(ultima_espera.get('motivo', ''))}"]
+        if previsao := ultima_espera.get("previsao_virada", ultima_espera["espera_ate"]):
+            cab.append(f"Previsão de virada: {Q.quando_tentar(previsao)}.")
+        cab.append(f"Próxima tentativa registrada: {Q.quando_tentar(ultima_espera['espera_ate'])}.")
     # 2026-12-06.8 (dono): os processos já aparecem no relatório diário.
     comeco = janela or CC._hora(inicio) or fim
     contas = UN.blocos(comeco, fim, eventos, registro, uso_inicio, anteriores=anteriores)
@@ -2418,6 +2446,28 @@ def conferencia_leve(hm="", tentativa=1, *, prazo=None):
         N.tarefa.liberar()
 
 
+@FP.pesado("varredura rápida e planilha", botao="go:planilha_atualizar")
+def planilha_atualizada():
+    """11/12/2026 (dono): varredura rápida só da caixa ativa e, em seguida, a planilha com os dados novos."""
+    if not N.tarefa.ocupar("verificação de movimentações", chrome=True):
+        N.enviar("⚠️ Não consegui começar a varredura agora. Vou mandar a planilha com os dados da última leitura.")
+        CM.gerar_e_enviar_planilha()
+        return
+    codigo = None
+    try:
+        sigla = sei_unidades.ativa()
+        codigo = _conferencia_leve_unidade(sigla, "")
+        if codigo == 3 and N.ENTRAR_SOZINHO and not N.tarefa.parar and SC.tem_credencial() \
+                and SC.entrar_no_sei(avisar=False, vaga_reservada=True):
+            codigo = _conferencia_leve_unidade(sigla, "", tentativa=2)
+    finally:
+        N.tarefa.chrome = False
+        N.tarefa.liberar()
+    if codigo not in (0, 7):
+        N.enviar("⚠️ A varredura não terminou. A planilha vai com os dados da última leitura completa.")
+    CM.gerar_e_enviar_planilha()
+
+
 def _conferencia_leve_unidade(sigla, hm, tentativa=1):
     painel = N.Painel(f"Verificação de movimentações · {sigla}" + (f" · {hm}" if hm else ""), "🔄")
     info = {"leve": {}}
@@ -2578,7 +2628,7 @@ def noturna_relogio(agora):
     noite = AN.data_da_noite(agora)
     marca = f"noite {noite.isoformat()}"
     if (not N.KILL["ativo"] and N.ROTINA_ATIVA and noite.weekday() in N.ROTINA_DIAS
-            and N.dia_com_expediente(N.dia_util_da_noite(noite)) and AN.dentro_da_rotina(margem_min=30)
+            and N.noite_de_expediente(noite) and AN.dentro_da_rotina(margem_min=30)
             and ROTINA["ultima"] != marca and not ROTINA.get("em_curso") and not N.tarefa.ocupada()):
         gravar_rotina(ultima=marca)
         N.em_thread(rotina_noturna)
@@ -2795,7 +2845,7 @@ def noite_pendente(agora=None):
             or AN.rotina_estendida(agora):
         return None
     noite = agora.date() - timedelta(days=1) if N._hm(N.ROTINA_HORA) > N._hm(N.ROTINA_FIM) else agora.date()
-    if noite.weekday() not in N.ROTINA_DIAS or not N.dia_com_expediente(N.dia_util_da_noite(noite)):   # feriado / ponto facultativo
+    if noite.weekday() not in N.ROTINA_DIAS or not N.noite_de_expediente(noite):   # feriado / ponto facultativo
         return None
     arq = N.BASE / "estado" / "_rotina.json"
     if not arq.exists():
@@ -2960,9 +3010,43 @@ def _restaurar_esperas_ia(rot):
                       "espera_fundo_ia", "espera_continua_ia"):
             if campo in rot:
                 ROTINA[campo] = rot[campo]
-        if rot.get("espera_ia"):
-            ROTINA.update(espera_ia=rot["espera_ia"], em_curso=False, ultima=rot.get("ultima", ""),
-                          etapa=rot.get("etapa", ""), parou_em=rot.get("parou_em", ""), inicio=rot.get("inicio", ""))
+        campos_rotina = {}
+        if espera := rot.get("espera_ia"):
+            campos_rotina = dict(em_curso=False, ultima=rot.get("ultima", ""), etapa=rot.get("etapa", ""),
+                                 parou_em=rot.get("parou_em", ""), inicio=rot.get("inicio", ""))
+            ROTINA.update(espera_ia=espera, **campos_rotina)
+        campos_espera = ("espera_ia", "espera_fundo_ia", "espera_continua_ia")
+        if not any(rot.get(campo) for campo in campos_espera):
+            return
+        agora = datetime.now()
+        de_noite = AN.dentro_da_rotina(agora=agora)
+        noite = f"noite {AN.data_da_noite(agora).isoformat()}"
+        alteradas = {}
+        for campo in campos_espera:
+            espera = rot.get(campo)
+            if not espera:
+                continue
+            # A contínua também roda de dia: a espera dela é encurtada a qualquer hora e de qualquer noite.
+            if campo != "espera_continua_ia" and (not de_noite or espera.get("noite") != noite):
+                continue
+            previsao = _hora_local(espera.get("previsao_virada", espera.get("espera_ate")))
+            tentativa = prazo_da_espera(espera.get("espera_ate"), agora)
+            if campo == "espera_fundo_ia":
+                # Deixa tempo para o laço acordar antes do corte. A contínua também roda de dia.
+                limite = AN.fim_da_noite(agora) - timedelta(seconds=30)
+                if agora < limite:
+                    tentativa = min(tentativa, limite)
+            normalizada = {**espera, "previsao_virada": previsao.isoformat() if previsao else None,
+                           "espera_ate": tentativa.isoformat()}
+            if normalizada != espera:
+                alteradas[campo] = normalizada
+        if alteradas:
+            if "espera_ia" in alteradas:
+                gravar_rotina(**campos_rotina, **alteradas)
+            else:
+                # A decisão de retomar a execução interrompida usa o retrato salvo.
+                ROTINA.update(alteradas)
+                _gravar_estado_rotina({**rot, **alteradas})
 
 
 def retomar_depois_de_reiniciar(ex, rot):

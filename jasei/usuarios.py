@@ -70,8 +70,18 @@ def sigla_curta(texto):
 
 def recebe_relatorios(u, *, caixa=None):
     """Relatório de gestão da caixa que a pessoa chefia."""
-    return (u.get("nivel") in ("gerente", "diretor") and not u.get("suspenso")
+    return (u.get("nivel") in ("gerente", "diretor", "superintendente") and not u.get("suspenso")
             and (caixa or u.get("lotacao")) in caixas_da_lotacao(u))
+
+
+def pode_distribuir(chat, sigla):
+    equipe, _ = sei_unidades.equipe(sigla)
+    if not equipe or not sei_unidades.marcadores(sigla):
+        return False
+    if chat == N.CHAT_ID:
+        return True
+    cadastro = ler_usuarios()
+    return not cadastro.get("_ilegivel") and recebe_relatorios(cadastro["usuarios"].get(str(chat), {}), caixa=sigla)
 ARQ_PEDIDOS = N.arquivo_privado("pedidos.json")            # pedidos de acesso em aberto (sobrevivem a reinícios do robô)
 
 
@@ -313,7 +323,14 @@ def caixas_da_lotacao(u):
     """Caixas que vêm da lotação (e, para diretor, as gerências da diretoria): o botão uy: não as desmarca."""
     if not u.get("lotacao"):
         return []
-    return [u["lotacao"]] + (sei_unidades.gerencias_da_diretoria(u["lotacao"]) if u.get("nivel") == "diretor" else [])
+    subordinadas = sei_unidades.gerencias_da_diretoria(u["lotacao"]) if u.get("nivel") in ("diretor", "superintendente") else []
+    return [u["lotacao"], *subordinadas]
+
+
+def lotacoes_editaveis(u):
+    perfis = sei_unidades.perfis()
+    superiores = {sigla_curta(p.get("diretoria")) for p in perfis.values()} - perfis.keys() - {""}
+    return [*perfis, *(sorted(superiores) if u.get("nivel") in ("diretor", "superintendente") else [])]
 
 
 def sem_caixa(chat):
@@ -334,6 +351,8 @@ def ferramenta_bloqueada(botao):
 
 
 def permitido(nivel, comando="", texto="", botao=""):
+    if comando == "/distribuir" or botao.startswith("dca:"):
+        return pode_distribuir(N.chat_atual(), sei_unidades.ativa())
     if ferramenta_bloqueada(botao):             # vale também para o admin: a função não existe nesta caixa
         return False
     if nivel == "admin":
@@ -367,7 +386,9 @@ def permitido(nivel, comando="", texto="", botao=""):
 
 def avisar_bloqueio(botao=""):
     nivel = nivel_de(N.chat_atual())
-    if ferramenta_bloqueada(botao):
+    if botao.startswith("dca:"):
+        texto = "🔒 A distribuição está disponível para a chefia das unidades com equipe e marcadores cadastrados."
+    elif ferramenta_bloqueada(botao):
         texto = "🔒 Esta função é de outra caixa."
     elif sem_caixa(N.chat_atual()):
         texto = MSG_SEM_CAIXA
@@ -875,7 +896,7 @@ def cmd_usuarios(msg_id=None, detalhe=None, grupo="", aviso=""):
             if rel_bts:
                 botoes.append(rel_bts)
             lot_bts = [N.b(("✅ " if s == u.get("lotacao") else "📍 ") + f"Lotação: {s}", f"ut:{detalhe}:{s}")
-                       for s in sei_unidades.perfis()]
+                       for s in lotacoes_editaveis(u)]
             ext_bts = [N.b(("📍 " if s in caixas_da_lotacao(u) else "✅ " if s in sei_unidades.unidades_de(u) else "")
                            + f"Extra: {s}", f"uy:{detalhe}:{s}") for s in sei_unidades.perfis()]
             botoes += [*[lot_bts[i:i + 2] for i in range(0, len(lot_bts), 2)],
@@ -1074,7 +1095,7 @@ def tratar_botao_admin(acao, resto, msg_id):
         with USUARIOS_TRAVA:
             d = ler_usuarios()
             u = d["usuarios"].get(chat_s)
-            if u is not None and sigla in sei_unidades.perfis() and sigla != u.get("lotacao"):
+            if u is not None and sigla in lotacoes_editaveis(u) and sigla != u.get("lotacao"):
                 caixas_antes = set(sei_unidades.unidades_de(u))
                 u["lotacao"] = sigla
                 u["extras"] = [x for x in u.get("extras") or [] if x != sigla]
@@ -1083,7 +1104,8 @@ def tratar_botao_admin(acao, resto, msg_id):
                 gravar_usuarios(d)
                 aviso = f"✅ Lotação: {sigla}"
                 _apagar_conversas(int(chat_s), caixas_antes.difference(sei_unidades.unidades_de(u)))
-                N.enviar(f"📍 Sua caixa no Já SEI! mudou para <b>{sei_unidades.rotulo(sigla)}</b>.", html=True, chat=int(chat_s))
+                rotulo = sei_unidades.rotulo(sigla) if sigla in sei_unidades.perfis() else sigla
+                N.enviar(f"📍 Sua lotação no Já SEI! mudou para <b>{rotulo}</b>.", html=True, chat=int(chat_s))
         cmd_usuarios(msg_id, detalhe=chat_s, grupo="acesso", aviso=aviso)
     elif acao == "uy":                           # caixas extras: com lotação mexe nos extras (pode zerar); sem lotação (cadastro antigo) mexe nas `unidades` e nunca zera
         chat_s, _, sigla = resto.partition(":")

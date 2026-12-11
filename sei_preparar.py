@@ -1526,11 +1526,446 @@ async def localizar_no_sei(page, estado, numero):
                         + (f", documento {documento.get('nome') or numero}" if documento else "") + "."}
 
 
+
+# 2026-12-10 (dono autorizou uma vez): captura SÓ DE LEITURA das telas de marcador, anotação e atribuição.
+# Não clica em Salvar, Adicionar, Excluir nem em nada de formulário: só no ícone da barra do processo.
+TELAS_CAPTURA = {"marcador": "Gerenciar Marcador", "anotacao": "Anotações", "atribuir": "Atribuir Processo"}
+
+
+async def _salvar_tela(page, pasta, nome):
+    try:
+        await page.screenshot(path=str(pasta / f"{nome}.png"), full_page=True)
+    except Exception as e:
+        print(f"      sem imagem de {nome}: {type(e).__name__}")
+    for i, f in enumerate(page.frames):
+        try:
+            (pasta / f"{nome}_frame{i}_{f.name or 'raiz'}.html").write_text(await f.content(), encoding="utf-8")
+        except Exception:
+            pass
+
+
+async def capturar_telas(page, estado, numeros):
+    pasta = BASE / "diagnostico" / f"captura_telas_{datetime.now():%Y%m%d_%H%M%S}"
+    pasta.mkdir(parents=True, exist_ok=True)
+    feito = []
+    for numero in numeros:
+        etapa(f"Conferindo se {numero} já foi visualizado")
+        await voltar_controle(page, estado)
+        if await sei_caixa.nao_visualizado_na_caixa(page, estado, numero):
+            feito.append(f"{numero}: não visualizado, não abri")
+            continue
+        for chave, pedaco in TELAS_CAPTURA.items():
+            etapa(f"{numero}: abrindo a tela {chave} (só leitura)")
+            await voltar_controle(page, estado)
+            await abrir_processo(page, numero, estado)
+            nome = f"{so_digitos(numero)}_{chave}"
+            if chave == "marcador":
+                await _salvar_tela(page, pasta, f"{so_digitos(numero)}_processo")
+            vis = next((f for f in page.frames if f.name == "ifrConteudoVisualizacao"), None)
+            titulos = []
+            if vis:
+                try:
+                    titulos = await vis.evaluate("""() => [...document.querySelectorAll('a img[title], a[title]')]
+                        .map(e => e.getAttribute('title'))""")
+                except Exception:
+                    pass
+            alvo = [t for t in titulos if t == pedaco]
+            if not vis or len(set(alvo)) != 1:
+                feito.append(f"{numero} {chave}: ícone não identificado ({sorted(set(alvo))[:4]})")
+                (pasta / f"{nome}_titulos.txt").write_text("\n".join(t or "" for t in titulos), encoding="utf-8")
+                continue
+            titulo = alvo[0]
+            el = vis.locator(f'a:has(img[title={json.dumps(titulo, ensure_ascii=False)}])')
+            if await el.count() != 1:
+                feito.append(f"{numero} {chave}: {await el.count()} links com o ícone, não cliquei")
+                continue
+            await el.click(timeout=8000)
+            await asyncio.sleep(4)
+            await _salvar_tela(page, pasta, nome)
+            feito.append(f"{numero} {chave}: capturada ({titulo})")
+            if chave == "marcador" and os.environ.get("CAPTURA_ADICIONAR") == "1":
+                tela = next((f for f in page.frames if f.name == "ifrVisualizacao"), None)
+                bot = tela.locator("#btnAdicionar") if tela else None
+                if bot is None or await bot.count() != 1:
+                    feito.append(f"{numero} marcador_adicionar: botão Adicionar não achado, não cliquei")
+                    continue
+                await bot.click(timeout=8000)          # só abre o formulário de inclusão; Salvar nunca é clicado
+                await asyncio.sleep(4)
+                await _salvar_tela(page, pasta, f"{so_digitos(numero)}_marcador_adicionar")
+                feito.append(f"{numero} marcador_adicionar: capturada")
+    return {"ok": True, "acao": "capturar-telas", "pasta": str(pasta), "itens": feito,
+            "mensagem": f"Telas salvas em {pasta} ({len(feito)} registro(s)). Nada foi gravado no SEI."}
+
+
+
+# 2026-12-10 (dono): marcador, anotação e atribuição na GERCON, presos às telas reais capturadas em 10/12
+# (diagnostico/captura_telas_20261210_164740). Só grava em campo vazio; confirma relendo.
+ICONE = {"marcador": "Gerenciar Marcador", "anotacao": "Anotações", "atribuir": "Atribuir Processo"}
+FORM = {"marcador": "#frmGerenciarMarcador, #frmAndamentoMarcadorCadastro", "anotacao": "#frmAnotacaoCadastro", "atribuir": "#frmAtividadeAtribuir"}
+
+
+class LeituraDistribuicaoInconclusiva(RuntimeError):
+    pass
+
+
+class ProcessoForaDaDistribuicao(RuntimeError):
+    pass
+
+
+class AcessoDistribuicaoRevogado(RuntimeError):
+    pass
+
+
+def _quadro(page, nome):
+    return next((f for f in page.frames if f.name == nome), None)
+
+
+async def _abrir_alvo_distribuicao(page, estado, numero):
+    await voltar_controle(page, estado)
+    encontrados = []
+    for tabela in ("Recebidos", "Gerados"):
+        itens = await sei_caixa.listar_com_nova_tentativa(page, estado, tabela, exigir_tabela=True)
+        encontrados.extend(it for it in itens if so_digitos(it["numero"]) == so_digitos(numero))
+    if not encontrados:
+        raise ProcessoForaDaDistribuicao("processo ausente de Recebidos e Gerados")
+    if any(it.get("nao_visualizado") is True for it in encontrados):
+        raise ProcessoForaDaDistribuicao("não visualizado")
+    if len(encontrados) != 1 or encontrados[0].get("nao_visualizado") is not False:
+        raise LeituraDistribuicaoInconclusiva("visualização do processo não confirmada")
+    arvore = await abrir_processo(page, numero, estado)
+    raiz = arvore.locator("#topmenu > a.infraArvoreNo > span")
+    if await raiz.count() != 1 or (await raiz.inner_text()).strip() != numero:
+        raise LeituraDistribuicaoInconclusiva(f"a árvore aberta não confirma o processo {numero}")
+
+
+async def _abrir_tela(page, estado, numero, chave):
+    """Abre a tela pelo ícone da barra e devolve o quadro com o formulário."""
+    await _abrir_alvo_distribuicao(page, estado, numero)
+    barra = _quadro(page, "ifrConteudoVisualizacao")
+    link = barra.locator(f'a:has(img[title={json.dumps(ICONE[chave], ensure_ascii=False)}])') if barra else None
+    if link is None or await link.count() != 1:
+        raise LeituraDistribuicaoInconclusiva(f"ícone {ICONE[chave]} não encontrado (ou repetido)")
+    await link.click(timeout=8000)
+    for _ in range(40):
+        await asyncio.sleep(0.5)
+        tela = _quadro(page, "ifrVisualizacao")
+        try:
+            if tela and await tela.locator(FORM[chave]).count() == 1:
+                await asyncio.sleep(1)
+                if estado.get("alerta_doc"):
+                    raise RuntimeError(f"o SEI avisou: {estado['alerta_doc']}")
+                return tela
+        except RuntimeError:
+            raise
+        except Exception:
+            pass
+    raise LeituraDistribuicaoInconclusiva(f"a tela {chave} não carregou")
+
+
+async def _ler_marcadores(tela):
+    inclusao = await tela.locator("#frmAndamentoMarcadorCadastro #hdnIdMarcador").count()
+    if inclusao == 1 and await tela.locator("#frmGerenciarMarcador").count() == 0:
+        return []          # sem marcador nenhum, o SEI abre direto o formulário de inclusão
+    tabela = tela.locator("#frmGerenciarMarcador #tblMarcadores")
+    legenda = tabela.locator("caption")
+    if not inclusao and await legenda.count() == 1:
+        total = re.fullmatch(r"Marcadores \((\d+) registros?\):?", (await legenda.inner_text()).strip())
+        nomes = await tabela.locator("input.infraCheckboxInput[id^='chkInfraItem']").evaluate_all(
+            "els => els.map(e => e.getAttribute('title'))")
+        if total and int(total[1]) == len(nomes) and all(n and n.strip() for n in nomes):
+            return [n.strip() for n in nomes]
+    raise LeituraDistribuicaoInconclusiva("não foi possível confirmar os marcadores do processo")
+
+
+async def _ler_anotacao(tela):
+    return (await tela.locator("#txaDescricao").input_value()).strip()
+
+
+async def _ler_atribuicao(tela):
+    sel = tela.locator("#selAtribuicao")
+    v = await sel.input_value()
+    rot = (await sel.locator("option:checked").inner_text()).strip() if v and v != "null" else ""
+    opcoes = await sel.locator("option").evaluate_all("os => os.map(o => [o.value, o.textContent.trim()])")
+    return ("" if v in ("", "null") else v), rot, opcoes
+
+
+async def ler_estado(page, estado, numeros):
+    saida = {}
+    for numero in numeros:
+        etapa(f"Lendo {numero}")
+        try:
+            r = {"marcadores": await _ler_marcadores(await _abrir_tela(page, estado, numero, "marcador")),
+                 "anotacao": await _ler_anotacao(await _abrir_tela(page, estado, numero, "anotacao"))}
+            v, rot, opcoes = await _ler_atribuicao(await _abrir_tela(page, estado, numero, "atribuir"))
+            r["atribuido"] = rot
+            saida.setdefault("_usuarios", opcoes)
+            saida[numero] = r
+        except ProcessoForaDaDistribuicao as e:
+            saida[numero] = {"pulado": str(e)}
+        except (SessaoPerdida, sei_caixa.ListaIncompleta):
+            raise
+        except Exception as e:
+            saida[numero] = {"erro": str(e)[:200]}
+    destino = sei_unidades.raiz() / "estado" / "_estado_sei_lido.json"
+    gravar_atomico(destino, json.dumps(saida, ensure_ascii=False, indent=1))
+    return {"ok": True, "acao": "ler-estado", "arquivo": str(destino),
+            "mensagem": f"Lidos {len(numeros)} processo(s) em {destino}. Nada foi gravado no SEI."}
+
+
+async def _gravar_marcador(page, estado, numero, nome):
+    tela = await _abrir_tela(page, estado, numero, "marcador")
+    if await _ler_marcadores(tela):
+        return "já tinha marcador; nada feito"
+    if await tela.locator("#frmAndamentoMarcadorCadastro").count() == 0:
+        await tela.locator("#btnAdicionar").click(timeout=8000)
+    for _ in range(40):
+        await asyncio.sleep(0.5)
+        tela = _quadro(page, "ifrVisualizacao")
+        if tela and await tela.locator("#frmAndamentoMarcadorCadastro").count() == 1:
+            break
+    else:
+        raise RuntimeError("o formulário de inclusão do marcador não abriu")
+    await asyncio.sleep(1)
+    await tela.locator("#selMarcador .dd-select").click(timeout=8000)
+    op = tela.locator("#selMarcador a.dd-option").filter(
+        has=tela.locator("label.dd-option-text", has_text=re.compile(rf"^\s*{re.escape(nome)}\s*$")))
+    if await op.count() != 1:
+        raise RuntimeError(f"marcador '{nome}' achado {await op.count()} vez(es) na lista")
+    esperado = await op.locator("input.dd-option-value").get_attribute("value")
+    await op.click(timeout=8000)
+    if await tela.locator("#hdnIdMarcador").input_value() != esperado:
+        raise RuntimeError("a escolha do marcador não ficou registrada no formulário")
+    _autorizar_distribuicao(estado, numero)
+    await tela.locator("#sbmSalvar").click(timeout=8000)
+    await asyncio.sleep(3)
+    if nome not in await _ler_marcadores(await _abrir_tela(page, estado, numero, "marcador")):
+        raise RuntimeError("salvei, mas a releitura não mostra o marcador")
+    return f"marcador '{nome}' posto"
+
+
+async def _gravar_anotacao(page, estado, numero, texto, anotacao_de=None):
+    tela = await _abrir_tela(page, estado, numero, "anotacao")
+    atual = await _ler_anotacao(tela)
+    if anotacao_de is not None and atual.split() != anotacao_de.split():
+        return "anotação atual difere da esperada; nada feito"
+    if anotacao_de is None and atual:
+        return "já tinha anotação; nada feito"
+    await tela.locator("#txaDescricao").fill(texto)
+    if await tela.locator("#chkSinPrioridade").is_checked():
+        raise RuntimeError("a prioridade veio marcada")
+    _autorizar_distribuicao(estado, numero)
+    await tela.locator("button[name='sbmRegistrarAnotacao']").click(timeout=8000)
+    await asyncio.sleep(3)
+    if await _ler_anotacao(await _abrir_tela(page, estado, numero, "anotacao")) != texto:
+        raise RuntimeError("salvei, mas a releitura não mostra a anotação")
+    return "anotação gravada"
+
+
+def _responsavel_na_linha(txt, sigla):
+    linhas = [linha.strip() for linha in txt.splitlines() if linha.strip()]
+    linha_unidade = rf"{re.escape(sigla)}(?: \(atribuído para (m[0-9]+)\))?"
+    if len(linhas) == 1:
+        m = re.fullmatch(r"Processo aberto somente na unidade " + linha_unidade + r"\.", linhas[0])
+        if m:
+            return m[1] or ""
+    elif linhas and linhas[0] == "Processo aberto nas unidades:":
+        da_unidade = [linha for linha in linhas[1:] if linha.split(maxsplit=1)[0] == sigla]
+        if len(da_unidade) == 1 and (m := re.fullmatch(linha_unidade, da_unidade[0])):
+            return m[1] or ""
+    raise LeituraDistribuicaoInconclusiva(f"não foi possível confirmar o responsável na {sigla}")
+
+
+async def _atribuido_na_unidade(page, estado, numero, sigla):
+    """Matrícula do responsável na unidade, pela linha 'Processo aberto...'."""
+    await _abrir_alvo_distribuicao(page, estado, numero)
+    for _ in range(20):
+        await asyncio.sleep(0.5)
+        tela = _quadro(page, "ifrVisualizacao")
+        info = tela.locator("#divArvoreInformacao") if tela else None
+        if info is not None and await info.count() == 1:
+            return _responsavel_na_linha(await info.inner_text(), sigla)
+    raise LeituraDistribuicaoInconclusiva("não achei a linha 'Processo aberto' do processo")
+
+
+def _opcao_da_matricula(opcoes, matricula):
+    if not re.fullmatch(r"m[0-9]+", matricula):
+        raise RuntimeError("matrícula inválida")
+    candidatas = [(valor, rotulo) for valor, rotulo in opcoes if rotulo.startswith(f"{matricula} - ")]
+    if len(candidatas) != 1 or candidatas[0][0] in ("", "null"):
+        raise RuntimeError(f"matrícula {matricula} sem opção única na lista do SEI")
+    return candidatas[0]
+
+
+async def _gravar_atribuicao(page, estado, numero, matricula, trocar_de=None):
+    sigla = "SEINFRA/" + sei_unidades.ativa()
+    atual = await _atribuido_na_unidade(page, estado, numero, sigla)
+    if trocar_de is not None and atual != trocar_de:
+        return f"responsável atual: {atual or 'nenhum'} (esperava {trocar_de}); nada feito"
+    if trocar_de is None and atual:
+        return f"já atribuído a {atual}; nada feito"
+    tela = await _abrir_tela(page, estado, numero, "atribuir")
+    selecionado, rotulo_atual, opcoes = await _ler_atribuicao(tela)
+    if bool(selecionado) != bool(atual) or (
+            atual and (selecionado, rotulo_atual) != _opcao_da_matricula(opcoes, atual)):
+        return "responsável mudou na tela de atribuição; nada feito"
+    valor, rotulo = _opcao_da_matricula(opcoes, matricula)
+    await tela.locator("#selAtribuicao").select_option(value=valor)
+    if (await _ler_atribuicao(tela))[:2] != (valor, rotulo):
+        raise RuntimeError("a escolha do servidor não ficou registrada")
+    _autorizar_distribuicao(estado, numero)
+    await tela.locator("#sbmSalvar").click(timeout=8000)
+    await asyncio.sleep(3)
+    depois = await _atribuido_na_unidade(page, estado, numero, sigla)
+    if depois != matricula:
+        raise RuntimeError(f"salvei, mas a tela mostra atribuído para '{depois}'")
+    return f"atribuído a {rotulo}"
+
+
+async def ver_unidades(page, estado, numeros):
+    saida = {}
+    for numero in numeros:
+        await voltar_controle(page, estado)
+        await abrir_processo(page, numero, estado)
+        await asyncio.sleep(2)
+        tela = _quadro(page, "ifrVisualizacao")
+        txt = await tela.locator("body").inner_text() if tela else ""
+        saida[numero] = txt[txt.find("Processo aberto"):][:400]
+    return {"ok": True, "acao": "ver-unidades", "itens": saida, "mensagem": "lido"}
+
+
+_CONDICOES_DISTRIBUICAO = {"trocar_de": "matricula", "anotacao_de": "anotacao"}
+
+
+def _validar_plano_distribuicao(plano, *, admin=False):
+    if not isinstance(plano, list) or not plano:
+        raise ValueError("O plano deve conter uma lista de itens.")
+    acoes = {"marcador", "matricula", "anotacao"}
+    campos = {"numero", "responsavel_nota", "base_sugestao"} | acoes | _CONDICOES_DISTRIBUICAO.keys()
+    for i, item in enumerate(plano, 1):
+        if not isinstance(item, dict):
+            raise ValueError(f"Item {i}: esperado um objeto.")
+        numero = item.get("numero")
+        nome = f"Item {i} ({numero})"
+        if item.keys() & {"valor", "rotulo"}:
+            raise ValueError(f"{nome}: migre a atribuição de 'valor' e 'rotulo' para 'matricula'.")
+        if not isinstance(numero, str) or not re.fullmatch(r"\d{13,14}|\d{2}\.\d{1,2}\.\d{9}-\d", numero):
+            raise ValueError(f"{nome}: número de processo inválido.")
+        if item.keys() - campos or not item.keys() & acoes:
+            raise ValueError(f"{nome}: campos desconhecidos ou nenhuma ação.")
+        for chave in item.keys() & (acoes | {"responsavel_nota"} | _CONDICOES_DISTRIBUICAO.keys()):
+            valor = item[chave]
+            if not isinstance(valor, str) or not valor.strip():
+                raise ValueError(f"{nome}: campo '{chave}' vazio ou inválido.")
+            if chave in ("matricula", "responsavel_nota", "trocar_de") and not re.fullmatch(r"m[0-9]+", valor):
+                raise ValueError(f"{nome}: matrícula inválida em '{chave}'.")
+        for condicao, acao in _CONDICOES_DISTRIBUICAO.items():
+            if condicao in item:
+                if not admin or "base_sugestao" in item:
+                    raise ValueError(f"{nome}: '{condicao}' é reservado ao plano manual do administrador.")
+                if acao not in item:
+                    raise ValueError(f"{nome}: '{condicao}' exige '{acao}'.")
+        if "responsavel_nota" in item and "anotacao" not in item:
+            raise ValueError(f"{nome}: 'responsavel_nota' exige 'anotacao'.")
+        if "base_sugestao" in item:
+            base = item["base_sugestao"]
+            if (not isinstance(base, dict) or base.keys() != {"marcadores", "sugestao", "classificacao"}
+                    or not isinstance(base["marcadores"], list)
+                    or not all(isinstance(m, str) and m.strip() for m in base["marcadores"])
+                    or not all(isinstance(base[k], str) for k in ("sugestao", "classificacao"))):
+                raise ValueError(f"{nome}: base da sugestão inválida.")
+
+
+def _autorizar_distribuicao(estado, numero):
+    autorizar = estado.get("autorizar_distribuicao")
+    if autorizar is not None and not autorizar(numero):
+        raise AcessoDistribuicaoRevogado("O acesso ou a permissão de chefia mudou durante a execução.")
+
+
+async def aplicar_lote(page, estado, plano, *, relatar=None):
+    feito = []
+
+    def resultado(ok, mensagem):
+        return {"ok": ok, "acao": "aplicar-lote", "itens": feito, "mensagem": mensagem}
+
+    try:
+        _validar_plano_distribuicao(plano, admin=estado.get("distribuicao_admin") is True)
+    except ValueError as e:
+        return resultado(False, str(e))
+    if not callable(estado.get("autorizar_distribuicao")):
+        return resultado(False, "A distribuição exige confirmação da chefia pelo robô.")
+
+    sigla = "SEINFRA/" + sei_unidades.ativa()
+    for i, item in enumerate(plano, 1):
+        numero = formatar_numero(item["numero"])
+        r = {"numero": numero}
+        feito.append(r)
+        chave = "conferência"
+        try:
+            _autorizar_distribuicao(estado, numero)
+            print(f"[{i}/{len(plano)}] {numero}", flush=True)
+            base = item.get("base_sugestao")
+            validar_sugestao = estado.get("validar_sugestao")
+            marcadores = await _ler_marcadores(await _abrir_tela(page, estado, numero, "marcador"))
+            responsavel = await _atribuido_na_unidade(page, estado, numero, sigla)
+            if base is not None and (sorted(marcadores) != sorted(base["marcadores"])
+                                     or (item.get("matricula") and responsavel)):
+                r["pulado"] = "marcador ou responsável mudou no SEI; revise a sugestão"
+                continue
+            for chave, fn, valor in (("marcador", _gravar_marcador, item.get("marcador")),
+                                     ("atribuir", _gravar_atribuicao, item.get("matricula")),
+                                     ("anotacao", _gravar_anotacao, item.get("anotacao"))):
+                if not valor:
+                    continue
+                _autorizar_distribuicao(estado, numero)
+                if base is not None and validar_sugestao and not validar_sugestao(item):
+                    r["pulado"] = "classificação ou marcador mudou; revise a sugestão"
+                    break
+                etapa(f"{numero}: {chave}")
+                if relatar:
+                    relatar(resultado(False, f"Execução interrompida durante {chave} em {numero}."))
+                if chave == "marcador" and marcadores:
+                    r[chave] = "já tinha marcador; nada feito"
+                elif chave == "atribuir" and responsavel and "trocar_de" not in item:
+                    r[chave] = f"já atribuído a {responsavel}; nada feito"
+                elif chave == "atribuir" and base is not None:
+                    esperados = [item["marcador"]] if item.get("marcador") else base["marcadores"]
+                    atuais = await _ler_marcadores(await _abrir_tela(page, estado, numero, "marcador"))
+                    if sorted(atuais) != sorted(esperados) or r.get("marcador", "").startswith("já tinha"):
+                        r["pulado"] = "marcador mudou no SEI; revise a sugestão"
+                        break
+                elif chave == "anotacao" and item.get("responsavel_nota"):
+                    atual = await _atribuido_na_unidade(page, estado, numero, sigla)
+                    if atual != item["responsavel_nota"]:
+                        r[chave] = "responsável mudou; nada feito"
+                if chave not in r:
+                    condicao = {"atribuir": "trocar_de", "anotacao": "anotacao_de"}.get(chave)
+                    kwargs = {condicao: item[condicao]} if condicao in item else {}
+                    r[chave] = await fn(page, estado, numero, valor, **kwargs)
+                if relatar:
+                    relatar(resultado(False, f"Execução interrompida após {chave} em {numero}."))
+        except AcessoDistribuicaoRevogado as e:
+            if len(r) == 1:
+                feito.pop()  # o processo atual pode ter gravações já confirmadas
+            return resultado(False, str(e))
+        except ProcessoForaDaDistribuicao as e:
+            r["pulado"] = str(e)
+        except LeituraDistribuicaoInconclusiva as e:
+            r["pulado"] = f"não confirmado: {e}"
+        except Exception as e:
+            r[chave] = f"ERRO: {str(e)[:200]}"
+            r["diagnostico"] = await diagnostico(page, repr(e))
+            return resultado(False, f"Parei em {numero} ({chave}): {e}")
+        if relatar:
+            relatar(resultado(False, f"Execução interrompida após conferir {numero}."))
+    return resultado(True, f"{len(feito)} processo(s) tratados.")
+
+
 async def principal(args):
-    RESULTADO.parent.mkdir(parents=True, exist_ok=True)
-    minimo = {"entrar": 1, "tipos": 1, "iniciar": 2, "nome": 4, "localizar": 2, "tipos-doc": 2}.get(args[0] if args else "", 3)
+    destino = Path(args[2]) if len(args) == 3 and args[0] == "aplicar-lote" else RESULTADO
+    destino.parent.mkdir(parents=True, exist_ok=True)
+    minimo = {"entrar": 1, "tipos": 1, "iniciar": 2, "nome": 4, "localizar": 2, "tipos-doc": 2, "capturar-telas": 2, "ler-estado": 2, "aplicar-lote": 2, "ver-unidades": 2}.get(args[0] if args else "", 3)
     if not args or args[0] not in ("criar", "enviar", "entrar", "assinar", "iniciar", "externo", "nome", "tipos", "localizar",
-                                   "tipos-doc", "editar") \
+                                   "tipos-doc", "editar", "capturar-telas", "ler-estado", "aplicar-lote", "ver-unidades") \
             or len(args) < minimo:
         print(__doc__)
         return 1
@@ -1546,32 +1981,51 @@ async def principal(args):
             from sei_credencial import ler
             quem = ler()
         if not isinstance(quem, dict) or not quem.get("usuario") or not quem.get("senha"):
-            gravar_atomico(RESULTADO, json.dumps({"ok": False, "acao": "assinar", "mensagem": "Faltou matrícula ou senha."},
+            gravar_atomico(destino, json.dumps({"ok": False, "acao": "assinar", "mensagem": "Faltou matrícula ou senha."},
                                             ensure_ascii=False))
             return 1
     if not travar():
         print("OCUPADO: outra execução está usando o Chrome agora.")
         return 6
-    RESULTADO.unlink(missing_ok=True)            # só depois da trava: quem saiu com 6 não pode apagar o resultado de quem roda
+    destino.unlink(missing_ok=True)            # só depois da trava: quem saiu com 6 não pode apagar o resultado de quem roda
     acao = args[0]
     numero = formatar_numero(args[1]) if len(args) > 1 and acao != "iniciar" else ""
     if acao == "localizar":                      # número de processo ou de documento, como veio
         numero = formatar_numero(args[1]) if len(so_digitos(args[1])) in (13, 14) else so_digitos(args[1])
     estado = {"alerta": None, "alerta_doc": None, "pdfs": {}, "dl": {}, "cdp": None, "gerando_pdf": False}
     resultado = {"ok": False, "acao": acao}
+    if acao == "aplicar-lote":
+        try:
+            plano = json.loads(Path(args[1]).read_text(encoding="utf-8"))
+            chat = int(os.environ.get("SEI_DISTRIBUICAO_CHAT", "0"))
+            from jasei import nucleo, usuarios
+            from jasei.distribuicao import sugestao_vigente_no_disco
+
+            estado["distribuicao_admin"] = bool(chat and chat == nucleo.CHAT_ID)
+            _validar_plano_distribuicao(plano, admin=estado["distribuicao_admin"])
+            if not chat:
+                raise ValueError("A distribuição exige confirmação da chefia pelo robô.")
+            estado["autorizar_distribuicao"] = lambda num: (
+                usuarios.pode_distribuir(chat, sei_unidades.ativa()) and usuarios.pode_ver_processo(chat, num))
+            estado["validar_sugestao"] = sugestao_vigente_no_disco
+        except (OSError, ValueError) as e:
+            resultado.update(mensagem=str(e), itens=[])
+            gravar_atomico(destino, json.dumps(resultado, ensure_ascii=False))
+            print(resultado["mensagem"])
+            return 1
     async with async_playwright() as pw:
         try:
             browser = await pw.chromium.connect_over_cdp(CDP)
         except Exception:
             resultado["mensagem"] = "O navegador do SEI está fechado ou não responde (porta 9222)."
-            gravar_atomico(RESULTADO, json.dumps(resultado, ensure_ascii=False))
+            gravar_atomico(destino, json.dumps(resultado, ensure_ascii=False))
             return 4
         page = None
         sigla = os.environ.get("SEI_UNIDADE") or sei_unidades.PADRAO
         try:
             if acao == "entrar":
                 resultado = await entrar(browser)
-                gravar_atomico(RESULTADO, json.dumps(resultado, ensure_ascii=False, indent=1))
+                gravar_atomico(destino, json.dumps(resultado, ensure_ascii=False, indent=1))
                 print(resultado.get("mensagem", ""))
                 return 0
             page = await pagina_sei(browser)
@@ -1580,7 +2034,7 @@ async def principal(args):
             if await sei_caixa.entrar_na_unidade(page, sigla) == 7:
                 resultado = {"ok": False, "acao": acao, "codigo": 7,
                              "mensagem": f"O login do Já SEI! não tem acesso à unidade {sigla} no SEI. Nada foi feito."}
-                gravar_atomico(RESULTADO, json.dumps(resultado, ensure_ascii=False, indent=1))
+                gravar_atomico(destino, json.dumps(resultado, ensure_ascii=False, indent=1))
                 print(resultado["mensagem"])
                 return 7
 
@@ -1606,6 +2060,20 @@ async def principal(args):
                 resultado = await ler_tipos_documento(page, estado, numero)
             elif acao == "localizar":
                 resultado = await localizar_no_sei(page, estado, numero)
+            elif acao == "ler-estado":
+                resultado = await ler_estado(page, estado, [formatar_numero(x) for x in Path(args[1]).read_text().split()])
+            elif acao == "ver-unidades":
+                resultado = await ver_unidades(page, estado, [formatar_numero(x) for x in args[1:]])
+            elif acao == "aplicar-lote":
+                def relatar(parcial):
+                    gravar_atomico(destino, json.dumps(parcial, ensure_ascii=False, indent=1))
+
+                resultado = await aplicar_lote(page, estado, plano,
+                                                relatar=relatar if len(args) == 3 else None)
+                if len(args) == 3:
+                    relatar(resultado)
+            elif acao == "capturar-telas":
+                resultado = await capturar_telas(page, estado, [formatar_numero(x) for x in args[1:]])
             elif acao == "iniciar":
                 resultado = await iniciar_processo(page, estado, json.loads(Path(args[1]).read_text(encoding="utf-8")))
             elif acao == "externo":
@@ -1629,7 +2097,9 @@ async def principal(args):
                 await sei_caixa.voltar_para_padrao(page, sigla)     # a troca vale para a sessão inteira do Chrome
             if quem:
                 quem["senha"] = ""                  # não deixa a senha em memória além do necessário
-    gravar_atomico(RESULTADO, json.dumps(resultado, ensure_ascii=False, indent=1))
+    if acao == "aplicar-lote" and len(args) == 3 and "itens" not in resultado and destino.is_file():
+        resultado["itens"] = json.loads(destino.read_text(encoding="utf-8")).get("itens", [])
+    gravar_atomico(destino, json.dumps(resultado, ensure_ascii=False, indent=1))
     print(resultado.get("mensagem", ""))
     return 0 if resultado.get("ok") else 1
 

@@ -39,6 +39,7 @@ import jasei.analise as AN  # noqa: E402,F401
 import jasei.gestao as GS  # noqa: E402,F401
 import jasei.documentos as DC  # noqa: E402,F401
 import jasei.menu as MN  # noqa: E402,F401
+import jasei.distribuicao as DIST
 
 
 ETAPAS_SECRETAS = {"claude_codigo", "senha_assinatura"}
@@ -126,7 +127,7 @@ def tratar(msg):
         MN.responder_pergunta(texto)
         return
     if not US.permitido(nivel, comando, texto):
-        US.avisar_bloqueio()
+        US.avisar_bloqueio("dca:abrir" if comando == "/distribuir" else "")
         return
     if secreta and texto and not comando.startswith("/"):
         MN.texto_livre(texto)
@@ -299,7 +300,11 @@ def tratar(msg):
         CM.cmd_varrer(texto)
     elif comando == "/analisar":
         AN.cmd_analisar(texto)
+    elif comando == "/distribuir":
+        DIST.abrir()
     elif comando == "/planilha":
+        CM.perguntar_planilha()
+    elif comando == "/planilha_ja":
         if N.tarefa.ocupada():
             detalhe = f": {N.tarefa.nome}" if chat == N.CHAT_ID else ""
             N.enviar(f"⚠️ Estou fazendo outra tarefa{detalhe}. A planilha pode sair incompleta; "
@@ -417,6 +422,9 @@ def tratar_botao(cq):
         return
     FP.entrada.set(lambda atual: (US.permitido(atual, botao=dado)
                                   and not (nivel == "admin" and US.precisa_aprovacao(atual, acao=acao_aprovacao))))
+    if acao == "dca":
+        DIST.tratar_botao(resto, msg_id)
+        return
     if dado == "aj:inicio" or acao == "go":
         PJ.sair(chat)
     if acao == "pjv":
@@ -736,6 +744,9 @@ def tratar_botao(cq):
                 N.enviar("🔑 Abrindo o login do claude.ai no navegador do SEI…")
                 N.em_thread(Q.entrar_no_claude)
                 return
+            if resto == "planilha_atualizar":
+                N.em_thread(RT.planilha_atualizada)
+                return
             if resto == "entrar":
                 if not SC.tem_credencial():
                     N.enviar("🔑 Não há senha do SEI guardada, então não consigo entrar sozinho. O administrador guarda a senha no "
@@ -744,7 +755,7 @@ def tratar_botao(cq):
                 else:
                     entrar_no_sei_pedido()
                 return
-            comando = {"caixa": "/caixa", "painel": "/pendencias", "gargalos": "/gargalos", "reuniao": "/reuniao", "novidades": "/novidades", "status": "/status", "planilha": "/planilha",
+            comando = {"caixa": "/caixa", "painel": "/pendencias", "gargalos": "/gargalos", "reuniao": "/reuniao", "novidades": "/novidades", "status": "/status", "planilha": "/planilha", "planilha_ja": "/planilha_ja",
                        "palavras": "/palavras", "desempenho": "/desempenho",
                        "minutas": "/minutas"}.get(resto)
             if comando:

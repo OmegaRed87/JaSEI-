@@ -30,7 +30,7 @@ class TetoSemanalTests(unittest.TestCase):
             (datetime(2026, 11, 14, 9, 0), 1.00),   # sábado 09:00: últimas 5 h
         ):
             with self.subTest(quando=quando.strftime("%a %d/%m %H:%M")), \
-                    patch.multiple(sei_bot.N, ROTINA_HORA="22:00", ROTINA_DIAS=(6, 0, 1, 2, 3), RETA_FINAL_H=10,
+                    patch.multiple(sei_bot.N, ROTINA_HORA="22:00", ROTINA_DIAS=(6, 0, 1, 2, 3), ROTINA_FERIADOS=False, RETA_FINAL_H=10,
                                    TETO_ULTIMA_NOITE=0.80, TETO_RETA=0.90,
                                    dia_com_expediente=lambda d: d.weekday() < 5), \
                     patch.object(sei_bot.Q, "ler_cota", return_value=COTA):
@@ -60,7 +60,8 @@ class LiberaTetoTests(unittest.TestCase):
     def test_renova_quando_o_teto_passa_o_uso_nao_amanha_cedo(self):
         """25/11/2026: 73 % usados, virada seg 04:00 — "renova amanhã 08:00" mentia (amanhã o teto seria 40 %)."""
         Q, c, agora = sei_bot.Q, {"reset_semanal": "seg 04:00", "semanal": "ativo"}, datetime(2026, 11, 25, 17, 43)
-        with patch.object(Q, "fracao_semana", return_value=0.73), patch.object(Q, "piso_semana", return_value=None):
+        with patch.object(Q, "fracao_semana", return_value=0.73), patch.object(Q, "piso_semana", return_value=None), \
+                patch.multiple(sei_bot.N, ROTINA_DIAS=(6, 0, 1, 2, 3), ROTINA_FERIADOS=False):   # calendário antigo (dom–qui)
             # 2026-12-04.10: a noite de quinta 26/11 é a última de rotina antes da reta final (dom 18:00) → 80 %
             self.assertEqual(Q.libera_teto(agora, c), datetime(2026, 11, 26, 22))
             self.assertIn("teto do dia", Q.cota_batida(agora, c)[0])
@@ -81,7 +82,7 @@ class JanelasNoturnasTests(unittest.TestCase):
         final e vai até a virada (15 h = 3); sábado fica fora (a noite de sexta já chega à virada)."""
         cota = {"reset_semanal": "sab 13:00", "semanal": "ativo"}
         with patch.multiple(sei_bot.N, ROTINA_HORA="22:00", ROTINA_FIM="06:00", RETA_FINAL_H=15, JANELA_CLAUDE_H=5,
-                            ROTINA_DIAS=(6, 0, 1, 2, 3), dia_com_expediente=lambda d: d.weekday() < 5):
+                            ROTINA_DIAS=(6, 0, 1, 2, 3), ROTINA_FERIADOS=False, dia_com_expediente=lambda d: d.weekday() < 5):
             self.assertEqual(7, sei_bot.Q.janelas_noturnas_ate_reset(datetime(2026, 11, 25, 12, 0), cota))
 
     def test_noite_que_comeca_a_meia_noite_tem_7_horas(self):
@@ -113,3 +114,13 @@ class RetaFinalDeDiaTests(unittest.TestCase):
             usar.assert_called_once_with("conta3", por="reta final")      # o trabalho vai para a conta da reta
             with patch.object(CC, "ordem", return_value=contas[:1]):
                 self.assertFalse(Q.fundo_permite(dia)[0])                   # sem reta: de dia, nada automático
+
+
+class TodasAsNoitesTetoTests(unittest.TestCase):
+    """11/12/2026: rotina todas as noites → o teto semanal sobe 1/7 de 80 % por noite e chega a 80 % na véspera da reta."""
+
+    def test_teto_sobe_por_noite(self):
+        Q, c = sei_bot.Q, {"reset_semanal": "seg 04:00", "semanal": "ativo"}
+        with patch.multiple(sei_bot.N, ROTINA_DIAS=tuple(range(7)), ROTINA_FERIADOS=True, TETO_ULTIMA_NOITE=0.80):
+            self.assertAlmostEqual(Q.passo_noite(), 0.80 / 7)
+            self.assertAlmostEqual(Q.teto_semana(datetime(2026, 11, 29, 5, 43), c), 0.80, places=3)

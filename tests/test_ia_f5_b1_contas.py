@@ -275,6 +275,9 @@ class B1ContasTests(unittest.TestCase):
         self.assertEqual(Q.cota_por_identidade("conta1")["bloqueado_ate"], ate)
 
     def test_migracao_gemini_desligadas_idempotente_e_piloto_respeita_catalogo(self):
+        perfil = self.casa / ".claude-conta2"
+        (perfil / ".claude.json").write_text('{"oauthAccount":{"emailAddress":"c2@example.test"}}')
+        (perfil / ".credentials.json").write_text('{"claudeAiOauth":{"accessToken":"simulado"}}')
         self._gravar_contas(gemini_desligadas=["conta2", "agy2"])
         self.assertTrue(catalogo.migrar_desligamentos())
 
@@ -312,6 +315,8 @@ class B1ContasTests(unittest.TestCase):
         self.assertFalse(AG.disponivel("agy2"))
 
     def test_bloqueio_de_conta_nao_ativa_e_respeitado_e_escrita_independe_da_ativa(self):
+        for p in (".claude", ".claude-conta2", ".claude-conta3"):
+            (self.casa / p / ".credentials.json").write_text('{"claudeAiOauth":{"accessToken":"simulado"}}')
         (self.casa / ".claude.json").write_text(json.dumps(
             {"oauthAccount": {"emailAddress": "c1@example.test", "organizationName": "Org1"}}), encoding="utf-8")
         (self.casa / ".claude-conta2" / ".claude.json").write_text(json.dumps(

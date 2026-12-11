@@ -64,7 +64,7 @@ class InstrucoesPorUnidadeTests(unittest.TestCase):
         modelo = json.loads(texto.split("```json\n", 1)[1].split("```", 1)[0])
         self.assertEqual(set(modelo), {
             "documento_pedido", "classificacao", "prioridade", "prioridade_motivo", "prazo_externo",
-            "pedido", "provavel_resposta", "resposta", "fundamentacao", "competencia", "pendencias", "alertas",
+            "pedido", "pedido_curto", "provavel_resposta", "resposta", "fundamentacao", "competencia", "pendencias", "alertas",
             "confianca", "atendimento_anteriores", "competencia_gerest", "destino_sugerido",
             "documento_gerest", "palavras_chave", "relacionados", "historico", "profundidade",
             "cobertura", "analisado_em", "arquivos_lidos",
@@ -95,7 +95,7 @@ class InstrucoesPorUnidadeTests(unittest.TestCase):
             analise = {"documento_gerest": {"situacao": "em construção", "tipo": "Despacho", "documento": "Despacho 1/2026"}}
             (proc / "analise.json").write_text(json.dumps(analise), encoding="utf-8")
             self.assertEqual(sei_planilha.main(), 0)
-            wb = openpyxl.load_workbook(dia / "planilha_caixa_2026-11-22.xlsx")
+            wb = openpyxl.load_workbook(sei_planilha.localizar_planilha(dia, "DIRPPO"))
             try:
                 linhas = list(wb["Caixa"].values)
                 pos = linhas[0].index("Situação na DIRPPO")
@@ -103,9 +103,9 @@ class InstrucoesPorUnidadeTests(unittest.TestCase):
                 self.assertIn("Competência da DIRPPO", linhas[0])
                 self.assertNotIn("Competência da GEREST", linhas[0])
                 self.assertNotIn("Situação na GEREST", linhas[0])
-                competencia = wb["Caixa"].cell(1, linhas[0].index("Competência da DIRPPO") + 1).column_letter
+                competencia = wb["Caixa"].cell(1, linhas[0].index("Competência") + 1).column_letter
                 painel = list(wb["Painel"].values)
-                linha = next(l for l in painel if "Fora da competência da DIRPPO (encaminhar)" in l)
+                linha = next(l for l in painel if "Fora da competência (encaminhar)" in l)
                 self.assertTrue(any(isinstance(v, str) and f"Caixa!{competencia}" in v for v in linha), linha)
             finally:
                 wb.close()

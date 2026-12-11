@@ -55,7 +55,7 @@ class PainelDadosTests(unittest.TestCase):
                 reg["atribuido_a"] = "Bruno Araújo (m1526723)"
                 reg["atribuicao"] = {"atribuido_a": "Bruno Araújo (m1526723)"}
             gravar(ultimo / num / "dados.json", reg)
-            gravar(ultimo / num / "analise.json", {"prioridade": "alta" if i == 0 else "baixa", "classificacao": "x"})
+            gravar(ultimo / num / "analise.json", {"prioridade": "alta" if i == 0 else "baixa", "prioridade_motivo": "cobranca" if i == 0 else "normal", "classificacao": "x"})
         gravar(raiz / "estado" / "_prazos.json", {digitos(PROCS[1]): {"data": "2026-11-10", "motivo": "ofício"}})
         gravar(raiz / "estado" / "_gestao.json", {
             digitos(PROCS[3]): {"etapa": "assinatura", "etapa_desde": "2026-11-10T12:00:00", "responsavel": "Carla Dias",

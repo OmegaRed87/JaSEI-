@@ -229,6 +229,7 @@ def ler_uso(conta, grupo=None, *, forcar=False):
 
 
 MODELO_SONDA_CODEX = "gpt-6-luna"
+ARQ_CREDENCIAL_AGY = "antigravity-oauth-token"
 
 
 def _chamada_minima_codex(conta):
@@ -256,6 +257,11 @@ def _chamada_minima_codex(conta):
             # 2026-12-06.8 (dono): a sonda do Codex também usa IA.
             N.evento("chamada_ia", finalidade="plano", chat=N.chat_de_ia(), conta=conta, modelo=escolhido,
                      codigo=codigo, segundos=round(time.time() - inicio), **_tokens_codex(conta, Path(tmp), inicio))
+
+
+def tem_credencial_agy(conta):
+    estado = CONTAS[conta]["estado_cli"] / "antigravity-cli"
+    return (estado / ARQ_CREDENCIAL_AGY).is_file()
 
 
 def identidade(conta):
@@ -513,7 +519,7 @@ def _preparar_estado_avulso(conta, home, pilha):
     else:
         estado /= "antigravity-cli"
         copia /= "antigravity-cli"
-        nomes = ("antigravity-oauth-token", "installation_id", "jetski_state.pbtxt", "settings.json")
+        nomes = (ARQ_CREDENCIAL_AGY, "installation_id", "jetski_state.pbtxt", "settings.json")
     copia.mkdir(parents=True)
     for nome in nomes:
         origem = estado / nome
@@ -710,8 +716,8 @@ def _chave_cota(conta, grupo, cfg):
     return fabricante, catalogo.grupo_cota(cfg, conta), grupo
 
 
-def volta_cota(conta, agora=None, *, grupo=None, cfg=None):
-    from jasei.ia import catalogo, cotas
+def volta_cota(conta, agora=None, *, grupo=None, cfg=None, membros_legados=None):
+    from jasei.ia import catalogo, cotas, piloto
 
     salvas = _cotas()
     if conta not in CONTAS or not salvas:
@@ -723,9 +729,15 @@ def volta_cota(conta, agora=None, *, grupo=None, cfg=None):
     # 2026-12-09 (dono): bloqueios novos são específicos do fabricante, cota e grupo de uso.
     chaves = [json.dumps(_chave_cota(conta, grupo, cfg))]
     # 2026-12-09 (dono): bloqueio legado do slot vale para o grupo de uso do seu modelo padrão.
-    chaves.extend(membro for membro in cotas.membros_grupo(cfg, conta)
-                  if membro in salvas and membro in CONTAS
-                  and grupo == ("" if eh_codex(membro) else grupo_uso(membro)))
+    legados = {m for m in cotas.membros_grupo(cfg, conta)
+               if m in salvas and m in CONTAS and grupo == ("" if eh_codex(m) else grupo_uso(m))}
+    if membros_legados is None:
+        membros_legados = {conta}
+        if legados - membros_legados:
+            fab = "codex" if eh_codex(conta) else "gemini"
+            leituras = piloto.leituras_com_login(piloto.contas_com_login(cfg), agora)
+            membros_legados.update(cotas.membros_com_leitura(cfg, conta, leituras, fab, grupo))
+    chaves.extend(legados.intersection(membros_legados))
     voltas = []
     for chave in chaves:
         try:
@@ -835,31 +847,32 @@ def disponivel(conta, *, grupo=None, cfg=None):
     if piloto.ligado():
         # 2026-12-09 (dono): com piloto ligado, disponibilidade vem do catálogo.
         cfg = catalogo.ler_piloto() if cfg is None else cfg
-        return catalogo.conta_ligada(cfg, conta) and volta_cota(conta, grupo=grupo, cfg=cfg) is None
+        return conta in piloto.contas_com_login(cfg) and volta_cota(conta, grupo=grupo, cfg=cfg) is None
     return ligada(conta) and volta_cota(conta, grupo=grupo) is None
 
 
-def _avisar_chamada(inicio, tipo, conta, escolhido, numero, limite=False, tokens=None, custo=None):
+def _avisar_chamada(inicio, tipo, conta, escolhido, numero, limite=False, tokens=None, custo=None, janela=None):
     from jasei import cota_claude as Q
 
     try:
-        Q.avisar_uso_ia(inicio, tipo, conta, escolhido, tokens or {}, limite, numero=numero, custo=custo)
+        Q.avisar_uso_ia(inicio, tipo, conta, escolhido, tokens or {}, limite, numero=numero, custo=custo,
+                        janela=janela)
     except Exception as e:
         print(f"(aviso de uso das IAs: {e})")
 
 
-def _consumo_semanal(antes, depois, inicio=None):
-    """Variação da semana entre a leitura de antes e a de depois; só se a de antes for recente (senão mistura
-    o uso de outras sessões da conta)."""
+def _consumo_semanal(antes, depois, inicio=None, *, periodo="semana"):
+    """Variação da semana (ou da janela de 5 h, periodo="sessao") entre a leitura de antes e a de depois; só se a
+    de antes for recente (senão mistura o uso de outras sessões da conta)."""
     try:
         lido = datetime.fromisoformat(str(antes.get("lido_em")))
     except ValueError:
         return None
     if inicio is not None and (lido.tzinfo or abs(datetime.fromtimestamp(inicio) - lido) > timedelta(minutes=15)):
         return None
-    semana = antes.get("semana_reinicia")
-    if semana and semana == depois.get("semana_reinicia") and antes.get("lido_em") != depois.get("lido_em"):
-        anterior, atual = antes.get("semana_pct"), depois.get("semana_pct")
+    semana = antes.get(f"{periodo}_reinicia")
+    if semana and semana == depois.get(f"{periodo}_reinicia") and antes.get("lido_em") != depois.get("lido_em"):
+        anterior, atual = antes.get(f"{periodo}_pct"), depois.get(f"{periodo}_pct")
         if isinstance(anterior, (int, float)) and isinstance(atual, (int, float)) and atual > anterior:
             return atual - anterior
     return None
@@ -898,11 +911,12 @@ def rodar(numero, pasta, roteiro, *, conta="agy", painel=None, modelo_pedido=Non
             try:
                 uso_depois = (CC.ler().get("uso") or {}).get(conta) or {}
                 consumo = _consumo_semanal(uso_antes, uso_depois, inicio_real)
+                consumo_5h = _consumo_semanal(uso_antes, uso_depois, inicio_real, periodo="sessao")
             except Exception as e:                 # o aviso nunca derruba uma análise concluída
                 print(f"(consumo da chamada: {e})")
-                consumo = None
+                consumo = consumo_5h = None
             _avisar_chamada(inicio_real, tipo_uso, conta, escolhido, numero,
-                           motivo == "limite do plano", tokens, consumo)
+                           motivo == "limite do plano", tokens, consumo, consumo_5h)
 
     try:
         # 2026-12-06.7 (dono): prazo maior apenas para Gemini grande de fundo, à noite.

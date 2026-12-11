@@ -6,6 +6,7 @@ import hashlib
 from copy import deepcopy
 from inspect import signature
 import sei_unidades
+from sei_resumo import preservar_distribuicao, somente_registros_distribuicao, tem_analise
 from sei_texto import documento_editavel, so_digitos  # noqa: E402
 from sei_arquivo import gravar_atomico
 from sei_resumo import (REFERENCIA_CONTEXTO_RELACIONADOS, RE_LEITURA_FALTOU, achar_pasta_relacionada,
@@ -430,6 +431,8 @@ def carimbar_arquivo(arq, modelo_se_faltar=False, profunda=None, *, pedido_ia=No
     mtime = arq.stat().st_mtime
     gravado = datetime.fromtimestamp(mtime).strftime("%Y-%m-%d %H:%M")
     a = json.loads(arq.read_text(encoding="utf-8"))
+    if somente_registros_distribuicao(a):
+        return
     # 2026-12-08 (dono): a margem do carimbo em lote não apaga o selo de uma econômica recém-publicada.
     if a.get("economica") and inicio_lote is not None and mtime < inicio_lote:
         return
@@ -454,6 +457,7 @@ def carimbar_arquivo(arq, modelo_se_faltar=False, profunda=None, *, pedido_ia=No
         a["de_outra_unidade"] = ant["de_outra_unidade"]
         a["unidade"] = sei_unidades.ativa()
     a.setdefault("unidade", sei_unidades.ativa())
+    preservar_distribuicao(arq, a)
     servidores = ocorrencias_servidores(a.pop(CAMPO_SERVIDORES_DONO, None))
     if servidores:
         a[CAMPO_SERVIDORES_DONO] = [dict(zip(CAMPOS_SERVIDORES, item)) for item in servidores]
@@ -543,7 +547,7 @@ def carimbar_lote(inicio):
     for arq in (sei_unidades.raiz() / "caixa").glob("????-??-??/*/analise.json"):
         try:
             if arq.stat().st_mtime >= inicio - 5:
-                with RT.trava_processo(arq.parent.name):
+                with RT.trava_campos_da_analise(arq.parent.name):
                     if arq.stat().st_mtime >= inicio - 5:
                         carimbar_arquivo(arq, modelo_se_faltar=True, profunda=False, inicio_lote=inicio)
         except Exception as e:
@@ -1012,7 +1016,7 @@ def precisa_analisar(numero):
         reg = json.loads((pasta / "dados.json").read_text(encoding="utf-8"))
     except Exception:
         return False
-    return not (pasta / "analise.json").exists() or bool(reg.get("houve_andamento") or reg.get("documentos_editados"))
+    return not tem_analise(pasta) or bool(reg.get("houve_andamento") or reg.get("documentos_editados"))
 
 
 ARQ_CORTES = Path.home() / "diag" / "caixa_preta" / "cortes.jsonl"   # 2026-11-14.4: protocolo com a caixa-preta
@@ -1618,6 +1622,7 @@ class EsperaIA(ValueError):
         self.motivo = decisao["motivo"]
         self.espera_ate = decisao.get("espera_ate")
         self.descartes = decisao.get("descartes") or {}
+        self.proxima_tentativa = decisao.get("proxima_tentativa")
         self.item, self.etapa, self.unidade = item, etapa, sei_unidades.ativa()
         super().__init__(Q.aviso_pedido_ia(self.espera_ate))
 
@@ -1722,10 +1727,17 @@ def piloto_da_caixa():
     return any(piloto.no_piloto(t) for t in ("analise", "analise_empreendimento", "triagem"))
 
 
+class AcessoLoteRevogado(ValueError):
+    pass
+
+
 def executar_arquivos_avulsos(numero, instrucao, finalidade, entradas, saidas, *,
                               painel=None, iniciais=None, insumos_json=None, orientacao_saida="", manual=False, slot=None,
-                              modelo_pedido=None, esforco=None, decisao_piloto=None):
+                              modelo_pedido=None, esforco=None, decisao_piloto=None, acesso_lote=None):
     """Entrega candidatos para validação pelo chamador, com até uma troca antes do consumo."""
+    if finalidade == "pedido_curto" and acesso_lote is None:
+        raise ValueError("Revalidação de acesso obrigatória para o lote.")
+    erro_acesso = AcessoLoteRevogado if acesso_lote is not None else ValueError
     tipo = tipo_da_instrucao(instrucao)
     previsto = Q.custo_previsto(tipo)
     USO_MODELO.esforco = None
@@ -1774,11 +1786,11 @@ def executar_arquivos_avulsos(numero, instrucao, finalidade, entradas, saidas, *
             N._gravar_json_atomico(recorte / nome, dados)
 
         def acesso_ok():
-            return acesso_processo_avulso(numero)
+            return acesso_processo_avulso(numero) and (acesso_lote is None or acesso_lote())
 
         def tentativa(pid):
             if not acesso_ok():
-                raise ValueError(US.NEGADO_RESTRITO)
+                raise erro_acesso(US.NEGADO_RESTRITO)
             if pid in AG.CONTAS:
                 # 2026-12-08 (dono): o modelo explícito vale também quando há um modelo de ponta.
                 modelo = modelo_pedido or AG.modelo_de_ponta(pid, numero) or AG.modelo(pid)
@@ -1818,7 +1830,7 @@ def executar_arquivos_avulsos(numero, instrucao, finalidade, entradas, saidas, *
                 if codigo == -3 and (saida.startswith("COTA_RESERVADA") or saida == "CLI_INDISPONIVEL"):
                     raise AG.SlotIndisponivel(saida)
                 if codigo == -3 and saida == US.NEGADO_RESTRITO:
-                    raise ValueError(saida)
+                    raise erro_acesso(saida)
                 if codigo or N.tarefa_interrompida() or Q.limite_do_plano(saida):
                     raise ValueError(Q.explicar_claude(codigo or 1, saida))
                 return {nome: AG.ler_saida_tarefa(area, nome) for nome in saidas}
@@ -1827,11 +1839,11 @@ def executar_arquivos_avulsos(numero, instrucao, finalidade, entradas, saidas, *
             arquivos = (tentativa(slot) if decisao_piloto else
                         executar_avulsa(slot, tentativa, previsto=previsto, max_tentativas=2))
         except AG.AcessoRevogado as erro:
-            raise ValueError(US.NEGADO_RESTRITO) from erro
+            raise erro_acesso(US.NEGADO_RESTRITO) from erro
         if N.tarefa_interrompida():
             raise ValueError("Tarefa interrompida.")
         if not acesso_ok():
-            raise ValueError(US.NEGADO_RESTRITO)
+            raise erro_acesso(US.NEGADO_RESTRITO)
         if decisao_piloto:
             USO_MODELO.esforco = decisao_piloto.get("esforco")
         return arquivos
@@ -2071,14 +2083,22 @@ def _minuciosa_por_etapas(numero, pasta, painel, pedido, dados, *, manual, inter
     manifesto = trabalho.manifesto()
     if manifesto.get("sem_avanco", 0) >= RT.CONTINUACOES_SEM_AVANCO and not manual:
         return False, "parcial"
-    if not interativo and manifesto.get("espera_ate") and RT._hora_espera(manifesto) > datetime.now():
-        raise EsperaIA({"motivo": manifesto.get("motivo") or "Cota em espera.",
-                        "espera_ate": manifesto["espera_ate"]}, item=numero)
+    if not interativo and manifesto.get("espera_ate"):
+        previsao = manifesto.get("previsao_virada", manifesto["espera_ate"])
+        proxima = RT._hora_local(manifesto["espera_ate"])
+        if "previsao_virada" not in manifesto and (ultima := RT._hora_local(manifesto.get("ultima_tentativa"))):
+            proxima = RT.prazo_da_espera(proxima, ultima)
+        if proxima and proxima > datetime.now():
+            raise EsperaIA({"motivo": manifesto.get("motivo") or "Cota em espera.",
+                            "espera_ate": previsao, "proxima_tentativa": proxima}, item=numero)
     interativo, restricoes = trabalho.pedido(interativo=interativo, restricoes=restricoes)
 
     def guardar_espera(espera):
-        ate = espera.espera_ate or RT.proxima_leitura_uso(datetime.now())
-        trabalho.registrar(None, espera_ate=ate, motivo=espera.motivo)
+        agora = datetime.now()
+        previsao = RT._hora_local(espera.espera_ate)
+        ate = RT.prazo_da_espera(previsao or RT.proxima_leitura_uso(agora), agora)
+        espera.proxima_tentativa = ate
+        trabalho.registrar(None, espera_ate=ate, motivo=espera.motivo, previsao_virada=previsao)
 
     if not decisao:
         try:
@@ -2257,7 +2277,7 @@ def _analisar_processo_agora(numero, painel, comando, manual, processo_travado, 
     with ExitStack() as escopo:
         if usar_piloto and not processo_travado:
             escopo.enter_context(RT.trava_processo(numero))
-        if usar_piloto and triagem and (pasta / "analise.json").exists():
+        if usar_piloto and triagem and tem_analise(pasta):
             return False, "O processo já tem análise."
         if usar_piloto and tem_contexto:
             preparar_contexto_relacionados(pasta, painel, manual=interativo, item=numero)
@@ -2292,7 +2312,7 @@ def _analisar_processo_agora(numero, painel, comando, manual, processo_travado, 
         if not usar_piloto:
             if not processo_travado:
                 escopo.enter_context(RT.trava_processo(numero))
-            if triagem and (pasta / "analise.json").exists():
+            if triagem and tem_analise(pasta):
                 return False, "O processo já tem análise."
             if tem_contexto:
                 preparar_contexto_relacionados(pasta, painel, manual=manual)
@@ -3714,7 +3734,7 @@ def novidades_pendentes(*, dia=None):
         if not pasta or not (pasta / "dados.json").exists():
             continue
         an = pasta / "analise.json"
-        if not an.exists() or an.stat().st_mtime < (pasta / "dados.json").stat().st_mtime - 5:
+        if not tem_analise(pasta) or an.stat().st_mtime < (pasta / "dados.json").stat().st_mtime - 5:
             faltam.append(item["numero"])
     return faltam
 
@@ -3763,7 +3783,15 @@ FILA_ECONOMICA_TRAVA = threading.Lock()
 
 
 def arq_fila_economica():
-    return sei_unidades.raiz() / "estado" / "fila_economica.json"
+    # 2026-12-10: com "_" na frente, como todo arquivo de estado que não é processo (a lista quebrava a caixa).
+    arq = sei_unidades.raiz() / "estado" / "_fila_economica.json"
+    antigo = arq.with_name("fila_economica.json")
+    if antigo.exists() and not arq.exists():
+        try:
+            antigo.replace(arq)
+        except OSError:
+            pass
+    return arq
 
 
 def ler_fila_economica():
@@ -4048,17 +4076,17 @@ def _executar_lote(tipo, argumento, alvos, painel, pode_continuar, *, somente_gr
         # 2026-12-09 (dono): entre processos do piloto, a caixa cede a vaga aos pedidos interativos.
         if i and usar_piloto and tarefa is N.analise_da_fila and not FP.ceder(tarefa, lambda: not pode_continuar()):
             return -3, "Análise interrompida ou fora do horário da rotina."
-        if tipo == "triagem" and (pasta / "analise.json").exists():
+        if tipo == "triagem" and tem_analise(pasta):
             continue
         if usar_piloto:
             if tipo != "triagem" and somente_gravadas:
                 coleta, analise = pasta / "dados.json", pasta / "analise.json"
-                if coleta.exists() and analise.exists() and analise.stat().st_mtime_ns >= coleta.stat().st_mtime_ns:
+                if coleta.exists() and tem_analise(pasta) and analise.stat().st_mtime_ns >= coleta.stat().st_mtime_ns:
                     continue
             if tipo == "triagem":
                 try:
                     with RT.trava_processo(numero):
-                        if (pasta / "analise.json").exists():
+                        if tem_analise(pasta):
                             continue
                         with admitir_ia("triagem", interativo=False, pasta=pasta, item=numero, etapa=etapa) as d:
                             ok, detalhe = analisar_processo_agora(
@@ -4116,7 +4144,7 @@ def triagem_inicial(numeros, painel=None):
     como está (a triagem não troca uma análise completa). Devolve (linhas para a mensagem, números triados); a
     leitura completa continua na fila da noite (pendentes_da_noite)."""
     alvos = [(n, pasta_do_processo(n)) for n in numeros]
-    alvos = [(n, p) for n, p in alvos if p and not (p / "analise.json").exists()][:N.LOTE_ANALISE]
+    alvos = [(n, p) for n, p in alvos if p and not tem_analise(p)][:N.LOTE_ANALISE]
     if not (N.TRIAGEM_NA_LEVE and N.ANALISE_ATIVA and alvos
             and (piloto.no_piloto("triagem") or achar_claude() or gemini_no_rodizio())):
         return [], []
@@ -4127,7 +4155,7 @@ def triagem_inicial(numeros, painel=None):
                 and (not getattr(N.ATUAL, "rotina", False) or dentro_da_rotina(margem_min=5)))
 
     codigo, saida = _executar_lote("triagem", argumento, alvos, painel, pode_continuar)
-    feitos = [n for n, p in alvos if (p / "analise.json").exists()]
+    feitos = [n for n, p in alvos if tem_analise(p)]
     N.evento("conferencia_leve", etapa="triagem", pedidos=len(alvos), feitos=len(feitos), codigo=codigo)
     if isinstance(saida, EsperaIA):
         return [str(saida)], feitos

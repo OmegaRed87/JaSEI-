@@ -74,7 +74,7 @@ class PlanilhaTests(_Base):
     def test_colunas_de_formula(self):
         P = _planilha()
         nomes = {P.COLUNAS[i - 1][0] for i in P.FORMULAS_DA_LINHA}
-        self.assertEqual({"Situação", "Dias de tramitação", "Dias na unidade", "Tempo na unidade", "Dias atribuído"}, nomes)
+        self.assertEqual({"Situação", "Dias de tramitação", "Dias na unidade", "Dias atribuído"}, nomes)
 
     def test_perfis_sem_a_propria_unidade_como_outra(self):
         """agy rodada 1, A14: GERAAM e DIRPPO listavam a si mesmas como "outra gerência" e omitiam a GERCON."""

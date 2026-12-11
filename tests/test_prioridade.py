@@ -137,8 +137,9 @@ class PrioridadeEfetivaTests(unittest.TestCase):
             self.assertEqual(R.prioridade_efetiva(a, {"dias_na_unidade": 100})[0], "média")
 
     def test_analise_antiga_sem_motivo(self):
+        # 11/12/2026: alta antiga sem motivo nem evidência deixa de ser alta (vale a regra dos dias)
         self.assertEqual(R.prioridade_efetiva({"prioridade": "alta"}, {"dias_na_unidade": 10}),
-                         ("alta", "pela análise anterior"))
+                         ("baixa", "10 dias na unidade"))
         self.assertEqual(R.prioridade_efetiva({"prioridade": "média"}, {"dias_na_unidade": 40}),
                          ("baixa", "40 dias na unidade"))
         self.assertEqual(R.prioridade_efetiva({"prioridade": "baixa"}, {"dias_na_unidade": 520}),
@@ -360,7 +361,7 @@ class PropagacaoPrioridadeTests(unittest.TestCase):
         # Planilha
         with patch("sei_busca.atualizar_indice", return_value={}), contextlib.redirect_stdout(io.StringIO()):
             self.assertEqual(sei_planilha.main(argv=[]), 0)
-        wb = openpyxl.load_workbook(self.dia / "planilha_caixa_2026-12-04.xlsx")
+        wb = openpyxl.load_workbook(sei_planilha.localizar_planilha(self.dia, "GEREST"))
         try:
             linhas = list(wb["Caixa"].values)
             idx_p, idx_pr = linhas[0].index("Processo"), linhas[0].index("Prioridade")
@@ -397,7 +398,8 @@ class PropagacaoPrioridadeTests(unittest.TestCase):
 
         # _comparar_espelho
         reg_m = {"dias_na_unidade": 600}
-        comp = AN._comparar_espelho(self.p_media, {"classificacao": "Outros", "prioridade": "alta"},
+        comp = AN._comparar_espelho(self.p_media, {"classificacao": "Outros", "prioridade": "alta",
+                                                   "pedido": "A PGM reitera o pedido."},
                                     {"classificacao": "Outros", "prioridade": "baixa", "prioridade_motivo": "normal"},
                                     10, reg=reg_m)
         self.assertIn("Prioridade: alta → média", comp)
@@ -430,3 +432,18 @@ class ManualEPerfisTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class PrioridadeAnaliseAntigaTests(unittest.TestCase):
+    """11/12/2026: análise antiga (sem prioridade_motivo) gravada como alta não fica alta às cegas."""
+
+    def test_reclassifica_pelas_evidencias(self):
+        import sei_resumo as SR
+        reg = {"dias_na_unidade": 100}
+        cobranca = {"prioridade": "alta", "pedido": "A PGM reitera pela 3ª vez o Ofício 12/2026."}
+        externo = {"prioridade": "alta", "pedido": "Interessado: Ministério Público pede informações."}
+        nada = {"prioridade": "alta", "pedido": "Chefia: elaborar projeto de drenagem. Sem resposta ao requerente."}
+        self.assertEqual(SR.prioridade_efetiva(cobranca, reg)[0], "alta")
+        self.assertEqual(SR.prioridade_efetiva(externo, reg)[0], "média")
+        self.assertIn(SR.prioridade_efetiva(nada, reg)[0], ("baixa", "média"))
+        self.assertNotEqual(SR.prioridade_efetiva(nada, reg)[0], "alta")

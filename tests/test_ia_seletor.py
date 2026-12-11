@@ -77,6 +77,24 @@ class SeletorTests(unittest.TestCase):
         self.assertFalse(self.escolher(interativo=False)["ok"])
         self.assertIn("semana", self.escolher()["descartes"]["conta1/opus"])
 
+    def test_sol_atende_a_dia_quando_o_claude_lota(self):
+        # 2026-12-10 (dono): noite de 09/12 parou com os Codex livres; pela tabela de níveis o Sol é da camada dia.
+        self.cfg["contas"]["codex2"]["ligada"] = True
+        self.assertEqual(["dia"], list(catalogo.camadas_da_tarefa(self.cfg, "analise")))
+        self.leitura("conta1", 0.1, semana=0.97)
+        self.leitura("conta3", 0.1, semana=0.97)
+        self.leitura("codex2", 0.1)
+        escolha = self.escolher("analise", interativo=False)
+        self.assertEqual((True, "codex2", "sol", "dia"),
+                         tuple(escolha[k] for k in ("ok", "conta", "modelo", "camada")))
+        self.assertIn("semana", escolha["descartes"]["conta1/sonnet"])
+
+    def test_hydrogen_e_economico(self):
+        # 2026-12-10 (dono): tabela de níveis — Hydrogen sai da camada dia.
+        self.assertNotIn("hydrogen", self.cfg["camadas"]["dia"])
+        self.assertIn("hydrogen", self.cfg["camadas"]["economica"])
+        self.assertIn("sol", self.cfg["camadas"]["dia"])
+
     def test_leitura_velha_descarta_a_conta(self):
         uso = {"conta1": {"sessao_pct": 0.10, "semana_pct": 0.20,
                          "lido_em": (self.agora - timedelta(hours=6, seconds=1)).isoformat()}}
@@ -93,6 +111,8 @@ class SeletorTests(unittest.TestCase):
         self.assertTrue(self.escolher(interativo=False)["ok"])
         self.leitura("conta1", 0.81)
         self.assertFalse(self.escolher(interativo=False)["ok"])
+
+    @patch.multiple("jasei.nucleo", ROTINA_DIAS=(6, 0, 1, 2, 3), ROTINA_FERIADOS=False)   # calendário antigo (dom–qui)
 
     def test_madrugada_pertence_a_noite_anterior_ate_as_6h(self):
         sexta = datetime(2026, 12, 11, 5, 59)
@@ -164,6 +184,26 @@ class SeletorTests(unittest.TestCase):
         self.agora = virada
         self.assertTrue(self.escolher()["ok"])
         self.assertEqual(0.70, self.leituras["conta1"]["janela"])
+
+    def test_espera_primeira_virada_apta_ignora_bloqueio_sem_leitura(self):
+        self.agora = datetime(2026, 12, 11, 4, 44)
+        cedo = self.agora + timedelta(minutes=10)
+        tarde = self.agora + timedelta(hours=1)
+        self.leitura("conta1", 0.89, janela_vira=tarde)
+        self.leitura("conta3", 0.89, janela_vira=cedo)
+        self.cfg["contas"]["codex"]["ligada"] = True
+        self.leituras["codex"] = {"valida": False, "bloqueado_ate": self.agora + timedelta(minutes=1)}
+        self.assertEqual(self.escolher(interativo=False)["espera_ate"], cedo)
+        del self.leituras["conta1"], self.leituras["conta3"]
+        self.assertIsNone(self.escolher(interativo=False)["espera_ate"])
+
+    def test_leitura_invalida_de_outro_slot_nao_bloqueia_grupo_compartilhado(self):
+        for conta in ("conta1", "conta3"):
+            self.cfg["contas"][conta]["grupo_cota"] = "mesma-cota"
+        self.leitura("conta1", 0.15)
+        self.leitura("conta3", None, valida=False, lido_em=self.agora + timedelta(seconds=1),
+                     bloqueado_ate=self.agora + timedelta(days=2))
+        self.assertTrue(self.escolher()["ok"])
 
     def test_teto_real_limita_o_lote_mesmo_com_teto_configurado_maior(self):
         self.cfg["tetos"]["lote_dia"] = 1.0

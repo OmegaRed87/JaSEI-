@@ -6,7 +6,7 @@ import threading
 import unittest
 from contextlib import contextmanager
 from copy import deepcopy
-from datetime import datetime
+from datetime import datetime, timedelta
 from pathlib import Path
 from unittest.mock import patch
 
@@ -52,12 +52,13 @@ class EtapasFalsas:
             manifesto["pendentes"].remove(chave)
         manifesto["concluidos"][chave] = dict(ref=ref, conta=conta, modelo=modelo)
 
-    def registrar_tentativa(self, processo, tarefa, *, avancou, espera_ate=None, motivo=""):
+    def registrar_tentativa(self, processo, tarefa, *, avancou, espera_ate=None, motivo="", previsao_virada=None):
         manifesto = self.manifestos[processo, tarefa]
         self.tentativas.append((avancou, espera_ate))
         if avancou is not None:
             manifesto["sem_avanco"] = 0 if avancou else manifesto["sem_avanco"] + 1
-        manifesto.update(espera_ate=espera_ate.isoformat() if isinstance(espera_ate, datetime) else espera_ate, motivo=motivo)
+        manifesto.update(espera_ate=espera_ate.isoformat() if isinstance(espera_ate, datetime) else espera_ate,
+                         motivo=motivo, previsao_virada=previsao_virada)
 
     def concluido(self, processo, tarefa):
         return not self.faltam(processo, tarefa)
@@ -233,8 +234,7 @@ class MinuciosaF5(unittest.TestCase):
                 ok, espera = self.analisar()
                 self.assertFalse(ok)
                 self.assertIsInstance(espera, AN.EsperaIA)
-                self.assertEqual(self.etapas.tentativas[-2:],
-                                 [(gravado, None), (None, datetime(2026, 12, 9, 14))])
+                self.assertEqual(self.etapas.tentativas[-2:], [(gravado, None), (None, espera.proxima_tentativa)])
                 self.assertEqual(self.chaves[1] not in trabalho.faltam(), gravado)
                 self.assertEqual(self.ler(self.pasta / "analise.json"), self.vigente)
                 trabalho.encerrar()
@@ -260,20 +260,24 @@ class MinuciosaF5(unittest.TestCase):
         liberado = datetime(2000, 1, 1)
         self.ofertas = [GEMINI, dict(ok=False, motivo="cota", espera_ate=liberado)]
         self.proximas = [vazia]
-        self.assertIsInstance(self.analisar()[1], AN.EsperaIA)
+        espera = self.analisar()[1]
+        self.assertIsInstance(espera, AN.EsperaIA)
         self.assertEqual(self.etapas.ler(NUMERO, "minuciosa")["sem_avanco"], 1)
+        self.mock(AN, "datetime", wraps=datetime).now.return_value = espera.proxima_tentativa + timedelta(seconds=1)
         self.ofertas = [CODEX]
         self.proximas = [vazia]
         self.assertEqual(self.analisar(), (False, "parcial"))
         self.assertEqual(self.analisar(), (False, "parcial"))
-        self.assertEqual(self.etapas.tentativas[-3:], [(False, None), (None, liberado), (False, None)])
+        self.assertEqual(self.etapas.tentativas[-3:], [(False, None), (None, espera.proxima_tentativa), (False, None)])
         self.assertEqual(self.ler(self.pasta / "analise.json"), self.vigente)
 
     def test_fundo_retoma_pedido_com_restricao_e_prioridade(self):
         espera = dict(ok=False, motivo="cota", espera_ate=datetime(2000, 1, 1))
         self.ofertas = [espera, espera]
         pedido = {"restricoes": {"modelos": ["opus"]}}
-        self.assertIsInstance(self.analisar(manual=True, pedido_ia=pedido)[1], AN.EsperaIA)
+        primeira = self.analisar(manual=True, pedido_ia=pedido)[1]
+        self.assertIsInstance(primeira, AN.EsperaIA)
+        self.mock(AN, "datetime", wraps=datetime).now.return_value = primeira.proxima_tentativa + timedelta(seconds=1)
         self.assertIsInstance(self.analisar()[1], AN.EsperaIA)
         self.assertEqual([opcoes["restricoes"] for opcoes in self.opcoes], [pedido["restricoes"]] * 2)
         self.assertTrue(all(opcoes["interativo"] for opcoes in self.opcoes))

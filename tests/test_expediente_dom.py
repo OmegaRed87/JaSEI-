@@ -1,5 +1,6 @@
 """Decisão do dono (26/11, agy r4 A7): feriado municipal, ponto facultativo e feriado transferido lidos no Diário."""
 import unittest
+from unittest.mock import patch
 from datetime import date
 
 import sei_dom as D
@@ -65,6 +66,8 @@ class RotinasRespeitamExpedienteTests(unittest.TestCase):
             self.assertFalse(N.dia_com_expediente(date(2026, 12, 24)))    # quinta, ponto facultativo
             self.assertTrue(N.dia_com_expediente(date(2026, 12, 23)))
             self.assertTrue(N.dia_com_expediente(date(2026, 10, 23)))     # sexta comum
+
+    @patch.multiple("jasei.nucleo", ROTINA_DIAS=(6, 0, 1, 2, 3), ROTINA_FERIADOS=False)   # calendário antigo (dom–qui)
 
     def test_completa_nao_roda_sem_expediente(self):
         from datetime import datetime, timedelta

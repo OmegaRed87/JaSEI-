@@ -70,6 +70,8 @@ class AdminIATests(unittest.TestCase):
             admin.tratar_botao("piloto", 10)
             self.assertEqual(2, avisar.call_count)
 
+    @patch.multiple("jasei.nucleo", ROTINA_DIAS=(6, 0, 1, 2, 3), ROTINA_FERIADOS=False)   # calendário antigo (dom–qui)
+
     def test_quadro_com_as_7_contas_mostrando_pct_e_virada(self):
         leituras_sim = {}
         for idx, conta in enumerate(("conta1", "conta2", "conta3", "agy", "agy2", "codex", "codex2")):

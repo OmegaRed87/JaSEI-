@@ -9,6 +9,7 @@ N, RT, AN = sei_bot.N, sei_bot.RT, sei_bot.AN
 
 
 class CompletaTests(unittest.TestCase):
+    @patch.multiple("jasei.nucleo", ROTINA_DIAS=(6, 0, 1, 2, 3), ROTINA_FERIADOS=False)   # calendário antigo (dom–qui)
     def test_dispara_as_22h_uma_vez_na_mesma_noite(self):
         with (patch.dict(RT.ROTINA, ultima="", em_curso=False),
               patch.dict(N.KILL, ativo=False),

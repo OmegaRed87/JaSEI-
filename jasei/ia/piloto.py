@@ -19,7 +19,7 @@ _TAREFAS = (
     "triagem", "contexto", "dom", "pergunta",
     "analise", "analise_empreendimento", "minuciosa", "conferencia",
     "medicao", "revisao", "orcamento", "redacao", "pensar",
-    "analise_economica", "melhoria",
+    "analise_economica", "pedido_curto", "melhoria",
 )
 _PERIODOS = ("janela", "semana")
 _FRESCO_REINICIO_MIN = 10
@@ -186,13 +186,13 @@ def _sincronizar_reinicio():
 def _leitura_grupo(cfg, leituras, conta, modelo, chave_g, agora):
     leitura = cotas.leitura_do_grupo(cfg, leituras, conta, modelo, agora=agora)
     fab, _, gu = chave_g
+    membros = cotas.membros_com_leitura(cfg, conta, leituras, fab, gu)
     if fab == "claude":
         voltas = []
-        membros = cotas.membros_grupo(cfg, conta)
         if ligado():
             # 2026-12-09 (dono): lê bloqueios reais do grupo e as regras de cada perfil.
             try:
-                salvas = Q.cota_por_identidade(conta, agora=agora, cfg=cfg) or {}
+                salvas = Q.cota_por_identidade(conta, agora=agora, cfg=cfg, membros=membros) or {}
                 voltas.append(cotas._dt_valor(salvas.get("bloqueado_ate")))
             except (OSError, AttributeError, TypeError, ValueError):
                 pass
@@ -218,8 +218,10 @@ def _leitura_grupo(cfg, leituras, conta, modelo, chave_g, agora):
                     continue
     else:
         # 2026-12-09 (dono): o limite gravado corresponde ao grupo de uso do modelo ofertado.
-        voltas = [AG.volta_cota(conta, agora, grupo=gu, cfg=cfg)] if conta in AG.CONTAS else []
-    voltas.extend((_BLOQUEIOS.get(chave_g), (leitura or {}).get("bloqueado_ate")))
+        voltas = [AG.volta_cota(conta, agora, grupo=gu, cfg=cfg, membros_legados=membros)]
+    da_leitura = (leitura or {}).pop("bloqueado_ate", None)
+    da_leitura = cotas._dt_valor(da_leitura) if cotas._leitura_valida(leitura) else None
+    voltas.extend((_BLOQUEIOS.get(chave_g), da_leitura))
     volta = max((v for v in voltas if v is not None and v > agora), default=None)
     if volta:
         return {**(leitura or {}), "bloqueado_ate": volta}
@@ -227,19 +229,43 @@ def _leitura_grupo(cfg, leituras, conta, modelo, chave_g, agora):
     return leitura
 
 
-def _ofertas_candidatas(cfg, tarefa, inventario, restricoes, agora, grupo_exigido):
+def contas_com_login(cfg):
+    por_catalogo = ligado()
+    disponiveis = set()
+    for conta, dados in cfg["contas"].items():
+        fabricante = dados["fabricante"]
+        claude = fabricante == "claude"
+        ativa = (catalogo.conta_ligada(cfg, conta) if por_catalogo else
+                 CC.ligado(conta) if claude else AG.ligada(conta))
+        if not ativa:
+            continue
+        if claude:
+            ident = CC.identidade(conta) if CC.tem_credencial(conta) else {}
+        elif conta not in AG.CONTAS:
+            continue
+        elif fabricante == "gemini":
+            # O log pode rodar com a sessão aberta. A credencial continua no perfil.
+            ident = catalogo._identidade_conta(conta, fabricante) if AG.tem_credencial_agy(conta) else {}
+        else:
+            ident = AG.identidade(conta)
+        if ident.get("email"):
+            disponiveis.add(conta)
+    return disponiveis
+
+
+def leituras_com_login(com_login, agora=None):
+    return {c: l for c, l in cotas.leituras(agora).items() if c in com_login}
+
+
+def _ofertas_candidatas(cfg, tarefa, inventario, restricoes, agora, grupo_exigido, com_login=None):
+    if com_login is None:
+        com_login = contas_com_login(cfg)
     contas_ok = set(restricoes["contas"]) if restricoes and restricoes.get("contas") is not None else None
     modelos_ok = set(restricoes["modelos"]) if restricoes and restricoes.get("modelos") is not None else None
-    contas = cfg["contas"]
-    por_catalogo = ligado()
     candidatas = []
     for camada in catalogo.camadas_da_tarefa(cfg, tarefa):
         for conta, modelo in catalogo._ofertas_da_camada(cfg, camada, inventario, agora=agora):
-            if conta not in contas:
-                continue
-            ativa = (catalogo.conta_ligada(cfg, conta) if por_catalogo else
-                     CC.ligado(conta) if contas[conta]["fabricante"] == "claude" else AG.ligada(conta))
-            if not ativa:
+            if conta not in com_login:
                 continue
             if contas_ok is not None and conta not in contas_ok:
                 continue
@@ -328,8 +354,9 @@ def decidir(tarefa, *, interativo, agora=None, tamanho=None, restricoes=None,
         contas = cfg["contas"]
         inventario = descoberta.ler_inventario()
         inv_efetivo = inventario if inventario.get("contas") else {}
-        candidatas = _ofertas_candidatas(cfg, tarefa, inv_efetivo, restricoes, agora, _grupo_exigido)
-        leituras = cotas.leituras(agora)
+        com_login = contas_com_login(cfg)
+        candidatas = _ofertas_candidatas(cfg, tarefa, inv_efetivo, restricoes, agora, _grupo_exigido, com_login)
+        leituras = leituras_com_login(com_login, agora)
         reservas_g = _reservas_por_grupo()
         custos = {}
 
@@ -376,8 +403,9 @@ def decidir(tarefa, *, interativo, agora=None, tamanho=None, restricoes=None,
         contas = cfg["contas"]
         inventario = descoberta.ler_inventario()
         inv_efetivo = inventario if inventario.get("contas") else {}
-        candidatas = _ofertas_candidatas(cfg, tarefa, inv_efetivo, restricoes, agora, _grupo_exigido)
-        leituras_brutas = cotas.leituras(agora)
+        com_login = contas_com_login(cfg)
+        candidatas = _ofertas_candidatas(cfg, tarefa, inv_efetivo, restricoes, agora, _grupo_exigido, com_login)
+        leituras_brutas = leituras_com_login(com_login, agora)
         reconciliadas = {}
         for conta, modelo, chave_g in candidatas:
             if chave_g in reconciliadas:

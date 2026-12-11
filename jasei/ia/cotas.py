@@ -93,6 +93,8 @@ def leituras(agora=None):
         if not isinstance(uso, dict):
             continue
         ident = _identidade_conta(conta, reg)
+        if AG.eh_codex(conta) and not ident:
+            continue
         norm = _normalizar_uso(uso, agora, ident=ident)
         grupos_conta = uso_grupos.get(conta)
         if isinstance(grupos_conta, dict) and grupos_conta:
@@ -106,6 +108,8 @@ def leituras(agora=None):
         if conta in resultado or not isinstance(grupos_conta, dict) or not grupos_conta:
             continue
         ident = _identidade_conta(conta, reg)
+        if AG.eh_codex(conta) and not ident:
+            continue
         grupos_norm = {
             grupo: _normalizar_uso(u_g, agora, ident=ident)
             for grupo, u_g in grupos_conta.items()
@@ -149,6 +153,30 @@ def _dt_valor(valor):
     return None
 
 
+def _leitura_da_conta(leituras_mapa, conta, fabricante, grupo):
+    leitura = (leituras_mapa or {}).get(conta)
+    if not isinstance(leitura, dict) or not leitura:
+        return None
+    if fabricante != "gemini" or not grupo:
+        return leitura
+    grupos = leitura.get("grupos")
+    if isinstance(grupos, dict) and isinstance(grupos.get(grupo), dict):
+        return grupos[grupo]
+    if grupo == (leitura.get("grupo") or "Gemini Models"):
+        return leitura
+    return None
+
+
+def _leitura_valida(leitura):
+    return (bool(leitura) and leitura.get("valida")
+            and all(leitura.get(p) is not None for p in ("janela", "semana")))
+
+
+def membros_com_leitura(cfg, conta, leituras, fabricante, grupo):
+    return [m for m in membros_grupo(cfg, conta)
+            if _leitura_valida(_leitura_da_conta(leituras, m, fabricante, grupo))]
+
+
 def leitura_do_grupo(cfg, leituras_mapa, conta, modelo, agora=None):
     """2026-12-09 (dono): escolhe a leitura mais recente entre os membros do grupo e propaga bloqueio."""
     agora = agora or datetime.now()
@@ -156,39 +184,20 @@ def leitura_do_grupo(cfg, leituras_mapa, conta, modelo, agora=None):
     candidatos = []
     bloqueios = []
     for idx, membro in enumerate(membros_grupo(cfg, conta)):
-        l_m = (leituras_mapa or {}).get(membro)
-        if not isinstance(l_m, dict) or not l_m:
+        cand = _leitura_da_conta(leituras_mapa, membro, fab, gu)
+        if not cand:
             continue
-        for chave_bloq in ("bloqueado_ate", "bloqueada_ate"):
-            b = _dt_valor(l_m.get(chave_bloq))
-            if b is not None and b > agora:
-                bloqueios.append(b)
-        cand = None
-        if fab == "gemini" and gu:
-            grupos = l_m.get("grupos")
-            if isinstance(grupos, dict) and gu in grupos and isinstance(grupos[gu], dict):
-                cand = grupos[gu]
-            elif l_m.get("grupo"):
-                if l_m.get("grupo") == gu:
-                    cand = l_m
-            elif gu == "Gemini Models":
-                cand = l_m
-        else:
-            cand = l_m
-        if not isinstance(cand, dict) or not cand:
-            continue
-        for chave_bloq in ("bloqueado_ate", "bloqueada_ate"):
-            b = _dt_valor(cand.get(chave_bloq))
-            if b is not None and b > agora:
-                bloqueios.append(b)
+        if _leitura_valida(cand):
+            for fonte in (leituras_mapa[membro], cand):
+                for chave_bloq in ("bloqueado_ate", "bloqueada_ate"):
+                    b = _dt_valor(fonte.get(chave_bloq))
+                    if b is not None and b > agora:
+                        bloqueios.append(b)
         lido_em = _dt_valor(cand.get("lido_em"))
-        candidatos.append((lido_em is not None, lido_em or datetime.min, bool(cand.get("valida")), -idx, cand))
+        candidatos.append((bool(cand.get("valida")), lido_em is not None, lido_em or datetime.min, -idx, cand))
 
     max_bloqueio = max(bloqueios, default=None)
     if not candidatos:
-        if max_bloqueio is not None:
-            return {"valida": False, "bloqueado_ate": max_bloqueio,
-                    "motivo": f"conta bloqueada até {max_bloqueio:%H:%M}"}
         return None
     escolhida = max(candidatos, key=lambda item: item[:4])[-1].copy()
     janela_vira = _dt_valor(escolhida.get("janela_vira"))

@@ -35,6 +35,7 @@ class _Noite(_Base):
 
 
 class OrdemTests(_Noite):
+    @patch.multiple("jasei.nucleo", ROTINA_DIAS=(6, 0, 1, 2, 3), ROTINA_FERIADOS=False)   # calendário antigo (dom–qui)
     def test_exemplo_do_dono_vira_primeiro_antes_e_cada_uma_ate_o_teto(self):
         self.uso({"conta1": 0.07, "conta2": 0.55, "conta3": 0.50})
         avs = CC.ordem(NOITE)

@@ -692,11 +692,12 @@ async def trocar_pagina(page, seletor, indice):
     await asyncio.sleep(PAUSA * 2)
 
 
-async def listar_com_nova_tentativa(page, estado, tabela):
+async def listar_com_nova_tentativa(page, estado, tabela, *, exigir_tabela=False):
     """listar_caixa com uma nova tentativa depois de recuperar a aba (17/11/2026 13:05: a página 2 da caixa não
     terminou de carregar e a rápida inteira caiu). Na 2ª falha, ou se não for queda, o erro segue."""
+    opcoes = {"exigir_tabela": True} if exigir_tabela else {}
     try:
-        return await listar_caixa(page, estado, tabela)
+        return await listar_caixa(page, estado, tabela, **opcoes)
     except (SessaoPerdida, SemConexao, ListaIncompleta):
         raise
     except Exception as e:
@@ -704,7 +705,7 @@ async def listar_com_nova_tentativa(page, estado, tabela):
             raise
         print(f"      erro ao listar {tabela}: {e}"[:300], flush=True)
         await recuperar_conexao(page, estado)          # SemConexao: interrompe a varredura
-        return await listar_caixa(page, estado, tabela)
+        return await listar_caixa(page, estado, tabela, **opcoes)
 
 
 async def nao_visualizado_na_caixa(page, estado, numero):
@@ -714,11 +715,30 @@ async def nao_visualizado_na_caixa(page, estado, numero):
                for it in await listar_com_nova_tentativa(page, estado, "Recebidos"))
 
 
-async def listar_caixa(page, estado, tabela):
+async def listar_caixa(page, estado, tabela, *, exigir_tabela=False):
     """tabela = 'Recebidos' ou 'Gerados'. Lê todas as páginas usando o seletor de página
     que fica no fim da coluna (o mesmo que você usa à mão)."""
     id_tabela = f"tblProcessos{tabela}"
-    itens = await avaliar(page, JS_LISTA, id_tabela)
+
+    async def ler_pagina():
+        js = JS_LISTA
+        if exigir_tabela:
+            js = """(id) => {
+                const tabelas = document.querySelectorAll('table[id="' + id + '"]');
+                if (tabelas.length !== 1 || !tabelas[0].getClientRects().length || !tabelas[0].rows.length)
+                    return null;
+                const lidos = (""" + JS_LISTA + """)(id);
+                const linhas = [...tabelas[0].rows].filter(tr => tr.querySelector('td') && !tr.querySelector('th'));
+                const processos = linhas.filter(tr =>
+                    !/^(?:nenhum (?:processo|registro)(?: encontrado)?)[.!]?$/i.test(tr.innerText.trim()));
+                return lidos.length === processos.length ? lidos : null;
+            }"""
+        lidos = await avaliar(page, js, id_tabela)
+        if exigir_tabela and not isinstance(lidos, list):
+            raise ListaIncompleta(f"não foi possível ler a tabela de {tabela}")
+        return lidos
+
+    itens = await ler_pagina()
     pag = await avaliar(page, JS_PAGINACAO, id_tabela)
     if pag and pag["total"] > 1:
         print(f"   {tabela}: {pag['total']} páginas")
@@ -736,7 +756,7 @@ async def listar_caixa(page, estado, tabela):
             agora = await avaliar(page, JS_PAGINACAO, id_tabela)
             if not agora or agora["atual"] != k:
                 raise ListaIncompleta(f"a lista de {tabela} não foi para a página {k + 1} de {pag['total']}")
-            paginas[k] = await avaliar(page, JS_LISTA, id_tabela)
+            paginas[k] = await ler_pagina()
         itens = [it for k in sorted(paginas) for it in paginas[k]]
         info = await avaliar(page, JS_PAGINACAO, id_tabela)     # volta para a 1ª página
         if info and info["atual"] != 0:
