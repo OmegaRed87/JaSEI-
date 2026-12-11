@@ -216,3 +216,16 @@ class ComDistribuicaoTests(unittest.TestCase):
                 velho = SP.com_distribuicao({"numero": "1", "coletado_em": "2026-12-11T08:00:00", "atribuido_a": "m1"})
         self.assertEqual(novo["atribuido_a"], "m2")
         self.assertEqual(velho["atribuido_a"], "m1")
+
+
+class JudicialTests(unittest.TestCase):
+    """11/12/2026: aba Judiciais; menção de passagem ao MP no pedido não basta."""
+
+    def test_deteccao_e_orgao(self):
+        import sei_planilha as SP
+        mp = SP.info_judicial({}, {"pedido": "Interessado: a 7ª Promotoria de Justiça de Goiânia pede informações. Chefia: informar.",
+                                   "prazo_externo": {"prazo": "2026-12-20"}})
+        self.assertEqual(mp["orgao"], "7ª Promotoria de Justiça de Goiânia")
+        self.assertEqual(f"{mp['prazo']:%d/%m/%Y}", "20/12/2026")
+        self.assertIsNotNone(SP.info_judicial({"tipo": "Cumprimento de Decisão Judicial"}, {}))
+        self.assertIsNone(SP.info_judicial({}, {"pedido": "Chefia: orçar a obra que o Ministério Público acompanha."}))

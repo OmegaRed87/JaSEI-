@@ -236,7 +236,7 @@ class DistribuicaoTests(TestCase):
                 wb = load_workbook(arquivo)
                 self.addCleanup(wb.close)
         self.assertEqual(wb.properties.title, f"GEREST {now:%Y-%m-%d}")
-        self.assertEqual(wb.sheetnames, ["Painel", "Caixa", "Servidores", "Saíram da unidade", "Leia-me"])
+        self.assertEqual(wb.sheetnames, ["Painel", "Caixa", "Servidores", "Judiciais", "Saíram da unidade", "Leia-me"])
         caixa, servidores, sairam = (wb[n] for n in ("Caixa", "Servidores", "Saíram da unidade"))
         self.assertEqual(caixa["A2"].value, N3)
         self.assertEqual(caixa["B3"].value, f"{m} - Bruno (cadastro SEI)")

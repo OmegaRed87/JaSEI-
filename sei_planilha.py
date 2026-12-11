@@ -243,6 +243,73 @@ def ultimo_andamento(dados, matricula, unidade):
     return max((d for d in datas if d), default=None)
 
 
+# 11/12/2026 (dono): aba com os processos judiciais (Judiciário, Ministério Público e defesa judicial pela PGM).
+JUDICIAL = re.compile(r"judici|tribunal de justi|\bvara\b|ju[ií]z(a|o)?\b|minist[ée]rio p[úu]blico|promotor|\bMP-?GO\b|"
+                      r"\bPJUD\b|mandado de seguran|a[çc][ãa]o civil p[úu]blica", re.I)
+MOTIVOS_JUDICIAIS = {"decisao_prazo", "multa_diaria", "mp_prazo"}
+
+
+INTERESSADO_JUDICIAL = re.compile(r"Interessado:\s*(?:o |a |os |as )?(?:\d+ª )?(?:Minist[ée]rio P[úu]blico|MP|Promotoria|Tribunal|"
+                                  r"Ju[ií]z|PGM/PJUD|Procuradoria|Defensoria|Poder Judici)", re.I)
+ORGAOS_JUDICIAIS = [  # (padrão, rótulo; None = usa o trecho achado)
+    (r"\d+ª Promotoria de Justiça(?: de [A-ZÀ-Ú][\wÀ-ú]+)?", None),
+    (r"\d+ª Vara [^,.;()]{3,50}", None),
+    (r"Tribunal de Justiça", "Tribunal de Justiça de Goiás"),
+    (r"Minist[ée]rio P[úu]blico|\bMP-?GO\b|Promotoria", "Ministério Público de Goiás"),
+    (r"Defensoria", "Defensoria Pública"),
+    (r"PGM/PJUD|Procuradoria Judicial|defesa judicial", "Procuradoria-Geral do Município (defesa judicial)"),
+    (r"Procuradoria[- ]Geral do Munic|\bPGM\b", "Procuradoria-Geral do Município"),
+    (r"Ju[ií]zo|\bjuiz|Poder Judici|judicial", "Poder Judiciário"),
+]
+
+
+def orgao_judicial(*textos):
+    for texto in textos:
+        for padrao, rotulo in ORGAOS_JUDICIAIS:
+            if m := re.search(padrao, str(texto or ""), re.I):
+                return rotulo or m.group(0).strip()
+    return "Não identificado"
+
+
+def info_judicial(r, a):
+    """Órgão e prazo quando o processo é judicial (Judiciário, MP ou defesa judicial); None quando não é."""
+    pe = a.get("prazo_externo") if isinstance(a.get("prazo_externo"), dict) else {}
+    pistas = " ".join(str(x or "") for x in (pe.get("orgao"), r.get("tipo"), r.get("especificacao"),
+                                             " ".join(r.get("marcadores") or []), a.get("documento_pedido")))
+    pedido = str(a.get("pedido") or "")
+    interessado = pedido.split("Chefia", 1)[0]
+    if not (a.get("prioridade_motivo") in MOTIVOS_JUDICIAIS or JUDICIAL.search(pistas) or INTERESSADO_JUDICIAL.search(pedido)):
+        return None
+    return {"orgao": pe.get("orgao") or orgao_judicial(interessado, pistas, pedido),
+            "prazo": data(pe.get("prazo") or "", "%Y-%m-%d"), "multa": pe.get("multa_diaria")}
+
+
+def aba_judicial(ws, linhas):
+    colunas = [("Processo", 23), ("Pedido", 44), ("Órgão que pediu", 38), ("Servidor responsável", 34), ("Prazo", 22)]
+    cabecalho(ws, colunas, "7F1D1D")
+    hoje = datetime.now()
+    judiciais = [l for l in linhas if l.get("_judicial")]
+    judiciais.sort(key=lambda l: (l["_judicial"]["prazo"] is None, l["_judicial"]["prazo"] or hoje, l["Processo"]))
+    for i, l in enumerate(judiciais, 2):
+        j = l["_judicial"]
+        if j["prazo"]:
+            prazo = f"{j['prazo']:%d/%m/%Y}" + (" (vencido)" if j["prazo"].date() < hoje.date() else "")
+        else:
+            prazo = "Sem prazo definido"
+        if j.get("multa"):
+            prazo += f" · multa diária de R$ {j['multa']:,.2f}".replace(",", "X").replace(".", ",").replace("X", ".")
+        sobre = l["Pedido (em poucas palavras)"] or l.get("_assunto") or l.get("Classificação") or ""
+        escrever(ws, i, [l["Processo"], sobre, j["orgao"], l["Servidor responsável"] or "Sem responsável", prazo])
+        if j["prazo"] and j["prazo"].date() < hoje.date():
+            ws.cell(row=i, column=5).font = Font(name="Calibri", size=10, bold=True, color="B91C1C")
+    fim = len(judiciais) + 1
+    estilizar_tabela(ws, len(colunas), max(fim, 2), "7F1D1D")
+    if not judiciais:
+        escrever(ws, 2, ["Nenhum processo judicial na caixa."])
+    ws.freeze_panes = "B2"
+    ws.auto_filter.ref = f"A1:E{max(fim, 2)}"
+
+
 def aba_servidores(ws, linhas, equipe, nomes, rng):
     # 11/12/2026 (dono): Área = Infraestrutura/Civil, Especialidade ao lado; sem prioridade nem 500 dias.
     colunas = [("Servidor", 34), ("Área", 16), ("Especialidade", 34), ("Atribuídos", 12), ("Trabalhando agora", 60)]
@@ -536,6 +603,7 @@ def main(*, pode_ver=None, diretorio=None, argv=None):
             **campos_do_processo(r, a, nomes, catalogo), "Andamento": r.get("andamento_status", ""),
             "_matricula": r.get("atribuido_a") or "",
             "_assunto": " - ".join(x for x in (r.get("tipo"), r.get("especificacao")) if x),
+            "_judicial": info_judicial(r, a),
             "_ultimo_andamento": ultimo_andamento(r, r.get("atribuido_a"), unidade),
             "Classificação": texto(a.get("classificacao")), "Prioridade": prioridade_texto(r, a),
             "Autuação": data(r.get("data_autuacao", ""), "%d/%m/%Y"),
@@ -597,6 +665,7 @@ def main(*, pode_ver=None, diretorio=None, argv=None):
     painel.title = "Painel"
     ws = wb.create_sheet("Caixa")
     servidores = wb.create_sheet("Servidores")
+    judiciais = wb.create_sheet("Judiciais")
     ws_s = wb.create_sheet("Saíram da unidade")
     info = wb.create_sheet("Leia-me")
 
@@ -702,6 +771,7 @@ def main(*, pode_ver=None, diretorio=None, argv=None):
     n = ultima
     rng = lambda nome: f"Caixa!{L(nome)}2:{L(nome)}{n}"
     aba_servidores(servidores, linhas, equipe, nomes, rng)
+    aba_judicial(judiciais, linhas)
     painel.column_dimensions["A"].width = 44
     for col, larg in zip("BCDEF", (14, 12, 34, 60, 60)):
         painel.column_dimensions[col].width = larg
@@ -812,6 +882,7 @@ def main(*, pode_ver=None, diretorio=None, argv=None):
     notas = [
         ("Data de referência", f"Coleta de {datetime.strptime(dia, '%Y-%m-%d'):%d/%m/%Y}. Os dias na Caixa usam a data de hoje."),
         ("Distribuir", "Filtre Servidor responsável vazio na Caixa ou use 🗂️ Distribuir processos no Telegram."),
+        ("Judiciais", "Processos do Judiciário, do Ministério Público e de defesa judicial, com o órgão, o responsável e o prazo (vencidos em vermelho). O prazo vem da análise; sem prazo nos documentos, \"Sem prazo definido\"."),
         ("Carga da equipe", "Veja na aba Servidores a área, a especialidade, o total atribuído e o processo em que cada um trabalha agora."),
         ("Colunas recolhidas", "Clique no + acima das colunas para abrir os grupos com a tramitação e os textos."),
         ("Trabalhando agora", "Processo atribuído com o andamento mais recente feito pelo próprio servidor na unidade. A fonte é a coleta do SEI."),
