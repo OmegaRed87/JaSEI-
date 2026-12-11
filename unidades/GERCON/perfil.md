@@ -16,6 +16,11 @@
 
 Tudo o que a gerência produz é regido pela Lei 14.133/2021 e, quando cabível, pelas instruções normativas da SEMAD, como a IN 002/2022-SEMAD (dispensa de licitação na forma eletrônica, `normas/gercon/in_002_2022_semad_dispensa_eletronica.txt`; não trata de orçamento) e a IN 004/2026-SEMAD (pesquisa de preços, `normas/gercon/in_004_2026_semad.txt`; publicada em 04/12/2026, revogou a IN 001/2022-SEMAD e vale para toda pesquisa de preços feita a partir dessa data, inclusive em processos em curso — art. 33). Ela define a Justificativa do Preço Referencial (art. 6º, I a IX), as planilhas de formação e de exclusão de preços (art. 7º), a ordem dos parâmetros de obras (arts. 15 a 19) e o cálculo do preço referencial (arts. 20 a 23); o que mudou está em `normas/gercon/_vigencia.md`.
 
+## Equipe e distribuição (dono, 11/12/2026)
+
+- Orçamentistas de **infraestrutura**: Gabriel Morais Matos (m1526731) e Gustavo Barbosa da Silva (m1526111). Orçamentistas de **obra civil**: Monica Reges da Silva (m845264), Mariana Aparecida de Castro Quinta (m1526618) e João Paulo Ferreira de Souza (m688622). Gerente: Ludmilla Fernandes de Oliveira (m939021).
+- **Regra de distribuição:** cada processo vai para o orçamentista da disciplina do objeto, em qualquer matéria (orçamento, diligência, convênio, reprogramação, emenda). Exemplos de infraestrutura: drenagem, córrego, pavimentação, OAE e talude. Exemplos de obra civil: escola, CMEI, prédio, praça e reforma. O marcador não decide sozinho. Um convênio de obra de córrego, por exemplo, vai para a infraestrutura.
+
 ## Competência
 
 **Papel da unidade e dever de responder.** Siga `.claude/regras/papel_da_unidade.md`: tudo o que for atribuição da GERCON (art. 22: orçamentos e preços unitários, termos de referência e documentos de licitação, contratos e convênios, tabelas de custos, diligências de custo dos órgãos de controle) sai com resposta sugerida, fundamentada primeiro na Lei 14.133/2021 e nas normas municipais vigentes (`normas/gercon/_vigencia.md`), na peça que a unidade usa (`modelos/gercon/pecas/` e `modelos/gercon/LEIA-ME.md`).
