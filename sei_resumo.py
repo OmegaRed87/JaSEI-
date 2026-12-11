@@ -668,6 +668,11 @@ def _motivo_externo(motivo, pe, hoje=None):
     return ""
 
 
+_COBRANCA_ANTIGA = re.compile(r"\bcobran[çc]|\breitera(?:[çc][ãa]o|ndo|da|do|m|-se)?\b|\bnova(?:mente)? solicita", re.I)
+_EXTERNO_ANTIGO = re.compile(r"minist[ée]rio p[úu]blico|promotoria|\bMP-?GO\b|judici|tribunal|\bvara\b|ju[ií]zo|"
+                             r"\bTCM|\bTCE|\bTCU|controladoria|\bCGM\b|defensoria", re.I)
+
+
 def prioridade_efetiva(a, reg=None, hoje=None):
     """Devolve (nivel, motivo_texto) conforme prioridade_motivo, prazo_externo e dias na unidade."""
     if not isinstance(a, dict) or not a:
@@ -690,7 +695,13 @@ def prioridade_efetiva(a, reg=None, hoje=None):
             return nivel, f"{plural(dias, 'dia')} na unidade"
         return gravada, ""
     if gravada == "alta":
-        return "alta", "pela análise anterior"
+        # 11/12/2026 (dono): análise antiga (sem prioridade_motivo, antes de 04/12) não fica "alta" às cegas — 62 % da
+        # GEREST estava alta. Só a cobrança no pedido mantém alta; órgão externo sem prazo vira média; o resto, pelos dias.
+        pedido = texto(a.get("pedido"))
+        if _COBRANCA_ANTIGA.search(pedido):
+            return "alta", "cobrança ou reiteração (análise anterior)"
+        if texto(pe.get("orgao")) or _EXTERNO_ANTIGO.search(pedido):
+            return "média", _motivo_externo("externo_sem_prazo", pe, hoje=ref_hoje)
     if dias is not None:
         nivel = "média" if dias >= _dias_prioridade_media() else "baixa"
         return nivel, f"{plural(dias, 'dia')} na unidade"

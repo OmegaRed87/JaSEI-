@@ -317,7 +317,8 @@ class DistribuicaoTests(TestCase):
             saida = self.processo(saiu, atribuido_a=m, marcadores=["OBRAS CIVIS"])
             gravar(U.estado(saida.name + ".json"),
                    {"numero": saiu, "pasta": str(saida), "em_caixa": False,
-                    "saida": {"data": ontem.strftime("%d/%m/%Y %H:%M"), "destino": "DIRPPO"}})
+                    "saida": {"data": ontem.strftime("%d/%m/%Y %H:%M"), "destino": "DIRPPO",
+                              "motivo": "===== saída sem documento oficial da GERCON", "descricao": "@andamento"}})
             legado = pasta.parent / "planilha_caixa_2000-01-01.xlsx"
             legado.touch()
             self.assertEqual(sei_planilha.localizar_planilha(pasta.parent, sigla), legado)
@@ -328,28 +329,34 @@ class DistribuicaoTests(TestCase):
                 wb = load_workbook(arquivo)
                 self.addCleanup(wb.close)
         self.assertEqual(wb.properties.title, f"GEREST {now:%Y-%m-%d}")
-        self.assertEqual(wb.sheetnames, ["Painel", "Caixa", "Servidores", "Judiciais", "Saíram da unidade", "Leia-me"])
+        self.assertEqual(wb.sheetnames, ["Painel", "Judiciais", "Servidores", "Caixa", "Saíram da unidade", "Leia-me"])
         caixa, servidores, sairam = (wb[n] for n in ("Caixa", "Servidores", "Saíram da unidade"))
         self.assertEqual(caixa["A2"].value, N3)
-        self.assertEqual(caixa["B3"].value, f"{m} - Bruno (cadastro SEI)")
+        self.assertEqual(caixa["B3"].value, f"Bruno (cadastro SEI) ({m})")
         self.assertEqual(caixa.freeze_panes, "B2")
         self.assertFalse(caixa.sheet_properties.outlinePr.summaryRight)
-        self.assertTrue(caixa.column_dimensions["O"].hidden)
-        self.assertTrue(caixa.column_dimensions["V"].hidden)
-        self.assertFalse(caixa.column_dimensions["U"].hidden)
+        self.assertTrue(all(caixa.column_dimensions[c.column_letter].hidden for c in caixa[1][11:]))
+        self.assertTrue(all(not caixa.column_dimensions[c.column_letter].hidden for c in caixa[1][:11]))
+        self.assertTrue(caixa.column_dimensions["K"].collapsed)
         self.assertTrue(all("B" not in str(v.sqref) for v in caixa.data_validations.dataValidation))
 
         self.assertEqual(servidores.freeze_panes, "B3")
-        self.assertEqual(servidores["A3"].value, f"{m} - Bruno (cadastro SEI)")
+        self.assertEqual(servidores["A3"].value, f"Bruno (cadastro SEI) ({m})")
         self.assertEqual(servidores["D3"].value, "=COUNTIF(Caixa!B2:B4,A3)")
         self.assertEqual(servidores["E3"].value, f"{N1} — {RESUMO}")
         self.assertEqual(servidores.cell(servidores.max_row, 1).value, "Total")
         self.assertEqual(sairam["A2"].value, saiu)
-        self.assertEqual(sairam["E2"].value, "OBRAS CIVIS")
-        self.assertEqual(sairam["G2"].value, "DIRPPO")
-        self.assertEqual(sairam["F2"].number_format, "dd/mm/yyyy")
-        self.assertEqual(wb["Painel"]["C2"].hyperlink.location, "'Caixa'!A1")
-        self.assertEqual(wb["Painel"]["D2"].hyperlink.location, "'Servidores'!A1")
+        self.assertEqual(sairam["K2"].value, "OBRAS CIVIS")
+        self.assertEqual(sairam["E2"].value, "DIRPPO")
+        self.assertEqual(sairam["C2"].number_format, "dd/mm/yyyy")
+        self.assertEqual((sairam["P2"].data_type, sairam["P2"].value),
+                         ("s", "===== saída sem documento oficial da GEREST"))
+        self.assertEqual((sairam["S2"].data_type, sairam["S2"].value), ("s", "@andamento"))
+        self.assertEqual(servidores.auto_filter.ref.split(":")[0], "A2")
+        self.assertEqual(servidores["A1"].value, "Sem responsável")
+        painel = wb["Painel"]
+        self.assertEqual(painel["B2"].value.date(), now.date())
+        self.assertEqual([c.hyperlink.location for c in painel[2][2:]], [f"'{aba}'!A1" for aba in wb.sheetnames[1:]])
 
 
     def test_cartao_revalida_visibilidade_antes_de_exibir_pedido(self):
@@ -423,12 +430,12 @@ class DistribuicaoTests(TestCase):
         wb = planilha([], self.base / "atual")
         caixa = {l[0]: l for l in wb["Caixa"].values}
         self.assertIsNone(caixa[N1][1])
-        self.assertEqual(caixa[N1][4], f"{MARC} (sugerido)")
-        self.assertTrue(caixa[N2][1].startswith(JOAO))
-        self.assertEqual(caixa[N2][4], outro_marcador)
-        self.assertTrue(caixa[N3][1].startswith(MONICA))
+        self.assertEqual(caixa[N1][9], f"{MARC} (sugerido)")
+        self.assertTrue(caixa[N2][1].endswith(f"({JOAO})"))
+        self.assertEqual(caixa[N2][9], outro_marcador)
+        self.assertTrue(caixa[N3][1].endswith(f"({MONICA})"))
         servidores = list(wb["Servidores"].values)
-        joao = next(linha for linha in servidores if str(linha[0]).startswith(JOAO))
+        joao = next(linha for linha in servidores if str(linha[0]).endswith(f"({JOAO})"))
         self.assertIn("COUNTIF(Caixa!B2:B4", joao[3])
         self.assertEqual(joao[4], f"{N2} — {RESUMO}")
         painel = list(wb["Painel"].values)
@@ -437,8 +444,8 @@ class DistribuicaoTests(TestCase):
 
         anterior = planilha([pasta.parent.name], self.base / "historico")
         caixa_antiga = {l[0]: l for l in anterior["Caixa"].values}
-        self.assertTrue(caixa_antiga[N1][1].startswith(MONICA))
-        self.assertEqual(caixa_antiga[N1][4], MARC)
+        self.assertTrue(caixa_antiga[N1][1].endswith(f"({MONICA})"))
+        self.assertEqual(caixa_antiga[N1][9], MARC)
         self.assertIsNone(caixa_antiga[N2][1])
 
     def test_registro_sem_analise_e_busca_ignora_metadados_legados(self):

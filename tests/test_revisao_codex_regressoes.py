@@ -661,8 +661,10 @@ class RevisaoCodexTests(unittest.TestCase):
                 wb = openpyxl.load_workbook(sei_planilha.localizar_planilha(pasta, sei_unidades.ativa()))
                 try:
                     vals = list(wb["Painel"].values)
-                    linha = next(l for l in vals if l[0] == "Saíram da unidade desde a última coleta")
-                    self.assertEqual(int(bruto.startswith('[{"')), linha[1])
+                    linha = next(l for l in vals if l[0] == "Saíram nos últimos 7 dias")
+                    self.assertEqual(linha[1], """=COUNTIFS('Saíram da unidade'!C2:C2,">="&($B$2-7),"""
+                                               """'Saíram da unidade'!C2:C2,"<"&($B$2+1))""")
+                    self.assertEqual(sum(c.value is not None for c in wb["Saíram da unidade"]["A"][1:]), 0)
                 finally:
                     wb.close()
 

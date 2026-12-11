@@ -237,5 +237,5 @@ class PedidoSemResumoTests(unittest.TestCase):
     def test_fallback_no_codigo(self):
         import inspect, sei_planilha as SP
         fonte = inspect.getsource(SP.main)
-        self.assertIn('l["Pedido (em poucas palavras)"] or l.get("_assunto", "")', fonte)
+        self.assertIn('or curto(l["_pedido"], 90)', fonte)
         self.assertLess(fonte.index('l["_assunto"] = ""'), fonte.index('or l.get("_assunto", "")'))

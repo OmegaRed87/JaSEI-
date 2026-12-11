@@ -53,18 +53,28 @@ class PedidoCurtoTests(unittest.TestCase):
 
     def test_planilha_coluna_e_formulas(self):
         _, arq = self.criar_processo(1, pedido_curto=RESUMO)
-        self.criar_processo(2)
+        _, outro = self.criar_processo(2, prazo_externo={"prazo": "2026-12-20", "orgao": "MPGO"},
+                                      prioridade_motivo="mp_prazo")
+        self.gravar_dados(arq, andamento_status="0 novo(s) andamento(s)", houve_andamento=True)
+        self.gravar_dados(outro, andamento_status="2 novo(s) andamento(s) desde ontem",
+                          andamentos=[{"data": "10/12/2026 15:00"}, {"data": "09/12/2026 15:00"}],
+                          origem_unidade="SEINFRA/GERSOV", origem_unidade_nome="Gerência de Obras Viárias")
         with patch("sei_busca.atualizar_indice", return_value={}):
             self.assertEqual(sei_planilha.main(argv=[], diretorio=self.dia), 0)
         wb = load_workbook(sei_planilha.localizar_planilha(self.dia, "GEREST"))
         self.addCleanup(wb.close)
         caixa = wb["Caixa"]
         cabecalhos = [c.value for c in caixa[1]]
-        self.assertEqual(cabecalhos[:5], ["Processo", "Servidor responsável", "Pedido", "Origem", "Marcador"])
-        self.assertEqual("CMEIs, Licitações SEINFRA", caixa.cell(2, 5).value)
+        self.assertEqual(cabecalhos[:11], ["Processo", "Servidor responsável", "Pedido", "Prioridade",
+                                          "Prazo", "Dias na unidade", "Último andamento", "Competência",
+                                          "Classificação", "Marcador", "Origem"])
+        self.assertNotIn("Tempo na unidade", cabecalhos)
+        self.assertNotIn(None, cabecalhos)
+        self.assertEqual("CMEIs, Licitações SEINFRA", caixa["J2"].value)
         linhas = {linha[0].value: linha for linha in list(caixa.rows)[1:]}
         self.assertEqual(linhas[arq.parent.name][2].value, RESUMO)
-        self.assertIsNone(next(linha[2].value for n, linha in linhas.items() if n != arq.parent.name))
+        self.assertEqual(next(linha[2].value for n, linha in linhas.items() if n != arq.parent.name),
+                         self.analise["pedido"])
 
         def letra(nome):
             return get_column_letter(cabecalhos.index(nome) + 1)
@@ -73,8 +83,9 @@ class PedidoCurtoTests(unittest.TestCase):
             return caixa[f"{letra(nome)}2"].value
 
         for calculo, fonte in (("Dias de tramitação", "Autuação"), ("Dias na unidade", "Chegada na unidade"),
-                               ("Dias atribuído", "Atribuído desde"), ("Tempo na unidade", "Chegada na unidade")):
+                               ("Dias atribuído", "Atribuído desde")):
             self.assertIn(f'IF({letra(fonte)}2=""', formula(calculo))
+            self.assertIn("Painel!$B$2", formula(calculo))
         for fonte in ("Dias de tramitação", "Dias na unidade"):
             self.assertIn(f"{letra(fonte)}2", formula("Situação"))
 
@@ -82,13 +93,24 @@ class PedidoCurtoTests(unittest.TestCase):
         self.assertEqual(painel["Prioridade alta"],
                          f'=COUNTIF(Caixa!{letra("Prioridade")}2:{letra("Prioridade")}3,"alta*")')
         self.assertEqual(painel["Sem responsável"], '=COUNTIFS(Caixa!A2:A3,"<>",Caixa!B2:B3,"")')
-        fim = get_column_letter(len(cabecalhos))
-        self.assertEqual(caixa.auto_filter.ref, f"A1:{fim}3")
+        self.assertEqual(painel["Movimentados desde a última leitura"], 1)
+        self.assertEqual(caixa.auto_filter.ref, "A1:K3")
         regras = {str(cf.sqref): caixa.conditional_formatting[cf] for cf in caixa.conditional_formatting}
-        self.assertIn([f'LEFT(${letra("Competência da GEREST")}2,3)="Não"'], [regra.formula for regra in regras[f"A2:{fim}3"]])
-        for fonte in ("Dias na unidade", "Marcador", "Servidor responsável"):
+        self.assertIn(['$H2="Não"'], [regra.formula for regra in regras["A2:K3"]])
+        self.assertIn(['AND($A2<>"",$B2="")'], [regra.formula for regra in regras["A2:K3"]])
+        for fonte in ("Dias na unidade", "Marcador", "Prioridade"):
             self.assertIn(f"{letra(fonte)}2:{letra(fonte)}3", regras)
-        self.assertIn("Pedido", [linha[0] for linha in wb["Leia-me"].values])
+        processo = linhas[outro.parent.name]
+        self.assertEqual(processo[4].value.strftime("%d/%m/%Y"), "20/12/2026")
+        self.assertEqual(processo[6].value.strftime("%d/%m/%Y"), "10/12/2026")
+        self.assertEqual(processo[10].value, "SEINFRA/GERSOV")
+        self.assertIn("Gerência de Obras Viárias", processo[cabecalhos.index("Origem completa")].value)
+        judiciais = wb["Judiciais"]
+        self.assertEqual(judiciais["A2"].value, outro.parent.name)
+        self.assertEqual(judiciais["E2"].value, processo[4].value)
+        self.assertTrue(all("DataReferencia" in r.formula[0] for r in judiciais.conditional_formatting["E2"]))
+        self.assertEqual(wb["Leia-me"]["A1"].value, "Tópico")
+        self.assertIn("Colunas recolhidas (+)", [linha[0] for linha in wb["Leia-me"].values])
 
     def test_preenche_em_lotes_e_preserva_analises(self):
         esperados = {}
@@ -136,7 +158,8 @@ class PedidoCurtoTests(unittest.TestCase):
             self.assertEqual(sei_planilha.main(argv=[], diretorio=self.dia), 0)
         wb = load_workbook(sei_planilha.localizar_planilha(self.dia, "GEREST"))
         self.addCleanup(wb.close)
-        linhas = {linha[0]: linha[4] for linha in list(wb["Caixa"].values)[1:]}
+        cabecalho, *corpo = wb["Caixa"].values
+        linhas = {linha[0]: linha[cabecalho.index("Marcador")] for linha in corpo}
         self.assertEqual(linhas[arq.parent.name], "Convênios (sugerido)")
         self.assertEqual(linhas[marcado.parent.name], "CMEIs, Licitações SEINFRA")
         self.assertIsNone(linhas[invalido.parent.name])
