@@ -550,6 +550,39 @@ def detalhe_erro(texto, *, chat=None):
     return f"\n<code>{N.h_(texto)}</code>" if texto and US.nivel_de(destino) == "admin" else ""
 
 
+def ultima_leitura_caixa():
+    """Quando o robô leu a lista da caixa no SEI pela última vez (varredura, conferência do dia ou rotina)."""
+    horas = []
+    for nome in ("_ordem_caixa.json", "_ordem_conferida.json"):
+        try:
+            horas.append(datetime.fromisoformat(json.loads((sei_unidades.raiz() / "estado" / nome).read_text(encoding="utf-8"))["em"]))
+        except (OSError, ValueError, KeyError, TypeError):
+            pass
+    return max(horas, default=None)
+
+
+def quando_texto(momento, agora=None):
+    agora = agora or datetime.now()
+    dias = (agora.date() - momento.date()).days
+    dia = {0: "hoje", 1: "ontem"}.get(dias, f"{momento:%d/%m}")
+    return f"{dia} às {momento:%H:%M}"
+
+
+def perguntar_planilha():
+    """11/12/2026 (dono): antes de gerar, diz de quando são os dados e oferece atualizar a caixa primeiro."""
+    sigla, quando = sei_unidades.ativa(), ultima_leitura_caixa()
+    leitura = quando_texto(quando) if quando else "sem registro"
+    N.enviar(f"📊 <b>Planilha da caixa {sigla}</b>\n\n"
+             f"🕒 Última leitura da caixa no SEI: <b>{leitura}</b>.\n"
+             "O responsável, o marcador e quem está na caixa são dessa leitura. Pedido, prioridade e prazo vêm da "
+             "análise mais recente de cada processo.\n\n"
+             "Posso mandar agora com esses dados ou fazer antes uma varredura rápida da caixa no SEI. A varredura "
+             "relê só o que mudou e pode levar de alguns minutos a cerca de meia hora, conforme o quanto a caixa "
+             "mudou e a fila do robô.",
+             html=True, botoes={"inline_keyboard": [[N.b("📊 Mandar com esses dados", "go:planilha_ja")],
+                                                   [N.b("🔄 Atualizar a caixa antes", "go:planilha_atualizar")]]})
+
+
 def gerar_e_enviar_planilha(legenda_extra=""):
     import sei_planilha
 

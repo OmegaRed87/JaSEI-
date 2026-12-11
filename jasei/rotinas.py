@@ -2427,6 +2427,28 @@ def conferencia_leve(hm="", tentativa=1, *, prazo=None):
         N.tarefa.liberar()
 
 
+@FP.pesado("varredura rápida e planilha", botao="go:planilha_atualizar")
+def planilha_atualizada():
+    """11/12/2026 (dono): varredura rápida só da caixa ativa e, em seguida, a planilha com os dados novos."""
+    if not N.tarefa.ocupar("verificação de movimentações", chrome=True):
+        N.enviar("⚠️ Não consegui começar a varredura agora. Vou mandar a planilha com os dados da última leitura.")
+        CM.gerar_e_enviar_planilha()
+        return
+    codigo = None
+    try:
+        sigla = sei_unidades.ativa()
+        codigo = _conferencia_leve_unidade(sigla, "")
+        if codigo == 3 and N.ENTRAR_SOZINHO and not N.tarefa.parar and SC.tem_credencial() \
+                and SC.entrar_no_sei(avisar=False, vaga_reservada=True):
+            codigo = _conferencia_leve_unidade(sigla, "", tentativa=2)
+    finally:
+        N.tarefa.chrome = False
+        N.tarefa.liberar()
+    if codigo not in (0, 7):
+        N.enviar("⚠️ A varredura não terminou. A planilha vai com os dados da última leitura completa.")
+    CM.gerar_e_enviar_planilha()
+
+
 def _conferencia_leve_unidade(sigla, hm, tentativa=1):
     painel = N.Painel(f"Verificação de movimentações · {sigla}" + (f" · {hm}" if hm else ""), "🔄")
     info = {"leve": {}}
