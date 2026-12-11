@@ -193,19 +193,19 @@ class OrcamentoF5(unittest.TestCase):
         detectar = self.mock(G, "_recursos_civis", return_value={"tipo": "uniao"})
         insumos = self.mock(G, "_insumos_civis", side_effect=ValueError("fim da coleta"))
         with self.assertRaisesRegex(ValueError, "fim da coleta"):
-            G._revisao_civil(M, DIG, NUM, [], {}, {"info": {"recurso_informado": "municipal"}})
+            G._revisao_civil(M, DIG, NUM, [], {}, {"info": {"recurso_informado": "municipal", "municipal_pelo_formulario": True, "municipal_pelo_formulario": True}})
         detectar.assert_not_called()
         origem = insumos.call_args.args[1]["origem_recurso"]
         self.assertEqual(origem["tipo"], "sem_uniao")
         self.assertEqual(origem["matriz_riscos"], ["21"])
         self.assertEqual([i["documento"] for i in origem["instrumentos"]], ["21"])
         arquivo.write_text("Projeto revisado sem anexos.", encoding="utf-8")
-        origem = G._origem_do_orcamento(NUM, {"recurso_informado": "municipal"}, detectar)
+        origem = G._origem_do_orcamento(NUM, {"recurso_informado": "municipal", "municipal_pelo_formulario": True, "municipal_pelo_formulario": True}, detectar)
         self.assertEqual(origem["matriz_riscos"], [])
         self.assertEqual(origem["instrumentos"], [])
 
     def test_origem_informada_dispensa_classificacao_na_infraestrutura(self):
-        M.gravar_estado_obra(DIG, {"info": {"recurso_informado": "municipal"}})
+        M.gravar_estado_obra(DIG, {"info": {"recurso_informado": "municipal", "municipal_pelo_formulario": True, "municipal_pelo_formulario": True}})
         processo = self.pasta / "coleta"
         N._gravar_json_atomico(processo / "dados.json", {"documentos": [
             {"ordem": "21", "titulo": "Matriz de riscos", "arquivo": "21.pdf"},
@@ -230,7 +230,7 @@ class OrcamentoF5(unittest.TestCase):
         detectar = self.mock(G, "_recursos_civis", return_value={"tipo": "uniao"})
         insumos = self.mock(G, "_insumos_civis", side_effect=ValueError("fim da coleta"))
         with self.assertRaisesRegex(ValueError, "fim da coleta"):
-            G._revisao_civil(M, DIG, NUM, [], {}, {"info": {"recurso_informado": "municipal"}})
+            G._revisao_civil(M, DIG, NUM, [], {}, {"info": {"recurso_informado": "municipal", "municipal_pelo_formulario": True, "municipal_pelo_formulario": True}})
         detectar.assert_not_called()
         self.assertEqual(insumos.call_args.args[1]["origem_recurso"]["tipo"], "sem_uniao")
 

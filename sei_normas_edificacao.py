@@ -119,7 +119,7 @@ _TRECHO_CUSTEIO = re.compile(rf"\b(?:{_ROTULOS_CUSTEIO}|{_VERBOS_CUSTEIO}|"
                              r"siconv|transferegov|novo pac|fnde)\b", re.IGNORECASE)
 _FONTE_FEDERAL = re.compile(_COD_FONTE + r"(?:220|[12]\.?(?:700|706)(?:\.\d+)?)\b")
 ORIGENS_INFORMADAS = {"municipal": "sem_uniao", "uniao": "uniao", "misto": "misto"}
-VERSAO_REGRAS_MONTAGEM = 6
+VERSAO_REGRAS_MONTAGEM = 7  # 7: revisões antigas são remontadas antes de reenviar ou juntar
 AVISO_ORIGEM_NAO_CONFIRMADA = (
     "Origem do recurso não confirmada: apliquei as regras federais por precaução. "
     "Informe a origem em ✏️ Dados da obra para mudar."
@@ -131,6 +131,8 @@ def confirmar_recurso(origem, info):
     for campo in ("aviso", "confirmado_no_formulario", "confirmado_no_bot"):
         origem.pop(campo, None)
     informado = ORIGENS_INFORMADAS.get((info or {}).get("recurso_informado"))
+    if informado == "sem_uniao" and not (info or {}).get("municipal_pelo_formulario"):
+        informado = None  # municipal gravado fora do formulário (botão antigo) não vale
     if informado:
         return {**origem, "tipo": informado, "confirmado_no_formulario": True}
     if origem.get("tipo") not in {"uniao", "misto"}:

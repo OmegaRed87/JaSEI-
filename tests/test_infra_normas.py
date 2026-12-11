@@ -49,6 +49,15 @@ class TestNormasInfraBase(unittest.TestCase):
                    "78": "Fonte nº 101"}
         self._assert_precaucao_federal(trechos.items(), trechos)
 
+    def test_municipal_sem_marca_do_formulario_nao_vale(self):
+        # Astra orc_r7: estado gravado pelo botão antigo (sem o formulário) aplica as regras federais.
+        origem = NE.confirmar_recurso({"tipo": "nao_confirmado"}, {"recurso_informado": "municipal"})
+        self.assertEqual(origem["tipo"], "nao_confirmado")
+        self.assertNotIn("confirmado_no_formulario", origem)
+        pelo_form = NE.confirmar_recurso({"tipo": "nao_confirmado"},
+                                         {"recurso_informado": "municipal", "municipal_pelo_formulario": True})
+        self.assertEqual(pelo_form["tipo"], "sem_uniao")
+
     def test_r5_so_o_formulario_autoriza_regras_municipais(self):
         documentos = [("78", "Fonte nº 101")]
         self._assert_precaucao_federal(documentos, dict(documentos))
@@ -61,7 +70,7 @@ class TestNormasInfraBase(unittest.TestCase):
                 origem = NE.identificar_recurso([("21", texto)])
                 self.assertEqual(origem["tipo"], tipo)
                 self.assertEqual(origem["aviso"], NE.AVISO_ORIGEM_NAO_CONFIRMADA)
-        manual = NE.confirmar_recurso(NE.identificar_recurso(documentos), {"recurso_informado": "municipal"})
+        manual = NE.confirmar_recurso(NE.identificar_recurso(documentos), {"recurso_informado": "municipal", "municipal_pelo_formulario": True, "municipal_pelo_formulario": True})
         self.assertEqual(manual["tipo"], "sem_uniao")
         self.assertNotIn("aviso", manual)
         self.assertIn("GOINFRA", NE.ordem(manual)["I"])
@@ -478,7 +487,7 @@ class TestMontagemInfraNormas(unittest.TestCase):
             ws["A12"], ws["D12"], ws["E12"] = "9.3", "Subtotal", "-"
             wb.save(mods["onerado"])
         alvo = self.p / "r1.xlsx"
-        dados = {"recurso_informado": "municipal"}
+        dados = {"recurso_informado": "municipal", "municipal_pelo_formulario": True, "municipal_pelo_formulario": True}
         r = M.preencher(mods["onerado"], lev_completo(), alvo, "Rua", "onerado", info=dados)
         self.assertIn("cot-DRENAGEM-9.1", r["cotacoes"])
         self.assertNotIn("cot-DRENAGEM-9.2", r["cotacoes"])
@@ -760,7 +769,7 @@ class TestMontagemInfraNormas(unittest.TestCase):
         })["onerado"]
         cot = {"id": "cot-tubo", "tipo": "servico", "especificacao": "Tubo DN 300", "un": "m",
                "servicos": ["DRENAGEM item 9.1"], "referencia": {"codigo": "300"}}
-        info = {"recurso_informado": "municipal", "cotacoes": [cot]}
+        info = {"recurso_informado": "municipal", "municipal_pelo_formulario": True, "cotacoes": [cot]}
         r1, r2 = self.p / "r1.xlsx", self.p / "r2.xlsx"
         M.preencher(modelo, lev_completo(), r1, "Rua", "onerado", info=info)
         with closing(openpyxl.load_workbook(r1)) as wb:
@@ -788,7 +797,7 @@ class TestMontagemInfraNormas(unittest.TestCase):
         cot = {"id": "cot-tubo", "tipo": "servico", "especificacao": "Tubo", "un": "m",
                "servicos": ["DRENAGEM item 9.1", "DRENAGEM!A3"],
                "fornecedores": [{"fornecedor": "Fornecedor da configuração"}]}
-        info = {"recurso_informado": "municipal", "cotacoes": [cot]}
+        info = {"recurso_informado": "municipal", "municipal_pelo_formulario": True, "cotacoes": [cot]}
         r1, r2 = self.p / "r1.xlsx", self.p / "r2.xlsx"
         M.preencher(modelo, lev_completo(), r1, "Rua", "onerado", info=info)
         with closing(openpyxl.load_workbook(r1)) as wb:
@@ -811,7 +820,7 @@ class TestMontagemInfraNormas(unittest.TestCase):
                "servicos": [vinculo], "pesquisa": dict.fromkeys(("I", "II"), "Ausência registrada"),
                "complementar": {"parametro": "III", "documento": "Contrato 10", "preco": 80,
                                 "data": "2026-12-01", "acesso": "2026-12-09"}}
-        info = {"recurso_informado": "municipal", "cotacoes": [cot]}
+        info = {"recurso_informado": "municipal", "municipal_pelo_formulario": True, "cotacoes": [cot]}
         r1, devolvida, r2 = (self.p / f"{nome}.xlsx" for nome in ("r1", "devolvida", "r2"))
         r = M.preencher(modelo, lev_completo(), r1, "Rua", "onerado", info=info)
         self.assertEqual(r["cotacoes"]["cot-tubo"]["preco"], 80)
@@ -837,7 +846,7 @@ class TestMontagemInfraNormas(unittest.TestCase):
         modelo = self._mods(aba_extra="DRENAGEM", linha_extra={
             "A": "9.1", "D": "Tubo DN 300", "E": "m", "G": 2,
         })["onerado"]
-        info = {"recurso_informado": "municipal"}
+        info = {"recurso_informado": "municipal", "municipal_pelo_formulario": True, "municipal_pelo_formulario": True}
         id_ = "cot-DRENAGEM-9.1"
         r1, devolvida, r2 = (self.p / f"{nome}.xlsx" for nome in ("r1", "devolvida", "r2"))
         r = M.preencher(modelo, lev_completo(), r1, "Rua", "onerado", info=info)
@@ -933,7 +942,7 @@ class TestMontagemInfraNormas(unittest.TestCase):
 
         M.gravar_estado_obra("23180000017442", {
             "info": {
-                "recurso_informado": "municipal",
+                "recurso_informado": "municipal", "municipal_pelo_formulario": True,
                 "origem_recurso": {"evidencias": [{"tipo": "indicio_local", "documento": "078", "trecho": "Fonte 101"}]},
                 "ultimas_edicoes": {"SINAPI": "2026-08", "SICRO": "2026-08"},
             }
@@ -985,7 +994,7 @@ class TestMontagemInfraNormas(unittest.TestCase):
     def test_grupo_duvidoso_e_verba_proibida_vao_para_decisoes(self):
         mods = self._mods(aba_extra="SERVIÇOS DIVERSOS",
                           linha_extra={"A": "9.1", "B": "SINAPI", "C": "99", "D": "Verba para apoio", "E": "vb", "G": 1, "H": 100, "I": 122, "J": 122})
-        M.gravar_estado_obra("23180000017442", {"info": {"recurso_informado": "municipal"}})
+        M.gravar_estado_obra("23180000017442", {"info": {"recurso_informado": "municipal", "municipal_pelo_formulario": True, "municipal_pelo_formulario": True}})
         r = M.montar_orcamento("23.18.000001744-2", [], mods, "RUA X", 1, lev=lev_completo())
         self.assertEqual(r["classificacao_grupos"]["SERVIÇOS DIVERSOS"], "duvida")
         self.assertTrue(any("SERVIÇOS DIVERSOS" in d["descricao"] for d in r["decididos"]))
@@ -996,7 +1005,7 @@ class TestMontagemInfraNormas(unittest.TestCase):
         mods = self._mods()
         M.gravar_estado_obra("23180000017442", {
             "info": {
-                "recurso_informado": "municipal",
+                "recurso_informado": "municipal", "municipal_pelo_formulario": True,
                 "ultimas_edicoes": {"SINAPI": "2026-10", "SICRO": "2026-08"},
             }
         })
@@ -1022,7 +1031,7 @@ class TestMontagemInfraNormas(unittest.TestCase):
         wb["BDI"]["B4"] = 0.04
         wb.save(mods["desonerado"])
         wb.close()
-        M.gravar_estado_obra("23180000017442", {"info": {"recurso_informado": "municipal"}})
+        M.gravar_estado_obra("23180000017442", {"info": {"recurso_informado": "municipal", "municipal_pelo_formulario": True, "municipal_pelo_formulario": True}})
         r = M.montar_orcamento("23.18.000001744-2", [], mods, "RUA X", 1, lev=lev_completo())
         self.assertTrue(any("só pelo ISS" in a for a in r["alertas"]), r["alertas"])
 
@@ -1043,7 +1052,7 @@ class TestMontagemInfraNormas(unittest.TestCase):
             ],
         }
         M.gravar_estado_obra("23180000017442", {
-            "info": {"recurso_informado": "municipal", "data_edital": "2026-12-09", "cotacoes": [cotacao]},
+            "info": {"recurso_informado": "municipal", "municipal_pelo_formulario": True, "data_edital": "2026-12-09", "cotacoes": [cotacao]},
         })
         r = M.montar_orcamento("23.18.000001744-2", [], mods, "RUA X", 1, lev=lev_completo())
         cot = next(c for c in r["cotacoes"] if c["id"] == "cot-tubo")

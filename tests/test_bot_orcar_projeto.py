@@ -1278,7 +1278,7 @@ class TestOrcarRetomadaCivil(Base):
         teste.setUp()
         self.addCleanup(teste.doCleanups)
         teste.pasta = M.pasta_obra(DIG)
-        teste.info.update(recurso_informado="municipal",
+        teste.info.update(recurso_informado="municipal", municipal_pelo_formulario=True,
                           equipe=[{"descricao": "Engenheiro", "horas_por_mes": 40, "pessoas": 1}],
                           canteiro=[{"descricao": "Contêiner", "unidades": 1}])
         apoios, _ = servicos_de_apoio(teste.info)

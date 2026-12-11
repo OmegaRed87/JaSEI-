@@ -1269,6 +1269,8 @@ def ler_info(texto, *, civil=False):
                 info["recurso_informado"] = valor
             else:
                 erros.append(f"{k}: informe municipal, união ou misto")
+            # Municipal afrouxa as regras: só vale com esta marca, que só o formulário grava.
+            info["municipal_pelo_formulario"] = info.get("recurso_informado") == "municipal"
             continue
         if norm_rotulo(k) in ("data do edital", "data da autorizacao"):
             from sei_normas_edificacao import data_iso
