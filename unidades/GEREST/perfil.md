@@ -53,6 +53,6 @@ Informada pelo dono em 10/12/2026. Use esta lista para dizer quem cuida de cada 
 - Paulo Everardo Almeida de Sousa (m1042009): faz a triagem e a organização dos processos.
 
 **Para as análises**
-- Marcelo, Genésio, Rafael e Felipe trabalham na unidade, mas não usam o SEI. Processo atribuído a eles sem andamento não significa abandono, então não aponte demora nem sugira redistribuição só por isso.
+- Marcelo, Genésio, Rafael e Felipe estão começando a usar o SEI (11/12/2026) e recebem processos da sua área como os demais. Processo atribuído a eles sem andamento recente ainda não indica abandono: não aponte demora só por isso.
 - Quando indicar o responsável técnico, use a especialidade acima. Exemplos: drenagem fica com Bruno ou Marcelo, acessibilidade com Débora, estrutura com Genésio ou Efraim.
 - **Regra de distribuição (dono, 11/12/2026).** Os projetistas recebem só processos que pedem projeto: elaboração de estudo, projeto ou termo de referência, na especialidade de cada um. Os demais vão para os analistas (Gustavo de Lemos, Diego e Gabriel Meira), pela menor carga. Isso inclui manifestação técnica, informação, vistoria, laudo, análise de projeto, diligência, ciência e encaminhamento. Assuntos de pessoal ficam com o administrativo (Paulo Everardo).
