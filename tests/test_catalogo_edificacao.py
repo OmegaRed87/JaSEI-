@@ -165,6 +165,75 @@ class TestCatalogoEdificacao(unittest.TestCase):
         r = buscar_servico(self.catalogo, {"descricao": descricao, "un": "un"}, fontes={"SINAPI"})
         self.assertIn("999", {ref["codigo"] for ref in r["candidatos"]})
 
+    def test_fts_preserva_sem_fornecimento_antes_dos_dois_limites(self):
+        for i in range(1, 102):
+            escopo = f"com fornecimento do material, variante {i}" if i <= 100 else "sem fornecimento"
+            self.indice("SINAPI", "composicao", str(i), f"Assentamento de tubo {escopo}", "m")
+        preparar_catalogo(self.catalogo, [], EDICOES)
+
+        busca = buscar_servico(self.catalogo, {"descricao": "assentamento de tubo sem fornecimento do material",
+                                             "un": "m"})
+        self.assertIsNone(busca["oficial"])
+        self.assertEqual(len(busca["candidatos"]), 30)
+        self.assertEqual(busca["candidatos"][0]["codigo"], "101")
+
+    def test_fts_preserva_literal_da_consulta_com_sinonimos(self):
+        self.indice("SINAPI", "composicao", "1", "Capina manual", "m²")
+        self.indice("SINAPI", "composicao", "2", "Roçada manual", "m²")
+        preparar_catalogo(self.catalogo, [], EDICOES)
+        busca = buscar_servico(self.catalogo, {"descricao": "Roçada para limpeza de terreno", "un": "m²"})
+        self.assertEqual([ref["codigo"] for ref in busca["candidatos"]], ["2", "1"])
+
+    def test_fts_preserva_objeto_e_bitola_antes_do_qualificador(self):
+        for i in range(1, 101):
+            self.indice("SINAPI", "composicao", str(i), "Montagem de janela sem fornecimento", "un")
+        self.indice("SINAPI", "composicao", "101",
+                    "Instalação de válvula de retenção DN 50 com material fornecido pelo contratante", "un")
+        self.indice("SINAPI", "composicao", "102",
+                    "Instalação de válvula de retenção DN 40 sem fornecimento", "un")
+        preparar_catalogo(self.catalogo, [], EDICOES)
+
+        busca = buscar_servico(self.catalogo, {
+            "descricao": "instalação de válvula de retenção DN 50 sem fornecimento", "un": "un",
+        })
+        self.assertEqual(len(busca["candidatos"]), 30)
+        self.assertEqual([ref["codigo"] for ref in busca["candidatos"][:2]], ["101", "102"])
+
+    def test_candidatos_normalizam_abreviacao_plural_e_bitola_sem_provar_equivalencia(self):
+        for fonte, categoria, codigo, descricao, un in (
+            ("SINAPI", "composicao", "1", "Demolição de alvenaria DN 32", "m2"),
+            ("SINAPI", "composicao", "2", "Demolição de alvenarias DN 25", "m2"),
+            ("SINAPI", "composicao", "3", "Demolição de alvenaria DN 25", "m3"),
+            ("GOINFRA_CIVIS", "servico", "000004", "Demolição de alvenaria DN 25", "m2"),
+        ):
+            self.indice(fonte, categoria, codigo, descricao, un)
+        preparar_catalogo(self.catalogo, [], EDICOES)
+        r = buscar_servico(self.catalogo, {"descricao": "Demol. de alv. DN25", "un": "m²"})
+        self.assertIsNone(r["oficial"])
+        self.assertEqual([ref["codigo"] for ref in r["candidatos"]], ["2", "1", "000004", "3"])
+
+    def test_candidato_por_descricao_historica_aproximada(self):
+        self.indice("SINAPI", "composicao", "100", "Remoção de camada superficial", "m²")
+        uso = {"fonte": "SINAPI", "categoria": "composicao", "codigo": "100", "un": "m²",
+               "descricao": "Limpeza de vegetação com ferramentas manuais",
+               "proveniencia": {"linha": 12}}
+        with patch.object(C, "_modelos", return_value=[([], [uso])]):
+            preparar_catalogo(self.catalogo, [], EDICOES)
+        r = buscar_servico(self.catalogo, {"descricao": "Roçada veg.", "un": "m2"})
+        self.assertIsNone(r["oficial"])
+        self.assertEqual([ref["codigo"] for ref in r["candidatos"]], ["100"])
+
+    def test_historico_limita_referencias_distintas(self):
+        self.indice("SINAPI", "composicao", "100", "Remoção superficial", "m²")
+        self.indice("SINAPI", "composicao", "101", "Tratamento de terreno", "m²")
+        uso = {"fonte": "SINAPI", "categoria": "composicao", "codigo": "100", "un": "m²",
+               "descricao": "Limpeza de vegetação manual", "proveniencia": {"linha": 12}}
+        outro = {**uso, "codigo": "101", "descricao": "Limpeza manual de vegetação com ferramenta"}
+        with patch.object(C, "_modelos", return_value=[([], [uso] * 100 + [outro])]):
+            preparar_catalogo(self.catalogo, [], EDICOES)
+        busca = buscar_servico(self.catalogo, {"descricao": "Roçada e limpeza de vegetação manual", "un": "m²"})
+        self.assertEqual({ref["codigo"] for ref in busca["candidatos"]}, {"100", "101"})
+
     def test_civil_exige_unidade_e_descricao_compativeis(self):
         self.indice("GOINFRA_CIVIS", "servico", "021399", "CONSUMO DE ESGOTO", "m³")
         base = dict(tabela="GOINFRA_CIVIS", cod="021399", descricao="CONSUMO DE ESGOTO")

@@ -16,7 +16,8 @@ import sei_goinfra_comp
 from sei_normas_edificacao import AVISO_UNIAO, FONTES_LOCAIS, divergencia_normativa, ordem, preco_tabela, verba
 import sei_unidades
 from sei_catalogo_edificacao import (
-    CENTAVO, FONTES, REGIMES, _codigo_civil, _descricao, _numero, buscar_servico, unidade_civil,
+    CENTAVO, FONTES, REGIMES, _codigo_civil, _descricao, _linhas_equivalencia, _numero, buscar_servico,
+    gerar_candidatos, resolver_equivalencia, unidade_compativel as _un,
 )
 
 _COMANDO = "adaptar-composicao-edificacao.md"
@@ -41,11 +42,6 @@ def _json(dados):
 
 def _id(tipo, *dados):
     return tipo + "-" + hashlib.sha256(_json(dados).encode()).hexdigest()[:24]
-
-
-def _un(valor):
-    unidade = unidade_civil(valor)
-    return "un" if unidade in ("pc", "peca", "pecas") else unidade
 
 
 def _chave(ref):
@@ -362,7 +358,7 @@ def _custo(componentes, regime):
     return total
 
 
-def _validar(contexto, servico, proposta):
+def _validar(contexto, servico, proposta, *, candidatos=()):
     try:
         if not isinstance(proposta, dict):
             raise _Invalida("proposta de adaptação inválida")
@@ -370,8 +366,22 @@ def _validar(contexto, servico, proposta):
         if _un(servico.get("un")) in _UNIDADES_GENERICAS or _un(base["un"]) != _un(servico["un"]):
             raise _Invalida("unidade produzida incompatível com a unidade do serviço")
         mudancas = proposta.get("mudancas")
-        if not isinstance(mudancas, list) or not mudancas or not all(isinstance(m, dict) for m in mudancas):
-            raise _Invalida("a adaptação precisa identificar as mudanças")
+        if not isinstance(mudancas, list) or not all(isinstance(m, dict) for m in mudancas):
+            raise _Invalida("a proposta precisa informar a lista de mudanças")
+        if not mudancas:
+            if base["categoria"] != FONTES.get(base["fonte"]):
+                raise _Invalida("a escolha exige código de composição ou serviço oficial")
+            if not any(_chave(ref) == _chave(base) for ref in candidatos):
+                raise _Invalida("código oficial fora do recorte do serviço")
+            escolha = proposta.get("escolha")
+            if not isinstance(escolha, dict):
+                raise _Invalida("a escolha exige confiança e justificativa")
+            confianca = _texto(escolha.get("confianca"))
+            justificativa = _texto(escolha.get("justificativa"))
+            if confianca not in ("alta", "média", "baixa") or not justificativa:
+                raise _Invalida("a escolha exige confiança válida e justificativa")
+            return {"validada": True, "estado": "sugerido", "base": base, "custos": _precos(base),
+                    "escolha": {"confianca": confianca, "justificativa": justificativa}}
         por_chave = {_chave_proposta(m.get("componente")): m for m in mudancas}
         if len(por_chave) != len(mudancas):
             raise _Invalida("mais de uma mudança proposta para o mesmo componente")
@@ -412,9 +422,12 @@ def _abrir_catalogo(catalogo):
 
 
 def validar_adaptacao(servico: dict, proposta: dict, catalogo: Path) -> dict:
-    """Valida as diferenças propostas e calcula os custos unitários em Decimal."""
+    """Valida a proposta e calcula os custos unitários em Decimal."""
+    candidatos = ()
+    if isinstance(proposta, dict) and proposta.get("mudancas") == []:
+        candidatos = buscar_servico(catalogo, servico)["candidatos"]
     with closing(_abrir_catalogo(catalogo)) as banco:
-        return _validar(_Catalogo(banco), servico, proposta)
+        return _validar(_Catalogo(banco), servico, proposta, candidatos=candidatos)
 
 
 def _abrir_modelo(contexto, modelo, pilha=frozenset()):
@@ -563,7 +576,7 @@ def _instalados(contexto, grupo):
 
 
 def _referencia_recortada(ref):
-    return {k: ref.get(k) for k in (*_CHAVE, "descricao", "un")}
+    return {k: ref.get(k) for k in (*_CHAVE, "descricao", "un", "descricao_truncada")}
 
 
 def _base_compativel(ref, servico):
@@ -607,7 +620,9 @@ def _propor(numero, contexto, pendentes, dir_rev):
     if not AN.acesso_processo_avulso(numero):
         raise ValueError(AN.US.NEGADO_RESTRITO)
     comando = AN.instrucao_de(_COMANDO, "pedido.json propostas.json", recorte=True)
-    pedido = {"edicoes": contexto.edicoes, "pendentes": [
+    prioridade = [fonte for fonte in FONTES if fonte in contexto.edicoes
+                  and (not contexto.origem or not divergencia_normativa({"fonte": fonte}, contexto.origem))]
+    pedido = {"edicoes": contexto.edicoes, "prioridade_fontes": prioridade, "pendentes": [
         _recorte(contexto, servico, busca["candidatos"]) for servico, busca in pendentes
     ]}
     serializado = _json(pedido)
@@ -735,24 +750,39 @@ class _Resultado:
         self.decididos[-1]["id"] = _id("adequacao", servico["id"], sorted(locais))
         return self.decididos[-1]["id"]
 
-    def fonte_bloqueada(self, servico, refs):
-        pesquisa = self.cotacao(servico, "servico", servico, REGIMES, AVISO_UNIAO)
-        decisao_id = self.decisao(servico, AVISO_UNIAO, cotacoes=[pesquisa])
+    def fonte_bloqueada(self, servico, refs, motivo_rejeicao=None):
+        motivo = AVISO_UNIAO
+        if motivo_rejeicao:
+            motivo += f" Alternativa rejeitada: {motivo_rejeicao}"
+        pesquisa = self.cotacao(servico, "servico", servico, REGIMES, motivo)
+        decisao_id = self.decisao(servico, motivo, cotacoes=[pesquisa])
         self.decididos[-1].update(tipo_normativo="fonte_fora_da_ordem", referencias=refs)
         self.item(servico, "a decidir", dict.fromkeys(REGIMES), decisao_id=decisao_id, cotacoes=[pesquisa],
                   bloqueio_normativo=True, referencias_rejeitadas=refs)
 
-    def oficial(self, servico, ref):
+    def oficial(self, servico, ref, *, escolha=None):
         norma = self.fonte_local(servico, [ref])
         if norma is False:
             return
         custos = _precos(ref)
         faltantes = [regime for regime, preco in custos.items() if preco is None]
         ids = [self.cotacao(servico, "servico", ref, faltantes)] if faltantes else []
-        decisao_id = (self.decisao(servico, "Código oficial com preço de regime indisponível", cotacoes=ids)
-                      if faltantes else None)
-        self.item(servico, "oficial", custos, referencia=ref, cotacoes=ids, decisao_id=decisao_id,
-                  **({"decisao_fonte": norma} if norma else {}))
+        dados = {"decisao_fonte": norma} if norma else {}
+        estado, decisao_id = "oficial", None
+        if escolha:
+            estado = "sugerido"
+            motivo = (f"Confira o código escolhido automaticamente (confiança {escolha['confianca']}: "
+                      f"{escolha['justificativa']})")
+            if faltantes:
+                motivo += ". Código oficial com preço de regime indisponível."
+            self.decisao(servico, motivo, cotacoes=ids)
+            decisao_id = _id("escolha", servico["id"], _chave(ref))
+            self.decididos[-1].update(id=decisao_id, escolha=escolha, exige_confirmacao=True,
+                                      referencia=_referencia_recortada(ref))
+            dados["escolha"] = escolha
+        elif faltantes:
+            decisao_id = self.decisao(servico, "Código oficial com preço de regime indisponível", cotacoes=ids)
+        self.item(servico, estado, custos, referencia=ref, cotacoes=ids, decisao_id=decisao_id, **dados)
 
     def composicao(self, servico, comp, estado, motivo=None):
         refs = [comp["base"], *(ref for dados in comp["por_regime"].values()
@@ -850,7 +880,7 @@ def _reutilizar(contexto, servico, confirmadas):
         fonte = decisao["servico"]
         proposta = {**comp["proposta"], "servico_id": servico["id"]}
         atual = _validar(contexto, fonte, proposta)
-        if not atual["validada"] or _assinatura_receita(atual) != _assinatura_receita(comp):
+        if not atual["validada"] or atual["estado"] == "sugerido" or _assinatura_receita(atual) != _assinatura_receita(comp):
             continue
         revisao = _composicao_validada(servico, proposta, atual)
         revisao = viaveis.setdefault(_assinatura_receita(atual, tecnica=True), revisao)
@@ -873,7 +903,7 @@ def incorporar_confirmada(catalogo: Path, composicao: dict, decisao: dict) -> No
             or comp_id != decisao.get("composicao_id") or decisao.get("id") != _id("decisao", servico["id"], comp_id)):
         return
     atual = validar_adaptacao(servico, proposta, catalogo)
-    if not atual["validada"] or _assinatura_receita(atual) != _assinatura_receita(composicao):
+    if not atual["validada"] or atual["estado"] == "sugerido" or _assinatura_receita(atual) != _assinatura_receita(composicao):
         return
     caminho = _banco_confirmadas()
     caminho.parent.mkdir(parents=True, exist_ok=True)
@@ -923,25 +953,25 @@ def resolver_grupo(numero: str, grupo: list[dict], catalogo: Path, dir_rev: Path
         contexto = _Catalogo(banco, origem_recurso)
         resultado = _Resultado(origem_recurso, contexto.edicoes)
 
+        fontes = {"SINAPI"} if origem_recurso is not None and origem_recurso.get("tipo") != "sem_uniao" else None
+
         def buscar(servico):
-            if origem_recurso is None:
-                return buscar_servico(catalogo, servico), None
             # A sugestão de fonte de uma linha anterior não redefine a prioridade.
-            consulta = {k: servico[k] for k in ("descricao", "un") if k in servico}
-            busca = buscar_servico(catalogo, consulta)
-            ref = busca.get("oficial")
-            restrita = origem_recurso.get("tipo") != "sem_uniao"
-            if restrita:
-                permitida = buscar_servico(catalogo, consulta, fontes={"SINAPI"})
-                if not permitida.get("oficial") and ref and divergencia_normativa(ref, origem_recurso):
-                    return permitida, ref
-                busca = permitida
-            return busca, None
+            consulta = servico if origem_recurso is None else {
+                k: servico[k] for k in ("descricao", "un", "grupo") if k in servico}
+            linhas, homonimos = _linhas_equivalencia(banco, consulta)
+            busca = resolver_equivalencia(consulta, linhas, homonimos, fontes=fontes)
+            proibida = None
+            if fontes and not busca["oficial"]:
+                ref = resolver_equivalencia(consulta, linhas, homonimos)["oficial"]
+                if ref and divergencia_normativa(ref, origem_recurso):
+                    proibida = ref
+            return busca, proibida, linhas
 
         conjuntos, soltos = _instalados(contexto, grupo)
         agrupados = {id_ for conjunto, _, _ in conjuntos for id_ in conjunto["servicos"]}
         for servico, modelo, componentes in conjuntos:
-            busca, _ = buscar(servico)
+            busca, _, _ = buscar(servico)
             if busca["oficial"]:
                 resultado.oficial(servico, busca["oficial"])
             else:
@@ -959,7 +989,7 @@ def resolver_grupo(numero: str, grupo: list[dict], catalogo: Path, dir_rev: Path
                           if verba(servico) else "Serviço ou unidade genérica requer decisão")
                 resultado.decisao(servico, motivo)
                 continue
-            busca, proibida = buscar(servico)
+            busca, proibida, linhas = buscar(servico)
             if proibida:
                 proibidas[id_] = proibida
             if busca["oficial"]:
@@ -977,7 +1007,9 @@ def resolver_grupo(numero: str, grupo: list[dict], catalogo: Path, dir_rev: Path
             if anterior:
                 motivo = "Receita confirmada com insumo sem preço" if None in anterior["custos"].values() else None
                 resultado.composicao(servico, anterior, "confirmada", motivo)
-            elif proibida and not any(ref.get("fonte") == "SINAPI" and ref.get("categoria") == "composicao"
+                continue
+            busca["candidatos"] = gerar_candidatos(banco, servico, linhas, fontes=fontes)
+            if proibida and not any(ref.get("fonte") == "SINAPI" and ref.get("categoria") == "composicao"
                                        for ref in busca["candidatos"]):
                 resultado.fonte_bloqueada(servico, [proibida])
             elif id_ in soltos and not any(_base_compativel(ref, servico) for ref in busca["candidatos"]):
@@ -997,12 +1029,17 @@ def resolver_grupo(numero: str, grupo: list[dict], catalogo: Path, dir_rev: Path
                 else:
                     resultado.cotar_servico(servico, busca["motivo"] or "Sem base viável na data-base")
                 continue
-            adaptacao = _validar(contexto, servico, proposta)
-            if adaptacao["validada"]:
+            adaptacao = _validar(contexto, servico, proposta, candidatos=busca["candidatos"])
+            if adaptacao["validada"] and adaptacao["estado"] == "sugerido":
+                resultado.oficial(servico, adaptacao["base"], escolha=adaptacao["escolha"])
+            elif adaptacao["validada"]:
                 comp = _composicao_validada(servico, proposta, adaptacao)
                 motivo = ("Confirme expressamente a referência técnica e o coeficiente"
                           if comp["confirmacao_expressa"] else "Confira a nova composição adaptada")
                 resultado.composicao(servico, comp, "a decidir", motivo)
+            elif proibida := proibidas.get(servico["id"]):
+                motivo = adaptacao["motivo"]
+                resultado.fonte_bloqueada(servico, [proibida], None if motivo == AVISO_UNIAO else motivo)
             elif adaptacao["motivo"] == AVISO_UNIAO:
                 resultado.fonte_bloqueada(servico, [proposta["base"]])
             else:

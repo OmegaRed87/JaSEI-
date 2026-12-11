@@ -43,6 +43,49 @@ def unidade_civil(valor):
             "m^2": "m2", "m^3": "m3"}.get(un, un)
 
 
+def unidade_compativel(valor):
+    un = unidade_civil(valor)
+    return "un" if un in ("pc", "peca", "pecas") else un
+
+
+_TERMOS_OBRA = {
+    "alv": "alvenaria", "demol": "demolicao", "pint": "pintura", "rev": "revestimento",
+    "elet": "eletroduto eletrico", "imperm": "impermeabilizacao", "inst": "instalacao",
+    "fornec": "fornecimento", "assent": "assentamento", "tub": "tubulacao",
+    "escav": "escavacao", "conc": "concreto", "arg": "argamassa", "veg": "vegetacao",
+    "capina": "limpeza vegetacao", "rocada": "limpeza vegetacao",
+    "demolicoes": "demolicao", "instalacoes": "instalacao", "eletrica": "eletrico",
+    "impermeabilizacoes": "impermeabilizacao", "escavacoes": "escavacao",
+    "tubulacoes": "tubulacao", "vegetacoes": "vegetacao",
+}
+_SEM_PESO = {"a", "ao", "as", "da", "das", "de", "do", "dos", "e", "em", "o",
+             "os", "na", "no", "ou", "para", "por", "um", "uma"}
+
+
+def _termos_busca(valor):
+    tokens = re.findall(r"\d+(?:[./]\d+)*|[^\W\d_]+", _descricao(valor))
+    termos = []
+    for token in tokens:
+        if token in _SEM_PESO:
+            continue
+        singular = token
+        if len(token) > 3 and token.endswith(("as", "os", "es", "is", "us")):
+            singular = token[:-1]
+        if token in {"capina", "rocada"}:
+            termos.append(token)
+        termos.extend(_TERMOS_OBRA.get(token, _TERMOS_OBRA.get(singular, singular)).split())
+    return termos
+
+
+def _termo_fts(termo):
+    return termo.replace("/", "barra").replace(".", "ponto")
+
+
+def _texto_fts(valor):
+    # O separador interno mantém bitolas como 1/2 e números decimais em um único termo FTS.
+    return " ".join(map(_termo_fts, _termos_busca(valor)))
+
+
 def _numero(valor):
     try:
         numero = Decimal(_texto(valor).replace(",", "."))
@@ -400,7 +443,7 @@ def _estado_arquivo(caminho):
 
 def _estado(arquivos, edicoes):
     indices = [p for fonte, mes in edicoes.items() for p in _caminhos_indice(fonte, mes)]
-    return {"versao": 5, "versao_validacao_civil": U._VERSAO_VALIDACAO_CIVIL, "edicoes": edicoes,
+    return {"versao": 7, "versao_validacao_civil": U._VERSAO_VALIDACAO_CIVIL, "edicoes": edicoes,
             "arquivos": {str(p): _estado_arquivo(p) for p in [*arquivos, *indices]},
             "sinapi": U.entradas_sinapi_civil(edicoes["SINAPI"]) if "SINAPI" in edicoes else {},
             "goinfra_civis": U.entradas_civis(edicoes["GOINFRA_CIVIS"]) if "GOINFRA_CIVIS" in edicoes else {},
@@ -429,7 +472,7 @@ def _inserir(banco, ref):
         (ref["fonte"], ref["mes"], ref["categoria"], chave, descricao, un, bool(ref.get("descricao_truncada")),
          json.dumps(ref, ensure_ascii=False)),
     ).lastrowid
-    banco.execute("INSERT INTO termos(rowid, descricao) VALUES (?,?)", (linha, descricao))
+    banco.execute("INSERT INTO termos(rowid, descricao) VALUES (?,?)", (linha, _texto_fts(descricao)))
 
 
 def _importar_fonte(banco, fonte, mes, estado_indices):
@@ -455,6 +498,7 @@ def _indexar(banco, modelos, edicoes, estado):
         CREATE INDEX por_descricao_truncada ON referencias(unidade, descricao) WHERE truncada=1;
         CREATE VIRTUAL TABLE termos USING fts5(descricao);
         CREATE TABLE usos_modelo(fonte TEXT, categoria TEXT, codigo TEXT, descricao TEXT, unidade TEXT, dados TEXT);
+        CREATE VIRTUAL TABLE termos_usos USING fts5(descricao);
         CREATE INDEX uso_por_descricao ON usos_modelo(descricao, unidade);
     """)
     pendencias = {}
@@ -471,10 +515,12 @@ def _indexar(banco, modelos, edicoes, estado):
         for bloco in blocos:
             locais.setdefault(bloco["codigo"], []).append(bloco)
         for uso in usos:
-            banco.execute("INSERT INTO usos_modelo VALUES (?,?,?,?,?,?)",
+            linha = banco.execute("INSERT INTO usos_modelo VALUES (?,?,?,?,?,?)",
                           (uso["fonte"], uso["categoria"], _codigo_civil(uso["fonte"], uso["codigo"], None),
                            _descricao(uso["descricao"]), unidade_civil(uso["un"]),
-                           json.dumps(uso, ensure_ascii=False)))
+                           json.dumps(uso, ensure_ascii=False))).lastrowid
+            banco.execute("INSERT INTO termos_usos(rowid, descricao) VALUES (?,?)",
+                          (linha, _texto_fts(uso["descricao"])))
             if uso["fonte"] == "propria":
                 for bloco in locais.get(uso["codigo"], []):
                     bloco["usos"].append(uso["proveniencia"])
@@ -518,50 +564,166 @@ def preparar_catalogo(destino: Path, modelos: list[Path], data_base: dict[str, s
     return destino
 
 
-def buscar_servico(catalogo: Path, servico: dict, *, fontes=None) -> dict:
-    """Retorna equivalências comprovadas e até 12 candidatos para conferência."""
+_LIMITE_CANDIDATOS = 30
+
+
+def _qualificadores(valor):
+    termos = _termos_busca(valor)
+    return {(a, b) for a, b in zip(termos, termos[1:]) if a in {"com", "sem"}}
+
+
+def _candidatos_fts(banco, servico, fontes, un):
+    descricao_consulta = servico.get("descricao")
+    qualificadores = _qualificadores(descricao_consulta)
+    termos = set(_texto_fts(descricao_consulta).split()) - {"com", "sem"}
+    apoio = set(_texto_fts(servico.get("grupo")).split()) - termos
+    if not termos:
+        return {}
+    consulta = " OR ".join(f'"{t}"' for t in sorted(termos)[:24])
+    unidades = ("un", "pc", "peca", "pecas") if unidade_compativel(un) == "un" else (un,) * 4
+    tem_historico = banco.execute("SELECT 1 FROM sqlite_master WHERE name='termos_usos'").fetchone()
+    # Catálogos antigos continuam consultáveis até a próxima publicação por preparar_catalogo.
+    if not tem_historico:
+        originais = re.findall(r"[^\W_]+", _descricao(servico.get("descricao")))
+        consulta = " OR ".join([consulta, *(f'"{t}"' for t in originais[:24])])
+    medidas = {t for t in termos if t[0].isdigit()}
+    literais = termos & {"capina", "rocada"}
+    termos_escopo = set(_texto_fts("material materiais fornecimento fornecimentos").split())
+    objeto = termos - medidas - termos_escopo
+    objeto -= {_termo_fts(b) for _, b in qualificadores}
+
+    def relevancia(encontrados):
+        return len(objeto & encontrados), len(medidas & encontrados), len(literais & encontrados)
+
+    def nota_objeto(descricao):
+        palavras, bitolas, literais_ok = relevancia(set(_texto_fts(descricao).split()))
+        return (palavras * (len(medidas) + 1) + bitolas) * (len(literais) + 1) + literais_ok
+
+    banco.create_function("nota_objeto", 1, nota_objeto, deterministic=True)
+    candidatos = {}
+    ordem_escopo = ordem_escopo_historico = ""
+    if qualificadores:
+        opostos = {("sem" if a == "com" else "com", b) for a, b in qualificadores} - qualificadores
+
+        def nota_escopo(descricao):
+            encontrados = _qualificadores(descricao)
+            return len(qualificadores & encontrados) - len(opostos & encontrados)
+
+        banco.create_function("nota_escopo", 1, nota_escopo, deterministic=True)
+        ordem_escopo = "nota_escopo(r.descricao) DESC, "
+        ordem_escopo_historico = "nota_escopo(oficial) DESC, "
+    for fonte, categoria in FONTES.items():
+        if fontes is not None and fonte not in fontes:
+            continue
+        consultas = [(f"""
+            SELECT r.id, r.dados, r.descricao, r.descricao FROM termos JOIN referencias r ON r.id=termos.rowid
+            WHERE termos MATCH ? AND r.fonte=? AND r.categoria=?
+            ORDER BY (r.unidade IN (?,?,?,?)) DESC, nota_objeto(r.descricao) DESC, {ordem_escopo}rank, r.id LIMIT 90
+        """, (consulta, fonte, categoria, *unidades)), (f"""
+            SELECT r.id, r.dados, r.descricao, r.descricao FROM termos JOIN referencias r ON r.id=termos.rowid
+            WHERE termos MATCH ? AND r.fonte=? AND r.categoria<>?
+            ORDER BY nota_objeto(r.descricao) DESC, {ordem_escopo}rank, r.id LIMIT 12
+        """, (consulta, fonte, categoria))]
+        if tem_historico:
+            consultas.append((f"""
+                SELECT id, dados, descricao, oficial FROM (
+                    SELECT r.id, r.dados, u.descricao, r.descricao AS oficial, rank AS relevancia,
+                           (r.unidade IN (?,?,?,?)) AS unidade_ok,
+                           nota_objeto(u.descricao) AS objeto,
+                           ROW_NUMBER() OVER (PARTITION BY r.id ORDER BY
+                               nota_objeto(u.descricao) DESC, rank, u.rowid) AS posicao
+                    FROM termos_usos
+                    JOIN usos_modelo u ON u.rowid=termos_usos.rowid
+                    JOIN referencias r ON r.fonte=u.fonte AND r.categoria=u.categoria AND r.codigo=u.codigo
+                      AND json_extract(r.dados, '$.codigo')=json_extract(u.dados, '$.codigo')
+                    WHERE termos_usos MATCH ? AND r.fonte=? AND r.categoria=? AND r.unidade=u.unidade
+                ) AS r
+                WHERE posicao=1
+                ORDER BY unidade_ok DESC, objeto DESC, {ordem_escopo_historico}relevancia, id
+                LIMIT 90
+            """, (*unidades, consulta, fonte, categoria)))
+        for sql, params in consultas:
+            for id_, dados, descricao, oficial in banco.execute(sql, params):
+                encontrados = set(_texto_fts(descricao).split()) - {"com", "sem"}
+                comuns = termos & encontrados
+                escopo = nota_escopo(oficial) if qualificadores else 0
+                nota = (*relevancia(encontrados), escopo, len(comuns), len(apoio & encontrados),
+                        len(comuns) / len(encontrados) if encontrados else 0)
+                if id_ not in candidatos or nota > candidatos[id_][1]:
+                    candidatos[id_] = dados, nota
+    return candidatos
+
+
+def _linhas_equivalencia(banco, servico):
+    descricao = _descricao(servico.get("descricao"))
+    un = unidade_civil(servico.get("un") or servico.get("unidade"))
+    codigo = _texto(servico.get("codigo") or servico.get("cod"))
+    codigo_civil = _codigo_civil("GOINFRA_CIVIS", codigo, None)
+    linhas = dict(banco.execute("SELECT id,dados FROM referencias WHERE descricao=? AND unidade=?", (descricao, un)))
+    # O nome histórico ajuda a encontrar o código. A equivalência usa a descrição da edição selecionada.
+    linhas.update(banco.execute("""
+        SELECT r.id, r.dados FROM usos_modelo u JOIN referencias r
+        ON r.fonte=u.fonte AND r.categoria=u.categoria AND r.codigo=u.codigo
+        WHERE u.descricao=? AND u.unidade=? AND r.unidade=u.unidade AND u.fonte<>'propria'
+    """, (descricao, un)))
+    linhas.update(banco.execute("""
+        SELECT id, dados FROM referencias WHERE truncada=1 AND unidade=?
+          AND substr(?, 1, length(descricao))=descricao
+    """, (un, descricao)))
+    homonimos = set(banco.execute("""
+        SELECT DISTINCT r.fonte, r.codigo FROM referencias r JOIN referencias h
+        ON h.codigo=r.codigo AND h.fonte=r.fonte AND h.categoria<>r.categoria
+        WHERE (r.descricao=? AND r.unidade=?)
+           OR (r.codigo=? OR (r.codigo=? AND r.fonte='GOINFRA_CIVIS'))
+    """, (descricao, un, codigo, codigo_civil)))
+    if codigo:
+        linhas.update(banco.execute(
+            "SELECT id,dados FROM referencias WHERE codigo=? OR (codigo=? AND fonte='GOINFRA_CIVIS')",
+            (codigo, codigo_civil)))
+    return linhas, homonimos
+
+
+def gerar_candidatos(banco, servico, linhas, *, fontes=None):
+    un = unidade_civil(servico.get("un") or servico.get("unidade"))
+    aproximados = _candidatos_fts(banco, servico, fontes, un)
+    notas = {id_: nota for id_, (_, nota) in aproximados.items()}
+    prioridade = {f: i for i, f in enumerate(FONTES)}
+    candidatos = {**{id_: dados for id_, (dados, _) in aproximados.items()}, **linhas}
+    refs = [(id_, json.loads(dados)) for id_, dados in candidatos.items()]
+    if fontes is not None:
+        refs = [(id_, ref) for id_, ref in refs if ref["fonte"] == "propria" or ref["fonte"] in fontes]
+    refs.sort(key=lambda par: (
+        unidade_compativel(par[1]["un"]) != unidade_compativel(un),
+        prioridade.get(par[1]["fonte"], len(prioridade)),
+        par[1]["categoria"] != FONTES.get(par[1]["fonte"]),
+        par[0] not in linhas,
+        tuple(-v for v in notas.get(par[0], (0,) * 7)),
+        par[0],
+    ))
+    refs = [ref for _, ref in refs]
+    # Preserve alternativas oficiais de outras fontes e insumos para as adaptações.
+    reservadas = []
+    for f, tipo in FONTES.items():
+        reservadas.extend([r for r in refs if r["fonte"] == f and r["categoria"] == tipo
+                           and unidade_compativel(r["un"]) == unidade_compativel(un)][:5])
+    reservadas.extend([r for r in refs if r["fonte"] in FONTES
+                       and r["categoria"] != FONTES[r["fonte"]]][:4])
+    ids_reservados = {id(r) for r in reservadas}
+    escolhidas = [r for r in refs if id(r) not in ids_reservados][:_LIMITE_CANDIDATOS - len(reservadas)]
+    ids_escolhidos = ids_reservados | {id(r) for r in escolhidas}
+    return [r for r in refs if id(r) in ids_escolhidos]
+
+
+def resolver_equivalencia(servico, linhas, homonimos, *, fontes=None):
     descricao = _descricao(servico.get("descricao"))
     un = unidade_civil(servico.get("un") or servico.get("unidade"))
     fonte = _texto(servico.get("fonte")).upper()
     mes = servico.get("mes")
     categoria = _descricao(servico.get("categoria")).replace(" ", "_")
     codigo = _texto(servico.get("codigo") or servico.get("cod"))
-    codigo_civil = _codigo_civil("GOINFRA_CIVIS", codigo, None)
-    termos = list(dict.fromkeys(re.findall(r"[^\W_]+", descricao)))[:24]
-    with closing(sqlite3.connect(Path(catalogo).resolve().as_uri() + "?mode=ro", uri=True)) as banco:
-        linhas = dict(banco.execute("SELECT id,dados FROM referencias WHERE descricao=? AND unidade=?", (descricao, un)))
-        # O nome histórico ajuda a encontrar o código. A equivalência usa a descrição da edição selecionada.
-        linhas.update(banco.execute("""
-            SELECT r.id, r.dados FROM usos_modelo u JOIN referencias r
-            ON r.fonte=u.fonte AND r.categoria=u.categoria AND r.codigo=u.codigo
-            WHERE u.descricao=? AND u.unidade=? AND r.unidade=u.unidade AND u.fonte<>'propria'
-        """, (descricao, un)))
-        linhas.update(banco.execute("""
-            SELECT id, dados FROM referencias WHERE truncada=1 AND unidade=?
-              AND substr(?, 1, length(descricao))=descricao
-        """, (un, descricao)))
-        homonimos = set(banco.execute("""
-            SELECT DISTINCT r.fonte, r.codigo FROM referencias r JOIN referencias h
-            ON h.codigo=r.codigo AND h.fonte=r.fonte AND h.categoria<>r.categoria
-            WHERE (r.descricao=? AND r.unidade=?)
-               OR (r.codigo=? OR (r.codigo=? AND r.fonte='GOINFRA_CIVIS'))
-        """, (descricao, un, codigo, codigo_civil)))
-        if codigo:
-            linhas.update(banco.execute(
-                "SELECT id,dados FROM referencias WHERE codigo=? OR (codigo=? AND fonte='GOINFRA_CIVIS')",
-                (codigo, codigo_civil)))
-        if termos and (fontes is None or fontes):
-            consulta = " OR ".join(f'"{t}"' for t in termos)
-            permitidas = sorted(fontes) if fontes is not None else []
-            filtro = f"AND r.fonte IN ({','.join('?' for _ in permitidas)})" if permitidas else ""
-            linhas.update(banco.execute(f"""
-                SELECT r.id, r.dados FROM termos JOIN referencias r ON r.id=termos.rowid
-                WHERE termos MATCH ? {filtro} ORDER BY (r.unidade = ?) DESC, rank, r.id LIMIT 12
-            """, (consulta, *permitidas, un)))
-    refs = [json.loads(ref) for ref in linhas.values()]
+    refs = [json.loads(dados) for dados in linhas.values()]
     if fontes is not None:
         refs = [ref for ref in refs if ref["fonte"] == "propria" or ref["fonte"] in fontes]
-
     def chave_ok(ref):
         return (
             (not fonte or ref["fonte"].upper() == fonte)
@@ -573,7 +735,7 @@ def buscar_servico(catalogo: Path, servico: dict, *, fontes=None) -> dict:
     def equivalente(ref):
         return bool(descricao and un and _descricao(ref["descricao"]) == descricao and unidade_civil(ref["un"]) == un)
 
-    resultado = {"oficial": None, "propria": None, "candidatos": refs[:12], "motivo": None}
+    resultado = {"oficial": None, "propria": None, "motivo": None}
     if un in ("", "-", "vb", "vg", "verba", "global", "gl", "s/u", "sem unidade"):
         resultado["motivo"] = "serviço ou unidade genérica requer decisão"
         return resultado
@@ -583,7 +745,6 @@ def buscar_servico(catalogo: Path, servico: dict, *, fontes=None) -> dict:
         truncadas = [ref for ref in da_fonte if ref.get("descricao_truncada") and unidade_civil(ref["un"]) == un
                      and (codigo or descricao.startswith(_descricao(ref["descricao"])))]
         if truncadas:
-            resultado["candidatos"] = (truncadas + [ref for ref in refs if ref not in truncadas])[:12]
             resultado["motivo"] = f"descrição oficial truncada em {f}: confirme a referência"
             return resultado
         candidatas = [ref for ref in da_fonte if equivalente(ref)]
@@ -606,3 +767,12 @@ def buscar_servico(catalogo: Path, servico: dict, *, fontes=None) -> dict:
         resultado["motivo"] = ("mais de uma composição própria equivalente: confirme a receita"
                                if len(proprias) > 1 else "nenhuma equivalência comprovada na data-base")
     return resultado
+
+
+def buscar_servico(catalogo: Path, servico: dict, *, fontes=None) -> dict:
+    """Retorna equivalências comprovadas e até 30 candidatos para conferência."""
+    with closing(sqlite3.connect(Path(catalogo).resolve().as_uri() + "?mode=ro", uri=True)) as banco:
+        linhas, homonimos = _linhas_equivalencia(banco, servico)
+        busca = resolver_equivalencia(servico, linhas, homonimos, fontes=fontes)
+        busca["candidatos"] = gerar_candidatos(banco, servico, linhas, fontes=fontes)
+    return busca

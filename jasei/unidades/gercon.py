@@ -1383,8 +1383,11 @@ def _texto_orcamento_civil(numero, r):
         linhas.append("Os regimes têm o mesmo total.")
     else:
         linhas.append("⏳ Faltam dados para comparar os regimes.")
-    a_decidir = sum(d.get("decisao") == "a decidir" for d in r.get("decididos", []))
-    linhas.append(f"👤 {a_decidir} a decidir · {N.plural(r.get('divergencias', 0), 'divergência')} no levantamento.")
+    pendentes = [d for d in r.get("decididos", []) if d.get("decisao") == "a decidir"]
+    sugeridos = sum(bool(d.get("escolha")) for d in pendentes)
+    conferencia = f" · {N.plural(sugeridos, 'código sugerido', 'códigos sugeridos')} para conferir" if sugeridos else ""
+    linhas.append(f"👤 {len(pendentes) - sugeridos} a decidir{conferencia} · "
+                  f"{N.plural(r.get('divergencias', 0), 'divergência')} no levantamento.")
     linhas.extend(f"• {N.esc(a)}" for a in r.get("alertas", [])[:LIMITE_ALERTAS])
     mes = N.esc(r.get("mes_planilha") or "a confirmar")
     linhas.append(f"📅 Preveja no edital o índice de reajuste vinculado à data-base do orçamento ({mes}).")
@@ -1398,7 +1401,8 @@ def _enviar_orcamento(numero, r, sug, digitos):
     dec = r.get("decididos") or []
     # sem total em R$: itens que mexem nas mesmas linhas (área e espessura) contariam duas vezes
     a_dec = sum(1 for d in dec if d.get("decisao") == "a decidir")
-    acoes = ([N.b(f"👤 Decisões ({N.plural(len(dec), 'item', 'itens')} · {a_dec} a decidir)", f"od:lst:{digitos}:1")]
+    pendencia = "pendentes" if r.get("modalidade") == "retomada_edificacao" else "a decidir"
+    acoes = ([N.b(f"👤 Decisões ({N.plural(len(dec), 'item', 'itens')} · {a_dec} {pendencia})", f"od:lst:{digitos}:1")]
              if dec else []) + [
         N.b("📎 Juntar ao SEI", f"oj:sei:{digitos}")]
     origem = r.get("origem_recurso") or {}
@@ -1800,7 +1804,7 @@ def _grupos_civis(numero, pasta, servicos, catalogo, db, assinatura_catalogo, or
     recortes = {}
     for grupo in blocos.values():
         grupo = sorted(grupo, key=lambda s: s["id"])
-        chave = assinatura([3, db, assinatura_catalogo, comando, grupo, origem_recurso])
+        chave = assinatura([4, db, assinatura_catalogo, comando, grupo, origem_recurso])
         recortes[chave] = grupo
     manifesto = etapas.abrir(numero, tarefa, assinatura={"grupos": sorted(recortes)}, pendentes=recortes)
     saida = []
@@ -2538,10 +2542,22 @@ def _decididos(digitos):
 def _decisao_atual(it, decisoes):
     """(decisão gravada para o item, True se o valor do robô mudou mais de 2 % desde ela: volta a "a decidir")."""
     M = _montagem()
+    if it.get("decisao") == "inaplicável":
+        return it, False
     d = next((x for x in decisoes if x.get("id") == it["id"]), None)
     if not d and (legada := it.get("id_decisao_legada")):
         d = next((x for x in decisoes if x.get("id") == legada
                   and all(x.get(k) == it.get(k) for k in ("rev", "decisao", "justificativa", "quando"))), None)
+    if d and it["id"].startswith("escolha-"):
+        from sei_planilha_edificacao import correcao_quantidade_escolha, evidencia_escolha
+
+        evidencia = evidencia_escolha(it.get("referencia"))
+        if (d["decisao"] not in ("manter", "retirar") or d["decisao"] == "manter"
+                and (not evidencia or d.get("evidencia_escolha") != evidencia)):
+            return None, False
+        if (d["decisao"] == "manter" and d.get("correcao_quantidade")
+                and not correcao_quantidade_escolha(d, it.get("valor"))):
+            return None, True
     if d and it["id"] == "matriz-riscos" and d.get("documentos_matriz") != it.get("documentos_matriz"):
         return None, False
     ant, v = (d or {}).get("valor_robo"), it.get("valor")
@@ -2582,7 +2598,7 @@ def lista_decisoes(digitos, pagina=1, msg_id=None):
     pagina = min(max(pagina, 1), paginas)
     l = [f"🧑‍💼 <b>Decisões do orçamentista</b> · R{rev} · processo {N.esc(numero_do_processo(digitos))}",
          "",
-         "Calculei estes itens sem todos os dados no projeto. Decida cada um: manter, retirar ou alterar o valor. "
+         "Abra cada item para ver as ações disponíveis. "
          "O maior valor em R$ vem primeiro.",
          f"⏳ {a_decidir} a decidir · decididos: {len(itens) - a_decidir} de {len(itens)}"]
     if voltaram:
@@ -2596,8 +2612,10 @@ def lista_decisoes(digitos, pagina=1, msg_id=None):
     itens_b = []
     for i in range(ini, min(ini + POR_PAGINA_DECISOES, len(itens))):
         d, mudou = atuais[i]
-        marca = "⚠️" if mudou else MARCA_DECISAO.get((d or {}).get("decisao"), "⏳")
-        itens_b.append(N.b(f"{marca} {_brl(itens[i].get('rs'))} · {itens[i]['descricao'][:45]}",
+        item = itens[i]
+        marca = "⚠️" if mudou else MARCA_DECISAO.get((d or {}).get("decisao"), "⏳" if not d else "—")
+        rotulo = "Código sugerido · " if item.get("escolha") and not d else ""
+        itens_b.append(N.b(f"{marca} {_brl(item.get('rs'))} · {rotulo}{item['descricao'][:45]}",
                            f"od:it:{digitos}:{rev}:{i}"))
     teclado = [[x] for x in itens_b]                     # um por fileira: valor + descrição legíveis
     if paginas > 1:
@@ -2620,7 +2638,9 @@ def tela_item_decisao(digitos, rev, i, msg_id=None, aviso=""):
     it = _item_da_lista(digitos, rev, i)
     if not it:
         return
-    d, mudou = _decisao_atual(it, M.estado_obra(digitos).get("decisoes") or [])
+    estado = M.estado_obra(digitos)
+    civil = estado.get("modalidade") == "retomada_edificacao"
+    d, mudou = _decisao_atual(it, estado.get("decisoes") or [])
     origem = it.get("origem") or ""
     for prefixo, rotulo in (("premissa declarada —", "📌 Premissa (adotei sem dado do projeto):"),
                             ("sugestão do robô —", "ℹ️ Sugestão minha:")):
@@ -2631,23 +2651,40 @@ def tela_item_decisao(digitos, rev, i, msg_id=None, aviso=""):
         origem = f"De onde veio: {origem}"
     _, itens = _decididos(digitos)
     l = [f"🧑‍💼 <b>{N.esc(it['descricao'])}</b>", f"Item {i + 1} de {len(itens)} · R{rev}", "",
-         f"Valor que calculei: <b>{_num_br(it.get('valor'))} {N.esc(it.get('unidade') or '')}</b>",
+         f"{'Quantidade' if civil else 'Valor'} que calculei: "
+         f"<b>{_num_br(it.get('valor'))} {N.esc(it.get('unidade') or '')}</b>",
          f"Peso no orçamento onerado: <b>{_brl(it.get('rs'))}</b>", N.esc(origem[:900]), ""]
+    ref = it.get("referencia")
+    if it.get("escolha") and ref:
+        l.insert(5, N.esc(f"Código {ref.get('codigo', '—')} · {ref.get('fonte', '—')} {ref.get('mes', '—')} · "
+                          f"{ref.get('descricao', '—')} ({ref.get('un', '—')})"))
+        if ref.get("descricao_truncada"):
+            l.insert(6, "⚠️ Descrição oficial truncada. Confira o escopo na fonte antes de confirmar.")
+    elif it.get("escolha"):
+        l.insert(5, "⚠️ Referência oficial indisponível. Toque em Refazer decisões para atualizar.")
+    if it.get("quantidade_revisada") is not None:
+        l.append(f"Quantidade revisada: <b>{_num_br(it['quantidade_revisada'])} "
+                 f"{N.esc(it.get('unidade') or '')}</b>. {N.esc(it.get('justificativa_quantidade') or '')}")
     if mudou:
         l.append("⚠️ O valor que calculei mudou mais de 2 % desde a decisão anterior. Decida de novo.")
-    if d:
+    inaplicavel = it.get("decisao") == "inaplicável"
+    if inaplicavel:
+        l.append(f"Inaplicável. {N.esc(it.get('justificativa') or '')}")
+    elif d:
         l.append(f"{MARCA_DECISAO[d['decisao']]} {N.esc(M.frase_decisao(d).rstrip(' —'))} ({N.esc(d.get('servidor') or '')})")
     else:
         l.append("⏳ A decidir.")
     if aviso:
         l.append(aviso)
     a = f"{digitos}:{rev}:{i}"
-    acoes = [N.b("✅ Manter", f"od:m:{a}")]
-    if not it["id"].startswith(("norma:", "edicao-")):
+    manter = "✅ Confirmar código" if it.get("escolha") else "✅ Manter"
+    acoes = [N.b(manter, f"od:m:{a}")] if not inaplicavel and (not it.get("escolha") or ref) else []
+    if not inaplicavel and not it["id"].startswith(("norma:", "edicao-")):
         acoes.append(N.b("✖️ Retirar", f"od:r:{a}"))
-        if it.get("tipo_normativo") != "adequacao_fonte":
-            acoes.append(N.b("✏️ Alterar", f"od:a:{a}"))
-    teclado = [acoes]
+        if not it["id"].startswith("escolha-") and it.get("tipo_normativo") != "adequacao_fonte":
+            alterar = "✏️ Alterar quantidade" if civil else "✏️ Alterar"
+            acoes.append(N.b(alterar, f"od:a:{a}"))
+    teclado = [acoes] if acoes else []
     if d and d["decisao"] == "manter" and not d.get("justificativa"):
         teclado.append([N.b("💬 Motivo", f"od:j:{a}")])
     teclado.append([N.b("◀️ Voltar", f"od:lst:{digitos}:{i // POR_PAGINA_DECISOES + 1}"), N.b("🏠 Início", "aj:inicio")])
@@ -2688,6 +2725,8 @@ def gravar_decisao(digitos, it, rev, decisao, novo_valor=None, justificativa="")
             atual, itens = _decididos(digitos)
             if atual != rev or not any(item["id"] == it["id"] for item in itens):
                 return "use a lista de decisões da revisão atual"
+            if it["id"].startswith("escolha-") and decisao not in ("manter", "retirar"):
+                return "use Confirmar código ou Retirar. A quantidade pode ser corrigida na aba Orçamento"
             if decisao == "alterar":
                 valor = M.numero(novo_valor)
                 if valor is None or not 0 <= valor < float("inf"):
@@ -2695,6 +2734,25 @@ def gravar_decisao(digitos, it, rev, decisao, novo_valor=None, justificativa="")
                 d["novo_valor"] = valor
             r = _ler_json_orcamento(M.pasta_obra(digitos) / f"R{rev}" / "resultado.json")
             item_atual = next(item for item in itens if item["id"] == it["id"])
+            if item_atual.get("decisao") == "inaplicável":
+                return "esta decisão é inaplicável porque o serviço foi retirado"
+            desfaz_retirada = False
+            if it["id"].startswith("escolha-"):
+                from sei_planilha_edificacao import correcao_quantidade_escolha, evidencia_escolha
+
+                d["valor_robo"] = item_atual.get("valor")
+                if decisao == "manter":
+                    evidencia = evidencia_escolha(item_atual.get("referencia"))
+                    if not evidencia:
+                        return "refaça as decisões para carregar a referência oficial antes de confirmar"
+                    d["evidencia_escolha"] = evidencia
+                anterior = next((x for x in est.get("decisoes") or [] if x["id"] == it["id"]), {})
+                desfaz_retirada = (decisao == "manter" and item_atual.get("decisao") == "retirar"
+                                    and item_atual.get("servico_id") and anterior.get("decisao") == "retirar")
+                correcao = correcao_quantidade_escolha(anterior, d["valor_robo"])
+                if correcao:
+                    d["correcao_quantidade"] = {k: correcao.get(k) for k in
+                                                ("novo_valor", "justificativa", "rev", "quando", "valor_robo")}
             if it["id"] in {"art-orcamento", "matriz-riscos", "recurso-misto"}:
                 if decisao != "manter" or not d["justificativa"]:
                     return "use Manter e informe o documento ou a providência adotada"
@@ -2704,11 +2762,13 @@ def gravar_decisao(digitos, it, rev, decisao, novo_valor=None, justificativa="")
                 if (decisao == "manter" and not d["justificativa"] or decisao not in ("manter", "retirar")
                         or decisao == "retirar" and it["id"].startswith("edicao-")):
                     return "use Manter e registre o motivo técnico"
-            elif decisao != "retirar" and (not any(i["id"] == item_atual.get("servico_id") for i in r.get("itens", []))
+            elif decisao != "retirar" and not desfaz_retirada and (
+                    not any(i["id"] == item_atual.get("servico_id") for i in r.get("itens", []))
                     or it["id"].startswith("bdi-") or item_atual.get("tipo_normativo") == "fonte_fora_da_ordem"):
                 return "resolva a pendência na fonte, em Dados da obra ou na devolução da planilha"
             if any(all(x.get(k) == d.get(k) for k in (
-                    "id", "decisao", "novo_valor", "justificativa", "rev", "documentos_matriz"))
+                    "id", "decisao", "novo_valor", "justificativa", "rev", "documentos_matriz",
+                    "evidencia_escolha", "correcao_quantidade"))
                    for x in est.get("decisoes") or []):
                 return ""
         elif _exige_motivo_tecnico(it) and (decisao != "manter" or not d["justificativa"]):
@@ -2727,15 +2787,25 @@ def pedir_texto_decisao(digitos, rev, i, modo):
     it = _item_da_lista(digitos, rev, i)
     if not it:
         return
+    if modo == "a" and it["id"].startswith("escolha-"):
+        tela_item_decisao(digitos, rev, i, aviso="Corrija a quantidade pela aba Orçamento.")
+        return
     N.ESPERAS[N.chat_atual()] = {"acao": "orc_decisao", "extra": f"{digitos}:{rev}:{modo}:{it['id']}",
                              "ate": time.time() + 1800, "unidade": sei_unidades.ativa()}
     titulo = N.esc(it["descricao"])
+    civil = _montagem().estado_obra(digitos).get("modalidade") == "retomada_edificacao"
     if modo == "r":
-        texto = (f"✖️ <b>Retirar do orçamento</b>\n{titulo}\n\nO item fica com zero na planilha; as fórmulas não mudam.\n"
+        efeito = ("O serviço sai do orçamento na próxima revisão." if civil
+                  else "O item fica com zero na planilha; as fórmulas não mudam.")
+        texto = (f"✖️ <b>Retirar do orçamento</b>\n{titulo}\n\n{efeito}\n"
                  "Mande a justificativa: por que o item sai. Sem ela, não gravo.")
     elif modo == "a":
-        texto = (f"✏️ <b>Alterar o valor</b>\n{titulo}\n\nValor que calculei: {_num_br(it.get('valor'))} "
-                 f"{N.esc(it.get('unidade') or '')}.\nMande o novo valor e a justificativa, separados por ponto e "
+        campo = "quantidade" if civil else "valor"
+        artigo = "a" if civil else "o"
+        entrada = "a nova quantidade" if civil else "o novo valor"
+        texto = (f"✏️ <b>Alterar {artigo} {campo}</b>\n{titulo}\n\n"
+                 f"{campo.capitalize()} que calculei: {_num_br(it.get('valor'))} {N.esc(it.get('unidade') or '')}.\n"
+                 f"Mande {entrada} e a justificativa, separados por ponto e "
                  f"vírgula. Exemplo: {EXEMPLO_ALTERAR}\nSem justificativa, não gravo.")
     else:
         texto = f"📝 <b>Motivo para manter</b>\n{titulo}\n\nMande o motivo em uma frase."

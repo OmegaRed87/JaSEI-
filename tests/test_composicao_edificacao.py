@@ -291,6 +291,126 @@ class TestComposicaoEdificacao(unittest.TestCase):
         self.assertEqual({d["servico_id"] for d in resultado["decididos"]},
                          {s["id"] for s in [*servicos, sobreposta]})
 
+    def escolha(self, base=None):
+        return {"base": base or chave("100"), "mudancas": [],
+                "escolha": {"confianca": "média", "justificativa": "O levantamento pede revestimento em m²."}}
+
+    def test_escolha_sem_mudancas_usa_preco_oficial_e_pede_conferencia(self):
+        self.propor(s1=self.escolha())
+        resultado = self.resolver(self.servico)
+        item, = resultado["itens"]
+        decisao, = resultado["decididos"]
+        self.assertEqual((item["estado"], item["referencia"]["codigo"]), ("sugerido", "100"))
+        self.assertEqual(item["custos"], dict.fromkeys(REGIMES, 900))
+        self.assertEqual(item["decisao_id"], decisao["id"])
+        self.assertIn("confiança média", decisao["motivo"])
+        self.assertTrue(decisao["exige_confirmacao"])
+        self.assertFalse(resultado["composicoes"])
+        self.assertFalse(resultado["cotacoes"])
+        pedido = self.executor.call_args.kwargs["insumos_json"]["pedido.json"]
+        self.assertEqual(pedido["prioridade_fontes"], ["SINAPI"])
+
+    def test_escolha_recusa_codigo_fora_do_recorte_ou_unidade_incompativel(self):
+        self.analitico["099"] = {"d": "Drenagem superficial", "u": "m2", "itens": []}
+        self.preparar()
+        for codigo, motivo in (("200", "unidade produzida"), ("099", "fora do recorte")):
+            with self.subTest(codigo=codigo):
+                s = dict(self.servico, id=codigo)
+                self.propor(**{codigo: self.escolha(chave(codigo))})
+                resultado = self.resolver(s)
+                self.assertEqual(resultado["itens"][0]["estado"], "a decidir")
+                self.assertIn(motivo, resultado["decididos"][0]["motivo"])
+                self.assertEqual(resultado["itens"][0]["custos"], dict.fromkeys(REGIMES))
+
+    def test_escolha_respeita_regra_normativa_de_fonte(self):
+        T._gravar_indice("ORSE", MES, {
+            r: {"composicao": {"300": [22, "Revestimento em placas", "m²"]}} for r in REGIMES})
+        preparar_catalogo(self.catalogo, [], {"SINAPI": MES, "ORSE": MES})
+        self.propor(s1=self.escolha(chave("300", fonte="ORSE")))
+        for origem in ("uniao", "sem_uniao"):
+            with self.subTest(origem=origem):
+                resultado = C.resolver_grupo("202600000000001", [self.servico], self.catalogo, self.rev,
+                                            origem_recurso={"tipo": origem})
+                item, = resultado["itens"]
+                if origem == "uniao":
+                    self.assertEqual(resultado["decididos"][0]["motivo"], C.AVISO_UNIAO)
+                    self.assertEqual(item["custos"], dict.fromkeys(REGIMES))
+                else:
+                    self.assertEqual(item["estado"], "sugerido")
+                    self.assertEqual(item["custos"], dict.fromkeys(REGIMES, 22))
+                    norma = next(d for d in resultado["decididos"] if d["id"] == item["decisao_fonte"])
+                    self.assertEqual(norma["tipo_normativo"], "adequacao_fonte")
+
+    def test_retirada_de_escolha_orse_encerra_adequacao_da_fonte(self):
+        import sei_planilha_edificacao as P
+
+        T._gravar_indice("ORSE", MES, {
+            r: {"composicao": {"300": [22, "Revestimento em placas", "m²"]}} for r in REGIMES})
+        edicoes = {"SINAPI": MES, "ORSE": MES}
+        origem = {"tipo": "sem_uniao"}
+        preparar_catalogo(self.catalogo, [], edicoes)
+        self.propor(s1=self.escolha(chave("300", fonte="ORSE")))
+        grupo = C.resolver_grupo("202600000000001", [self.servico], self.catalogo, self.rev, origem_recurso=origem)
+        item, = grupo["itens"]
+        retirada = {"id": item["decisao_id"], "decisao": "retirar", "justificativa": "Serviço fora do escopo"}
+        itens, _, decisoes, _, _ = P._preparar({}, [grupo], {"origem_recurso": origem, "decisoes": [retirada]}, edicoes)
+
+        self.assertFalse(itens)
+        self.assertEqual(decisoes[retirada["id"]]["decisao"], "retirar")
+        adequacao = decisoes[item["decisao_fonte"]]
+        self.assertEqual(adequacao["decisao"], "inaplicável")
+        self.assertEqual(adequacao["retirada_id"], retirada["id"])
+        self.assertIn(retirada["id"], adequacao["justificativa"])
+        self.assertFalse(any(P._pendencia_preco_ou_escopo(d, set())
+                             for d in decisoes.values() if d.get("servico_id") == item["id"]))
+
+    def test_proposta_sinapi_invalida_preserva_divergencia_normativa_da_equivalencia_local(self):
+        import sei_planilha_edificacao as P
+
+        s = self.servico_de("s1", "Assentador com encargos e equipe")
+        T._gravar_indice("ORSE", MES, {
+            r: {"composicao": {"300": [22, s["descricao"], s["un"]]}} for r in REGIMES})
+        preparar_catalogo(self.catalogo, [], {"SINAPI": MES, "ORSE": MES})
+        self.propor(s1=self.escolha(chave("200")))
+        origem = {"tipo": "uniao"}
+        with patch.object(C, "gerar_candidatos", wraps=C.gerar_candidatos) as candidatos:
+            resultado = C.resolver_grupo("202600000000001", [s], self.catalogo, self.rev,
+                                        origem_recurso=origem)
+        candidatos.assert_called_once()
+        self.assertEqual(candidatos.call_args.kwargs["fontes"], {"SINAPI"})
+        self.executor.assert_called_once()
+        item, = resultado["itens"]
+        decisao, = resultado["decididos"]
+        self.assertEqual(item["custos"], dict.fromkeys(REGIMES))
+        self.assertTrue(item["bloqueio_normativo"])
+        self.assertEqual(item["referencias_rejeitadas"][0]["codigo"], "300")
+        self.assertEqual(decisao["tipo_normativo"], "fonte_fora_da_ordem")
+        self.assertIn(C.AVISO_UNIAO, decisao["motivo"])
+        self.assertIn("unidade produzida", decisao["motivo"])
+        _, _, registros, _, _ = P._preparar({}, [resultado], {"origem_recurso": origem}, {"SINAPI": MES})
+        self.assertEqual(registros[decisao["id"]]["tipo_normativo"], "fonte_fora_da_ordem")
+
+    def test_equivalencia_exata_dispensa_fts(self):
+        s = self.servico_de("s1", self.analitico["100"]["d"])
+        with patch.object(C, "gerar_candidatos") as candidatos:
+            for origem in (None, {"tipo": "uniao"}, {"tipo": "sem_uniao"}):
+                resultado = C.resolver_grupo("202600000000001", [s], self.catalogo, self.rev,
+                                            origem_recurso=origem)
+                self.assertEqual(resultado["itens"][0]["estado"], "oficial")
+        candidatos.assert_not_called()
+        self.executor.assert_not_called()
+
+    def test_descricao_truncada_chega_ao_pedido_e_a_decisao_de_escolha(self):
+        descricao = "Revestimento cerâmico " + "x" * (160 - len("Revestimento cerâmico "))
+        self.analitico["100"]["d"] = descricao
+        self.preparar()
+        self.propor(s1=self.escolha())
+        resultado = self.resolver(self.servico)
+        decisao, = resultado["decididos"]
+        self.assertTrue(decisao["referencia"]["descricao_truncada"])
+        pedido = self.executor.call_args.kwargs["insumos_json"]["pedido.json"]
+        self.assertTrue(next(r for r in pedido["pendentes"][0]["candidatos"] if r["codigo"] == "100")["descricao_truncada"])
+
     def test_sem_base_ou_sem_preco_abre_cotacao(self):
         s2 = dict(self.servico, id="s2")
         sem_base = self.servico_de("s3", "Serviço especificado sem equivalente")

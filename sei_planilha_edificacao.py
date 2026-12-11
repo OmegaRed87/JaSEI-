@@ -247,7 +247,50 @@ def _ordem_alteracao(registro, empate):
     return (int(registro.get("rev") or 0), str(registro.get("quando") or ""), empate)
 
 
-def _aplicar_devolucoes(info, itens, cotacoes):
+def _assinaturas_pesquisa(cot, origem, data_base):
+    # A assinatura anterior à indicação de truncamento é a identidade estável da pesquisa.
+    ref = {k: v for k, v in cot["referencia"].items() if k != "descricao_truncada"}
+    material = [cot["regimes"], origem.get("tipo"), data_base]
+    return (assinatura([ref, *material]),
+            *(assinatura([{**ref, "descricao_truncada": truncada}, *material])
+              for truncada in (False, True)))
+
+
+def evidencia_escolha(referencia):
+    ref = referencia or {}
+    descricao, unidade = (" ".join(unicodedata.normalize("NFC", str(ref.get(k) or "")).casefold().split())
+                          for k in ("descricao", "un"))
+    if descricao and unidade:
+        return {"descricao": descricao, "un": unidade, "descricao_truncada": bool(ref.get("descricao_truncada"))}
+
+
+def correcao_quantidade_escolha(decisao, valor_origem):
+    """Recupera a correção vinculada à medição de origem registrada pelo servidor."""
+    correcao = decisao if decisao.get("decisao") == "alterar" else decisao.get("correcao_quantidade")
+    if correcao:
+        antes = _numero(correcao.get("valor_robo"))
+        atual = _numero(valor_origem)
+        if (antes is not None and atual is not None and abs(atual - antes) <= abs(antes) * Decimal(".02")
+                and _numero(correcao.get("novo_valor")) is not None):
+            return correcao
+
+
+def _aplicar_quantidade(item, registro, campos_item):
+    ordem_dec = _ordem_alteracao(registro, (0, 0))
+    anterior = (-1, "", (0, 0))
+    if ordem_dec >= campos_item.get("quant", anterior):
+        item["quant"] = _numero(registro["novo_valor"])
+        campos_item["quant"] = ordem_dec
+        if ordem_dec >= campos_item.get("justificativa", anterior):
+            item["justificativa"] = registro["justificativa"]
+            campos_item["justificativa"] = ordem_dec
+        item["origem_correcao"] = f"Decisão R{registro.get('rev') or 1}"
+    elif "justificativa" not in campos_item and not item.get("justificativa"):
+        item["justificativa"] = registro["justificativa"]
+        campos_item["justificativa"] = ordem_dec
+
+
+def _aplicar_devolucoes(info, itens, cotacoes, assinaturas):
     aprovadas = {}
     versoes = defaultdict(dict)
     ordenadas = sorted(enumerate(info.get("devolucoes", [])),
@@ -257,9 +300,9 @@ def _aplicar_devolucoes(info, itens, cotacoes):
         ordem_dev = _ordem_alteracao(dev, (1, idx))
         aprovadas[papel] = {"origem": dev.get("origem", "devolução")}
         for id_, pesquisa in dev["cotacoes"].items():
-            if (id_ in cotacoes and isinstance(pesquisa, dict)
-                    and pesquisa.get("base_pesquisa") == cotacoes[id_]["base_pesquisa"]):
-                cotacoes[id_].update(pesquisa, origem=f"Devolução {papel} R{dev['rev']}")
+            if isinstance(pesquisa, dict) and pesquisa.get("base_pesquisa") in assinaturas.get(id_, ()):
+                cotacoes[id_].update(pesquisa, base_pesquisa=assinaturas[id_][0],
+                                     origem=f"Devolução {papel} R{dev['rev']}")
         for id_, mudancas in dev["itens"].items():
             item = itens.get(id_)
             if not item or mudancas["base"] != _base_item(item):
@@ -331,9 +374,10 @@ def _preparar(levantamento, grupos, info, data_base):
                       if verba(linha) else p["motivo"])
             decisoes[id_] = {"id": id_, "descricao": linha.get("descricao") or "Linha do levantamento",
                              "motivo": motivo, "origem": _json(p.get("origem"))}
-    for cot in cotacoes.values():
-        cot["base_pesquisa"] = assinatura([cot["referencia"], cot["regimes"], origem.get("tipo"), data_base])
-    aprovadas, versoes = _aplicar_devolucoes(info, itens, cotacoes)
+    assinaturas = {id_: _assinaturas_pesquisa(cot, origem, data_base) for id_, cot in cotacoes.items()}
+    for id_, cot in cotacoes.items():
+        cot["base_pesquisa"] = assinaturas[id_][0]
+    aprovadas, versoes = _aplicar_devolucoes(info, itens, cotacoes, assinaturas)
     for cot in cotacoes.values():
         cot.setdefault("pesquisa", dict.fromkeys(PARAMETROS))
         cot.update(avaliar_cotacao(cot, info.get("data_edital")))
@@ -349,7 +393,7 @@ def _preparar(levantamento, grupos, info, data_base):
                 decisao = decisoes[item["decisao_id"]]
                 decisao.update(estado="substituida", decisao="manter", justificativa=pesquisa.get("metodo"),
                                origem=pesquisa.get("origem"))
-    retirados = set()
+    retirados = {}
     for id_, d in decisoes.items():
         item = itens.get(d.get("servico_id"))
         servico = d.get("servico") or {}
@@ -358,6 +402,22 @@ def _preparar(levantamento, grupos, info, data_base):
                  origem=d.get("origem") or d["motivo"], valor=None if valor is None else float(valor),
                  unidade=servico.get("un"), decisao=d.get("decisao") or "a decidir")
         aceita = gravadas.get(id_)
+        if id_.startswith("escolha-"):
+            d["exige_confirmacao"] = True
+            evidencia = evidencia_escolha(d.get("referencia"))
+            if aceita:
+                correcao = correcao_quantidade_escolha(aceita, valor)
+                if aceita.get("correcao_quantidade") and not correcao and aceita["decisao"] == "manter":
+                    # A confirmação deve ser refeita quando a medição que sustentava a correção mudou.
+                    continue
+                if item and correcao:
+                    _aplicar_quantidade(item, correcao, versoes[item["id"]])
+                    d["quantidade_revisada"] = float(item["quant"])
+                    d["justificativa_quantidade"] = item.get("justificativa")
+                if (aceita["decisao"] not in ("manter", "retirar")
+                        or aceita["decisao"] == "manter"
+                        and (not evidencia or aceita.get("evidencia_escolha") != evidencia)):
+                    aceita = None
         if aceita and id_ == "matriz-riscos" and aceita.get("documentos_matriz") != d["documentos_matriz"]:
             aceita = None
         if (aceita and id_ in {"art-orcamento", "matriz-riscos", "recurso-misto"}
@@ -366,11 +426,11 @@ def _preparar(levantamento, grupos, info, data_base):
         if aceita and aceita["decisao"] == "retirar" and not item and not id_.startswith("apoio-"):
             d.update(aceita)
         if aceita and item:
-            antes, atual = aceita.get("valor_robo"), d["valor"]
-            if antes is not None and atual is not None and abs(atual - antes) > abs(antes) * .02:
+            antes, atual = _numero(aceita.get("valor_robo")), _numero(valor)
+            if antes is not None and atual is not None and abs(atual - antes) > abs(antes) * Decimal(".02"):
                 continue
             if aceita["decisao"] == "retirar":
-                retirados.add(item["id"])
+                retirados.setdefault(item["id"], id_)
             elif d.get("tipo_normativo") == "adequacao_fonte":
                 if aceita["decisao"] == "manter" and aceita.get("justificativa", "").strip():
                     d.update(aceita)
@@ -378,18 +438,17 @@ def _preparar(levantamento, grupos, info, data_base):
             elif id_.startswith("bdi-"):
                 continue
             elif aceita["decisao"] == "alterar":
-                ordem_dec = _ordem_alteracao(aceita, (0, 0))
-                campos_item = versoes.get(item["id"], {})
-                if ordem_dec >= campos_item.get("quant", (-1, "", (0, 0))):
-                    item["quant"] = _numero(aceita["novo_valor"])
-                    if ordem_dec >= campos_item.get("justificativa", (-1, "", (0, 0))):
-                        item["justificativa"] = aceita["justificativa"]
-                    item["origem_correcao"] = f"Decisão R{aceita.get('rev') or 1}"
-                elif "justificativa" not in campos_item and not item.get("justificativa"):
-                    item["justificativa"] = aceita["justificativa"]
+                _aplicar_quantidade(item, aceita, versoes[item["id"]])
             d.update(aceita)
-            if aceita["decisao"] == "manter" and d.get("composicao_id"):
+            if aceita["decisao"] == "manter" and (d.get("composicao_id") or d.get("escolha")):
                 d["estado"] = "confirmada"
+                if d.get("escolha"):
+                    item["estado"] = "confirmado"
+    for d in decisoes.values():
+        retirada = retirados.get(d.get("servico_id"))
+        if retirada and d["decisao"] != "retirar":
+            d.update(estado="inaplicável", decisao="inaplicável", retirada_id=retirada,
+                     justificativa=f"Serviço retirado pela decisão {retirada}.")
     itens = [i for i in itens.values() if i["id"] not in retirados]
     rotulos = {}
     for item in itens:
@@ -399,7 +458,8 @@ def _preparar(levantamento, grupos, info, data_base):
         chave = tuple(_normal(item.get(k) or "Geral") for k in ("bloco", "grupo"))
         item["bloco"], item["grupo"] = rotulos[chave]
     itens.sort(key=lambda i: tuple(_normal(i.get(k)) for k in ("bloco", "grupo", "descricao", "id")))
-    cotacoes = {k: v for k, v in cotacoes.items() if any(s not in retirados | impedidos for s in v["servicos"])}
+    cotacoes = {k: v for k, v in cotacoes.items() if any(s not in retirados and s not in impedidos
+                                                       for s in v["servicos"])}
     return itens, comps, decisoes, cotacoes, aprovadas
 
 
@@ -646,6 +706,10 @@ def _orcamento(wb, itens, comps, decisoes, cotacoes, mapa, regime, info, taxas):
             rotulo_fonte = f"Composição analítica {comp['id']}"
         else:
             rotulo_fonte = " ".join(filter(None, (ref.get("fonte"), ref.get("mes")))) or "Fonte pendente"
+        if item.get("escolha"):
+            situacao = "Código sugerido" if item["estado"] == "sugerido" else "Código confirmado"
+            rotulo_fonte = f"{rotulo_fonte} · {situacao}"
+            origem_preco["escolha"] = item["escolha"]
         n = ws.max_row + 1
         _linha(ws, (id_, ref.get("codigo") or comp.get("id"), *chave, item["descricao"], item["un"], quant, sem_bdi,
                     f'=IF(L{n}="reduzido",IF(ISNUMBER(BDI!$B$3),BDI!$B$3,""),IF(ISNUMBER(BDI!$B$2),BDI!$B$2,""))',
@@ -727,7 +791,7 @@ def _auditoria(wb, levantamento, decisoes, alertas, edicoes):
             _linha(ws, (a.get("mensagem") or a.get("motivo"), a.get("origens") or a.get("origem")))
     ws = _aba(wb, "DECISÕES",
               ("ID", "Serviço", "Motivo", "Decisão", "Justificativa", "Servidor", "Data", "Revisão", "Serviço ID", "Confirmar"),
-              (26, 42, 55, 14, 44, 22, 22, 12, 24))
+              (26, 42, 55, 14, 44, 22, 22, 12, 24, 14))
     ws.column_dimensions["I"].hidden = True
     for d in decisoes.values():
         _linha(ws, [d.get(k) for k in ("id", "descricao", "motivo", "decisao", "justificativa",
@@ -762,9 +826,13 @@ def planilha_civil(arquivo):
 
 
 def _pendencia_preco_ou_escopo(decisao, ids_itens):
+    if decisao.get("decisao") == "inaplicável":
+        return not decisao.get("servico_id") or decisao["servico_id"] in ids_itens
+    id_ = str(decisao.get("id") or "")
+    if id_.startswith("escolha-"):
+        return decisao.get("decisao") not in ("manter", "retirar")
     if decisao.get("decisao") != "a decidir":
         return False
-    id_ = str(decisao.get("id") or "")
     servico_id = decisao.get("servico_id")
     return (bool(decisao.get("exige_confirmacao")) or bool(servico_id) and servico_id not in ids_itens
             or id_.startswith(("levantamento-", "linha-", "edicao-", "bdi-", "apoio-")))
@@ -811,6 +879,10 @@ def _checagem(arquivo, papel, *, exigir_documentacao=False, revisao=None):
             esperadas = {"art-orcamento"}
             if revisao is not None:
                 esperadas.update(d["id"] for d in revisao["decididos"] if d.get("id") in _DECISOES_DOCUMENTAIS)
+            escolhas = {}
+            if revisao is not None:
+                escolhas = {d["id"]: d for d in revisao["decididos"]
+                            if str(d.get("id") or "").startswith("escolha-")}
             presentes = set()
             if "DECISÕES" in w:
                 for row in list(w["DECISÕES"].values)[1:]:
@@ -819,14 +891,20 @@ def _checagem(arquivo, papel, *, exigir_documentacao=False, revisao=None):
                     dec_reg = {"id": row[0], "decisao": row[3], "servico_id": row[8] if len(row) > 8 else None}
                     dec_reg["exige_confirmacao"] = len(row) > 9 and row[9]
                     documental = dec_reg["id"] in _DECISOES_DOCUMENTAIS
-                    if (_pendencia_preco_ou_escopo(dec_reg, ids_orc)
+                    escolha = escolhas.get(row[0])
+                    evidencia = evidencia_escolha(escolha.get("referencia")) if escolha else None
+                    escolha_invalida = escolha and (
+                        row[0] in presentes or row[3] != escolha.get("decisao")
+                        or dec_reg["exige_confirmacao"] is not True
+                        or row[3] == "manter" and (not evidencia or escolha.get("evidencia_escolha") != evidencia))
+                    if (escolha_invalida or _pendencia_preco_ou_escopo(dec_reg, ids_orc)
                             or exigir_documentacao and documental
                             and (row[3] != "manter" or len(row) <= 4 or not isinstance(row[4], str)
                                  or not row[4].strip() or row[0] in presentes)):
                         pendencias_escopo += 1
                     presentes.add(row[0])
             if exigir_documentacao:
-                faltam = esperadas - presentes
+                faltam = (esperadas | escolhas.keys()) - presentes
                 pendencias_escopo += len(faltam)
                 dados["decisoes_ausentes"] = sorted(faltam)
             dados.update(total=float(total), abc=float(_numero(abc[-1][2])),

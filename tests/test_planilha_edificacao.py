@@ -69,15 +69,18 @@ class TestPlanilhaEdificacao(unittest.TestCase):
                     decisoes.append(["ID", "Descrição", "Motivo", "Decisão", "Justificativa"])
                     decisoes.append(["art-orcamento", None, None, "manter", "Documento 41"])
                     decisoes.append(["matriz-riscos", None, None, "manter", "Documento 42"])
+                    decisoes.append(["escolha-1", None, None, "manter", None, None, None, None, "s1", True])
                 wb.save(alvo)
         (self.pasta / "resultado.json").write_text(json.dumps({
             "modalidade": C.MODALIDADE, "numero": self.info["numero"], "rev": 1, "lote": "lote",
-            "decididos": [{"id": "art-orcamento"}, {"id": "matriz-riscos"}],
+            "decididos": [{"id": "art-orcamento"}, {"id": "matriz-riscos"},
+                          {"id": "escolha-1", "decisao": "manter"}],
         }))
         originais = {papel: planilhas[papel].read_bytes() for papel in ("onerado", "desonerado")}
         with patch.object(M, "recalcular", side_effect=lambda arquivo: arquivo):
             self.assertEqual(C.conferir_final_civil(planilhas)["erros"], 0)
-            for linha, esperado in ((3, "matriz-riscos"), (2, "art-orcamento"), (None, "DECISÕES")):
+            for linha, esperado in ((4, "escolha-1"), (3, "matriz-riscos"),
+                                    (2, "art-orcamento"), (None, "DECISÕES")):
                 with self.subTest(ausente=esperado):
                     for papel in ("onerado", "desonerado"):
                         planilhas[papel].write_bytes(originais[papel])
@@ -90,6 +93,16 @@ class TestPlanilhaEdificacao(unittest.TestCase):
                     conferencia = C.conferir_final_civil(planilhas)
                     self.assertEqual(conferencia["erros"], 2)
                     self.assertTrue(all(esperado in msg for msg in conferencia["mensagens"]))
+            for celula, valor in (("J4", False), ("J4", "Não"), ("D4", "alterar"), ("D4", "retirar")):
+                with self.subTest(celula=celula, valor=valor):
+                    for papel in ("onerado", "desonerado"):
+                        planilhas[papel].write_bytes(originais[papel])
+                        with closing(load_workbook(planilhas[papel])) as wb:
+                            wb["DECISÕES"][celula] = valor
+                            wb.save(planilhas[papel])
+                    conferencia = C.conferir_final_civil(planilhas)
+                    self.assertEqual(conferencia["erros"], 2, conferencia)
+                    self.assertTrue(all("pendência(s) em Decisões" in m for m in conferencia["mensagens"]))
 
     def test_pdf_civil_mantem_mapa_referenciado(self):
         import sei_montagem as M
@@ -162,6 +175,36 @@ class TestPlanilhaEdificacao(unittest.TestCase):
             wb.save(alvo)
         self.assertEqual(C._checagem(alvo, "onerado", exigir_documentacao=True)["pendencias_escopo"], 0)
 
+    def test_checagem_final_rejeita_confirmacao_legada_sem_evidencia_oficial(self):
+        alvo = self.pasta / "confirmacao.xlsx"
+        escolha = {**self._sugerir_codigo(), "referencia": dict(self.item["referencia"])}
+        evidencia_antiga = escolha.pop("evidencia_escolha")
+        escolha["referencia"]["descricao"] = "Equipamento fornecido somente para área externa"
+        revisao = {"modalidade": C.MODALIDADE, "numero": self.info["numero"], "rev": 1, "lote": "lote",
+                   "decididos": [escolha]}
+        with closing(Workbook()) as wb:
+            wb.remove(wb.active)
+            for nome in C.ABAS_PDF:
+                wb.create_sheet(nome)
+            C._identificacao(wb, revisao["numero"], "onerado", revisao["rev"], revisao["lote"])
+            orc = wb["Orçamento"]
+            orc["A3"], orc["K3"], orc["L3"] = "s1", 80, "normal"
+            orc["E4"], orc["K4"] = "TOTAL GERAL", 80
+            wb["ABC"]["C2"], wb["ABC"]["C3"] = 80, 80
+            wb["Cronograma"]["A2"] = "Bloco"
+            decisoes = wb.create_sheet("DECISÕES")
+            decisoes.append(["ID"])
+            decisoes.append(["art-orcamento", None, None, "manter", "ART no documento 41"])
+            decisoes.append(["escolha-1", None, None, "manter", None, None, None, None, "s1", True])
+            wb.save(alvo)
+        self.assertEqual(C._checagem(alvo, "onerado", exigir_documentacao=True, revisao=revisao)
+                         ["pendencias_escopo"], 1)
+        for evidencia, pendencias in ((evidencia_antiga, 1), (C.evidencia_escolha(escolha["referencia"]), 0)):
+            with self.subTest(evidencia=evidencia):
+                escolha["evidencia_escolha"] = evidencia
+                self.assertEqual(C._checagem(alvo, "onerado", exigir_documentacao=True, revisao=revisao)
+                                 ["pendencias_escopo"], pendencias)
+
     def test_bdi_escolhe_edicao_anterior_e_modalidade_do_modelo(self):
         for mes, nome in (("07", "JULHO"), ("09", "SETEMBRO")):
             pasta = self.pasta / f"{mes}. {nome}-26" / "BDI ONERADO"
@@ -195,6 +238,151 @@ class TestPlanilhaEdificacao(unittest.TestCase):
                 self.assertEqual(w["Orçamento"]["K4"].data_type, "f")
                 self.assertIn("SINAPI", str(list(w["ORIGEM"].values)))
                 self.assertEqual(r["conferencia"][papel]["total"], r[f"total_{papel}"])
+
+    def _sugerir_codigo(self):
+        escolha = {"confianca": "alta", "justificativa": "Fornecimento na mesma unidade."}
+        self.item.update(estado="sugerido", escolha=escolha, decisao_id="escolha-1")
+        self.item["referencia"].update(descricao="Equipamento fornecido", un="un", descricao_truncada=True)
+        self.grupo["decididos"].append({
+            "id": "escolha-1", "servico_id": "s1", "servico": self.item,
+            "motivo": "Confira o código escolhido automaticamente", "escolha": escolha,
+            "referencia": self.item["referencia"],
+        })
+        return {"id": "escolha-1", "decisao": "manter", "valor_robo": 2,
+                "evidencia_escolha": C.evidencia_escolha(self.item["referencia"])}
+
+    def test_codigo_sugerido_marcado_no_orcamento_e_incluido_no_total(self):
+        confirmacao = self._sugerir_codigo()
+        for gravadas, estado, marca in (
+            ([], "sugerido", "Código sugerido"),
+            ([confirmacao], "confirmado", "Código confirmado"),
+        ):
+            with self.subTest(estado=estado):
+                info = {**self.info, "origem_recurso": {"tipo": "sem_uniao"}, "decisoes": gravadas}
+                itens, comps, decisoes, cotacoes, _ = C._preparar({}, [self.grupo], info, self.base)
+                self.assertEqual(itens[0]["estado"], estado)
+                with closing(Workbook()) as wb:
+                    _, _, _, total, completo = C._orcamento(
+                        wb, itens, comps, decisoes, cotacoes, {}, "onerado", info, self.bdi["onerado"])
+                    self.assertTrue(completo)
+                    self.assertEqual(total, Decimal("24.02"))
+                    self.assertEqual(wb["Orçamento"]["H4"].value, Decimal("10.12"))
+                    self.assertIn(marca, wb["Orçamento"]["N4"].value)
+
+    def test_juntada_exige_confirmar_codigo_sugerido(self):
+        import sei_montagem as M
+
+        confirmacao = self._sugerir_codigo()
+        info = {**self.info, "equipe": [{"descricao": "Encarregado", "pessoas": 1, "horas_por_mes": 20}],
+                "canteiro": [{"descricao": "Locação de contêiner", "unidades": 1}]}
+        apoios, faltas = C.servicos_de_apoio(info)
+        self.assertFalse(faltas)
+        for apoio in apoios:
+            self.grupo["itens"].append({**apoio, "custos": {"onerado": 50, "desonerado": 45},
+                                        "bdi_tipo": "normal"})
+        art = {"id": "art-orcamento", "decisao": "manter", "justificativa": "ART no documento 41"}
+
+        pendente = self.montar(1, **info, decisoes=[art])
+        self.assertFalse(pendente["comparaveis"])
+        self.assertIsNone(pendente["vantajoso"])
+        sugestao = next(d for d in pendente["decididos"] if d["id"] == "escolha-1")
+        self.assertTrue(sugestao["exige_confirmacao"])
+        self.assertEqual(sugestao["decisao"], "a decidir")
+        item = next(i for i in pendente["itens"] if i["id"] == "s1")
+        self.assertEqual((item["estado"], item["quant"]), ("sugerido", 2))
+        bloqueio = M.conferir_final(pendente["planilhas"])
+        self.assertTrue(bloqueio["coerentes"], bloqueio)
+        self.assertEqual(bloqueio["erros"], 2, bloqueio)
+        self.assertTrue(all("1 pendência(s) em Decisões" in m for m in bloqueio["mensagens"]))
+
+        confirmada = self.montar(2, **info, decisoes=[art, confirmacao])
+        self.assertTrue(confirmada["comparaveis"])
+        self.assertEqual(confirmada["total_onerado"], pendente["total_onerado"])
+        self.assertEqual(confirmada["total_desonerado"], pendente["total_desonerado"])
+        liberacao = M.conferir_final(confirmada["planilhas"])
+        self.assertTrue(liberacao["coerentes"], liberacao)
+        self.assertEqual(liberacao["erros"], 0, liberacao)
+
+    def test_escolha_preserva_medicao_legada_com_precedencia_sem_confirmar_codigo(self):
+        confirmacao = self._sugerir_codigo()
+        legada = {"id": "escolha-1", "decisao": "alterar", "novo_valor": 7,
+                  "justificativa": "Medição corrigida", "rev": 2, "valor_robo": 2}
+        for revisao, gravada, quant, justificativa, estado, decisao in (
+            (1, legada, 7, "Medição corrigida", "sugerido", "a decidir"),
+            (3, legada, 9, "Devolução", "sugerido", "a decidir"),
+            (1, {**confirmacao, "correcao_quantidade": legada}, 7, "Medição corrigida", "confirmado", "manter"),
+        ):
+            with self.subTest(revisao=revisao, decisao=decisao):
+                devolucao = {"papel": "onerado", "rev": revisao, "cotacoes": {}, "itens": {
+                    "s1": {"base": C._base_item(self.item), "campos": {"quant": 9, "justificativa": "Devolução"}},
+                }}
+                info = {"origem_recurso": {"tipo": "sem_uniao"}, "decisoes": [gravada], "devolucoes": [devolucao]}
+                itens, _, decisoes, _, _ = C._preparar({}, [self.grupo], info, self.base)
+                self.assertEqual((itens[0]["quant"], itens[0]["justificativa"], itens[0]["estado"]),
+                                 (quant, justificativa, estado))
+                self.assertEqual(decisoes["escolha-1"]["decisao"], decisao)
+                self.assertEqual(decisoes["escolha-1"]["valor"], 2)
+                self.assertEqual(decisoes["escolha-1"]["quantidade_revisada"], quant)
+
+    def test_confirmacao_reabre_quando_muda_evidencia_da_mesma_referencia(self):
+        confirmacao = self._sugerir_codigo()
+        original = dict(self.item["referencia"])
+        for mudanca, esperado in (
+            ({"descricao": "  EQUIPAMENTO   fornecido "}, "manter"),
+            ({"descricao": "Equipamento fornecido somente para área externa"}, "a decidir"),
+            ({"un": "m"}, "a decidir"),
+            ({"descricao_truncada": False}, "a decidir"),
+        ):
+            with self.subTest(mudanca=mudanca):
+                self.item["referencia"].update({**original, **mudanca})
+                info = {"origem_recurso": {"tipo": "sem_uniao"}, "decisoes": [confirmacao]}
+                itens, _, decisoes, _, _ = C._preparar({}, [self.grupo], info, self.base)
+                self.assertEqual(decisoes["escolha-1"]["decisao"], esperado)
+                self.assertEqual(itens[0]["estado"], "confirmado" if esperado == "manter" else "sugerido")
+
+    def test_correcao_de_escolha_cai_quando_muda_medicao_de_origem(self):
+        confirmacao = self._sugerir_codigo()
+        correcao = {"id": "escolha-1", "decisao": "alterar", "valor_robo": 2,
+                    "novo_valor": 7, "justificativa": "Medição corrigida"}
+        for gravada in (correcao, {**confirmacao, "correcao_quantidade": correcao}):
+            for medicao, esperado in ((Decimal("2.04"), 7), (20, 20)):
+                with self.subTest(decisao=gravada["decisao"], medicao=medicao):
+                    self.item["quant"] = medicao
+                    info = {"origem_recurso": {"tipo": "sem_uniao"}, "decisoes": [gravada]}
+                    itens, _, decisoes, _, _ = C._preparar({}, [self.grupo], info, self.base)
+                    self.assertEqual(itens[0]["quant"], esperado)
+                    decisao = decisoes["escolha-1"]
+                    if medicao == 20:
+                        self.assertEqual((itens[0]["estado"], decisao["decisao"]), ("sugerido", "a decidir"))
+                        self.assertNotIn("quantidade_revisada", decisao)
+                    else:
+                        self.assertEqual(decisao["quantidade_revisada"], 7)
+                        self.assertEqual(decisao["decisao"], "manter" if gravada["decisao"] == "manter" else "a decidir")
+
+    def test_reaplica_pesquisa_devolvida_com_assinatura_anterior_ao_truncamento(self):
+        from sei_composicao_edificacao import _referencia_recortada
+
+        ref = _referencia_recortada({**self.item["referencia"], "descricao": "Insumo", "un": "un"})
+        legado = {k: v for k, v in ref.items() if k != "descricao_truncada"}
+        regimes = ["onerado"]
+        self.grupo["cotacoes"] = [{"id": "ct", "tipo": "servico", "referencia": ref, "regimes": regimes,
+                                   "servicos": ["s1"]}]
+        pesquisa = {"pesquisa": {"I": "Pesquisa oficial registrada no documento 23"},
+                    "complementar": {"parametro": "II", "preco": 42, "data": "2026-09-01",
+                                     "documento": "24", "acesso": "2026-09-02 10:00"}}
+        info = {"origem_recurso": {"tipo": "sem_uniao"}, "data_edital": "2026-12-09", "devolucoes": [
+            {"papel": "onerado", "rev": 1, "itens": {}, "cotacoes": {"ct": pesquisa}},
+        ]}
+        for referencia_assinada in (legado, {**legado, "descricao_truncada": True},
+                                    {**legado, "descricao_truncada": False}):
+            pesquisa["base_pesquisa"] = C.assinatura([referencia_assinada, regimes, "sem_uniao", self.base])
+            for campos, reaplica in (({"descricao_truncada": False}, True), ({"descricao_truncada": True}, True),
+                                     ({"descricao": "Insumo com outra especificação"}, False)):
+                with self.subTest(referencia_assinada=referencia_assinada, campos=campos):
+                    self.grupo["cotacoes"][0]["referencia"] = {**ref, **campos}
+                    _, _, _, cotacoes, _ = C._preparar({}, [self.grupo], info, self.base)
+                    self.assertEqual(cotacoes["ct"].get("origem") == "Devolução onerado R1", reaplica)
+                    self.assertEqual(cotacoes["ct"]["preco"], 42 if reaplica else None)
 
     def test_bdi_reduzido_abc_e_cronograma_fecham(self):
         self.grupo["itens"].append({**self.item, "id": "s2", "quant": 11})
