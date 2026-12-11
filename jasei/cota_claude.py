@@ -1086,7 +1086,7 @@ def fracao_tempo_semana(agora=None, c=None):
 
 
 def noite_com_rotina(dia):
-    return dia.weekday() in N.ROTINA_DIAS and N.dia_com_expediente(N.dia_util_da_noite(dia))
+    return dia.weekday() in N.ROTINA_DIAS and N.noite_de_expediente(dia)
 
 
 def passo_noite():
@@ -1342,7 +1342,7 @@ def noite_de_rotina(agora, hora):
     e conferir agora.weekday() barraria todas as noites em silêncio. Com rotina às 22:00 (dom–qui), confere
     o expediente do dia útil seguinte via N.dia_util_da_noite."""
     data_rotina = (agora + timedelta(days=1)).date() if N._hm(hora) > N._hm(N.ROTINA_HORA) else agora.date()
-    if data_rotina.weekday() not in N.ROTINA_DIAS or not N.dia_com_expediente(N.dia_util_da_noite(data_rotina)) \
+    if data_rotina.weekday() not in N.ROTINA_DIAS or not N.noite_de_expediente(data_rotina) \
             or not N.no_intervalo(hora, N.ROTINA_HORA, agora):
         return None
     return data_rotina
@@ -1688,7 +1688,7 @@ def janelas_noturnas_ate_reset(agora, c=None):
             fim += timedelta(days=1)             # (com a rotina às 00:00, cada noite era contada com 31 h)
         if ini <= inicio_reta_final(r) < fim or fim > r:
             fim = r
-        rotina = dia.weekday() in N.ROTINA_DIAS and N.dia_com_expediente(N.dia_util_da_noite(dia))
+        rotina = dia.weekday() in N.ROTINA_DIAS and N.noite_de_expediente(dia)
         if ini > agora and (rotina or fim == r):      # 2026-11-27.6: só noite com rotina; a da reta final vale sempre
             h = (fim - ini).total_seconds() / 3600
             total += int(h // N.JANELA_CLAUDE_H) + (1 if h % N.JANELA_CLAUDE_H >= 0.75 else 0)

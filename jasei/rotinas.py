@@ -2587,7 +2587,7 @@ def noturna_relogio(agora):
     noite = AN.data_da_noite(agora)
     marca = f"noite {noite.isoformat()}"
     if (not N.KILL["ativo"] and N.ROTINA_ATIVA and noite.weekday() in N.ROTINA_DIAS
-            and N.dia_com_expediente(N.dia_util_da_noite(noite)) and AN.dentro_da_rotina(margem_min=30)
+            and N.noite_de_expediente(noite) and AN.dentro_da_rotina(margem_min=30)
             and ROTINA["ultima"] != marca and not ROTINA.get("em_curso") and not N.tarefa.ocupada()):
         gravar_rotina(ultima=marca)
         N.em_thread(rotina_noturna)
@@ -2804,7 +2804,7 @@ def noite_pendente(agora=None):
             or AN.rotina_estendida(agora):
         return None
     noite = agora.date() - timedelta(days=1) if N._hm(N.ROTINA_HORA) > N._hm(N.ROTINA_FIM) else agora.date()
-    if noite.weekday() not in N.ROTINA_DIAS or not N.dia_com_expediente(N.dia_util_da_noite(noite)):   # feriado / ponto facultativo
+    if noite.weekday() not in N.ROTINA_DIAS or not N.noite_de_expediente(noite):   # feriado / ponto facultativo
         return None
     arq = N.BASE / "estado" / "_rotina.json"
     if not arq.exists():
