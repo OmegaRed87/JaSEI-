@@ -551,12 +551,13 @@ def detalhe_erro(texto, *, chat=None):
 
 
 def gerar_e_enviar_planilha(legenda_extra=""):
+    import sei_planilha
+
     chat = N.chat_atual()
     if chat != N.CHAT_ID:
         if sei_unidades.ativa() not in US.unidades_do_chat(chat):
             US.avisar_bloqueio()
             return
-        import sei_planilha
         with tempfile.TemporaryDirectory(prefix="jasei-planilha-") as pasta:
             diretorio = Path(pasta)
             try:
@@ -571,7 +572,7 @@ def gerar_e_enviar_planilha(legenda_extra=""):
             if (sei_unidades.ativa() in US.unidades_do_chat(chat)
                     and filtro.visiveis <= atual.visiveis):
                 # 2026-12-05.11 (dono): trata a geração sem arquivo de saída.
-                planilha = next(diretorio.glob("planilha_caixa_*.xlsx"), None)
+                planilha = sei_planilha.localizar_planilha(diretorio, sei_unidades.ativa())
                 if planilha is None:
                     N.enviar("⚠️ Não consegui gerar a planilha da caixa. Tente de novo em alguns minutos.")
                     return
@@ -588,8 +589,8 @@ def gerar_e_enviar_planilha(legenda_extra=""):
         return
     saida = (r.stdout + r.stderr).strip()
     pasta = pasta_mais_recente()
-    planilhas = sorted(pasta.glob("planilha_caixa_*.xlsx")) if pasta else []
-    if r.returncode != 0 or not planilhas:
+    planilha = sei_planilha.localizar_planilha(pasta, sei_unidades.ativa())
+    if r.returncode != 0 or not planilha:
         N.enviar("⚠️ Não consegui gerar a planilha. Tente de novo em alguns minutos. Se o problema continuar, avise o administrador."
                  + detalhe_erro(saida[-500:]), html=True)
         return
@@ -598,7 +599,7 @@ def gerar_e_enviar_planilha(legenda_extra=""):
     if m:
         resumo = (f"📥 {m[1]} na {sei_unidades.ativa()} · {m[2]} saíram" + (f" · {m[3]} sem análise" if m[3] != "0" else "")
                   + (f" · {N.plural(int(m[4]), 'não visualizado')}" if m[4] else ""))
-    N.enviar_arquivo(planilhas[-1], f"📊 Planilha da caixa {sei_unidades.ativa()} · {datetime.now():%d/%m %H:%M}\n{resumo}\n{legenda_extra}".strip())
+    N.enviar_arquivo(planilha, f"📊 Planilha da caixa {sei_unidades.ativa()} · {datetime.now():%d/%m %H:%M}\n{resumo}\n{legenda_extra}".strip())
 
 
 ENTRAR_E_REPETIR_MIN = 30          # entrar no SEI sozinho e repetir a varredura: no máximo uma vez nesse intervalo
@@ -910,7 +911,16 @@ def analisar_novos_da_unidade(sigla, *, notificar=False, recuperacao_diurna=Fals
                 if espera:
                     return espera
         if not N.tarefa_interrompida():
-            gerar_planilha_silenciosa()
+            if na_rotina and N.ANALISE_ATIVA and AN.piloto.ligado() and AN.dentro_da_rotina(margem_min=5):
+                from ferramentas.pedido_curto import preencher_marcadores, preencher_pedidos_curtos
+
+                try:
+                    preencher_pedidos_curtos(sigla, parar=lambda: not AN.dentro_da_rotina(margem_min=5))
+                    preencher_marcadores(sigla, parar=lambda: not AN.dentro_da_rotina(margem_min=5))
+                except Exception as erro:
+                    N.evento("erro", onde="pedido_curto", unidade=sigla, erro=repr(erro)[:300])
+            if not N.tarefa_interrompida():
+                gerar_planilha_silenciosa()
         return resultado
 
 

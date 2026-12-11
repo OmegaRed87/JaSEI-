@@ -60,9 +60,39 @@ def estado(nome, sigla=None):
     return BASE / "estado" / nome if nome in ESTADO_GLOBAL else raiz(sigla) / "estado" / nome
 
 
+def _configuracao(sigla, arquivo):
+    if sigla not in perfis():
+        return {}
+    try:
+        dados = json.loads((PERFIS_DIR / sigla / arquivo).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+    return dados if isinstance(dados, dict) else {}
+
+
+def marcadores(sigla):
+    lista = _configuracao(sigla, "marcadores.json").get("marcadores")
+    return list(dict.fromkeys(m for m in lista if isinstance(m, str) and m.strip())) if isinstance(lista, list) else []
+
+
+def equipe(sigla):
+    dados = _configuracao(sigla, "equipe.json")
+    pessoas = dados.get("equipe")
+    pessoas = {p["matricula"]: p for p in pessoas if isinstance(p, dict)
+               and isinstance(p.get("matricula"), str) and p.get("nome")} if isinstance(pessoas, list) else {}
+    assuntos = dados.get("assuntos")
+    return pessoas, assuntos if isinstance(assuntos, dict) else {}
+
+
 def gerencias_da_diretoria(sigla):
-    sei = perfis().get(sigla, {}).get("sei")
-    return [s for s, p in perfis().items() if sei and p.get("diretoria") == sei]
+    sei = perfis().get(sigla, {}).get("sei") or f"SEINFRA/{sigla}"
+    chefias = {sei}
+    subordinadas = []
+    while novas := [(s, p["sei"]) for s, p in perfis().items()
+                    if p.get("diretoria") in chefias and p["sei"] not in chefias]:
+        subordinadas.extend(s for s, _ in novas)
+        chefias.update(caminho for _, caminho in novas)
+    return subordinadas
 
 
 def unidades_de(usuario):
@@ -70,7 +100,7 @@ def unidades_de(usuario):
     u = usuario or {}
     if u.get("lotacao"):
         marcadas = [u["lotacao"], *(u.get("extras") or [])]
-        if u.get("nivel") == "diretor":
+        if u.get("nivel") in ("diretor", "superintendente"):
             marcadas += gerencias_da_diretoria(u["lotacao"])
     else:
         marcadas = u.get("unidades") or []

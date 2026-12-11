@@ -57,7 +57,7 @@ class MigracaoECatalogoTests(BaseF4Tests):
         }), encoding="utf-8")
 
         self.assertTrue(piloto.ligado())
-        self.assertEqual(len(piloto.tarefas()), 15)
+        self.assertEqual(len(piloto.tarefas()), 16)   # + pedido_curto (10/12)
         for t in ("minuciosa", "analise_empreendimento", "medicao", "revisao",
                   "orcamento", "redacao", "pensar", "analise_economica", "melhoria"):
             self.assertTrue(piloto.no_piloto(t))

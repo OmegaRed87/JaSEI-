@@ -178,19 +178,19 @@ def ler_analise_publica(arq):
 
 def analise_de(pasta, reg):
     """analise.json do dia; se o processo não teve andamento, a análise mais recente anterior."""
-    if (pasta / "analise.json").exists():
+    if tem_analise(pasta):
         return ler_analise_publica(pasta / "analise.json"), ""
     if (pasta / "analise_anterior.json").exists():          # há novidades ainda não incorporadas à análise
         a = ler_analise_publica(pasta / "analise_anterior.json")
-        if a:
+        if a and not somente_registros_distribuicao(a):
             a["_anterior"] = True
             return a, "análise anterior (há novidades a analisar)"
     if not reg.get("houve_andamento", True):
         for anterior in sorted((p for p in caixa_dir().iterdir() if p.is_dir() and p.name < pasta.parent.name),
                                reverse=True):
-            arq = anterior / pasta.name / "analise.json"
-            if arq.exists():
-                return ler_analise_publica(arq), f"análise de {anterior.name}"
+            anterior_proc = anterior / pasta.name
+            if tem_analise(anterior_proc):
+                return ler_analise_publica(anterior_proc / "analise.json"), f"análise de {anterior.name}"
     return {}, "sem análise"
 
 
@@ -813,10 +813,69 @@ def situacao_curta(v, reg):
     return "📥 Na unidade"
 
 
+def _arquivo_estado_processo(numero):
+    return estado_dir() / (re.sub(r"[^\w\-]+", "_", formatar_numero(numero), flags=re.UNICODE).strip("_")[:80] + ".json")
+
+
 def estado_do_processo(numero):
-    arq = estado_dir() / (re.sub(r"[^\w\-]+", "_", formatar_numero(numero), flags=re.UNICODE).strip("_")[:80]
-                             + ".json")
+    arq = _arquivo_estado_processo(numero)
     return ler_json(arq) if arq.exists() else {}
+
+
+def listagem_mais_nova(pasta, dados, estado):
+    """Devolve os dados da listagem quando ela é posterior à coleta usada para o processo."""
+    if not estado.get("pasta_lista"):
+        return {}
+    lista = Path(estado["pasta_lista"])
+    if lista.resolve() == pasta.resolve() or not lista.resolve().is_relative_to(caixa_dir().resolve()):
+        return {}
+    arq_lista = lista / "dados.json"
+    listados = ler_json(arq_lista)
+    if not isinstance(listados, dict) or listados.get("numero") != dados.get("numero"):
+        return {}
+    try:
+        mtime_lista = arq_lista.stat().st_mtime_ns
+        mtime_coleta = (pasta / "dados.json").stat().st_mtime_ns
+    except OSError:
+        return {}
+    def instante(registro, dia, mtime_ns):
+        # Uma listagem reaproveitada pode conservar o horário de uma coleta de outro dia.
+        coletado = str(registro.get("coletado_em") or "")
+        if coletado >= dia:
+            return coletado
+        gravado = datetime.fromtimestamp(mtime_ns / 1e9).isoformat(timespec="seconds")
+        return gravado if gravado[:10] == dia else dia
+
+    instante_lista = instante(listados, lista.parent.name, mtime_lista)
+    instante_coleta = instante(dados, pasta.parent.name, mtime_coleta)
+    if (instante_lista, mtime_lista) <= (instante_coleta, mtime_coleta):
+        return {}
+    return {**listados, "coletado_em": instante_lista}
+
+
+CAMPOS_DISTRIBUICAO = ("atribuicao_aplicada", "marcador_aplicado", "anotacao_aplicada")
+
+
+def somente_registros_distribuicao(analise):
+    return isinstance(analise, dict) and bool(analise) and analise.keys() <= set(CAMPOS_DISTRIBUICAO)
+
+
+def tem_analise(pasta):
+    if not pasta:
+        return False
+    arq = pasta / "analise.json"
+    return arq.is_file() and not somente_registros_distribuicao(ler_analise_publica(arq))
+
+
+def arquivo_distribuicao(numero):
+    return sei_unidades.estado("_distribuicao") / _arquivo_estado_processo(numero).name
+
+
+def preservar_distribuicao(arq, analise):
+    """Reincorpora os registros do robô quando a IA publica uma análise nova."""
+    registros = ler_json(arquivo_distribuicao(arq.parent.name))
+    if registros:
+        analise.update({campo: registros[campo] for campo in CAMPOS_DISTRIBUICAO if campo in registros})
 
 
 def carregar(numero):
@@ -2256,6 +2315,30 @@ def ultima_varredura_completa():
     """Pasta do dia da última varredura completa (a que tem _indice.tsv)."""
     dias = sorted(caixa_dir().glob("????-??-??"), reverse=True) if caixa_dir().exists() else []
     return next((d for d in dias if (d / "_indice.tsv").exists()), None)
+
+
+def pasta_vigente_da_caixa(numero):
+    """Resolve um item para escrita. Um estado existente prevalece sobre a varredura."""
+    arq = _arquivo_estado_processo(numero)
+    if arq.exists() or arq.is_symlink():
+        estado = ler_json(arq) if not arq.is_symlink() else None
+        if not isinstance(estado, dict) or not estado.get("em_caixa", True):
+            return None
+        # 2026-12-10: a mesma pasta de pastas_da_caixa (última coleta completa); a listagem mais nova não a invalida,
+        # senão quase toda a GEREST (listada todo dia, coletada por inteiro só quando muda) ficava de fora.
+        origem = estado.get("pasta") or estado.get("pasta_lista")
+        if estado.get("sem_coleta"):
+            return None
+        if isinstance(origem, str) and origem and (Path(origem) / "dados.json").is_file():
+            return Path(origem)
+        return None
+    ultima = ultima_varredura_completa()
+    if ultima:
+        chave = so_digitos(numero)
+        candidatas = [p for p in ultima.iterdir() if so_digitos(p.name) == chave and (p / "dados.json").is_file()]
+        if len(candidatas) == 1:
+            return candidatas[0]
+    return None
 
 
 def pastas_da_caixa(incluir_saidos=False):

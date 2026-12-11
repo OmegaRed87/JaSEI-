@@ -64,7 +64,7 @@ class InstrucoesPorUnidadeTests(unittest.TestCase):
         modelo = json.loads(texto.split("```json\n", 1)[1].split("```", 1)[0])
         self.assertEqual(set(modelo), {
             "documento_pedido", "classificacao", "prioridade", "prioridade_motivo", "prazo_externo",
-            "pedido", "provavel_resposta", "resposta", "fundamentacao", "competencia", "pendencias", "alertas",
+            "pedido", "pedido_curto", "provavel_resposta", "resposta", "fundamentacao", "competencia", "pendencias", "alertas",
             "confianca", "atendimento_anteriores", "competencia_gerest", "destino_sugerido",
             "documento_gerest", "palavras_chave", "relacionados", "historico", "profundidade",
             "cobertura", "analisado_em", "arquivos_lidos",
@@ -95,7 +95,7 @@ class InstrucoesPorUnidadeTests(unittest.TestCase):
             analise = {"documento_gerest": {"situacao": "em construção", "tipo": "Despacho", "documento": "Despacho 1/2026"}}
             (proc / "analise.json").write_text(json.dumps(analise), encoding="utf-8")
             self.assertEqual(sei_planilha.main(), 0)
-            wb = openpyxl.load_workbook(dia / "planilha_caixa_2026-11-22.xlsx")
+            wb = openpyxl.load_workbook(sei_planilha.localizar_planilha(dia, "DIRPPO"))
             try:
                 linhas = list(wb["Caixa"].values)
                 pos = linhas[0].index("Situação na DIRPPO")

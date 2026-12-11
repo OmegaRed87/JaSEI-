@@ -360,7 +360,7 @@ class PropagacaoPrioridadeTests(unittest.TestCase):
         # Planilha
         with patch("sei_busca.atualizar_indice", return_value={}), contextlib.redirect_stdout(io.StringIO()):
             self.assertEqual(sei_planilha.main(argv=[]), 0)
-        wb = openpyxl.load_workbook(self.dia / "planilha_caixa_2026-12-04.xlsx")
+        wb = openpyxl.load_workbook(sei_planilha.localizar_planilha(self.dia, "GEREST"))
         try:
             linhas = list(wb["Caixa"].values)
             idx_p, idx_pr = linhas[0].index("Processo"), linhas[0].index("Prioridade")

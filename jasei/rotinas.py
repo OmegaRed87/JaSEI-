@@ -1,5 +1,7 @@
 """jasei/rotinas.py - parte do robô do Já SEI! separada do sei_bot.py.
 O que ainda mora no sei_bot.py é chamado por B.nome; o de outros módulos, pelo alias deles."""
+from contextlib import contextmanager
+from sei_arquivo import trava_arquivo_analise
 import functools
 import hashlib
 import sei_unidades
@@ -285,6 +287,13 @@ def trava_processo(numero):
         if chave not in _TRAVAS_PROCESSO:
             _TRAVAS_PROCESSO[chave] = threading.Lock()
         return _TRAVAS_PROCESSO[chave]
+
+
+@contextmanager
+def trava_campos_da_analise(numero):
+    """Serializa a transação da análise com os demais gravadores."""
+    with trava_processo(numero), trava_arquivo_analise(numero):
+        yield
 
 
 def _status_minuc():

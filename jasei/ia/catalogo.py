@@ -46,6 +46,7 @@ PADRAO = {
         "analise": "dia", "redacao": "dia", "pergunta": "dia", "pensar": "dia",
         "triagem": "dia", "contexto": "dia",
         "analise_economica": "economica",  # 2026-12-08 (dono): análise de dia após a triagem
+        "pedido_curto": "economica",
         "plano": "planejamento", "melhoria": "planejamento",
     },
     "economica_liberada": [],

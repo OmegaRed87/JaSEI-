@@ -187,3 +187,32 @@ class TestPreencher(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TrabalhandoAgoraTests(unittest.TestCase):
+    """10/12/2026: RH e fora da matéria não entram; sem andamento, o mais urgente."""
+
+    def test_rh_fora_e_prioridade(self):
+        import sei_planilha as SP
+        self.assertTrue(SP.fora_do_trabalho({"Pedido (em poucas palavras)": "Reprogramação de férias de servidor"}))
+        self.assertTrue(SP.fora_do_trabalho({"Classificação": "Não é competência da unidade (encaminhar)"}))
+        self.assertFalse(SP.fora_do_trabalho({"Pedido (em poucas palavras)": "Orçamento da obra do CMEI"}))
+        self.assertLess(SP.ordem_prioridade({"Prioridade": "alta — prazo"}), SP.ordem_prioridade({"Prioridade": "baixa"}))
+
+
+class ComDistribuicaoTests(unittest.TestCase):
+    """11/12/2026: troca gravada pelo robô depois da coleta vale sobre o responsável antigo."""
+
+    def test_troca_mais_nova_que_a_coleta_vence(self):
+        import tempfile, json
+        from pathlib import Path
+        from unittest.mock import patch
+        import sei_planilha as SP
+        with tempfile.TemporaryDirectory() as d:
+            arq = Path(d) / "r.json"
+            arq.write_text(json.dumps({"atribuicao_aplicada": {"valor": "m2", "em": "2026-12-11T06:40:00"}}))
+            with patch("sei_resumo.arquivo_distribuicao", return_value=arq):
+                novo = SP.com_distribuicao({"numero": "1", "coletado_em": "2026-12-11T02:00:00", "atribuido_a": "m1"})
+                velho = SP.com_distribuicao({"numero": "1", "coletado_em": "2026-12-11T08:00:00", "atribuido_a": "m1"})
+        self.assertEqual(novo["atribuido_a"], "m2")
+        self.assertEqual(velho["atribuido_a"], "m1")

@@ -1,0 +1,151 @@
+{
+  "equipe": [
+    {
+      "matricula": "m1657445",
+      "nome": "Paulo Henrique Gomes Silva",
+      "area": "Gerência",
+      "especialidade": "Gerente da unidade",
+      "usa_sei": true
+    },
+    {
+      "matricula": "m1526200",
+      "nome": "Bruno Araújo da Silva",
+      "area": "Infraestrutura",
+      "especialidade": "Projetista · Drenagem",
+      "usa_sei": true
+    },
+    {
+      "matricula": "m1526723",
+      "nome": "Gustavo de Lemos Nunes",
+      "area": "Infraestrutura",
+      "especialidade": "Analista · Empreendimentos (GAP)",
+      "usa_sei": true
+    },
+    {
+      "matricula": "m1219766",
+      "nome": "Marcelo Lopes Ferreira",
+      "area": "Infraestrutura",
+      "especialidade": "Projetista · Drenagem",
+      "usa_sei": true
+    },
+    {
+      "matricula": "m1527932",
+      "nome": "Diego Pereira Marques",
+      "area": "Infraestrutura",
+      "especialidade": "Analista · Empreendimentos (GAP)",
+      "usa_sei": true
+    },
+    {
+      "matricula": "m1526154",
+      "nome": "Leandro de Santana Souza",
+      "area": "Infraestrutura",
+      "especialidade": "Projetista · Pavimentação e terraplenagem",
+      "usa_sei": true
+    },
+    {
+      "matricula": "m1528505",
+      "nome": "Rafael Zanelati Ribeiro",
+      "area": "Infraestrutura",
+      "especialidade": "Projetista · Pavimentação e terraplenagem",
+      "usa_sei": true
+    },
+    {
+      "matricula": "m1617192",
+      "nome": "Gabriel de Sousa Meira",
+      "area": "Infraestrutura",
+      "especialidade": "Analista · Licenciamento ambiental e regularização fundiária",
+      "usa_sei": true
+    },
+    {
+      "matricula": "m842770",
+      "nome": "Ludimila Mutão Moreira",
+      "area": "Civil",
+      "especialidade": "Projetista · Arquitetura",
+      "usa_sei": true
+    },
+    {
+      "matricula": "m892220",
+      "nome": "Bethânia Oliveira Brunes",
+      "area": "Civil",
+      "especialidade": "Projetista · Arquitetura",
+      "usa_sei": true
+    },
+    {
+      "matricula": "m842745",
+      "nome": "Cylaine Moura de Oliveira",
+      "area": "Civil",
+      "especialidade": "Projetista · Arquitetura",
+      "usa_sei": true
+    },
+    {
+      "matricula": "m641944",
+      "nome": "Thayze Pereira Rodrigues",
+      "area": "Civil",
+      "especialidade": "Projetista · Arquitetura",
+      "usa_sei": true
+    },
+    {
+      "matricula": "m890669",
+      "nome": "Débora de Souza Pires Pimentel",
+      "area": "Civil",
+      "especialidade": "Projetista · Acessibilidade",
+      "usa_sei": true
+    },
+    {
+      "matricula": "m386138",
+      "nome": "Marcus Miranda Magalhães",
+      "area": "Civil",
+      "especialidade": "Projetista · Hidrossanitário",
+      "usa_sei": true
+    },
+    {
+      "matricula": "m908134",
+      "nome": "Genésio Osmani Maggi Filho",
+      "area": "Civil",
+      "especialidade": "Projetista · Estrutural",
+      "usa_sei": true
+    },
+    {
+      "matricula": "m1532049",
+      "nome": "Efraim Soares Bernardes",
+      "area": "Civil",
+      "especialidade": "Projetista · Estrutural",
+      "usa_sei": true
+    },
+    {
+      "matricula": "m861367",
+      "nome": "Ricardo Lacerda do Carmo Faria",
+      "area": "Civil",
+      "especialidade": "Projetista · Elétrico",
+      "usa_sei": true
+    },
+    {
+      "matricula": "m1526375",
+      "nome": "Felipe de Sousa Nobre",
+      "area": "Civil",
+      "especialidade": "Projetista · Elétrico",
+      "usa_sei": true
+    },
+    {
+      "matricula": "m1651170",
+      "nome": "Eduardo Fernandes Kruk de Oliveira",
+      "area": "Civil",
+      "especialidade": "Projetista · Elétrico",
+      "usa_sei": true
+    },
+    {
+      "matricula": "m1042009",
+      "nome": "Paulo Everardo Almeida de Sousa",
+      "area": "Administrativo",
+      "especialidade": "Triagem e organização dos processos",
+      "usa_sei": true
+    },
+    {
+      "matricula": "m1219197",
+      "nome": "Renato Ribeiro de Paiva",
+      "area": "Civil",
+      "especialidade": "Projetista · Estrutural",
+      "usa_sei": true
+    }
+  ]
+}

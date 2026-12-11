@@ -652,14 +652,13 @@ class RevisaoCodexTests(unittest.TestCase):
         dia = "2026-11-28"
         pasta = self.pasta / "caixa" / dia
         pasta.mkdir(parents=True)
-        destino = pasta / f"planilha_caixa_{dia}.xlsx"
         for bruto in ("[{", "null", '{"numero": "26.1"}', '[{"numero": "26.1"}]'):
             with self.subTest(bruto=bruto), patch.object(sei_unidades, "raiz", return_value=self.pasta), \
                  patch.object(sei_planilha.sys, "argv", ["sei_planilha.py", dia]), \
                  patch.object(sei_busca, "atualizar_indice", return_value={}):
                 (pasta / "_sairam.json").write_text(bruto, encoding="utf-8")
                 self.assertEqual(0, sei_planilha.main())
-                wb = openpyxl.load_workbook(destino)
+                wb = openpyxl.load_workbook(sei_planilha.localizar_planilha(pasta, sei_unidades.ativa()))
                 try:
                     vals = list(wb["Painel"].values)
                     linha = next(l for l in vals if l[0] == "Saíram da unidade desde a última coleta")

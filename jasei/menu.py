@@ -441,6 +441,8 @@ def mostrar_menu(nome="inicio", msg_id=None):
                      else botao for botao in acoes]
         if nome == "caixa" and US.multiunidade(chat):
             acoes.append(BOTAO_CAIXAS)
+        if nome == "caixa" and US.pode_distribuir(chat, sei_unidades.ativa()):
+            acoes.insert(0, N.b("🗂️ Distribuir processos", "dca:abrir"))
         if nivel == "admin" and nome == "acompanhar":
             nov = sum(1 for it in R.ler_acomp()["processos"].values() if it.get("novos"))
             acoes.insert(0, N.b("📌 Acompanhados" + (f" ({nov})" if nov else ""), "ac:painel"))

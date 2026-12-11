@@ -19,7 +19,7 @@ _TAREFAS = (
     "triagem", "contexto", "dom", "pergunta",
     "analise", "analise_empreendimento", "minuciosa", "conferencia",
     "medicao", "revisao", "orcamento", "redacao", "pensar",
-    "analise_economica", "melhoria",
+    "analise_economica", "pedido_curto", "melhoria",
 )
 _PERIODOS = ("janela", "semana")
 _FRESCO_REINICIO_MIN = 10

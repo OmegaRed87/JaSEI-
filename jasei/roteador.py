@@ -39,6 +39,7 @@ import jasei.analise as AN  # noqa: E402,F401
 import jasei.gestao as GS  # noqa: E402,F401
 import jasei.documentos as DC  # noqa: E402,F401
 import jasei.menu as MN  # noqa: E402,F401
+import jasei.distribuicao as DIST
 
 
 ETAPAS_SECRETAS = {"claude_codigo", "senha_assinatura"}
@@ -126,7 +127,7 @@ def tratar(msg):
         MN.responder_pergunta(texto)
         return
     if not US.permitido(nivel, comando, texto):
-        US.avisar_bloqueio()
+        US.avisar_bloqueio("dca:abrir" if comando == "/distribuir" else "")
         return
     if secreta and texto and not comando.startswith("/"):
         MN.texto_livre(texto)
@@ -299,6 +300,8 @@ def tratar(msg):
         CM.cmd_varrer(texto)
     elif comando == "/analisar":
         AN.cmd_analisar(texto)
+    elif comando == "/distribuir":
+        DIST.abrir()
     elif comando == "/planilha":
         if N.tarefa.ocupada():
             detalhe = f": {N.tarefa.nome}" if chat == N.CHAT_ID else ""
@@ -417,6 +420,9 @@ def tratar_botao(cq):
         return
     FP.entrada.set(lambda atual: (US.permitido(atual, botao=dado)
                                   and not (nivel == "admin" and US.precisa_aprovacao(atual, acao=acao_aprovacao))))
+    if acao == "dca":
+        DIST.tratar_botao(resto, msg_id)
+        return
     if dado == "aj:inicio" or acao == "go":
         PJ.sair(chat)
     if acao == "pjv":

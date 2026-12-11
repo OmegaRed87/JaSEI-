@@ -1,0 +1,89 @@
+{
+  "equipe": [
+    {
+      "matricula": "m845264",
+      "nome": "Monica Reges da Silva",
+      "area": "Civil",
+      "especialidade": "Orçamentista",
+      "usa_sei": true
+    },
+    {
+      "matricula": "m688622",
+      "nome": "João Paulo Ferreira de Souza",
+      "area": "Civil",
+      "especialidade": "Orçamentista",
+      "usa_sei": true
+    },
+    {
+      "matricula": "m1526618",
+      "nome": "Mariana Aparecida de Castro Quinta",
+      "area": "Civil",
+      "especialidade": "Orçamentista",
+      "usa_sei": true
+    },
+    {
+      "matricula": "m1526111",
+      "nome": "Gustavo Barbosa da Silva",
+      "area": "Infraestrutura",
+      "especialidade": "Orçamentista",
+      "usa_sei": true
+    },
+    {
+      "matricula": "m1526731",
+      "nome": "Gabriel Morais Matos",
+      "area": "Infraestrutura",
+      "especialidade": "Orçamentista",
+      "usa_sei": true
+    },
+    {
+      "matricula": "m939021",
+      "nome": "Ludmilla Fernandes de Oliveira",
+      "area": "Gerência",
+      "especialidade": "Gerente da unidade",
+      "usa_sei": true
+    }
+  ],
+  "assuntos": {
+    "Análise de Emenda Impositiva": [
+      "m845264"
+    ],
+    "Convênios": [
+      "m1526618"
+    ],
+    "Pagamento": [
+      "m1526618"
+    ],
+    "Demanda Judicial": [
+      "m1526111"
+    ],
+    "Devolução de Imóveis": [
+      "m845264",
+      "m688622"
+    ],
+    "Elaboração de Orçamento Civil": [
+      "m845264",
+      "m688622"
+    ],
+    "Diligências SEMAD/CGM": [
+      "m1526731",
+      "m1526111"
+    ],
+    "Elaboração de Orçamento Infra": [
+      "m1526731",
+      "m1526111"
+    ],
+    "Reprogramação": [
+      "m1526731",
+      "m1526111"
+    ],
+    "Licitações SEINFRA": [
+      "m939021"
+    ],
+    "Pessoal": [
+      "m939021"
+    ],
+    "Administrativo": [
+      "m939021"
+    ]
+  }
+}
