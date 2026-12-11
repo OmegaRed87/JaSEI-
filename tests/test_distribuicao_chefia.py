@@ -26,6 +26,8 @@ RESUMO = "Devolução do imóvel da Rua 10"
 N1 = "26.18.000000001-1"
 N2 = "26.18.000000002-2"
 N3 = "26.18.000000003-3"
+N4 = "26.18.000000004-4"
+N5 = "26.18.000000005-5"
 
 
 def gravar(arq, dado):
@@ -126,7 +128,8 @@ class DistribuicaoTests(TestCase):
         self.assertEqual([i.get("matricula") for i in plano], [JOAO, "m1526618", None])
         self.assertEqual(plano[1], {"numero": N2, "matricula": "m1526618",
                                     "base_sugestao": {"marcadores": ["Elaboração de Orçamento Civil"],
-                                                      "sugestao": MARC, "classificacao": ""}})
+                                                      "sugestao": MARC, "classificacao": "",
+                                                      "processos_aprendizado": [N3]}})
         self.assertEqual(plano[2]["responsavel_nota"], MONICA)
         self.assertEqual(D.sugerir_plano(revisao, {D._chave_rodizio([MONICA, JOAO]): MONICA})[0]["matricula"], JOAO)
 
@@ -138,10 +141,9 @@ class DistribuicaoTests(TestCase):
         analise = replace(drenagem, classificacao="Manifestação técnica")
         pessoal = replace(base, marcadores=("RECURSOS HUMANOS",))
         revisao = D.Revisao("GEREST", [drenagem], [], gerest, assuntos, carga=Counter({"m1526200": 2}))
-        self.assertEqual(D.sugerir_plano(revisao, {})[0]["matricula"], "m1219766")
-        self.assertEqual(D.destinos(gerest, assuntos, analise, unidade="GEREST"),
-                         ["m1526723", "m1527932", "m1617192"])
-        self.assertEqual(D.destinos(gerest, assuntos, pessoal, unidade="GEREST"), ["m1042009"])
+        self.assertNotIn("matricula", (D.sugerir_plano(revisao, {}) or [{}])[0])  # sem casos parecidos: manual
+        self.assertEqual(D.destinos(gerest, assuntos, analise, unidade="GEREST"), [])
+        self.assertEqual(D.destinos(gerest, assuntos, pessoal, unidade="GEREST"), [])
         self.assertEqual(D.destinos(gerest, assuntos, projeto, unidade="GEREST"), [])
 
         convenio = replace(base, marcadores=("Convênios",))
@@ -190,10 +192,11 @@ class DistribuicaoTests(TestCase):
             ("Elaborar Projeto de Fundação da Ponte sobre o Córrego Cascavel", ""),
             ("Elaborar projeto de FUNDAÇÃO MUNICIPAL DE ENSINO", ""),
             ("Elaborar o projeto da Fundação Escola Municipal", ""),
-            ("Elaborar o projeto arquitetônico da escola", "Projetista · Arquitetura"),
+            ("Elaborar o projeto arquitetônico da escola", ""),
+            ("Elaborar projeto para a escola", ""),
             ("Dimensionamento de fundações profundas", ""),
             ("Elaborar projeto de Fundação Profunda", ""),
-            ("Elaborar projeto estrutural do viaduto", "Projetista · Estrutural"),
+            ("Elaborar projeto estrutural do viaduto", ""),
         ):
             with self.subTest(pedido=pedido):
                 processo = D.Processo(N1, self.base, pedido, (), "", "", False, True,
@@ -202,6 +205,98 @@ class DistribuicaoTests(TestCase):
                 self.assertEqual(bool(candidatos), bool(especialidade))
                 self.assertEqual({equipe[m]["especialidade"] for m in candidatos},
                                  {especialidade} if especialidade else set())
+
+    def test_gerest_aprende_por_pedido_e_marcadores_e_mostra_o_motivo(self):
+        equipe, assuntos = U.equipe("GEREST")
+        alvo = D.Processo(N1, self.base, "Revisar travessia", ("CONTROLE DE CHEIAS",), "", "", False, True,
+                          pedido_completo="Redimensionar vertedouro do reservatório")
+        drenagem = replace(alvo, numero=N2, responsavel="m1526200")
+        outra = replace(alvo, numero=N4, pedido="Vistoriar biblioteca", pedido_completo="Verificar cobertura",
+                        marcadores=(), responsavel="m1526723")
+        exemplos = [drenagem, replace(drenagem, numero=N3, responsavel="m1219766"), outra]
+        aprendida = D.BaseAprendida("GEREST", equipe, exemplos)
+        revisao = D.Revisao("GEREST", [alvo], [], equipe, assuntos, aprendida=aprendida,
+                            carga=Counter({"m1526200": 2}))
+
+        self.assertEqual(D.sugerir_plano(revisao, {})[0]["matricula"], "m1219766")
+        with patch.object(D, "_responder") as responder:
+            D.mostrar(revisao, 123)
+        self.assertIn(f"parecido com {N2} e {N3} (Projetista · Drenagem)", responder.call_args.args[1])
+        with (patch.object(usuarios, "pode_ver_processo", side_effect=lambda _, n: n == N1),
+              patch.object(D, "_responder") as responder):
+            D.mostrar(revisao, 123)
+        self.assertIn("pedidos parecidos (Projetista · Drenagem)", responder.call_args.args[1])
+        self.assertNotIn(N2, responder.call_args.args[1])
+        invertida = D.BaseAprendida("GEREST", equipe, reversed(exemplos))
+        self.assertEqual(aprendida.parecidos(alvo), invertida.parecidos(alvo))
+
+        def destinos(p, base=aprendida):
+            return D.destinos(equipe, assuntos, p, unidade="GEREST", aprendida=base)
+
+        fundacao = replace(alvo, pedido_completo=alvo.pedido_completo + " da Fundação Municipal")
+        self.assertEqual(destinos(fundacao), [])
+        self.assertEqual(destinos(replace(fundacao, pedido="Férias")), [])
+        empate = D.BaseAprendida("GEREST", equipe, [drenagem, replace(drenagem, numero=N3, responsavel="m1526723"),
+                                                    outra])
+        self.assertEqual(destinos(alvo, empate), [])
+        so_o_proprio = D.BaseAprendida("GEREST", equipe, [replace(drenagem, numero=N1), outra])
+        self.assertEqual(destinos(alvo, so_o_proprio), [])
+
+    def test_gercon_maioria_por_marcador_disciplina_e_empate(self):
+        alvo = D.Processo(N1, self.base, "Prorrogar a vigência", ("Convênios", "Reprogramação"), "", "", False, True)
+        civis = [replace(alvo, numero=n, responsavel=MONICA, marcadores=tuple(reversed(alvo.marcadores)))
+                 for n in (N2, N3)]
+        gerente = replace(alvo, numero=N4, responsavel="m939021")
+
+        def destinos(p, exemplos):
+            base = D.BaseAprendida("GERCON", self.equipe, exemplos)
+            return D._destinos_com_motivo(self.equipe, self.assuntos, p, "", "GERCON", base)
+
+        candidatos, motivo = destinos(alvo, [*civis, gerente])
+        self.assertEqual({self.equipe[m]["especialidade"] for m in candidatos}, {"Orçamentista"})
+        self.assertEqual(motivo, "marcador Convênios, Reprogramação")
+        self.assertEqual(destinos(alvo, [*civis, gerente, replace(gerente, numero=N5)]), ([], ""))
+        self.assertEqual(destinos(alvo, [civis[0], replace(civis[1], numero=N1)]), ([], ""))
+        self.assertEqual(destinos(replace(alvo, pedido="Licença médica"), civis)[0], ["m939021"])
+        tecnico = replace(alvo, pedido_completo="Preparar projeto para recuperação de ponte", marcadores=())
+        exemplos = [replace(tecnico, numero=n, responsavel=MONICA) for n in (N2, N3)]
+        self.assertEqual(destinos(tecnico, exemplos), (candidatos, "infraestrutura no pedido"))
+        self.assertEqual(destinos(tecnico, [])[0], ["m1526111", "m1526731"])
+
+    def test_plano_revalida_destino_com_os_mesmos_exemplos(self):
+        alvo = self.processo(marcadores=["Convênios"])
+        gravar(alvo / "analise.json", {"pedido_curto": "Prorrogar a vigência"})
+        self.processo(N2, marcadores=["Convênios"], atribuido_a=MONICA)
+        self.processo(N3, marcadores=["Convênios"], atribuido_a="m939021")
+        gravar(sei_resumo.arquivo_distribuicao(N3),
+               {"atribuicao_aplicada": {"em": datetime.now().isoformat(), "valor": JOAO}})
+        with patch.object(D, "mostrar"):
+            D.abrir(123)
+        revisao = D._SESSOES[99]
+        plano = D.sugerir_plano(revisao, {})
+        sei_preparar._validar_plano_distribuicao(plano)
+        item = plano[0]
+        self.assertEqual(item["base_sugestao"]["processos_aprendizado"], [N2, N3])
+        self.assertTrue(D.sugestao_vigente_no_disco(item))
+        self.assertFalse(D.sugestao_vigente_no_disco({
+            **item, "matricula": "m939021", "responsavel_nota": "m939021",
+            "anotacao": "Prorrogar a vigência. Fila: Ludmilla",
+        }))
+
+        for numero in (N4, N5):
+            self.processo(numero, marcadores=["Convênios"], atribuido_a="m939021")
+        pastas = list(reversed(sei_resumo.pastas_da_caixa()))
+        with patch.object(sei_resumo, "pastas_da_caixa", return_value=pastas):
+            self.assertTrue(D.sugestao_vigente_no_disco(item))
+            with patch.object(D.PN, "rodar_preparar", return_value={"ok": True, "itens": []}) as rodar:
+                D.executar(revisao, plano, MagicMock())
+            rodar.assert_called_once()
+
+        gravar(sei_resumo.arquivo_distribuicao(N3), {})
+        self.assertFalse(D.sugestao_vigente_no_disco(item))
+        with patch.object(D.PN, "rodar_preparar") as rodar:
+            D.executar(revisao, plano, MagicMock())
+        rodar.assert_not_called()
 
     def test_menor_carga_usa_troca_confirmada_depois_da_coleta(self):
         self.processo()

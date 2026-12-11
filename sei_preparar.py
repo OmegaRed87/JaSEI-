@@ -1868,11 +1868,17 @@ def _validar_plano_distribuicao(plano, *, admin=False):
             raise ValueError(f"{nome}: 'responsavel_nota' exige 'anotacao'.")
         if "base_sugestao" in item:
             base = item["base_sugestao"]
-            if (not isinstance(base, dict) or base.keys() != {"marcadores", "sugestao", "classificacao"}
+            obrigatorios = {"marcadores", "sugestao", "classificacao"}
+            if (not isinstance(base, dict) or not obrigatorios <= base.keys()
+                    or base.keys() - obrigatorios - {"processos_aprendizado"}
                     or not isinstance(base["marcadores"], list)
                     or not all(isinstance(m, str) and m.strip() for m in base["marcadores"])
                     or not all(isinstance(base[k], str) for k in ("sugestao", "classificacao"))):
                 raise ValueError(f"{nome}: base da sugestão inválida.")
+            exemplos = base.get("processos_aprendizado", [])
+            if (not isinstance(exemplos, list)
+                    or not all(isinstance(n, str) and re.fullmatch(r"\d{2}\.\d{1,2}\.\d{9}-\d", n) for n in exemplos)):
+                raise ValueError(f"{nome}: processos usados na sugestão inválidos.")
 
 
 def _autorizar_distribuicao(estado, numero):
@@ -1918,7 +1924,7 @@ async def aplicar_lote(page, estado, plano, *, relatar=None):
                     continue
                 _autorizar_distribuicao(estado, numero)
                 if base is not None and validar_sugestao and not validar_sugestao(item):
-                    r["pulado"] = "classificação ou marcador mudou; revise a sugestão"
+                    r["pulado"] = "os dados da sugestão mudaram; revise a sugestão"
                     break
                 etapa(f"{numero}: {chave}")
                 if relatar:
@@ -2007,7 +2013,8 @@ async def principal(args):
                 raise ValueError("A distribuição exige confirmação da chefia pelo robô.")
             estado["autorizar_distribuicao"] = lambda num: (
                 usuarios.pode_distribuir(chat, sei_unidades.ativa()) and usuarios.pode_ver_processo(chat, num))
-            estado["validar_sugestao"] = sugestao_vigente_no_disco
+            bases = {}
+            estado["validar_sugestao"] = lambda item: sugestao_vigente_no_disco(item, chat=chat, bases=bases)
         except (OSError, ValueError) as e:
             resultado.update(mensagem=str(e), itens=[])
             gravar_atomico(destino, json.dumps(resultado, ensure_ascii=False))
