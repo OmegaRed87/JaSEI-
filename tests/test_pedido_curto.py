@@ -356,3 +356,20 @@ class MarcadorSugerido20261210(unittest.TestCase):
         self.assertEqual("CMEIs", ler(0)["marcador_sugerido"])
         self.assertNotIn("marcador_sugerido", ler(1))      # já tem marcador no SEI
         self.assertNotIn("marcador_sugerido", ler(2))      # fora da lista
+
+
+class PedidoCurtoNaRotinaTests(unittest.TestCase):
+    """11/12/2026: a rotina completa o pedido curto de cada caixa analisada; erro não derruba a rotina."""
+
+    def test_completa_e_engole_erro(self):
+        import jasei.comandos as CM
+        from unittest.mock import patch
+        with patch("ferramentas.pedido_curto.preencher_pedidos_curtos", return_value=3) as preencher, \
+                patch.object(CM.N, "evento") as evento:
+            CM.completar_pedidos_curtos("GERCON", lambda: False)
+        preencher.assert_called_once()
+        self.assertEqual(evento.call_args.kwargs["preenchidos"], 3)
+        with patch("ferramentas.pedido_curto.preencher_pedidos_curtos", side_effect=OSError("x")), \
+                patch.object(CM.N, "evento") as evento:
+            CM.completar_pedidos_curtos("GERCON", lambda: False)
+        self.assertEqual(evento.call_args.args[0], "erro")

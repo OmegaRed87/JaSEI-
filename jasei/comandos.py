@@ -957,6 +957,16 @@ def analisar_novos_da_unidade(sigla, *, notificar=False, recuperacao_diurna=Fals
         return resultado
 
 
+def completar_pedidos_curtos(sigla, parar):
+    """11/12/2026 (dono): na rotina, a análise que saiu sem o pedido curto ganha o campo (a planilha não fica vazia)."""
+    try:
+        from ferramentas.pedido_curto import preencher_pedidos_curtos
+        if feitos := preencher_pedidos_curtos(sigla, parar=parar):
+            N.evento("pedido_curto", unidade=sigla, resultado="rotina", preenchidos=feitos)
+    except Exception as e:
+        N.evento("erro", onde="pedido curto na rotina", unidade=sigla, erro=repr(e)[:300])
+
+
 def rotina_outras_unidades(*, completa=False, noite=None, recuperacao_diurna=False, preparar=None,
                            seguir_sem_sei=False, prazo_espera=None, cancelada=None):
     """Reserva a vaga do robô para a rodada, com um controle independente para o Claude."""
@@ -1021,6 +1031,7 @@ def rotina_outras_unidades(*, completa=False, noite=None, recuperacao_diurna=Fal
                             return
                         if acompanhar_caixas and resultado is not False and not parar_analise():
                             RT.gravar_rotina(caixas_feitas=[*(RT.ROTINA.get("caixas_feitas") or []), sigla])
+                            completar_pedidos_curtos(sigla, parar_analise)
                     except Exception as e:
                         N.evento("erro", onde="análise da unidade em paralelo", unidade=sigla, erro=repr(e)[:300])
                     finally:
