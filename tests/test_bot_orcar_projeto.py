@@ -489,16 +489,20 @@ class TestOrcarProjeto(Base):
             revisar.assert_called_once()
             self.assertEqual(self.arquivos[:3], self.arquivos[3:])
 
-    def test_r5_monta_com_regras_federais_e_um_clique_grava_formulario_e_remonta(self):
+    def test_r5_monta_com_regras_federais_e_municipal_abre_formulario(self):
         from sei_normas_edificacao import divergencia_normativa
 
         self.ativar_etapas()
         G = sei_bot.G
         documentos = [("21", "A obra será paga com recursos da União"), ("78", "Fonte nº 101")]
-        with patch.object(G, "_documentos_recurso", return_value=documentos), \
+        with patch.object(sei_bot.N, "ESPERAS", {}), \
+             patch.object(G.AN, "acesso_processo_avulso", return_value=True), \
+             patch.object(G, "_documentos_recurso", return_value=documentos), \
              patch.object(G, "arquivos_do_projeto", return_value=[self.p / "a.dwg"]), \
              patch.object(G, "modelos_para_orcar", return_value={p: self.p / "m.xls" for p in M.PAPEIS}), \
              patch.object(G, "numero_do_processo", return_value=NUM), \
+             patch.object(M, "_para_xlsx_modelo", side_effect=lambda arquivo, pasta: arquivo), \
+             patch.object(M, "premissas_do_modelo", return_value=[]), \
              patch.object(M, "montar_orcamento", side_effect=self.publicar_montagem) as montar, \
              patch.object(M, "revisar", side_effect=lambda *a, **k: self.obra(rev=2)) as revisar:
             G.orcar_projeto(DIG)
@@ -514,9 +518,17 @@ class TestOrcarProjeto(Base):
             botoes = opcoes["botoes"]["inline_keyboard"][0]
             self.assertEqual([b["text"] for b in botoes], ["Municipal", "União", "Misto"])
             G.tratar_botao_orcar("op", botoes[0]["callback_data"].split(":", 1)[1], 1)
+            info = M.estado_obra(DIG).get("info", {})
+            self.assertNotIn("recurso_informado", info)
+            self.assertTrue(divergencia_normativa({"fonte": "GOINFRA"}, G._origem_do_orcamento(NUM, info, G._recursos_processo)))
+            revisar.assert_not_called()
+            self.assertIn("origem do recurso:", self.msgs[-1][0])
+            self.assertTrue(G.MN._responder_pergunta("origem do recurso: municipal"))
+            self.assertEqual(M.estado_obra(DIG)["info"]["recurso_informado"], "municipal")
+            self.assertIn(f"op:ok:{DIG}", self.botoes())
+            G.tratar_botao_orcar("op", f"ok:{DIG}", 1)
             revisar.assert_called_once()
             self.assertEqual(revisar.call_args.kwargs["origem_recurso"]["tipo"], "sem_uniao")
-            self.assertEqual(M.estado_obra(DIG)["info"]["recurso_informado"], "municipal")
             self.assertEqual(M.estado_obra(DIG)["rev"], 2)
 
     def test_juntar_bloqueado_com_erro_de_conferencia(self):

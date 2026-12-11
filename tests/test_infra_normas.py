@@ -651,6 +651,25 @@ class TestMontagemInfraNormas(unittest.TestCase):
                 self.assertIn(papel, linha[0])
                 self.assertIn("DRENAGEM!A10", linha[0])
 
+    def test_troca_da_base_de_precos_reabre_decisao_de_fonte(self):
+        mods = self._mods(aba_extra="DRENAGEM", linha_extra={
+            "A": "9.1", "B": "SEINFRA base SINAPI", "C": "300", "D": "Tubo DN 300", "E": "m", "G": 2,
+        })
+        numero = "23.18.000001744-2"
+        args = {"lev": lev_completo(), "origem_recurso": {"tipo": "uniao"}}
+        r1 = M.montar_orcamento(numero, [], mods, "Rua", 1, **args)
+        anterior, = r1["divergencias_normativas"]
+        decisao = {"id": anterior["id"], "rev": 1, "decisao": "manter", "justificativa": "Preço da base SINAPI"}
+        for modelo in mods.values():
+            with closing(openpyxl.load_workbook(modelo)) as wb:
+                wb["DRENAGEM"]["B10"] = "SEINFRA base GOINFRA"
+                wb.save(modelo)
+        r2 = M.montar_orcamento(numero, [], mods, "Rua", 2, decisoes=[decisao], **args)
+        atual, = r2["divergencias_normativas"]
+        self.assertNotEqual(atual["id"], anterior["id"])
+        self.assertEqual((atual["decisao"], atual["justificativa"]), ("a decidir", None))
+        self.assertEqual(r2["decisoes_normativas_historicas"], [decisao])
+
     def test_decisao_legada_so_reaplica_com_identidade_da_revisao_de_origem(self):
         mods = self._mods(aba_extra="DRENAGEM", linha_extra={
             "A": "9.1", "B": "I-G", "C": "300", "D": "Tubo de concreto", "E": "m", "G": 2,
@@ -677,6 +696,38 @@ class TestMontagemInfraNormas(unittest.TestCase):
         self.assertEqual(r3["decisoes_normativas_historicas"], [legada])
         self.assertTrue(any("a confirmar" in a and "DRENAGEM!A10 (onerado)" in a
                             and "DRENAGEM!A10 (desonerado)" in a for a in r3["alertas"]))
+
+    def test_decisao_legada_reabre_com_hashes_ausentes_invalidos_ou_descricao_contraditoria(self):
+        mods = self._mods(aba_extra="DRENAGEM", linha_extra={
+            "A": "9.1", "B": "I-G", "C": "300", "D": "Caixa de inspeção", "E": "un", "G": 2,
+        })
+        numero = "23.18.000001744-2"
+        args = {"lev": lev_completo(), "origem_recurso": {"tipo": "uniao"}}
+        r1 = M.montar_orcamento(numero, [], mods, "Rua", 1, **args)
+        legada = {"id": "norma:fonte:DRENAGEM:9.1", "rev": 1, "decisao": "manter",
+                  "justificativa": "Vistoria do tubo"}
+        publicado = Path(r1["planilhas"]["onerado"]).with_name("resultado.json")
+        caixa, = r1["divergencias_normativas"]
+        decisoes = [d for d in r1["decididos"] if d["id"] != caixa["id"]]
+        for rev, (caso, hashes, descricao) in enumerate((
+                ("ausentes", None, "Tubo DN 300"),
+                ("ausentes com descrição igual", None, "Caixa de inspeção"),
+                ("inválidos", {**r1["hashes_planilhas"], "onerado": "0" * 64}, "Caixa de inspeção"),
+                ("íntegros com contradição", r1["hashes_planilhas"], "Tubo DN 300"),
+        ), start=2):
+            with self.subTest(hashes=caso):
+                registro = {**r1, "decididos": [*decisoes, {**legada, "descricao": f"DRENAGEM item 9.1 — {descricao}"}]}
+                if hashes is None:
+                    del registro["hashes_planilhas"]
+                else:
+                    registro["hashes_planilhas"] = hashes
+                publicado.write_text(json.dumps(registro), encoding="utf-8")
+                resultado = M.montar_orcamento(numero, [], mods, "Rua", rev, decisoes=[legada], **args)
+                atual, = resultado["divergencias_normativas"]
+                self.assertEqual((atual["decisao"], atual["justificativa"]), ("a decidir", None))
+                self.assertEqual(resultado["decisoes_normativas_historicas"], [legada])
+                self.assertTrue(any("a confirmar" in a and "DRENAGEM!A10 (onerado)" in a
+                                    and "DRENAGEM!A10 (desonerado)" in a for a in resultado["alertas"]))
 
     def test_montagem_e_revisao_publicam_assinatura_dos_dados_efetivamente_usados(self):
         mods = self._mods()

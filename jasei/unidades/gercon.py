@@ -859,7 +859,7 @@ def _pedir_confirmacao_recurso(digitos, origem):
     botoes = [N.b(rotulo, f"op:fonte:{digitos}:{escolha}:{chave}") for escolha, rotulo in
               (("municipal", "Municipal"), ("uniao", "União"), ("misto", "Misto"))]
     linhas = [N.esc(origem["aviso"]), "", "💰 <b>Quem financia a obra?</b>",
-              "Se quiser informar a origem, escolha uma opção para remontar o orçamento."]
+              "Para informar origem municipal, toque em Municipal e preencha ✏️ Dados da obra."]
     linhas.extend(f"• Documento {N.esc(str(e['documento']))} — {N.esc(recorte_evidencia_recurso(e['trecho']))}"
                   for e in origem.get("evidencias", []))
     N.enviar("\n".join(linhas), html=True, botoes={"inline_keyboard": [botoes]})
@@ -887,9 +887,13 @@ def _confirmar_origem_do_orcamento(digitos, escolha, chave, msg_id):
             if origem["tipo"] == "nao_confirmado":
                 _pedir_confirmacao_recurso(digitos, origem)
             return
-        est["info"] = {**info, "recurso_informado": escolha}
-        est["info"].pop("confirmacao_recurso", None)
-        M.gravar_estado_obra(digitos, est)
+        if escolha != "municipal":
+            est["info"] = {**info, "recurso_informado": escolha}
+            est["info"].pop("confirmacao_recurso", None)
+            M.gravar_estado_obra(digitos, est)
+    if escolha == "municipal":
+        tratar_botao_orcar("op", f"inf:{digitos}", msg_id)
+        return
     N.editar(msg_id, "✅ Origem do recurso gravada em Dados da obra. Remontando o orçamento…")
     N.em_thread(orcar_projeto, digitos)
 

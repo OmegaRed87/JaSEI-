@@ -1740,15 +1740,34 @@ def _vinculos_revisao_legada(dir_rev):
         if not isinstance(resultado, dict) or resultado.get("rev") != int(dir_rev.name[1:]):
             return set(), {}
         planilhas = {papel: dir_rev / f"{papel}.xlsx" for papel in PAPEIS}
-        if resultado.get("hashes_planilhas") and hashes_planilhas(planilhas) != resultado["hashes_planilhas"]:
+        hashes = resultado.get("hashes_planilhas")
+        if not hashes or hashes_planilhas(planilhas) != hashes:
             return set(), {}
         linhas = {}
         for papel in ("onerado", "desonerado"):
             with closing(openpyxl.load_workbook(planilhas[papel], keep_links=False)) as wb:
                 linhas[papel] = _linhas_normativas(wb, planilhas[papel], _abas_normativas(wb), historico=True)
+        rotulos = {}
+        for regime, abas in linhas.items():
+            for titulo, servicos in abas.items():
+                grupo = titulo.strip()
+                for _, item, desc, _, _, _, _, endereco in servicos:
+                    rotulo = f"{grupo} item {item}"
+                    rotulos.setdefault(f"{grupo}:{item}", set()).update({
+                        (rotulo, desc[:60]), (f"{rotulo} ({endereco}, {regime})", desc[:60]),
+                    })
+        ids = set()
         decisoes = resultado.get("decididos")
-        ids = {d["id"] for d in decisoes if isinstance(d, dict) and isinstance(d.get("id"), str)} \
-            if isinstance(decisoes, list) else set()
+        for d in decisoes if isinstance(decisoes, list) else []:
+            if not isinstance(d, dict) or not isinstance(d.get("id"), str):
+                continue
+            item = _ID_DECISAO_SERVICO.fullmatch(d["id"])
+            if not item or item[3]:
+                continue
+            com_descr = item[1] in {"norma:verba:", "norma:fonte:", "norma:adequacao:"}
+            if any(d.get("descricao") == (f"{rotulo} — {desc}" if com_descr else rotulo)
+                   for rotulo, desc in rotulos.get(item[2], ())):
+                ids.add(d["id"])
         return ids, _vinculos_decisoes_normativas(linhas)[1]
     except (OSError, ValueError, KeyError, SyntaxError, zipfile.BadZipFile, openpyxl.utils.exceptions.InvalidFileException):
         return set(), {}
