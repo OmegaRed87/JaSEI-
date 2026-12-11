@@ -103,9 +103,9 @@ class InstrucoesPorUnidadeTests(unittest.TestCase):
                 self.assertIn("Competência da DIRPPO", linhas[0])
                 self.assertNotIn("Competência da GEREST", linhas[0])
                 self.assertNotIn("Situação na GEREST", linhas[0])
-                competencia = wb["Caixa"].cell(1, linhas[0].index("Competência da DIRPPO") + 1).column_letter
+                competencia = wb["Caixa"].cell(1, linhas[0].index("Competência") + 1).column_letter
                 painel = list(wb["Painel"].values)
-                linha = next(l for l in painel if "Fora da competência da DIRPPO (encaminhar)" in l)
+                linha = next(l for l in painel if "Fora da competência (encaminhar)" in l)
                 self.assertTrue(any(isinstance(v, str) and f"Caixa!{competencia}" in v for v in linha), linha)
             finally:
                 wb.close()
