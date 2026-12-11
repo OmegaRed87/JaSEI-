@@ -77,8 +77,10 @@ def _reserva_grupo(cfg, conta, chave_g, reservas, reservas_grupo):
 
 
 def escolher(tarefa, *, interativo, agora, cfg, leituras, inventario, custo,
-             reservas=None, uso_recente=None, restricoes=None, reservas_grupo=None, ofertas=None):
+             reservas=None, uso_recente=None, restricoes=None, reservas_grupo=None, ofertas=None, admin=None):
     """Avalia a camada própria antes de tentar a econômica, quando liberada."""
+    # 2026-12-11 (dono): pedido do admin pula as pausas e o ritmo (degraus); só o limite real da conta vale.
+    admin = N.pedido_do_admin() if admin is None else admin
     reservas = reservas or {}
     uso_recente = uso_recente or {}
     contas_ok = set(restricoes["contas"]) if restricoes and restricoes.get("contas") is not None else None
@@ -110,7 +112,7 @@ def escolher(tarefa, *, interativo, agora, cfg, leituras, inventario, custo,
             reserva = _reserva_grupo(cfg, conta, chave_g, reservas, reservas_grupo)
             adicional = {periodo: previsto[periodo] + reserva.get(periodo, 0.0) for periodo in _PERIODOS}
             bloqueado_ate = leitura.get("bloqueado_ate") if leitura else None
-            pausa = pausas.pausada(conta, agora, leitura)
+            pausa = None if admin else pausas.pausada(conta, agora, leitura)
             pausa_ate = pausa["ate"] if pausa else None
             if pausa:
                 descartes[oferta] = f"pausada (atingiu o teto + 10 pontos percentuais) até {pausa['ate']:%d/%m %H:%M}"
@@ -122,6 +124,8 @@ def escolher(tarefa, *, interativo, agora, cfg, leituras, inventario, custo,
 
             limite = cotas.tetos(leitura, agora, noite=noite, interativo=interativo, lote_dia=lote_dia,
                                  margem=cotas.margem(tarefa, interativo, noite))
+            if admin:
+                limite = {**limite, "janela": cotas.LIMITE_REAL, "semana": cotas.LIMITE_REAL}
             # 2026-12-08 (dono): conta em período de teste limita a janela a 70 % em qualquer horário.
             if catalogo.em_teste(dados_conta, agora):
                 limite = {**limite, "janela": min(limite["janela"], 0.70)}

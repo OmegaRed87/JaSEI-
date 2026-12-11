@@ -49,6 +49,20 @@ class SeletorTests(unittest.TestCase):
                          tuple(escolha[chave] for chave in ("ok", "conta", "modelo", "id_cli", "camada")))
         self.assertIn("janela", escolha["descartes"]["conta3/opus"])
 
+    def test_pedido_do_admin_pula_pausa_e_ritmo_mas_nao_o_limite_real(self):
+        # 2026-12-11 (dono): pedidos do adm pulam as pausas.
+        self.leitura("conta1", 0.85, semana=0.90)
+        pausa = {"ate": self.agora + timedelta(days=2), "motivo": "semana 90% ≥ 58%"}
+        with patch.object(seletor.pausas, "pausada", return_value=pausa):
+            self.assertFalse(self.escolher()["ok"])
+            self.assertFalse(self.escolher(admin=False)["ok"])
+            escolha = self.escolher(admin=True)
+            self.assertEqual((True, "conta1"), (escolha["ok"], escolha["conta"]))
+            with patch.object(seletor.N, "pedido_do_admin", return_value=True):
+                self.assertTrue(self.escolher()["ok"])
+            self.leitura("conta1", 0.95, semana=0.90)
+            self.assertFalse(self.escolher(admin=True)["ok"])      # 0,95 + 0,10 previsto passa de 99 %
+
     def test_janela_aberta_tem_prioridade_sobre_zerada(self):
         self.leitura("conta1", 0)
         self.leitura("conta3", 0.25)
