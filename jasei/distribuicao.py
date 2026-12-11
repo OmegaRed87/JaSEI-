@@ -126,7 +126,7 @@ def _base_sugestao(processo):
             "classificacao": processo.classificacao}
 
 
-def sugestao_vigente_no_disco(item, *, chat=None, bases=None):
+def sugestao_vigente_no_disco(item, *, chat=None):
     estado = R.estado_do_processo(item["numero"])
     caixa = (sei_unidades.raiz() / "caixa").resolve()
     candidatas = [Path(estado[k]) for k in ("pasta", "pasta_lista") if estado.get(k)]
@@ -146,13 +146,10 @@ def sugestao_vigente_no_disco(item, *, chat=None, bases=None):
     aprendida = None
     numeros = (item.get("base_sugestao") or {}).get("processos_aprendizado")
     if item.get("matricula") and numeros and unidade in _UNIDADES_APRENDIDAS:
-        chave = unidade, tuple(sorted(numeros))
-        bases = {} if bases is None else bases
-        if chave not in bases:
-            quem = N.chat_atual() if chat is None else chat
-            caixa = processos_da_caixa(quem, catalogo, apenas_pendentes=False)
-            bases[chave] = _base_dos_exemplos(unidade, equipe, caixa, numeros)
-        aprendida = bases[chave]
+        # Relê a caixa a cada item: um exemplo pode ter mudado de responsável no meio do lote (Astra, dist2).
+        quem = N.chat_atual() if chat is None else chat
+        caixa = processos_da_caixa(quem, catalogo, apenas_pendentes=False)
+        aprendida = _base_dos_exemplos(unidade, equipe, caixa, numeros)
     return _item_vigente(p, item, equipe, assuntos, unidade, aprendida, validar_destino=True)
 
 
@@ -217,7 +214,7 @@ class BaseAprendida:
         exemplos = {p.numero: p for p in processos
                     if p.responsavel in equipe and equipe[p.responsavel].get("especialidade")}
         self.numeros = sorted(exemplos)
-        self.especialidades = {n: equipe[exemplos[n].responsavel]["especialidade"] for n in self.numeros}
+        self.especialidades = {n: _perfil(equipe, exemplos[n].responsavel) for n in self.numeros}
         # A ordem dos números desempata vizinhos com a mesma similaridade.
         if unidade == "GEREST":
             termos = {n: _termos(exemplos[n]) for n in self.numeros}
@@ -300,8 +297,16 @@ def _destinos_com_motivo(equipe, assuntos, processo, marcador, unidade, aprendid
     return [], ""
 
 
+def _perfil(equipe, matricula):
+    """Especialidade; com a área quando ela se repete em áreas diferentes (GERCON: Orçamentista Civil × Infra)."""
+    pessoa = equipe[matricula]
+    esp = pessoa.get("especialidade", "")
+    areas = {p.get("area") for p in equipe.values() if p.get("especialidade") == esp}
+    return f"{esp} · {pessoa.get('area', '')}" if len(areas) > 1 else esp
+
+
 def _por_especialidade(equipe, especialidade):
-    return [m for m, pessoa in equipe.items() if pessoa.get("especialidade") == especialidade]
+    return [m for m in equipe if _perfil(equipe, m) == especialidade]
 
 
 def _destinos_gercon(equipe, processo, pedido, nomes, marcadores, pessoal, aprendida):

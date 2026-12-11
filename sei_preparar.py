@@ -2013,8 +2013,7 @@ async def principal(args):
                 raise ValueError("A distribuição exige confirmação da chefia pelo robô.")
             estado["autorizar_distribuicao"] = lambda num: (
                 usuarios.pode_distribuir(chat, sei_unidades.ativa()) and usuarios.pode_ver_processo(chat, num))
-            bases = {}
-            estado["validar_sugestao"] = lambda item: sugestao_vigente_no_disco(item, chat=chat, bases=bases)
+            estado["validar_sugestao"] = lambda item: sugestao_vigente_no_disco(item, chat=chat)
         except (OSError, ValueError) as e:
             resultado.update(mensagem=str(e), itens=[])
             gravar_atomico(destino, json.dumps(resultado, ensure_ascii=False))
