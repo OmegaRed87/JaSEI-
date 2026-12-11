@@ -658,6 +658,10 @@ def main(*, pode_ver=None, diretorio=None, argv=None):
         for x in historico:
             x["Servidor responsável"] = "Com atribuição" if x["Servidor responsável"] else ""
         equipe = {}
+    # 11/12/2026 (dono): sem pedido curto (análise antiga de processo restrito, que não vai às IAs de fora), mostra o
+    # tipo e a especificação do SEI. No modo restrito do servidor, _assunto já veio vazio.
+    for l in linhas:
+        l["Pedido (em poucas palavras)"] = l["Pedido (em poucas palavras)"] or l.get("_assunto", "")
 
     wb = Workbook()
     wb.properties.title = f"{unidade} {gerada:%Y-%m-%d}"

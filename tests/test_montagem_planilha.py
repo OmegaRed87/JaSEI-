@@ -229,3 +229,13 @@ class JudicialTests(unittest.TestCase):
         self.assertEqual(f"{mp['prazo']:%d/%m/%Y}", "20/12/2026")
         self.assertIsNotNone(SP.info_judicial({"tipo": "Cumprimento de Decisão Judicial"}, {}))
         self.assertIsNone(SP.info_judicial({}, {"pedido": "Chefia: orçar a obra que o Ministério Público acompanha."}))
+
+
+class PedidoSemResumoTests(unittest.TestCase):
+    """11/12/2026: sem pedido curto, a coluna Pedido mostra tipo e especificação do SEI (só fora do modo restrito)."""
+
+    def test_fallback_no_codigo(self):
+        import inspect, sei_planilha as SP
+        fonte = inspect.getsource(SP.main)
+        self.assertIn('l["Pedido (em poucas palavras)"] or l.get("_assunto", "")', fonte)
+        self.assertLess(fonte.index('l["_assunto"] = ""'), fonte.index('or l.get("_assunto", "")'))
