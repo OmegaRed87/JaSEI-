@@ -623,8 +623,7 @@ class AtribuicaoHTMLTests(IsolatedAsyncioTestCase):
     async def test_divergencia_entre_arvore_e_formulario_impede_gravacao_nos_dois_modos(self):
         p = sei_preparar
         opcoes = [("1", "m1 - Primeiro"), ("2", "m2 - Segundo"), ("3", "m3 - Terceiro")]
-        for arvore, trocar_de, formulario in (("m1", "m1", ("", "")),
-                                              ("", None, opcoes[2]),
+        for arvore, trocar_de, formulario in (("", None, opcoes[2]),
                                               ("m1", "m1", opcoes[2])):
             with self.subTest(trocar_de=trocar_de, formulario=formulario):
                 tela = MagicMock()
@@ -639,6 +638,22 @@ class AtribuicaoHTMLTests(IsolatedAsyncioTestCase):
                 self.assertIn("responsável mudou", resultado)
                 campo.select_option.assert_not_awaited()
                 campo.click.assert_not_awaited()
+
+    async def test_troca_com_formulario_vazio_grava(self):
+        # 11/12 (SEI real): o formulário "Atribuir Processo" vem vazio; a troca confia na tela do processo
+        p = sei_preparar
+        opcoes = [("1", "m1 - Primeiro"), ("2", "m2 - Segundo")]
+        tela = MagicMock()
+        campo = tela.locator.return_value
+        campo.select_option = AsyncMock()
+        campo.click = AsyncMock()
+        with (patch.object(p, "_abrir_tela", return_value=tela),
+              patch.object(p, "_atribuido_na_unidade", side_effect=["m1", "m2"]),
+              patch.object(p, "_ler_atribuicao", side_effect=[("", "", opcoes), (*opcoes[1], opcoes)]),
+              patch.object(p.asyncio, "sleep", new_callable=AsyncMock)):
+            resultado = await p._gravar_atribuicao(None, {}, N1, "m2", trocar_de="m1")
+        self.assertEqual("atribuído a m2 - Segundo", resultado)
+        campo.select_option.assert_awaited_once()
 
     async def test_lote_manual_condiciona_troca_e_nota_aos_valores_atuais(self):
         p = sei_preparar

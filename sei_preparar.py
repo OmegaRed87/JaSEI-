@@ -1808,8 +1808,9 @@ async def _gravar_atribuicao(page, estado, numero, matricula, trocar_de=None):
         return f"já atribuído a {atual}; nada feito"
     tela = await _abrir_tela(page, estado, numero, "atribuir")
     selecionado, rotulo_atual, opcoes = await _ler_atribuicao(tela)
-    if bool(selecionado) != bool(atual) or (
-            atual and (selecionado, rotulo_atual) != _opcao_da_matricula(opcoes, atual)):
+    # O formulário do SEI não mostra o responsável atual (vem vazio): na troca, vale a conferência da tela do processo.
+    if (selecionado or trocar_de is None) and (bool(selecionado) != bool(atual) or (
+            atual and (selecionado, rotulo_atual) != _opcao_da_matricula(opcoes, atual))):
         return "responsável mudou na tela de atribuição; nada feito"
     valor, rotulo = _opcao_da_matricula(opcoes, matricula)
     await tela.locator("#selAtribuicao").select_option(value=valor)
@@ -1942,6 +1943,9 @@ async def aplicar_lote(page, estado, plano, *, relatar=None):
                     if sorted(atuais) != sorted(esperados) or r.get("marcador", "").startswith("já tinha"):
                         r["pulado"] = "marcador mudou no SEI; revise a sugestão"
                         break
+                elif (chave == "anotacao" and item.get("matricula") and not item.get("responsavel_nota")
+                      and not r.get("atribuir", "").startswith("atribuído a")):
+                    r[chave] = "atribuição não feita; nada feito"  # 11/12: a nota cita o novo responsável
                 elif chave == "anotacao" and item.get("responsavel_nota"):
                     atual = await _atribuido_na_unidade(page, estado, numero, sigla)
                     if atual != item["responsavel_nota"]:
