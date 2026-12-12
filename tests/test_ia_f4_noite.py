@@ -215,6 +215,31 @@ class NoiteF4(BaseF4):
         self.assertEqual(executar.call_count, 2)
         self.assertEqual(json.loads(fila.read_text())["processos"], {NUMERO: "2", TERCEIRA: "3"})
 
+    def test_fila_pula_o_processo_que_nao_cabe_e_para_em_tres_recusas_seguidas(self):
+        # 12/12 (dono): o 26.18.000003464-5 (4.300 páginas) travou a fila da noite das 01:16 às 06:00
+        fila = self.gravar("fila.json", {"processos": {NUMERO: "2", PRIMEIRA: "1"}})
+        self.mock(AN, "arq_fila_noite", return_value=fila)
+        self.mock(AN, "pendentes_da_noite", return_value={NUMERO: "2", PRIMEIRA: "1"})
+        self.mock(AN, "_fila_noite_validada", return_value=False)
+        self.mock(AN, "inscrever_triagens_antigas")
+        self.mock(AN, "dentro_da_rotina", return_value=True)
+        # o primeiro não cabe, o segundo roda e, no fim, o primeiro é tentado de novo (a espera pode ter vencido)
+        executar = self.mock(AN, "analisar_processo_agora", side_effect=[
+            (False, AN.EsperaIA(PAUSA, item=NUMERO)), (True, ""), (False, AN.EsperaIA(PAUSA, item=NUMERO)),
+        ])
+        espera = AN.analisar_fila_da_noite(tarefa_ocupada=True)
+        self.assertEqual((espera.etapa, espera.item), ("fila", NUMERO))
+        self.assertEqual([c.args[0] for c in executar.call_args_list], [NUMERO, PRIMEIRA, NUMERO])
+        self.assertEqual(json.loads(fila.read_text())["processos"], {NUMERO: "2"})
+
+        quatro = {NUMERO: "2", PRIMEIRA: "1", TERCEIRA: "3", "26.18.000000004-4": "4"}
+        self.mock(AN, "pendentes_da_noite", return_value=quatro)
+        executar = self.mock(AN, "analisar_processo_agora",
+                             side_effect=[(False, AN.EsperaIA(PAUSA, item=n)) for n in quatro])
+        espera = AN.analisar_fila_da_noite(tarefa_ocupada=True)
+        self.assertEqual(espera.item, NUMERO)
+        self.assertEqual(executar.call_count, 3)
+
     def test_reinicio_rele_e_retoma_uma_vez_na_virada(self):
         RT.gravar_rotina(etapa="saidas")
         RT.pausar_rotina_ia(AN.EsperaIA(PAUSA, item=NUMERO, etapa="saidas"))

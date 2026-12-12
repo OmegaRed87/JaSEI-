@@ -4220,6 +4220,9 @@ def cartoes_da_leve(novos, triados):
             N.enviar(texto, html=True, botoes=CM._filtrar(teclado))
 
 
+FILA_RECUSAS_SEGUIDAS = 3
+
+
 def analisar_fila_da_noite(*, tarefa_ocupada=False, recuperacao_diurna=False):
     """Rotina: analisa os processos que a conferência leve coletou de dia e deixou para a noite."""
     if not recuperacao_diurna:
@@ -4249,7 +4252,7 @@ def analisar_fila_da_noite(*, tarefa_ocupada=False, recuperacao_diurna=False):
     tarefa = N.tarefa_atual()
     tarefa.painel = painel
     prazo_anterior = tarefa.prazo_claude
-    feitos, espera = [], None
+    feitos, espera, recusas_seguidas, percorreu = [], None, 0, False
     fila_anterior = getattr(N.ATUAL, "fila_da_noite", False)
     N.ATUAL.fila_da_noite = True
     try:
@@ -4266,12 +4269,33 @@ def analisar_fila_da_noite(*, tarefa_ocupada=False, recuperacao_diurna=False):
             painel.atualizar((i - 1) / len(fila), etapa=f"🧠 Analisando {i} de {len(fila)}", detalhe=n, forcar=True)
             ok, detalhe = analisar_processo_agora(n, painel)
             if isinstance(detalhe, EsperaIA):
+                # 12/12 (dono): um processo grande que não cabe no teto não trava a fila; para só se 3 seguidos
+                # não couberem (aí falta cota para todos). A espera guardada é a do primeiro, que volta à frente.
                 detalhe.etapa = "fila"
-                espera = detalhe
-                break
+                espera = espera or detalhe
+                recusas_seguidas += 1
+                if recusas_seguidas >= FILA_RECUSAS_SEGUIDAS:
+                    break
+                continue
+            recusas_seguidas = 0
             if ok:
                 feitos.append(n)
             tarefa.consumir_parada_local()
+        else:
+            percorreu = True
+        # A espera do primeiro pode ter vencido enquanto os outros rodavam (Astra, 12/12): tenta ele mais uma vez.
+        if (percorreu and espera is not None and espera.item in fila
+                and fila.index(espera.item) < len(fila) - 1 and not (N.tarefa_atual().parar or N.KILL["ativo"])
+                and (recuperacao_diurna or dentro_da_rotina(margem_min=5))):
+            primeiro = espera.item
+            ok, detalhe = analisar_processo_agora(primeiro, painel)
+            if isinstance(detalhe, EsperaIA):
+                detalhe.etapa = "fila"
+                espera = detalhe
+            else:
+                espera = None
+                if ok:
+                    feitos.append(primeiro)
     finally:
         N.ATUAL.fila_da_noite = fila_anterior
         tarefa.prazo_claude = prazo_anterior

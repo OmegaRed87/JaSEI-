@@ -1,5 +1,6 @@
 """Chave, admissão e histórico das chamadas do carrossel."""
 import json
+import sys
 import threading
 import time
 from contextlib import contextmanager
@@ -549,13 +550,38 @@ def iniciar(d):
         d["resultado"] = "erro"
 
 
+MEDIR_DEPOIS_NOS_TESTES = False
+
+
+def _ler_depois(d):
+    """12/12 (dono): lê a conta logo após a chamada, fora da trava. Sem isso o "depois" era o cache de antes,
+    descartado por medidas_da_chamada, e a previsão de custo nunca saía da semente."""
+    # Só "ok" ensina a previsão (historico._amostra_valida); erro e limite não pagam a sonda (Astra, 12/12).
+    if not d or d.get("resultado") != "ok" or d.get("_simulada") or d.get("_agora") is not None or "_fim" in d:
+        return
+    if "unittest" in sys.modules and not MEDIR_DEPOIS_NOS_TESTES:   # como admissao._diario_ativo: teste não chama CLI
+        return
+    # lido_em vem em segundos: o fim truncado deixa a leitura da sonda valer (cobre_periodo exige lido_em >= fim).
+    d["_fim"] = datetime.now().replace(microsecond=0)
+    chave = tuple(d.get("_chave_cota") or (d.get("fabricante", ""), d.get("conta", ""), d.get("grupo") or ""))
+    with _TRAVA:
+        if chave in _SONDAS_ATIVAS:          # outra sonda do grupo já está lendo
+            return
+        _SONDAS_ATIVAS.add(chave)
+    try:
+        _renovar_sonda(chave[0], d["conta"], chave[2])
+    finally:
+        with _TRAVA:
+            _SONDAS_ATIVAS.discard(chave)
+
+
 def concluir(d, *, agora=None):
     """Registra uma tentativa iniciada, inclusive antes de uma repetição interna."""
     resultado = d.pop("resultado", None)
     if resultado is None:
         return
     agora_dt = agora or d.get("_agora")
-    fim = agora_dt or datetime.now()
+    fim = agora_dt or d.pop("_fim", None) or datetime.now()
     inicio = d.get("_inicio") or fim
     antes = d.get("_antes") or {}
     depois = _medir(d, agora=agora_dt)
@@ -616,6 +642,8 @@ def encerrar_tentativa(d, resultado="erro", *, agora=None):
         return
     if "resultado" in d:
         d["resultado"] = resultado
+    if agora is None:
+        _ler_depois(d)
     with _TRAVA:
         try:
             concluir(d, agora=agora)
@@ -669,6 +697,8 @@ def chamada(tarefa, *, interativo, tamanho=None, restricoes=None, agora=None):
         preparar_tentativa(d, agora=agora)
         yield d
     finally:
+        if agora is None:
+            _ler_depois(d)
         with _TRAVA:
             try:
                 concluir(d, agora=agora)
