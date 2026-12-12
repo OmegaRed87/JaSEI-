@@ -146,8 +146,9 @@ class DistribuicaoTests(TestCase):
         pessoal = replace(base, marcadores=("RECURSOS HUMANOS",))
         revisao = D.Revisao("GEREST", [drenagem], [], gerest, assuntos, carga=Counter({"m1526200": 2}))
         self.assertNotIn("matricula", (D.sugerir_plano(revisao, {}) or [{}])[0])  # sem casos parecidos: manual
-        self.assertEqual(D.destinos(gerest, assuntos, analise, unidade="GEREST"), [])
-        self.assertEqual(D.destinos(gerest, assuntos, pessoal, unidade="GEREST"), [])
+        # regra do dono 11/12: o que não pede projeto vai para os analistas; pessoal para o administrativo
+        self.assertEqual(D.destinos(gerest, assuntos, analise, unidade="GEREST"), ["m1526723", "m1527932", "m1617192"])
+        self.assertEqual(D.destinos(gerest, assuntos, pessoal, unidade="GEREST"), ["m1042009"])
         self.assertEqual(D.destinos(gerest, assuntos, projeto, unidade="GEREST"), [])
 
         convenio = replace(base, marcadores=("Convênios",))
@@ -213,7 +214,7 @@ class DistribuicaoTests(TestCase):
     def test_gerest_aprende_por_pedido_e_marcadores_e_mostra_o_motivo(self):
         equipe, assuntos = U.equipe("GEREST")
         alvo = D.Processo(N1, self.base, "Revisar travessia", ("CONTROLE DE CHEIAS",), "", "", False, True,
-                          pedido_completo="Redimensionar vertedouro do reservatório")
+                          D._PEDE_PROJETO, pedido_completo="Redimensionar vertedouro do reservatório")
         drenagem = replace(alvo, numero=N2, responsavel="m1526200")
         outra = replace(alvo, numero=N4, pedido="Vistoriar biblioteca", pedido_completo="Verificar cobertura",
                         marcadores=(), responsavel="m1526723")
@@ -239,7 +240,10 @@ class DistribuicaoTests(TestCase):
 
         fundacao = replace(alvo, pedido_completo=alvo.pedido_completo + " da Fundação Municipal")
         self.assertEqual(destinos(fundacao), [])
-        self.assertEqual(destinos(replace(fundacao, pedido="Férias")), [])
+        self.assertEqual(destinos(replace(fundacao, pedido="Férias")), ["m1042009"])
+        # projeto parecido com exemplos de analista não vai para analista: fica manual
+        analista = D.BaseAprendida("GEREST", equipe, [_por_paulo(replace(p, responsavel="m1526723")) for p in exemplos])
+        self.assertEqual(destinos(alvo, analista), [])
         empate = D.BaseAprendida("GEREST", equipe, [_por_paulo(p) for p in (
             drenagem, replace(drenagem, numero=N3, responsavel="m1526723"), outra)])
         self.assertEqual(destinos(alvo, empate), [])

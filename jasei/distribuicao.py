@@ -178,6 +178,7 @@ _ARQUITETURA = r"arquitet\w*"
 _EDIFICACAO = r"escolas?|cmeis?|predios?|pracas?|edific\w*|imovel|imoveis|parques?"
 # "Fundação" é ambígua (estrutura × instituição, ex.: Fundação Municipal de Ensino): sempre escolha manual.
 _FUNDACAO = r"fundac(?:ao|oes)"
+_PEDE_PROJETO = "Elaboração de estudo, projeto ou termo de referência"
 _ORCAMENTO_PEDIDO = (r"^(?:(?:solicita\w*|elabora\w*|analisa\w*|revisa\w*|atualiza\w*) (?:[oa]s? |d[eo] )?)*"
                      r"orcamentos?\b")
 _ADMINISTRATIVO = (r"^(?:(?:solicita\w*|encaminha\w*) (?:[oa]s? |d[aeo] )?)*"
@@ -301,13 +302,18 @@ def _destinos_com_motivo(equipe, assuntos, processo, marcador, unidade, aprendid
         marcadores = _normalizar(" ".join(nomes))
         pessoal = _tem(pedido, _PESSOAL) or _tem(marcadores, _PESSOAL)
         if unidade == "GEREST":
-            # 11/12 (medição sobre 419 atribuições reais): os atalhos de pessoal e de disciplina escrita acertavam
-            # só metade das vezes; fica só o aprendido com a chefia (erro 10%), e o resto vai para escolha manual.
+            # Regra do dono (11/12/2026, perfil da GEREST): projetista só recebe pedido de projeto, na especialidade
+            # que o aprendido com o Paulo Everardo indicar; o resto vai para os analistas e pessoal para o administrativo.
+            if pessoal:
+                return [m for m, p in equipe.items() if p.get("area") == "Administrativo"], "assunto de pessoal"
+            if processo.classificacao != _PEDE_PROJETO:
+                return ([m for m, p in equipe.items() if p.get("especialidade", "").startswith("Analista")],
+                        f"não pede projeto ({processo.classificacao or 'sem classificação'}): analistas")
             if _tem(pedido, _FUNDACAO):
                 return [], ""
             if aprendida:
                 especialidade, exemplos = aprendida.parecidos(processo)
-                if especialidade:
+                if especialidade.startswith("Projetista"):
                     citados = [n for n in exemplos if pode_citar is None or pode_citar(n)][:2]
                     motivo = f"parecido com {' e '.join(citados)}" if citados else "pedidos parecidos"
                     motivo = f"{motivo} ({especialidade})"
