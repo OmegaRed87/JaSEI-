@@ -36,7 +36,7 @@ PADRAO = {
     },
     "camadas": {
         "complexa": ["opus", "sol", "neon"],
-        "dia": ["neon", "sol", "sonnet"],            # 2026-12-10 (dono): tabela de níveis — Sol é equilíbrio; Neon no lugar do Argon (só orquestrador)
+        "dia": ["neon", "sol", "sonnet", "hydrogen"],            # 2026-12-10 (dono): tabela de níveis — Sol é equilíbrio; Neon no lugar do Argon (só orquestrador); 2026-12-12 (dono): + Hydrogen High
         "planejamento": ["astra", "carbon"],
         "economica": ["haiku", "terra", "luna", "hydrogen"],   # 2026-12-10 (dono): Hydrogen é o nível rápido e econômico
     },

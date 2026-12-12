@@ -104,8 +104,8 @@ class SeletorTests(unittest.TestCase):
         self.assertIn("semana", escolha["descartes"]["conta1/sonnet"])
 
     def test_hydrogen_e_economico(self):
-        # 2026-12-10 (dono): tabela de níveis — Hydrogen sai da camada dia.
-        self.assertNotIn("hydrogen", self.cfg["camadas"]["dia"])
+        # 2026-12-12 (dono): Hydrogen High volta ao dia a dia, sem sair da econômica.
+        self.assertIn("hydrogen", self.cfg["camadas"]["dia"])
         self.assertIn("hydrogen", self.cfg["camadas"]["economica"])
         self.assertIn("sol", self.cfg["camadas"]["dia"])
 
