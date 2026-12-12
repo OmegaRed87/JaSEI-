@@ -192,7 +192,7 @@ class AceiteFase4(unittest.TestCase):
         self.assertEqual(dados["pedido"], f"Pedido de {numero}")
         self.assertEqual((dados["motor"], dados["modelo"], dados["esforco"]), (CONTA, ID_CLI, ESFORCO))
 
-    def test_pausa_por_cota_e_retoma_o_item_uma_vez_apos_reinicio(self):
+    def test_sem_cota_o_item_fica_na_fila_e_a_rotina_segue(self):
         self.assertTrue(piloto.ligado())
         self.assertTrue(cotas.noite(self.agora))
         leitura = cotas.leituras()[CONTA]
@@ -223,52 +223,10 @@ class AceiteFase4(unittest.TestCase):
         for numero in (PRIMEIRO, SEGUNDO):
             self.assertFalse(RT.trava_processo(numero).locked())
 
-        ex, rot = RT.ler_interrupcao()
-        espera = rot["espera_ia"]
-        proxima = datetime.fromisoformat(espera["espera_ate"])
-        self.assertLessEqual(proxima, self.agora + timedelta(minutes=30))
+        # 12/12 (dono): sem IA a rotina não espera; o item fica na fila para a próxima noite e a rotina termina.
+        _, rot = RT.ler_interrupcao()
+        self.assertIsNone(rot["espera_ia"])
         self.assertFalse(rot["em_curso"])
-        self.assertEqual(espera, {
-            "noite": NOITE, "etapa_rotina": "analise", "etapa": "fila", "unidade": self.unidade,
-            "item": SEGUNDO, "motivo": "Nenhuma combinação de conta e modelo cabe agora.",
-            # Próxima tentativa em até 30 min; a virada prevista fica guardada à parte.
-            "espera_ate": proxima.isoformat(), "previsao_virada": VIRADA_JANELA.isoformat(),
-        })
-
-        self.reiniciar_memoria()
-        RT.retomar_depois_de_reiniciar(ex, rot)
-        self.assertEqual(RT.ROTINA["espera_ia"], espera)
-        self.agora = proxima - timedelta(seconds=1)
-        RT.retomar_espera_relogio(self.agora)
-        self.assertEqual(len(self.sondas), 1)
-        self.assertEqual(len(self.execucoes), 1)
-
-        self.agora = VIRADA_JANELA + timedelta(minutes=1)
-        RT.retomar_espera_relogio(self.agora)
-        RT.retomar_espera_relogio(self.agora)
-
-        self.assertEqual(self.sondas[1:], [(self.agora, {})])
-        self.rodar_externa.assert_not_called()
-        self.assertEqual(self.execucoes, [(n, str(self.perfil), ID_CLI, ESFORCO) for n in (PRIMEIRO, SEGUNDO)])
-        self.assertEqual(CC.ativo(), "conta2")
-        self.assertEqual(AN.ler_fila_da_noite(), {})
-        self.conferir_resultado(SEGUNDO)
-        historico_final = self.ler_historico()
-        self.assertEqual(len(historico_final), 2)
-        self.assertEqual(historico_final[0], primeiro)
-        segundo = historico_final[1]
-        self.assertEqual(segundo["antes"]["semana"], 0.65)
-        self.assertEqual(segundo["antes"]["janela"], 0.04)
-        for registro in historico_final:
-            self.assertEqual(
-                (registro["tarefa"], registro["conta"], registro["id_cli"], registro["esforco"], registro["resultado"]),
-                ("analise_empreendimento", CONTA, ID_CLI, ESFORCO, "ok"),
-            )
-        _, salvo = RT.ler_interrupcao()
-        self.assertEqual(salvo["etapa"], "fim")
-        self.assertIsNone(salvo["espera_ia"])
-        self.assertEqual(
-            [(c.kwargs["etapa"], c.kwargs["item"]) for c in self.evento.call_args_list
-             if c.args[0] == "uso_noite_parada"],
-            [("fila", SEGUNDO), ("retomou", SEGUNDO)],
-        )
+        sem_ia, = [c.kwargs for c in self.evento.call_args_list if c.args[0] == "rotina_sem_ia"]
+        self.assertEqual((sem_ia["etapa"], sem_ia["item"], sem_ia["unidade"]), ("fila", SEGUNDO, self.unidade))
+        self.assertFalse([c for c in self.evento.call_args_list if c.args[0] == "uso_noite_parada"])

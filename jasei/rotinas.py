@@ -241,6 +241,15 @@ def pausar_rotina_ia(espera):
             N.evento("uso_noite_parada", **registro)
 
 
+def seguir_sem_ia(espera):
+    """12/12 (dono): sem IA na rotina, não espera; pula a etapa de IA e termina o restante da rotina no horário.
+    O que não foi analisado segue na fila para a próxima noite."""
+    with ROTINA_TRAVA:
+        registro = _estado_espera(espera, ROTINA.get("ultima", ""), espera.etapa or ROTINA.get("etapa") or "analise")
+        gravar_rotina(espera_ia=None)
+    N.evento("rotina_sem_ia", **registro)
+
+
 def priorizar_item_ia(itens, etapa, chave):
     espera = ROTINA.get("espera_ia") or {}
     if not ROTINA.get("retomando_ia") or espera.get("etapa") != etapa:
@@ -1992,7 +2001,8 @@ def analisar_caixas_na_rotina(*, noite_completa=None, preparar=None):
         terminou = CM.rotina_outras_unidades(completa=noite_completa is not None, noite=noite_completa,
                                             preparar=preparar, seguir_sem_sei=True)
         if isinstance(terminou, AN.EsperaIA):
-            pausar_rotina_ia(terminou)
+            seguir_sem_ia(terminou)
+            rotina_continuar(da_fila=True)
         elif terminou:
             rotina_continuar(da_fila=True)
         elif ROTINA.get("em_curso"):
@@ -2304,7 +2314,8 @@ def rotina_continuar(pular_saidas=False, *, da_fila=False, pular_profundas=False
                 if local:
                     continue
                 if isinstance(interrompida, AN.EsperaIA):
-                    raise interrompida
+                    seguir_sem_ia(interrompida)
+                    break
                 # 2026-12-09 (dono): uma revisão com erro encerra as saídas; a rotina pode seguir.
                 if interrompida:
                     break
@@ -2317,7 +2328,11 @@ def rotina_continuar(pular_saidas=False, *, da_fila=False, pular_profundas=False
             N.tarefa.painel = painel
             gravar_rotina(etapa="profundas")
             N.evento("rotina", etapa="minuciosas")
-            minuc, total = aprofundar_ate_o_fim(painel)
+            try:
+                minuc, total = aprofundar_ate_o_fim(painel)
+            except AN.EsperaIA as espera:
+                seguir_sem_ia(espera)
+                painel.concluir("Análises aprofundadas puladas: nenhuma IA disponível agora; ficam para as próximas noites.", "⏭️")
             parada_local = N.tarefa.consumir_parada_local()
             if parada_local or N.tarefa_interrompida() or not ROTINA.get("em_curso"):
                 if painel.msg or parada_local:
@@ -2362,8 +2377,10 @@ def rotina_continuar(pular_saidas=False, *, da_fila=False, pular_profundas=False
                                   {"noite": noite, "inicio": inicio, "fim": fim.isoformat(), "resumo": resumo})
         if ROTINA.get("em_curso"):
             gravar_rotina(em_curso=False, etapa="fim", espera_ia=None)
-    except AN.EsperaIA as espera:
-        pausar_rotina_ia(espera)
+    except AN.EsperaIA as espera:   # 12/12 (dono): não deveria chegar aqui; se chegar, encerra sem esperar
+        seguir_sem_ia(espera)
+        if ROTINA.get("em_curso"):
+            gravar_rotina(em_curso=False, etapa="fim", espera_ia=None)
     except Exception as e:
         N.evento("erro", onde="rotina_continuar", erro=repr(e)[:300])
         raise

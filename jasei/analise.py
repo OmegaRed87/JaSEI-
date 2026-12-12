@@ -3781,7 +3781,7 @@ def analisar_caixa_em_lotes(so_novidades=False, lotes_max=None, lote=None, pular
                 tarefa.liberar()
         if isinstance(resultado, EsperaIA):
             if acompanha_rotina and RT.ROTINA["em_curso"]:
-                RT.pausar_rotina_ia(resultado)
+                RT.seguir_sem_ia(resultado)     # 12/12 (dono): sem IA, a rotina segue (rotina_continuar no finally)
             return resultado
         if acompanha_rotina and RT.ROTINA["em_curso"] and ULTIMO_LOTE["parado"]:   # parada da rodada vale para a noite
             RT.gravar_rotina(em_curso=False, etapa="interrompida", parou_em="analise")
@@ -3790,7 +3790,7 @@ def analisar_caixa_em_lotes(so_novidades=False, lotes_max=None, lote=None, pular
         if acompanha_rotina and RT.ROTINA["em_curso"]:
             espera = analisar_fila_da_noite(tarefa_ocupada=manter_tarefa)
             if isinstance(espera, EsperaIA):
-                RT.pausar_rotina_ia(espera)
+                RT.seguir_sem_ia(espera)
                 return espera
     finally:
         if acompanha_rotina and RT.ROTINA["em_curso"]:
