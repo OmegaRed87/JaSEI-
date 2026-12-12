@@ -44,9 +44,9 @@ class PausaTests(unittest.TestCase):
         self.assertEqual(set(novas), {"conta3"})
         self.assertTrue(pausas.pausada("conta3", AGORA))
         self.assertFalse(pausas.pausada("conta1", AGORA))
-        self.assertEqual(self.enviar.call_count, 1)
+        self.enviar.assert_not_called()          # 12/12 (dono): a pausa vai só para o resumo de uso das IAs
         pausas.verificar(AGORA, leituras)
-        self.assertEqual(self.enviar.call_count, 1)
+        self.enviar.assert_not_called()
         pausas.liberar("conta3")
         self.assertFalse(pausas.pausada("conta3", AGORA))
 

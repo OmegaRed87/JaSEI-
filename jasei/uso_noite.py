@@ -1,6 +1,6 @@
 """2026-12-06.8 (dono): prestação de contas diária e semanal de IA."""
 from collections import Counter, defaultdict
-from datetime import timedelta
+from datetime import datetime, timedelta
 
 from jasei import antigravity as AG, contas_claude as CC, nucleo as N, usuarios as US
 from jasei.formato_relatorios import indicador, secao
@@ -476,7 +476,21 @@ def blocos(inicio, fim, eventos, registro, uso_inicio, *, anteriores=(), semanal
     if pausas or retomadas:
         resumo.append(f"⏳ Esperas da rotina: {len(pausas)} · Retomadas: {retomadas}")
     if pausas_contas:
-        resumo.append(f"⏸️ Pausas de conta ao atingir a margem: {pausas_contas}")
+        # 12/12 (dono): a pausa não manda mais mensagem; aqui diz quais contas e até quando.
+        ultimas = {}
+        for e in ordem:
+            if e.get("tipo") == "ia_pausa" and e.get("etapa") != "fim":
+                ultimas[e.get("conta")] = e
+        contas = []
+        for conta, e in ultimas.items():
+            nome = N.esc(AG.CONTAS.get(conta, {}).get("nome") or nomes.get(conta) or str(conta))
+            try:
+                nome += f" até {datetime.fromisoformat(e['ate']):%d/%m %H:%M}"
+            except (KeyError, TypeError, ValueError):
+                pass
+            contas.append(nome)
+        resumo.append(f"⏸️ Pausas de conta ao atingir a margem: {pausas_contas} · " + ", ".join(contas)
+                      + " · libere em 🎠 IAs")
     funcoes = ["Por função", *(f"• {FINALIDADES[rotulo]} · {_total(grupo)}"
                                for rotulo, grupo in _grupos(chamadas, lambda e: e["finalidade"])
                                if rotulo != "plano")]

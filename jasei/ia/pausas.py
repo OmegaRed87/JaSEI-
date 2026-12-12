@@ -90,18 +90,7 @@ def verificar(agora=None, leituras=None):
             dados = {c: {**p, "ate": p["ate"].isoformat()} for c, p in atuais.items()}
             dados.update(novas)
             N._gravar_json_atomico(_arq(), dados)
+    # 12/12 (dono): sem mensagem no Telegram (37 avisos numa semana); a pausa aparece no resumo de uso das IAs.
     for conta, p in novas.items():
         N.evento("ia_pausa", conta=conta, motivo=p["motivo"], ate=p["ate"])
-        try:
-            ate = datetime.fromisoformat(p["ate"])
-            N.enviar(f"⏸️ <b>Conta de IA pausada: {N.esc(conta)}</b>\n"
-                     f"O uso medido atingiu o patamar de pausa: teto + {cotas.MARGEM_EXTRA * 100:.0f} pontos percentuais.\n"
-                     f"{N.esc(p['motivo'].replace('janela', 'janela de 5 h'))}\n"
-                     f"A conta pode voltar quando o teto com margem comportar o uso medido, "
-                     f"até a virada ({ate:%d/%m %H:%M}) ou até você liberar.",
-                     chat=N.CHAT_ID, html=True,
-                     botoes={"inline_keyboard": [[N.b("▶️ Liberar conta", f"gia:lib:{conta}"),
-                                                  N.b("🎠 IAs", "gia:ver")]]})
-        except Exception:
-            pass
     return novas

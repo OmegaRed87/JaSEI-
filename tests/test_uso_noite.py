@@ -199,3 +199,12 @@ class UsoNoiteTests(TestCase):
         self.assertIn("Gemini 2 · ❔ sem leitura de limite", relatorio)
         lista = relatorio.split("Análises da conta (3)\n")[1].splitlines()
         self.assertEqual([linha.split(" · ")[0] for linha in lista], ["❌", "🟡", "✅"])
+
+    def test_pausas_de_conta_dizem_quais_e_ate_quando(self):
+        # 12/12 (dono): a pausa não manda mais mensagem; o resumo diz qual conta e até quando
+        eventos = [dict(t="2026-12-06T01:00:00", tipo="ia_pausa", conta="agy2", motivo="semana 84% ≥ 80%",
+                        ate="2026-12-07T04:24:45"),
+                   dict(t="2026-12-06T02:00:00", tipo="ia_pausa", conta="agy2", etapa="fim")]
+        relatorio = "\n".join(UN.blocos(datetime(2026, 12, 5, 6), datetime(2026, 12, 6, 6),
+                                         eventos, self.registro, {}))
+        self.assertIn("⏸️ Pausas de conta ao atingir a margem: 1 · Gemini 2 até 07/12 04:24", relatorio)
