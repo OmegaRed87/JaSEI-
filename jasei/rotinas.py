@@ -242,12 +242,62 @@ def pausar_rotina_ia(espera):
 
 
 def seguir_sem_ia(espera):
-    """12/12 (dono): sem IA na rotina, não espera; pula a etapa de IA e termina o restante da rotina no horário.
-    O que não foi analisado segue na fila para a próxima noite."""
+    """12/12 (dono): sem IA na rotina, não espera; pula o que pede IA e segue as etapas. O que ficou vai para a
+    repescagem do fim da rotina (_repescar_sem_ia), tentada até o fim do horário; o resto, para a próxima noite."""
     with ROTINA_TRAVA:
         registro = _estado_espera(espera, ROTINA.get("ultima", ""), espera.etapa or ROTINA.get("etapa") or "analise")
-        gravar_rotina(espera_ia=None)
+        grupo = "profundas" if registro["etapa"] == "profundas" else None if registro["etapa"] == "saidas" else "caixas"
+        repescar = set(ROTINA.get("repescar") or []) | ({grupo} if grupo else set())
+        gravar_rotina(espera_ia=None, repescar=sorted(repescar))
     N.evento("rotina_sem_ia", **registro)
+
+
+REPESCAGEM_MIN = 20     # intervalo entre as tentativas da fila sem IA no fim da rotina
+REPESCAR_NOS_TESTES = False     # nos testes, a rotina inteira não espera a repescagem (os testes dela ligam)
+
+
+def _repescar_sem_ia():
+    """12/12 (dono): no fim da rotina, o que ficou sem IA é tentado de novo a cada REPESCAGEM_MIN até o fim do horário."""
+    if "unittest" in sys.modules and not REPESCAR_NOS_TESTES:
+        return
+    painel = None
+    while ROTINA.get("repescar") and ROTINA.get("em_curso") and not N.tarefa_interrompida():
+        if not AN.dentro_da_rotina(margem_min=REPESCAGEM_MIN + 5):
+            break
+        if painel is None:
+            painel = N.Painel("Rotina da noite · fila sem IA", "🔁")
+            N.tarefa.painel = painel
+        painel.atualizar(None, etapa="O que ficou sem IA espera uma conta livre…",
+                         detalhe=f"nova tentativa em {REPESCAGEM_MIN} min · até as {N.ROTINA_FIM}", forcar=True)
+        for _ in range(REPESCAGEM_MIN * 12):
+            if N.tarefa_interrompida() or not ROTINA.get("em_curso"):
+                return
+            time.sleep(5)
+        pendentes = set(ROTINA.get("repescar") or [])
+        gravar_rotina(repescar=[])
+        N.evento("rotina", etapa="repescagem", pendentes=sorted(pendentes))
+        if "caixas" in pendentes:
+            ROTINA["analisando_caixas"] = True     # a análise da caixa não chama rotina_continuar de novo
+            try:
+                with N.usar_tarefa(N.analise_da_fila):
+                    for sigla in CM.unidades_coletadas():
+                        if N.tarefa_interrompida() or not AN.dentro_da_rotina(margem_min=5):
+                            break
+                        resultado = CM.analisar_novos_da_unidade(sigla, na_rotina=True)
+                        if isinstance(resultado, AN.EsperaIA):
+                            seguir_sem_ia(resultado)
+                            break
+            finally:
+                ROTINA["analisando_caixas"] = False
+        if "profundas" in pendentes and AN.dentro_da_rotina(margem_min=5):
+            try:
+                aprofundar_ate_o_fim(painel)
+            except AN.EsperaIA as espera:
+                seguir_sem_ia(espera)
+    if painel is not None:
+        resto = ROTINA.get("repescar")
+        painel.concluir("Fila sem IA: " + ("o que ainda faltou fica para a próxima noite." if resto else "concluída."),
+                        "⏭️" if resto else "✅")
 
 
 def priorizar_item_ia(itens, etapa, chave):
@@ -1956,7 +2006,7 @@ def _rotina_noturna():
                + (f", tarefa: {N.tarefa.nome}" if N.tarefa.nome else "") + "). Não comecei outra.", chat=N.CHAT_ID)
         return
     agora_r = datetime.now()
-    gravar_rotina(em_curso=True, etapa="varredura", recuperacao_em_curso="", espera_ia=None,
+    gravar_rotina(em_curso=True, etapa="varredura", recuperacao_em_curso="", espera_ia=None, repescar=[],
                   caixas_feitas=[], revisoes_por_caixa={}, revisoes_validas=0, revisoes_alertas=0,
                   ultima=f"noite {AN.data_da_noite(agora_r).isoformat()}",
                   inicio=agora_r.isoformat(timespec="seconds"))
@@ -2346,6 +2396,9 @@ def rotina_continuar(pular_saidas=False, *, da_fila=False, pular_profundas=False
             if AN.piloto.no_piloto("conferencia"):
                 gravar_rotina(etapa="pontos")
             PZ.conferir_pontos_da_noite()
+        _repescar_sem_ia()
+        if N.tarefa_interrompida() or not ROTINA.get("em_curso"):
+            return
         N.evento("rotina", etapa="fim", saidas=rev, profundas=minuc, fila=total)
         calibrar = ""
         try:

@@ -427,6 +427,30 @@ class NoiteF4(BaseF4):
         self.assertIs(AN._analisar_caixa_em_lotes(manter_tarefa=True, na_rotina=True), False)
         self.assertEqual([c.args[0] for c in lote.call_args_list], ["completa"])
 
+    def test_repescagem_tenta_de_novo_ate_a_ia_voltar(self):
+        # 12/12 (dono): o que ficou sem IA é tentado de novo no fim da rotina até o fim do horário
+        self.mock(RT, "REPESCAR_NOS_TESTES", new=True)
+        RT.ROTINA.update(em_curso=True, ultima=NOITE, repescar=[])
+        RT.seguir_sem_ia(AN.EsperaIA(PAUSA, item=NUMERO, etapa="novidades"))
+        self.assertEqual(RT.ROTINA["repescar"], ["caixas"])
+        self.mock(RT.time, "sleep")
+        self.mock(AN, "dentro_da_rotina", return_value=True)
+        self.mock(CM, "unidades_coletadas", return_value=[sei_unidades.ativa()])
+        respostas = iter([AN.EsperaIA(PAUSA, item=NUMERO, etapa="novidades"), None])
+        analisar = self.mock(CM, "analisar_novos_da_unidade", side_effect=lambda *a, **k: next(respostas))
+        RT._repescar_sem_ia()
+        self.assertEqual(analisar.call_count, 2)          # recusada na 1ª, feita na 2ª
+        self.assertEqual(RT.ROTINA["repescar"], [])
+
+    def test_repescagem_para_no_fim_do_horario(self):
+        self.mock(RT, "REPESCAR_NOS_TESTES", new=True)
+        RT.ROTINA.update(em_curso=True, ultima=NOITE, repescar=["caixas"])
+        self.mock(AN, "dentro_da_rotina", return_value=False)
+        analisar = self.mock(CM, "analisar_novos_da_unidade")
+        RT._repescar_sem_ia()
+        analisar.assert_not_called()
+        self.assertEqual(RT.ROTINA["repescar"], ["caixas"])
+
     def test_saidas_sem_ia_seguem_para_o_fim(self):
         self.mock(CM, "unidades_coletadas", return_value=[sei_unidades.ativa()])
         self.mock(RT, "ocupar_na_rotina", return_value=True)

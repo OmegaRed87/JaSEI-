@@ -100,6 +100,7 @@ class AceiteFase4(unittest.TestCase):
         self.trocar(RT, "aprofundar_ate_o_fim", Mock(return_value=(0, 0)))
         self.trocar(RT.PZ, "conferir_pontos_da_noite", Mock())
         self.trocar(RT, "manutencao_da_rotina", Mock(return_value=""))
+        self.trocar(RT, "_repescar_sem_ia", Mock())       # 12/12: a repescagem tem testes próprios
 
         # Habilita a leitura da retomada, que tem uma proteção própria para unittest.
         self.trocar(RT, "sys", SimpleNamespace(modules={}))
