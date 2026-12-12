@@ -745,6 +745,9 @@ def cmd_varrer(texto):
         if codigo == 6:
             painel.concluir(N.MSG_NAVEGADOR_OCUPADO + " Peça de novo em alguns minutos.", "⏳")
             return
+        if codigo == 8:
+            painel.concluir(SC.explicar_coleta(codigo, ultimas)[0], "⚠️")
+            return
         if codigo in (3, 4):
             texto_erro, _ = SC.explicar_coleta(codigo, ultimas)
             if codigo == 3 and pode_entrar_e_repetir():
@@ -852,7 +855,11 @@ def unidades_coletadas():
     return [s for s in sei_unidades.perfis() if destinatarios_da_unidade(s)]
 
 
-def coletar_unidade(sigla, leve=False, *, completa=False, noite=None, vaga_reservada=False, recuperacao_diurna=False):
+CODIGOS_REPETIR = (2, 3, 4, 5, 6, 8)
+
+
+def coletar_unidade(sigla, leve=False, *, completa=False, noite=None, vaga_reservada=False, recuperacao_diurna=False,
+                    painel=None):
     """Coleta uma caixa e devolve o código e os dados da linha LEVE, se houver."""
     try:
         modo = ["--completa", "--sem-limite"] if completa else ["--leve"] if leve else []
@@ -864,7 +871,7 @@ def coletar_unidade(sigla, leve=False, *, completa=False, noite=None, vaga_reser
             env["SEI_RECUPERACAO_DIURNA"] = "1"
         if completa:
             resultado = []
-            painel = N.Painel(f"Varredura completa da caixa · {sigla}", "🔄")
+            painel = painel or N.Painel(f"Varredura completa da caixa · {sigla}", "🔄")
 
             def acompanhar(linha):
                 if m := re.match(r"\[(\d+)/(\d+)\]\s+(\S+)", linha):
@@ -878,6 +885,10 @@ def coletar_unidade(sigla, leve=False, *, completa=False, noite=None, vaga_reser
                 resultado.append((codigo, ultimas))
                 if incompleta:
                     painel.concluir(MSG_LISTA_INCOMPLETA, "⚠️")
+                elif codigo in CODIGOS_REPETIR and vaga_reservada:
+                    return  # 12/12 (dono): a rotina fecha o painel depois da última tentativa.
+                elif codigo == 7 and painel.msg:
+                    painel.concluir("Unidade ausente da lista do SEI.", "🔒")
                 elif codigo != 7:
                     painel.concluir("Caixa lida no SEI." if codigo == 0 else f"A leitura parou (código {codigo}).",
                                     "✅" if codigo == 0 else "⚠️")
@@ -890,7 +901,7 @@ def coletar_unidade(sigla, leve=False, *, completa=False, noite=None, vaga_reser
             codigo, linhas = r.returncode, (r.stdout or "").splitlines()
         d = None
         if completa:
-            return codigo, {"lista_incompleta": incompleta, "ultimas": linhas}
+            return codigo, {"lista_incompleta": incompleta, "ultimas": linhas, "painel": painel}
         for linha in linhas:
             if linha.startswith("LEVE: "):
                 try:
@@ -1120,10 +1131,17 @@ def _ler_outras_unidades(fila, *, noite, recuperacao_diurna, seguir_sem_sei=Fals
                 break
             if (info or {}).get("lista_incompleta"):
                 continue
-            if codigo in (2, 3, 4, 5, 6) and (recuperacao_diurna or AN.dentro_da_rotina(margem_min=5)):
+            painel = (info or {}).get("painel")
+            if codigo in CODIGOS_REPETIR and (recuperacao_diurna or AN.dentro_da_rotina(margem_min=5)):
                 N.evento("rotina", etapa="varredura_de_novo", unidade=sigla, codigo=codigo)
-                pronto = (esperar_chrome_disponivel(recuperacao_diurna) if codigo == 6 else
-                          RT.sei_pronto_para_rotina(codigo, vaga_reservada=True) == 0)
+                if painel:
+                    painel.icone = "⏳"
+                    painel.atualizar(None, etapa="Preparando nova tentativa de leitura…", detalhe="", forcar=True)
+                    opcoes["painel"] = painel
+                if codigo == 6:
+                    pronto = esperar_chrome_disponivel(recuperacao_diurna)
+                else:
+                    pronto = codigo == 8 or RT.sei_pronto_para_rotina(codigo, vaga_reservada=True) == 0
                 if pronto and not (N.tarefa.parar or N.KILL["ativo"]):
                     codigo, info = coletar_unidade(sigla, **opcoes)
                     N.evento("rotina", etapa="unidade", unidade=sigla, codigo=codigo)
@@ -1131,6 +1149,11 @@ def _ler_outras_unidades(fila, *, noite, recuperacao_diurna, seguir_sem_sei=Fals
                 break
             if (info or {}).get("lista_incompleta"):
                 continue
+            if codigo in CODIGOS_REPETIR and painel:
+                painel.concluir(SC.explicar_coleta(codigo, [])[0] if codigo == 8 else
+                                f"A leitura parou (código {codigo}).", "⚠️")
+            if codigo == 8:
+                continue  # troca inconclusiva: deixa a caixa pendente
             if codigo in (0, 7):
                 RT.marcar_completa(noite, codigo=codigo, dia_dados=hoje.isoformat() if recuperacao_diurna else None)
             if codigo == 0:

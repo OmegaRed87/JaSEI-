@@ -10,7 +10,7 @@ import sei_preparar
 
 
 class PrepararUnidadeTests(unittest.TestCase):
-    def test_sem_acesso_a_unidade_nao_executa_a_acao(self):
+    def verificar_acao_bloqueada(self, falha):
         with tempfile.TemporaryDirectory() as d:
             res = Path(d) / "_preparar.json"
             pw = MagicMock()
@@ -23,17 +23,24 @@ class PrepararUnidadeTests(unittest.TestCase):
             with patch.object(sei_preparar, "RESULTADO", res), patch.object(sei_preparar, "travar", return_value=True), \
                     patch.object(sei_preparar, "async_playwright", return_value=pw), \
                     patch.object(sei_preparar, "pagina_sei", AsyncMock(return_value=MagicMock())), \
-                    patch.object(sei_preparar.sei_caixa, "entrar_na_unidade", AsyncMock(return_value=7)), \
+                    patch.object(sei_preparar.sei_caixa, "entrar_na_unidade", AsyncMock(return_value=falha)), \
                     patch.object(sei_preparar.sei_caixa, "voltar_para_padrao", voltar), \
                     patch.object(sei_preparar, "criar_documento", criar), \
                     patch.dict("os.environ", {"SEI_UNIDADE": "GERCON"}):
                 codigo = asyncio.run(sei_preparar.principal(["criar", "25.18.000003980-3", str(minuta)]))
             r = json.loads(res.read_text(encoding="utf-8"))
-        self.assertEqual(codigo, 7)
+        self.assertEqual(codigo, falha)
         self.assertFalse(r["ok"])
         self.assertIn("GERCON", r["mensagem"])
         criar.assert_not_called()
         voltar.assert_awaited()
+        return r["mensagem"]
+
+    def test_sem_acesso_a_unidade_nao_executa_a_acao(self):
+        self.assertIn("não tem acesso", self.verificar_acao_bloqueada(7))
+
+    def test_troca_inconclusiva_nao_executa_a_acao(self):
+        self.assertNotIn("acesso", self.verificar_acao_bloqueada(8))
 
     def test_unidade_padrao_tambem_troca(self):
         # 01/12/2026: o Chrome estava na DIRPPO e a AT 115/2026 da GEREST não achou "Incluir Documento"

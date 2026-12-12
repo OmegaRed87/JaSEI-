@@ -75,7 +75,66 @@ class CaixasIguaisTests(unittest.TestCase):
         linha = self.rodar_leve({"DIRPPO": 7, "GERCON": 6})
         self.assertEqual([s for etapa, s in linha if etapa == "lê"], UNIDADES[:3])
         self.assertEqual([s for etapa, s in linha if etapa == "guarda"], ["GEREST"])
-        self.assertEqual(N.Painel.return_value.concluir.call_count, 2)
+        N.Painel.return_value.concluir.assert_called_once()
+        N.evento.assert_any_call("conferencia_leve", unidade="GERCON", codigo=6)
+        N.enviar.assert_not_called()
+
+    def test_leve_pedida_avisa_chrome_ocupado(self):
+        with patch.object(N, "rodar_em_segundo_plano", side_effect=lambda nome, cmd, fim, **kw: fim(6, [])):
+            RT._conferencia_leve_unidade("GERCON", "")
+        self.assertIn(N.MSG_NAVEGADOR_OCUPADO, N.Painel.return_value.concluir.call_args.args[0])
+
+    def test_noite_espera_dois_minutos_sem_avisar(self):
+        with (patch.object(RT, "sei_pronto_para_rotina", side_effect=[6, 0]),
+              patch.object(AN, "dentro_da_rotina", return_value=True),
+              patch.object(RT.time, "sleep") as esperar):
+            self.assertTrue(RT.preparar_sei_da_noite())
+        self.assertEqual(esperar.call_count, 120)
+        N.enviar.assert_not_called()
+
+    def test_noite_avisa_ocupacao_so_no_fim(self):
+        with (patch.object(RT, "sei_pronto_para_rotina", return_value=6),
+              patch.object(AN, "dentro_da_rotina", return_value=True),
+              patch.object(RT.time, "sleep")):
+            self.assertFalse(RT.preparar_sei_da_noite())
+        N.enviar.assert_called_once()
+        self.assertIn("navegador do SEI ficou ocupado", N.enviar.call_args.args[0])
+
+    def test_acompanhamento_ocupado_devolve_rodada_ao_relogio(self):
+        r = sei_bot.R
+        with (patch.object(r, "ARQ_ACOMP", N.BASE / "estado" / "acomp.json"),
+              patch.object(N, "modulo_resumo") as resumo,
+              patch.object(N, "rodar_em_segundo_plano", side_effect=lambda nome, cmd, fim, **kw: fim(6, [])),
+              patch.object(r.time, "time", return_value=100)):
+            resumo.return_value.estado_do_processo.return_value = {}
+            r.gravar_acomp({"processos": {NUMERO: {"numero": NUMERO}}, "rodadas": ["anterior", "atual"]})
+            r.acomp_conferir(True, ["atual"])
+            dados = r.ler_acomp()
+        self.assertEqual(dados["rodadas"], ["anterior"])
+        self.assertEqual(dados["tentar_apos"], 220)
+        self.assertNotIn("ultima_verificacao", dados)
+        N.enviar.assert_not_called()
+
+    def test_completa_repete_no_mesmo_painel_e_deixa_troca_inconclusiva_pendente(self):
+        painel = N.Painel.return_value
+        codigos = iter([6, 8])
+
+        def rodar(nome, cmd, fim, **kw):
+            painel.concluir.assert_not_called()
+            fim(next(codigos), [])
+
+        CM.unidades_coletadas.return_value = ["GERCON"]
+        fila = Mock()
+        with (patch.object(N, "rodar_em_segundo_plano", side_effect=rodar),
+              patch.object(CM, "esperar_chrome_disponivel", return_value=True),
+              patch.object(RT, "marcar_completa") as marcar):
+            CM._ler_outras_unidades(fila, noite=datetime(2026, 12, 11).date(), recuperacao_diurna=True)
+        N.Painel.assert_called_once()
+        self.assertEqual(painel.icone, "⏳")
+        painel.concluir.assert_called_once()
+        self.assertEqual(painel.concluir.call_args.args[1], "⚠️")
+        marcar.assert_not_called()
+        fila.put.assert_not_called()
         N.enviar.assert_not_called()
 
     def test_rotina_das_22h_le_em_ordem_e_analisa_uma_por_vez(self):

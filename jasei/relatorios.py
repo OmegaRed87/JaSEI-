@@ -324,17 +324,17 @@ def acomp_comparar(automatico, painel=None, problema=""):
         N.enviar(f"⚠️ Não consegui verificar o acompanhamento no SEI ({problema}). Tento de novo no próximo horário.", chat=N.CHAT_ID)
 
 
-def acomp_conferir(automatico=False):
+def acomp_conferir(automatico=False, rodadas=()):
     """Coleta no SEI os processos acompanhados (os conferidos há pouco pela varredura não são reabertos)
     e avisa os andamentos novos. Automático: só manda mensagem se houver novidade."""
     if not automatico:
         return FP.pedir("verificação do acompanhamento", _acomp_conferir, False,
                         permissao=lambda nivel: nivel == "admin")
     if not N.tarefa.ocupada():
-        return _acomp_conferir(True)
+        return _acomp_conferir(True, rodadas)
 
 
-def _acomp_conferir(automatico):
+def _acomp_conferir(automatico, rodadas=()):
     d = ler_acomp()
     if not d["processos"]:
         if not automatico:
@@ -366,6 +366,21 @@ def _acomp_conferir(automatico):
                              detalhe=m.group(3))
 
     def fim(codigo, ultimas):
+        # 12/12 (dono): devolve ao relógio a rodada que não conseguiu usar o Chrome.
+        if automatico and codigo == 6:
+            with ACOMP_TRAVA:
+                dados = ler_acomp()
+                dados["rodadas"] = [h for h in dados["rodadas"] if h not in rodadas]
+                dados["tentar_apos"] = time.time() + 120
+                gravar_acomp(dados)
+            return
+        if codigo == 8:
+            aviso = SC.explicar_coleta(codigo, ultimas)[0]
+            if painel:
+                painel.concluir(aviso, "⚠️")
+            else:
+                N.enviar("⚠️ " + aviso, chat=N.CHAT_ID)
+            return
         problema = ""
         if codigo in (3, 4):
             problema = SC.explicar_coleta(codigo, ultimas)[0]
@@ -386,7 +401,7 @@ def acomp_relogio(agora):
     if not N.ACOMP_ATIVO or agora.weekday() not in N.ACOMP_DIAS:
         return
     d = ler_acomp()
-    if not d["processos"]:
+    if not d["processos"] or time.time() < d.get("tentar_apos", 0):
         return
     # Horário perdido (robô fora do ar) é feito na volta, no mesmo dia; vários perdidos viram uma conferência só.
     perdidas = [f"{agora.date().isoformat()} {h}" for h in N.ACOMP_HORAS
@@ -399,7 +414,7 @@ def acomp_relogio(agora):
             d = ler_acomp()
             d["rodadas"] = (d["rodadas"] + perdidas)[-30:]
             gravar_acomp(d)
-        N.em_thread(acomp_conferir, True)
+        N.em_thread(acomp_conferir, True, perdidas)
 
 
 def acompanhado(digitos):

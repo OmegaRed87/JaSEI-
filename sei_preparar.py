@@ -2044,12 +2044,15 @@ async def principal(args):
             page = await pagina_sei(browser)
             # 2026-12-03.4: troca sempre, inclusive para a GEREST (padrão): a varredura deixa o Chrome na última caixa
             # lida (em 01/12 ficou na DIRPPO e a AT 115/2026 parou sem o botão Incluir Documento)
-            if await sei_caixa.entrar_na_unidade(page, sigla) == 7:
-                resultado = {"ok": False, "acao": acao, "codigo": 7,
-                             "mensagem": f"O login do Já SEI! não tem acesso à unidade {sigla} no SEI. Nada foi feito."}
+            # 12/12 (dono): só executa a ação depois de confirmar a unidade.
+            codigo = await sei_caixa.entrar_na_unidade(page, sigla)
+            if codigo:
+                motivo = (f"O login do Já SEI! não tem acesso à unidade {sigla} no SEI." if codigo == 7 else
+                          f"Não consegui confirmar a unidade {sigla} no SEI. Tente de novo em alguns minutos.")
+                resultado = {"ok": False, "acao": acao, "codigo": codigo, "mensagem": motivo + " Nada foi feito."}
                 gravar_atomico(destino, json.dumps(resultado, ensure_ascii=False, indent=1))
                 print(resultado["mensagem"])
-                return 7
+                return codigo
 
             def on_dialog(d):
                 estado["alerta_doc"] = d.message

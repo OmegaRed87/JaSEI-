@@ -2048,14 +2048,16 @@ def preparar_sei_da_noite():
             return True
         if tentativa + 1 == N.ROTINA_SEI_TENTATIVAS or not AN.dentro_da_rotina(margem_min=120):
             break
-        if tentativa == 0:
-            # 12/12 (dono): código 6 é o Chrome ocupado por outra execução, não o SEI fora do ar.
-            motivo = "o navegador do SEI está ocupado com outra tarefa" if codigo == 6 else "o SEI não está acessível agora"
-            N.enviar(f"⚠️ Rotina da noite: {motivo}. Tento de novo em 10 min.")
-        for _ in range(600):
+        # 12/12 (dono): outra execução ocupa o Chrome por pouco tempo.
+        if tentativa == 0 and codigo != 6:
+            N.enviar("⚠️ Rotina da noite: o SEI não está acessível agora. Tento de novo em 10 min.")
+        for _ in range(120 if codigo == 6 else 600):
             if N.tarefa.parar or N.KILL["ativo"]:
                 return False
             time.sleep(1)
+    if codigo == 6:
+        N.enviar("⚠️ Rotina da noite: o navegador do SEI ficou ocupado. Sigo com a análise do que já foi lido.")
+        return False
     N.enviar("⚠️ Rotina da noite: o SEI não está acessível. Sigo com a análise do que já foi lido.",
              botoes={"inline_keyboard": [[N.b("🔑 Abrir o navegador", "go:chrome"), N.b("🔑 Entrar SEI", "go:entrar")]]})
     return False
@@ -2441,7 +2443,7 @@ def conferencia_leve(hm="", tentativa=1, *, prazo=None):
                         codigo = _conferencia_leve_unidade(sigla, hm, tentativa=2)
                     elif not N.tarefa.parar and not N.KILL["ativo"]:
                         SC.avisar_erro_admin(3, [])
-                if codigo not in (0, 7) or N.tarefa.parar:
+                if codigo not in (0, 7, 8) or N.tarefa.parar:
                     return
     finally:
         N.tarefa.chrome = False
@@ -2492,6 +2494,11 @@ def _conferencia_leve_unidade(sigla, hm, tentativa=1):
             painel.atualizar(0.1 + 0.5 * (i - 1) / n, etapa=f"Etapa {i} de {n}: lendo o processo no SEI", detalhe=m.group(3))
 
     def fim(codigo, ultimas):
+        # 12/12 (dono): só a conferência agendada traz horário.
+        if codigo == 6 and hm:
+            N.evento("conferencia_leve", unidade=sigla, codigo=codigo)
+            info["codigo"] = codigo
+            return
         if codigo == 7:
             info["codigo"] = codigo
             return
@@ -2504,7 +2511,7 @@ def _conferencia_leve_unidade(sigla, hm, tentativa=1):
         if codigo == 3 and tentativa == 1 and N.ENTRAR_SOZINHO and not N.tarefa.parar and SC.tem_credencial():
             painel.concluir("O login no SEI tinha caído. Vou entrar de novo e repetir a verificação.", "🔑")
             return
-        if codigo in (3, 4):
+        if codigo in (3, 4, 8):
             texto_erro, _ = SC.explicar_coleta(codigo, ultimas)
             painel.concluir(texto_erro + " A varredura completa da noite confere tudo.", "⚠️")
             SC.avisar_erro_admin(codigo, ultimas)

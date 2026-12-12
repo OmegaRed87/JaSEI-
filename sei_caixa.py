@@ -62,6 +62,7 @@ Uso:
   python sei_caixa.py --ping                  só confere a sessão (usado pelo sei_bot.py):
                                               0 = ativa, 2 = caiu, 3 = sem aba do SEI, 4 = Chrome fechado,
                                               6 = outra execução em andamento
+  Na troca de unidade: 7 = unidade ausente da lista, 8 = falha técnica ao confirmar a unidade.
 
 Pode rodar quantas vezes quiser (diariamente ou sob demanda): o script sempre lê o
 histórico, e processos sem andamento desde a última coleta não baixam nada; a
@@ -561,40 +562,58 @@ def pastas_da_coleta(completa):
 
 
 async def trocar_unidade(page, sei_sigla):
-    """Troca a unidade ativa no SEI (seletor do topo). True se a unidade pedida ficou ativa."""
+    """True = ativa, False = ausente da lista carregada, None = falha técnica."""
+    # 12/12 (dono): uma falha de navegação não prova falta de acesso.
+    for tentativa in range(2):
+        try:
+            if tentativa:
+                await page.reload(timeout=30000)
+            if (await detectar_unidade(page)).upper() == sei_sigla.upper():
+                return True
+            resultado = await _selecionar_unidade(page, sei_sigla)
+            if resultado is not None:
+                return resultado
+        except Exception as e:
+            print(f"Não consegui trocar para {sei_sigla}: {e}")
+    return None
+
+
+async def _selecionar_unidade(page, sei_sigla):
+    sel = page.locator("#selInfraUnidades")
+    if await contar_na_tela(sel):
+        opcoes = await avaliar(page, """() => [...document.querySelectorAll('#selInfraUnidades option')]
+            .map(o => [o.innerText.trim().toUpperCase(), o.value])""")
+        unidades = dict(opcoes)
+        if sei_sigla.upper() not in unidades:
+            return False if any("/" in nome and valor for nome, valor in opcoes) else None
+        valor = unidades[sei_sigla.upper()]
+        if not valor:
+            return None
+        async with page.expect_navigation(timeout=30000):
+            await sel.select_option(valor)
+    else:
+        link = page.locator("#lnkInfraUnidade")
+        lista = page.locator("input.infraRadioInput[title*='/']")
+        if not await contar_na_tela(lista):  # a recarga pode ter voltado à própria lista
+            if not await contar_na_tela(link):
+                return None
+            async with page.expect_navigation(timeout=30000):
+                await avaliar(link.first, "a => a.click()")  # link escondido na janela estreita
+            await page.wait_for_load_state("load")
+        alvo = page.locator(f"input.infraRadioInput[title='{sei_sigla}' i]")
+        try:
+            await alvo.first.wait_for(state="attached", timeout=15000)
+        except TimeoutNavegador:
+            pass
+        if not await contar_na_tela(alvo):
+            alvo = page.locator("table a, table td").filter(has_text=sei_sigla)
+        if not await contar_na_tela(alvo):
+            return False if await contar_na_tela(lista) else None
+        async with page.expect_navigation(timeout=30000):
+            await avaliar(alvo.first, "e => e.click()")
     if (await detectar_unidade(page)).upper() == sei_sigla.upper():
         return True
-    try:
-        sel = page.locator("#selInfraUnidades")
-        if await contar_na_tela(sel):
-            valor = await avaliar(page, """(s) => { const o = [...document.querySelectorAll('#selInfraUnidades option')]
-                .find(x => x.innerText.trim().toUpperCase() === s.toUpperCase()); return o ? o.value : ''; }""", sei_sigla)
-            if not valor:
-                return False
-            async with page.expect_navigation(timeout=30000):
-                await sel.select_option(valor)
-        else:
-            link = page.locator("#lnkInfraUnidade")
-            if not await contar_na_tela(link):
-                return False
-            async with page.expect_navigation(timeout=30000):    # 2026-11-27.10: na janela do robô o link fica
-                await avaliar(link.first, "a => a.click()")          # escondido (layout estreito); o clique normal falhava
-            await page.wait_for_load_state("load")
-            alvo = page.locator(f"input.infraRadioInput[title='{sei_sigla}']")   # a lista é de botões de opção
-            try:                                                               # (onclick selecionarUnidade); espera
-                await alvo.first.wait_for(state="attached", timeout=15000)    # a lista carregar (falhava às vezes)
-            except Exception:
-                pass
-            if not await contar_na_tela(alvo):
-                alvo = page.locator("table a, table td").filter(has_text=sei_sigla)
-            if not await contar_na_tela(alvo):
-                return False
-            async with page.expect_navigation(timeout=30000):
-                await avaliar(alvo.first, "e => e.click()")
-    except Exception as e:
-        print(f"Não consegui trocar para {sei_sigla}: {e}")
-        return False
-    return (await detectar_unidade(page)).upper() == sei_sigla.upper()
+    return None
 
 
 async def voltar_para_padrao(page, sigla):
@@ -609,12 +628,19 @@ async def voltar_para_padrao(page, sigla):
 
 
 async def entrar_na_unidade(page, sigla):
-    """Põe o SEI na unidade da coleta. None = pronto; 7 = o login não tem acesso a ela."""
+    """None = pronto, 7 = sem acesso, 8 = troca inconclusiva."""
     sei_sigla = sei_unidades.perfis().get(sigla, {}).get("sei", f"SEINFRA/{sigla}")
-    if (await detectar_unidade(page)).upper() == sei_sigla.upper():
+    try:
+        if (await detectar_unidade(page)).upper() == sei_sigla.upper():
+            return None
+    except Exception:
+        pass  # trocar_unidade tenta de novo com recarga
+    resultado = await trocar_unidade(page, sei_sigla)
+    if resultado:
         return None
-    if await trocar_unidade(page, sei_sigla):
-        return None
+    if resultado is None:
+        print(f"Não consegui confirmar a unidade {sei_sigla} no SEI.")
+        return 8
     print(f"SEM ACESSO: {sei_sigla}")
     return 7
 

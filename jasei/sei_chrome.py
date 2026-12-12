@@ -160,6 +160,8 @@ SESSAO = {"ultima": "", "codigo": None, "ts": 0.0, "motivo": ""}       # última
 
 def explicar_coleta(codigo, ultimas):
     """Mensagem e botões (só para o administrador) para os erros do sei_caixa/sei_preparar."""
+    if codigo == 8:
+        return "Não consegui confirmar a unidade no SEI. Tente novamente em alguns minutos.", []
     texto = "\n".join(ultimas or [])
     if codigo == 4 or "CHROME_FECHADO" in texto or "9222" in texto:
         return ("❌ <b>O navegador do SEI está fechado.</b> Toque em 🔑 Abrir o navegador para reabri-lo.",

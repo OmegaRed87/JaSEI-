@@ -3,7 +3,7 @@ import os
 import tempfile
 import unittest
 from pathlib import Path
-from unittest.mock import AsyncMock, patch
+from unittest.mock import AsyncMock, Mock, patch
 
 import sei_caixa
 import sei_unidades as U
@@ -43,6 +43,23 @@ class CaixaUnidadeTests(unittest.TestCase):
         with patch.object(sei_caixa, "detectar_unidade", AsyncMock(return_value="SEINFRA/GEREST")), \
              patch.object(sei_caixa, "trocar_unidade", AsyncMock(return_value=False)):
             codigo = asyncio.run(sei_caixa.entrar_na_unidade(object(), "GERCON"))
+        self.assertEqual(codigo, 7)
+
+    def test_sem_link_recarrega_uma_vez_e_sai_com_8(self):
+        page = Mock(reload=AsyncMock())
+        with (patch.object(sei_caixa, "detectar_unidade", return_value="SEINFRA/GEREST"),
+              patch.object(sei_caixa, "contar_na_tela", return_value=0)):
+            codigo = asyncio.run(sei_caixa.entrar_na_unidade(page, "GERCON"))
+        page.reload.assert_awaited_once()
+        self.assertEqual(codigo, 8)
+
+    def test_select_vazio_nao_prova_falta_de_acesso(self):
+        page = Mock(reload=AsyncMock())
+        with (patch.object(sei_caixa, "detectar_unidade", return_value="SEINFRA/GEREST"),
+              patch.object(sei_caixa, "contar_na_tela", return_value=1),
+              patch.object(sei_caixa, "avaliar", side_effect=[[], [["SEINFRA/GEREST", "1"]]])):
+            codigo = asyncio.run(sei_caixa.entrar_na_unidade(page, "GERCON"))
+        page.reload.assert_awaited_once()
         self.assertEqual(codigo, 7)
 
     def test_unidade_ja_ativa_nao_troca(self):
