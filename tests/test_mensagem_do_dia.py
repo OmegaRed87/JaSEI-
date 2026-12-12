@@ -129,6 +129,17 @@ class MensagemDoDiaTests(unittest.TestCase):
         self.assertFalse(N._arq_adiadas().exists())
         self.assertEqual(list((self.base / "estado" / "_adiadas_bom_dia").iterdir()), [])
 
+    def test_proximo_bom_dia_segura_mesmo_depois_do_de_hoje(self):
+        # 12/12 (dono): tabela de preços nova vai à gerência junto com o próximo bom dia; o admin recebe na hora
+        with patch.object(MD, "concluida_hoje", return_value=True):
+            self.assertFalse(N._adiar_ate_o_bom_dia("sendMessage", {"chat_id": 101}))
+            N.ATUAL.proximo_bom_dia = True
+            try:
+                self.assertTrue(N._adiar_ate_o_bom_dia("sendMessage", {"chat_id": 101}))
+                self.assertFalse(N._adiar_ate_o_bom_dia("sendMessage", {"chat_id": 999}))
+            finally:
+                N.ATUAL.proximo_bom_dia = False
+
     def test_aviso_de_norma_vai_com_o_bom_dia_so_para_a_caixa_afetada(self):
         import jasei.avisos_norma as AV
         pdf = self.base / "in.pdf"

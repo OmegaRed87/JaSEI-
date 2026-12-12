@@ -52,11 +52,15 @@ def atualizar_tabelas_precos():
         aviso = ("💰 <b>Tabela de preços nova</b>\n" + "\n".join("• " + N.h_(fmt(f, m)) for f, m in r["novidades"]) +
                  "\n\nJá está na minha biblioteca (layout <i>40_Tabelas Atuais</i>). Planilha com data-base anterior: "
                  "mande a planilha aqui para ver o que muda.")
+        # 12/12 (dono): o administrador recebe na hora; a gerência e o diretor, junto com a próxima mensagem de bom dia.
         for c in CM.destinatarios_da_unidade("GERCON"):
+            N.ATUAL.proximo_bom_dia = c != N.CHAT_ID
             try:
                 N.enviar(aviso, chat=c, html=True)
             except Exception:
                 pass
+            finally:
+                N.ATUAL.proximo_bom_dia = False
     linhas = [f"💰 Tabelas de preços: {'novas — ' + '; '.join(fmt(f, m) for f, m in r['novidades']) if r['novidades'] else 'sem edição nova'}"]
     if r["erros"]:
         linhas.append("⚠️ Tabelas que falharam: " + ", ".join(f for f, _ in r["erros"]))

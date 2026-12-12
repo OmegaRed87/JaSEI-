@@ -546,7 +546,11 @@ def _adiar_ate_o_bom_dia(metodo, dados):
         chat = int((dados or {}).get("chat_id"))
     except (TypeError, ValueError):
         return False
-    if chat in (CHAT_ID, chat_atual()):
+    if chat == CHAT_ID:
+        return False
+    if getattr(ATUAL, "proximo_bom_dia", False):   # 12/12 (dono): vai junto com o PRÓXIMO bom dia, mesmo depois do de hoje
+        return True
+    if chat == chat_atual():
         return False
     import jasei.mensagem_do_dia as MD
     return not MD.concluida_hoje(datetime.now())
