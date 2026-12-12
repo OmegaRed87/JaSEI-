@@ -909,6 +909,8 @@ def rodar(numero, pasta, roteiro, *, conta="agy", painel=None, modelo_pedido=Non
                      resultado="ok" if resultado == "ok" else "erro", motivo=motivo,
                      limite=motivo == "limite do plano", segundos=round(time.monotonic() - inicio), **tokens)
             try:
+                if resultado == "ok":
+                    piloto.ler_depois_do_ok(decisao_piloto)   # 12/12: sem leitura nova o cartão dizia "sem dado"
                 uso_depois = (CC.ler().get("uso") or {}).get(conta) or {}
                 consumo = _consumo_semanal(uso_antes, uso_depois, inicio_real)
                 consumo_5h = _consumo_semanal(uso_antes, uso_depois, inicio_real, periodo="sessao")

@@ -32,6 +32,26 @@ class MedirDepoisTests(unittest.TestCase):
         self.assertEqual(evento["depois"], {"janela": 0.18, "semana": 0.06})
         self.assertEqual(evento["antes"], {"janela": 0.10, "semana": 0.05})
 
+    def test_cartao_le_antes_do_ok_e_o_concluir_nao_sonda_de_novo(self):
+        d = {"resultado": "erro", "conta": "codex", "_chave_cota": ("codex", "codex", "")}
+        with patch.object(piloto, "MEDIR_DEPOIS_NOS_TESTES", True), patch.object(piloto, "_renovar_sonda") as sonda:
+            piloto.ler_depois_do_ok(d)
+            d["resultado"] = "ok"
+            piloto._ler_depois(d)
+        sonda.assert_called_once_with("codex", "codex", "")
+        self.assertIn("_fim", d)
+
+    def test_leitura_de_antes_velha_e_relida(self):
+        velha = {"janela": 0.1, "semana": 0.02, "lido_em": datetime.now() - timedelta(minutes=40)}
+        nova = {"janela": 0.1, "semana": 0.02, "lido_em": datetime.now()}
+        d = {"conta": "codex", "_chave_cota": ("codex", "codex", "")}
+        with (patch.object(piloto, "MEDIR_DEPOIS_NOS_TESTES", True),
+              patch.object(piloto, "_renovar_sonda") as sonda,
+              patch.object(piloto, "_medir", side_effect=[velha, nova])):
+            piloto.preparar_tentativa(d)
+        sonda.assert_called_once()
+        self.assertIs(d["_antes"], nova)
+
     def test_erro_nao_paga_a_sonda(self):
         d = {"resultado": "erro", "conta": "codex", "_chave_cota": ("codex", "codex", "")}
         with patch.object(piloto, "MEDIR_DEPOIS_NOS_TESTES", True), patch.object(piloto, "_renovar_sonda") as sonda:
