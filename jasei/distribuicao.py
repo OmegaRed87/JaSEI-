@@ -306,9 +306,11 @@ def _destinos_com_motivo(equipe, assuntos, processo, marcador, unidade, aprendid
         pessoal = _tem(pedido, _PESSOAL) or _tem(marcadores, _PESSOAL)
         # 12/12 (dono): processo que volta à unidade vai para quem já cuidou dele aqui (última atribuição na unidade).
         anteriores = [para for un, _quem, para in processo.atribuicoes if un.split("/")[-1] == unidade and para in equipe]
-        if anteriores:
+        # Só sem responsável: o histórico de andamentos do disco pode ser mais velho que a atribuição atual.
+        if anteriores and not processo.responsavel:
             return [anteriores[-1]], f"já esteve com {equipe[anteriores[-1]]['nome'].split()[0]}"
-        if unidade == "GEREST" and not pessoal and _tem(pedido, _BOMBEIROS):
+        resumo = _normalizar(processo.pedido)   # bombeiros: pelo pedido resumido (o completo cita incêndio em laudos)
+        if unidade == "GEREST" and not pessoal and _tem(resumo, _BOMBEIROS) and not resumo.startswith("ciencia"):
             arquitetas = [m for m in _ARQUITETAS_BOMBEIROS if m in equipe]
             if arquitetas:
                 return arquitetas, "projeto ligado a bombeiros: arquitetas"

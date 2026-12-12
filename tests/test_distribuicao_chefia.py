@@ -156,6 +156,8 @@ class DistribuicaoTests(TestCase):
         voltou = replace(analise, atribuicoes=(("SEINFRA/GEREST", "m1042009", "m1526200"),
                                                ("SEINFRA/GERCON", "m1", "m2")))
         self.assertEqual(D.destinos(gerest, assuntos, voltou, unidade="GEREST"), ["m1526200"])
+        com_dono = replace(voltou, responsavel="m1527932")    # já atribuído: a regra do retorno não troca
+        self.assertNotEqual(D.destinos(gerest, assuntos, com_dono, unidade="GEREST"), ["m1526200"])
         self.assertEqual(D.destinos(gerest, assuntos, replace(incendio, atribuicoes=voltou.atribuicoes),
                                     unidade="GEREST"), ["m1526200"])
 
