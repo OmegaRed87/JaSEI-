@@ -4089,6 +4089,8 @@ def _executar_lote(tipo, argumento, alvos, painel, pode_continuar, *, somente_gr
     erro = ""
     custo = "triagem" if tipo == "triagem" else "analise"
     etapa = "triagem" if tipo == "triagem" else "novidades"
+    espera, recusas_seguidas = None, 0
+    recusado_antes = (RT.ROTINA.get("espera_ia") or {}).get("item") if usar_piloto else None
     if usar_piloto:
         pendentes = RT.priorizar_item_ia(pendentes, etapa, lambda item: item[0])
     tarefa = N.tarefa_atual()
@@ -4121,13 +4123,24 @@ def _executar_lote(tipo, argumento, alvos, painel, pode_continuar, *, somente_gr
             else:
                 ok, detalhe = analisar_processo_agora(numero, painel, comando=comando)
             if isinstance(detalhe, EsperaIA):
+                # 12/12 (dono): como na fila da noite, o processo que não cabe não para a caixa; 3 seguidos param.
                 detalhe.etapa = etapa
-                return 1, detalhe
+                espera = espera or detalhe
+                recusas_seguidas += 1
+                if recusas_seguidas >= FILA_RECUSAS_SEGUIDAS or tipo == "triagem":
+                    return 1, espera
+                continue
+            recusas_seguidas = 0
         else:
             fora_do_claude = not achar_claude() or not CC.permite_com_troca(previsto=Q.custo_previsto(custo))[0]
             ok, detalhe = analisar_processo_agora(numero, painel, comando=comando, so_gemini=fora_do_claude)
         if not ok:
             erro = detalhe
+    if espera is not None:
+        if espera.item == recusado_antes:      # recusado de novo na retomada: fica para a próxima noite
+            N.evento("fila_noite_adiada", processo=espera.item, etapa=etapa, motivo=str(espera)[:200])
+        else:
+            return 1, espera
     return (1, erro) if erro else (0, "")
 
 

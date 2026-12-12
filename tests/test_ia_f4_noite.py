@@ -182,17 +182,18 @@ class NoiteF4(BaseF4):
             return True
 
         self.mock(AN.AG, "importar", side_effect=publicar)
-        self.decidir.side_effect = [oferta(), PAUSA]
+        # 12/12 (dono): a recusa no meio não para a caixa; o terceiro é analisado e a espera do segundo fica gravada
+        self.decidir.side_effect = [oferta(), PAUSA, oferta()]
         self.mock(AN, "contar_sem_analise", return_value=3)
         self.mock(AN, "novidades_pendentes", return_value=list(pastas))
         triagem = self.mock(AN, "_alvos_pendentes")
         self.mock(CM, "rotina_outras_unidades", side_effect=lambda **_: AN._analisar_caixa_em_lotes(
             manter_tarefa=True, na_rotina=True))
         RT.analisar_caixas_na_rotina()
-        self.assertEqual(self.decidir.call_count, 2)
+        self.assertEqual(self.decidir.call_count, 3)
         triagem.assert_not_called()
         self.assertTrue((pastas[PRIMEIRA] / "analise.json").exists())
-        self.assertFalse((pastas[TERCEIRA] / "analise.json").exists())
+        self.assertTrue((pastas[TERCEIRA] / "analise.json").exists())
         _, rot = RT.ler_interrupcao()
         espera = rot["espera_ia"]
         self.assertFalse(rot["em_curso"])
