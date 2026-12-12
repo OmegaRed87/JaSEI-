@@ -240,6 +240,20 @@ class NoiteF4(BaseF4):
         self.assertEqual(espera.item, NUMERO)
         self.assertEqual(executar.call_count, 3)
 
+    def test_mesmo_processo_recusado_na_retomada_fica_para_a_proxima_noite(self):
+        fila = self.gravar("fila.json", {"processos": {NUMERO: "2", PRIMEIRA: "1"}})
+        self.mock(AN, "arq_fila_noite", return_value=fila)
+        self.mock(AN, "pendentes_da_noite", return_value={NUMERO: "2", PRIMEIRA: "1"})
+        self.mock(AN, "_fila_noite_validada", return_value=False)
+        self.mock(AN, "inscrever_triagens_antigas")
+        self.mock(AN, "dentro_da_rotina", return_value=True)
+        RT.ROTINA["espera_ia"] = {"item": NUMERO, "etapa": "fila"}
+        self.mock(AN, "analisar_processo_agora", side_effect=[
+            (False, AN.EsperaIA(PAUSA, item=NUMERO)), (True, ""), (False, AN.EsperaIA(PAUSA, item=NUMERO)),
+        ])
+        self.assertIsNone(AN.analisar_fila_da_noite(tarefa_ocupada=True))
+        self.assertEqual(json.loads(fila.read_text())["processos"], {NUMERO: "2"})   # segue na fila
+
     def test_reinicio_rele_e_retoma_uma_vez_na_virada(self):
         RT.gravar_rotina(etapa="saidas")
         RT.pausar_rotina_ia(AN.EsperaIA(PAUSA, item=NUMERO, etapa="saidas"))

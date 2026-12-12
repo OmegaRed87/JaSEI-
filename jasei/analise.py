@@ -4253,6 +4253,7 @@ def analisar_fila_da_noite(*, tarefa_ocupada=False, recuperacao_diurna=False):
     tarefa.painel = painel
     prazo_anterior = tarefa.prazo_claude
     feitos, espera, recusas_seguidas, percorreu = [], None, 0, False
+    recusado_antes = (RT.ROTINA.get("espera_ia") or {}).get("item") if usar_piloto else None
     fila_anterior = getattr(N.ATUAL, "fila_da_noite", False)
     N.ATUAL.fila_da_noite = True
     try:
@@ -4296,6 +4297,11 @@ def analisar_fila_da_noite(*, tarefa_ocupada=False, recuperacao_diurna=False):
                 espera = None
                 if ok:
                     feitos.append(primeiro)
+        # 12/12 (dono): o mesmo processo recusado de novo na retomada fica para a próxima noite; a rotina segue para
+        # as outras caixas (em 12/12 o 26.18.000003464-5 segurou GEREST, GERCON e GERAAM depois das 07:29).
+        if percorreu and espera is not None and espera.item == recusado_antes and recusas_seguidas < FILA_RECUSAS_SEGUIDAS:
+            N.evento("fila_noite_adiada", processo=espera.item, motivo=str(espera)[:200])
+            espera = None
     finally:
         N.ATUAL.fila_da_noite = fila_anterior
         tarefa.prazo_claude = prazo_anterior
