@@ -150,6 +150,14 @@ class DistribuicaoTests(TestCase):
         self.assertEqual(D.destinos(gerest, assuntos, analise, unidade="GEREST"), ["m1526723", "m1527932", "m1617192"])
         self.assertEqual(D.destinos(gerest, assuntos, pessoal, unidade="GEREST"), ["m1042009"])
         self.assertEqual(D.destinos(gerest, assuntos, projeto, unidade="GEREST"), [])
+        # 12/12 (dono): bombeiros → arquitetas; processo que volta → quem já cuidou dele na unidade
+        incendio = replace(analise, pedido="Localizar projeto de incêndio da Escola X")
+        self.assertEqual(D.destinos(gerest, assuntos, incendio, unidade="GEREST"), ["m892220", "m842745", "m890669"])
+        voltou = replace(analise, atribuicoes=(("SEINFRA/GEREST", "m1042009", "m1526200"),
+                                               ("SEINFRA/GERCON", "m1", "m2")))
+        self.assertEqual(D.destinos(gerest, assuntos, voltou, unidade="GEREST"), ["m1526200"])
+        self.assertEqual(D.destinos(gerest, assuntos, replace(incendio, atribuicoes=voltou.atribuicoes),
+                                    unidade="GEREST"), ["m1526200"])
 
         convenio = replace(base, marcadores=("Convênios",))
         for pedido, esperados in (

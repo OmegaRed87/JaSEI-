@@ -179,6 +179,9 @@ _EDIFICACAO = r"escolas?|cmeis?|predios?|pracas?|edific\w*|imovel|imoveis|parque
 # "Fundação" é ambígua (estrutura × instituição, ex.: Fundação Municipal de Ensino): sempre escolha manual.
 _FUNDACAO = r"fundac(?:ao|oes)"
 _PEDE_PROJETO = "Elaboração de estudo, projeto ou termo de referência"
+# 12/12 (dono): projeto ligado a bombeiros (incêndio e pânico) vai para as arquitetas Bethânia, Cylaine e Débora.
+_BOMBEIROS = r"bombeiros?|cbm-?go|incendios?|panico|pscip|ppci|prevencao e combate"
+_ARQUITETAS_BOMBEIROS = ("m892220", "m842745", "m890669")
 _ORCAMENTO_PEDIDO = (r"^(?:(?:solicita\w*|elabora\w*|analisa\w*|revisa\w*|atualiza\w*) (?:[oa]s? |d[eo] )?)*"
                      r"orcamentos?\b")
 _ADMINISTRATIVO = (r"^(?:(?:solicita\w*|encaminha\w*) (?:[oa]s? |d[aeo] )?)*"
@@ -301,6 +304,14 @@ def _destinos_com_motivo(equipe, assuntos, processo, marcador, unidade, aprendid
         nomes = processo.marcadores or ((marcador,) if marcador else ())
         marcadores = _normalizar(" ".join(nomes))
         pessoal = _tem(pedido, _PESSOAL) or _tem(marcadores, _PESSOAL)
+        # 12/12 (dono): processo que volta à unidade vai para quem já cuidou dele aqui (última atribuição na unidade).
+        anteriores = [para for un, _quem, para in processo.atribuicoes if un.split("/")[-1] == unidade and para in equipe]
+        if anteriores:
+            return [anteriores[-1]], f"já esteve com {equipe[anteriores[-1]]['nome'].split()[0]}"
+        if unidade == "GEREST" and not pessoal and _tem(pedido, _BOMBEIROS):
+            arquitetas = [m for m in _ARQUITETAS_BOMBEIROS if m in equipe]
+            if arquitetas:
+                return arquitetas, "projeto ligado a bombeiros: arquitetas"
         if unidade == "GEREST":
             # Regra do dono (11/12/2026, perfil da GEREST): projetista só recebe pedido de projeto, na especialidade
             # que o aprendido com o Paulo Everardo indicar; o resto vai para os analistas e pessoal para o administrativo.
