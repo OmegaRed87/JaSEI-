@@ -35,6 +35,10 @@ def gravar(arq, dado):
     arq.write_text(json.dumps(dado, ensure_ascii=False), encoding="utf-8")
 
 
+def _por_paulo(p):
+    return replace(p, atribuicoes=(("SEINFRA/GEREST", "m1042009", p.responsavel),))
+
+
 class DistribuicaoTests(TestCase):
     def setUp(self):
         self.base = Path(self.enterContext(TemporaryDirectory()))
@@ -213,7 +217,7 @@ class DistribuicaoTests(TestCase):
         drenagem = replace(alvo, numero=N2, responsavel="m1526200")
         outra = replace(alvo, numero=N4, pedido="Vistoriar biblioteca", pedido_completo="Verificar cobertura",
                         marcadores=(), responsavel="m1526723")
-        exemplos = [drenagem, replace(drenagem, numero=N3, responsavel="m1219766"), outra]
+        exemplos = [_por_paulo(p) for p in (drenagem, replace(drenagem, numero=N3, responsavel="m1219766"), outra)]
         aprendida = D.BaseAprendida("GEREST", equipe, exemplos)
         revisao = D.Revisao("GEREST", [alvo], [], equipe, assuntos, aprendida=aprendida,
                             carga=Counter({"m1526200": 2}))
@@ -236,11 +240,18 @@ class DistribuicaoTests(TestCase):
         fundacao = replace(alvo, pedido_completo=alvo.pedido_completo + " da Fundação Municipal")
         self.assertEqual(destinos(fundacao), [])
         self.assertEqual(destinos(replace(fundacao, pedido="Férias")), [])
-        empate = D.BaseAprendida("GEREST", equipe, [drenagem, replace(drenagem, numero=N3, responsavel="m1526723"),
-                                                    outra])
+        empate = D.BaseAprendida("GEREST", equipe, [_por_paulo(p) for p in (
+            drenagem, replace(drenagem, numero=N3, responsavel="m1526723"), outra)])
         self.assertEqual(destinos(alvo, empate), [])
-        so_o_proprio = D.BaseAprendida("GEREST", equipe, [replace(drenagem, numero=N1), outra])
+        so_o_proprio = D.BaseAprendida("GEREST", equipe, [_por_paulo(replace(drenagem, numero=N1)), _por_paulo(outra)])
         self.assertEqual(destinos(alvo, so_o_proprio), [])
+        # 11/12 (dono): a base aprende com o Paulo Everardo; a atribuição gravada depois pelo robô não ensina
+        robo = [replace(p, responsavel="m1526723", atribuicoes=p.atribuicoes + (("SEINFRA/GEREST", "m1526723",
+                                                                                "m1526723"),)) for p in exemplos[:2]]
+        self.assertEqual(D.BaseAprendida("GEREST", equipe, robo + [exemplos[2]]).parecidos(alvo)[0],
+                         "Projetista · Drenagem")
+        sem_paulo = [replace(p, atribuicoes=()) for p in exemplos]
+        self.assertEqual(D.BaseAprendida("GEREST", equipe, sem_paulo).numeros, [])
 
     def test_gercon_maioria_por_marcador_disciplina_e_empate(self):
         alvo = D.Processo(N1, self.base, "Prorrogar a vigência", ("Convênios", "Reprogramação"), "", "", False, True)

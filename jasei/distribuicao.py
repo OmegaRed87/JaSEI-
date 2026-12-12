@@ -1,6 +1,6 @@
 """Distribuição de processos pela chefia, com revisão e confirmação no Telegram."""
 from collections import Counter, defaultdict
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import datetime
 import json
 from math import log, sqrt
@@ -28,6 +28,7 @@ class Processo:
     visualizado: bool
     classificacao: str = ""
     pedido_completo: str = ""
+    atribuicoes: tuple = ()          # ((unidade, quem, para), ...) do andamento, da mais antiga à mais nova
 
 
 @dataclass
@@ -96,7 +97,19 @@ def _processo_da_pasta(pasta, catalogo):
     return Processo(numero, pasta, " ".join(pedido.split())[:160] if isinstance(pedido, str) else "",
                     marcadores, sugestao if sugestao in catalogo else "", responsavel, bool(anotado),
                     not dados.get("nao_visualizado"), str(analise.get("classificacao") or ""),
-                    R.texto(analise.get("pedido")))
+                    R.texto(analise.get("pedido")), _atribuicoes(dados))
+
+
+def _atribuicoes(dados):
+    def quando(a):
+        achado = re.match(r"(\d\d)/(\d\d)/(\d{4}) (\d\d:\d\d)", a.get("data") or "")
+        return achado.group(3, 2, 1, 4) if achado else ()
+    lista = []
+    for a in dados.get("andamentos") or []:
+        achado = isinstance(a, dict) and re.match(r"Processo atribuído para (m\d+)", a.get("descricao") or "")
+        if achado and quando(a):
+            lista.append((quando(a), (a.get("unidade") or "", a.get("usuario") or "", achado.group(1))))
+    return tuple(item for _, item in sorted(lista, key=lambda x: x[0]))
 
 
 def _ler_caixa(catalogo):
@@ -208,11 +221,24 @@ def _vetor(termos, pesos, peso_inedito=0):
     return {palavra: peso / norma for palavra, peso in vetor.items() if peso}
 
 
+def _alvo_do_exemplo(processo, unidade, atribuidores):
+    """Responsável que ensina a base: com quem atribui marcado na equipe (GEREST: Paulo Everardo), a última
+    atribuição feita por ele; senão o responsável atual."""
+    if not atribuidores:
+        return processo.responsavel
+    feitas = [para for un, quem, para in processo.atribuicoes if quem in atribuidores and un.split("/")[-1] == unidade]
+    return feitas[-1] if feitas else ""
+
+
 class BaseAprendida:
     def __init__(self, unidade, equipe, processos):
+        # 11/12 (dono): aprende com quem faz as atribuições, não com as que o robô gravou (erro 45% → 31%).
+        atribuidores = {m for m, p in equipe.items() if p.get("atribui") is True}
         equipe = equipe_sei(equipe)
-        exemplos = {p.numero: p for p in processos
-                    if p.responsavel in equipe and equipe[p.responsavel].get("especialidade")}
+        processos = list(processos)
+        alvos = {p.numero: _alvo_do_exemplo(p, unidade, atribuidores) for p in processos}
+        exemplos = {p.numero: replace(p, responsavel=alvos[p.numero]) for p in processos
+                    if alvos[p.numero] in equipe and equipe[alvos[p.numero]].get("especialidade")}
         self.numeros = sorted(exemplos)
         self.especialidades = {n: _perfil(equipe, exemplos[n].responsavel) for n in self.numeros}
         # A ordem dos números desempata vizinhos com a mesma similaridade.
