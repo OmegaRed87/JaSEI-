@@ -2049,7 +2049,9 @@ def preparar_sei_da_noite():
         if tentativa + 1 == N.ROTINA_SEI_TENTATIVAS or not AN.dentro_da_rotina(margem_min=120):
             break
         if tentativa == 0:
-            N.enviar("⚠️ Rotina da noite: o SEI não está acessível agora. Tento de novo em 10 min.")
+            # 12/12 (dono): código 6 é o Chrome ocupado por outra execução, não o SEI fora do ar.
+            motivo = "o navegador do SEI está ocupado com outra tarefa" if codigo == 6 else "o SEI não está acessível agora"
+            N.enviar(f"⚠️ Rotina da noite: {motivo}. Tento de novo em 10 min.")
         for _ in range(600):
             if N.tarefa.parar or N.KILL["ativo"]:
                 return False
