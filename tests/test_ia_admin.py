@@ -109,9 +109,9 @@ class AdminIATests(unittest.TestCase):
             patch.object(cotas, "leituras", return_value={}),
             patch.object(N, "editar", return_value=50) as editar,
         ):
-            admin.tratar_botao("cam:complexa", 50)
+            admin.tratar_botao("cam:ponta", 50)
             cbs = [b["callback_data"] for linha in editar.call_args.kwargs["botoes"]["inline_keyboard"] for b in linha]
-            cb_oferta = f"gia:of:complexa:{admin._token('conta1/opus')}"
+            cb_oferta = f"gia:of:ponta:{admin._token('conta1/opus')}"
             self.assertIn(cb_oferta, cbs)
 
             admin.tratar_botao(cb_oferta.removeprefix("gia:"), 50)
@@ -136,13 +136,13 @@ class AdminIATests(unittest.TestCase):
 
             admin.tratar_botao(f"apr:{h}", 50)
             cbs_cam = [b["callback_data"] for linha in editar.call_args.kwargs["botoes"]["inline_keyboard"] for b in linha]
-            self.assertIn(f"gia:aprl:{h}:complexa", cbs_cam)
+            self.assertIn(f"gia:aprl:{h}:ponta", cbs_cam)
 
-            admin.tratar_botao(f"aprl:{h}:complexa", 50)
+            admin.tratar_botao(f"aprl:{h}:ponta", 50)
 
         cfg = catalogo.ler()
         chave = next(k for k, m in cfg["modelos"].items() if m["id_cli"] == "Gemini 5 Ultra (High)")
-        self.assertIn(chave, cfg["camadas"]["complexa"])
+        self.assertIn(chave, cfg["camadas"]["ponta"])
         self.assertIn(("agy", chave), catalogo.ofertas(cfg, "minuciosa", inv))
 
     def test_chave_do_piloto_chama_piloto_ligar(self):

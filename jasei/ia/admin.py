@@ -19,10 +19,8 @@ except ImportError:
 _LENDO = threading.Lock()
 
 _CAMADAS = (
-    ("complexa", "🏗️ Complexa"),
-    ("dia", "💬 Dia a dia"),
-    ("planejamento", "🧭 Planejamento"),
-    ("economica", "🪙 Econômica"),
+    ("padrao", "💬 Padrão"),
+    ("ponta", "🏗️ Ponta"),
 )
 _FAB_LABEL = {"claude": "Claude", "gemini": "Gemini", "codex": "Codex"}
 
@@ -211,8 +209,7 @@ def tela(msg_id=None, *, agora=None) -> None:
 
     novos = _modelos_novos(cfg)
     botoes = [
-        [N.b("🏗️ Complexa", "gia:cam:complexa"), N.b("💬 Dia a dia", "gia:cam:dia")],
-        [N.b("🧭 Planej.", "gia:cam:planejamento"), N.b("🪙 Econômica", "gia:cam:economica")],
+        [N.b("🏗️ Ponta", "gia:cam:ponta"), N.b("💬 Padrão", "gia:cam:padrao")],
     ]
     if novos:
         linhas.append("")
@@ -321,8 +318,7 @@ def _tela_aprovar_novo(h_novo: str, msg_id) -> None:
         "Em qual camada deseja incluir?"
     )
     botoes = [
-        [N.b("🏗️ Complexa", f"gia:aprl:{h_novo}:complexa"), N.b("💬 Dia a dia", f"gia:aprl:{h_novo}:dia")],
-        [N.b("🧭 Planej.", f"gia:aprl:{h_novo}:planejamento"), N.b("🪙 Econômica", f"gia:aprl:{h_novo}:economica")],
+        [N.b("🏗️ Ponta", f"gia:aprl:{h_novo}:ponta"), N.b("💬 Padrão", f"gia:aprl:{h_novo}:padrao")],
         [N.b("◀️ Voltar", "gia:ver")],
     ]
     _mostrar(msg_id, texto, botoes)

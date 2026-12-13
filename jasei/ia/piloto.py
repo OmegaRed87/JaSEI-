@@ -14,14 +14,9 @@ from jasei import nucleo as N
 from jasei.ia import catalogo, cotas, descoberta, historico, seletor
 
 
-# 2026-12-09 (dono): versão 2 inclui todas as tarefas do robô, preservando "ligado" na migração.
-_VERSAO = 2
-_TAREFAS = (
-    "triagem", "contexto", "dom", "pergunta",
-    "analise", "analise_empreendimento", "minuciosa", "conferencia",
-    "medicao", "revisao", "orcamento", "redacao", "pensar",
-    "analise_economica", "pedido_curto", "melhoria",
-)
+# 13/12/2026 (dono): a lista acompanha o catálogo de tarefas.
+_VERSAO = 3
+_TAREFAS = tuple(catalogo.PADRAO["tarefas"])
 _PERIODOS = ("janela", "semana")
 _FRESCO_REINICIO_MIN = 10
 _TRAVA = threading.RLock()
@@ -77,7 +72,7 @@ def _estado():
         return {
             "versao": _VERSAO,
             "ligado": dados.get("ligado") is True,
-            "tarefas": [t for t in lista if t in _TAREFAS],
+            "tarefas": list(dict.fromkeys(t for t in map(catalogo.normalizar_tarefa, lista) if t in _TAREFAS)),
         }
 
 
@@ -112,7 +107,7 @@ def _mudar_chave(valor=None):
 
 def no_piloto(tarefa):
     estado = _estado()
-    return estado["ligado"] and tarefa in estado["tarefas"]
+    return estado["ligado"] and catalogo.normalizar_tarefa(tarefa) in estado["tarefas"]
 
 
 @contextmanager
@@ -352,6 +347,7 @@ def consultar(tarefa, *, interativo, agora=None, tamanho=None, restricoes=None):
 
 def _decidir(tarefa, *, interativo, agora, tamanho, restricoes, reservar,
              _grupo_exigido=None, _leitura_minima=None):
+    tarefa = catalogo.normalizar_tarefa(tarefa)
     if callable(_DECIDIR):
         d = _DECIDIR(tarefa, interativo=interativo, agora=agora, tamanho=tamanho, restricoes=restricoes)
         return _normalizar_simulada(d, tarefa, interativo=interativo, tamanho=tamanho,
@@ -365,6 +361,8 @@ def _decidir(tarefa, *, interativo, agora, tamanho, restricoes, reservar,
     with _TRAVA:
         _sincronizar_reinicio()
         cfg = catalogo.ler_piloto()
+        if camada := (restricoes or {}).get("camada"):
+            cfg = {**cfg, "tarefas": {**cfg["tarefas"], tarefa: camada}}
         contas = cfg["contas"]
         inventario = descoberta.ler_inventario()
         inv_efetivo = inventario if inventario.get("contas") else {}
@@ -418,6 +416,8 @@ def _decidir(tarefa, *, interativo, agora, tamanho, restricoes, reservar,
     with _TRAVA:
         _sincronizar_reinicio()
         cfg = catalogo.ler_piloto()
+        if camada := (restricoes or {}).get("camada"):
+            cfg = {**cfg, "tarefas": {**cfg["tarefas"], tarefa: camada}}
         contas = cfg["contas"]
         inventario = descoberta.ler_inventario()
         inv_efetivo = inventario if inventario.get("contas") else {}

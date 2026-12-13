@@ -129,7 +129,7 @@ class Programacao(unittest.TestCase):
     def test_b4_candidatas_por_unidade_e_numero_em_ambos_os_planos(self):
         with TemporaryDirectory() as tmp, sei_unidades.usar("GERCON"):
             pasta = Path(tmp)
-            (pasta / "analise.json").write_text('{"profundidade":"triagem"}')
+            (pasta / "analise.json").write_text('{"profundidade":"triagem","classificacao":"Análise/aprovação de projeto"}')
             (pasta / "dados.json").write_text(json.dumps({"numero": NUMERO, "em_caixa": True}))
             resumo = SimpleNamespace(pastas_da_caixa=lambda: [pasta],
                                      profundidade_de=lambda a: a.get("profundidade"),

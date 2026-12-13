@@ -91,7 +91,6 @@ class FluxosF5(unittest.TestCase):
         self.assertEqual(medicao.call_args.args, (DIGITOS, 4))
 
     def test_predicados_de_elegibilidade_e_instrucao(self):
-        self.assertEqual(RT.CLASSES_PROFUNDA_AUTO, N.CLASSES_PROFUNDA_AUTO)
         self.mock(N, "BASE", new=Path(__file__).resolve().parents[1])
         self.mock(AN, "aviso_injecao", return_value="")
         self.mock(AN, "aviso_roteiro", return_value="")

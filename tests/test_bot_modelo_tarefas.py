@@ -75,9 +75,47 @@ class ModeloTests(unittest.TestCase):
             sei_bot.RD.processar_minuta("1", "t", depois=lambda mid: None)
         self.assertEqual(guardada["m"]["modelo_ia"], "opus")
 
+    def test_camada_ponta_por_classe_e_motivo(self):
+        arquivo = self.emp / "analise.json"
+        todos = ("analise", "redacao", "pergunta", "pensar")
+        for analise, sobem in (
+            ({"classificacao": "Análise/aprovação de projeto"}, ("analise",)),
+            ({"classificacao": "Medição: análise e aferição"}, todos),
+            ({"classificacao": "Diligência de órgão de controle"}, todos),
+            ({"classificacao": "Outros", "prioridade_motivo": "decisao_prazo"}, todos),
+            ({"classificacao": "Outros", "prioridade_motivo": "externo_sem_prazo"}, todos),
+            ({"classificacao": "Outros", "prioridade_motivo": "cobranca"}, ()),
+        ):
+            with self.subTest(analise=analise):
+                arquivo.write_text(json.dumps(analise))
+                tarefas = todos + ("triagem", "revisao", "contexto")
+                self.assertEqual([t for t in tarefas if sei_bot.AN.camada_por_processo(t, self.emp) == "ponta"],
+                                 list(sobem))
+
+    def test_chave_da_fila_grupos_prazo_e_tempo_na_unidade(self):
+        casos = [
+            ("normal", "Outros", "2026-12-01", 900),
+            ("prazo_proximo", "Outros", "2026-12-05", 500),
+            ("cobranca", "Outros", "2026-12-10", 12),
+            ("cobranca", "Outros", "2026-12-10", 90),
+            ("cobranca", "Outros", "2026-12-08", 1),
+            ("normal", "Diligência de órgão de controle", None, 3),
+            ("externo_sem_prazo", "Outros", "2026-12-20", 1),
+            ("mp_prazo", "Outros", "2026-12-18", 3),
+            ("licitacao_prazo", "Outros", "2026-12-05", 600),
+        ]
+
+        def chave(i):
+            motivo, classe, prazo, dias = casos[i]
+            return sei_bot.AN.chave_fila({"profundidade": "triagem", "classificacao": classe,
+                                          "prioridade_motivo": motivo, "prazo_externo": {"prazo": prazo}},
+                                         {"dias_na_unidade": dias})
+
+        self.assertEqual(sorted(range(len(casos)), key=chave), [7, 6, 5, 4, 3, 2, 8, 1, 0])
+
     def test_fila_automatica_por_classe(self):
         casos = {"a": "Ciência / arquivamento", "b": "Elaboração de estudo, projeto ou termo de referência",
-                 "c": "", "d": "Vistoria / laudo técnico"}
+                 "c": "Sem classificação", "d": "Vistoria / laudo técnico"}
         pastas = []
         for k, cls in casos.items():
             d = self.p / k
@@ -95,7 +133,11 @@ class ModeloTests(unittest.TestCase):
                 patch.object(sei_bot.RT, "pastas_recentes", return_value={}), \
                 patch.object(sei_bot.RT, "projeto_novo", return_value=[]), \
                 patch.object(sei_bot.RT, "dias_sem_andamento", return_value=1):
-            self.assertEqual(sorted(sei_bot.RT._candidatos_da_unidade()), ["2", "3", "4"])
+            self.assertEqual(sorted(sei_bot.RT._candidatos_da_unidade()), ["2", "4"])
+            arquivo = pastas[0] / "analise.json"
+            arquivo.write_text(json.dumps({"classificacao": casos["a"], "prioridade_motivo": "decisao_prazo"}))
+            self.assertEqual(sei_bot.RT._candidatos_da_unidade(), ["1", "2", "4"])
+            arquivo.write_text(json.dumps({"classificacao": casos["a"]}))
             # correção do servidor volta mesmo fora das classes
             with patch.object(sei_bot.RT, "correcoes_pendentes", return_value={"1"}):
                 self.assertIn("1", sei_bot.RT._candidatos_da_unidade())
@@ -124,7 +166,7 @@ class ModeloTests(unittest.TestCase):
                 patch.object(sei_bot.RT, "dias_sem_andamento", return_value=1):
             self.assertEqual(sorted(sei_bot.RT._candidatos_da_unidade()), ["1", "2", "3", "4", "6"])
         for cls in list(casos.values())[:4]:
-            self.assertIn(cls, sei_bot.N.CLASSES_OPUS)
+            self.assertIn(cls, sei_bot.N.CLASSES_PROFUNDA_AUTO)
 
     def test_roteiro_da_gercon_pela_classificacao(self):
         rot = self.p / ".claude" / "roteiros"

@@ -253,9 +253,7 @@ def tratar(msg):
                    + (f"\n🔄 Verificação de movimentações nos dias úteis, às {', '.join(N.CONFERENCIA_LEVE_HORARIOS)}: "
                       "confere a lista de cada caixa no SEI e coleta os processos que chegaram, subiram na lista "
                       "(andamento na unidade) ou saíram." if N.CONFERENCIA_LEVE_HORARIOS else "")
-                   + ("\n📋 Nas chegadas, faço a triagem quando possível." if N.TRIAGEM_NA_LEVE else "")
-                   + ("\n🪙 Quando estou livre, posso fazer a análise econômica das chegadas já triadas."
-                      if N.ANALISE_ECONOMICA else ""),
+                   + ("\n📋 Nas chegadas, faço a triagem quando possível." if N.TRIAGEM_NA_LEVE else ""),
                    html=True)
         return
     if comando == "/minutas":
@@ -597,7 +595,7 @@ def tratar_botao(cq):
         N.em_thread(PM.ouvir, resto, msg_id)
     elif acao == "am":
         AN.analise_minuciosa(resto)
-    elif acao == "ao":                          # ✨ profunda com Opus, mesmo fora das CLASSES_OPUS
+    elif acao == "ao":                          # ✨ profunda com Opus, a pedido do servidor
         AN.analise_minuciosa(resto, opus=True)
     elif acao == "aq":
         if resto.isascii() and resto.isdigit():

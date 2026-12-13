@@ -4,7 +4,7 @@ from datetime import datetime, timedelta
 
 from jasei import antigravity as AG, contas_claude as CC, nucleo as N, usuarios as US
 from jasei.formato_relatorios import indicador, secao
-from jasei.ia import cotas, piloto
+from jasei.ia import catalogo, cotas, piloto
 from sei_resumo import formatar_numero
 from sei_texto import so_digitos
 
@@ -84,24 +84,32 @@ FINALIDADES = {
     "analise": "🧠 Análises", "triagem": "📥 Triagens de entrada",
     "pergunta": "💬 Pergunte", "pensar": "💬 Pensar junto", "dom": "📰 Diário Oficial",
     "redacao": "📝 Redação de documentos", "revisao": "🔎 Revisões",
-    "conferencia": "📐 Conferências", "plano": "📋 Leitura do plano",
+    "conferencia": "📐 Conferências",
     "janela": "⏳ Abertura de janela", "melhoria": "🔎 Avaliação e melhorias",
+    "leitura_plano": "📋 Leitura do plano", "pedido_curto": "📝 Pedidos curtos",
     "contexto": "🔗 Contexto de relacionados", "medicao": "📏 Medições", "minuciosa": "🔬 Análises aprofundadas",
     "orcamento": "📐 Sugestões de orçamento", "parecer_pensar": "💬 Pareceres do Pensar junto",
-    "analise_economica": "🧠 Análises econômicas", "analise_empreendimento": "🧠 Análises de empreendimento",
     "outros": "Outros",
 }
 CAMPOS_TOKENS = ("tk_entrada", "tk_gravado", "tk_lido", "tk_saida")
 
 
 def finalidade(e):
+    # 13/12/2026 (dono): as sondas do Claude também registram "plano" nos eventos antigos.
+    if e.get("finalidade") == "plano" and e.get("tipo") == "chamada_ia" and e.get("modelo") == "haiku":
+        return "leitura_plano"
     if e.get("finalidade"):
-        return e["finalidade"] if e["finalidade"] in FINALIDADES else "outros"
-    if e.get("chamada") in FINALIDADES:
-        return e["chamada"]
+        nome = catalogo.normalizar_tarefa(e["finalidade"])
+        return nome if nome in FINALIDADES else "outros"
+    chamada = catalogo.normalizar_tarefa(e.get("chamada"))
+    if chamada in FINALIDADES:
+        return chamada
     tipo = e.get("tipo")
     comando = (e.get("comando") or "").lower()
     tarefa = (e.get("tarefa") or "").lower()
+    tarefa_norm = catalogo.normalizar_tarefa(tarefa)
+    if tarefa_norm != tarefa and tarefa_norm in FINALIDADES:
+        return tarefa_norm
     if tipo == "pergunta" or comando == "consulta":
         return "pergunta"
     if e.get("chamada") == "ponto" or "confer" in comando or "confer" in tarefa:
@@ -162,7 +170,7 @@ def _preparar(eventos, ativo):
             consumos[_tipo_consumo(e)].append(item)
             dados.append(item)
         elif _sonda_historica(e):
-            dados.append(dict(t=e["t"], tipo="chamada_ia", finalidade="plano", chat=0,
+            dados.append(dict(t=e["t"], tipo="chamada_ia", finalidade="leitura_plano", chat=0,
                               conta=e.get("conta") or ativo, modelo="haiku", resultado="ok"))
         elif _chamada(e):
             item = dict(e)
@@ -466,7 +474,7 @@ def blocos(inicio, fim, eventos, registro, uso_inicio, *, anteriores=(), semanal
 
     titulo = (f"📅 <b>Uso de IA · semana {inicio:%d/%m} → {fim:%d/%m}</b>" if semanal else
               f"📊 <b>Uso de IA · {inicio:%d/%m %H:%M} → {fim:%d/%m %H:%M}</b>")
-    leituras_plano = sum(e["finalidade"] == "plano" for e in chamadas)
+    leituras_plano = sum(e["finalidade"] == "leitura_plano" for e in chamadas)
     quantidade = f"<b>{_numero(len(chamadas), 0)}</b> " + ("chamada" if len(chamadas) == 1 else "chamadas")
     if leituras_plano:
         quantidade += f" ({_numero(leituras_plano, 0)} leituras do plano)"
@@ -493,9 +501,9 @@ def blocos(inicio, fim, eventos, registro, uso_inicio, *, anteriores=(), semanal
                       + " · libere em 🎠 IAs")
     funcoes = ["Por função", *(f"• {FINALIDADES[rotulo]} · {_total(grupo)}"
                                for rotulo, grupo in _grupos(chamadas, lambda e: e["finalidade"])
-                               if rotulo != "plano")]
+                               if rotulo != "leitura_plano")]
     if leituras_plano:
-        funcoes.append(f"• {FINALIDADES['plano']} · {_total([e for e in chamadas if e['finalidade'] == 'plano'])}")
+        funcoes.append(f"• {FINALIDADES['leitura_plano']} · {_total([e for e in chamadas if e['finalidade'] == 'leitura_plano'])}")
     pessoas = ["👤 Por origem"]
     for pessoa, grupo in _grupos(chamadas, lambda e: _pessoa(e, usuarios)):
         pessoas.append(f"• {N.esc(pessoa)} · {_total(grupo)}")
@@ -550,7 +558,7 @@ def blocos(inicio, fim, eventos, registro, uso_inicio, *, anteriores=(), semanal
         email = (ident(pid) or {}).get("email") if pid in nomes else ""
         grupo = gastos[pid]
         itens = por_conta[pid]
-        so_plano = bool(grupo) and all(e["finalidade"] == "plano" for e in grupo) and not itens
+        so_plano = bool(grupo) and all(e["finalidade"] == "leitura_plano" for e in grupo) and not itens
         cabecalho = f"{'📋' if so_plano else '🧠'} <b>{N.esc(nome)}</b>"
         if email:
             cabecalho += f" · {N.esc(email)}"

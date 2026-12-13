@@ -2363,6 +2363,8 @@ def pastas_da_caixa(incluir_saidos=False):
         if arq.name.startswith("_"):
             continue
         e = ler_json(arq)
+        if not isinstance(e, dict):  # 13/12/2026 (dono): pode haver uma fila econômica legada.
+            continue
         d = so_digitos(e.get("numero", "") or arq.stem)
         vistos.add(d)
         if e.get("em_caixa") is False and not incluir_saidos:
@@ -3003,6 +3005,8 @@ def eventos_da_unidade(dias, unidade=None):
         if arq.name.startswith("_"):  # _rotina.json, _relacionados_avisados.json etc. não são processos
             continue
         e = ler_json(arq)
+        if not isinstance(e, dict):  # 13/12/2026 (dono): pode haver uma fila econômica legada.
+            continue
         sd = e.get("saida") or (e.get("ultima_saida") if e.get("em_caixa") else None)
         if not sd or not sd.get("usuario"):
             continue
@@ -3025,6 +3029,8 @@ def tempos_ate_enviar(dias):
         if arq.name.startswith("_"):  # _rotina.json, _relacionados_avisados.json etc. não são processos
             continue
         e = ler_json(arq)
+        if not isinstance(e, dict):  # 13/12/2026 (dono): pode haver uma fila econômica legada.
+            continue
         sd = e.get("saida") or {}
         quando = data_flex(sd.get("data"))
         if not sd.get("usuario") or not quando or (datetime.now() - quando).days > dias:

@@ -742,7 +742,13 @@ def _responder_ja_sei(pergunta):
                  ocultos=len(ocultos))
         # 2026-12-08 (dono): decide depois do recorte, quando a consulta pode começar.
         if usar_piloto:
-            with piloto.chamada("pergunta", interativo=True) as d:
+            # 13/12/2026 (dono): só usa a classe dos processos citados e visíveis na consulta.
+            numeros = {so_digitos(n) for n in N.numeros_do_texto(pergunta)} - ocultos
+            ponta = numeros and any(AN.camada_por_processo("pergunta", origem) == "ponta"
+                        for processos in atuais.values() for numero, origem in processos.items()
+                        if so_digitos(numero) in numeros)
+            opcoes = {"restricoes": {"camada": "ponta"}} if ponta else {}
+            with piloto.chamada("pergunta", interativo=True, **opcoes) as d:
                 if not d["ok"]:
                     N.editar(msg, Q.aviso_pedido_ia(d.get("espera_ate")), html=False)
                     return

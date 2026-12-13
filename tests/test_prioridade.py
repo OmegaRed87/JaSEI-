@@ -342,6 +342,17 @@ class PropagacaoPrioridadeTests(unittest.TestCase):
             _gravar(self.dia / slug / "analise.json", an)
             _gravar(self.base / "estado" / f"{slug}.json", {"numero": num, "em_caixa": True, "pasta": str(self.dia / slug)})
 
+    def test_inscreve_triagens_antigas_com_a_ordem_da_fila(self):
+        for pasta in self.dia.iterdir():
+            arquivo = pasta / "analise.json"
+            if arquivo.is_file():
+                analise = R.ler_json(arquivo)
+                _gravar(arquivo, {**analise, "profundidade": "triagem"})
+        # 13/12/2026 (dono): uma instalação antiga ainda pode ter a fila desativada no estado da caixa.
+        _gravar(self.base / "estado" / "fila_economica.json", [{"numero": self.p_alta}])
+        self.assertEqual(RT.AN.inscrever_triagens_antigas(limite=2), [self.p_alta, self.p_media])
+        self.assertEqual(list(RT.AN.ler_fila_da_noite()), [self.p_alta, self.p_media])
+
     def test_caixa_filtros_planilha_painel_rotinas_relatorios(self):
         todas = R.processos_na_caixa()
         por_num = {v["Processo"]: v for v in todas}
@@ -371,7 +382,7 @@ class PropagacaoPrioridadeTests(unittest.TestCase):
             wb.close()
 
         # Rotinas (_candidatos_da_unidade): p_alta na fila antes de p_media e p_baixa
-        with patch.object(RT, "CLASSES_PROFUNDA_AUTO", ("Diligência de órgão de controle", "Outros")), \
+        with patch.object(N, "CLASSES_PROFUNDA_AUTO", ("Diligência de órgão de controle", "Outros")), \
                 patch.object(RT, "correcoes_pendentes", return_value=set()), \
                 patch.object(RT, "ler_profundas", return_value={}), \
                 patch.object(RT.AN, "ler_interrompidas", return_value=set()), \

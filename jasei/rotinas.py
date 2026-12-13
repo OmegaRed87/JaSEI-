@@ -216,7 +216,7 @@ def espera_rotina_ativa(espera):
         return False
     etapa = espera.get("etapa")
     if etapa in ("varredura", "analise", "novidades", "fila"):
-        return AN.piloto.no_piloto("analise") or AN.piloto.no_piloto("analise_empreendimento")
+        return AN.piloto.no_piloto("analise")
     tarefa = {"triagem": "triagem", "saidas": "revisao", "profundas": "minuciosa", "pontos": "conferencia"}.get(etapa)
     return bool(tarefa and AN.piloto.no_piloto(tarefa))
 
@@ -1515,7 +1515,7 @@ def _alvo_da_queima_diurna():
 
     unidades = CM.unidades_coletadas()
     resolvidos = set()
-    if AN.piloto.no_piloto("analise") or AN.piloto.no_piloto("analise_empreendimento"):
+    if AN.piloto.no_piloto("analise"):
         comando = "analisar-processo.md"
         primeiro = None
         for unidade in unidades:
@@ -1523,7 +1523,8 @@ def _alvo_da_queima_diurna():
                 retirados = AN.retirar_resolvidos_da_fila(AN.ler_fila_da_noite())
                 resolvidos.update((unidade, so_digitos(n)) for n in retirados)
                 if primeiro is None:
-                    numero = next((n for n in AN.pendentes_da_noite() if disponivel(unidade, n, comando)), None)
+                    numero = min((n for n in AN.pendentes_da_noite() if disponivel(unidade, n, comando)),
+                                 key=AN.chave_fila_processo, default=None)
                     if numero is not None:
                         primeiro = unidade, numero, comando
         if primeiro is not None:
@@ -2064,33 +2065,17 @@ def correcoes_pendentes():
 
 
 def candidatos_minuciosa():
-    """Fila automática na ordem das caixas, com a unidade de cada processo."""
+    """Fila automática por prioridade, com a unidade de cada processo."""
     fila = []
     for sigla in CM.unidades_coletadas():
         with sei_unidades.usar(sigla):
-            fila.extend((sigla, numero) for numero in _candidatos_da_unidade())
-    return fila
+            fila.extend((chave, sigla, numero) for chave, numero in _candidatos_da_unidade(com_chave=True))
+    fila.sort(key=lambda item: item[0])
+    return [(sigla, numero) for _, sigla, numero in fila]
 
 
-# 2026-12-09 (dono): elegibilidade pela natureza do trabalho, independente do modelo.
-CLASSES_PROFUNDA_AUTO = (
-    "Análise/aprovação de projeto", "Vistoria / laudo técnico",
-    "Diligência de órgão de controle", "Aditivo / reprogramação contratual",
-    "Orçamento: elaboração a partir de projeto", "Orçamento: análise/aprovação",
-    "Orçamento: atualização de data-base / revisão",
-    "TR / ETP / ECO / Projeto Básico / instrução de licitação",
-    "Elaboração de estudo, projeto ou termo de referência",
-)
-
-
-def _candidatos_da_unidade():
-    """Processos da caixa com análise que ainda pode melhorar, do mais urgente ao menos.
-    Na frente, os que têm correção do servidor ainda fora da análise; logo atrás, os que receberam documento de
-    projeto depois da última profunda (projeto_novo). Os dois voltam mesmo que já tenham profunda.
-    Depois, primeiro os que andaram há pouco (até 30 dias, depois até 90; os parados por último), porque quase toda
-    a caixa é "alta" pela regra dos 15 dias na unidade; ciência/arquivamento e fora da competência vão para o fim.
-    Dentro de cada grupo: prioridade alta, confiança baixa, triagem, há mais tempo na unidade.
-    Lido na hora (nada é refeito)."""
+def _candidatos_da_unidade(*, com_chave=False):
+    """Processos da caixa com análise que ainda pode melhorar, por prioridade da fila."""
     r = N.modulo_resumo()
     lista = []
     corrigidos = correcoes_pendentes()
@@ -2109,41 +2094,34 @@ def _candidatos_da_unidade():
         estado = estado_minuciosa(reg.get("numero", ""), recente or pasta, ids)
         if estado == "esgotada":
             continue
-        reapresentado = r.profundidade_de(a) == "minuciosa" and bool(projeto_novo(reg_recente or reg, profundas))
-        volta = corrigida or reapresentado or bool(estado)
-        if so_digitos(reg.get("numero", "")) in interrompidas and not volta:
-            continue                              # M-20261107-5: passou do teto; só com pedido manual
-        if not a or (r.profundidade_de(a) == "minuciosa" and not volta) or reg.get("em_caixa") is False:
+        if recente and recente != pasta:
+            a = AN._ler_analise_da_pasta(recente) or a
+        if not isinstance(a, dict) or not a or (reg_recente or reg).get("em_caixa") is False:
             continue
-        if not volta and a.get("classificacao") and a["classificacao"] not in CLASSES_PROFUNDA_AUTO:
-            continue                              # 2026-11-09: a profunda automática só onde a profundidade vale
-        if recente and recente != pasta:                  # pode ser mais nova que a do estado/: confere a análise dela
-            a2 = r.ler_json(recente / "analise.json") if (recente / "analise.json").exists() else {}
-            if r.profundidade_de(a2) == "minuciosa" and not volta:
+        profunda = r.profundidade_de(a) == "minuciosa"
+        reapresentado = profunda and bool(projeto_novo(reg_recente or reg, profundas))
+        volta = corrigida or reapresentado or bool(estado)
+        if (profunda or so_digitos(reg.get("numero", "")) in interrompidas) and not volta:
+            continue
+        classe = a.get("classificacao")
+        if not AN.judicial_ou_controle(a):
+            if classe in (None, "", "Sem classificação"):
                 continue
-        prio = r.ORDEM_PRIORIDADE.get(r.prioridade_de(a, reg), 3)
-        conf = str(a.get("confianca", "")).lower()
-        conf_n = 0 if conf.startswith("baixa") else (1 if conf.startswith("m") else 2)
-        prof = 0 if r.profundidade_de(a) == "triagem" else 1
-        dias = int(reg["dias_na_unidade"]) if str(reg.get("dias_na_unidade", "")).isdigit() else 0
-        parado = dias_sem_andamento(reg)
-        faixa = 0 if parado <= 30 else 1 if parado <= 90 else 2
-        cls = str(a.get("classificacao", ""))
-        fim_da_fila = int("Ciência" in cls or "Não é competência" in cls
-                          or str(a.get("competencia_gerest", "")).lower().startswith("não"))
-        lista.append((0 if corrigida else 1 if reapresentado else 2, fim_da_fila, faixa, prio, conf_n, prof, -dias,
-                      reg["numero"]))
-    lista.sort()
-    # Sem duas análises do mesmo processo ao mesmo tempo (a contínua roda junto com a rotina e as tarefas).
+            if not volta and classe not in N.CLASSES_PROFUNDA_AUTO:
+                continue
+        lista.append((AN.chave_fila(a, reg_recente or reg), reg["numero"]))
+    lista.sort(key=lambda item: item[0])
+    # Sem duas análises do mesmo processo ao mesmo tempo.
     em_curso = {FUNDO["chave"], N.tarefa.chave_analise, N.analise_da_fila.chave_analise}
-    return [x[-1] for x in lista if _chave_processo(x[-1]) not in em_curso]
+    disponiveis = [(chave, numero) for chave, numero in lista if _chave_processo(numero) not in em_curso]
+    return disponiveis if com_chave else [numero for _, numero in disponiveis]
 
 
 def aprofundar_ate_o_fim(painel):
     """Rotina: análises profundas, uma a uma, enquanto a cota de fundo (teto do dia, virada ou reta final) e o
     plano permitirem, até ROTINA_FIM. A fila é relida a cada processo; limite do plano encerra a etapa."""
     feitos, tentados, motivo = 0, set(), ""
-    primeira_espera, recusas_seguidas = None, 0
+    recusas, coube = [], False
     total = len(candidatos_minuciosa())
     while True:
         if N.tarefa.parar or not AN.dentro_da_rotina(margem_min=5):
@@ -2180,7 +2158,7 @@ def aprofundar_ate_o_fim(painel):
         if not fila:
             motivo = "não há mais processos para a análise aprofundada"
             break
-        unidade, numero = candidato = priorizar_item_ia(fila, "profundas", lambda n: n[1])[0]
+        unidade, numero = candidato = fila[0]
         if not usar_piloto:
             ADM.observar("fundo_permite", "fundo", True, "claude" if pode else None, motivo,
                          escopo="claude", fundo_ativo=fundo_ativo)
@@ -2213,24 +2191,16 @@ def aprofundar_ate_o_fim(painel):
             if isinstance(erro, AN.EsperaIA):
                 erro.etapa = "profundas"
                 adiar_fila_sem_ia(erro, "profundas")
-                primeira_espera = primeira_espera or erro
-                recusas_seguidas += 1
-                if recusas_seguidas >= AN.FILA_RECUSAS_SEGUIDAS:
-                    primeira_espera.progresso_profundas = feitos, total
-                    raise primeira_espera
+                recusas.append(erro)
                 continue
-            recusas_seguidas = 0
+            coube = True
             if N.tarefa.consumir_parada_local():
                 continue
             resultado = "ok" if ok else "parcial" if erro == "parcial" else "erro"
             N.evento("rotina", etapa="minuciosa", processo=numero, ok=ok, resultado=resultado,
                      segundos=round(time.time() - inicio))
             if resultado == "parcial":
-                pasta = AN.pasta_do_processo(numero)
-                _, ids = _documentos_da_pasta(pasta) if pasta else (None, [])
-                if pasta and estado_minuciosa(numero, pasta, ids) == "continuar":
-                    tentados.discard(candidato)
-                continue
+                continue   # 13/12/2026 (dono): o próximo lote fica para outra passagem.
             if not ok and "budget" in (erro or "").lower():
                 AN.marcar_interrompida(numero)
             if ok:
@@ -2243,6 +2213,10 @@ def aprofundar_ate_o_fim(painel):
             if not usar_piloto and (Q.limite_do_plano(erro) or "não chamado" in t or "cota_reservada" in t):
                 motivo = "limite do plano" if Q.limite_do_plano(erro) else "cota reservada"
                 break                                 # limite ou folga da manhã: para aqui (o laço de fundo continua depois)
+    if recusas and not coube:
+        espera = AN.primeira_espera(recusas)
+        espera.progresso_profundas = feitos, total
+        raise espera
     N.evento("rotina", etapa="minuciosas_fim", feitos=feitos, motivo=motivo[:160])
     return feitos, total
 
@@ -2904,12 +2878,6 @@ def _conferencia_leve_unidade(sigla, hm, tentativa=1):
                     triagem, triados = AN.triagem_inicial(analisar, painel)
                 except Exception as e:
                     N.evento("erro", onde="triagem_inicial", erro=repr(e)[:300])
-                if N.ANALISE_ECONOMICA and triados:
-                    # 2026-12-08 (dono): a análise econômica roda assim que o robô ficar livre.
-                    try:
-                        AN.agendar_economica(triados)
-                    except Exception as e:
-                        N.evento("analise_economica", etapa="agendar", erro=repr(e)[:300])
         if N.tarefa_interrompida():
             painel.concluir("Verificação interrompida. A leitura já feita ficou salva.", "🛑")
             return
@@ -2920,9 +2888,7 @@ def _conferencia_leve_unidade(sigla, hm, tentativa=1):
                                       separador=resumo.ENTRE_ITENS)
                   for titulo, itens in grupos if itens]
         if triados:
-            linhas.append("<i>Triagem pronta."
-                          + (" Quando eu estiver livre, posso fazer a 🪙 análise econômica." if N.ANALISE_ECONOMICA else "")
-                          + "</i>")
+            linhas.append("<i>Triagem pronta.</i>")
         elif triagem:
             linhas.extend(triagem)
         if analisar:
@@ -3142,18 +3108,6 @@ def leitura_uso_relogio(agora):
         raise
 
 
-def economica_relogio(agora):
-    """2026-12-08 (dono): de dia, chama um processo da próxima unidade com fila."""
-    if (not N.ANALISE_ATIVA or not N.ANALISE_ECONOMICA or N.KILL["ativo"] or ROTINA.get("em_curso")
-            or AN.dentro_da_rotina(agora=agora) or N.tarefa.ocupada() or R.varredura_em_curso()):
-        return
-    for sigla in sei_unidades.perfis():
-        with sei_unidades.usar(sigla):
-            if AN.ler_fila_economica():
-                N.em_thread(AN.analise_economica_proxima)
-                return
-
-
 _ultimo_teste_ia = None
 
 
@@ -3190,7 +3144,7 @@ def relogio_da_rotina():
     _restaurar_esperas_ia(ler_interrupcao()[1])
     relogios = (_disparar_uso_noite, retomar_espera_relogio, noturna_relogio, recuperacao, so_destravado(CC.plano_noite_relogio), so_destravado(Q.abrir_janela_se_preciso),
                 so_destravado(R.acomp_relogio), so_destravado(conferencia_leve_relogio),
-                so_destravado(leitura_uso_relogio), so_destravado(economica_relogio), teste_ia_relogio,
+                so_destravado(leitura_uso_relogio), teste_ia_relogio,
                 so_destravado(melhoria_relogio), so_destravado(E.portal_relogio), R.relatorio_relogio, R.relatorio_diario_relogio,
                 MD.mensagem_do_dia_relogio, sem_agora(R.relacionados_relogio), sem_agora(R.afastamentos_relogio))
     while True:

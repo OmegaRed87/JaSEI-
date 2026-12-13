@@ -144,6 +144,9 @@ class AceiteFase4(unittest.TestCase):
             N._gravar_json_atomico(pasta / "dados.json", {
                 "numero": numero, "andamentos": [], "especificacao": "Loteamento",
             })
+            N._gravar_json_atomico(pasta / "analise.json", {
+                "profundidade": "triagem", "classificacao": "Análise/aprovação de projeto", "pedido": "Pedido inicial",
+            })
             self.pastas[numero] = pasta
         AN.guardar_para_a_noite((PRIMEIRO, SEGUNDO))
 
@@ -204,7 +207,7 @@ class AceiteFase4(unittest.TestCase):
 
         self.assertEqual(self.execucoes, [(PRIMEIRO, str(self.perfil), ID_CLI, ESFORCO)])
         self.conferir_resultado(PRIMEIRO)
-        self.assertFalse((self.pastas[SEGUNDO] / "analise.json").exists())
+        self.assertTrue(AN.so_triagem(SEGUNDO))
         self.assertEqual(list(AN.ler_fila_da_noite()), [SEGUNDO])
         (hora_sonda, debitos), = self.sondas
         self.assertEqual(hora_sonda, ABERTURA)

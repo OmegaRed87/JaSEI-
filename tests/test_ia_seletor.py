@@ -45,7 +45,7 @@ class SeletorTests(unittest.TestCase):
         self.leitura("conta1", 0.48)
         self.custos["conta3", "opus"] = (0.19, 0.04)
         escolha = self.escolher()
-        self.assertEqual((True, "conta1", "opus", "opus", "complexa"),
+        self.assertEqual((True, "conta1", "opus", "opus", "ponta"),
                          tuple(escolha[chave] for chave in ("ok", "conta", "modelo", "id_cli", "camada")))
         self.assertIn("janela", escolha["descartes"]["conta3/opus"])
 
@@ -103,23 +103,23 @@ class SeletorTests(unittest.TestCase):
         self.assertFalse(self.escolher(interativo=False)["ok"])
         self.assertIn("semana", self.escolher()["descartes"]["conta1/opus"])
 
-    def test_sol_atende_a_dia_quando_o_claude_lota(self):
-        # 2026-12-10 (dono): noite de 09/12 parou com os Codex livres; pela tabela de níveis o Sol é da camada dia.
+    def test_astra63_atende_a_dia_quando_o_claude_lota(self):
+        # 2026-12-10 (dono): noite de 09/12 parou com os Codex livres; a camada padrão também oferece Codex.
         self.cfg["contas"]["codex2"]["ligada"] = True
-        self.assertEqual(["dia"], list(catalogo.camadas_da_tarefa(self.cfg, "analise")))
+        self.assertEqual(["padrao"], list(catalogo.camadas_da_tarefa(self.cfg, "analise")))
         self.leitura("conta1", 0.1, semana=0.97)
         self.leitura("conta3", 0.1, semana=0.97)
         self.leitura("codex2", 0.1)
         escolha = self.escolher("analise", interativo=False)
-        self.assertEqual((True, "codex2", "sol", "dia"),
+        self.assertEqual((True, "codex2", "astra63", "padrao"),
                          tuple(escolha[k] for k in ("ok", "conta", "modelo", "camada")))
         self.assertIn("semana", escolha["descartes"]["conta1/sonnet"])
 
-    def test_hydrogen_e_economico(self):
-        # 2026-12-12 (dono): Hydrogen High volta ao dia a dia, sem sair da econômica.
-        self.assertIn("hydrogen", self.cfg["camadas"]["dia"])
-        self.assertIn("hydrogen", self.cfg["camadas"]["economica"])
-        self.assertIn("sol", self.cfg["camadas"]["dia"])
+    def test_ordem_dos_modelos_em_cada_camada(self):
+        self.assertEqual(self.cfg["camadas"], {
+            "padrao": ["astra63", "neon", "sonnet", "astra", "hydrogen"],
+            "ponta": ["astra63", "opus", "neon"],
+        })
 
     def test_leitura_velha_descarta_a_conta(self):
         uso = {"conta1": {"sessao_pct": 0.10, "semana_pct": 0.20,
@@ -174,13 +174,12 @@ class SeletorTests(unittest.TestCase):
         inventario["contas"]["conta1"]["modelos"].append("opus")
         self.assertEqual("conta1", self.escolher(inventario=inventario)["conta"])
 
-    def test_economica_so_quando_liberada_e_a_propria_nao_couber(self):
+    def test_triagem_usa_apenas_a_camada_padrao(self):
         self.leitura("conta1", 0.65)
         self.custos["conta1", "haiku"] = (0.01, 0.01)
-        self.assertFalse(self.escolher("triagem")["ok"])
-        self.cfg["economica_liberada"] = ["triagem"]
         escolha = self.escolher("triagem")
-        self.assertEqual(("haiku", "economica"), (escolha["modelo"], escolha["camada"]))
+        self.assertFalse(escolha["ok"])
+        self.assertNotIn("conta1/haiku", escolha["descartes"])
         self.leitura("conta1", 0.40)
         self.assertEqual("sonnet", self.escolher("triagem")["modelo"])
 
@@ -260,8 +259,8 @@ class SeletorTests(unittest.TestCase):
 class CatalogoTests(unittest.TestCase):
     def test_validar_modelo_inexistente(self):
         cfg = deepcopy(catalogo.PADRAO)
-        cfg["camadas"]["complexa"].append("inexistente")
-        self.assertTrue(any("complexa" in erro and "inexistente" in erro for erro in catalogo.validar(cfg)))
+        cfg["camadas"]["ponta"].append("inexistente")
+        self.assertTrue(any("ponta" in erro and "inexistente" in erro for erro in catalogo.validar(cfg)))
 
     def test_gravacao_atomica_e_leitura_com_fallback(self):
         cfg = deepcopy(catalogo.PADRAO)
@@ -364,10 +363,10 @@ class SeletorRestricoesTests(unittest.TestCase):
         self.assertTrue(any("modelo_que_nao_existe" in e for e in catalogo.validar(invalida)))
 
     def test_alias_diario_para_dom(self):
-        self.assertEqual("complexa", catalogo.camada_da_tarefa(self.cfg, "diario"))
-        self.assertEqual(["complexa"], list(catalogo.camadas_da_tarefa(self.cfg, "diario")))
+        self.assertEqual("ponta", catalogo.camada_da_tarefa(self.cfg, "diario"))
+        self.assertEqual(["ponta"], list(catalogo.camadas_da_tarefa(self.cfg, "diario")))
         escolha = self._escolher("diario")
-        self.assertEqual(("complexa", "opus"), (escolha["camada"], escolha["modelo"]))
+        self.assertEqual(("ponta", "opus"), (escolha["camada"], escolha["modelo"]))
 
 
 if __name__ == "__main__":

@@ -22,10 +22,8 @@ _SESSOES: dict[int, dict] = {}
 _DESFAZER: dict[int, dict] = {}
 
 _CAMADAS_ORDEM = (
-    ("complexa", "🏗️ Complexa"),
-    ("dia", "💬 Dia a dia"),
-    ("planejamento", "🧭 Planejamento"),
-    ("economica", "🪙 Econômica"),
+    ("padrao", "💬 Padrão"),
+    ("ponta", "🏗️ Ponta"),
 )
 _FAB_ROTULO = {"claude": "🟠 Claude", "gemini": "🔵 Gemini", "codex": "🟢 Codex"}
 _FAB_NOME = {"claude": "Claude", "gemini": "Gemini", "codex": "Codex"}
@@ -218,7 +216,7 @@ def _sugerir_camadas(chave: str, cfg: dict) -> list[str]:
     camadas = [c for c, _ in _CAMADAS_ORDEM if chave in (catalogo.PADRAO["camadas"].get(c) or [])]
     if not camadas:
         camadas = [c for c, _ in _CAMADAS_ORDEM if chave in ((cfg.get("camadas") or {}).get(c) or [])]
-    return camadas or ["dia"]
+    return camadas or ["padrao"]
 
 
 def _preparar_modelos_draft(ids_cli: list[str], fab: str, cfg: dict) -> list[dict]:
@@ -448,8 +446,7 @@ def _tela_passo4b(sessao: dict, idx: int) -> None:
 
     botoes = [
         [N.b(estado_txt, f"gia:nc:ml:{idx}")],
-        [N.b("🏗️ Complexa", f"gia:nc:mc:{idx}:complexa"), N.b("💬 Dia a dia", f"gia:nc:mc:{idx}:dia")],
-        [N.b("🧭 Planejamento", f"gia:nc:mc:{idx}:planejamento"), N.b("🪙 Econômica", f"gia:nc:mc:{idx}:economica")],
+        [N.b("🏗️ Ponta", f"gia:nc:mc:{idx}:ponta"), N.b("💬 Padrão", f"gia:nc:mc:{idx}:padrao")],
         [N.b("✅ Confirmar e seguir", f"gia:nc:mp:{idx}")],
         [N.b("⬅️ Voltar", f"gia:nc:mprev:{idx}"), N.b("❌ Cancelar", "gia:nc:canc")],
     ]
@@ -462,7 +459,7 @@ def _tela_passo5(sessao: dict) -> None:
         "➕ <b>Nova conta de IA</b>\n"
         "Passo 5 de 6: Período de teste\n\n"
         "Para medir o consumo real com segurança:\n"
-        "• Modo inicial: só Econômica e Dia a dia\n"
+        "• Modo inicial: só Padrão\n"
         "• Duração sugerida: 3 dias\n"
         "• Limite de segurança: pausa aos 70%\n\n"
         "Após o teste, envio os números para você liberar o uso pleno."
@@ -483,7 +480,7 @@ def _tela_passo6(sessao: dict) -> None:
     email_m = cand.get("email_mascarado") or "não lido"
     cap_pct = sessao.get("capacidade", 1.0) * 100
     dias = sessao.get("dias_teste", 3)
-    entrada_txt = f"Teste ({dias} {'dia' if dias == 1 else 'dias'}, Econômica e Dia a dia)" if dias else "Uso pleno imediato"
+    entrada_txt = f"Teste ({dias} {'dia' if dias == 1 else 'dias'}, Padrão)" if dias else "Uso pleno imediato"
     nomes_cam = dict(_CAMADAS_ORDEM)
     linhas = [
         "➕ <b>Nova conta de IA</b>",

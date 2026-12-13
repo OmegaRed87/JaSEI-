@@ -11,7 +11,7 @@ _TRAVA_MIGRACAO = threading.Lock()
 
 
 PADRAO = {
-    "versao": 1,
+    "versao": 2,
     "modo": "sombra",
     "contas": {
         "conta1": {"fabricante": "claude", "capacidade": 1.0, "ligada": True},
@@ -29,34 +29,32 @@ PADRAO = {
         "carbon": {"fabricante": "gemini", "id_cli": "Gemini 4 Carbon (Medium)", "grupo": "Gemini Models", "ligado": True},
         "neon": {"fabricante": "gemini", "id_cli": "Gemini 4 Neon (High)", "grupo": "Gemini Models", "ligado": True},
         "hydrogen": {"fabricante": "gemini", "id_cli": "Gemini 4 Hydrogen (High)", "grupo": "Gemini Models", "ligado": True},
+        "astra63": {"fabricante": "codex", "id_cli": "gpt-6.3-astra", "ligado": True},
         "astra": {"fabricante": "codex", "id_cli": "gpt-6.2-astra", "ligado": True},
         "sol": {"fabricante": "codex", "id_cli": "gpt-6.2-sol", "ligado": True},
         "terra": {"fabricante": "codex", "id_cli": "gpt-6.1-terra", "ligado": True},
         "luna": {"fabricante": "codex", "id_cli": "gpt-6-luna", "ligado": True},
     },
+    # 13/12/2026 (dono): duas camadas para as tarefas do robô.
     "camadas": {
-        "complexa": ["opus", "sol", "neon"],
-        "dia": ["neon", "sol", "sonnet", "hydrogen"],            # 2026-12-10 (dono): tabela de níveis — Sol é equilíbrio; Neon no lugar do Argon (só orquestrador); 2026-12-12 (dono): + Hydrogen High
-        "planejamento": ["astra", "carbon"],
-        "economica": ["haiku", "terra", "luna", "hydrogen"],   # 2026-12-10 (dono): Hydrogen é o nível rápido e econômico
+        "padrao": ["astra63", "neon", "sonnet", "astra", "hydrogen"],
+        "ponta": ["astra63", "opus", "neon"],
     },
     "tarefas": {
-        "minuciosa": "complexa", "analise_empreendimento": "complexa", "orcamento": "complexa",
-        "conferencia": "complexa", "medicao": "complexa", "revisao": "complexa", "dom": "complexa",
-        "analise": "dia", "redacao": "dia", "pergunta": "dia", "pensar": "dia",
-        "triagem": "dia", "contexto": "dia",
-        "analise_economica": "economica",  # 2026-12-08 (dono): análise de dia após a triagem
-        "pedido_curto": "economica",
-        "plano": "planejamento", "melhoria": "planejamento",
+        "triagem": "padrao", "analise": "padrao", "redacao": "padrao", "pergunta": "padrao",
+        "pensar": "padrao", "contexto": "padrao", "pedido_curto": "padrao",
+        "minuciosa": "ponta", "orcamento": "ponta", "conferencia": "ponta", "medicao": "ponta",
+        "revisao": "ponta", "dom": "ponta", "melhoria": "ponta",
     },
-    "economica_liberada": [],
     "ofertas_desligadas": [],
     "tetos": {"lote_dia": 0.55},
     "novos": [],
 }
 ultimo_erro = None
 
-_ALIASES_TAREFAS = {"diario": "dom"}  # 2026-12-08 (dono): o catálogo usa "dom"
+# 13/12/2026 (dono): nomes que ainda podem aparecer em registros de uso.
+_ALIASES_TAREFAS = {"diario": "dom", "analise_economica": "analise",
+                   "analise_empreendimento": "analise", "plano": "melhoria"}
 
 
 def _parse_iso(valor):
@@ -110,9 +108,6 @@ def validar(cfg):
         erros.append("modo deve ser um texto não vazio")
     if not isinstance(cfg.get("novos"), list):
         erros.append("novos deve ser uma lista")
-    liberadas = cfg.get("economica_liberada")
-    if not isinstance(liberadas, list) or any(not isinstance(tarefa, str) for tarefa in liberadas):
-        erros.append("economica_liberada deve ser uma lista de tarefas")
     # 2026-12-08 (dono): campos opcionais de ofertas desligadas e modelos novos ignorados.
     if "ofertas_desligadas" in cfg and cfg["ofertas_desligadas"] is not None:
         desligadas = cfg["ofertas_desligadas"]
@@ -130,7 +125,7 @@ def validar(cfg):
     # 2026-12-09 (dono): marcador de migração única de gemini_desligadas para o catálogo.
     if "gemini_desligadas_migradas" in cfg and not isinstance(cfg["gemini_desligadas_migradas"], bool):
         erros.append("gemini_desligadas_migradas deve ser booleano")
-    if not _fracao(cfg["tetos"].get("lote_dia"), 1):
+    if "lote_dia" in cfg["tetos"] and not _fracao(cfg["tetos"]["lote_dia"], 1):
         erros.append("teto lote_dia deve ficar em (0, 1]")
 
     fabricantes = ("claude", "gemini", "codex")
@@ -188,9 +183,11 @@ def validar(cfg):
     for tarefa, camada in cfg["tarefas"].items():
         if not isinstance(camada, str) or camada not in cfg["camadas"]:
             erros.append(f"tarefa {tarefa} cita camada inexistente: {camada}")
-    for camada in ("dia", "economica"):
+    for camada in PADRAO["camadas"]:
         if camada not in cfg["camadas"]:
             erros.append(f"camada {camada} ausente")
+    for camada in cfg["camadas"].keys() - PADRAO["camadas"].keys():
+        erros.append(f"camada desconhecida: {camada}")
     return erros
 
 
@@ -263,13 +260,32 @@ def _aplicar_grupos_cota(cfg):
     return cfg
 
 
+def _ler_declarado():
+    caminho = N.BASE / "estado" / "gestao_ia.json"
+    dados = json.loads(caminho.read_text(encoding="utf-8"))
+    if not isinstance(dados, dict):
+        raise ValueError("a configuração deve ser um objeto")
+    if dados.get("versao", 1) == 1:
+        # 13/12/2026 (dono): troca as tabelas e conserva os ajustes de contas e modelos.
+        dados.update(versao=2, camadas=deepcopy(PADRAO["camadas"]), tarefas=deepcopy(PADRAO["tarefas"]))
+        dados.pop("economica_liberada", None)
+        _validar_ou_falhar(_mesclar(PADRAO, dados))
+        N._gravar_json_atomico(caminho, dados, indent=2)
+    elif isinstance(dados.get("tarefas"), dict):
+        tarefas = dados["tarefas"]
+        for antiga, nova in _ALIASES_TAREFAS.items():
+            if antiga in tarefas:
+                tarefas.setdefault(nova, tarefas.pop(antiga))
+    return dados
+
+
 def ler():
     global ultimo_erro
     ultimo_erro = None
     try:
-        caminho = N.BASE / "estado" / "gestao_ia.json"
-        cfg = _mesclar(PADRAO, json.loads(caminho.read_text(encoding="utf-8")))
-        _validar_ou_falhar(cfg)
+        with _TRAVA_MIGRACAO:
+            cfg = _mesclar(PADRAO, _ler_declarado())
+            _validar_ou_falhar(cfg)
         return _aplicar_grupos_cota(cfg)
     except FileNotFoundError:
         return _aplicar_grupos_cota(deepcopy(PADRAO))
@@ -288,9 +304,8 @@ def gravar(cfg):
 def migrar_desligamentos(registro=None) -> bool:
     """2026-12-09 (dono): migra gemini_desligadas uma única vez para ligada=False no catálogo."""
     with _TRAVA_MIGRACAO:
-        caminho = N.BASE / "estado" / "gestao_ia.json"
         try:
-            declarado = json.loads(caminho.read_text(encoding="utf-8"))
+            declarado = _ler_declarado()
             cfg = _mesclar(PADRAO, declarado)
             _validar_ou_falhar(cfg)
         except FileNotFoundError:
@@ -384,7 +399,7 @@ def _ofertas_da_camada(cfg, camada, inventario, agora=None):
             modelos_conta = dados_conta.get("modelos")
             if modelos_conta is not None and modelo not in modelos_conta:
                 continue
-            if camada not in ("economica", "dia") and em_teste(dados_conta, agora):
+            if camada == "ponta" and em_teste(dados_conta, agora):
                 continue
             registro = contas_inventariadas.get(conta) if isinstance(contas_inventariadas, dict) else None
             ids = registro.get("modelos") if isinstance(registro, dict) else None
@@ -397,24 +412,19 @@ def _ofertas_da_camada(cfg, camada, inventario, agora=None):
                 yield conta, modelo
 
 
-def _chave_tarefa(tarefa):
-    return _ALIASES_TAREFAS.get(tarefa, tarefa)
+def normalizar_tarefa(tarefa):
+    return _ALIASES_TAREFAS.get(tarefa, tarefa) if isinstance(tarefa, str) else tarefa
 
 
 def camada_da_tarefa(cfg, tarefa):
-    return cfg["tarefas"].get(_chave_tarefa(tarefa), "dia")
+    return cfg["tarefas"].get(normalizar_tarefa(tarefa), "padrao")
 
 
 def camadas_da_tarefa(cfg, tarefa):
-    tarefa_norm = _chave_tarefa(tarefa)
-    camada = camada_da_tarefa(cfg, tarefa_norm)
-    yield camada
-    if camada != "economica" and (tarefa_norm in cfg["economica_liberada"] or tarefa in cfg["economica_liberada"]):
-        yield "economica"
+    # O seletor compartilha esta interface com o piloto.
+    yield camada_da_tarefa(cfg, tarefa)
 
 
 def ofertas(cfg, tarefa, inventario, agora=None):
-    """Lista as ofertas da camada própria e, se liberada, as da econômica."""
-    return [(conta, modelo)
-            for camada in camadas_da_tarefa(cfg, tarefa)
-            for conta, modelo in _ofertas_da_camada(cfg, camada, inventario, agora=agora)]
+    """Lista as ofertas da camada da tarefa."""
+    return list(_ofertas_da_camada(cfg, camada_da_tarefa(cfg, tarefa), inventario, agora=agora))

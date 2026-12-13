@@ -264,9 +264,9 @@ class CaixasIguaisTests(unittest.TestCase):
         candidatos = []
         analisados = []
 
-        def listar():
+        def listar(*, com_chave=False):
             candidatos.append(U.ativa())
-            return [NUMERO]
+            return [((3,), NUMERO)] if com_chave else [NUMERO]
 
         def analisar(numero, *args, **kwargs):
             analisados.append((U.ativa(), numero))

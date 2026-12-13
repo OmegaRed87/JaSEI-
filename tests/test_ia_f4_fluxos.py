@@ -197,16 +197,19 @@ class FluxosF4(BaseF4):
 
     def test_completa_e_atualizacao_com_oferta_e_espera(self):
         self.preparar_analise()
-        for comando, especificacao, tarefa in (
-            ("analisar-processo.md", "", "analise"),
-            ("atualizar-analise.md", "loteamento", "analise_empreendimento"),
+        tarefa = "analise"
+        for comando, classe, camada in (
+            ("analisar-processo.md", "Outros", None),
+            ("atualizar-analise.md", "Análise/aprovação de projeto", "ponta"),
         ):
-            with self.subTest(tarefa=tarefa):
-                self.gravar("dados.json", {"especificacao": especificacao, "documentos": [{"paginas_pdf": "10-14"}]})
+            with self.subTest(classe=classe):
+                self.gravar("analise.json", {"classificacao": classe, "pedido": "Pedido"})
+                self.gravar("dados.json", {"documentos": [{"paginas_pdf": "10-14"}]})
                 self.decidir.side_effect = None
                 self.decidir.return_value = {**oferta(), "tarefa": tarefa}
                 self.assertTrue(AN.analisar_processo_agora(NUMERO, comando=comando, interativo=True)[0])
                 self.assertEqual(tarefa, self.decidir.call_args.args[0])
+                self.assertEqual((self.decidir.call_args.kwargs["restricoes"] or {}).get("camada"), camada)
                 self.assertTrue(self.decidir.call_args.kwargs["interativo"])
                 self.assertEqual(self.decidir.call_args.kwargs["tamanho"], {"arquivos": 1, "bytes": 4, "paginas": 5})
                 opcoes = self.ag.call_args.kwargs
@@ -415,31 +418,6 @@ class FluxosF4(BaseF4):
             AN._conferir_calculos_avulsa(NUMERO, self.pasta, None)
         with self.assertRaisesRegex(AN.EsperaIA, "Tente de novo em 09/12, às 14:20"):
             gercon._pre_parecer_avulso(NUMERO, {"minutas": [], "modalidade": ""}, None)
-
-    def test_economica_uma_reserva_um_historico_e_item_fica_na_espera(self):
-        self.preparar_analise()
-        self.mock(N.tarefa, "ocupar", return_value=True)
-        self.mock(N.tarefa, "liberar")
-        self.mock(AN, "so_triagem", return_value=True)
-        self.mock(N, "modulo_resumo", return_value=SimpleNamespace(estado_do_processo=lambda _: {}, ler_json=lambda _: {}))
-        self.mock(RT, "trava_processo", return_value=Mock(acquire=Mock(return_value=True)))
-        antiga = self.mock(AN, "_escolher_economica")
-        fila = self.gravar("fila.json", [{"numero": NUMERO}])
-        self.mock(AN, "arq_fila_economica", return_value=fila)
-        self.decidir.side_effect = None
-        self.decidir.return_value = RECUSA
-        AN.analise_economica_proxima()
-        self.assertEqual(json.loads(fila.read_text()), [{"numero": NUMERO}])
-        self.decidir.reset_mock()
-        self.decidir.return_value = {**oferta(), "tarefa": "analise_economica"}
-        self.ag.side_effect = lambda *a, **kw: (piloto.iniciar(kw["decisao_piloto"]) or 0, "", self.pasta)
-        AN.analise_economica_proxima()
-        self.decidir.assert_called_once()
-        self.assertEqual(len(self.historico), 1)
-        self.assertEqual(self.historico[0]["resultado"], "ok")
-        self.assertEqual(json.loads((self.pasta / "analise.json").read_text())["economica"]["conta"], "codex2")
-        self.assertEqual(json.loads(fila.read_text()), [])
-        antiga.assert_not_called()
 
     def test_orcamento_mantem_planilha_e_refaz_so_sugestoes(self):
         from sei_levantamento import levantamento
@@ -764,18 +742,3 @@ class FluxosF4(BaseF4):
 
 if __name__ == "__main__":
     unittest.main()
-
-
-class FilaEconomicaNome20261210(unittest.TestCase):
-    def test_fila_antiga_migra_para_nome_com_sublinhado(self):
-        import tempfile
-        from pathlib import Path
-        from unittest import mock
-        from jasei import analise as AN
-        with tempfile.TemporaryDirectory() as d:
-            (Path(d) / "estado").mkdir()
-            (Path(d) / "estado" / "fila_economica.json").write_text('[{"numero": "1"}]')
-            with mock.patch.object(AN.sei_unidades, "raiz", return_value=Path(d)):
-                self.assertEqual("_fila_economica.json", AN.arq_fila_economica().name)
-                self.assertEqual([{"numero": "1"}], AN.ler_fila_economica())
-                self.assertFalse((Path(d) / "estado" / "fila_economica.json").exists())

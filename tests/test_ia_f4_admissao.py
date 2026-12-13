@@ -59,18 +59,19 @@ class MigracaoECatalogoTests(BaseF4Tests):
     def test_migracao_estado_fase3_preserva_ligado(self):
         arq = self.base / "estado" / "ia_piloto.json"
         arq.write_text(json.dumps({
+            "versao": 2,
             "ligado": True,
-            "tarefas": ["triagem", "contexto", "dom", "pergunta"],
+            "tarefas": ["triagem", "contexto", "dom", "pergunta", "analise_economica"],
         }), encoding="utf-8")
 
         self.assertTrue(piloto.ligado())
-        self.assertEqual(len(piloto.tarefas()), 16)   # + pedido_curto (10/12)
+        self.assertEqual(len(piloto.tarefas()), 14)
         for t in ("minuciosa", "analise_empreendimento", "medicao", "revisao",
                   "orcamento", "redacao", "pensar", "analise_economica", "melhoria"):
             self.assertTrue(piloto.no_piloto(t))
 
         salvo = json.loads(arq.read_text(encoding="utf-8"))
-        self.assertEqual(salvo["versao"], 2)
+        self.assertEqual(salvo["versao"], 3)
         self.assertTrue(salvo["ligado"])
         self.assertEqual(salvo["tarefas"], list(piloto._TAREFAS))
 
@@ -85,20 +86,42 @@ class MigracaoECatalogoTests(BaseF4Tests):
         self.assertFalse(piloto.no_piloto("triagem"))
         self.assertFalse(piloto.no_piloto("minuciosa"))
         salvo = json.loads(arq.read_text(encoding="utf-8"))
-        self.assertEqual(salvo["versao"], 2)
+        self.assertEqual(salvo["versao"], 3)
         self.assertFalse(salvo["ligado"])
 
-    def test_catalogo_antigo_completa_tarefas_preservando_escolhas_admin(self):
-        antigo = deepcopy(catalogo.PADRAO)
-        antigo["tarefas"] = {"dom": "dia", "triagem": "economica"}
-        (self.base / "estado" / "gestao_ia.json").write_text(json.dumps(antigo), encoding="utf-8")
+    def test_catalogo_migra_v1_uma_vez_preservando_ajustes(self):
+        antigo = {
+            "versao": 1, "modo": "ativo", "camadas": {"economica": ["haiku"], "dia": ["sonnet"]},
+            "tarefas": {"triagem": "economica", "analise_empreendimento": "complexa", "plano": "planejamento"},
+            "economica_liberada": ["triagem"], "tetos": {},
+            "contas": {"agy2": {"capacidade": 1.5, "ligada": False}},
+            "modelos": {"astra63": {"esforco": "high"},
+                        "extra": {"fabricante": "codex", "id_cli": "extra", "ligado": True}},
+            "ofertas_desligadas": ["codex/astra63"], "novos": ["futuro"], "novos_ignorados": ["ignorado"],
+        }
+        arq = self.base / "estado" / "gestao_ia.json"
+        arq.write_text(json.dumps(antigo), encoding="utf-8")
 
-        lido = catalogo.ler()
-        self.assertEqual(lido["tarefas"]["dom"], "dia")
-        self.assertEqual(lido["tarefas"]["triagem"], "economica")
-        self.assertEqual(lido["tarefas"]["analise_empreendimento"], "complexa")
-        self.assertEqual(lido["tarefas"]["analise_economica"], "economica")
-        self.assertEqual(lido["tarefas"]["melhoria"], "planejamento")
+        with patch.object(N, "_gravar_json_atomico", wraps=N._gravar_json_atomico) as gravar:
+            lido = catalogo.ler()
+            self.assertEqual(lido, catalogo.ler())
+            self.assertEqual(sum(c.args[0] == arq for c in gravar.call_args_list), 1)
+        salvo = json.loads(arq.read_text())
+        self.assertEqual(salvo["versao"], 2)
+        self.assertEqual(salvo["camadas"], catalogo.PADRAO["camadas"])
+        self.assertEqual(salvo["tarefas"], catalogo.PADRAO["tarefas"])
+        self.assertNotIn("economica_liberada", salvo)
+        self.assertEqual(lido["modelos"]["astra63"]["id_cli"], "gpt-6.3-astra")
+        self.assertEqual(lido["modelos"]["astra63"]["esforco"], "high")
+        self.assertEqual(lido["modelos"]["extra"], antigo["modelos"]["extra"])
+        for campo in ("modo", "ofertas_desligadas", "novos", "novos_ignorados"):
+            self.assertEqual(lido[campo], antigo[campo])
+        self.assertFalse(lido["contas"]["agy2"]["ligada"])
+        self.assertEqual(lido["contas"]["agy2"]["capacidade"], 1.5)
+        self.assertEqual(catalogo.camada_da_tarefa(lido, "analise_economica"), "padrao")
+        self.assertEqual(catalogo.camada_da_tarefa(lido, "plano"), "ponta")
+        lido["tetos"].pop("lote_dia", None)
+        self.assertEqual(catalogo.validar(lido), [])
 
 
 class GrupoCotaTests(BaseF4Tests):
@@ -130,8 +153,6 @@ class GrupoCotaTests(BaseF4Tests):
         cfg = self._cfg_so_agy()
         cfg["contas"]["agy"]["grupo_cota"] = "agy"
         cfg["contas"]["agy2"]["grupo_cota"] = "agy"
-        # 2026-12-10: Hydrogen saiu da camada dia; libera a análise na econômica para as duas contas ofertarem.
-        cfg["economica_liberada"] = ["analise"]
         self.mock(catalogo, "ler", return_value=cfg)
 
         # Só agy tem leitura; agy2 herda a leitura mais recente do grupo e capacidade continua 1.0 (não soma 2.0).
@@ -270,7 +291,7 @@ class GrupoCotaTests(BaseF4Tests):
             "grupo": "Claude and GPT models",
             "ligado": True,
         }
-        cfg["camadas"]["dia"] = ["neon", "claude_agy"]
+        cfg["camadas"]["padrao"] = ["neon", "claude_agy"]
         self.mock(catalogo, "ler", return_value=cfg)
 
         uso_reg = {
@@ -770,18 +791,18 @@ class RestricoesEDecisaoSimuladaTests(BaseF4Tests):
         self.mock(cotas, "leituras", return_value=leituras)
 
         with piloto.chamada("minuciosa", interativo=True,
-                            restricoes={"contas": ["codex2"], "modelos": ["sol"]},
+                            restricoes={"contas": ["codex2"], "modelos": ["astra63"]},
                             agora=AGORA) as d:
             self.assertTrue(d["ok"])
             self.assertEqual(d["conta"], "codex2")
             self.assertEqual(d["fabricante"], "codex")
-            self.assertEqual(d["modelo"], "sol")
-            self.assertEqual(d["id_cli"], "gpt-6.2-sol")
+            self.assertEqual(d["modelo"], "astra63")
+            self.assertEqual(d["id_cli"], "gpt-6.3-astra")
             self.assertIsNone(d["esforco"])
 
         # Oferta fora da tarefa ou conta sem modelo permitido retorna ok=False.
         d_vazio = piloto.decidir("minuciosa", interativo=True,
-                                 restricoes={"contas": ["conta1"], "modelos": ["sol"]},
+                                 restricoes={"contas": ["conta1"], "modelos": ["astra63"]},
                                  agora=AGORA)
         self.assertFalse(d_vazio["ok"])
 
@@ -1006,7 +1027,7 @@ class RevisaoF4Tests(BaseF4Tests):
         cfg = self.configurar("agy", "agy2", "codex")
         cfg["contas"]["agy2"]["ligada"] = False
         cfg["contas"]["codex"]["ligada"] = False
-        cfg["camadas"]["dia"] = ["neon", "sol"]
+        cfg["camadas"]["padrao"] = ["neon", "astra63"]
         uso_agy = self.uso()
         uso_outras = self.uso()
         self.mock(CC, "ler", return_value={"uso": {"agy": uso_agy, "codex": uso_outras}})
@@ -1066,7 +1087,7 @@ class RevisaoF4Tests(BaseF4Tests):
 
     def test_limite_persistido_isola_grupo_de_uso_apos_reinicio(self):
         cfg = self.configurar("agy", "agy2", grupo=True)
-        cfg["camadas"]["dia"] = ["neon", "claude_agy"]
+        cfg["camadas"]["padrao"] = ["neon", "claude_agy"]
         cfg["modelos"]["claude_agy"] = {
             "fabricante": "gemini", "id_cli": "Claude 4 Sonnet", "ligado": True,
         }

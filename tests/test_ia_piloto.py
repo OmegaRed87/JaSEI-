@@ -56,7 +56,7 @@ class PilotoTests(unittest.TestCase):
 
     def ofertar(self, conta, modelo):
         self.escolher.return_value = dict(ok=True, conta=conta, modelo=modelo,
-                                         id_cli=self.cfg["modelos"][modelo]["id_cli"], camada="dia",
+                                         id_cli=self.cfg["modelos"][modelo]["id_cli"], camada="padrao",
                                          motivo="cabe na cota", descartes={})
 
     def preparar_contexto(self):
@@ -81,7 +81,7 @@ class PilotoTests(unittest.TestCase):
 
     def test_chave_e_botao_admin(self):
         self.assertFalse(piloto.ligado())
-        self.assertEqual(piloto.tarefas()[:4], ["triagem", "contexto", "dom", "pergunta"])
+        self.assertCountEqual(piloto.tarefas(), catalogo.PADRAO["tarefas"])
         self.assertIn("minuciosa", piloto.tarefas())  # fase 4: todas as tarefas
         nivel = self.mock(PG.US, "nivel_de", return_value="servidor")
         tela = self.mock(CC, "tela")
@@ -281,6 +281,20 @@ class PilotoTests(unittest.TestCase):
         self.assertIn("Não consegui responder", self.editar.call_args.args[1])
         escolher.assert_not_called()
         antigo.assert_not_called()
+
+    def test_pergunta_sobe_para_ponta_quando_cita_processo_judicial_visivel(self):
+        piloto.ligar(True)
+        self.preparar_pergunta()
+        (self.pasta / "analise.json").write_text('{"prioridade_motivo": "decisao_prazo"}')
+        self.escolher.return_value = {"ok": False, "motivo": "sem oferta", "espera_ate": None}
+        atuais = {"GEREST": {NUMERO: self.pasta}}
+        for ocultos, camada in ((set(), "ponta"), ({NUMERO.replace(".", "").replace("-", "")}, "padrao")):
+            with self.subTest(camada=camada):
+                PG._preparar_pergunta.return_value = self.pasta, "pergunta pronta", atuais, ocultos
+                PG._responder_ja_sei(f"Qual o prazo do processo {NUMERO}?")
+                cfg = self.escolher.call_args.kwargs["cfg"]
+                self.assertEqual(cfg["tarefas"]["pergunta"], camada)
+        self.assertEqual(self.cfg["tarefas"]["pergunta"], "padrao")
 
     def test_pensar_usa_leitura_sem_decisao_do_piloto(self):
         # 2026-12-09 (dono): a leitura sem decisão é o contrato do Pensar Junto com a chave desligada.

@@ -1,9 +1,8 @@
-"""Leitura periódica e análise econômica sem executar os CLIs."""
+"""Leitura periódica e compatibilidade com registros de análise econômica."""
 import json
 import tempfile
 import threading
 import unittest
-from copy import deepcopy
 from datetime import datetime, timedelta
 from pathlib import Path
 from unittest.mock import patch
@@ -11,12 +10,12 @@ from unittest.mock import patch
 import sei_resumo
 import sei_unidades
 from jasei import analise as AN, contas_claude as CC, nucleo as N, rotinas as RT
-from jasei.ia import catalogo, cotas, historico, seletor
+from jasei.ia import historico
+from jasei.uso_noite import finalidade
 
 
 AGORA = datetime(2026, 12, 8, 14)
 NUMERO = "26.18.000000001-1"
-OUTRO = "26.18.000000002-2"
 
 
 class LeituraPeriodicaTests(unittest.TestCase):
@@ -91,7 +90,7 @@ class LeituraPeriodicaTests(unittest.TestCase):
             self.assertEqual(2, thread.call_count)
 
 
-class EconomicaTests(unittest.TestCase):
+class EconomicaLegadaTests(unittest.TestCase):
     def setUp(self):
         base = Path(self.enterContext(tempfile.TemporaryDirectory()))
         self.enterContext(patch.object(sei_unidades, "BASE", base))
@@ -109,145 +108,23 @@ class EconomicaTests(unittest.TestCase):
     def gravar_analise(self, a):
         self.arq.write_text(json.dumps(a), encoding="utf-8")
 
-    def preparar_seletor(self):
-        cfg = self.enterContext(patch.object(catalogo, "ler", return_value=deepcopy(catalogo.PADRAO)))
-        self.enterContext(patch.object(cotas, "leituras", return_value={}))
-        self.enterContext(patch.object(CC, "ativo", return_value="conta1"))
-        escolher = self.enterContext(patch.object(seletor, "escolher"))
-        executar = self.enterContext(patch.object(AN, "analisar_processo_agora"))
-        registrar = self.enterContext(patch.object(historico, "registrar"))
-        return cfg.return_value, escolher, executar, registrar
+    def test_analise_legada_continua_pendente_na_fila_da_noite(self):
+        fila = AN.guardar_para_a_noite([NUMERO])
+        self.gravar_analise({"profundidade": "completa", "pedido": "Pedido",
+                             "economica": {"modelo": "haiku", "conta": "conta1"}})
+        self.assertEqual(AN.pendentes_da_noite(), fila)
+        self.assertEqual(AN.retirar_resolvidos_da_fila(fila), set())
 
-    def test_agenda_sem_repetir_e_mantem_a_ordem(self):
-        AN.agendar_economica([NUMERO, NUMERO])
-        primeiro, = AN.ler_fila_economica()
-        AN.agendar_economica(["26180000000011", OUTRO, NUMERO])
-        fila = AN.ler_fila_economica()
-        self.assertEqual([NUMERO, OUTRO], [a["numero"] for a in fila])
-        self.assertEqual(primeiro, fila[0])
-        self.assertEqual(sei_unidades.ativa(), fila[1]["unidade"])
-        self.assertIsInstance(datetime.fromisoformat(fila[1]["em"]), datetime)
-
-    def test_relogio_so_dispara_de_dia_com_robo_livre_na_unidade_com_fila(self):
-        with sei_unidades.usar("GERCON"):
-            AN.agendar_economica([NUMERO])
-        unidades = []
-        with patch.object(RT, "ROTINA", {"em_curso": True}), patch.object(N, "ANALISE_ATIVA", True), \
-                patch.object(N, "ANALISE_ECONOMICA", True), \
-                patch.object(RT.R, "varredura_em_curso", return_value=False) as varredura, \
-                patch.object(N, "em_thread", side_effect=lambda f: unidades.append(sei_unidades.ativa())) as thread:
-            RT.economica_relogio(AGORA)
-            RT.ROTINA["em_curso"] = False
-            RT.economica_relogio(AGORA.replace(hour=23))
-            self.assertTrue(N.tarefa.ocupar("outra tarefa"))
-            RT.economica_relogio(AGORA)
-            N.tarefa.liberar()
-            varredura.return_value = True
-            RT.economica_relogio(AGORA)
-            thread.assert_not_called()
-            varredura.return_value = False
-            RT.economica_relogio(AGORA)
-            thread.assert_called_once_with(AN.analise_economica_proxima)
-            self.assertEqual(["GERCON"], unidades)
-            self.assertEqual(sei_unidades.PADRAO, sei_unidades.ativa())
-
-    def test_seletor_codex_publica_marca_e_mantem_pendencia_noturna(self):
-        _, escolher, executar, registrar = self.preparar_seletor()
-        escolher.return_value = {"ok": True, "conta": "codex2", "modelo": "terra", "id_cli": "gpt-6.1-terra"}
-
-        def concluir(*args, **kwargs):
-            self.gravar_analise({"profundidade": "completa", "pedido": "Pedido completo"})
-            AN.agendar_economica([OUTRO])
-            return True, ""
-
-        executar.side_effect = concluir
-        AN.agendar_economica([NUMERO])
-        fila_noite = AN.guardar_para_a_noite([NUMERO])
-        AN.analise_economica_proxima()
-        escolher.assert_called_once()
-        self.assertEqual(("analise_economica",), escolher.call_args.args)
-        opcoes = escolher.call_args.kwargs
-        self.assertFalse(opcoes["interativo"])
-        self.assertEqual("economica", opcoes["cfg"]["tarefas"]["analise_economica"])
-        self.assertIsInstance(opcoes["inventario"], dict)   # 2026-12-08: o inventário lido (ou {})
-        with patch.object(historico, "ler", return_value=[]):
-            self.assertEqual({"janela": 0.03, "semana": 0.006},
-                             opcoes["custo"]("terra", "analise_economica", "codex2"))
-        executar.assert_called_once_with(
-            NUMERO, None, comando="analisar-processo.md", processo_travado=True,
-            pedido_ia=dict(conta="codex2", slot="codex2", modelo="gpt-6.1-terra", esforco=None))
-        a = json.loads(self.arq.read_text(encoding="utf-8"))
-        self.assertEqual("Pedido completo", a["pedido"])
-        self.assertEqual("terra", a["economica"]["modelo"])
-        self.assertEqual("codex2", a["economica"]["conta"])
-        self.assertIsInstance(datetime.fromisoformat(a["economica"]["em"]), datetime)
-        registrar.assert_called_once_with({"tarefa": "analise_economica", "conta": "codex2", "modelo": "terra",
-                                           "processo": NUMERO, "resultado": "ok", "decisao": "nova"})
-        self.assertEqual([OUTRO], [a["numero"] for a in AN.ler_fila_economica()])
-        self.assertEqual(fila_noite, AN.ler_fila_da_noite())
-        self.assertEqual(fila_noite, AN.pendentes_da_noite())
-        self.assertFalse(N.tarefa.ocupada())
-
-    def test_refaz_seletor_quando_claude_escolhido_nao_e_ativo(self):
-        cfg, escolher, executar, _ = self.preparar_seletor()
-        escolher.side_effect = [
-            {"ok": True, "conta": "conta2", "modelo": "haiku", "id_cli": "haiku"},
-            {"ok": True, "conta": "conta1", "modelo": "haiku", "id_cli": "haiku"},
-        ]
-        executar.return_value = False, "falhou"
-        AN.agendar_economica([NUMERO])
-        AN.analise_economica_proxima()
-        self.assertEqual(2, escolher.call_count)
-        primeira, segunda = [c.kwargs["cfg"]["contas"] for c in escolher.call_args_list]
-        self.assertTrue(primeira["conta2"]["ligada"])
-        self.assertTrue(cfg["contas"]["conta3"]["ligada"])
-        self.assertFalse(segunda["conta2"]["ligada"])
-        self.assertFalse(segunda["conta3"]["ligada"])
-        self.assertTrue(segunda["conta1"]["ligada"])
-        self.assertEqual(dict(conta="claude", slot="conta1", modelo="haiku", esforco=None),
-                         executar.call_args.kwargs["pedido_ia"])
-        self.evento.assert_called_once_with("analise_economica", processo=NUMERO, erro="falhou")
-        self.assertEqual([], AN.ler_fila_economica())
-
-    def test_sem_oferta_mantem_o_item(self):
-        _, escolher, executar, _ = self.preparar_seletor()
-        escolher.return_value = {"ok": False}
-        AN.agendar_economica([NUMERO])
-        antes = AN.ler_fila_economica()
-        AN.analise_economica_proxima()
-        executar.assert_not_called()
-        self.assertEqual(antes, AN.ler_fila_economica())
-        self.assertFalse(N.tarefa.ocupada())
-
-    def test_descarta_item_que_deixou_de_ser_triagem(self):
-        _, escolher, executar, _ = self.preparar_seletor()
-        self.gravar_analise({"profundidade": "completa", "pedido": "Já analisado"})
-        AN.agendar_economica([NUMERO])
-        AN.analise_economica_proxima()
-        escolher.assert_not_called()
-        executar.assert_not_called()
-        self.assertEqual([], AN.ler_fila_economica())
-
-    def test_descarta_item_que_saiu_da_caixa(self):
-        _, escolher, executar, _ = self.preparar_seletor()
-        N._gravar_json_atomico(self.pasta / "dados.json", {"em_caixa": False})
-        AN.agendar_economica([NUMERO])
-        AN.analise_economica_proxima()
-        escolher.assert_not_called()
-        executar.assert_not_called()
-        self.assertEqual([], AN.ler_fila_economica())
-
-    def test_sucesso_sem_arquivo_novo_nao_carimba(self):
-        _, escolher, executar, registrar = self.preparar_seletor()
-        escolher.return_value = {"ok": True, "conta": "agy", "modelo": "hydrogen", "id_cli": "Gemini 4 Hydrogen (High)"}
-        executar.return_value = True, ""
-        AN.agendar_economica([NUMERO])
-        AN.analise_economica_proxima()
-        self.assertEqual("agy", executar.call_args.kwargs["pedido_ia"]["slot"])
-        registrar.assert_not_called()
-        self.evento.assert_called_once_with("analise_economica", processo=NUMERO, erro="análise não gravada")
-        self.assertNotIn("economica", json.loads(self.arq.read_text(encoding="utf-8")))
-        self.assertEqual([], AN.ler_fila_economica())
+    def test_historico_e_relatorio_entendem_tarefas_antigas(self):
+        caminho = self.pasta / "historico.jsonl"
+        antigas = {"analise_economica": "analise", "analise_empreendimento": "analise", "plano": "melhoria"}
+        caminho.write_text("".join(json.dumps({"tarefa": tarefa}) + "\n" for tarefa in antigas))
+        with patch.object(historico, "_caminho_historico", return_value=caminho):
+            self.assertEqual([e["tarefa"] for e in historico.ler()], list(antigas.values()))
+        for antiga, nova in antigas.items():
+            self.assertEqual(finalidade({"finalidade": antiga}), nova)
+        self.assertEqual(finalidade({"tipo": "chamada_ia", "finalidade": "plano", "modelo": "haiku"}),
+                         "leitura_plano")
 
     def test_carimbo_da_analise_nova_remove_a_marca_economica(self):
         self.gravar_analise({"profundidade": "completa", "pedido": "Pedido",
@@ -258,32 +135,6 @@ class EconomicaTests(unittest.TestCase):
             self.assertIn("economica", json.loads(self.arq.read_text(encoding="utf-8")))
             AN.carimbar_arquivo(self.arq)
         self.assertNotIn("economica", json.loads(self.arq.read_text(encoding="utf-8")))
-
-    def test_falha_no_carimbo_restaura_a_triagem_para_a_noite(self):
-        _, escolher, executar, registrar = self.preparar_seletor()
-        escolher.return_value = {"ok": True, "conta": "codex", "modelo": "terra", "id_cli": "gpt-6.1-terra"}
-
-        def concluir(*args, **kwargs):
-            self.gravar_analise({"profundidade": "completa", "pedido": "Pedido completo"})
-            return True, ""
-
-        gravar = N._gravar_json_atomico
-
-        def falhar_ao_marcar(caminho, dados, **kwargs):
-            if caminho == self.arq:
-                raise OSError("falhou a gravação")
-            gravar(caminho, dados, **kwargs)
-
-        executar.side_effect = concluir
-        AN.agendar_economica([NUMERO])
-        fila_noite = AN.guardar_para_a_noite([NUMERO])
-        with patch.object(N, "_gravar_json_atomico", side_effect=falhar_ao_marcar):
-            AN.analise_economica_proxima()
-        registrar.assert_not_called()
-        self.evento.assert_called_once_with("analise_economica", processo=NUMERO, erro="OSError('falhou a gravação')")
-        self.assertTrue(AN.so_triagem(NUMERO))
-        self.assertEqual(fila_noite, AN.pendentes_da_noite())
-        self.assertEqual([], AN.ler_fila_economica())
 
     def test_cartao_mostra_o_selo_e_o_botao_existente(self):
         dados = {"numero": NUMERO, "em_caixa": True, "documentos": []}
@@ -307,4 +158,4 @@ class RelogiosLigadosTests(unittest.TestCase):
         from jasei import rotinas
         fonte = inspect.getsource(rotinas.relogio_da_rotina)
         self.assertIn("so_destravado(leitura_uso_relogio)", fonte)
-        self.assertIn("so_destravado(economica_relogio)", fonte)
+        self.assertNotIn("economica_relogio", fonte)

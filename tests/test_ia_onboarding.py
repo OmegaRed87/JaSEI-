@@ -185,7 +185,7 @@ class OnboardingTests(unittest.TestCase):
         self.assertEqual({}, perfis.ler()["contas"])
         self.assertNotIn("agy3", AG.CONTAS)
 
-    def test_conta_em_teste_so_aparece_em_economica_e_dia_e_respeita_70_pct(self):
+    def test_conta_em_teste_so_aparece_na_camada_padrao_e_respeita_70_pct(self):
         cfg = deepcopy(catalogo.PADRAO)
         for c, d in cfg["contas"].items():
             d["ligada"] = c == "conta4"
@@ -195,12 +195,8 @@ class OnboardingTests(unittest.TestCase):
             "ligada": True,
             "teste_ate": (AGORA + timedelta(days=3)).isoformat(),
         }
-        cfg["economica_liberada"] = ["triagem"]
-
-        self.assertEqual([], list(catalogo._ofertas_da_camada(cfg, "complexa", {}, agora=AGORA)))
-        self.assertEqual([], list(catalogo._ofertas_da_camada(cfg, "planejamento", {}, agora=AGORA)))
-        self.assertEqual([("conta4", "sonnet")], list(catalogo._ofertas_da_camada(cfg, "dia", {}, agora=AGORA)))
-        self.assertEqual([("conta4", "haiku")], list(catalogo._ofertas_da_camada(cfg, "economica", {}, agora=AGORA)))
+        self.assertEqual([], list(catalogo._ofertas_da_camada(cfg, "ponta", {}, agora=AGORA)))
+        self.assertEqual([("conta4", "sonnet")], list(catalogo._ofertas_da_camada(cfg, "padrao", {}, agora=AGORA)))
 
         # Mesmo à noite (23h, quando o teto normal é 90%), conta em teste respeita teto de 70%.
         noite = datetime(2026, 12, 8, 23, 0)

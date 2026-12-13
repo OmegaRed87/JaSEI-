@@ -6,6 +6,7 @@ import math
 from pathlib import Path
 
 from jasei import nucleo as N
+from jasei.ia.catalogo import normalizar_tarefa
 
 _ECONOMICOS = frozenset({"haiku", "terra", "luna", "hydrogen"})
 _INTERMEDIARIOS = frozenset({"sonnet", "neon", "sol"})
@@ -18,7 +19,6 @@ _TAREFAS_PESADAS = frozenset({
     "conferencia",
     "medicao",
     "revisao",
-    "analise_empreendimento",
 })
 
 _CAPACIDADES_PADRAO = {
@@ -91,6 +91,8 @@ def registrar(evento: dict) -> None:
     """Anexa uma linha JSON ao histórico; falhas de disco viram apenas print."""
     try:
         registro = dict(evento)
+        if "tarefa" in registro:
+            registro["tarefa"] = normalizar_tarefa(registro["tarefa"])
         if not registro.get("t"):
             registro["t"] = datetime.now().replace(microsecond=0).isoformat()
         if "tamanho" in registro and "faixa" not in registro:
@@ -127,6 +129,8 @@ def ler(desde=None) -> list[dict]:
                     t_ev = _parse_dt(ev.get("t"))
                     if t_ev is None or t_ev < limite:
                         continue
+                if "tarefa" in ev:
+                    ev["tarefa"] = normalizar_tarefa(ev["tarefa"])
                 eventos.append(ev)
     except OSError as exc:
         print(f"[ia.historico] falha ao ler histórico: {exc}")
@@ -160,7 +164,6 @@ def _capacidades_contas() -> dict[str, float]:
 
 def _semente_base(modelo: str, tarefa: str, faixa: str | None = None) -> tuple[float, float]:
     """Retorna a semente (janela, semana) para capacidade 1.0, ajustada pelo porte."""
-    # 2026-12-08 (dono): analise_economica é média, com semente 0.03 nos modelos econômicos.
     if modelo in _ECONOMICOS:
         janela = 0.01 if tarefa in _TAREFAS_ECONOMICAS_MIN else 0.03
     elif modelo in _PONTA:
@@ -220,6 +223,7 @@ def custo_previsto(modelo: str, tarefa: str, conta: str, capacidade: float, *, a
     if not _eh_numero(capacidade) or capacidade <= 0:
         raise ValueError(f"capacidade inválida: {capacidade!r}")
 
+    tarefa = normalizar_tarefa(tarefa)
     faixa = faixa_de_tamanho(tamanho)
     semente_j, semente_s = _semente_base(modelo, tarefa, faixa=faixa)
     caps = _capacidades_contas()

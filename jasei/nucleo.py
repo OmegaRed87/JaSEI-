@@ -111,7 +111,6 @@ ENTRAR_SOZINHO = True           # sessão caiu e há credencial guardada (sei_cr
 
 # Análise pelo Claude Code (usa o limite do seu plano; não usa a API da Anthropic).
 ANALISE_ATIVA = True            # False = desliga /analisar e a análise automática
-ANALISE_ECONOMICA = True        # 2026-12-08 (dono): análise de dia depois da triagem
 LEITURA_USO_MIN = 30            # 2026-12-08 (dono): intervalo da leitura de uso das contas (0 desliga)
 IA_RELER_DEBITO = 0.02          # 2026-12-09 (dono): débito acumulado (ou folga mínima) para reler uso sob demanda
 AGY_MODO = "desligado"   # desligado, rodizio, reserva (Claude sem conta livre) ou sempre (ensaio)
@@ -162,25 +161,17 @@ TETO_JANELA_DIA = 0.70      # 2026-11-22.4: uso observado antes de iniciar uma c
 TETO_JANELA_NOITE = 0.90
 CLAUDE_MODELO = "sonnet"        # análises padrão, documentos, revisões e perguntas ("sonnet" rende mais no Pro)
 CLAUDE_MODELO_PROFUNDA = "opus" # 🔬 análise profunda: o melhor modelo (gasta mais do plano; o teto da semana segura)
-MODELO_HIBRIDO = True           # 🔬 profunda com Opus só nas classes abaixo; nas outras, CLAUDE_MODELO (Sonnet). Comparativo
+MODELO_HIBRIDO = True           # 🔬 profunda sem piloto: Opus nas classes da profunda automática
 CLASSES_GERCON_ORCAMENTO = ("Orçamento: elaboração a partir de projeto", "Orçamento: análise/aprovação",
                             "Orçamento: atualização de data-base / revisão",
                             "TR / ETP / ECO / Projeto Básico / instrução de licitação")   # 2026-11-11: é dinheiro público
-CLASSES_OPUS = ("Análise/aprovação de projeto", "Vistoria / laudo técnico",   # de 18/10/2026: em projeto de drenagem, o
-                "Diligência de órgão de controle", "Aditivo / reprogramação contratual")  # Sonnet extraiu 29 valores de
-
-                                # cálculo contra 1.696 do Opus, custando 4,5× menos. Sem classificação, vai Opus. O cartão
-                                # tem "✨ Profunda com Opus" para refazer com ele qualquer análise que não seja do Opus.
-# 2026-12-08.6 (dono): medição com o modelo de ponta de cada fabricante (Claude Opus, Gemini Neon, Codex Sol),
-# em toda análise e redação do processo, não só na profunda
-CLASSES_MODELO_DE_PONTA = ("Medição: análise e aferição",)
-MODELO_DE_PONTA = {"agy": "Gemini 4 Neon (High)", "codex": "gpt-6.3-astra"}   # 2026-12-08.14 (dono): medição com Opus, Neon ou Astra; 2026-12-11 Astra 6.3
-CLASSES_OPUS += CLASSES_GERCON_ORCAMENTO          # 2026-11-11: orçamento e TR da GERCON sempre com a profunda (Opus)
-CLASSES_PROFUNDA_AUTO = CLASSES_OPUS + ("Elaboração de estudo, projeto ou termo de referência",)
-
-                                # 2026-11-09: a fila AUTOMÁTICA de profundas (fundo, contínua, virada, rotina) só recebe estas
-                                # classes (nas 3 semanas até 09/11, profunda contínua em outras classes foi a maior linha de
-                                # consumo, ≈ Opus); sem classificação entra. Manual, correção e projeto novo não passam por isto.
+# 13/12/2026 (dono): classes elegíveis à profunda automática, mais os casos judiciais ou de controle.
+CLASSES_PROFUNDA_AUTO = (
+    "Análise/aprovação de projeto", "Vistoria / laudo técnico",
+    "Diligência de órgão de controle", "Aditivo / reprogramação contratual",
+    *CLASSES_GERCON_ORCAMENTO, "Elaboração de estudo, projeto ou termo de referência",
+)
+MODELO_DE_PONTA = {"agy": "Gemini 4 Neon (High)", "codex": "gpt-6.3-astra"}  # seleção sem piloto
 INTERNET_NA_PROFUNDA = True     # 🔬 WebFetch de domínios oficiais na análise profunda
 # Limite semanal e análises minuciosas graduais (de fundo, sem ninguém pedir):
 LIMITE_SEMANAL = None           # o plano tem limite semanal? None = pelo plano da conta logada no Claude Code (limite_semanal():

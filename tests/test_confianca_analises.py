@@ -21,18 +21,20 @@ class ConfiancaAnalisesTests(unittest.TestCase):
         self.enterContext(patch.object(sei_unidades, "raiz", return_value=self.raiz))
 
     def test_inscricao_filtra_ordena_e_limita(self):
-        def item(n, prioridade="alta", dias=30, urgente=False, **extras):
-            return {"Processo": str(n), "_prio": prioridade, "_dias": dias,
-                    "_prazo": {"_data": date.today()} if urgente else None, **extras}
+        def item(n, dias=30, **extras):
+            return {"Processo": str(n), "_dias": dias, **extras}
 
-        caixa = [item(1, dias=100), item(2, dias=20, urgente=True), item(3, dias=40, urgente=True),
-                 item(4, "_", dias=200), item(5, urgente=True, _nao_vis=True), item(6, _erro=True),
+        caixa = [item(1, dias=100), item(2, dias=20), item(3, dias=40),
+                 item(4, dias=200), item(5, _nao_vis=True), item(6, _erro=True),
                  item(7, _fora_comp="outra unidade"), item(8, dias=200), item(9, dias=300)]
+        triagens = {"1": {"prioridade_motivo": "cobranca"}, "2": {"prioridade_motivo": "mp_prazo"},
+                    "3": {"prioridade_motivo": "decisao_prazo", "prazo_externo": {"prazo": "2026-12-13"}}}
         with (patch.object(AN.N, "modulo_resumo", return_value=R),
               patch.object(R, "processos_na_caixa", return_value=caixa),
               patch.object(AN, "ler_fila_da_noite", return_value={"8": "já inscrita"}),
               patch.object(AN, "pendentes_da_noite", return_value={}),
               patch.object(AN, "so_triagem", side_effect=lambda n: n != "9") as triagem,
+              patch.object(AN, "_ler_analise_do_processo", side_effect=lambda n: triagens.get(n, {})),
               patch.object(AN, "guardar_para_a_noite") as guardar):
             self.assertEqual(AN.inscrever_triagens_antigas(3), ["3", "2", "1"])
             guardar.assert_called_once_with(["3", "2", "1"])
