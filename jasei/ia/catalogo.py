@@ -9,7 +9,7 @@ _FALHAS_MIGRACAO = set()
 
 
 PADRAO = {
-    "versao": 2,
+    "versao": 3,
     "modo": "sombra",
     "contas": {
         "conta1": {"fabricante": "claude", "capacidade": 1.0, "ligada": True},
@@ -35,14 +35,14 @@ PADRAO = {
     },
     # 13/12/2026 (dono): duas camadas para as tarefas do robô.
     "camadas": {
-        "padrao": ["astra63", "neon", "sonnet", "astra", "hydrogen"],
+        "padrao": ["terra", "neon", "sonnet", "hydrogen"],
         "ponta": ["astra63", "opus", "neon"],
     },
     "tarefas": {
         "triagem": "padrao", "analise": "padrao", "redacao": "padrao", "pergunta": "padrao",
         "pensar": "padrao", "contexto": "padrao", "pedido_curto": "padrao",
         "minuciosa": "ponta", "orcamento": "ponta", "conferencia": "ponta", "medicao": "ponta",
-        "revisao": "ponta", "dom": "ponta", "melhoria": "ponta",
+        "revisao": "padrao", "dom": "ponta", "melhoria": "ponta",
     },
     "ofertas_desligadas": [],
     "tetos": {},   # 13/12/2026 (dono): lote_dia saiu (cota em jasei/ia/cotas.py); chave mantida por compatibilidade
@@ -267,8 +267,11 @@ def _mesclar_declarado(dados):
         usados = {chave for camada in cfg["camadas"].values() if isinstance(camada, list)
                   for chave in camada if isinstance(chave, str)}
         for chave, modelo in PADRAO["modelos"].items():
-            if chave not in modelos and chave not in usados and modelo["id_cli"] in ids:
-                cfg["modelos"].pop(chave)
+            if chave not in modelos and modelo["id_cli"] in ids:
+                if chave in usados:
+                    cfg["modelos"][chave]["ligado"] = False
+                else:
+                    cfg["modelos"].pop(chave)
     return cfg
 
 
@@ -307,7 +310,7 @@ def _migrar_v1(dados):
                 if chave not in incluidos and chave not in PADRAO["modelos"]:
                     camadas[destino].append(chave)
                     incluidos.add(chave)
-    dados.update(versao=2, camadas=camadas, tarefas=deepcopy(PADRAO["tarefas"]))
+    dados.update(versao=3, camadas=camadas, tarefas=deepcopy(PADRAO["tarefas"]))
     dados.pop("economica_liberada", None)
     if aliases:
         contas = dados.get("contas")
@@ -321,14 +324,36 @@ def _migrar_v1(dados):
                     dados["ofertas_desligadas"][i] = conta + sep + aliases.get(modelo, modelo)
 
 
+def _migrar_v2(dados):
+    camadas, tarefas = dados.get("camadas", {}), dados.get("tarefas", {})
+    if not isinstance(camadas, dict) or not isinstance(tarefas, dict):
+        raise ValueError("camadas e tarefas devem ser objetos")
+    for camada, modelos in PADRAO["camadas"].items():
+        anteriores = camadas.get(camada, [])
+        if not isinstance(anteriores, list) or any(not isinstance(m, str) for m in anteriores):
+            raise ValueError(f"camada {camada} deve ser uma lista de modelos")
+        extras = dict.fromkeys(m for m in anteriores if m not in PADRAO["modelos"])
+        camadas[camada] = [*modelos, *extras]
+    dados.update(versao=3, camadas=camadas, tarefas={**tarefas, **PADRAO["tarefas"]})
+
+
 def _ler_declarado():
     global ultimo_erro
     caminho = N.BASE / "estado" / "gestao_ia.json"
     dados = json.loads(caminho.read_text(encoding="utf-8"))
     if not isinstance(dados, dict):
         raise ValueError("a configuração deve ser um objeto")
-    if dados.get("versao", 1) == 1:
+    versao = dados.get("versao", 1)
+    if versao == 1:
         _migrar_v1(dados)
+    if isinstance(dados.get("tarefas"), dict):
+        tarefas = dados["tarefas"]
+        for antiga, nova in _ALIASES_TAREFAS.items():
+            if antiga in tarefas:
+                tarefas.setdefault(nova, tarefas.pop(antiga))
+    if versao == 2:
+        _migrar_v2(dados)
+    if versao in (1, 2):
         _validar_ou_falhar(_mesclar_declarado(dados))
         try:
             N._gravar_json_atomico(caminho, dados, indent=2)
@@ -339,11 +364,6 @@ def _ler_declarado():
                 N.evento("erro", onde="migracao_catalogo_ia", erro=ultimo_erro)
         else:
             _FALHAS_MIGRACAO.discard(caminho)
-    elif isinstance(dados.get("tarefas"), dict):
-        tarefas = dados["tarefas"]
-        for antiga, nova in _ALIASES_TAREFAS.items():
-            if antiga in tarefas:
-                tarefas.setdefault(nova, tarefas.pop(antiga))
     return dados
 
 
@@ -493,7 +513,11 @@ def camadas_da_tarefa(cfg, tarefa):
 
 def ofertas(cfg, tarefa, inventario, agora=None):
     """Lista as ofertas da camada da tarefa."""
-    return list(_ofertas_da_camada(cfg, camada_da_tarefa(cfg, tarefa), inventario, agora=agora))
+    from jasei.ia import saude
+
+    problemas = saude.problemas()
+    return [(conta, modelo) for conta, modelo in _ofertas_da_camada(
+        cfg, camada_da_tarefa(cfg, tarefa), inventario, agora=agora) if conta not in problemas]
 
 
 # nucleo carrega o robô, que consulta o catálogo ao importar o piloto.

@@ -667,6 +667,8 @@ def rodar_leitura(cmd: list[str], cwd: Path, msg, cabecalho: str, ocultos: set[s
     finally:
         AN.USO_MODELO.conta = ""
     if inicio_ia is not None:
+        saude.registrar_chamada(decisao_piloto, codigo=codigo if codigo is not None else -1,
+                                saida="\n".join([*bruto, final or ""]))
         N.evento("chamada_ia", finalidade=finalidade, chat=N.chat_de_ia() if chat is None else chat,
                  conta=conta, modelo=modelo, consumo=custo, segundos=round(time.time() - inicio_ia),
                  resultado="ok" if codigo == 0 else "erro", limite=bool(codigo) and Q.limite_do_plano("\n".join(bruto)),
@@ -814,7 +816,7 @@ def formatar_resposta(resposta, limite=3500, *, caixas=None):
 
 # --- importações em ciclo, no fim de propósito: só são usadas dentro das funções ---
 import sei_bot as B  # noqa: E402
-from jasei.ia import piloto  # noqa: E402
+from jasei.ia import piloto, saude  # noqa: E402
 import jasei.contas_claude as CC  # noqa: E402
 import jasei.cota_claude as Q  # noqa: E402
 import jasei.analise as AN  # noqa: E402

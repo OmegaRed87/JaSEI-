@@ -10,6 +10,7 @@ from unittest.mock import Mock, patch
 
 import sei_bot  # noqa: F401
 from jasei import analise, comandos, cota_claude, nucleo, pergunte, redacao, relatorios
+from jasei.ia import saude
 import sei_relatorio
 import sei_relatorio_diario as diario
 import sei_relatorio_periodo as periodo
@@ -140,6 +141,15 @@ class Mensagens(unittest.TestCase):
                         "usuario_nome": "Ana"}]
         d["chegadas"] = [{"numero": OUTRO, "de": "GEREST"}]
         pdf = Path("diario.pdf")
+        rt = relatorios.RT
+        unidades = {"GEREST": ["1", "2"], "GERCON": ["3"], "DIRPPO": []}
+
+        def candidatos(*, em_andamento):
+            sigla = rt.sei_unidades.ativa()
+            if sigla == "GEREST":
+                em_andamento.add(("GEREST", "4"))
+            return unidades[sigla]
+
         for arquivo, pdf_ok, chat in ((pdf, True, 123), (pdf, True, 456)):
             ordem = Mock()
             with (self.subTest(arquivo=arquivo, pdf_ok=pdf_ok, chat=chat),
@@ -155,6 +165,9 @@ class Mensagens(unittest.TestCase):
                 patch.object(relatorios, "enviar_gestao_tokens"),
                 patch.object(relatorios, "pode_entregar_relatorio", return_value=True),
                 patch.object(relatorios.US, "filtro_exportacao", return_value=None),
+                patch.object(rt.CM, "unidades_coletadas", return_value=list(unidades)),
+                patch.object(rt, "_candidatos_da_unidade", side_effect=candidatos) as listar,
+                patch.object(saude, "problemas", return_value={"codex6": {"motivo": "login revogado"}}),
                 patch.object(nucleo, "evento"),
                 patch.object(nucleo, "enviar", ordem.enviar),
                 patch.object(relatorios, "enviar_pdf", ordem.anexo),
@@ -170,6 +183,16 @@ class Mensagens(unittest.TestCase):
                 self.assertLess(relatorio.index("Prazos vencidos"), relatorio.index("Saídas a confirmar no SEI"))
                 self.assertLess(relatorio.index("Saídas a confirmar no SEI"), relatorio.index("Chegaram"))
                 self.assertEqual(ordem.anexo.call_count, 0)
+                if chat == 456:
+                    texto = "\n".join(c.args[0] for c in ordem.enviar.call_args_list)
+                    self.assertIn("🔬 Fila de aprofundamento: 3 processos (GEREST 2 · GERCON 1 · DIRPPO 0), 1 em andamento",
+                                  texto)
+                    self.assertIn("codex6: login revogado", texto)
+                    self.assertEqual(listar.call_count, 3)
+                else:
+                    self.assertNotIn("Fila de aprofundamento", relatorio)
+                    self.assertNotIn("login revogado", relatorio)
+                    listar.assert_not_called()
 
     def test_cartao_saida_e_revisao(self):
         reg = {"numero": NUM, "em_caixa": False,

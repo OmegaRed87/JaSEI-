@@ -10,7 +10,7 @@ from jasei import antigravity as AG
 from jasei import contas_claude as CC
 from jasei import cota_claude as Q
 from jasei import nucleo as N
-from jasei.ia import catalogo, cotas, descoberta, historico, seletor
+from jasei.ia import catalogo, cotas, descoberta, historico, saude, seletor
 
 
 _PERIODOS = ("janela", "semana")
@@ -251,12 +251,16 @@ def _precisa_renovar(chave_g, leitura, deb, res, previsto, cfg, conta, agora, in
 
 def _renovar_sonda(fab, conta, gu):
     try:
-        if fab == "claude":
-            CC.ler_uso(conta)
-        elif fab == "codex":
-            AG.ler_uso(conta, forcar=True)
-        else:
-            AG.ler_uso(conta, grupo=gu)
+        with saude.sondagem(conta, datetime.now(), reverificar=False) as permitida:
+            if permitida:
+                if fab == "claude":
+                    CC.ler_uso(conta)
+                elif fab == "codex":
+                    AG.ler_uso(conta, forcar=True)
+                else:
+                    AG.ler_uso(conta, grupo=gu)
+    except AG.AcessoRevogado as erro:
+        saude.registrar_leitura_invalida(conta, str(erro) or "acesso revogado", datetime.now())
     except Exception:
         pass
 
@@ -295,7 +299,7 @@ def _decidir(tarefa, *, interativo, agora, tamanho, restricoes, reservar,
         contas = cfg["contas"]
         inventario = descoberta.ler_inventario()
         inv_efetivo = inventario if inventario.get("contas") else {}
-        com_login = contas_com_login(cfg)
+        com_login = contas_com_login(cfg) - saude.problemas().keys()
         candidatas = _ofertas_candidatas(cfg, tarefa, inv_efetivo, restricoes, agora, _grupo_exigido, com_login)
         leituras = leituras_com_login(com_login, agora)
         reservas_g = _reservas_por_grupo()
@@ -351,7 +355,8 @@ def _decidir(tarefa, *, interativo, agora, tamanho, restricoes, reservar,
         contas = cfg["contas"]
         inventario = descoberta.ler_inventario()
         inv_efetivo = inventario if inventario.get("contas") else {}
-        com_login = contas_com_login(cfg)
+        problemas = saude.problemas()
+        com_login = contas_com_login(cfg) - problemas.keys()
         candidatas = _ofertas_candidatas(cfg, tarefa, inv_efetivo, restricoes, agora, _grupo_exigido, com_login)
         leituras_brutas = leituras_com_login(com_login, agora)
         reconciliadas = {}
@@ -375,7 +380,7 @@ def _decidir(tarefa, *, interativo, agora, tamanho, restricoes, reservar,
                              inventario=inv_efetivo, custo=custo,
                              restricoes=restricoes,
                              reservas={c: r.copy() for c, r in _RESERVAS.items()}, reservas_grupo=reservas_g,
-                             ofertas={(conta, modelo) for conta, modelo, _ in candidatas})
+                             ofertas={(conta, modelo) for conta, modelo, _ in candidatas}, contas_problema=problemas)
         if not d["ok"]:
             return d
         if not reservar:
@@ -508,7 +513,9 @@ def _revalidar_tentativa(d, agora):
     motivo, espera_ate = "", None
     with _TRAVA:
         vira = leitura.get("semana_vira")
-        if not cotas._leitura_valida(leitura):
+        if problema := saude.problemas().get(conta):
+            motivo = saude.motivo_descarte(problema)
+        elif not cotas._leitura_valida(leitura):
             motivo = leitura.get("motivo") or "sem leitura válida antes do CLI"
         elif vira is not None and vira <= agora and leitura["semana"] > 0:
             motivo = "semana já virou e o percentual ainda não zerou"

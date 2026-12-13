@@ -193,6 +193,7 @@ def atualizar_inventario(
     listar=None,
     ids_conhecidos=None,
     cfg=None,
+    automatico=False,
 ) -> dict:
     """Atualiza e grava o inventário de forma atômica, preservando o último bom em falhas.
 
@@ -212,8 +213,13 @@ def atualizar_inventario(
 
     anterior = ler_inventario()
     novas_contas = dict(anterior.get("contas", {}))
+    from jasei.ia import saude
+
+    problemas = saude.problemas() if automatico else {}
 
     for conta in lista_contas:
+        if conta in problemas:
+            continue
         fab = _fabricante_conta(conta, cfg_efetiva)
         if fab == "claude":
             descobertos = list(MODELOS_CLAUDE)

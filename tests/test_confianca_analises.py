@@ -20,54 +20,31 @@ class ConfiancaAnalisesTests(unittest.TestCase):
         self.arq = self.pasta / "analise.json"
         self.enterContext(patch.object(sei_unidades, "raiz", return_value=self.raiz))
 
-    def test_inscricao_filtra_ordena_e_limita(self):
-        def item(n, dias=30, **extras):
-            return {"Processo": str(n), "_dias": dias, **extras}
+    def test_inscricao_ordena_todas_as_triagens_sem_reler_analise(self):
+        pastas = []
+        frequencia = ["normal"] * 24 + ["cobranca", "mp_prazo", "normal", "normal"]
+        for n, motivo in enumerate(frequencia, 1):
+            pasta = self.raiz / str(n)
+            pasta.mkdir()
+            dados = {"numero": f"26.18.{n:09d}-1", "dias_na_unidade": n}
+            if n == 28:
+                dados["nao_visualizado"] = True
+            (pasta / "dados.json").write_text(json.dumps(dados))
+            analise = {"profundidade": "triagem" if n != 27 else "completa", "prioridade_motivo": motivo}
+            (pasta / "analise.json").write_text(json.dumps(analise))
+            pastas.append(pasta)
 
-        caixa = [item(1, dias=100), item(2, dias=20), item(3, dias=40),
-                 item(4, dias=200), item(5, _nao_vis=True), item(6, _erro=True),
-                 item(7, _fora_comp="outra unidade"), item(8, dias=200), item(9, dias=300)]
-        triagens = {"1": {"prioridade_motivo": "cobranca"}, "2": {"prioridade_motivo": "mp_prazo"},
-                    "3": {"prioridade_motivo": "decisao_prazo", "prazo_externo": {"prazo": "2026-12-13"}}}
+        ja_inscrita = "26.18.000000001-1"
+        AN.guardar_para_a_noite([ja_inscrita])
+        esperadas = [f"26.18.{n:09d}-1" for n in range(26, 1, -1)]
         with (patch.object(AN.N, "modulo_resumo", return_value=R),
-              patch.object(R, "processos_na_caixa", return_value=caixa),
-              patch.object(AN, "ler_fila_da_noite", return_value={"8": "já inscrita"}),
-              patch.object(AN, "pendentes_da_noite", return_value={}),
-              patch.object(AN, "so_triagem", side_effect=lambda n: n != "9") as triagem,
-              patch.object(AN, "_ler_analise_do_processo", side_effect=lambda n: triagens.get(n, {})),
-              patch.object(AN, "guardar_para_a_noite") as guardar):
-            self.assertEqual(AN.inscrever_triagens_antigas(3), ["3", "2", "1"])
-            guardar.assert_called_once_with(["3", "2", "1"])
-            self.assertEqual([c.args[0] for c in triagem.call_args_list], ["1", "2", "3", "4", "9"])
-
-    def test_inscricao_respeita_vagas_e_numero_formatado(self):
-        caixa = [{"Processo": "26.18.000000008-8", "_prio": "alta", "_dias": 9, "_prazo": None},
-                 {"Processo": "26.18.000000009-9", "_prio": "alta", "_dias": 5, "_prazo": None},
-                 {"Processo": "26.18.000000010-1", "_prio": "baixa", "_dias": 1, "_prazo": None}]
-        with (patch.object(AN.N, "modulo_resumo", return_value=R),
-              patch.object(R, "processos_na_caixa", return_value=caixa),
-              patch.object(AN, "ler_fila_da_noite", return_value={"26.18.000000008-8": "já inscrita"}),
-              patch.object(AN, "pendentes_da_noite", return_value={"26.18.000000008-8": "x"}),
-              patch.object(AN, "so_triagem", return_value=True),
-              patch.object(AN, "guardar_para_a_noite") as guardar):
-            self.assertEqual(AN.inscrever_triagens_antigas(2), ["26.18.000000009-9"])   # 1 vaga; o 8 já está na fila
-            guardar.assert_called_once_with(["26.18.000000009-9"])
-        with (patch.object(AN, "pendentes_da_noite", return_value={"a": 1, "b": 2}),
-              patch.object(AN, "guardar_para_a_noite") as guardar):
-            self.assertEqual(AN.inscrever_triagens_antigas(2), [])
-            guardar.assert_not_called()
-
-    def test_estoque_de_triagens_no_painel(self):
-        caixa = [{"Processo": "1"}, {"Processo": "2"}, {"Processo": "3", "_erro": True}, {"Processo": "4"}]
-        with (patch.object(AN.N, "modulo_resumo", return_value=R),
-              patch.object(R, "processos_na_caixa", return_value=caixa),
-              patch.object(AN, "ler_fila_da_noite", return_value={"1": "x"}),
-              patch.object(AN, "so_triagem", side_effect=lambda n: n != "4")):
-            self.assertEqual(AN._estoque_triagens(), " · estoque: 1 triagem antiga fora da fila")
-            with patch.object(AN, "so_triagem", return_value=False):
-                self.assertEqual(AN._estoque_triagens(), "")
-        with patch.object(AN, "triagens_antigas_fora_da_fila", side_effect=OSError("caixa")):
-            self.assertEqual(AN._estoque_triagens(), "")      # falha na contagem não derruba o painel
+              patch.object(R, "pastas_da_caixa", return_value=pastas),
+              patch.object(AN, "_ler_analise_da_pasta", wraps=AN._ler_analise_da_pasta) as ler):
+            self.assertEqual(AN.inscrever_triagens_antigas(), esperadas)
+            self.assertEqual(ler.call_count, 26)
+            self.assertEqual(list(AN.ler_fila_da_noite()), [ja_inscrita, *esperadas])
+            self.assertEqual(AN.inscrever_triagens_antigas(), [])
+            self.assertEqual(ler.call_count, 27)
 
     def test_inscricao_so_na_rotina_noturna_e_falha_nao_interrompe(self):
         with (patch.object(AN, "inscrever_triagens_antigas", side_effect=OSError("teste")) as inscrever,

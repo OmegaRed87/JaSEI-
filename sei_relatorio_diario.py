@@ -630,12 +630,33 @@ def servidores_na_janela(ini, fim):
     return [(numero, unidade, itens) for numero, (_, unidade, itens) in sorted(encontrados.items())]
 
 
+def linhas_gestao_ia(gestao):
+    fila = gestao["fila"]
+    linhas = ["Fila de aprofundamento indisponível"]
+    if fila is not None:
+        por_caixa = fila["por_caixa"]
+        total = sum(por_caixa.values())
+        caixas = " · ".join(f"{sigla} {quantidade}" for sigla, quantidade in por_caixa.items())
+        detalhe = f" ({caixas})" if caixas else ""
+        linhas = [f"Fila de aprofundamento: {plural(total, 'processo', 'processos')}{detalhe}, "
+                  f"{fila['em_andamento']} em andamento"]
+    problemas = gestao["problemas"]
+    if problemas:
+        linhas.append("Contas de IA com problema")
+        linhas.extend(f"• {conta}: {dados['motivo']}" for conta, dados in sorted(problemas.items()))
+    return linhas
+
+
 def blocos(d, alerta="", *, servidores=()):
     """Pedaços de HTML agrupados em chegadas, saídas e equipe."""
     nomes = d["nomes"]
     data = titulo_dos_dias(d["dias"]) or "Sem dia útil na janela"
     chegadas = [f"📊 <b>Relatório diário · {h(unidade_curta(_unidade()))}</b>\n📅 <i>{h(data)}</i>\n\n"
                 f"📥 {plural(len(d['chegadas']), 'entrada', 'entradas')} · 📤 {plural(len(d['saidas']), 'saída', 'saídas')}"]
+    if gestao := d.get("gestao_ia"):
+        fila, *saude = linhas_gestao_ia(gestao)
+        chegadas.append(f"🔬 {h(fila)}")
+        chegadas.extend(h(linha) for linha in saude)
     if servidores:
         chegadas.append(f"\n👤 <b>{TITULO_SERVIDORES}</b>")
         for numero, unidade, itens in servidores:
@@ -719,6 +740,9 @@ def gerar_tex(d, *, pode_ver=None, servidores=(), bot_nome=""):
     a(r"\end{kpis}")
     if d["aviso_coleta"]:
         a(rf"\aviso{{\textbf{{Coleta incompleta}}: {esc(d['aviso_coleta'])}.}}")
+    if gestao := d.get("gestao_ia"):
+        for linha in linhas_gestao_ia(gestao):
+            a(rf"{esc(linha)}\par")
 
     if servidores:
         a(rf"\section{{{esc(TITULO_SERVIDORES)}}}")
@@ -914,21 +938,25 @@ def mensagens_telegram(d, alerta, servidores, pode_ver):
     return mensagens
 
 
-def gerar(desde=None, dia=None, pdf=True, alerta_prazos=None, *, pode_ver=None, diretorio=None, destinatario=None):
+def gerar(desde=None, dia=None, pdf=True, alerta_prazos=None, *, pode_ver=None, diretorio=None, destinatario=None,
+          gestao_ia=None):
     """(lista de pares (texto, teclado), corte final, caminho do PDF ou None) ou (None, motivo, None) quando não há varredura nova."""
-    relatorio_dono, bot_nome = False, ""
+    relatorio_admin, relatorio_dono, bot_nome = False, False, ""
     if destinatario is not None:
         from jasei import nucleo as N
 
-        if N.SERVIDORES_DONO_ATIVO and N.CHAT_ID and destinatario == N.CHAT_ID and pode_ver is None:
+        relatorio_admin = bool(N.CHAT_ID and destinatario == N.CHAT_ID and pode_ver is None)
+        if relatorio_admin and N.SERVIDORES_DONO_ATIVO:
             relatorio_dono = True
             bot_nome = N.BOT_NOME
-    if pdf and (pode_ver is not None or relatorio_dono) and diretorio is None:
+    if pdf and (pode_ver is not None or relatorio_dono or (relatorio_admin and gestao_ia)) and diretorio is None:
         raise ValueError("Informe um diretório próprio para o PDF destinado a um chat específico.")
     j = janela(desde=desde, dia=dia)
     if not j:
         return None, "sem varredura nova", None
     d = dados(*j, **({"pode_ver": pode_ver} if pode_ver is not None else {}))
+    if relatorio_admin and gestao_ia:
+        d = {**d, "gestao_ia": gestao_ia()}
     servidores = servidores_na_janela(d["ini"], d["fim"]) if relatorio_dono else []
     privativo = {"servidores": servidores, "bot_nome": bot_nome} if servidores else {}
     caminho = None

@@ -277,7 +277,7 @@ def tetos(leitura, agora, *, noite, interativo, lote_dia=None, margem=0.0, queim
             janela_vira = agora + timedelta(hours=N.JANELA_CLAUDE_H)
         cruza_manha = agora < manha < janela_vira
         janela = N.TETO_JANELA_AUTO_NOITE if noite and not cruza_manha else N.TETO_JANELA_AUTO_DIA
-        rampa = N.RAMPA_FIM
+        rampa = 0.50
         if vira is not None:
             inicio = vira - timedelta(days=7)
             progresso = (agora - inicio) / (inicio_reta - inicio) if agora > inicio else 0.0

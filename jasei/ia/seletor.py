@@ -4,7 +4,7 @@ from datetime import datetime, timedelta
 from jasei import contas_claude as CC
 from jasei import cota_claude as Q
 from jasei import nucleo as N
-from jasei.ia import catalogo, cotas
+from jasei.ia import catalogo, cotas, saude
 
 
 _PERIODOS = ("janela", "semana")
@@ -94,7 +94,8 @@ def _reserva_grupo(cfg, conta, chave_g, reservas, reservas_grupo):
 
 
 def escolher(tarefa, *, interativo, agora, cfg, leituras, inventario, custo,
-             reservas=None, uso_recente=None, restricoes=None, reservas_grupo=None, ofertas=None, admin=None):
+             reservas=None, uso_recente=None, restricoes=None, reservas_grupo=None, ofertas=None, admin=None,
+             contas_problema=None):
     """Avalia a camada própria antes da econômica. Interativo define os tetos de qualquer servidor."""
     queima_diurna = bool((restricoes or {}).get("queima_diurna"))
     reservas = reservas or {}
@@ -102,6 +103,9 @@ def escolher(tarefa, *, interativo, agora, cfg, leituras, inventario, custo,
     contas_ok = set(restricoes["contas"]) if restricoes and restricoes.get("contas") is not None else None
     modelos_ok = set(restricoes["modelos"]) if restricoes and restricoes.get("modelos") is not None else None
     descartes, bloqueadas = {}, []
+    problemas = saude.problemas() if contas_problema is None else contas_problema
+    if ofertas is None and problemas:
+        leituras = {c: leitura for c, leitura in leituras.items() if c not in problemas}
     melhor = None
     for camada in catalogo.camadas_da_tarefa(cfg, tarefa):
         aprovadas = []
@@ -111,10 +115,13 @@ def escolher(tarefa, *, interativo, agora, cfg, leituras, inventario, custo,
                 continue
             if modelos_ok is not None and modelo not in modelos_ok and dados_modelo["id_cli"] not in modelos_ok:
                 continue
+            oferta = f"{conta}/{modelo}"
+            if conta in problemas:
+                descartes[oferta] = saude.motivo_descarte(problemas[conta])
+                continue
             # 2026-12-09 (dono): a admissão fornece os slots físicos aptos e a leitura reconciliada do grupo.
             if ofertas is not None and (conta, modelo) not in ofertas:
                 continue
-            oferta = f"{conta}/{modelo}"
             chave_g = cotas.chave_grupo(cfg, conta, modelo)
             # 2026-12-09 (dono): leitura, reserva e bloqueio valem no grupo de cota x grupo de uso.
             leitura = (leituras.get(chave_g) if ofertas is not None

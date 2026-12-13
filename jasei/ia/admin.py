@@ -8,7 +8,7 @@ import threading
 from jasei import contas_claude as CC
 from jasei import nucleo as N
 from jasei import usuarios as US
-from jasei.ia import catalogo, cotas, descoberta, onboarding
+from jasei.ia import catalogo, cotas, descoberta, onboarding, saude
 
 _LENDO = threading.Lock()
 
@@ -153,6 +153,7 @@ def tela(msg_id=None, *, agora=None) -> None:
     cfg = catalogo.ler_piloto()
     inv = descoberta.ler_inventario()
     leituras = cotas.leituras(agora_dt)
+    problemas = saude.problemas()
 
     contas_cfg = cfg.get("contas") or {}
     lideres_cota = {}
@@ -167,6 +168,8 @@ def tela(msg_id=None, *, agora=None) -> None:
             lider = lideres_cota.get((dados.get("fabricante", ""), grupo), conta)
             ref = grupo if (grupo in contas_cfg and grupo != conta) else (lider if lider != conta else None)
             linhas.extend(_linha_conta(conta, dados, leituras.get(conta), agora_dt, mesma_cota_de=ref))
+            if conta in problemas:
+                linhas.append(f"   ⛔ {N.esc(saude.motivo_descarte(problemas[conta]))}")
 
     linhas.append("")
     linhas.append("<b>Camadas</b>")
@@ -175,7 +178,8 @@ def tela(msg_id=None, *, agora=None) -> None:
         ofertas = list(catalogo._ofertas_da_camada(cfg, camada, inv, agora=agora_dt))
         por_modelo: dict[str, list[str]] = {m: [] for m in modelos}
         for c, m in ofertas:
-            por_modelo.setdefault(m, []).append(c)
+            if c not in problemas:
+                por_modelo.setdefault(m, []).append(c)
         linhas.append(titulo)
         if not modelos:
             linhas.append("   (sem modelos)")

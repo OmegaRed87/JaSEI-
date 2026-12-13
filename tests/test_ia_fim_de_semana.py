@@ -1,6 +1,7 @@
 """Tetos da janela, rampa semanal e reta final do piloto."""
 import unittest
 from datetime import datetime, timedelta
+from unittest.mock import patch
 
 from jasei.ia import cotas
 
@@ -45,8 +46,10 @@ class TetosTest(unittest.TestCase):
         agora = RETA - timedelta(hours=1)
         self.assertEqual(tetos(agora, conta="conta2")["semana"], 0.65)
         self.assertEqual(tetos(agora, conta="conta2", interativo=True)["semana"], 0.99)
-        self.assertEqual(tetos(agora, conta="conta2", vira=None)["semana"], 0.65)
-        self.assertEqual(tetos(agora, conta="conta1", vira=None)["semana"], 0.85)
+        self.assertEqual(tetos(agora, conta="conta2", vira=None)["semana"], 0.50)
+        self.assertEqual(tetos(agora, conta="conta1", vira=None)["semana"], 0.50)
+        with patch.dict(cotas.N.TETO_SEMANA_AUTO_CONTA, conta2=0.40):
+            self.assertEqual(tetos(agora, conta="conta2", vira=None)["semana"], 0.40)
 
     def test_virada_passada_projeta_a_proxima_e_aplica_a_rampa(self):
         agora = VIRA + timedelta(hours=3)

@@ -1352,9 +1352,9 @@ def _alvo_da_queima_diurna():
         return min(candidatos, key=lambda item: item[0])[1:]
     for unidade in unidades:
         with sei_unidades.usar(unidade):
-            inscritas = AN.inscrever_triagens_antigas(queima_diurna=True)
-            candidatos.extend((AN.chave_fila_processo(n), unidade, n, comando)
-                              for n in inscritas if disponivel(unidade, n, comando))
+            inscritas = AN.inscrever_triagens_antigas(com_chave=True)
+            candidatos.extend((chave, unidade, n, comando) for chave, n in inscritas
+                              if (unidade, n, comando) not in RECUSAS_QUEIMA_DIURNA)
     if candidatos:
         return min(candidatos, key=lambda item: item[0])[1:]
     comando = "analisar-minucioso.md"
@@ -1819,7 +1819,16 @@ def candidatos_minuciosa():
     return [(sigla, numero) for _, sigla, numero in fila]
 
 
-def _candidatos_da_unidade(*, com_chave=False):
+def resumo_fila_aprofundamento():
+    """Conta localmente os candidatos da rotina em cada caixa e os que já estão em análise."""
+    por_caixa, em_andamento = {}, set()
+    for sigla in CM.unidades_coletadas():
+        with sei_unidades.usar(sigla):
+            por_caixa[sigla] = len(_candidatos_da_unidade(em_andamento=em_andamento))
+    return {"por_caixa": por_caixa, "em_andamento": len(em_andamento)}
+
+
+def _candidatos_da_unidade(*, com_chave=False, em_andamento=None):
     """Processos da caixa com análise que ainda pode melhorar, por prioridade da fila."""
     r = N.modulo_resumo()
     lista = []
@@ -1841,19 +1850,24 @@ def _candidatos_da_unidade(*, com_chave=False):
                 a = AN._ler_analise_da_pasta(recente) or a
             if not isinstance(a, dict) or not a or (reg_recente or reg).get("em_caixa") is False:
                 continue
-            profunda = r.profundidade_de(a) == "minuciosa"
+            profundidade = r.profundidade_de(a)
+            profunda = profundidade == "minuciosa"
             reapresentado = profunda and bool(projeto_novo(reg_recente or reg, profundas))
             volta = corrigida or reapresentado or bool(estado)
             if (profunda or so_digitos(reg.get("numero", "")) in interrompidas) and not volta:
                 continue
-            if not volta and not AN.judicial_ou_controle(a) and a.get("classificacao") not in N.CLASSES_PROFUNDA_AUTO:
+            if not volta and (profundidade != "completa" or a.get("economica") or AN.somente_registros_distribuicao(a)):
                 continue
-            lista.append((AN.chave_fila(a, reg_recente or reg), reg["numero"]))
+            grupo, prazo, dias = AN.chave_fila(a, reg_recente or reg)
+            tecnica = a.get("classificacao") in N.CLASSES_PROFUNDA_AUTO
+            lista.append(((grupo, not tecnica, prazo, dias), reg["numero"]))
         except Exception as falha:
             evento_falha_item_noite("profundas", pasta.name, falha)
     lista.sort(key=lambda item: item[0])
     # Sem duas análises do mesmo processo ao mesmo tempo.
     em_curso = {FUNDO["chave"], N.tarefa.chave_analise, N.analise_da_fila.chave_analise}
+    if em_andamento is not None:
+        em_andamento.update(_chave_processo(numero) for _, numero in lista if _chave_processo(numero) in em_curso)
     disponiveis = [(chave, numero) for chave, numero in lista if _chave_processo(numero) not in em_curso]
     return disponiveis if com_chave else [numero for _, numero in disponiveis]
 
@@ -2804,7 +2818,7 @@ def leitura_uso_relogio(agora):
         try:
             CC.atualizar_uso_periodico()
             from jasei.ia import descoberta
-            descoberta.atualizar_inventario()       # 2026-12-08 (dono): os modelos de cada conta, pelo /model dela
+            descoberta.atualizar_inventario(automatico=True)
         finally:
             LEITURA_USO_TRAVA.release()
 

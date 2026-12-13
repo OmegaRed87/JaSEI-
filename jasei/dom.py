@@ -26,7 +26,7 @@ import jasei.nucleo as N  # noqa: E402,F401
 import jasei.avisos_norma as AV
 from jasei import antigravity as AG
 from jasei.dom_medicao import comparar_marcas, relatorio_md
-from jasei.ia import piloto
+from jasei.ia import piloto, saude
 
 
 PASTA_DOM_CLAUDE = Path.home() / ".cache" / "sei_dom_claude"   # fora de ~/sei_coleta: o CLAUDE.md do SEI não entra
@@ -157,6 +157,7 @@ def _dom_claude(instrucao, texto, modelo, acum, *, chat, decisao_piloto):
     finally:
         DOM["proc"] = None
     resposta, custo = AN.resultado_claude(saida)
+    saude.registrar_chamada(decisao_piloto, codigo=codigo, saida=resposta)
     lim = Q.limite_do_plano(resposta) and codigo != 0
     if acum is not None:                          # 🧪 teste de modelos: soma consumo, tokens e tempo
         tk = getattr(AN.TOKENS, "ultimo", None) or {}

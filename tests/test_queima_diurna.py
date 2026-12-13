@@ -419,9 +419,8 @@ class QueimaDiurnaTests(unittest.TestCase):
             AN.guardar_para_a_noite([NUMERO])
         self.agora += timedelta(minutes=1)
         self.leitura("conta1")
-        self.trocar(AN, "triagens_antigas_fora_da_fila",
-                    side_effect=lambda: [{"Processo": OUTRO, "_prio": "alta", "_dias": 10}]
-                    if sei_unidades.ativa() == "GEREST" and AN.so_triagem(OUTRO) else [])
+        N._gravar_json_atomico(N.modulo_resumo()._arquivo_estado_processo(OUTRO),
+                               {"numero": OUTRO, "em_caixa": True, "pasta": str(antiga)})
         self.trocar(RT, "candidatos_minuciosa", return_value=[("GEREST", NUMERO), ("GERCON", NUMERO)])
         self.trocar(piloto, "no_piloto", side_effect=lambda t: t != "pedido_curto")
 

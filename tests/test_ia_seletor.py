@@ -136,7 +136,7 @@ class SeletorTests(unittest.TestCase):
             escolha = self.escolher(interativo=False, restricoes=restricoes)
             self.assertEqual(escolha["espera_ate"], abre_teto)
 
-    def test_astra63_atende_a_dia_quando_o_claude_lota(self):
+    def test_terra_atende_a_dia_quando_o_claude_lota(self):
         # 2026-12-10 (dono): noite de 09/12 parou com os Codex livres; a camada padrão também oferece Codex.
         self.cfg["contas"]["codex2"]["ligada"] = True
         self.assertEqual(["padrao"], list(catalogo.camadas_da_tarefa(self.cfg, "analise")))
@@ -144,13 +144,13 @@ class SeletorTests(unittest.TestCase):
         self.leitura("conta3", 0.1, semana=0.97)
         self.leitura("codex2", 0.1)
         escolha = self.escolher("analise", interativo=False)
-        self.assertEqual((True, "codex2", "astra63", "padrao"),
+        self.assertEqual((True, "codex2", "terra", "padrao"),
                          tuple(escolha[k] for k in ("ok", "conta", "modelo", "camada")))
         self.assertIn("semana", escolha["descartes"]["conta1/sonnet"])
 
     def test_ordem_dos_modelos_em_cada_camada(self):
         self.assertEqual(self.cfg["camadas"], {
-            "padrao": ["astra63", "neon", "sonnet", "astra", "hydrogen"],
+            "padrao": ["terra", "neon", "sonnet", "hydrogen"],
             "ponta": ["astra63", "opus", "neon"],
         })
 

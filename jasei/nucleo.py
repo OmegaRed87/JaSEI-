@@ -159,7 +159,7 @@ TETO_SEMANA_AUTO_CONTA = {"conta2": 0.65}
 CLASSES_GERCON_ORCAMENTO = ("Orçamento: elaboração a partir de projeto", "Orçamento: análise/aprovação",
                             "Orçamento: atualização de data-base / revisão",
                             "TR / ETP / ECO / Projeto Básico / instrução de licitação")   # 2026-11-11: é dinheiro público
-# 13/12/2026 (dono): classes elegíveis à profunda automática, mais os casos judiciais ou de controle.
+# Classes técnicas têm preferência dentro do mesmo grupo da fila de aprofundamento.
 CLASSES_PROFUNDA_AUTO = (
     "Análise/aprovação de projeto", "Vistoria / laudo técnico",
     "Diligência de órgão de controle", "Aditivo / reprogramação contratual",

@@ -726,6 +726,17 @@ def enviar_gestao_tokens(horas=24):
         N.enviar(f"⚠️ Não consegui montar o relatório de tokens. Peça de novo com /tokens.\n<code>{N.h_(repr(e))[:300]}</code>", html=True, chat=N.CHAT_ID)
 
 
+def _gestao_ia_diario():
+    from jasei.ia import saude
+
+    try:
+        fila = RT.resumo_fila_aprofundamento()
+    except (OSError, ValueError) as erro:
+        N.evento("erro", onde="fila_aprofundamento_diario", erro=repr(erro)[:300])
+        fila = None
+    return {"fila": fila, "problemas": saude.problemas()}
+
+
 def gerar_e_enviar_relatorio_diario(chats=None, automatico=False, dia=None):
     """Monta as mensagens e o PDF (sei_relatorio_diario.py) e manda. Automático: a janela começa no corte do último
     relatório enviado e o corte avança; sem varredura nova, avisa uma vez. Manual: a última janela (ou a do dia
@@ -740,8 +751,9 @@ def gerar_e_enviar_relatorio_diario(chats=None, automatico=False, dia=None):
 
     with RELATORIO_DIARIO_TRAVA, tempfile.TemporaryDirectory(prefix="jasei-diario-") as pasta_dono:
         chats = chats or destinatarios_relatorio_diario()
-        so_dono = N.SERVIDORES_DONO_ATIVO and set(chats) == {N.CHAT_ID}
-        opcoes = {"destinatario": N.CHAT_ID, "diretorio": Path(pasta_dono)} if so_dono else {}
+        so_dono = set(chats) == {N.CHAT_ID}
+        opcoes = ({"destinatario": N.CHAT_ID, "diretorio": Path(pasta_dono), "gestao_ia": _gestao_ia_diario}
+                  if so_dono else {})
         est = ler_relatorio_diario()
         desde = None
         if automatico and est.get("corte"):
@@ -782,10 +794,10 @@ def gerar_e_enviar_relatorio_diario(chats=None, automatico=False, dia=None):
                 try:
                     filtro = US.filtro_exportacao(ch)
                     msgs_ch, pdf_ch = msgs, pdf
-                    if ch == N.CHAT_ID and N.SERVIDORES_DONO_ATIVO and not so_dono:
+                    if ch == N.CHAT_ID and not so_dono:
                         msgs_ch, _, pdf_ch = modulo_relatorio_diario().gerar(
                             desde=desde, dia=dia, pdf=not automatico, alerta_prazos=alerta_prazos,
-                            destinatario=ch, diretorio=Path(pasta))
+                            destinatario=ch, diretorio=Path(pasta), gestao_ia=_gestao_ia_diario)
                     elif filtro is not None:
                         msgs_ch, _, pdf_ch = modulo_relatorio_diario().gerar(
                             desde=desde, dia=dia, pdf=not automatico, alerta_prazos=lambda: alerta_prazos(filtro),

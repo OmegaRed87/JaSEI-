@@ -58,6 +58,10 @@ class AcessoRevogado(Exception):
     pass
 
 
+class AcessoProcessoRevogado(AcessoRevogado):
+    """A autorização do usuário para o processo mudou durante a espera."""
+
+
 class SlotIndisponivel(Exception):
     """A chamada pode passar para outro slot antes de publicar."""
 
@@ -183,15 +187,22 @@ def _tokens_codex(conta, area, iniciado, sessoes=None):
 
 def ler_uso(conta, grupo=None, *, forcar=False):
     from jasei import contas_claude as CC
+    from jasei.ia import saude
 
     perfil = CONTAS[conta]
     if perfil["tipo"] == "codex":
         agora = _hora_local(datetime.now(FUSO))
         uso = _uso_codex(conta, agora)
+        anterior = (CC.ler().get("uso") or {}).get(conta) or {}
+        email = identidade(conta).get("email")
+        mudou_login = bool(anterior.get("email") and email and anterior["email"] != email)
         # 2026-12-09 (dono): a admissão pode precisar sondar mesmo dentro do cache de 15 minutos.
-        if forcar or not uso or datetime.fromisoformat(uso["lido_em"]) < agora - timedelta(minutes=15):
+        if mudou_login or forcar or not uso or datetime.fromisoformat(uso["lido_em"]) < agora - timedelta(minutes=15):
+            inicio = agora.replace(microsecond=0)
             _chamada_minima_codex(conta)            # como no Claude: uma chamada curta grava a cota atual
             uso = _uso_codex(conta, _hora_local(datetime.now(FUSO))) or uso
+            if mudou_login and (not uso or datetime.fromisoformat(uso["lido_em"]) < inicio):
+                return None
         if uso:
             CC.guardar_uso(conta, uso)
         return uso
@@ -202,6 +213,8 @@ def ler_uso(conta, grupo=None, *, forcar=False):
                               text=True, encoding="utf-8", errors="replace", timeout=60)
     except (OSError, subprocess.TimeoutExpired):
         return None
+    if proc.returncode and (motivo := saude.motivo_autenticacao(f"{proc.stdout or ''}\n{proc.stderr or ''}")):
+        raise AcessoRevogado(motivo)
     grupo_padrao = grupo_uso(conta)
     grupo_alvo = grupo or grupo_padrao
     agora_dt = datetime.now()
@@ -225,6 +238,7 @@ ARQ_CREDENCIAL_AGY = "antigravity-oauth-token"
 def _chamada_minima_codex(conta):
     """Pergunta "OK" ao Codex no mesmo isolamento das análises; a sessão (com o rate_limits) fica na pasta do robô para a conta."""
     import tempfile
+    from jasei.ia import saude
 
     inicio, codigo = None, 124
     try:
@@ -238,6 +252,9 @@ def _chamada_minima_codex(conta):
             inicio = time.time()
             r = subprocess.run(argv, env=env, stdin=subprocess.DEVNULL, capture_output=True, timeout=150)
             codigo = r.returncode
+            if codigo and (motivo := saude.motivo_autenticacao(
+                    (r.stdout + b"\n" + r.stderr).decode("utf-8", errors="replace"))):
+                raise AcessoRevogado(motivo)
     except OSError:
         inicio = None
     except subprocess.TimeoutExpired:
@@ -855,7 +872,7 @@ def rodar(numero, pasta, roteiro, *, conta="agy", painel=None, modelo_pedido=Non
           decisao_piloto=None, parar_extra=None, timeout_s=None, ao_iniciar=None):
     from jasei import contas_claude as CC
     from jasei.analise import EsperaIA
-    from jasei.ia import catalogo, cotas, piloto
+    from jasei.ia import catalogo, cotas, piloto, saude
 
     if not decisao_piloto or not decisao_piloto.get("ok", True) or decisao_piloto.get("conta") != conta:
         return -3, "COTA_RESERVADA: chamada sem oferta do carrossel", None
@@ -977,7 +994,7 @@ def rodar(numero, pasta, roteiro, *, conta="agy", painel=None, modelo_pedido=Non
                     if parar() or time.monotonic() >= limite_total:
                         return (proc_rc, erro_repeticao, area) if tentativa else (-3, "Análise interrompida.", area)
                     if acesso_ok is not None and not acesso_ok():
-                        raise AcessoRevogado()
+                        raise AcessoProcessoRevogado()
                     try:
                         piloto.preparar_tentativa(decisao_piloto)
                         # 2026-12-09 (dono): a espera pela vaga também gasta o terço reservado à repetição.
@@ -1047,10 +1064,12 @@ def rodar(numero, pasta, roteiro, *, conta="agy", painel=None, modelo_pedido=Non
                 else:
                     N._gravar_texto_atomico(area / "agy.saida", saida)
                 if mensagem or parar():
+                    saude.registrar_chamada(decisao_piloto, codigo=-1)
                     motivo = motivo or "interrompida"
                     return (-3 if parar() else 1), mensagem or "Análise interrompida.", area
                 agora = datetime.now()
                 classe, detalhe = classificar(proc.returncode, saida, conta, agora)
+                saude.registrar_chamada(decisao_piloto, codigo=proc.returncode, saida=saida, classe=classe, agora=agora)
                 comando_negado = cli == "Antigravity" and re.search(
                     r'no output produced[^\n]*required the "command" permission[^\n]*auto-denied', saida, re.I)
                 if avulsa or not comando_negado:
@@ -1106,7 +1125,11 @@ def rodar(numero, pasta, roteiro, *, conta="agy", painel=None, modelo_pedido=Non
             # 2026-12-09 (dono): exige sonda nova e readmite só no Gemini da mesma cota e grupo de uso.
             inicio_sonda = ((decisao_piloto or {}).get("_agora") or datetime.now()).replace(microsecond=0)
             try:
-                uso = ler_uso(conta, grupo=grupo)
+                with saude.sondagem(conta, inicio_sonda, reverificar=False) as permitida:
+                    uso = ler_uso(conta, grupo=grupo) if permitida else None
+            except AcessoRevogado as erro:
+                saude.registrar_leitura_invalida(conta, str(erro) or "acesso revogado", inicio_sonda)
+                uso = None
             except Exception:
                 uso = None
             leitura = cotas._normalizar_uso(uso, inicio_sonda) if isinstance(uso, dict) else {}
@@ -1127,6 +1150,11 @@ def rodar(numero, pasta, roteiro, *, conta="agy", painel=None, modelo_pedido=Non
             motivo = ""
             resultado = "erro"
     except EsperaIA:
+        raise
+    except AcessoProcessoRevogado:
+        raise
+    except AcessoRevogado:
+        saude.registrar_chamada(decisao_piloto, codigo=1, classe="auth")
         raise
     except (OSError, ValueError, subprocess.TimeoutExpired) as e:
         return 1, f"Falha na execução do {cli} ({type(e).__name__}).", area

@@ -19,6 +19,10 @@ NUMERO = "26.18.000000001-1"
 
 
 class LeituraPeriodicaTests(unittest.TestCase):
+    def setUp(self):
+        self.base = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        self.enterContext(patch.object(N, "BASE", self.base))
+
     def test_le_apenas_contas_ligadas_sem_leitura_recente_do_login(self):
         velha = {"lido_em": (AGORA - timedelta(minutes=30)).isoformat()}
         recente = {"lido_em": (AGORA - timedelta(minutes=29)).isoformat()}

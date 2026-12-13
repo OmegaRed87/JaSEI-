@@ -85,7 +85,6 @@ class NoiteF4(BaseF4):
         arq = self.gravar("fila.json", {"processos": fila})
         self.mock(AN, "arq_fila_noite", return_value=arq)
         self.mock(AN, "inscrever_triagens_antigas")
-        self.mock(AN, "_estoque_triagens", return_value="")
         self.mock(AN, "pendentes_da_noite", return_value=fila)
         self.mock(AN, "chave_fila_processo", new=list(fila).index)
         self.mock(AN, "_chave_fila_da_pasta", return_value=0)
@@ -340,7 +339,6 @@ class NoiteF4(BaseF4):
         self.mock(AN, "arq_fila_noite", side_effect=lambda: filas[sei_unidades.ativa()])
         self.mock(AN, "pendentes_da_noite", side_effect=AN.ler_fila_da_noite)
         self.mock(AN, "inscrever_triagens_antigas")
-        self.mock(AN, "_estoque_triagens", return_value="")
         executar = self.mock(AN, "analisar_processo_agora", side_effect=lambda n, _: (
             (False, AN.EsperaIA(PAUSA, item=n)) if n == NUMERO else (True, "")))
         continuar = self.mock(RT, "rotina_continuar")

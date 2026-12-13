@@ -933,6 +933,8 @@ _SONDA_USO_TRAVA = threading.Lock()
 def ler_uso_pelo_claude_code(env=None, *, conta=None):
     """Uso do plano pela própria conta do Claude Code (20/11/2026): uma chamada mínima em haiku devolve no
     stream-json o rate_limit_event com a janela de 5 h e a semana. Não usa o Chrome nem o login do claude.ai."""
+    from jasei.ia import saude
+
     cmd = [AN.achar_claude(), "-p", "ok", "--model", "haiku", "--output-format", "stream-json", "--verbose",
            "--tools", "", "--max-turns", "1"] + N.CLAUDE_ENXUTO
     with _SONDA_USO_TRAVA:
@@ -955,6 +957,10 @@ def ler_uso_pelo_claude_code(env=None, *, conta=None):
         _, custo = AN.resultado_claude(r.stdout or "")
         N.evento("chamada_ia", finalidade="plano", chat=N.chat_de_ia(), conta=pid, modelo="haiku",
                  codigo=r.returncode, consumo=custo, segundos=round(time.monotonic() - inicio), **AN.tokens_ultimos())
+    if r.returncode and (motivo := saude.motivo_autenticacao(f"{r.stdout or ''}\n{r.stderr or ''}")):
+        from jasei.antigravity import AcessoRevogado
+
+        raise AcessoRevogado(motivo)
     for linha in r.stdout.splitlines():
         if '"rate_limit_event"' in linha:
             d = uso_do_evento(json.loads(linha))

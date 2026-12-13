@@ -56,6 +56,34 @@ class BaseF4Tests(unittest.TestCase):
 
 class MigracaoECatalogoTests(BaseF4Tests):
 
+    def test_catalogo_migra_v2_e_preserva_as_escolhas_do_dono(self):
+        arq = self.base / "estado" / "gestao_ia.json"
+        antigo = {
+            "versao": 2,
+            "camadas": {"padrao": ["astra63", "neon", "astra", "extra", "sol", "extra"],
+                        "ponta": ["opus", "extra", "carbon"]},
+            "tarefas": {"revisao": "ponta", "triagem": "ponta", "minuciosa": "padrao", "customizada": "ponta"},
+            "contas": {"codex6": {"fabricante": "codex", "ligada": False, "capacidade": 0.8}},
+            "modelos": {"extra": {"fabricante": "codex", "id_cli": "extra", "ligado": True},
+                        "astra": {"ligado": False}},
+            "ofertas_desligadas": ["codex/terra"], "novos_ignorados": ["outro"],
+        }
+        arq.write_text(json.dumps(antigo))
+        with patch.object(N, "_gravar_json_atomico", side_effect=OSError("disco cheio")):
+            migrado = catalogo.ler()
+            self.assertEqual(json.loads(arq.read_text()), antigo)
+        with patch.object(N, "_gravar_json_atomico", wraps=N._gravar_json_atomico) as gravar:
+            self.assertEqual(catalogo.ler(), migrado)
+            self.assertEqual(catalogo.ler(), migrado)
+            self.assertEqual(sum(c.args[0] == arq for c in gravar.call_args_list), 1)
+        salvo = json.loads(arq.read_text())
+        self.assertEqual(salvo["versao"], 3)
+        self.assertEqual(salvo["camadas"], {"padrao": ["terra", "neon", "sonnet", "hydrogen", "extra"],
+                                           "ponta": ["astra63", "opus", "neon", "extra"]})
+        self.assertEqual(salvo["tarefas"], {**catalogo.PADRAO["tarefas"], "customizada": "ponta"})
+        for campo in ("contas", "modelos", "ofertas_desligadas", "novos_ignorados"):
+            self.assertEqual(salvo[campo], antigo[campo])
+
 
     def test_catalogo_migra_v1_uma_vez_preservando_ajustes(self):
         antigo = {
@@ -75,7 +103,7 @@ class MigracaoECatalogoTests(BaseF4Tests):
             self.assertEqual(lido, catalogo.ler())
             self.assertEqual(sum(c.args[0] == arq for c in gravar.call_args_list), 1)
         salvo = json.loads(arq.read_text())
-        self.assertEqual(salvo["versao"], 2)
+        self.assertEqual(salvo["versao"], 3)
         self.assertEqual(salvo["camadas"]["padrao"], catalogo.PADRAO["camadas"]["padrao"])   # 13/12: haiku saiu de propósito
         self.assertEqual(salvo["camadas"]["ponta"], catalogo.PADRAO["camadas"]["ponta"])
         self.assertEqual(salvo["tarefas"], catalogo.PADRAO["tarefas"])
@@ -108,7 +136,7 @@ class MigracaoECatalogoTests(BaseF4Tests):
         arq.write_text(json.dumps(antigo))
         for cfg in (catalogo.ler(), catalogo.ler()):
             self.assertNotIn("astra63", cfg["modelos"])
-            self.assertEqual(cfg["camadas"]["padrao"][0], chave)
+            self.assertEqual(cfg["camadas"]["padrao"][0], "terra")
             self.assertEqual(cfg["camadas"]["ponta"][0], chave)
             self.assertEqual(cfg["camadas"]["ponta"][-1], "extra")
             self.assertEqual(cfg["camadas"]["padrao"][-1], "antigo")
@@ -117,8 +145,8 @@ class MigracaoECatalogoTests(BaseF4Tests):
             for tarefa in ("analise", "minuciosa"):
                 self.assertFalse({chave, "antigo"} & {m for _, m in catalogo.ofertas(cfg, tarefa, {})})
             cfg["modelos"][chave]["ligado"] = True
-            self.assertNotIn(("codex", chave), catalogo.ofertas(cfg, "analise", {}))
-            self.assertIn(("codex2", chave), catalogo.ofertas(cfg, "analise", {}))
+            self.assertNotIn(("codex", chave), catalogo.ofertas(cfg, "minuciosa", {}))
+            self.assertIn(("codex2", chave), catalogo.ofertas(cfg, "minuciosa", {}))
 
     def test_catalogo_em_memoria_preserva_ajustes_ate_gravar_a_migracao(self):
         antigo = {"versao": 1, "contas": {"codex": {"ligada": False}},
@@ -136,7 +164,7 @@ class MigracaoECatalogoTests(BaseF4Tests):
         self.assertFalse(primeira["contas"]["codex"]["ligada"])
         self.assertEqual(primeira["ofertas_desligadas"], ["agy/neon"])
         self.assertEqual(catalogo.ler(), primeira)
-        self.assertEqual(json.loads(arq.read_text())["versao"], 2)
+        self.assertEqual(json.loads(arq.read_text())["versao"], 3)
         self.assertIsNone(catalogo.ultimo_erro)
 
 
