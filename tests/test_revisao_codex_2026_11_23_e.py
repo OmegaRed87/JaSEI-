@@ -88,7 +88,6 @@ class Programacao(unittest.TestCase):
             with patch.multiple(
                 RT, correcoes_pendentes=lambda: set(), ler_profundas=lambda: {},
                 pastas_recentes=lambda: {}, estado_parcial=lambda *a: "",
-                dias_sem_andamento=lambda reg: 1,
             ), patch.multiple(
                 AN, achar_claude=lambda: "/falso/claude", pasta_do_processo=lambda _: pasta,
                 ler_interrompidas=lambda: set(), reler_antes_de_analisar=reler_simulado,

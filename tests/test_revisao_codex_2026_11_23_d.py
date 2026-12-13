@@ -137,8 +137,7 @@ class Programacao(unittest.TestCase):
             tarefa = RT.N.Tarefa()
             digitos = RT.so_digitos(NUMERO)
             with patch.multiple(RT, correcoes_pendentes=lambda: set(), ler_profundas=lambda: {},
-                                pastas_recentes=lambda: {}, estado_parcial=lambda *a: "",
-                                dias_sem_andamento=lambda reg: 1), \
+                                pastas_recentes=lambda: {}, estado_parcial=lambda *a: ""), \
                  patch.object(AN, "ler_interrompidas", return_value=set()), \
                  patch.object(RT.N, "modulo_resumo", return_value=resumo), patch.object(RT.N, "tarefa", tarefa):
                 for unidade, esperado in (("GEREST", [NUMERO]), ("GERCON", [])):

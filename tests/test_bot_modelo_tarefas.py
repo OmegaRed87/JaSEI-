@@ -3,6 +3,7 @@ profundas só nas CLASSES_PROFUNDA_AUTO."""
 import json
 import tempfile
 import unittest
+from datetime import date
 from pathlib import Path
 from unittest.mock import patch, MagicMock
 
@@ -111,7 +112,19 @@ class ModeloTests(unittest.TestCase):
                                           "prioridade_motivo": motivo, "prazo_externo": {"prazo": prazo}},
                                          {"dias_na_unidade": dias})
 
-        self.assertEqual(sorted(range(len(casos)), key=chave), [7, 6, 5, 4, 3, 2, 8, 1, 0])
+        with patch.object(sei_bot.AN, "date", wraps=date) as relogio:
+            relogio.today.return_value = date(2026, 12, 8)
+            relogio.max = date.max
+            self.assertEqual(sorted(range(len(casos)), key=chave), [7, 6, 5, 4, 3, 2, 0, 8, 1])
+
+    def test_prazo_da_analise_normal_passa_ao_grupo_dois_em_cinco_dias_uteis(self):
+        hoje = date(2026, 6, 8)  # segunda-feira
+        with patch.object(sei_bot.AN, "date", wraps=date) as relogio:
+            relogio.today.return_value = hoje
+            for analise in ({"prazo": "2026-06-15"}, {"fase_licitacao": {"prazo": "2026-06-15"}},
+                            {"prazo_externo": {"prazo": "2026-06-15"}}):
+                self.assertEqual(sei_bot.AN.chave_fila(analise, {})[:2], (2, date(2026, 6, 15)))
+            self.assertEqual(sei_bot.AN.chave_fila({"prazo": "2026-06-16"}, {})[0], 3)
 
     def test_fila_automatica_por_classe(self):
         casos = {"a": "Ciência / arquivamento", "b": "Elaboração de estudo, projeto ou termo de referência",
@@ -131,16 +144,16 @@ class ModeloTests(unittest.TestCase):
                 patch.object(sei_bot.RT, "ler_profundas", return_value={}), \
                 patch.object(sei_bot.AN, "ler_interrompidas", return_value=set()), \
                 patch.object(sei_bot.RT, "pastas_recentes", return_value={}), \
-                patch.object(sei_bot.RT, "projeto_novo", return_value=[]), \
-                patch.object(sei_bot.RT, "dias_sem_andamento", return_value=1):
+                patch.object(sei_bot.RT, "projeto_novo", return_value=[]):
             self.assertEqual(sorted(sei_bot.RT._candidatos_da_unidade()), ["2", "4"])
             arquivo = pastas[0] / "analise.json"
             arquivo.write_text(json.dumps({"classificacao": casos["a"], "prioridade_motivo": "decisao_prazo"}))
             self.assertEqual(sei_bot.RT._candidatos_da_unidade(), ["1", "2", "4"])
-            arquivo.write_text(json.dumps({"classificacao": casos["a"]}))
-            # correção do servidor volta mesmo fora das classes
-            with patch.object(sei_bot.RT, "correcoes_pendentes", return_value={"1"}):
-                self.assertIn("1", sei_bot.RT._candidatos_da_unidade())
+            arquivo.write_text(json.dumps({"pedido": "Correção pendente"}))
+            with patch.object(sei_bot.RT, "correcoes_pendentes", return_value={"1"}), \
+                    patch.object(sei_bot.AN.piloto, "no_piloto", return_value=True), \
+                    patch.object(sei_bot.AN.etapas, "ler", side_effect=lambda n, _: {"versao": 1} if n == "3" else {}):
+                self.assertEqual(sei_bot.RT._candidatos_da_unidade(), ["1", "2", "3", "4"])
 
     def test_fila_automatica_classes_da_gercon(self):
         casos = {"a": "Orçamento: elaboração a partir de projeto", "b": "Orçamento: análise/aprovação",
@@ -162,8 +175,7 @@ class ModeloTests(unittest.TestCase):
                 patch.object(sei_bot.RT, "ler_profundas", return_value={}), \
                 patch.object(sei_bot.AN, "ler_interrompidas", return_value=set()), \
                 patch.object(sei_bot.RT, "pastas_recentes", return_value={}), \
-                patch.object(sei_bot.RT, "projeto_novo", return_value=[]), \
-                patch.object(sei_bot.RT, "dias_sem_andamento", return_value=1):
+                patch.object(sei_bot.RT, "projeto_novo", return_value=[]):
             self.assertEqual(sorted(sei_bot.RT._candidatos_da_unidade()), ["1", "2", "3", "4", "6"])
         for cls in list(casos.values())[:4]:
             self.assertIn(cls, sei_bot.N.CLASSES_PROFUNDA_AUTO)

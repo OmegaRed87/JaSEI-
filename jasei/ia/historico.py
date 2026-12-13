@@ -6,7 +6,6 @@ import math
 from pathlib import Path
 
 from jasei import nucleo as N
-from jasei.ia.catalogo import normalizar_tarefa
 
 _ECONOMICOS = frozenset({"haiku", "terra", "luna", "hydrogen"})
 _INTERMEDIARIOS = frozenset({"sonnet", "neon", "sol"})
@@ -89,6 +88,8 @@ def faixa_de_tamanho(tamanho) -> str | None:
 
 def registrar(evento: dict) -> None:
     """Anexa uma linha JSON ao histórico; falhas de disco viram apenas print."""
+    from jasei.ia.catalogo import normalizar_tarefa
+
     try:
         registro = dict(evento)
         if "tarefa" in registro:
@@ -108,6 +109,8 @@ def registrar(evento: dict) -> None:
 
 def ler(desde=None) -> list[dict]:
     """Lê os eventos do JSONL; opcionalmente filtra eventos a partir de ``desde``."""
+    from jasei.ia.catalogo import normalizar_tarefa
+
     caminho = _caminho_historico()
     if not caminho.exists():
         return []
@@ -220,6 +223,8 @@ def _estimar(amostras, semente):
 
 def custo_previsto(modelo: str, tarefa: str, conta: str, capacidade: float, *, agora=None, tamanho=None) -> dict[str, float]:
     """Estima o custo em fração da janela e da semana para a conta, capacidade e porte informados."""
+    from jasei.ia.catalogo import normalizar_tarefa
+
     if not _eh_numero(capacidade) or capacidade <= 0:
         raise ValueError(f"capacidade inválida: {capacidade!r}")
 

@@ -247,12 +247,19 @@ def virada_da_queima_diurna(leitura, agora):
     return None
 
 
+def proxima_virada_semanal(vira, agora):
+    if vira is not None and vira <= agora:
+        semana = timedelta(days=7)
+        vira += ((agora - vira) // semana + 1) * semana
+    return vira
+
+
 def tetos(leitura, agora, *, noite, interativo, lote_dia=None, margem=0.0, queima_diurna=False):
     """Calcula os tetos do piloto. A chave opcional conta identifica o slot da oferta.
 
     lote_dia, margem e queima_diurna são aceitos por compatibilidade.
     """
-    vira = leitura.get("semana_vira")
+    vira = proxima_virada_semanal(leitura.get("semana_vira"), agora)
     inicio_reta = Q.inicio_reta_final(vira) if vira is not None else None
     reta = vira is not None and inicio_reta <= agora < vira
     semana = LIMITE_REAL
@@ -270,9 +277,10 @@ def tetos(leitura, agora, *, noite, interativo, lote_dia=None, margem=0.0, queim
             janela_vira = agora + timedelta(hours=N.JANELA_CLAUDE_H)
         cruza_manha = agora < manha < janela_vira
         janela = N.TETO_JANELA_AUTO_NOITE if noite and not cruza_manha else N.TETO_JANELA_AUTO_DIA
-        if vira is not None and vira > agora:
+        rampa = N.RAMPA_FIM
+        if vira is not None:
             inicio = vira - timedelta(days=7)
             progresso = (agora - inicio) / (inicio_reta - inicio) if agora > inicio else 0.0
             rampa = N.RAMPA_INICIO + (N.RAMPA_FIM - N.RAMPA_INICIO) * progresso
-            semana = min(rampa, N.TETO_SEMANA_AUTO_CONTA.get(leitura.get("conta"), LIMITE_REAL))
+        semana = min(rampa, N.TETO_SEMANA_AUTO_CONTA.get(leitura.get("conta"), LIMITE_REAL))
     return {"janela": min(janela, LIMITE_REAL), "semana": semana, "reta": reta}

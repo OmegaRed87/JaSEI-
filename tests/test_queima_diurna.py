@@ -145,24 +145,24 @@ class QueimaDiurnaTests(unittest.TestCase):
         with piloto.chamada("analise", interativo=False, restricoes=restricoes) as d:
             self.assertEqual(d.get("conta"), "conta2")
 
-    def test_conta_sem_folga_espera_sem_roda_de_fundo_ou_acesso_ao_sei(self):
+    def test_conta_sem_folga_nao_entra_e_deixa_o_fundo_rodar_sem_acesso_ao_sei(self):
         self.coletado(NUMERO)
         fila = AN.guardar_para_a_noite([NUMERO])
-        self.leitura("conta1", janela=0.67)
+        self.leitura("conta1", janela=0.01, semana=0.989)
         self.leitura("conta2", VIRA + timedelta(days=2), janela=0.01, semana=0.01)
         claude = self.trocar(AN, "rodar_claude")
         ag = self.trocar(AN.AG, "rodar")
         fundo = self.trocar(RT, "_fundo_pelo_piloto")
         coleta = self.trocar(RT.CM, "coletar_unidade")
+        self.assertEqual(RT.contas_da_queima_diurna(self.agora), {})
         self.passagem()
         claude.assert_not_called()
         ag.assert_not_called()
-        fundo.assert_not_called()
+        fundo.assert_called_once()
         coleta.assert_not_called()
         self.assertEqual(AN.ler_fila_da_noite(), fila)
         eventos = [c.kwargs for c in self.eventos.call_args_list if c.args == ("queima_diurna",)]
-        self.assertEqual([(e["etapa"], e["processos"], e["contas"]) for e in eventos],
-                         [("inicio", 1, ["conta1"]), ("fim", 0, ["conta1"])])
+        self.assertEqual(eventos, [])
         self.agora = DIA.replace(hour=10)
         self.leitura("conta1", janela=0.85)
         with piloto.chamada("analise", interativo=False, restricoes=RESTRICOES) as d:
@@ -170,6 +170,33 @@ class QueimaDiurnaTests(unittest.TestCase):
         self.leitura("conta1", bloqueado_ate=VIRA)
         with piloto.chamada("analise", interativo=False, restricoes=RESTRICOES) as d:
             self.assertFalse(d["ok"])
+
+    def test_fundo_roda_na_mesma_passagem_se_queima_sem_alvo_ou_oferta(self):
+        self.leitura("conta1")
+        self.assertEqual(RT.contas_da_queima_diurna(self.agora), CONTAS)
+        fundo = self.trocar(RT, "_fundo_pelo_piloto")
+        self.passagem()
+        fundo.assert_called_once()
+        self.coletado(NUMERO)
+        AN.guardar_para_a_noite([NUMERO])
+        tentar = self.trocar(AN, "analisar_processo_agora", return_value=(
+            False, AN.EsperaIA({"motivo": "sem oferta para este porte"}, item=NUMERO)))
+        self.passagem()
+        tentar.assert_called_once()
+        self.assertEqual(fundo.call_count, 2)
+
+    def test_queima_escolhe_a_prioridade_global_da_fila_guardada(self):
+        self.trocar(RT.CM, "unidades_coletadas", return_value=["GEREST", "GERCON"])
+        self.coletado(NUMERO, dias_na_unidade=20)
+        AN.guardar_para_a_noite([NUMERO])
+        with sei_unidades.usar("GERCON"):
+            pasta = self.coletado(OUTRO)
+            analise = pasta / "analise.json"
+            analise.write_text(json.dumps({"prioridade_motivo": "decisao_prazo", "pedido": "Decisão judicial"}))
+            anterior = (self.agora - timedelta(days=1)).timestamp()
+            os.utime(analise, (anterior, anterior))
+            AN.guardar_para_a_noite([OUTRO])
+        self.assertEqual(RT._alvo_da_queima_diurna(), ("GERCON", OUTRO, "analisar-processo.md"))
 
     def test_analise_contexto_e_pedido_curto_usam_so_a_conta_em_reta(self):
         pasta = self.coletado(NUMERO, relacionados_sei=[{"processo": OUTRO}])
@@ -293,6 +320,7 @@ class QueimaDiurnaTests(unittest.TestCase):
         self.agora += timedelta(minutes=5)
         self.passagem()
         self.agora = prazo
+        self.leitura("conta1")
         self.passagem()
         self.assertEqual(execucoes, [("GEREST", NUMERO), ("GERCON", OUTRO), ("GEREST", NUMERO)])
         self.assertIn(NUMERO, AN.pendentes_da_noite())

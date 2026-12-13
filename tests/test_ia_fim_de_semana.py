@@ -45,7 +45,15 @@ class TetosTest(unittest.TestCase):
         agora = RETA - timedelta(hours=1)
         self.assertEqual(tetos(agora, conta="conta2")["semana"], 0.65)
         self.assertEqual(tetos(agora, conta="conta2", interativo=True)["semana"], 0.99)
-        self.assertEqual(tetos(agora, conta="conta2", vira=None)["semana"], 0.99)
+        self.assertEqual(tetos(agora, conta="conta2", vira=None)["semana"], 0.65)
+        self.assertEqual(tetos(agora, conta="conta1", vira=None)["semana"], 0.85)
+
+    def test_virada_passada_projeta_a_proxima_e_aplica_a_rampa(self):
+        agora = VIRA + timedelta(hours=3)
+        limite = tetos(agora, conta="conta2", vira=VIRA - timedelta(days=14))
+        self.assertEqual(limite, tetos(agora, conta="conta2", vira=VIRA + timedelta(days=7)))
+        self.assertAlmostEqual(limite["semana"], 0.15 + 0.70 * 3 / 158)
+        self.assertFalse(limite["reta"])
 
     def test_reta_final_tira_limite_da_conta_e_muda_teto_da_janela(self):
         casos = (

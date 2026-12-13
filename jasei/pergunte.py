@@ -554,6 +554,8 @@ def ler_avulsa(slot, previsto, instrucao, cwd, consulta, atuais, ocultos, msg, c
         return AN.executar_avulsa(slot, tentativa, previsto=previsto, regra_manha=False)
     except AG.AcessoRevogado:
         return {"resposta": "", "acesso_revogado": True}
+    except AN.EsperaIA:
+        raise
     except (OSError, ValueError, AG.SlotIndisponivel) as erro:
         if N.tarefa_interrompida():
             return {"interrupcao": "antes_de_rodar"}
@@ -686,6 +688,8 @@ def rodar_leitura(cmd: list[str], cwd: Path, msg, cabecalho: str, ocultos: set[s
                     encerrar()
                     proc.wait()
                 proc.stdout.close()
+    except AN.EsperaIA:
+        raise
     except Exception as e:
         bruto.append(repr(e))
     if inicio_ia is not None:
@@ -764,6 +768,9 @@ def _responder_ja_sei(pergunta):
         if interrupcao:
             N.editar(msg, "🛑 Pergunta interrompida. Faça a pergunta de novo quando puder.", html=False)
             return
+    except AN.EsperaIA as espera:
+        N.editar(msg, str(espera), html=False)
+        return
     except Exception as e:
         resultado = {"resposta": "", "codigo": None, "bruto": repr(e), "custo": None}
     finally:

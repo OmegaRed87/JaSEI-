@@ -931,6 +931,8 @@ def analisar_novos_da_unidade(sigla, *, notificar=False, recuperacao_diurna=Fals
                 if R.avisar_relacionados_novos(dia=dia_notificacao) and noite is not None:
                     RT.marcar_completa(noite, notificada=True, dia_dados=dia_notificacao)
         usar_piloto = AN.piloto_da_caixa()
+        progresso = set()
+        acompanhar = {"progresso": progresso} if usar_piloto else {}
         if not N.tarefa_interrompida() and N.ANALISE_ATIVA and (usar_piloto or AN.achar_claude() or AN.gemini_no_rodizio()):
             pendentes = None
             espera = RT.ROTINA.get("espera_ia") or {}
@@ -947,13 +949,13 @@ def analisar_novos_da_unidade(sigla, *, notificar=False, recuperacao_diurna=Fals
                     opcoes["na_rotina"] = True
                 if etapa == "triagem":
                     opcoes["pular_novidades"] = True
-                resultado = AN._analisar_caixa_em_lotes(**opcoes)
-                if isinstance(resultado, AN.EsperaIA):
-                    return resultado
+                resultado = AN._analisar_caixa_em_lotes(**opcoes, **acompanhar)
             if not N.tarefa_interrompida():
-                espera = AN.analisar_fila_da_noite(tarefa_ocupada=True, recuperacao_diurna=recuperacao_diurna)
-                if espera:
-                    return espera
+                fila = AN.analisar_fila_da_noite(tarefa_ocupada=True, recuperacao_diurna=recuperacao_diurna,
+                                               **acompanhar)
+                esperas = [r for r in (resultado, fila) if isinstance(r, AN.EsperaIA)]
+                if esperas:
+                    resultado = None if progresso else AN.primeira_espera(esperas)
         if not N.tarefa_interrompida():
             if na_rotina and N.ANALISE_ATIVA and AN.piloto.ligado() and AN.dentro_da_rotina(margem_min=5):
                 from ferramentas.pedido_curto import preencher_marcadores, preencher_pedidos_curtos

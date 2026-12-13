@@ -55,25 +55,23 @@ def _estado():
             return {"versao": _VERSAO, "ligado": False, "tarefas": list(_TAREFAS)}
         if not isinstance(dados, dict):
             return {"versao": _VERSAO, "ligado": False, "tarefas": list(_TAREFAS)}
-        if dados.get("versao") != _VERSAO:
-            migrado = {
-                "versao": _VERSAO,
-                "ligado": dados.get("ligado") is True,
-                "tarefas": list(_TAREFAS),
-            }
-            try:
-                N._gravar_json_atomico(_caminho(), migrado)
-            except OSError:
-                pass
-            return migrado
         lista = dados.get("tarefas", _TAREFAS)
         if not isinstance(lista, (list, tuple)):
             lista = _TAREFAS
-        return {
+        lista = list(dict.fromkeys(t for t in map(catalogo.normalizar_tarefa, lista) if t in _TAREFAS))
+        estado = {
             "versao": _VERSAO,
             "ligado": dados.get("ligado") is True,
-            "tarefas": list(dict.fromkeys(t for t in map(catalogo.normalizar_tarefa, lista) if t in _TAREFAS)),
+            "tarefas": lista,
         }
+        if dados.get("versao") != _VERSAO:
+            if "analise" in lista and "pedido_curto" not in lista:
+                lista.append("pedido_curto")
+            try:
+                N._gravar_json_atomico(_caminho(), estado)
+            except OSError:
+                pass
+        return estado
 
 
 def ligado():
@@ -462,6 +460,8 @@ def _decidir(tarefa, *, interativo, agora, tamanho, restricoes, reservar,
             return d
         conta, modelo = d["conta"], d["modelo"]
         chave_cota = cotas.chave_grupo(cfg, conta, modelo)
+        leitura = {**(reconciliadas.get(chave_cota) or {}), "conta": conta}
+        limites = seletor._tetos_da_oferta(leitura, agora, interativo, contas[conta])
         # 2026-12-09 (dono): só a primeira admissão de lote encerra a exigência de frescor pós-reinício.
         if not interativo:
             _GRUPOS_VERIFICADOS.add(chave_cota)
@@ -492,6 +492,7 @@ def _decidir(tarefa, *, interativo, agora, tamanho, restricoes, reservar,
             "concorrente": concorrente,
             "_chave_cota": chave_cota,
             "_cfg": cfg,
+            "_admissao_cota": (cotas.proxima_virada_semanal(leitura.get("semana_vira"), agora), limites),
             "_interativo": interativo,
             "_restricoes": restricoes,
             **({"_virada_queima": reconciliadas[chave_cota]["semana_vira"]} if queima_diurna else {}),
@@ -556,18 +557,63 @@ def _medir(d, agora=None):
     return leitura
 
 
-def preparar_tentativa(d, agora=None):
+def preparar_tentativa(d, agora=None, *, revalidar=True):
     """Atualiza a medida antes do CLI, depois da espera pela vaga."""
     if d is not None:
-        agora_dt = agora or d.get("_agora")
-        d["_inicio"] = agora_dt or datetime.now()
-        d["_inicio_mono"] = time.monotonic()
-        d["_antes"] = _medir(d, agora=agora_dt)
+        hora_fixa = agora or d.get("_agora")
+        instante = hora_fixa or datetime.now()
+        d["_antes"] = _medir(d, agora=instante)
         # 12/12 (dono): leitura de antes com mais de 15 min mistura outros usos e o cartão a descarta: relê.
         lido = cotas._dt_valor(d["_antes"].get("lido_em"))
-        if _sonda_permitida(d) and (lido is None or datetime.now() - lido > timedelta(minutes=15)):
+        if _sonda_permitida(d) and (lido is None or instante - lido > timedelta(minutes=15)):
             _sondar(d)
-            d["_antes"] = _medir(d, agora=agora_dt)
+            instante = hora_fixa or datetime.now()
+            d["_antes"] = _medir(d, agora=instante)
+        d["_inicio"] = hora_fixa or datetime.now()
+        d["_inicio_mono"] = time.monotonic()
+        if revalidar and "_admissao_cota" in d:
+            _revalidar_tentativa(d, d["_inicio"])
+
+
+def _revalidar_tentativa(d, agora):
+    from jasei.analise import EsperaIA
+
+    anterior, tetos_anteriores = d["_admissao_cota"]
+    conta, chave = d["conta"], d["_chave_cota"]
+    interativo = d["_interativo"]
+    dados_conta = d["_cfg"]["contas"][conta]
+    leitura = {**d["_antes"], "conta": conta}
+    motivo, espera_ate = "", None
+    with _TRAVA:
+        vira = leitura.get("semana_vira")
+        if not cotas._leitura_valida(leitura):
+            motivo = leitura.get("motivo") or "sem leitura válida antes do CLI"
+        elif vira is not None and vira <= agora and leitura["semana"] > 0:
+            motivo = "semana já virou e o percentual ainda não zerou"
+        else:
+            leitura = _com_debito(chave, leitura, agora)
+            limites = seletor._tetos_da_oferta(leitura, agora, interativo, dados_conta)
+            atual = cotas.proxima_virada_semanal(vira, agora)
+            adicional = _reservas_por_grupo().get(chave, d["previsto"])
+            bloqueio = max(filter(None, (_BLOQUEIOS.get(chave), leitura.get("bloqueado_ate"))), default=None)
+            queima = (d.get("_restricoes") or {}).get("queima_diurna")
+            if queima and (agora >= d["_virada_queima"] or not cotas.virada_da_queima_diurna(leitura, agora)):
+                motivo = "fora da reta final diurna"
+            elif anterior is not None and atual != anterior and any(
+                    limites[p] != tetos_anteriores[p] for p in _PERIODOS):
+                motivo = "a virada semanal mudou o teto antes do CLI"
+            elif bloqueio is not None and bloqueio > agora:
+                motivo = f"conta bloqueada até {bloqueio:%H:%M}"
+            elif min(seletor._folgas(leitura, limites, adicional).values()) < 0:
+                motivo = "uso projetado acima do teto antes do CLI"
+            if motivo and not queima:
+                espera_ate = seletor._proxima_virada(leitura, agora, adicional, interativo,
+                                                     dados_conta=dados_conta, bloqueado_ate=bloqueio)
+        if motivo:
+            liberar(d["ident"])
+    if motivo:
+        raise EsperaIA({"motivo": motivo, "espera_ate": espera_ate}, item=d.get("_item", ""),
+                       etapa=d.get("_etapa", ""), tarefa=d["tarefa"], tamanho=d["tamanho"])
 
 
 def iniciar(d):
@@ -713,7 +759,7 @@ def readmitir(d, *, contas, grupo, leitura_minima, agora=None):
         return {"ok": False, "espera_ate": None, "motivo": "executor indisponível para repetir"}
     for chave in ("ident", "conta", "fabricante", "modelo", "id_cli", "esforco", "camada",
                   "capacidade", "grupo", "grupo_cota", "previsto", "concorrente",
-                  "_chave_cota", "_cfg", "_simulada"):
+                  "_chave_cota", "_cfg", "_simulada", "_admissao_cota", "_virada_queima"):
         if chave in nova:
             d[chave] = nova[chave]
     d.pop("resultado", None)
@@ -736,7 +782,7 @@ def chamada(tarefa, *, interativo, tamanho=None, restricoes=None, agora=None):
     if vira is not None:
         vaga.prazo_claude = min(vira.timestamp(), prazo_anterior or float("inf"))
     try:
-        preparar_tentativa(d, agora=agora)
+        preparar_tentativa(d, agora=agora, revalidar=False)
         yield d
     finally:
         if vira is not None:

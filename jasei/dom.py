@@ -88,11 +88,14 @@ def dom_claude(instrucao, texto, modelo=None, acum=None, *, chat=None, com_model
             quando = Q.quando_tentar(d.get("espera_ate"))
             aviso = f"Sem oferta autorizada para o modelo {modelo}. " if modelo is not None else ""
             return False, aviso + d["motivo"] + (f" Previsão da conta: {quando}." if quando else "")
-        if d["fabricante"] == "claude":
-            with AN.usar_claude_pedido({"slot": d["conta"], "piloto": d}):
-                ok, resposta = _dom_claude(instrucao, texto, d["id_cli"], acum, chat=chat, decisao_piloto=d)
-        else:
-            ok, resposta = _dom_ag(instrucao, texto, d, fundo=chat == 0)
+        try:
+            if d["fabricante"] == "claude":
+                with AN.usar_claude_pedido({"slot": d["conta"], "piloto": d}):
+                    ok, resposta = _dom_claude(instrucao, texto, d["id_cli"], acum, chat=chat, decisao_piloto=d)
+            else:
+                ok, resposta = _dom_ag(instrucao, texto, d, fundo=chat == 0)
+        except AN.EsperaIA as espera:
+            return False, str(espera)
         if ok and "resultado" in d:
             d["resultado"] = "ok"
         return (ok, resposta, d["id_cli"]) if ok and com_modelo else (ok, resposta)
@@ -110,6 +113,8 @@ def _dom_ag(instrucao, texto, d, *, fundo):
                 d["conta"], "", "dom", pedido,
                 [(parte, parte.name)], texto_final=True, modelo_pedido=d["id_cli"], decisao_piloto=d,
                 parar_extra=lambda: DOM["parar"], timeout_s=N.DOM_TIMEOUT_MIN * 60, fundo=fundo)
+    except AN.EsperaIA:
+        raise
     except (OSError, ValueError, AG.SlotIndisponivel) as erro:
         return False, "parado a pedido" if DOM["parar"] else str(erro)[:300]
     return (False, "parado a pedido") if DOM["parar"] else (True, resposta)
@@ -159,6 +164,8 @@ def _dom_claude(instrucao, texto, modelo, acum, *, chat, decisao_piloto=None):
                 saida, _ = DOM["proc"].communicate()
                 codigo = -1
                 saida = (saida or "") + f"\npassou de {N.DOM_TIMEOUT_MIN} min e foi interrompido"
+    except AN.EsperaIA:
+        raise
     except Exception as e:
         return False, str(e)[:200]
     finally:

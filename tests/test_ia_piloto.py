@@ -174,6 +174,9 @@ class PilotoTests(unittest.TestCase):
     def test_conta2_monta_ambiente_e_contabiliza_sem_trocar_ativa(self):
         perfil = self.base / "perfil2"
         perfil.mkdir()
+        self.leituras.return_value = {"conta2": {
+            "valida": True, "janela": .10, "semana": .10, "lido_em": datetime.now(),
+        }}
         self.mock(CC, "ler", return_value={"ativo": "conta1", "perfis": [
             {"id": "conta1", "dir": str(self.base / "perfil1")}, {"id": "conta2", "dir": str(perfil)}]})
         usar = self.mock(CC, "usar")

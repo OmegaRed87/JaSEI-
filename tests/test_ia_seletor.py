@@ -1,5 +1,7 @@
 """Relógio simulado para a configuração, as cotas e a escolha de ofertas."""
 import json
+import subprocess
+import sys
 import tempfile
 import unittest
 from copy import deepcopy
@@ -79,6 +81,21 @@ class SeletorTests(unittest.TestCase):
         self.leitura("conta1", 0)
         self.leitura("conta3", 0.25)
         self.assertEqual("conta3", self.escolher()["conta"])
+
+    def test_espera_termina_na_abertura_da_rotina_antes_da_janela(self):
+        self.agora = AGORA.replace(hour=21, minute=59)
+        self.leitura("conta1", .50, janela_vira=self.agora.replace(hour=23, minute=0))
+        escolha = self.escolher(interativo=False)
+        self.assertFalse(escolha["ok"])
+        self.assertEqual(escolha["espera_ate"], self.agora + timedelta(minutes=1))
+
+    def test_espera_encontra_a_rampa_entre_as_viradas(self):
+        self.leitura("conta1", 0, semana=.13, semana_vira=self.agora + timedelta(days=7),
+                     janela_vira=self.agora + timedelta(hours=5))
+        self.custos["conta1", "opus"] = (.10, .022)
+        escolha = self.escolher(interativo=False)
+        self.assertFalse(escolha["ok"])
+        self.assertEqual(escolha["espera_ate"], self.agora + timedelta(minutes=30))
 
     def test_reta_final_tem_prioridade_sobre_janela_aberta(self):
         self.leitura("conta1", 0.25)
@@ -272,6 +289,12 @@ class SeletorTests(unittest.TestCase):
 
 
 class CatalogoTests(unittest.TestCase):
+    def test_catalogo_importa_em_processo_novo(self):
+        resultado = subprocess.run(
+            [sys.executable, "-c", "from jasei.ia import catalogo; assert catalogo.normalizar_tarefa('plano') == 'melhoria'"],
+            cwd=Path(__file__).resolve().parents[1], capture_output=True, text=True, check=False, timeout=30)
+        self.assertEqual(resultado.returncode, 0, resultado.stderr)
+
     def test_validar_modelo_inexistente(self):
         cfg = deepcopy(catalogo.PADRAO)
         cfg["camadas"]["ponta"].append("inexistente")

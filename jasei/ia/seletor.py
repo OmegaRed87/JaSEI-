@@ -18,17 +18,30 @@ def _folgas(leitura, tetos, adicional):
     }
 
 
+def _tetos_da_oferta(leitura, agora, interativo, dados_conta):
+    limites = cotas.tetos(leitura, agora, noite=cotas.noite(agora), interativo=interativo)
+    if catalogo.em_teste(dados_conta, agora):
+        limites["janela"] = min(limites["janela"], 0.70)
+    return limites
+
+
 def _proxima_virada(leitura, agora, adicional, interativo, *, dados_conta, bloqueado_ate,
                     elegivel=None, disponivel_ate=None):
     viradas = {leitura[f"{periodo}_vira"] for periodo in _PERIODOS
                if leitura.get(f"{periodo}_vira") is not None and leitura[f"{periodo}_vira"] > agora}
     if bloqueado_ate is not None and bloqueado_ate > agora:
         viradas.add(bloqueado_ate)
-    semana = leitura["semana_vira"]
+    futura = leitura.copy()
+    semana = cotas.proxima_virada_semanal(leitura["semana_vira"], agora)
+    futura["semana_vira"] = semana
+    if semana is not None:
+        viradas.add(semana)
+    if not interativo:
+        viradas.update(Q.proxima(hora, agora) for hora in (N.ROTINA_HORA, N.ROTINA_FIM, "08:00"))
     if semana is not None and not interativo:
         viradas.update(v for v in (Q.inicio_reta_final(semana), semana - timedelta(hours=N.JANELA_CLAUDE_H))
                        if agora < v < semana)
-    futura = leitura.copy()
+        viradas.update(agora + timedelta(minutes=30 * passo) for passo in range(1, 49))
     for virada in sorted(viradas):
         if disponivel_ate is not None and virada >= disponivel_ate:
             break
@@ -40,9 +53,7 @@ def _proxima_virada(leitura, agora, adicional, interativo, *, dados_conta, bloqu
             continue
         if bloqueado_ate is not None and virada < bloqueado_ate:
             continue
-        limites = cotas.tetos(futura, virada, noite=cotas.noite(virada), interativo=interativo)
-        if catalogo.em_teste(dados_conta, virada):
-            limites = {**limites, "janela": min(limites["janela"], 0.70)}
+        limites = _tetos_da_oferta(futura, virada, interativo, dados_conta)
         if min(_folgas(futura, limites, adicional).values()) >= 0:
             return virada
     return None
@@ -90,7 +101,6 @@ def escolher(tarefa, *, interativo, agora, cfg, leituras, inventario, custo,
     uso_recente = uso_recente or {}
     contas_ok = set(restricoes["contas"]) if restricoes and restricoes.get("contas") is not None else None
     modelos_ok = set(restricoes["modelos"]) if restricoes and restricoes.get("modelos") is not None else None
-    noite = cotas.noite(agora)
     descartes, bloqueadas = {}, []
     melhor = None
     for camada in catalogo.camadas_da_tarefa(cfg, tarefa):
@@ -124,10 +134,7 @@ def escolher(tarefa, *, interativo, agora, cfg, leituras, inventario, custo,
             if bloqueado_ate is not None and bloqueado_ate > agora:
                 descartes[oferta] = f"conta bloqueada até {bloqueado_ate:%H:%M}"
             leitura = {**leitura, "conta": conta}
-            limite = cotas.tetos(leitura, agora, noite=noite, interativo=interativo)
-            # 2026-12-08 (dono): conta em período de teste limita a janela a 70 % em qualquer horário.
-            if catalogo.em_teste(dados_conta, agora):
-                limite = {**limite, "janela": min(limite["janela"], 0.70)}
+            limite = _tetos_da_oferta(leitura, agora, interativo, dados_conta)
             folgas = _folgas(leitura, limite, adicional)
             # 13/12/2026 (dono): no aviso, mostra a oferta mais perto de caber e a folga antes da chamada.
             bloqueada = oferta in descartes

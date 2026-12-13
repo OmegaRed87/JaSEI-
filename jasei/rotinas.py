@@ -248,8 +248,9 @@ def seguir_sem_ia(espera):
     repescagem do fim da rotina (_repescar_sem_ia), tentada até o fim do horário; o resto, para a próxima noite."""
     with ROTINA_TRAVA:
         registro = _estado_espera(espera, ROTINA.get("ultima", ""), espera.etapa or ROTINA.get("etapa") or "analise")
-        grupo = "profundas" if registro["etapa"] == "profundas" else None if registro["etapa"] == "saidas" else "caixas"
-        repescar = set(ROTINA.get("repescar") or []) | ({grupo} if grupo else set())
+        etapa = registro["etapa"]
+        grupo = etapa if etapa in ("profundas", "saidas") else "caixas"
+        repescar = set(ROTINA.get("repescar") or []) | {grupo}
         gravar_rotina(espera_ia=None, repescar=sorted(repescar))
     N.evento("rotina_sem_ia", **registro)
     _avisar_recusa_repetida(espera, registro["noite"], registro["etapa"])
@@ -358,6 +359,8 @@ def _repescar_sem_ia():
                             seguir_sem_ia(resultado)
             finally:
                 ROTINA["analisando_caixas"] = False
+        if "saidas" in pendentes and AN.dentro_da_rotina(margem_min=5):
+            _revisar_saidas_da_noite(ROTINA.get("ultima", ""), retomar=True)
         if "profundas" in pendentes and AN.dentro_da_rotina(margem_min=5):
             try:
                 aprofundar_ate_o_fim(painel)
@@ -1488,13 +1491,15 @@ def contas_da_queima_diurna(agora):
     if cotas.noite(agora) or AN.rotina_estendida(agora) or not AN.piloto.ligado():
         return {}
     leituras = AN.piloto.leituras_com_login(AN.piloto.contas_com_login(catalogo.ler_piloto()), agora)
+    tarefas = [t for t in ("analise", "minuciosa") if AN.piloto.no_piloto(t)]
     contas = {}
     for conta, leitura in leituras.items():
-        # 13/12/2026: conta já no limite da semana não entra (senão suspende o fundo das outras até a virada).
         viradas = [vira for uso in (leitura, *(leitura.get("grupos") or {}).values())
-                   if cotas._leitura_valida(uso) and (vira := cotas.virada_da_queima_diurna(uso, agora))
-                   and uso["semana"] < cotas.tetos(uso, agora, noite=False, interativo=False)["semana"]]
-        if viradas:
+                   if cotas._leitura_valida(uso) and (vira := cotas.virada_da_queima_diurna(uso, agora))]
+        restricoes = {"contas": [conta], "queima_diurna": True}
+        if viradas and any(AN.piloto.consultar(t, interativo=False, agora=agora,
+                                             tamanho={"arquivos": 0, "bytes": 0}, restricoes=restricoes)["ok"]
+                           for t in tarefas):
             contas[conta] = max(viradas)
     return contas
 
@@ -1516,24 +1521,22 @@ def _alvo_da_queima_diurna():
     resolvidos = set()
     if AN.piloto.no_piloto("analise"):
         comando = "analisar-processo.md"
-        primeiro = None
+        candidatos = []
         for unidade in unidades:
             with sei_unidades.usar(unidade):
                 retirados = AN.retirar_resolvidos_da_fila(AN.ler_fila_da_noite())
                 resolvidos.update((unidade, so_digitos(n)) for n in retirados)
-                if primeiro is None:
-                    numero = min((n for n in AN.pendentes_da_noite() if disponivel(unidade, n, comando)),
-                                 key=AN.chave_fila_processo, default=None)
-                    if numero is not None:
-                        primeiro = unidade, numero, comando
-        if primeiro is not None:
-            return primeiro
+                candidatos.extend((AN.chave_fila_processo(n), unidade, n, comando)
+                                  for n in AN.pendentes_da_noite() if disponivel(unidade, n, comando))
+        if candidatos:
+            return min(candidatos, key=lambda item: item[0])[1:]
         for unidade in unidades:
             with sei_unidades.usar(unidade):
                 inscritas = AN.inscrever_triagens_antigas(queima_diurna=True)
-                for numero in inscritas:
-                    if disponivel(unidade, numero, comando):
-                        return unidade, numero, comando
+                candidatos.extend((AN.chave_fila_processo(n), unidade, n, comando)
+                                  for n in inscritas if disponivel(unidade, n, comando))
+        if candidatos:
+            return min(candidatos, key=lambda item: item[0])[1:]
     if AN.piloto.no_piloto("minuciosa"):
         comando = "analisar-minucioso.md"
         for unidade, numero in candidatos_minuciosa():
@@ -1628,12 +1631,10 @@ def laco_fundo():
     ultima_pausa = ""
     while True:
         try:
-            # 13/12/2026 (dono): a passagem da queima fica com a lista de contas em reta, mesmo se faltar folga.
             contas = contas_da_queima_diurna(datetime.now()) if N.ANALISE_ATIVA and not N.KILL["ativo"] else {}
-            if contas:
-                fez = (not ROTINA.get("em_curso") and not MINUC["ativa"] and not N.tarefa.ocupada()
-                       and time.time() >= CM.fundo_pausado_ate() and queima_diurna(contas))
-                time.sleep(20 if fez else 300)
+            if (contas and not ROTINA.get("em_curso") and not MINUC["ativa"] and not N.tarefa.ocupada()
+                    and time.time() >= CM.fundo_pausado_ate() and queima_diurna(contas)):
+                time.sleep(20)
                 continue
             usar_piloto = AN.piloto.no_piloto("minuciosa")
             aguardando_noite = espera_rotina_ativa(ROTINA.get("espera_ia")) and AN.dentro_da_rotina()
@@ -1728,44 +1729,48 @@ def _fundo_pelo_piloto(falhas):
     if espera:
         if _hora_espera(espera) > agora or espera["noite"] and not AN.dentro_da_rotina(agora=agora):
             return
-        unidade, numero = espera["unidade"], espera["item"]
         ler_uso_de_todas(frescas=True)
-    else:
-        if AN.piloto.no_piloto("triagem"):
-            for sigla in CM.unidades_coletadas():
-                chave = ("_triagem_ate", sigla)
-                if time.time() <= falhas.get(chave, 0):
-                    continue
-                with sei_unidades.usar(sigla):
-                    pend = AN.contar_sem_analise()
-                    if pend:
-                        triagem_prioritaria(pend)
-                        falhas[chave] = time.time() + 1800
-                        return
-        fila = [n for n in candidatos_minuciosa() if falhas.get(n, 0) < 2]
-        if not fila:
-            return
-        unidade, numero = fila[0]
-    with sei_unidades.usar(unidade):
-        if espera and (unidade, numero) not in candidatos_minuciosa():
-            gravar_rotina(espera_fundo_ia=None)
-            return
-        res = minuciosa_de_fundo(numero, origem)
-    if isinstance(res, AN.EsperaIA):
+    elif AN.piloto.no_piloto("triagem"):
+        for sigla in CM.unidades_coletadas():
+            chave = ("_triagem_ate", sigla)
+            if time.time() <= falhas.get(chave, 0):
+                continue
+            with sei_unidades.usar(sigla):
+                pend = AN.contar_sem_analise()
+                if pend:
+                    triagem_prioritaria(pend)
+                    falhas[chave] = time.time() + 1800
+                    return
+    recusas = []
+    for unidade, numero in candidatos_minuciosa():
+        if falhas.get((unidade, numero), 0) >= 2:
+            continue
+        with sei_unidades.usar(unidade):
+            res = minuciosa_de_fundo(numero, origem)
+        if isinstance(res, AN.EsperaIA):
+            recusas.append(res)
+            continue
+        if res == "pulado":
+            falhas[unidade, numero] = 2
+            continue
+        if res != "parado":
+            if espera:
+                gravar_rotina(espera_fundo_ia=None)
+                if espera["noite"]:
+                    N.evento("uso_noite_parada", etapa="retomou", origem=origem, noite=espera["noite"],
+                             unidade=unidade, item=numero)
+            if res == "erro":
+                falhas[unidade, numero] = 2
+        return
+    if recusas:
         noite = f"noite {AN.data_da_noite(agora).isoformat()}" if AN.dentro_da_rotina(agora=agora) else ""
-        nova = _estado_espera(res, noite, origem)
+        nova = _estado_espera(AN.primeira_espera(recusas), noite, origem)
         if nova != espera:
             gravar_rotina(espera_fundo_ia=nova)
             if noite:
                 N.evento("uso_noite_parada", **nova)
-    elif res != "parado":
-        if espera:
-            gravar_rotina(espera_fundo_ia=None)
-            if espera["noite"]:
-                N.evento("uso_noite_parada", etapa="retomou", origem=origem, noite=espera["noite"],
-                         unidade=unidade, item=numero)
-        if res in ("erro", "pulado"):
-            falhas[unidade, numero] = 2
+    elif espera:
+        gravar_rotina(espera_fundo_ia=None)
 
 
 def minuciosa_continua():
@@ -1794,7 +1799,7 @@ def _minuciosa_continua():
                      msg=None, painel=painel)
     gravar_execucao()
     N.evento("minuciosa_continua", etapa="inicio")
-    falhas, vazias = {}, 0
+    falhas, recusas, vazias = {}, {}, 0
     try:
         _painel_minuc()
         while not MINUC["parar"]:
@@ -1807,28 +1812,32 @@ def _minuciosa_continua():
             if espera and guardado not in fila:
                 gravar_rotina(espera_continua_ia=None)
                 espera = None
-            unidade, numero = candidato = guardado if espera else fila[0]
             if espera:
                 segundos = (_hora_espera(espera) - datetime.now()).total_seconds()
                 if segundos > 0:
-                    MINUC["atual"] = numero
+                    MINUC["atual"] = guardado[1]
                     _esperar(segundos, f"Próxima tentativa em {Q.quando_tentar(espera['espera_ate'])}.")
                     continue
                 ler_uso_de_todas(frescas=True)
+                recusas.clear()
+            candidato = next((n for n in fila if n not in recusas), None)
+            if candidato is None:
+                noite = f"noite {AN.data_da_noite().isoformat()}" if AN.dentro_da_rotina() else ""
+                estado = _estado_espera(AN.primeira_espera(recusas[n] for n in fila), noite, "continua")
+                gravar_rotina(espera_continua_ia=estado)
+                if noite:
+                    N.evento("uso_noite_parada", **estado)
+                continue
+            unidade, numero = candidato
             MINUC.update(atual=numero, situacao="")
             _painel_minuc()
             inicio_p = time.time()
             with sei_unidades.usar(unidade):
                 res = minuciosa_de_fundo(numero, origem="continua")
             if isinstance(res, AN.EsperaIA):
-                noite = f"noite {AN.data_da_noite().isoformat()}" if AN.dentro_da_rotina() else ""
-                estado = _estado_espera(res, noite, "continua")
-                if estado != espera:
-                    gravar_rotina(espera_continua_ia=estado)
-                    if noite:
-                        N.evento("uso_noite_parada", **estado)
-                _esperar(max(1, (_hora_espera(estado) - datetime.now()).total_seconds()),
-                         f"Tarefa guardada. Próxima tentativa em {Q.quando_tentar(estado['espera_ate'])}.")
+                recusas[candidato] = res
+                if espera:
+                    gravar_rotina(espera_continua_ia=None)
                 continue
             if espera:
                 gravar_rotina(espera_continua_ia=None)
@@ -1934,16 +1943,6 @@ def interromper_fundo(inicio=None, *, local=False):
             except ProcessLookupError:
                 pass
         return True
-
-
-def dias_sem_andamento(reg):
-    datas = []
-    for a in reg.get("andamentos", []):
-        try:
-            datas.append(datetime.strptime(str(a.get("data", ""))[:10], "%d/%m/%Y"))
-        except ValueError:
-            pass
-    return (datetime.now() - max(datas)).days if datas else 9999
 
 
 # 2026-10-24.6: processo com análise profunda que recebe documento de projeto novo (reapresentação com planta,
@@ -2102,12 +2101,8 @@ def _candidatos_da_unidade(*, com_chave=False):
         volta = corrigida or reapresentado or bool(estado)
         if (profunda or so_digitos(reg.get("numero", "")) in interrompidas) and not volta:
             continue
-        classe = a.get("classificacao")
-        if not AN.judicial_ou_controle(a):
-            if classe in (None, "", "Sem classificação"):
-                continue
-            if not volta and classe not in N.CLASSES_PROFUNDA_AUTO:
-                continue
+        if not volta and not AN.judicial_ou_controle(a) and a.get("classificacao") not in N.CLASSES_PROFUNDA_AUTO:
+            continue
         lista.append((AN.chave_fila(a, reg_recente or reg), reg["numero"]))
     lista.sort(key=lambda item: item[0])
     # Sem duas análises do mesmo processo ao mesmo tempo.
@@ -2581,6 +2576,47 @@ def montar_resumo_noite(inicio, fim, eventos, registro, uso_inicio, *, saidas, p
     return _partes_resumo_noite(["\n".join(cab), *contas, *rodape, *sistema])
 
 
+def _revisar_saidas_da_noite(noite, *, retomar):
+    rev = (ROTINA.get("revisoes_validas") or 0) if retomar else 0
+    problemas = (ROTINA.get("revisoes_alertas") or 0) if retomar else 0
+    revisoes = dict(ROTINA.get("revisoes_por_caixa") or {}) if retomar else {}
+    recusada = False
+    gravar_rotina(etapa="saidas")
+    N.evento("rotina", etapa="saidas")
+    for sigla in CM.unidades_coletadas():
+        if N.tarefa_interrompida() or not AN.dentro_da_rotina(5):
+            break
+        ja_feitas = revisoes.get(sigla, 0)
+        limite = N.ROTINA_REVISOES_SAIDA
+        if ja_feitas is None:
+            continue
+        if limite and ja_feitas >= limite:
+            recusada = True
+            continue
+        with sei_unidades.usar(sigla):
+            painel = N.Painel(f"Rotina da noite · saídas · {sigla}", "📤")
+            N.tarefa.painel = painel
+            feitas, alertas, interrompida = AN.revisar_saidas(
+                max(0, limite - ja_feitas), painel=painel, na_rotina=True)
+        rev += feitas
+        problemas += len(alertas)
+        local = N.tarefa.consumir_parada_local()
+        if retomar:
+            revisoes[sigla] = ja_feitas + feitas if interrompida or local else None
+            gravar_rotina(revisoes_por_caixa=revisoes, revisoes_validas=rev, revisoes_alertas=problemas)
+        if isinstance(interrompida, AN.EsperaIA):
+            interrompida.etapa = "saidas"
+            seguir_sem_ia(interrompida)
+            recusada = True
+            continue
+        if interrompida and not local:
+            break
+    else:
+        if not recusada and not N.tarefa_interrompida():
+            gravar_rotina(saidas_feitas=noite)
+    return rev, problemas
+
+
 def rotina_continuar(pular_saidas=False, *, da_fila=False, pular_profundas=False):
     """Depois da varredura e da análise da caixa: verifica as saídas e faz análises profundas até ROTINA_FIM.
     Se o limite do plano do Claude acabar, rodar_claude espera e tenta de novo de 10 em 10 minutos.
@@ -2607,37 +2643,7 @@ def rotina_continuar(pular_saidas=False, *, da_fila=False, pular_profundas=False
         N.tarefa.prazo_claude = AN.fim_da_noite().timestamp()
     try:
         if not pular_saidas:
-            gravar_rotina(etapa="saidas")
-            N.evento("rotina", etapa="saidas")
-            revisoes = dict(ROTINA.get("revisoes_por_caixa") or {}) if retomar_saidas else {}
-            for sigla in CM.unidades_coletadas():
-                if N.tarefa_interrompida() or not AN.dentro_da_rotina(5):
-                    break
-                ja_feitas = revisoes.get(sigla, 0)
-                limite = N.ROTINA_REVISOES_SAIDA
-                if ja_feitas is None or (limite and ja_feitas >= limite):
-                    continue
-                with sei_unidades.usar(sigla):
-                    painel = N.Painel(f"Rotina da noite · saídas · {sigla}", "📤")
-                    N.tarefa.painel = painel
-                    feitas, alertas, interrompida = AN.revisar_saidas(
-                        max(0, limite - ja_feitas), painel=painel, na_rotina=True)
-                rev += feitas
-                problemas += len(alertas)
-                local = N.tarefa.consumir_parada_local()
-                if retomar_saidas:
-                    revisoes[sigla] = ja_feitas + feitas if interrompida or local else None
-                    gravar_rotina(revisoes_por_caixa=revisoes, revisoes_validas=rev, revisoes_alertas=problemas)
-                if local:
-                    continue
-                if isinstance(interrompida, AN.EsperaIA):
-                    seguir_sem_ia(interrompida)
-                    break
-                # 2026-12-09 (dono): uma revisão com erro encerra as saídas; a rotina pode seguir.
-                if interrompida:
-                    break
-            if not N.tarefa_interrompida():
-                gravar_rotina(saidas_feitas=noite)
+            rev, problemas = _revisar_saidas_da_noite(noite, retomar=retomar_saidas)
         if N.tarefa_interrompida() or not ROTINA.get("em_curso"):
             return
         if not pular_profundas:
@@ -2666,6 +2672,9 @@ def rotina_continuar(pular_saidas=False, *, da_fila=False, pular_profundas=False
                 gravar_rotina(etapa="pontos")
             PZ.conferir_pontos_da_noite()
         _repescar_sem_ia()
+        if retomar_saidas:
+            rev = ROTINA.get("revisoes_validas") or rev
+            problemas = ROTINA.get("revisoes_alertas") or problemas
         if N.tarefa_interrompida() or not ROTINA.get("em_curso"):
             return
         N.evento("rotina", etapa="fim", saidas=rev, profundas=minuc, fila=total)

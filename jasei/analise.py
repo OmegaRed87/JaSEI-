@@ -10,7 +10,7 @@ from sei_resumo import preservar_distribuicao, somente_registros_distribuicao, t
 from sei_texto import documento_editavel, so_digitos  # noqa: E402
 from sei_arquivo import gravar_atomico
 from sei_resumo import (REFERENCIA_CONTEXTO_RELACIONADOS, RE_LEITURA_FALTOU, achar_pasta_relacionada,
-                        _extrair_dias, _parse_data_ext, cobertura_com_lacunas, ler_json, sem_acento_txt)
+                        _extrair_dias, _parse_data_ext, _prazo_eh_urgente, cobertura_com_lacunas, ler_json, sem_acento_txt)
 from sei_visibilidade import _unidades_do_tramite
 from sei_visibilidade import (CAMPO_SERVIDORES_DONO, CAMPOS_SERVIDORES, inspecionar_coletas,
                               ocorrencias_servidores)
@@ -1326,6 +1326,8 @@ def _executar_claude(instrucao, painel, tarefa, *, modelo=None):
                     proc.kill()
                     proc.communicate()
                     raise
+    except EsperaIA:
+        raise
     except Exception as e:
         if pedido.get("area") and isinstance(e, OSError):
             return -3, "CLI_INDISPONIVEL", None
@@ -1767,6 +1769,7 @@ def admitir_ia(tarefa, *, interativo, pasta=None, tamanho=None, restricoes=None,
     with piloto.chamada(tarefa, interativo=interativo, **opcoes) as d:
         if not d["ok"]:
             raise EsperaIA(d, item=item, etapa=etapa, tarefa=tarefa, tamanho=opcoes.get("tamanho"))
+        d["_item"], d["_etapa"] = item, etapa
         if restricoes and restricoes.get("esforco") is not None:
             d["esforco"] = restricoes["esforco"]
         RT.registrar_retomada_ia(item)
@@ -3943,30 +3946,31 @@ def analisar_caixa_em_lotes(so_novidades=False, lotes_max=None, lote=None, pular
         if not FP.aguardar_vaga(tarefa, "análise da caixa", lambda: N.KILL["ativo"]):
             return
     acompanha_rotina = not RT.ROTINA.get("analisando_caixas")
+    progresso = set()
     try:
         try:
             if acompanha_rotina and RT.ROTINA["em_curso"]:
                 RT.gravar_rotina(etapa="analise")
             ULTIMO_LOTE["parado"] = False
             resultado = _analisar_caixa_em_lotes(so_novidades, lotes_max, lote, pular_novidades, planilha,
-                                                 manter_tarefa=manter_tarefa)
+                                                 manter_tarefa=manter_tarefa, progresso=progresso)
         finally:
             if not manter_tarefa and tarefa.dono is threading.current_thread():
                 tarefa.parar = False
                 tarefa.liberar()
-        if isinstance(resultado, EsperaIA):
-            if acompanha_rotina and RT.ROTINA["em_curso"]:
-                RT.seguir_sem_ia(resultado)     # 12/12 (dono): sem IA, a rotina segue (rotina_continuar no finally)
-            return resultado
         if acompanha_rotina and RT.ROTINA["em_curso"] and ULTIMO_LOTE["parado"]:   # parada da rodada vale para a noite
             RT.gravar_rotina(em_curso=False, etapa="interrompida", parou_em="analise")
         if manter_tarefa:
             tarefa.consumir_parada_local()
         if acompanha_rotina and RT.ROTINA["em_curso"]:
-            espera = analisar_fila_da_noite(tarefa_ocupada=manter_tarefa)
-            if isinstance(espera, EsperaIA):
+            fila = analisar_fila_da_noite(tarefa_ocupada=manter_tarefa, progresso=progresso)
+            esperas = [r for r in (resultado, fila) if isinstance(r, EsperaIA)]
+            if esperas and not progresso:
+                espera = primeira_espera(esperas)
                 RT.seguir_sem_ia(espera)
                 return espera
+        elif isinstance(resultado, EsperaIA):
+            return resultado
     finally:
         if acompanha_rotina and RT.ROTINA["em_curso"]:
             N.em_thread(RT.depois_da_tarefa, RT.rotina_continuar)
@@ -4048,18 +4052,30 @@ def _estoque_triagens():
 def chave_fila(analise, dados):
     # 13/12/2026 (dono): a triagem tem os mesmos campos de prioridade da análise completa.
     motivo = analise.get("prioridade_motivo")
-    grupo = (0 if judicial_ou_controle(analise) else 1 if motivo == "cobranca"
-             else 2 if motivo in ("prazo_proximo", "licitacao_prazo") else 3)
-    externo = analise.get("prazo_externo")
-    prazo = _parse_data_ext(externo.get("prazo")) if isinstance(externo, dict) else None
+    campos = [analise.get("prazo")]
+    for nome in ("prazo_externo", "fase_licitacao"):
+        if isinstance(secao := analise.get(nome), dict):
+            campos.append(secao.get("prazo"))
+    prazo = min((data for valor in campos if (data := _parse_data_ext(valor))), default=None)
+    urgente = motivo in ("prazo_proximo", "licitacao_prazo") or _prazo_eh_urgente(prazo, date.today())
+    grupo = 0 if judicial_ou_controle(analise) else 1 if motivo == "cobranca" else 2 if urgente else 3
     dias = _extrair_dias(dados)
     return grupo, prazo or date.max, -(dias if dias is not None else -1)
 
 
+def _chave_fila_da_pasta(pasta):
+    if not pasta:
+        return chave_fila({}, {})
+    dados = ler_json(pasta / "dados.json")
+    analise = _ler_analise_da_pasta(pasta)
+    if not analise or somente_registros_distribuicao(analise):
+        anterior = ler_json(pasta / "analise_anterior.json")
+        analise = anterior if isinstance(anterior, dict) else {}
+    return chave_fila(analise, dados)
+
+
 def chave_fila_processo(numero):
-    pasta = pasta_do_processo(numero)
-    dados = ler_json(pasta / "dados.json") if pasta else {}
-    return chave_fila(_ler_analise_da_pasta(pasta), dados)
+    return _chave_fila_da_pasta(pasta_do_processo(numero))
 
 
 def inscrever_triagens_antigas(limite=TRIAGENS_POR_NOITE, *, queima_diurna=False):
@@ -4160,8 +4176,10 @@ def _lote_individual():
     return (not achar_claude() or not CC.permite_com_troca(previsto=Q.custo_previsto("caixa"))[0]) and gemini_no_rodizio()
 
 
-def _executar_lote(tipo, argumento, alvos, painel, pode_continuar, *, somente_gravadas=False):
+def _executar_lote(tipo, argumento, alvos, painel, pode_continuar, *, somente_gravadas=False, progresso=None):
     pendentes = [(numero, pasta) for numero, pasta in alvos if pasta]
+    if tipo != "triagem":
+        pendentes.sort(key=lambda item: _chave_fila_da_pasta(item[1]))
     lote = tipo, pendentes, somente_gravadas
     # 2026-12-08 (dono): cada processo elegível recebe sua própria oferta no piloto.
     comando = "triar-processo.md" if tipo == "triagem" else "analisar-processo.md"
@@ -4169,10 +4187,17 @@ def _executar_lote(tipo, argumento, alvos, painel, pode_continuar, *, somente_gr
     if not usar_piloto and not _lote_individual():
         inicio = time.time()
         try:
-            codigo, saida = rodar_claude(instrucao_de("analisar-caixa.md", argumento), painel, lote_noite=lote)
+            instrucao = instrucao_de("analisar-caixa.md", argumento)
+            if tipo != "triagem":
+                ordem = ", ".join(n for n, _ in pendentes if N.RE_NUM_PROC.fullmatch(n))
+                if ordem:
+                    instrucao += "\n\nPriorize os processos pendentes nesta ordem: " + ordem
+            codigo, saida = rodar_claude(instrucao, painel, lote_noite=lote)
         finally:
             carimbar_lote(inicio)
         if not (codigo and Q.erro_de_cota(saida) and gemini_no_rodizio()):
+            if progresso is not None and codigo == 0 and pendentes:
+                progresso.add("triagem" if tipo == "triagem" else "novidades")
             return codigo, Q.explicar_claude(codigo, saida) if codigo else ""
 
     erro = ""
@@ -4219,6 +4244,8 @@ def _executar_lote(tipo, argumento, alvos, painel, pode_continuar, *, somente_gr
         else:
             fora_do_claude = not achar_claude() or not CC.permite_com_troca(previsto=Q.custo_previsto(custo))[0]
             ok, detalhe = analisar_processo_agora(numero, painel, comando=comando, so_gemini=fora_do_claude)
+        if progresso is not None and (usar_piloto or ok):
+            progresso.add(etapa)
         if not ok:
             erro = detalhe
     if recusas and not coube:
@@ -4315,7 +4342,7 @@ def cartoes_da_leve(novos, triados):
             N.enviar(texto, html=True, botoes=CM._filtrar(teclado))
 
 
-def analisar_fila_da_noite(*, tarefa_ocupada=False, recuperacao_diurna=False):
+def analisar_fila_da_noite(*, tarefa_ocupada=False, recuperacao_diurna=False, progresso=None):
     """Rotina: analisa os processos que a conferência leve coletou de dia e deixou para a noite."""
     if not recuperacao_diurna:
         try:
@@ -4365,6 +4392,8 @@ def analisar_fila_da_noite(*, tarefa_ocupada=False, recuperacao_diurna=False):
                 recusas.append(detalhe)
                 continue
             coube = True
+            if progresso is not None:
+                progresso.add("fila")
             if ok:
                 feitos.append(n)
             tarefa.consumir_parada_local()
@@ -4390,7 +4419,7 @@ def analisar_fila_da_noite(*, tarefa_ocupada=False, recuperacao_diurna=False):
 
 
 def _analisar_caixa_em_lotes(so_novidades=False, lotes_max=None, lote=None, pular_novidades=False, planilha=False,
-                             *, manter_tarefa=False, na_rotina=False, dia_novidades=None):
+                             *, manter_tarefa=False, na_rotina=False, dia_novidades=None, progresso=None):
     """/analisar: 1) novidades da última varredura (novos e com andamento novo);
     2) todos os processos da caixa ainda sem análise, em lotes, até zerar.
     Uma mensagem só, editada com a barra. Para pelo botão do painel ou se um lote não avançar
@@ -4408,6 +4437,8 @@ def _analisar_caixa_em_lotes(so_novidades=False, lotes_max=None, lote=None, pula
     def pode_continuar():
         return not (N.KILL["ativo"] or tarefa.parar) and (not na_rotina or dentro_da_rotina(margem_min=5))
     resumo_final, icone = "", "✅"
+    progresso = set() if progresso is None else progresso
+    recusas = []
     try:
         if na_rotina:
             tarefa.prazo_claude = fim_da_noite().timestamp()
@@ -4428,19 +4459,20 @@ def _analisar_caixa_em_lotes(so_novidades=False, lotes_max=None, lote=None, pula
                 alvos = (_pastas_novidades(dia_novidades) if pend is None else
                          ((n, pasta_do_processo(n)) for n in pend))
                 codigo, saida = _executar_lote("completa", dia_novidades or "", alvos, painel, pode_continuar,
-                                              somente_gravadas=pend is None)
+                                              somente_gravadas=pend is None, progresso=progresso)
             if codigo != 0:
-                # 2026-12-09 (dono): a unidade com novidades incompletas pula a triagem.
                 icone = "⚠️"
                 resumo_final += str(saida) + " "
-                return saida if isinstance(saida, EsperaIA) else False
+                if not isinstance(saida, EsperaIA):
+                    return False
+                recusas.append(saida)
             if so_novidades or N.tarefa_atual().parar:
                 resumo_final += ("Novidades analisadas." if pend != [] else "") if codigo == 0 else ""
-                return
+                return primeira_espera(recusas)
         inicial = antes = contar_sem_analise()
         n_lote = 0
         piloto_triagem = piloto.no_piloto("triagem")
-        tentados, recusas, coube = set(), [], False
+        tentados = set()
         while antes and pode_continuar() and (lotes_max is None or n_lote < lotes_max):
             if tarefa is N.analise_da_fila and not FP.ceder(
                     tarefa, lambda: N.KILL["ativo"] or (na_rotina and not dentro_da_rotina(margem_min=5))):
@@ -4456,21 +4488,21 @@ def _analisar_caixa_em_lotes(so_novidades=False, lotes_max=None, lote=None, pula
                     break
                 # 13/12/2026 (dono): um lote recusado não esconde os próximos lotes da passagem.
                 tentados.update(numero for numero, _ in alvos)
-            codigo, saida = _executar_lote("triagem", f"pendentes {lote}", alvos, painel, pode_continuar)
+            codigo, saida = _executar_lote("triagem", f"pendentes {lote}", alvos, painel, pode_continuar,
+                                          progresso=progresso)
             if isinstance(saida, EsperaIA):
                 recusas.append(saida)
                 continue
             if codigo == -3:
                 break
             depois = contar_sem_analise()
-            coube = True
             if antes - depois <= 0 and not piloto_triagem:
                 icone = "⚠️"
                 resumo_final = (f"O lote {n_lote} não analisou nenhum processo. {saida} "
                                 f"Faltam {N.plural(antes, 'processo')}; mande /analisar mais tarde para continuar.")
                 break
             antes = depois
-        if recusas and not coube:
+        if recusas and not progresso:
             espera = primeira_espera(recusas)
             resumo_final, icone = str(espera), "⏳"
             return espera
@@ -4618,17 +4650,18 @@ def revisar_saidas(limite=N.ROTINA_REVISOES_SAIDA, ao_terminar=None, painel=None
     if na_rotina and piloto.no_piloto("revisao"):
         fila = RT.priorizar_item_ia(fila, "saidas",
                                     lambda item: {"processo": item[1], "remessa": item[3]} if item[3] else item[1])
-    fila = fila[:limite] if limite else fila
     if na_rotina and not fila:
         return 0, [], False
     feitos, problemas = 0, []
     painel = painel or N.Painel("Verificação das saídas", "📤")
-    interrompida = False
+    interrompida, recusas = False, []
 
     def parar():
         return N.KILL["ativo"] or (na_rotina and not dentro_da_rotina(margem_min=5))
 
     for i, (data, numero, ctx, chave, arq_estado) in enumerate(fila, 1):
+        if limite and feitos >= limite:
+            break
         tarefa = N.tarefa_atual()
         pode_revisar = FP.ceder(tarefa, parar) if na_rotina else not (tarefa.parar or parar())
         if not pode_revisar:
@@ -4659,15 +4692,16 @@ def revisar_saidas(limite=N.ROTINA_REVISOES_SAIDA, ao_terminar=None, painel=None
                 if na_rotina:
                     tarefa.prazo_claude = prazo_anterior
             if isinstance(erro, EsperaIA):
-                painel.concluir(str(erro), "⏳")
-                return (feitos, problemas, erro) if na_rotina else (feitos, problemas)
+                erro.etapa = "saidas"
+                recusas.append(erro)
+                continue
             if codigo:
                 painel.concluir(erro, "⚠️")
-                return (feitos, problemas, True) if na_rotina else (feitos, problemas)
+                return (feitos, problemas, primeira_espera(recusas) or True) if na_rotina else (feitos, problemas)
             if erro:
                 if na_rotina:
                     painel.concluir(erro, "⚠️")
-                    return feitos, problemas, True
+                    return feitos, problemas, primeira_espera(recusas) or True
                 continue
             try:
                 e = json.loads(arq_estado.read_text(encoding="utf-8"))
@@ -4688,7 +4722,7 @@ def revisar_saidas(limite=N.ROTINA_REVISOES_SAIDA, ao_terminar=None, painel=None
     painel.concluir(f"{N.plural(feitos, 'saída verificada', 'saídas verificadas')}" + (f"; {len(problemas)} com ponto de atenção." if problemas else "."))
     if problemas:
         avisar_revisoes_saida(problemas)
-    return (feitos, problemas, interrompida) if na_rotina else (feitos, problemas)
+    return (feitos, problemas, primeira_espera(recusas) or interrompida) if na_rotina else (feitos, problemas)
 
 
 # 2026-12-06.1 (dono): a lista e os avisos formatam as porcentagens da mesma forma.

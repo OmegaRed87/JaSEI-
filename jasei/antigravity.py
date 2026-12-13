@@ -882,6 +882,7 @@ def rodar(numero, pasta, roteiro, *, conta="agy", painel=None, modelo_pedido=Non
           esforco=None, continuacao="", fundo=False, avulsa=None, acesso_ok=None, troca_so_antes=False, instrucao=None,
           decisao_piloto=None, parar_extra=None, timeout_s=None, ao_iniciar=None):
     from jasei import contas_claude as CC
+    from jasei.analise import EsperaIA
     from jasei.ia import catalogo, cotas, piloto
 
     cli = "Codex" if eh_codex(conta) else "Antigravity"
@@ -1164,6 +1165,8 @@ def rodar(numero, pasta, roteiro, *, conta="agy", painel=None, modelo_pedido=Non
             inicio_real = None
             motivo = ""
             resultado = "erro"
+    except EsperaIA:
+        raise
     except (OSError, ValueError, subprocess.TimeoutExpired) as e:
         return 1, f"Falha na execução do {cli} ({type(e).__name__}).", area
 

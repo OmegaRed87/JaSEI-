@@ -13,7 +13,7 @@ import unittest
 from unittest.mock import MagicMock, patch
 
 import sei_bot  # noqa: F401
-from jasei import antigravity as AG, contas_claude as CC, cota_claude as Q, nucleo as N
+from jasei import analise as AN, antigravity as AG, contas_claude as CC, cota_claude as Q, nucleo as N
 from jasei.ia import admin, catalogo, cotas, descoberta, historico, piloto, seletor
 
 
@@ -60,19 +60,19 @@ class MigracaoECatalogoTests(BaseF4Tests):
         arq.write_text(json.dumps({
             "versao": 2,
             "ligado": True,
-            "tarefas": ["triagem", "contexto", "dom", "pergunta", "analise_economica"],
+            "tarefas": ["triagem", "contexto", "diario", "pergunta", "analise_economica", "retirada"],
         }), encoding="utf-8")
 
         self.assertTrue(piloto.ligado())
-        self.assertEqual(len(piloto.tarefas()), 14)
-        for t in ("minuciosa", "analise_empreendimento", "medicao", "revisao",
-                  "orcamento", "redacao", "pensar", "analise_economica", "melhoria"):
-            self.assertTrue(piloto.no_piloto(t))
+        esperadas = ["triagem", "contexto", "dom", "pergunta", "analise", "pedido_curto"]
+        self.assertEqual(piloto.tarefas(), esperadas)
+        for t in ("minuciosa", "medicao", "revisao", "orcamento", "redacao", "pensar", "melhoria"):
+            self.assertFalse(piloto.no_piloto(t))
 
         salvo = json.loads(arq.read_text(encoding="utf-8"))
         self.assertEqual(salvo["versao"], 3)
         self.assertTrue(salvo["ligado"])
-        self.assertEqual(salvo["tarefas"], list(piloto._TAREFAS))
+        self.assertEqual(salvo["tarefas"], esperadas)
 
     def test_chave_desligada_preserva_legado_apos_migracao(self):
         arq = self.base / "estado" / "ia_piloto.json"
@@ -87,6 +87,7 @@ class MigracaoECatalogoTests(BaseF4Tests):
         salvo = json.loads(arq.read_text(encoding="utf-8"))
         self.assertEqual(salvo["versao"], 3)
         self.assertFalse(salvo["ligado"])
+        self.assertEqual(salvo["tarefas"], ["triagem", "contexto", "dom", "pergunta"])
 
     def test_catalogo_migra_v1_uma_vez_preservando_ajustes(self):
         antigo = {
@@ -107,7 +108,8 @@ class MigracaoECatalogoTests(BaseF4Tests):
             self.assertEqual(sum(c.args[0] == arq for c in gravar.call_args_list), 1)
         salvo = json.loads(arq.read_text())
         self.assertEqual(salvo["versao"], 2)
-        self.assertEqual(salvo["camadas"], catalogo.PADRAO["camadas"])
+        self.assertEqual(salvo["camadas"]["padrao"], catalogo.PADRAO["camadas"]["padrao"] + ["haiku"])
+        self.assertEqual(salvo["camadas"]["ponta"], catalogo.PADRAO["camadas"]["ponta"])
         self.assertEqual(salvo["tarefas"], catalogo.PADRAO["tarefas"])
         self.assertNotIn("economica_liberada", salvo)
         self.assertEqual(lido["modelos"]["astra63"]["id_cli"], "gpt-6.3-astra")
@@ -121,6 +123,53 @@ class MigracaoECatalogoTests(BaseF4Tests):
         self.assertEqual(catalogo.camada_da_tarefa(lido, "plano"), "ponta")
         lido["tetos"].pop("lote_dia", None)
         self.assertEqual(catalogo.validar(lido), [])
+
+    def test_catalogo_reutiliza_id_cli_e_conserva_extras_e_desligamentos(self):
+        chave = "gpt_6_3_astra"
+        antigo = {
+            "versao": 1,
+            "modelos": {
+                chave: {"fabricante": "codex", "id_cli": "gpt-6.3-astra", "ligado": False},
+                "extra": {"fabricante": "codex", "id_cli": "extra", "ligado": True},
+                "antigo": {"fabricante": "codex", "id_cli": "antigo", "ligado": False},
+            },
+            "camadas": {"complexa": ["extra"], "planejamento": [chave], "dia": ["antigo"]},
+            "ofertas_desligadas": [f"codex/{chave}"],
+        }
+        arq = self.base / "estado" / "gestao_ia.json"
+        arq.write_text(json.dumps(antigo))
+        for cfg in (catalogo.ler(), catalogo.ler()):
+            self.assertNotIn("astra63", cfg["modelos"])
+            self.assertEqual(cfg["camadas"]["padrao"][0], chave)
+            self.assertEqual(cfg["camadas"]["ponta"][0], chave)
+            self.assertEqual(cfg["camadas"]["ponta"][-1], "extra")
+            self.assertEqual(cfg["camadas"]["padrao"][-1], "antigo")
+            self.assertEqual(cfg["ofertas_desligadas"], antigo["ofertas_desligadas"])
+            self.assertIn(("codex", "extra"), catalogo.ofertas(cfg, "minuciosa", {}))
+            for tarefa in ("analise", "minuciosa"):
+                self.assertFalse({chave, "antigo"} & {m for _, m in catalogo.ofertas(cfg, tarefa, {})})
+            cfg["modelos"][chave]["ligado"] = True
+            self.assertNotIn(("codex", chave), catalogo.ofertas(cfg, "analise", {}))
+            self.assertIn(("codex2", chave), catalogo.ofertas(cfg, "analise", {}))
+
+    def test_catalogo_em_memoria_preserva_ajustes_ate_gravar_a_migracao(self):
+        antigo = {"versao": 1, "contas": {"codex": {"ligada": False}},
+                  "ofertas_desligadas": ["agy/neon"]}
+        arq = self.base / "estado" / "gestao_ia.json"
+        arq.write_text(json.dumps(antigo))
+        self.mock(catalogo, "_identidade_conta", return_value={})
+        with patch.object(N, "_gravar_json_atomico", side_effect=OSError("disco cheio")) as gravar:
+            primeira = catalogo.ler()
+            self.assertEqual(catalogo.ler(), primeira)
+            self.assertEqual(gravar.call_count, 2)
+            self.assertEqual(json.loads(arq.read_text()), antigo)
+            self.assertEqual(catalogo.ultimo_erro, "disco cheio")
+        N.evento.assert_called_once_with("erro", onde="migracao_catalogo_ia", erro="disco cheio")
+        self.assertFalse(primeira["contas"]["codex"]["ligada"])
+        self.assertEqual(primeira["ofertas_desligadas"], ["agy/neon"])
+        self.assertEqual(catalogo.ler(), primeira)
+        self.assertEqual(json.loads(arq.read_text())["versao"], 2)
+        self.assertIsNone(catalogo.ultimo_erro)
 
 
 class GrupoCotaTests(BaseF4Tests):
@@ -576,6 +625,58 @@ class RepeticaoComandoNegadoTests(BaseF4Tests):
         relogio = [0.0]
         self.mock(AG.time, "monotonic", side_effect=lambda: relogio[0])
         return pasta, relogio
+
+    def test_ultima_leitura_pode_recusar_antes_do_popen_nos_tres_executores(self):
+        pasta, _ = self._preparar_ambiente_ag()
+        popen = self.mock(AG.subprocess, "Popen")
+        self.mock(AN, "comando_claude", return_value=["claude-falso"])
+        self.mock(AN, "ambiente_claude", return_value={})
+        self.mock(piloto, "no_piloto", return_value=True)
+        self.mock(piloto, "_renovar_sonda")
+        agora = [AGORA]
+
+        class Relogio(datetime):
+            @classmethod
+            def now(cls, tz=None):
+                return agora[0]
+
+        self.mock(piloto, "datetime", new=Relogio)
+        self.mock(historico, "custo_previsto", return_value={"janela": .03, "semana": .01})
+
+        for conta, nova, interativo, motivo in (
+            ("codex", {"janela": .98}, True, "acima do teto"),
+            ("agy", {"valida": False, "motivo": "leitura inválida"}, True, "leitura inválida"),
+            ("conta2", {"semana": 0, "semana_vira": AGORA + timedelta(days=7)}, False, "virada semanal"),
+        ):
+            with self.subTest(conta=conta):
+                agora[0] = AGORA
+                cfg = deepcopy(catalogo.PADRAO)
+                for c, dados in cfg["contas"].items():
+                    dados["ligada"] = c == conta
+                leitura = {"janela": .94, "semana": .02, "lido_em": AGORA, "valida": True,
+                           "janela_vira": AGORA + timedelta(hours=1),
+                           "semana_vira": AGORA + (timedelta(days=3) if interativo else timedelta(minutes=1))}
+                with patch.object(catalogo, "ler_piloto", return_value=cfg), \
+                        patch.object(cotas, "leituras", side_effect=lambda *_: {conta: leitura.copy()}):
+                    with self.assertRaises(AN.EsperaIA) as recusa:
+                        with AN.admitir_ia("analise", interativo=interativo, item="item", etapa="novidades") as d:
+                            self.assertTrue(d["ok"])
+                            agora[0] += timedelta(minutes=2)
+                            leitura.update(nova, lido_em=agora[0])
+                            if conta == "conta2":
+                                leitura["janela"] = .01  # cabe na nova semana, mas os tetos mudaram
+                                with AN.usar_claude_pedido({"area": pasta, "piloto": d}):
+                                    AN._executar_claude("Analise", None, N.tarefa_atual())
+                            else:
+                                AG.rodar("26.18.000000001-1", pasta, "analisar-processo.md", conta=conta,
+                                         modelo_pedido=d["id_cli"], decisao_piloto=d)
+                    self.assertEqual(recusa.exception.item, "item")
+                    self.assertEqual(recusa.exception.etapa, "novidades")
+                    self.assertIn(motivo, recusa.exception.motivo)
+                    self.assertEqual(piloto._RESERVAS, {})
+                    self.assertEqual(piloto._DEBITOS, {})
+                    self.assertEqual(historico.ler(), [])
+        popen.assert_not_called()
 
     def test_negado_com_tempo_e_cota_repete_uma_vez(self):
         cfg = deepcopy(catalogo.PADRAO)
