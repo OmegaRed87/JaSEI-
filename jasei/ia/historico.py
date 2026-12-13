@@ -313,6 +313,7 @@ def custo_previsto(modelo: str, tarefa: str, conta: str, capacidade: float, *, a
         grupo = next((g for g in grupos if len(g) >= _MIN_AMOSTRAS), None)
         custo = _percentil(grupo, 0.75) * _FOLGA if grupo is not None else semente
         if faixa in ("G", "GG") and len(grupos[0]) < _MIN_AMOSTRAS:
-            custo = max(custo, semente)
+            # 13/12/2026 (Astra): com 1–2 medições da própria faixa, nunca prever abaixo da maior delas
+            custo = max(custo, semente, max(grupos[0], default=0.0) * _FOLGA)
         previsto[periodo] = round(max(_PISO, custo / capacidade), 6)
     return previsto

@@ -141,7 +141,7 @@ class TestHistorico(unittest.TestCase):
                                          antes={"janela": 0, "semana": 0},
                                          depois={"janela": delta, "semana": delta / 5}))
             for modelo, arquivos, janela, semana in [
-                ("sonnet", 100, .32, .064), ("sonnet", 250, .48, .096),
+                ("sonnet", 100, .32, .064), ("sonnet", 250, 1.125, .225),   # 13/12: GG não fica abaixo das 2 medições (0,45 × 1,25 ÷ 0,5)
                 ("haiku", 100, .30, .06), ("haiku", 250, .45, .09),
             ]:
                 with self.subTest(modelo=modelo, arquivos=arquivos):
