@@ -4,6 +4,7 @@ from collections import defaultdict
 from datetime import datetime, timedelta
 from functools import lru_cache
 import json
+import datetime as _datetime_mod
 import math
 from pathlib import Path
 
@@ -50,7 +51,7 @@ def _caminho_historico() -> Path:
 
 
 def _parse_dt(valor) -> datetime | None:
-    if isinstance(valor, datetime):
+    if isinstance(valor, _datetime_mod.datetime):   # 13/12/2026: o nome datetime pode estar trocado (relógio dos testes)
         return valor.replace(tzinfo=None)
     if isinstance(valor, str) and valor.strip():
         try:
