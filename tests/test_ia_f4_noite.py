@@ -19,6 +19,7 @@ PAUSA = dict(ok=False, motivo="Teto de cota", espera_ate=VIRADA)
 class NoiteF4(BaseF4):
     def setUp(self):
         super().setUp()
+        self.consultar = self.mock(AN.piloto, "consultar", return_value=oferta())
         self.relogio = self.mock(RT, "datetime", wraps=datetime)
         self.relogio.now.return_value = VIRADA - timedelta(minutes=20)
         self.mock(N, "ROTINA_ATIVA", new=True)
@@ -124,7 +125,7 @@ class NoiteF4(BaseF4):
         self.assertEqual(analisar.call_count, 2)
         self.assertEqual(ordem, [NUMERO, "cedeu", PRIMEIRA])
 
-    def test_comando_negado_na_rotina_espera_a_proxima_leitura(self):
+    def test_comando_negado_nas_novidades_da_rotina_vai_para_repescagem(self):
         mensagem = "comando negado; sem tempo ou cota para repetir"
         self.mock(N.tarefa, "grupo", new="rotina")
         self.mock(AN, "pasta_do_processo", return_value=self.pasta)
@@ -136,14 +137,11 @@ class NoiteF4(BaseF4):
         relogio.now.return_value = self.relogio.now.return_value = VIRADA
         self.mock(AN, "contar_sem_analise", return_value=1)
         self.mock(AN, "novidades_pendentes", return_value=[NUMERO])
-        self.mock(CM, "rotina_outras_unidades", side_effect=lambda **_: AN._analisar_caixa_em_lotes(
-            manter_tarefa=True, na_rotina=True))
-        continuar = self.mock(RT, "rotina_continuar")
-        RT.analisar_caixas_na_rotina()
+        self.assertIs(AN._analisar_caixa_em_lotes(manter_tarefa=True, na_rotina=True), False)
         self.assertIsNone(RT.ROTINA.get("espera_ia"))     # 12/12 (dono): sem IA, segue o resto da rotina
-        continuar.assert_called_once_with(da_fila=True)
-        espera, = [c.kwargs for c in N.evento.call_args_list if c.args[0] == "rotina_sem_ia"]
-        self.assertEqual((espera["item"], espera["etapa"], espera["motivo"]), (NUMERO, "novidades", mensagem))
+        adiado, = [c.kwargs for c in N.evento.call_args_list if c.args[0] == "fila_noite_adiada"]
+        self.assertEqual((adiado["processo"], adiado["etapa"], adiado["motivo"]), (NUMERO, "novidades", mensagem))
+        self.assertEqual(RT.ROTINA["repescar"], ["caixas"])
 
     def test_comando_negado_na_triagem_para_antes_do_item_seguinte(self):
         self.mock(N.tarefa, "grupo", new="rotina")
@@ -166,7 +164,7 @@ class NoiteF4(BaseF4):
         renovar.assert_not_called()
         ocupar.assert_not_called()
 
-    def test_recusa_no_meio_do_lote_para_e_persiste_depois_dos_itens_validos(self):
+    def test_recusa_no_meio_do_lote_noturno_e_adiada_depois_dos_itens_validos(self):
         pastas = {n: self.base / n for n in (PRIMEIRA, NUMERO, TERCEIRA)}
         for p in pastas.values():
             p.mkdir(exist_ok=True)
@@ -183,7 +181,6 @@ class NoiteF4(BaseF4):
             return True
 
         self.mock(AN.AG, "importar", side_effect=publicar)
-        # 12/12 (dono): a recusa no meio não para a caixa; o terceiro é analisado e a espera do segundo fica gravada
         self.decidir.side_effect = [oferta(), PAUSA, oferta()]
         self.mock(AN, "contar_sem_analise", return_value=3)
         self.mock(AN, "novidades_pendentes", return_value=list(pastas))
@@ -197,12 +194,13 @@ class NoiteF4(BaseF4):
         self.assertTrue((pastas[TERCEIRA] / "analise.json").exists())
         _, rot = RT.ler_interrupcao()
         self.assertIsNone(rot["espera_ia"])                # 12/12 (dono): não pausa; registra e segue
-        espera, = [c.kwargs for c in N.evento.call_args_list if c.args[0] == "rotina_sem_ia"]
-        self.assertEqual((espera["noite"], espera["etapa"], espera["item"]), (NOITE, "novidades", NUMERO))
-        self.assertEqual(espera["unidade"], sei_unidades.ativa())
+        adiado, = [c.kwargs for c in N.evento.call_args_list if c.args[0] == "fila_noite_adiada"]
+        self.assertEqual((adiado["noite"], adiado["etapa"], adiado["processo"]), (NOITE, "novidades", NUMERO))
+        self.assertEqual(adiado["unidade"], sei_unidades.ativa())
+        self.assertEqual(RT.ROTINA["repescar"], ["caixas"])
         self.assertEqual(len(self.pausas()), 0)
 
-    def test_fila_leve_remove_apenas_publicados_e_para_na_primeira_recusa(self):
+    def test_fila_leve_remove_apenas_publicados_e_adia_recusa_no_fim(self):
         fila = self.gravar("fila.json", {"processos": {PRIMEIRA: "1", NUMERO: "2", TERCEIRA: "3"}})
         self.mock(AN, "arq_fila_noite", return_value=fila)
         self.mock(AN, "pendentes_da_noite", return_value={PRIMEIRA: "1", NUMERO: "2"})
@@ -211,8 +209,7 @@ class NoiteF4(BaseF4):
         executar = self.mock(AN, "analisar_processo_agora", side_effect=[
             (True, ""), (False, AN.EsperaIA(PAUSA, item=NUMERO)),
         ])
-        espera = AN.analisar_fila_da_noite(tarefa_ocupada=True)
-        self.assertEqual((espera.etapa, espera.item), ("fila", NUMERO))
+        self.assertIsNone(AN.analisar_fila_da_noite(tarefa_ocupada=True))
         self.assertEqual(executar.call_count, 2)
         self.assertEqual(json.loads(fila.read_text())["processos"], {NUMERO: "2", TERCEIRA: "3"})
 
@@ -228,8 +225,7 @@ class NoiteF4(BaseF4):
         executar = self.mock(AN, "analisar_processo_agora", side_effect=[
             (False, AN.EsperaIA(PAUSA, item=NUMERO)), (True, ""), (False, AN.EsperaIA(PAUSA, item=NUMERO)),
         ])
-        espera = AN.analisar_fila_da_noite(tarefa_ocupada=True)
-        self.assertEqual((espera.etapa, espera.item), ("fila", NUMERO))
+        self.assertIsNone(AN.analisar_fila_da_noite(tarefa_ocupada=True))
         self.assertEqual([c.args[0] for c in executar.call_args_list], [NUMERO, PRIMEIRA, NUMERO])
         self.assertEqual(json.loads(fila.read_text())["processos"], {NUMERO: "2"})
 
@@ -241,19 +237,83 @@ class NoiteF4(BaseF4):
         self.assertEqual(espera.item, NUMERO)
         self.assertEqual(executar.call_count, 3)
 
-    def test_mesmo_processo_recusado_na_retomada_fica_para_a_proxima_noite(self):
-        fila = self.gravar("fila.json", {"processos": {NUMERO: "2", PRIMEIRA: "1"}})
-        self.mock(AN, "arq_fila_noite", return_value=fila)
-        self.mock(AN, "pendentes_da_noite", return_value={NUMERO: "2", PRIMEIRA: "1"})
-        self.mock(AN, "_fila_noite_validada", return_value=False)
+    def test_fila_de_gerest_nao_bloqueia_as_outras_caixas_nem_na_repescagem(self):
+        quarta = "26.18.000000004-4"
+        processos = {"GEREST": [PRIMEIRA, NUMERO], "GERCON": [TERCEIRA], "GERAAM": [quarta]}
+        filas = {sigla: self.gravar(f"{sigla}.json", {"processos": dict.fromkeys(numeros, "1")})
+                 for sigla, numeros in processos.items()}
+        self.mock(CM, "unidades_coletadas", return_value=list(processos))
+        self.mock(CM, "completar_pedidos_curtos")
+        self.mock(RT, "completa_registrada", return_value=1)
+        self.mock(N, "ANALISE_ATIVA", new=True)
+        self.mock(N, "ANALISAR_APOS_VARREDURA", new=False)
+        self.mock(N, "analise_da_fila", new=N.Tarefa())
+        self.mock(N.tarefa, "ocupar", return_value=True)
+        self.mock(N.tarefa, "liberar")
+        self.mock(CM.FP, "aguardar_vaga", return_value=True)
+        self.mock(CM.FP, "ceder", return_value=True)
+        self.mock(AN.piloto, "ligado", return_value=False)
+        self.mock(AN, "arq_fila_noite", side_effect=lambda: filas[sei_unidades.ativa()])
+        self.mock(AN, "pendentes_da_noite", side_effect=AN.ler_fila_da_noite)
         self.mock(AN, "inscrever_triagens_antigas")
-        self.mock(AN, "dentro_da_rotina", return_value=True)
-        RT.ROTINA["espera_ia"] = {"item": NUMERO, "etapa": "fila"}
-        self.mock(AN, "analisar_processo_agora", side_effect=[
-            (False, AN.EsperaIA(PAUSA, item=NUMERO)), (True, ""), (False, AN.EsperaIA(PAUSA, item=NUMERO)),
-        ])
-        self.assertIsNone(AN.analisar_fila_da_noite(tarefa_ocupada=True))
-        self.assertEqual(json.loads(fila.read_text())["processos"], {NUMERO: "2"})   # segue na fila
+        self.mock(AN, "_estoque_triagens", return_value="")
+        executar = self.mock(AN, "analisar_processo_agora", side_effect=lambda n, _: (
+            (False, AN.EsperaIA(PAUSA, item=n)) if n == NUMERO else (True, "")))
+        continuar = self.mock(RT, "rotina_continuar")
+
+        RT.analisar_caixas_na_rotina()
+
+        continuar.assert_called_once_with(da_fila=True)
+        self.assertEqual([c.args[0] for c in executar.call_args_list], [PRIMEIRA, NUMERO, TERCEIRA, quarta])
+        self.assertEqual(json.loads(filas["GEREST"].read_text())["processos"], {NUMERO: "1"})
+        self.assertEqual(RT.ROTINA["caixas_feitas"], list(processos))
+        self.assertEqual(RT.ROTINA["repescar"], ["caixas"])
+        self.assertIsNone(RT.ROTINA.get("espera_ia"))
+
+        self.mock(RT, "REPESCAR_NOS_TESTES", new=True)
+        self.mock(RT.time, "sleep")
+        rodadas = iter([True, False])
+        self.mock(AN, "dentro_da_rotina", side_effect=lambda margem_min=0: (
+            next(rodadas) if margem_min == RT.REPESCAGEM_MIN + 5 else True))
+        for sigla in ("GERCON", "GERAAM"):
+            filas[sigla].write_text(json.dumps({"processos": dict.fromkeys(processos[sigla], "2")}))
+        executar.reset_mock()
+
+        RT._repescar_sem_ia()
+
+        self.assertEqual([c.args[0] for c in executar.call_args_list], [NUMERO, TERCEIRA, quarta])
+        self.assertEqual(json.loads(filas["GEREST"].read_text())["processos"], {NUMERO: "1"})
+        self.assertEqual(RT.ROTINA["repescar"], ["caixas"])
+
+    def test_profundas_adiam_primeira_recusa_e_analisam_as_duas_seguintes(self):
+        numeros = [NUMERO, PRIMEIRA, TERCEIRA]
+        self.mock(RT, "candidatos_minuciosa", return_value=[("DIRPPO", n) for n in numeros])
+        self.mock(RT, "_candidatos_da_unidade", return_value=numeros)
+        self.mock(RT.FP, "ceder", return_value=True)
+        self.mock(RT.Q, "contar_fundo")
+        executar = self.mock(AN, "analisar_processo_agora", side_effect=lambda n, *_a, **_kw: (
+            (False, AN.EsperaIA(PAUSA, item=n)) if n == NUMERO else (True, "")))
+
+        self.assertEqual(RT.aprofundar_ate_o_fim(Mock()), (2, 3))
+        self.assertEqual([c.args[0] for c in executar.call_args_list], numeros)
+        adiado, = [c.kwargs for c in N.evento.call_args_list if c.args[0] == "fila_noite_adiada"]
+        self.assertEqual((adiado["etapa"], adiado["processo"], adiado["unidade"]), ("profundas", NUMERO, "DIRPPO"))
+        self.assertEqual(RT.ROTINA["repescar"], ["profundas"])
+
+    def test_profundas_param_em_tres_recusas_seguidas_com_a_primeira_espera(self):
+        numeros = [PRIMEIRA, NUMERO, TERCEIRA, "26.18.000000004-4", "26.18.000000005-5"]
+        self.mock(RT, "candidatos_minuciosa", return_value=[("DIRPPO", n) for n in numeros])
+        self.mock(RT, "_candidatos_da_unidade", return_value=numeros)
+        self.mock(RT.FP, "ceder", return_value=True)
+        self.mock(RT.Q, "contar_fundo")
+        executar = self.mock(AN, "analisar_processo_agora", side_effect=lambda n, *_a, **_kw: (
+            (True, "") if n == PRIMEIRA else (False, AN.EsperaIA(PAUSA, item=n))))
+
+        with self.assertRaises(AN.EsperaIA) as recusa:
+            RT.aprofundar_ate_o_fim(Mock())
+        self.assertEqual((recusa.exception.item, recusa.exception.etapa), (NUMERO, "profundas"))
+        self.assertEqual(recusa.exception.progresso_profundas, (1, 5))
+        self.assertEqual([c.args[0] for c in executar.call_args_list], numeros[:4])
 
     def test_reinicio_rele_e_retoma_uma_vez_na_virada(self):
         RT.gravar_rotina(etapa="saidas")
@@ -394,10 +454,15 @@ class NoiteF4(BaseF4):
         relogio.now.return_value = self.relogio.now.return_value = agora
         self.mock(sei_unidades, "BASE", new=self.base)
         self.mock(AN, "acesso_processo_avulso", return_value=True)
-        self.mock(AN, "instrucao_de", return_value="Faça a análise minuciosa")
+        def preparar(*args, **kwargs):
+            N.evento("cad", processo=NUMERO)
+            return "Faça a análise minuciosa"
+
+        instrucao = self.mock(AN, "instrucao_de", side_effect=preparar)
+        inventario = self.mock(RT, "inventario_minuciosa", side_effect=AssertionError("Inventário antes da admissão"))
         self.mock(AN, "preparar_contexto_relacionados")
-        self.decidir.side_effect = [{**PAUSA, "espera_ate": distante},
-                                   {**PAUSA, "espera_ate": distante, "motivo": "Reavaliada"}]
+        self.consultar.side_effect = [{**PAUSA, "espera_ate": distante},
+                                      {**PAUSA, "espera_ate": distante, "motivo": "Reavaliada"}]
         self.gravar("dados.json", {"documentos": [{"nome": "Ofício", "id": 1, "arquivo": "oficio.txt"}]})
         (self.pasta / "documentos").mkdir()
         (self.pasta / "documentos" / "oficio.txt").write_text("Objeto do pedido")
@@ -414,10 +479,52 @@ class NoiteF4(BaseF4):
         self.assertEqual(RT.ROTINA["espera_ia"]["espera_ate"], manifesto["espera_ate"])
         relogio.now.return_value = proxima - timedelta(seconds=1)
         self.assertEqual(analisar().proxima_tentativa, proxima)
-        self.decidir.assert_called_once()
+        self.consultar.assert_called_once_with("minuciosa", interativo=False,
+                                               tamanho={"arquivos": 1, "bytes": 16}, restricoes=None)
         relogio.now.return_value = proxima
         self.assertEqual(analisar().motivo, "Reavaliada")
-        self.assertEqual(self.decidir.call_count, 2)
+        self.assertEqual(self.consultar.call_count, 2)
+        self.decidir.assert_not_called()
+        instrucao.assert_not_called()
+        inventario.assert_not_called()
+        self.assertFalse(any(c.args[0] == "cad" for c in N.evento.call_args_list))
+
+    def test_analise_recusada_antes_de_preparar_relacionados(self):
+        self.gravar("documentos/a.txt", "Oficio")
+        self.mock(AN, "pasta_do_processo", return_value=self.pasta)
+        self.mock(AN, "tarefa_da_analise", return_value="analise")
+        preparar = self.mock(AN, "preparar_contexto_relacionados")
+        self.consultar.return_value = PAUSA
+        ok, espera = AN.analisar_processo_agora(NUMERO)
+        self.assertFalse(ok)
+        self.assertIsInstance(espera, AN.EsperaIA)
+        self.consultar.assert_called_once_with("analise", interativo=False, restricoes=None,
+                                               tamanho={"arquivos": 1, "bytes": 8})
+        preparar.assert_not_called()
+        self.decidir.assert_not_called()
+
+    def test_recusa_em_duas_noites_avisa_uma_vez_mesmo_em_outra_unidade(self):
+        enviar = self.mock(N, "enviar", return_value=1)
+        oferta_perto = {"conta": "conta2", "modelo": "opus", "previsto": {"janela": .30, "semana": .08},
+                        "folga": {"janela": .25, "semana": .10}}
+        espera = AN.EsperaIA({**PAUSA, "melhor_oferta": oferta_perto}, item=NUMERO, tarefa="minuciosa",
+                              tamanho={"arquivos": 25, "bytes": 10000})
+        espera.unidade = "DIRPPO"
+        RT.seguir_sem_ia(espera)
+        RT.adiar_fila_sem_ia(espera, "fila")
+        enviar.assert_not_called()
+        RT.ROTINA["ultima"] = "noite 2026-12-10"
+        RT.adiar_fila_sem_ia(espera, "fila")
+        self.assertEqual(enviar.call_args.kwargs, {"chat": N.CHAT_ID})
+        mensagem = enviar.call_args.args[0]
+        for trecho in ("DIRPPO", NUMERO, "minuciosa", "porte M", "conta2/opus", "30.0%", "25.0%"):
+            self.assertIn(trecho, mensagem)
+        salvo = json.loads((self.base / "estado" / "_avisos_recusa_ia.json").read_text())
+        self.assertEqual(list(salvo.values()), [{"noites": [NOITE, "noite 2026-12-10"], "avisado": True}])
+        espera.unidade = "GEREST"
+        RT.ROTINA["ultima"] = "noite 2026-12-11"
+        RT.seguir_sem_ia(espera)
+        self.assertEqual(enviar.call_count, 1)
 
     def test_erro_nas_novidades_nao_inicia_triagem(self):
         self.mock(AN, "contar_sem_analise", return_value=1)
@@ -427,7 +534,7 @@ class NoiteF4(BaseF4):
         self.assertIs(AN._analisar_caixa_em_lotes(manter_tarefa=True, na_rotina=True), False)
         self.assertEqual([c.args[0] for c in lote.call_args_list], ["completa"])
 
-    def test_repescagem_tenta_de_novo_ate_a_ia_voltar(self):
+    def test_repescagem_propaga_adiamento_e_continua_nas_outras_caixas(self):
         # 12/12 (dono): o que ficou sem IA é tentado de novo no fim da rotina até o fim do horário
         self.mock(RT, "REPESCAR_NOS_TESTES", new=True)
         RT.ROTINA.update(em_curso=True, ultima=NOITE, repescar=[])
@@ -435,11 +542,13 @@ class NoiteF4(BaseF4):
         self.assertEqual(RT.ROTINA["repescar"], ["caixas"])
         self.mock(RT.time, "sleep")
         self.mock(AN, "dentro_da_rotina", return_value=True)
-        self.mock(CM, "unidades_coletadas", return_value=[sei_unidades.ativa()])
-        respostas = iter([AN.EsperaIA(PAUSA, item=NUMERO, etapa="novidades"), None])
-        analisar = self.mock(CM, "analisar_novos_da_unidade", side_effect=lambda *a, **k: next(respostas))
+        unidades = ["GEREST", "GERCON", "GERAAM"]
+        self.mock(CM, "unidades_coletadas", return_value=unidades)
+        espera = AN.EsperaIA(PAUSA, item=NUMERO, etapa="novidades")
+        respostas = iter([espera, None, None, None, None, None])
+        analisar = self.mock(CM, "analisar_novos_da_unidade", side_effect=lambda *a, **kw: next(respostas))
         RT._repescar_sem_ia()
-        self.assertEqual(analisar.call_count, 2)          # recusada na 1ª, feita na 2ª
+        self.assertEqual([c.args[0] for c in analisar.call_args_list], unidades * 2)
         self.assertEqual(RT.ROTINA["repescar"], [])
 
     def test_repescagem_para_no_fim_do_horario(self):

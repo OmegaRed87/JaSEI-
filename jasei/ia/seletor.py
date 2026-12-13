@@ -97,6 +97,7 @@ def escolher(tarefa, *, interativo, agora, cfg, leituras, inventario, custo,
     lote_dia = cfg["tetos"]["lote_dia"]
     noite = cotas.noite(agora)
     descartes, bloqueadas = {}, []
+    melhor = None
     for camada in catalogo.camadas_da_tarefa(cfg, tarefa):
         aprovadas = []
         for conta, modelo in catalogo._ofertas_da_camada(cfg, camada, inventario, agora=agora):
@@ -132,10 +133,6 @@ def escolher(tarefa, *, interativo, agora, cfg, leituras, inventario, custo,
                 descartes[oferta] = f"pausada (atingiu o teto + 10 pontos percentuais) até {pausa['ate']:%d/%m %H:%M}"
             elif bloqueado_ate is not None and bloqueado_ate > agora:
                 descartes[oferta] = f"conta bloqueada até {bloqueado_ate:%H:%M}"
-            if oferta in descartes:
-                bloqueadas.append((leitura, adicional, dados_conta, bloqueado_ate, pausa_ate))
-                continue
-
             limite = cotas.tetos(leitura, agora, noite=noite, interativo=interativo, lote_dia=lote_dia,
                                  margem=cotas.margem(tarefa, interativo, noite), queima_diurna=queima_diurna)
             if admin:
@@ -144,6 +141,15 @@ def escolher(tarefa, *, interativo, agora, cfg, leituras, inventario, custo,
             if catalogo.em_teste(dados_conta, agora):
                 limite = {**limite, "janela": min(limite["janela"], 0.70)}
             folgas = _folgas(leitura, limite, adicional)
+            # 13/12/2026 (dono): no aviso, mostra a oferta mais perto de caber e a folga antes da chamada.
+            bloqueada = oferta in descartes
+            margem = (not bloqueada, min(folgas.values()))
+            if melhor is None or margem > melhor[0]:
+                melhor = (margem, {"conta": conta, "modelo": modelo, "previsto": previsto,
+                                   "folga": {p: round(folgas[p] + previsto[p], 12) for p in _PERIODOS}})
+            if bloqueada:
+                bloqueadas.append((leitura, adicional, dados_conta, bloqueado_ate, pausa_ate))
+                continue
             excedidos = [periodo for periodo in _PERIODOS if folgas[periodo] < 0]
             if excedidos:
                 descartes[oferta] = "uso projetado acima do teto: " + ", ".join(excedidos)
@@ -177,4 +183,5 @@ def escolher(tarefa, *, interativo, agora, cfg, leituras, inventario, custo,
         "ok": False, "espera_ate": espera,
         "motivo": "Nenhuma combinação de conta e modelo cabe agora." if descartes else "Nenhuma conta com modelo disponível para a tarefa.",
         "descartes": descartes,
+        "melhor_oferta": melhor[1] if melhor else None,
     }

@@ -49,6 +49,18 @@ class SeletorTests(unittest.TestCase):
                          tuple(escolha[chave] for chave in ("ok", "conta", "modelo", "id_cli", "camada")))
         self.assertIn("janela", escolha["descartes"]["conta3/opus"])
 
+    def test_recusa_informa_custo_e_folga_da_oferta_mais_proxima(self):
+        self.leitura("conta1", 0.95, semana=0.50)
+        self.leitura("conta3", 0.80, semana=0.50)
+        self.custos["conta3", "opus"] = (0.20, 0.02)
+        reserva = {cotas.chave_grupo(self.cfg, "conta3", "opus"): {"janela": 0.01, "semana": 0.03}}
+        escolha = self.escolher(admin=True, reservas_grupo=reserva)
+        self.assertFalse(escolha["ok"])
+        self.assertEqual(escolha["melhor_oferta"], {
+            "conta": "conta3", "modelo": "opus", "previsto": {"janela": 0.20, "semana": 0.02},
+            "folga": {"janela": 0.18, "semana": 0.46},
+        })
+
     def test_pedido_do_admin_pula_pausa_e_ritmo_mas_nao_o_limite_real(self):
         # 2026-12-11 (dono): pedidos do adm pulam as pausas.
         self.leitura("conta1", 0.85, semana=0.90)

@@ -213,15 +213,26 @@ class QueimaDiurnaTests(unittest.TestCase):
         self.coletado(NUMERO)
         self.leitura("conta1")
         self.leitura("conta2", VIRA + timedelta(days=1), janela=0.0, semana=0.0)
-        trabalho = Mock(itens={"1": {}, "2": {}})
-        trabalho.manifesto.return_value = {"espera_ate": VIRA.isoformat()}
-        trabalho.faltam.side_effect = [list(trabalho.itens), list(trabalho.itens), ["2"]]
-        trabalho.parcial.side_effect = [{}, {}, {}, {"completa": True, "analise": {"pedido": "Projeto"},
-                                                     "decisao": {"conta": "conta1", "fabricante": "claude",
-                                                                 "id_cli": "opus"}}]
-        self.trocar(RT, "EtapasMinuciosa", return_value=trabalho)
+        trabalho = Mock()
+        manifesto = {"espera_ate": VIRA.isoformat()}
+        self.trocar(AN.etapas, "ler", return_value=manifesto)
+        trabalho.manifesto.return_value = manifesto
+        trabalho.lote.return_value = {}
+        trabalho.faltam.side_effect = [["1", "2"], ["2"]]
+        trabalho.parcial.side_effect = [{}, {}, {"completa": True, "analise": {"pedido": "Projeto"},
+                                               "decisao": {"conta": "conta1", "fabricante": "claude",
+                                                           "id_cli": "opus"}}]
+        preparar = self.trocar(RT, "EtapasMinuciosa", return_value=trabalho)
         instrucao = self.trocar(AN, "instrucao_de", return_value="Faça a profunda.")
         self.trocar(AN, "carimbar_arquivo")
+        consultar_piloto = piloto.consultar
+
+        def consultar(*args, **kwargs):
+            preparar.assert_not_called()
+            instrucao.assert_not_called()
+            return consultar_piloto(*args, **kwargs)
+
+        consulta = self.trocar(piloto, "consultar", side_effect=consultar)
         self.trocar(piloto, "decidir", wraps=piloto.decidir)
         rodar = self.trocar(AN, "_rodar_etapas_minuciosa", side_effect=[
             (-3, "COTA_RESERVADA: tente de novo"), (0, "parcial"), (0, "ok")])
@@ -229,6 +240,9 @@ class QueimaDiurnaTests(unittest.TestCase):
         ok, _ = AN.analisar_processo_agora(NUMERO, comando="analisar-minucioso.md", restricoes=RESTRICOES)
         self.assertTrue(ok)
         self.assertTrue(instrucao.call_args.kwargs["so_local"])
+        consulta.assert_called_once_with("minuciosa", interativo=False, tamanho={"arquivos": 0, "bytes": 0},
+                                         restricoes=RESTRICOES)
+        preparar.pedido.assert_not_called()
         trabalho.pedido.assert_not_called()
         self.assertEqual([c.args[3]["conta"] for c in rodar.call_args_list], ["conta1"] * 3)
         self.assertEqual([c.kwargs["restricoes"] for c in piloto.decidir.call_args_list], [RESTRICOES] * 3)
@@ -288,9 +302,9 @@ class QueimaDiurnaTests(unittest.TestCase):
         self.agora = DIA.replace(hour=11)
         self.publicar(pasta)
         self.publicar(outra, "triagem")
-        self.agora += timedelta(microseconds=1)
+        self.agora += timedelta(seconds=1, microseconds=1)
         atual = AN.guardar_para_a_noite([NUMERO, OUTRO])
-        self.assertEqual(atual, {NUMERO: self.agora.isoformat(), OUTRO: entradas[OUTRO]})
+        self.assertEqual(atual, {NUMERO: self.agora.isoformat(timespec="seconds"), OUTRO: entradas[OUTRO]})
         self.assertEqual(AN.pendentes_da_noite(), atual)
 
     def test_ordem_das_caixas_triagens_e_profundas(self):
