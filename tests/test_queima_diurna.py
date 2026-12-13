@@ -126,6 +126,10 @@ class QueimaDiurnaTests(unittest.TestCase):
         self.agora = DIA.replace(hour=19)
         self.leitura("conta1", (DIA + timedelta(days=1)).replace(hour=3, minute=35))
         self.assertEqual(RT.contas_da_queima_diurna(self.agora), {})
+        # 13/12/2026: conta já no limite da semana não entra na queima (não suspende o fundo das outras).
+        self.agora = DIA.replace(hour=11)
+        self.leitura("conta1", semana=1.0)
+        self.assertEqual(RT.contas_da_queima_diurna(self.agora), {})
 
     def test_duas_contas_em_reta_e_virada_durante_o_processo(self):
         self.leitura("conta1")

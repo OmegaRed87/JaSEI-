@@ -1490,8 +1490,11 @@ def contas_da_queima_diurna(agora):
     leituras = AN.piloto.leituras_com_login(AN.piloto.contas_com_login(catalogo.ler_piloto()), agora)
     contas = {}
     for conta, leitura in leituras.items():
+        # 13/12/2026: conta já no limite da semana não entra (senão suspende o fundo das outras até a virada).
         viradas = [vira for uso in (leitura, *(leitura.get("grupos") or {}).values())
-                   if uso.get("valida") and (vira := cotas.virada_da_queima_diurna(uso, agora))]
+                   if uso.get("valida") and (vira := cotas.virada_da_queima_diurna(uso, agora))
+                   and (uso.get("semana") or 0) < cotas.tetos(uso, agora, noite=False, interativo=False,
+                                                               queima_diurna=True)["semana"] - 0.01]
         if viradas:
             contas[conta] = max(viradas)
     return contas
