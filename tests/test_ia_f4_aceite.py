@@ -53,11 +53,10 @@ class AceiteFase4(unittest.TestCase):
         for nome in ("_RESERVAS", "_RECUSAS", "_FALHAS"):
             self.trocar(admissao, nome, getattr(admissao, nome).copy())
         self.enterContext(patch.dict(N.KILL, ativo=False))
-        # O degrau de 64% é o da última noite antes da reta final, que começa na virada das 01:00.
         for nome, valor in {
             "ROTINA_ATIVA": True, "ROTINA_HORA": "22:00", "ROTINA_FIM": "06:00",
-            "ROTINA_DIAS": (6, 0, 1, 2, 3), "TETO_ULTIMA_NOITE": 0.64,
-            "RETA_FINAL_H": 10, "TETO_RETA": 0.90, "TETO_JANELA_NOITE": 0.90,
+            "ROTINA_DIAS": (6, 0, 1, 2, 3),
+            "RETA_FINAL_H": 10,
             "IA_RELER_DEBITO": 0.02, "ANALISE_ATIVA": True, "ANALISAR_APOS_VARREDURA": True,
         }.items():
             self.trocar(N, nome, valor)
@@ -167,7 +166,7 @@ class AceiteFase4(unittest.TestCase):
         janela = VIRADA_JANELA + timedelta(hours=5) if virou else VIRADA_JANELA
         evento = {"type": "rate_limit_event", "rate_limit_info": {"unifiedWindows": {
             "five_hour": {"utilization": 0.04 if virou else 0.35, "resetsAt": janela.timestamp()},
-            "seven_day": {"utilization": 0.65 if virou else 0.63, "resetsAt": VIRADA_SEMANA.timestamp()},
+            "seven_day": {"utilization": 0.85 if virou else 0.83, "resetsAt": VIRADA_SEMANA.timestamp()},
         }}}
         return subprocess.CompletedProcess(cmd, 0, json.dumps(evento))
 
@@ -198,7 +197,8 @@ class AceiteFase4(unittest.TestCase):
         self.assertTrue(cotas.noite(self.agora))
         leitura = cotas.leituras()[CONTA]
         self.assertEqual(leitura["semana"], 0.48)
-        self.assertEqual(cotas.tetos(leitura, self.agora, noite=True, interativo=False)["semana"], 0.64)
+        teto = cotas.tetos(leitura, self.agora, noite=True, interativo=False)["semana"]
+        self.assertAlmostEqual(teto, 0.839, places=3)
         RT.gravar_rotina(em_curso=True, ultima=NOITE, etapa="analise", inicio=ABERTURA.isoformat())
         RT.analisar_caixas_na_rotina()
 
@@ -214,8 +214,8 @@ class AceiteFase4(unittest.TestCase):
         por_periodo = {periodo: custo for periodo, _, _, custo in debitos[grupo]}
         self.assertEqual(por_periodo, primeiro["custo_previsto"])
         self.assertGreaterEqual(por_periodo["janela"], N.IA_RELER_DEBITO)
-        self.assertGreater(0.63 + por_periodo["semana"], 0.64)
-        self.assertEqual(cotas.leituras()[CONTA]["semana"], 0.63)
+        self.assertGreater(0.83 + por_periodo["semana"], teto)
+        self.assertEqual(cotas.leituras()[CONTA]["semana"], 0.83)
         self.assertFalse(piloto._DEBITOS)
         self.assertFalse(piloto._RESERVAS)
         self.assertFalse(piloto._POR_IDENT)

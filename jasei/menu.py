@@ -267,7 +267,7 @@ MENUS = {
                  "/dom + <i>palavra</i> · /dom - <i>nº</i> · suas palavras monitoradas do Diário\n"
                  "/novo · criar processo no SEI com os seus arquivos (administrador)\n"
                  "/cota · controle anterior do Claude · /arvore <i>nº</i> · situação dos documentos (administrador)\n"
-                 "/ia · ver limites, modelos, pausas e cadastrar conta (administrador)\n"
+                 "/ia · ver limites, modelos e cadastrar conta (administrador)\n"
                  "/relatorio · relatório semanal em PDF · /relatorio enviar · manda a todos que recebem (administrador)\n"
                  "/relatorio dia · relatório diário (chegadas, saídas, o que foi feito) · /relatorio dia AAAA-MM-DD\n"
                  "/relatorio mes [AAAA-MM] · relatório mensal em PDF · /relatorio ano [AAAA] · anual\n\n"
@@ -288,9 +288,7 @@ CONFIRMAR = {
                "(sem andamento há mais de 30 dias) conferidos nos últimos 3 dias são reaproveitados. Uma vez por "
                "semana a atualização vira varredura completa sozinha.", "/varrer"),
     "minuciosa": ("🔬 <b>Fazer agora as análises aprofundadas?</b>\nElas já rodam sozinhas, aos poucos, à noite. "
-                  "Isto faz todas agora, uma atrás da outra e junto com as outras tarefas, usando o limite do plano "
-                  "sem as travas que poupam a semana e a janela de 5 h (nem a pausa semanal nem a folga das "
-                  f"{N.COTA_LIVRE_AS}). Pode gastar o limite da semana inteiro. Só espero quando o limite acaba de fato. "
+                  "Vou fazê-las em sequência e conferir a cota a cada análise. "
                   "A sequência termina quando você tocar em 🛑 Parar no painel dela ou quando não houver mais o que aprofundar.", "/minuciosa"),
     "varrer_completa": ("🔄 <b>Varredura completa?</b>\nAbro no SEI <b>todos</b> os processos da caixa, inclusive os "
                         "parados. Leva cerca de 4 h para 410 processos. A da madrugada abre só os que se mexeram.", "/varrer completa todos"),
@@ -938,7 +936,7 @@ MENU = [("caixa", "Painel e lista da caixa"), ("pendencias", "Pendências: prazo
         ("acompanhar", "Acompanhamento processual (administrador)"), ("cota", "Controle anterior do Claude (administrador)"),
         ("arvore", "Situação dos documentos na árvore do SEI (administrador)"),
         ("usuarios", "Usuários e convites (administrador)"), ("contas", "Contas do modo anterior (administrador)"),
-        ("ia", "Limites, modelos, pausas e cadastro de contas (administrador)")]
+        ("ia", "Limites, modelos e cadastro de contas (administrador)")]
 
 
 # --- importações em ciclo, no fim de propósito: só são usadas dentro das funções ---

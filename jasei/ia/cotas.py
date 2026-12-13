@@ -10,13 +10,6 @@ from jasei.ia import catalogo
 
 
 LIMITE_REAL = 0.99
-# 2026-12-09 (dono): chamadas de dia e o Diário podem ir até 10 pontos acima do teto; ao chegar lá a conta pausa
-# (jasei/ia/pausas.py) e o admin é avisado.
-MARGEM_EXTRA = 0.10
-
-
-def margem(tarefa, interativo, noite):
-    return MARGEM_EXTRA if tarefa == "dom" or (interativo and not noite) else 0.0
 
 
 def _hora_local(texto):
@@ -99,10 +92,11 @@ def leituras(agora=None):
         grupos_conta = uso_grupos.get(conta)
         if isinstance(grupos_conta, dict) and grupos_conta:
             norm["grupos"] = {
-                grupo: _normalizar_uso(u_g, agora, ident=ident)
+                grupo: {**_normalizar_uso(u_g, agora, ident=ident), "conta": conta}
                 for grupo, u_g in grupos_conta.items()
                 if isinstance(u_g, dict)
             }
+        norm["conta"] = conta
         resultado[conta] = norm
     for conta, grupos_conta in uso_grupos.items():
         if conta in resultado or not isinstance(grupos_conta, dict) or not grupos_conta:
@@ -111,7 +105,7 @@ def leituras(agora=None):
         if AG.eh_codex(conta) and not ident:
             continue
         grupos_norm = {
-            grupo: _normalizar_uso(u_g, agora, ident=ident)
+            grupo: {**_normalizar_uso(u_g, agora, ident=ident), "conta": conta}
             for grupo, u_g in grupos_conta.items()
             if isinstance(u_g, dict)
         }
@@ -169,7 +163,7 @@ def _leitura_da_conta(leituras_mapa, conta, fabricante, grupo):
 
 def _leitura_valida(leitura):
     return (bool(leitura) and leitura.get("valida")
-            and all(leitura.get(p) is not None for p in ("janela", "semana")))
+            and all(_fracao(leitura.get(p)) is not None for p in ("janela", "semana")))
 
 
 def membros_com_leitura(cfg, conta, leituras, fabricante, grupo):
@@ -194,12 +188,12 @@ def leitura_do_grupo(cfg, leituras_mapa, conta, modelo, agora=None):
                     if b is not None and b > agora:
                         bloqueios.append(b)
         lido_em = _dt_valor(cand.get("lido_em"))
-        candidatos.append((bool(cand.get("valida")), lido_em is not None, lido_em or datetime.min, -idx, cand))
+        candidatos.append((bool(_leitura_valida(cand)), lido_em is not None, lido_em or datetime.min, -idx, cand))
 
     max_bloqueio = max(bloqueios, default=None)
     if not candidatos:
         return None
-    escolhida = max(candidatos, key=lambda item: item[:4])[-1].copy()
+    escolhida = {**max(candidatos, key=lambda item: item[:4])[-1], "conta": conta}
     janela_vira = _dt_valor(escolhida.get("janela_vira"))
     # 2026-12-09 (dono): só a leitura bruta zera na virada, antes de receber débitos.
     if escolhida.get("janela") not in (None, 0.0) and janela_vira is not None and janela_vira <= agora:
@@ -254,45 +248,31 @@ def virada_da_queima_diurna(leitura, agora):
 
 
 def tetos(leitura, agora, *, noite, interativo, lote_dia=None, margem=0.0, queima_diurna=False):
-    """Aplica os tetos da janela e da semana para o horário da chamada."""
-    if noite:
-        janela = N.TETO_JANELA_NOITE
-    elif interativo:
-        janela = N.TETO_JANELA_DIA
+    """Calcula os tetos do piloto. A chave opcional conta identifica o slot da oferta.
+
+    lote_dia, margem e queima_diurna são aceitos por compatibilidade.
+    """
+    vira = leitura.get("semana_vira")
+    inicio_reta = Q.inicio_reta_final(vira) if vira is not None else None
+    reta = vira is not None and inicio_reta <= agora < vira
+    semana = LIMITE_REAL
+    if interativo:
+        janela = N.TETO_JANELA_HUMANO
+    elif reta:
+        if vira - agora <= timedelta(hours=N.JANELA_CLAUDE_H):
+            janela = LIMITE_REAL
+        else:
+            janela = N.TETO_JANELA_AUTO_NOITE if noite else N.TETO_JANELA_AUTO_RETA_DIA
     else:
-        janela = catalogo.PADRAO["tetos"]["lote_dia"] if lote_dia is None else lote_dia
-
-    vira = leitura["semana_vira"]
-    if vira is not None and vira <= agora:
-        vira = None
-    reta = vira is not None and agora >= Q.inicio_reta_final(vira)
-    # 13/12/2026 (dono): só a queima sobe o teto do lote diurno, a 100 % nas últimas 5 h da semana.
-    if queima_diurna and not (noite or interativo) and virada_da_queima_diurna(leitura, agora):
-        janela = 1.0 if vira - agora <= timedelta(hours=N.JANELA_CLAUDE_H) else N.TETO_JANELA_DIA
-    # 2026-12-09 (dono): pedido de dia também respeita o teto diário da semana (antes podia ir até LIMITE_REAL).
-    semana = Q.teto_ate_virada(agora, vira) if vira is not None else 1.0
-    if vira is not None and not interativo and not noite and not reta:
-        semana = _teto_sem_rotina(agora, vira, semana)
-    return {"janela": janela + margem, "semana": semana + margem, "reta": reta}
-
-
-def _teto_sem_rotina(agora, vira, base):
-    """2026-12-09 (dono): trabalho automático no fim de semana. Conta que já passou da última noite de rotina antes
-    da reta final (degrau = TETO_ULTIMA_NOITE) e está em dias sem rotina (sexta/sábado) sobe aos poucos até TETO_RETA
-    em 48 h, para não chegar à reta com sobra demais. Pedidos de servidor (interativo) seguem o degrau."""
-    if base < N.TETO_ULTIMA_NOITE:
-        return base
-    fim = None
-    for d in range(8):                     # fim da última noite de rotina já terminada
-        dia = agora.date() - timedelta(days=d)
-        termino = datetime.combine(dia + timedelta(days=1), N._hm(N.ROTINA_FIM))
-        if termino <= agora and Q.noite_com_rotina(dia):
-            fim = termino
-            break
-    if fim is None:
-        return base
-    alvo = min(Q.inicio_reta_final(vira), fim + timedelta(hours=48))
-    if alvo <= fim:
-        return base
-    fracao = min(1.0, (agora - fim) / (alvo - fim))
-    return round(max(base, base + (N.TETO_RETA - base) * fracao), 4)
+        manha = agora.replace(hour=8, minute=0, second=0, microsecond=0)
+        janela_vira = leitura.get("janela_vira") or agora
+        if janela_vira <= agora:
+            janela_vira = agora + timedelta(hours=N.JANELA_CLAUDE_H)
+        cruza_manha = agora < manha < janela_vira
+        janela = N.TETO_JANELA_AUTO_NOITE if noite and not cruza_manha else N.TETO_JANELA_AUTO_DIA
+        if vira is not None and vira > agora:
+            inicio = vira - timedelta(days=7)
+            progresso = (agora - inicio) / (inicio_reta - inicio) if agora > inicio else 0.0
+            rampa = N.RAMPA_INICIO + (N.RAMPA_FIM - N.RAMPA_INICIO) * progresso
+            semana = min(rampa, N.TETO_SEMANA_AUTO_CONTA.get(leitura.get("conta"), LIMITE_REAL))
+    return {"janela": min(janela, LIMITE_REAL), "semana": semana, "reta": reta}

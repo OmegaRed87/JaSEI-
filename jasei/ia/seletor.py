@@ -2,8 +2,9 @@
 from datetime import datetime, timedelta
 
 from jasei import contas_claude as CC
+from jasei import cota_claude as Q
 from jasei import nucleo as N
-from jasei.ia import catalogo, cotas, pausas
+from jasei.ia import catalogo, cotas
 
 
 _PERIODOS = ("janela", "semana")
@@ -17,32 +18,29 @@ def _folgas(leitura, tetos, adicional):
     }
 
 
-def _proxima_virada(leitura, agora, adicional, interativo, lote_dia, *, dados_conta=None, bloqueado_ate=None,
-                    pausa_ate=None, tarefa=None, queima_diurna=False):
+def _proxima_virada(leitura, agora, adicional, interativo, *, dados_conta, bloqueado_ate,
+                    elegivel=None, disponivel_ate=None):
     viradas = {leitura[f"{periodo}_vira"] for periodo in _PERIODOS
                if leitura.get(f"{periodo}_vira") is not None and leitura[f"{periodo}_vira"] > agora}
-    viradas.update(ate for ate in (bloqueado_ate, pausa_ate) if ate is not None and ate > agora)
-    if queima_diurna:
-        janela_final = leitura["semana_vira"] - timedelta(hours=N.JANELA_CLAUDE_H)
-        if janela_final > agora:
-            viradas.add(janela_final)
+    if bloqueado_ate is not None and bloqueado_ate > agora:
+        viradas.add(bloqueado_ate)
+    semana = leitura["semana_vira"]
+    if semana is not None and not interativo:
+        viradas.update(v for v in (Q.inicio_reta_final(semana), semana - timedelta(hours=N.JANELA_CLAUDE_H))
+                       if agora < v < semana)
     futura = leitura.copy()
     for virada in sorted(viradas):
-        if queima_diurna and virada >= leitura["semana_vira"]:
+        if disponivel_ate is not None and virada >= disponivel_ate:
             break
         for periodo in _PERIODOS:
             if futura.get(f"{periodo}_vira") == virada:
                 futura[periodo] = 0.0
                 futura[f"{periodo}_vira"] = virada + timedelta(days=7) if periodo == "semana" else None
-        if queima_diurna and not cotas.virada_da_queima_diurna(futura, virada):
+        if elegivel is not None and not elegivel(futura, virada):
             continue
         if bloqueado_ate is not None and virada < bloqueado_ate:
             continue
-        if pausa_ate is not None and virada < pausa_ate and pausas._acima(futura, virada):
-            continue
-        noite_v = cotas.noite(virada)
-        limites = cotas.tetos(futura, virada, noite=noite_v, interativo=interativo, lote_dia=lote_dia,
-                              margem=cotas.margem(tarefa, interativo, noite_v), queima_diurna=queima_diurna)
+        limites = cotas.tetos(futura, virada, noite=cotas.noite(virada), interativo=interativo)
         if catalogo.em_teste(dados_conta, virada):
             limites = {**limites, "janela": min(limites["janela"], 0.70)}
         if min(_folgas(futura, limites, adicional).values()) >= 0:
@@ -86,15 +84,12 @@ def _reserva_grupo(cfg, conta, chave_g, reservas, reservas_grupo):
 
 def escolher(tarefa, *, interativo, agora, cfg, leituras, inventario, custo,
              reservas=None, uso_recente=None, restricoes=None, reservas_grupo=None, ofertas=None, admin=None):
-    """Avalia a camada própria antes de tentar a econômica, quando liberada."""
-    # 2026-12-11 (dono): pedido do admin pula as pausas e o ritmo (degraus); só o limite real da conta vale.
+    """Avalia a camada própria antes da econômica. Interativo define os tetos de qualquer servidor."""
     queima_diurna = bool((restricoes or {}).get("queima_diurna"))
-    admin = not queima_diurna and (N.pedido_do_admin() if admin is None else admin)
     reservas = reservas or {}
     uso_recente = uso_recente or {}
     contas_ok = set(restricoes["contas"]) if restricoes and restricoes.get("contas") is not None else None
     modelos_ok = set(restricoes["modelos"]) if restricoes and restricoes.get("modelos") is not None else None
-    lote_dia = cfg["tetos"]["lote_dia"]
     noite = cotas.noite(agora)
     descartes, bloqueadas = {}, []
     melhor = None
@@ -114,7 +109,7 @@ def escolher(tarefa, *, interativo, agora, cfg, leituras, inventario, custo,
             # 2026-12-09 (dono): leitura, reserva e bloqueio valem no grupo de cota x grupo de uso.
             leitura = (leituras.get(chave_g) if ofertas is not None
                        else cotas.leitura_do_grupo(cfg, leituras, conta, modelo, agora=agora))
-            if not leitura or not leitura.get("valida") or any(leitura.get(p) is None for p in _PERIODOS):
+            if not cotas._leitura_valida(leitura):
                 descartes[oferta] = (leitura or {}).get("motivo") or "sem leitura válida"
                 continue
             # 13/12/2026 (dono): revalida a oferta a cada chamada, inclusive se a semana virou durante o processo.
@@ -125,35 +120,28 @@ def escolher(tarefa, *, interativo, agora, cfg, leituras, inventario, custo,
             previsto = custo(modelo, tarefa, conta)
             reserva = _reserva_grupo(cfg, conta, chave_g, reservas, reservas_grupo)
             adicional = {periodo: previsto[periodo] + reserva.get(periodo, 0.0) for periodo in _PERIODOS}
-            bloqueado_ate = leitura.get("bloqueado_ate") if leitura else None
-            # 13/12/2026 (dono): a pausa do teto diurno comum não reduz o teto próprio da queima.
-            pausa = None if admin or queima_diurna else pausas.pausada(conta, agora, leitura)
-            pausa_ate = pausa["ate"] if pausa else None
-            if pausa:
-                descartes[oferta] = f"pausada (atingiu o teto + 10 pontos percentuais) até {pausa['ate']:%d/%m %H:%M}"
-            elif bloqueado_ate is not None and bloqueado_ate > agora:
+            bloqueado_ate = leitura.get("bloqueado_ate")
+            if bloqueado_ate is not None and bloqueado_ate > agora:
                 descartes[oferta] = f"conta bloqueada até {bloqueado_ate:%H:%M}"
-            limite = cotas.tetos(leitura, agora, noite=noite, interativo=interativo, lote_dia=lote_dia,
-                                 margem=cotas.margem(tarefa, interativo, noite), queima_diurna=queima_diurna)
-            if admin:
-                limite = {**limite, "janela": cotas.LIMITE_REAL, "semana": cotas.LIMITE_REAL}
+            leitura = {**leitura, "conta": conta}
+            limite = cotas.tetos(leitura, agora, noite=noite, interativo=interativo)
             # 2026-12-08 (dono): conta em período de teste limita a janela a 70 % em qualquer horário.
             if catalogo.em_teste(dados_conta, agora):
                 limite = {**limite, "janela": min(limite["janela"], 0.70)}
             folgas = _folgas(leitura, limite, adicional)
             # 13/12/2026 (dono): no aviso, mostra a oferta mais perto de caber e a folga antes da chamada.
             bloqueada = oferta in descartes
-            margem = (not bloqueada, min(folgas.values()))
-            if melhor is None or margem > melhor[0]:
-                melhor = (margem, {"conta": conta, "modelo": modelo, "previsto": previsto,
+            prioridade = (not bloqueada, min(folgas.values()))
+            if melhor is None or prioridade > melhor[0]:
+                melhor = (prioridade, {"conta": conta, "modelo": modelo, "previsto": previsto,
                                    "folga": {p: round(folgas[p] + previsto[p], 12) for p in _PERIODOS}})
             if bloqueada:
-                bloqueadas.append((leitura, adicional, dados_conta, bloqueado_ate, pausa_ate))
+                bloqueadas.append((leitura, adicional, dados_conta, bloqueado_ate))
                 continue
             excedidos = [periodo for periodo in _PERIODOS if folgas[periodo] < 0]
             if excedidos:
                 descartes[oferta] = "uso projetado acima do teto: " + ", ".join(excedidos)
-                bloqueadas.append((leitura, adicional, dados_conta, None, None))
+                bloqueadas.append((leitura, adicional, dados_conta, None))
                 continue
 
             uso_proporcional = uso_recente.get(conta, 0) / dados_conta["capacidade"]
@@ -174,10 +162,11 @@ def escolher(tarefa, *, interativo, agora, cfg, leituras, inventario, custo,
                 "descartes": descartes,
             }
 
-    viradas = (_proxima_virada(leitura, agora, adicional, interativo, lote_dia,
-                               dados_conta=dados_conta, bloqueado_ate=bloqueado_ate, pausa_ate=pausa_ate, tarefa=tarefa,
-                               queima_diurna=queima_diurna)
-               for leitura, adicional, dados_conta, bloqueado_ate, pausa_ate in bloqueadas)
+    elegivel = cotas.virada_da_queima_diurna if queima_diurna else None
+    viradas = (_proxima_virada(leitura, agora, adicional, interativo,
+                               dados_conta=dados_conta, bloqueado_ate=bloqueado_ate, elegivel=elegivel,
+                               disponivel_ate=leitura["semana_vira"] if queima_diurna else None)
+               for leitura, adicional, dados_conta, bloqueado_ate in bloqueadas)
     espera = min((virada for virada in viradas if virada is not None), default=None)
     return {
         "ok": False, "espera_ate": espera,

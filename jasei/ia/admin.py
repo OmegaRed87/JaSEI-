@@ -8,7 +8,7 @@ import threading
 from jasei import contas_claude as CC
 from jasei import nucleo as N
 from jasei import usuarios as US
-from jasei.ia import catalogo, cotas, descoberta, onboarding, pausas
+from jasei.ia import catalogo, cotas, descoberta, onboarding
 
 try:
     from jasei.ia import piloto
@@ -128,7 +128,7 @@ def _chave_nova(id_cli: str, cfg: dict) -> str:
 
 
 def _linha_conta(conta: str, dados: dict, leitura: dict | None, agora: datetime,
-                 *, mesma_cota_de: str | None = None, pausa=None) -> list[str]:
+                 *, mesma_cota_de: str | None = None) -> list[str]:
     nome = CC.nome(conta)
     rotulo = f"{nome} ({conta})" if nome.lower() != conta.lower() else conta
     fab = _FAB_LABEL.get(dados.get("fabricante", ""), dados.get("fabricante", ""))
@@ -137,14 +137,12 @@ def _linha_conta(conta: str, dados: dict, leitura: dict | None, agora: datetime,
     status = "ligada" if ligada else "desligada"
     if catalogo.em_teste(dados, agora):
         status += " · teste"
-    icone = "⏸️" if pausa else "🟢" if ligada else "⚪"
+    icone = "🟢" if ligada else "⚪"
     # 2026-12-09 (dono): indica na linha quando a conta compartilha a cota de outra.
     cabecalho = f"{icone} <b>{N.esc(rotulo)}</b> · {fab} · {status} · cap. {cap_pct:.0f}%"
     if mesma_cota_de:
         cabecalho += f" · mesma cota de {N.esc(mesma_cota_de)}"
     linhas = [cabecalho]
-    if pausa:
-        linhas.append(f"   ⏸️ Pausada até {pausa['ate']:%d/%m às %H:%M} · {N.esc(pausa.get('motivo', ''))}")
 
     if not leitura:
         linhas.append("   ⚠️ leitura ausente")
@@ -155,9 +153,10 @@ def _linha_conta(conta: str, dados: dict, leitura: dict | None, agora: datetime,
     s_pct = f"{leitura['semana'] * 100:.0f}%" if leitura.get("semana") is not None else "?"
     s_vira = f" (vira {leitura['semana_vira']:%d/%m às %H:%M})" if leitura.get("semana_vira") else ""
     linhas.append(f"   5 h {j_pct}{j_vira} · semana {s_pct}{s_vira}")
-    if leitura.get("valida") and leitura.get("semana_vira") and leitura["semana_vira"] > agora:
-        teto = cotas.tetos(leitura, agora, noite=cotas.noite(agora), interativo=True)["semana"]
-        linhas.append(f"   Teto semanal de hoje (base): {teto:.0%}")
+    if cotas._leitura_valida(leitura):
+        tetos = cotas.tetos({**leitura, "conta": conta}, agora, noite=cotas.noite(agora), interativo=False)
+        janela = min(tetos["janela"], 0.70) if catalogo.em_teste(dados, agora) else tetos["janela"]
+        linhas.append(f"   Tetos automáticos agora · 5 h {janela:.0%} · semana {tetos['semana']:.1%}")
     if not leitura.get("valida"):
         linhas.append(f"   ⚠️ {N.esc(leitura.get('motivo') or 'leitura inválida')}")
     return linhas
@@ -181,7 +180,6 @@ def tela(msg_id=None, *, agora=None) -> None:
 
     p = _piloto_mod()
     piloto_on = bool(p.ligado()) if p and hasattr(p, "ligado") else False
-    contas_pausadas = pausas.ler(agora_dt) if piloto_on else {}
     linhas = ["🎠 <b>Gestão das IAs</b>",
               "🎠 Ligado · escolho conta, modelo e esforço a cada chamada." if piloto_on
               else "🎠 Desligado · vale a escolha do modo anterior.", ""]
@@ -190,8 +188,7 @@ def tela(msg_id=None, *, agora=None) -> None:
             grupo = catalogo.grupo_cota(cfg, conta)
             lider = lideres_cota.get((dados.get("fabricante", ""), grupo), conta)
             ref = grupo if (grupo in contas_cfg and grupo != conta) else (lider if lider != conta else None)
-            linhas.extend(_linha_conta(conta, dados, leituras.get(conta), agora_dt, mesma_cota_de=ref,
-                                       pausa=contas_pausadas.get(conta)))
+            linhas.extend(_linha_conta(conta, dados, leituras.get(conta), agora_dt, mesma_cota_de=ref))
 
     linhas.append("")
     linhas.append("<b>Camadas</b>")
@@ -494,7 +491,4 @@ def tratar_botao(resto: str, msg_id) -> None:
     if acao == "ler":
         _ler_uso_agora(msg_id)
         return
-    if acao == "lib":
-        from jasei.ia import pausas
-        pausas.liberar(valor)          # 2026-12-09 (dono): admin libera a conta pausada por teto + 10 %
     tela(msg_id)

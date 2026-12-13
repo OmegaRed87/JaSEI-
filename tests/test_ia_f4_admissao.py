@@ -32,7 +32,6 @@ class BaseF4Tests(unittest.TestCase):
         self.base = Path(self.enterContext(tempfile.TemporaryDirectory()))
         (self.base / "estado").mkdir(parents=True)
         self.mock(N, "BASE", new=self.base)
-        self.mock(cotas, "MARGEM_EXTRA", new=0.0)  # margem de 10 % tem teste próprio
         self.mock(N, "PRIVADO", new=self.base / "privado")
         self.mock(N, "evento")
         self.mock(N, "registrar")
@@ -157,16 +156,15 @@ class GrupoCotaTests(BaseF4Tests):
         })
         self.mock(historico, "custo_previsto", side_effect=lambda modelo, *a, **k: (
             {"janela": 0.10, "semana": 0.02} if modelo == "neon" else {"janela": 0.04, "semana": 0.01}))
-        # neon custa 0.10 janela; hydrogen custa 0.04 janela; teto dia interativo = 0.70 -> folga inicial = 0.30.
-        # 1ª reserva em agy2 (neon) ocupa 0.10 -> folga do grupo cai para 0.20.
+        # Neon reserva 0.10 da janela para o grupo, cujo teto interativo é 0.99.
         with piloto.chamada("analise", interativo=True, agora=AGORA, restricoes={"contas": ["agy2"]}) as d1:
             self.assertTrue(d1["ok"])
             self.assertEqual(d1["conta"], "agy2")
             self.assertEqual(d1["modelo"], "neon")
             self.assertEqual(d1["grupo_cota"], "agy")
 
-            # Forçar leitura de 0.61: 0.61 + 0.10 (reserva agy2) + 0.04 (hydrogen em agy) = 0.75 > 0.70!
-            leituras_grupo["agy"]["janela"] = 0.61
+            # Leitura 0.88 + reserva 0.10 + Hydrogen 0.04 ultrapassam 0.99.
+            leituras_grupo["agy"]["janela"] = 0.88
             d2 = piloto.decidir("analise", interativo=True, agora=AGORA)
             self.assertFalse(d2["ok"], d2)
             self.assertIn("agy/hydrogen", d2["descartes"])
@@ -511,16 +509,16 @@ class LeituraSobDemandaTests(BaseF4Tests):
         cfg = self._cfg_so_conta1()
         self.mock(catalogo, "ler", return_value=cfg)
 
-        # Teto dia lote = 0.55; custo sonnet triagem = 0.04; janela = 0.50 -> folga = 0.05 < 0.02 + 0.04 = 0.06.
+        # Teto diurno 0.40 e uso 0.35 deixam 0.05, abaixo do custo 0.04 mais limiar de releitura 0.02.
         estado_leitura = {
-            "janela": 0.50, "janela_vira": AGORA + timedelta(hours=3),
+            "janela": 0.35, "janela_vira": AGORA + timedelta(hours=3),
             "semana": 0.10, "semana_vira": AGORA + timedelta(days=4),
             "lido_em": AGORA - timedelta(minutes=2), "valida": True, "motivo": "",
         }
         self.mock(cotas, "leituras", side_effect=lambda *a: {"conta1": dict(estado_leitura)})
 
         def _sonda(conta):
-            estado_leitura["janela"] = 0.48
+            estado_leitura["janela"] = 0.33
             estado_leitura["lido_em"] = AGORA
             return {"ok": True}
 
@@ -659,10 +657,10 @@ class RepeticaoComandoNegadoTests(BaseF4Tests):
         self.mock(cotas, "leituras", side_effect=lambda *a: {"agy": dict(estado_uso)})
 
         def _sonda_sem_cota(conta, grupo=None):
-            estado_uso["janela"] = 0.95  # acima do teto após a 1ª tentativa
+            estado_uso["janela"] = 0.99  # no teto após a 1ª tentativa
             estado_uso["lido_em"] = AGORA + timedelta(seconds=20)
             return {
-                "sessao_pct": 0.95, "semana_pct": estado_uso["semana"],
+                "sessao_pct": 0.99, "semana_pct": estado_uso["semana"],
                 "lido_em": estado_uso["lido_em"].isoformat(),
             }
 
@@ -856,7 +854,7 @@ class RevisaoF4Tests(BaseF4Tests):
         self.assertFalse(d["ok"], d)
         registro["uso"]["agy"]["lido_em"] = AGORA.isoformat()
         piloto._DEBITOS[("gemini", "agy", "Gemini Models")] = [
-            ("janela", AGORA + timedelta(seconds=1), None, 0.28),
+            ("janela", AGORA + timedelta(seconds=1), None, 0.55),
         ]
         d = piloto.decidir("analise", interativo=True, **args)
         self.assertFalse(d["ok"], d)
@@ -884,7 +882,7 @@ class RevisaoF4Tests(BaseF4Tests):
         uso["sessao_reinicia"] = (AGORA - timedelta(minutes=1)).isoformat()
         self.mock(CC, "ler", return_value={"uso": {"conta1": uso}})
         self.mock(CC, "ler_uso", return_value=None)
-        self.mock(historico, "custo_previsto", return_value={"janela": 0.40, "semana": 0.01})
+        self.mock(historico, "custo_previsto", return_value={"janela": 0.50, "semana": 0.01})
         with piloto.chamada("triagem", interativo=True, agora=AGORA) as d:
             self.assertTrue(d["ok"], d)
             piloto.iniciar(d)
@@ -1017,7 +1015,7 @@ class RevisaoF4Tests(BaseF4Tests):
         def sondar(conta):
             cfg["contas"]["agy2"]["ligada"] = True
             cfg["contas"]["codex"]["ligada"] = True
-            uso_agy.update(self.uso(AGORA + timedelta(seconds=50), semana=0.97))
+            uso_agy.update(self.uso(AGORA + timedelta(seconds=50), semana=0.99))
             return uso_agy
 
         rc, saida, chamadas = self.negar_comando(sonda=sondar)
