@@ -3,9 +3,11 @@ import io
 import json
 import tempfile
 import unittest
+from copy import deepcopy
 from datetime import datetime, timedelta
 from pathlib import Path
-from unittest.mock import patch
+from types import SimpleNamespace
+from unittest.mock import Mock, patch
 from urllib.error import HTTPError
 
 import sei_bot  # noqa: F401  (carrega os módulos do robô)
@@ -13,6 +15,8 @@ import jasei.analise as AN
 import jasei.contas_claude as CC
 import jasei.cota_claude as Q
 import jasei.usuarios as US
+from jasei import rotinas as RT, roteador as RO
+from jasei.ia import catalogo, cotas
 
 AGORA = datetime(2026, 11, 26, 10, 0)
 
@@ -32,6 +36,38 @@ class _Base(unittest.TestCase):
 
 
 class EnvEIdentidadeTests(_Base):
+    def test_leitura_do_navegador_recebe_data_e_sobrevive_a_gravacao_sem_data(self):
+        CC.ler(criar=True)
+        (self.casa / ".claude.json").write_text(json.dumps({"oauthAccount": {
+            "emailAddress": "conta@exemplo.test", "organizationUuid": "org-1", "organizationName": "Org"}}))
+        dados = {"ok": True, "conta": "conta@exemplo.test", "organizacao": "org-1",
+                 "sessao_pct": .25, "semana_pct": .4}
+        with (patch.object(Q, "claude_email", return_value=dados["conta"]),
+              patch.object(Q.subprocess, "run", return_value=Mock(stdout=json.dumps(dados))),
+              patch.object(Q, "registrar_leitura_da_conta", return_value=True),
+              patch.dict(Q.PLANO, clear=True)):
+            self.assertTrue(Q._ler_plano_auto(""))
+        uso = CC.ler()["uso"]["conta1"]
+        self.assertLess(datetime.now() - datetime.fromisoformat(uso["lido_em"]), timedelta(minutes=1))
+        self.assertTrue(cotas.leituras()["conta1"]["valida"])
+        CC.guardar_uso("conta1", {"sessao_pct": .99})
+        self.assertEqual(CC.ler()["uso"]["conta1"], uso)
+
+    def test_atualizacao_da_noite_ignora_perfis_desligados_mesmo_quando_forcada(self):
+        cfg = deepcopy(catalogo.PADRAO)
+        cfg["gemini_desligadas_migradas"] = True
+        for pid, dados in cfg["contas"].items():
+            dados["ligada"] = pid in ("conta1", "agy")
+        with (patch.object(catalogo, "ler_piloto", return_value=cfg),
+              patch.object(RT, "sys", new=SimpleNamespace(modules={})),
+              patch.object(CC, "ler_uso") as claude,
+              patch.object(CC.AG, "ler_uso") as externa,
+              patch.object(CC.AG, "identidade") as identidade):
+            RT.ler_uso_de_todas(frescas=True)
+        claude.assert_called_once_with("conta1")
+        externa.assert_called_once_with("agy")
+        identidade.assert_not_called()
+
     def test_conta1_tira_config_dir_e_conta2_define(self):
         self.assertNotIn("CLAUDE_CONFIG_DIR", CC.env_do_perfil("conta1", {"CLAUDE_CONFIG_DIR": "x", "A": "1"}))
         env = CC.env_do_perfil("conta2", {"A": "1"})
@@ -118,6 +154,25 @@ class AvisoIATests(_Base):
 
 
 class BotoesTests(_Base):
+    def test_tela_contas_mostra_login_da_conta1_pelo_perfil_claude(self):
+        (self.casa / ".claude.json").write_text(json.dumps(
+            {"oauthAccount": {"emailAddress": "conta1@exemplo.test"}}))
+        with (patch.object(US, "nivel_de", return_value="admin"),
+              patch.object(catalogo, "ler_piloto", return_value=deepcopy(catalogo.PADRAO)),
+              patch.object(CC, "_identidade_slot", wraps=CC._identidade_slot) as externa,
+              patch.object(RT, "avisar_rotina_em_curso"),
+              patch.object(RO.PJ, "sair"),
+              patch.object(CC.N, "api"),
+              patch.object(CC.N, "registrar"),
+              patch.object(CC.N, "ATUAL", new=SimpleNamespace()),
+              patch.object(CC.N, "editar") as editar):
+            RO.tratar_botao({"id": "1", "data": "go:contas_claude",
+                             "message": {"message_id": 123, "chat": {"id": CC.N.CHAT_ID}}})
+        self.assertTrue(all(c.args[0] in CC.AG.CONTAS for c in externa.call_args_list))
+        editar.assert_called_once()
+        self.assertIn("conta1@exemplo.test", editar.call_args.args[1])
+        self.assertIn("inline_keyboard", editar.call_args.kwargs["botoes"])
+
     def test_ccl_so_do_administrador(self):
         self.assertFalse(US.permitido("servidor", botao="ccl:ler"))
         self.assertFalse(US.permitido("gerente", botao="go:contas_claude"))

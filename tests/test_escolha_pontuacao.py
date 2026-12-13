@@ -4,6 +4,7 @@ from datetime import datetime, timedelta
 
 import sei_bot  # noqa: F401  (carrega os módulos do robô)
 import jasei.contas_claude as CC
+from jasei.ia import seletor
 
 AGORA = datetime(2026, 12, 8, 17, 0)
 
@@ -15,7 +16,13 @@ def av(pid, usado, h_sem, janela=None, h_jan=None, teto=0.7, folga=0.1):
 
 
 def ordem(*avs):
-    return [a["pid"] for a in sorted(avs, key=CC._chave)]
+    def chave(a):
+        leitura = {"janela": a["janela"], "janela_vira": a["janela_fim"],
+                   "semana": a["usado"], "semana_vira": a["virada"]}
+        return seletor._chave(leitura, AGORA, {"reta": a["reta"], "janela": a["teto_janela"]},
+                             {"janela": a["folga"], "semana": a["folga"]}, a["usado"])
+
+    return [a["pid"] for a in sorted(avs, key=chave)]
 
 
 class Escolha(unittest.TestCase):

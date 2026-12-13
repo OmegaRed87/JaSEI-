@@ -384,7 +384,7 @@ class PorteHistoricoTests(BaseF4Tests):
         # Sem amostras na faixa M, usa as medições do mesmo modelo e tarefa.
         m_sem_amostra = historico.custo_previsto("sonnet", "analise", "conta1", 1.0,
                                                  agora=AGORA, tamanho={"arquivos": 50})
-        self.assertEqual(m_sem_amostra["janela"], 0.025)
+        self.assertEqual(m_sem_amostra["janela"], 0.05)
         geral = historico.custo_previsto("sonnet", "analise", "conta1", 1.0, agora=AGORA)
         self.assertEqual(geral["janela"], 0.025)
 

@@ -189,6 +189,8 @@ def _semente_base(modelo: str, tarefa: str, faixa: str | None = None) -> tuple[f
 @lru_cache(maxsize=2)
 def _ler_cauda(caminho, revisao):
     """Indexa por tarefa as medições no fim do JSONL, em ordem da mais recente."""
+    from jasei.ia.catalogo import normalizar_tarefa
+
     _, _, _, tamanho = revisao
     with caminho.open("rb") as arq:
         inicio = max(0, tamanho - _MAX_BYTES_CAUDA)
@@ -209,7 +211,7 @@ def _ler_cauda(caminho, revisao):
         t = _parse_dt(ev.get("t"))
         tarefa, modelo = ev.get("tarefa"), ev.get("modelo")
         if t is not None and isinstance(tarefa, str) and isinstance(modelo, str):
-            por_tarefa[tarefa].append((t, ev))
+            por_tarefa[normalizar_tarefa(tarefa)].append((t, ev))
     for eventos in por_tarefa.values():
         eventos.reverse()  # preserva o último registro primeiro quando os horários são iguais
         eventos.sort(key=lambda item: item[0], reverse=True)
@@ -267,6 +269,9 @@ def custo_previsto(modelo: str, tarefa: str, conta: str, capacidade: float, *, a
 
     # Em ordem de prioridade, mesmo modelo e faixa, mesmo modelo, mesmo fabricante.
     amostras = {"janela": ([], [], []), "semana": ([], [], [])}
+    faltam = {(periodo, nivel) for periodo in amostras for nivel in (0, 1, 2)
+              if (nivel != 0 or faixa is not None) and (nivel != 2 or fabricante)}
+    mult = _MULT_FAIXA.get(faixa, 1)
     agora = _parse_dt(agora or datetime.now())
     for ev in _amostras_recentes(tarefa, agora):
         modelo_ev = ev["modelo"]
@@ -274,9 +279,11 @@ def custo_previsto(modelo: str, tarefa: str, conta: str, capacidade: float, *, a
         if not isinstance(conta_ev, str):
             conta_ev = None
         fabricante_ev = ev.get("fabricante") or fabricantes.get(modelo_ev) or fabricantes_contas.get(conta_ev)
+        faixa_ev = ev.get("faixa")
+        if not isinstance(faixa_ev, str) or faixa_ev not in _MULT_FAIXA:
+            faixa_ev = faixa_de_tamanho(ev.get("tamanho"))
         niveis = []
         if modelo_ev == modelo:
-            faixa_ev = ev.get("faixa") or faixa_de_tamanho(ev.get("tamanho"))
             if faixa is not None and faixa_ev == faixa:
                 niveis.append(0)
             niveis.append(1)
@@ -288,17 +295,24 @@ def custo_previsto(modelo: str, tarefa: str, conta: str, capacidade: float, *, a
         cap_ev = ev.get("capacidade")
         if not (_eh_numero(cap_ev) and cap_ev > 0):
             cap_ev = caps.get(conta_ev, 1.0)
+        escala = mult / _MULT_FAIXA.get(faixa_ev, 1)
         # O delta medido é uma fração da conta de origem. Converte para capacidade 1 antes de agregar.
         for periodo, delta in _deltas(ev, cap_ev):
             for nivel in niveis:
                 grupo = amostras[periodo][nivel]
-                if len(grupo) < _MAX_AMOSTRAS:
-                    grupo.append(delta)
+                if (periodo, nivel) in faltam:
+                    grupo.append(delta if nivel == 0 else delta * escala)
+                    if len(grupo) == _MAX_AMOSTRAS:
+                        faltam.remove((periodo, nivel))
+        if not faltam:
+            break
 
     previsto = {}
     for periodo, semente in (("janela", semente_j), ("semana", semente_s)):
         grupos = amostras[periodo]
         grupo = next((g for g in grupos if len(g) >= _MIN_AMOSTRAS), None)
         custo = _percentil(grupo, 0.75) * _FOLGA if grupo is not None else semente
+        if faixa in ("G", "GG") and len(grupos[0]) < _MIN_AMOSTRAS:
+            custo = max(custo, semente)
         previsto[periodo] = round(max(_PISO, custo / capacidade), 6)
     return previsto

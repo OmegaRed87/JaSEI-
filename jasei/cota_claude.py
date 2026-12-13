@@ -1003,6 +1003,8 @@ def _ler_plano_auto(depois):
     if d.get("ok") and (not perfil or CC.identidade(perfil).get("email", "").strip().lower() != d.get("conta")):
         d = {"ok": False, "motivo": "o login do claude.ai precisa corresponder a um perfil cadastrado"}
     if d.get("ok"):
+        if not d.get("lido_em"):
+            d["lido_em"] = datetime.now().isoformat()
         if registrar_leitura_da_conta(perfil, d, "lida no claude.ai"):
             CC.guardar_uso(perfil, d)
         else:

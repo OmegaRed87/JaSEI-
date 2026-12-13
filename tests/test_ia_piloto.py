@@ -1,4 +1,5 @@
 """Piloto das quatro tarefas, com subprocessos e Telegram simulados."""
+import io
 import json
 import os
 import tempfile
@@ -9,7 +10,7 @@ from copy import deepcopy
 from datetime import datetime, timedelta
 from pathlib import Path
 from threading import Barrier
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 import sei_bot  # noqa: F401
 from jasei import analise as AN, antigravity as AG, contas_claude as CC
@@ -76,6 +77,51 @@ class PilotoTests(unittest.TestCase):
         self.mock(PG.US, "unidades_do_chat", return_value=[])
         self.mock(PG, "_ocultos_atualizados", return_value=set())
         self.enterContext(patch.dict(PG.PERGUNTARAM, {}))
+
+    def test_reutiliza_previsao_da_sondagem_na_admissao(self):
+        candidato = ("conta2", "sonnet", ("claude", "conta2", ""))
+        self.mock(piloto, "_ofertas_candidatas", return_value=[candidato])
+        resposta = self.escolher.return_value
+        custo = {"janela": .04, "semana": .01}
+
+        def escolher(tarefa, **kwargs):
+            self.assertEqual(kwargs["custo"]("sonnet", tarefa, "conta2"), custo)
+            return resposta
+
+        self.escolher.side_effect = escolher
+        d = piloto.decidir("analise", interativo=True, agora=AGORA)
+        self.addCleanup(piloto.liberar, d["ident"])
+        self.assertEqual(d["previsto"], custo)
+        historico.custo_previsto.assert_called_once_with("sonnet", "analise", "conta2", 1.0,
+                                                        agora=AGORA, tamanho=None)
+
+    def test_streaming_e_diario_registram_o_perfil_e_limpam_a_thread(self):
+        self.mock(AN, "achar_claude", return_value="claude-falso")
+        self.mock(AN, "proteger_claude")
+        self.mock(AN, "USO_MODELO", new=Mock(conta="conta-antiga"))
+        self.mock(piloto, "validar_claude", return_value="")
+        self.mock(piloto, "preparar_tentativa")
+        self.mock(N, "vez_do_claude", side_effect=lambda *_: nullcontext(True))
+        self.mock(CC, "env_do_perfil", return_value={})
+        self.mock(PG, "_suporta_parciais", return_value=False)
+        self.mock(D, "PASTA_DOM_CLAUDE", new=self.base)
+        self.mock(D.Q, "registrar_uso_claude")
+        proc = self.mock(AN.subprocess, "Popen").return_value
+        proc.stdout = io.StringIO('{"type":"result","result":"resposta"}\n')
+        proc.wait.return_value = proc.returncode = 0
+        proc.communicate.return_value = ('{"result":"resposta"}', None)
+        with piloto.chamada("pergunta", interativo=True) as d:
+            with AN.usar_claude_pedido({"slot": d["conta"], "piloto": d}):
+                retorno = PG.rodar_leitura(["claude-falso", "--model", "sonnet"], self.base, None, "", set(),
+                                          lambda: True, inicio=PG.time.time(), decisao_piloto=d)
+        self.assertEqual(retorno["resposta"], "resposta")
+        self.assertEqual(AN.USO_MODELO.conta, "")
+        AN.USO_MODELO.conta = "outra-conta-antiga"
+        self.assertEqual(D.dom_claude("instrução", "texto"), (True, "resposta"))
+        self.assertEqual((AN.USO_MODELO.conta, AN.USO_MODELO.nome), ("", ""))
+        eventos = {c.args[0]: c.kwargs for c in N.evento.call_args_list if c.args[0] in ("claude", "chamada_ia")}
+        self.assertEqual(eventos["chamada_ia"]["conta"], "conta2")
+        self.assertEqual(eventos["claude"]["conta"], "conta2")
 
 
 

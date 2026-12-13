@@ -1831,31 +1831,42 @@ def _candidatos_da_unidade(*, com_chave=False):
         try:
             a = json.loads((pasta / "analise.json").read_text(encoding="utf-8")) if (pasta / "analise.json").exists() else {}
             reg = json.loads((pasta / "dados.json").read_text(encoding="utf-8"))
-        except Exception:
-            continue
-        corrigida = so_digitos(reg.get("numero", "")) in corrigidos
-        recente = recentes.get(so_digitos(reg.get("numero", "")))
-        reg_recente, ids = _documentos_da_pasta(recente or pasta)
-        estado = estado_minuciosa(reg.get("numero", ""), recente or pasta, ids)
-        if estado == "esgotada":
-            continue
-        if recente and recente != pasta:
-            a = AN._ler_analise_da_pasta(recente) or a
-        if not isinstance(a, dict) or not a or (reg_recente or reg).get("em_caixa") is False:
-            continue
-        profunda = r.profundidade_de(a) == "minuciosa"
-        reapresentado = profunda and bool(projeto_novo(reg_recente or reg, profundas))
-        volta = corrigida or reapresentado or bool(estado)
-        if (profunda or so_digitos(reg.get("numero", "")) in interrompidas) and not volta:
-            continue
-        if not volta and not AN.judicial_ou_controle(a) and a.get("classificacao") not in N.CLASSES_PROFUNDA_AUTO:
-            continue
-        lista.append((AN.chave_fila(a, reg_recente or reg), reg["numero"]))
+            corrigida = so_digitos(reg.get("numero", "")) in corrigidos
+            recente = recentes.get(so_digitos(reg.get("numero", "")))
+            reg_recente, ids = _documentos_da_pasta(recente or pasta)
+            estado = estado_minuciosa(reg.get("numero", ""), recente or pasta, ids)
+            if estado == "esgotada":
+                continue
+            if recente and recente != pasta:
+                a = AN._ler_analise_da_pasta(recente) or a
+            if not isinstance(a, dict) or not a or (reg_recente or reg).get("em_caixa") is False:
+                continue
+            profunda = r.profundidade_de(a) == "minuciosa"
+            reapresentado = profunda and bool(projeto_novo(reg_recente or reg, profundas))
+            volta = corrigida or reapresentado or bool(estado)
+            if (profunda or so_digitos(reg.get("numero", "")) in interrompidas) and not volta:
+                continue
+            if not volta and not AN.judicial_ou_controle(a) and a.get("classificacao") not in N.CLASSES_PROFUNDA_AUTO:
+                continue
+            lista.append((AN.chave_fila(a, reg_recente or reg), reg["numero"]))
+        except Exception as falha:
+            evento_falha_item_noite("profundas", pasta.name, falha)
     lista.sort(key=lambda item: item[0])
     # Sem duas análises do mesmo processo ao mesmo tempo.
     em_curso = {FUNDO["chave"], N.tarefa.chave_analise, N.analise_da_fila.chave_analise}
     disponiveis = [(chave, numero) for chave, numero in lista if _chave_processo(numero) not in em_curso]
     return disponiveis if com_chave else [numero for _, numero in disponiveis]
+
+
+def evento_falha_item_noite(etapa, numero, erro, **dados):
+    if isinstance(erro, AN.EsperaIA):
+        motivo = erro.motivo
+    elif isinstance(erro, Exception):
+        motivo = str(erro) or type(erro).__name__
+    else:
+        motivo = str(erro or "Item sem resultado válido.")
+    N.evento("erro", onde="rotina_item", etapa=etapa, processo=numero,
+             erro=motivo[:300], **dados)
 
 
 def aprofundar_ate_o_fim(painel):
@@ -1878,48 +1889,53 @@ def aprofundar_ate_o_fim(painel):
             break
         unidade, numero = candidato = fila[0]
         tentados.add(candidato)
-        with sei_unidades.usar(unidade):
-            painel.atualizar(None, etapa=f"Análise aprofundada: {numero} ({feitos + 1}ª desta noite)…",
-                             detalhe=f"até as {N.ROTINA_FIM} · {len(fila)} na fila", forcar=True)
-            inicio = time.time()
-            with trava_processo(numero):
-                if N.tarefa.consumir_parada_local():
-                    continue
-                if N.tarefa.parar or not AN.dentro_da_rotina(margem_min=5):
-                    motivo = "fim do horário da rotina"
-                    break
-                if numero not in _candidatos_da_unidade():
-                    continue
-                tarefa = N.tarefa.nome
-                AN.PROFUNDA_AUTO.ativa = True
-                try:
-                    ok, erro = AN.analisar_processo_agora(numero, painel, comando="analisar-minucioso.md",
-                                                          processo_travado=True)
-                    corte = (None if ok or isinstance(erro, AN.EsperaIA) or erro == "parcial" or N.tarefa.parar
-                             else AN.corte_de_memoria(inicio))
-                    if corte and AN.aguardar_memoria(corte, painel, f"análise aprofundada de {numero}"):
+        try:
+            with sei_unidades.usar(unidade):
+                painel.atualizar(None, etapa=f"Análise aprofundada: {numero} ({feitos + 1}ª desta noite)…",
+                                 detalhe=f"até as {N.ROTINA_FIM} · {len(fila)} na fila", forcar=True)
+                inicio = time.time()
+                with trava_processo(numero):
+                    if N.tarefa.consumir_parada_local():
+                        continue
+                    if N.tarefa.parar or not AN.dentro_da_rotina(margem_min=5):
+                        motivo = "fim do horário da rotina"
+                        break
+                    if numero not in _candidatos_da_unidade():
+                        continue
+                    tarefa = N.tarefa.nome
+                    AN.PROFUNDA_AUTO.ativa = True
+                    try:
                         ok, erro = AN.analisar_processo_agora(numero, painel, comando="analisar-minucioso.md",
                                                               processo_travado=True)
-                finally:
-                    AN.PROFUNDA_AUTO.ativa = False
-                    N.tarefa.nome = tarefa
-            if isinstance(erro, AN.EsperaIA):
-                erro.etapa = "profundas"
-                adiar_fila_sem_ia(erro, "profundas")
-                recusas.append(erro)
-                continue
-            coube = True
-            if N.tarefa.consumir_parada_local():
-                continue
-            resultado = "ok" if ok else "parcial" if erro == "parcial" else "erro"
-            N.evento("rotina", etapa="minuciosa", processo=numero, ok=ok, resultado=resultado,
-                     segundos=round(time.time() - inicio))
-            if resultado == "parcial":
-                continue   # 13/12/2026 (dono): o próximo lote fica para outra passagem.
-            if not ok and "budget" in (erro or "").lower():
-                AN.marcar_interrompida(numero)
-            if ok:
-                feitos += 1
+                        corte = (None if ok or isinstance(erro, AN.EsperaIA) or erro == "parcial" or N.tarefa.parar
+                                 else AN.corte_de_memoria(inicio))
+                        if corte and AN.aguardar_memoria(corte, painel, f"análise aprofundada de {numero}"):
+                            ok, erro = AN.analisar_processo_agora(numero, painel, comando="analisar-minucioso.md",
+                                                                  processo_travado=True)
+                    except AN.EsperaIA as recusa:
+                        ok, erro = False, recusa
+                    finally:
+                        AN.PROFUNDA_AUTO.ativa = False
+                        N.tarefa.nome = tarefa
+                if isinstance(erro, AN.EsperaIA):
+                    erro.etapa = "profundas"
+                    adiar_fila_sem_ia(erro, "profundas")
+                    recusas.append(erro)
+                    continue
+                coube = True
+                if N.tarefa.consumir_parada_local():
+                    continue
+                resultado = "ok" if ok else "parcial" if erro == "parcial" else "erro"
+                N.evento("rotina", etapa="minuciosa", processo=numero, ok=ok, resultado=resultado,
+                         segundos=round(time.time() - inicio))
+                if resultado == "parcial":
+                    continue   # 13/12/2026 (dono): o próximo lote fica para outra passagem.
+                if not ok and "budget" in (erro or "").lower():
+                    AN.marcar_interrompida(numero)
+                if ok:
+                    feitos += 1
+        except Exception as falha:
+            evento_falha_item_noite("profundas", numero, falha, unidade=unidade)
     if recusas and not coube:
         espera = AN.primeira_espera(recusas)
         espera.progresso_profundas = feitos, total
@@ -2184,7 +2200,7 @@ def ler_uso_de_todas(*, frescas=False):
     if "unittest" in sys.modules:                # os testes nunca chamam as contas de verdade (como N.evento)
         return
     claude = (lambda: CC.atualizar_leituras(todas=True)) if frescas else CC.atualizar_leituras
-    for ler in (lambda: CC.atualizar_gemini(todas=True), claude):
+    for ler in (lambda: CC.atualizar_gemini(todas=True, so_ligadas=True), claude):
         try:
             ler()
         except Exception as e:
@@ -3537,7 +3553,7 @@ def melhoria_relogio(agora):
     cfg = catalogo.ler_piloto()
     contas = AN.piloto.contas_com_login(cfg)
     leituras = AN.piloto.leituras_com_login(contas, agora)
-    if any(l.get("semana") is not None or l.get("semana_vira") for l in leituras.values()):
+    if any(l.get("semana_vira") is not None for l in leituras.values()):
         viradas = {}
         anteriores = d.get("viradas_por_conta") or {}
         confirmadas = []

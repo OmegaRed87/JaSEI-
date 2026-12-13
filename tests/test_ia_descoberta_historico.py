@@ -132,6 +132,63 @@ class TestDescoberta(unittest.TestCase):
 
 
 class TestHistorico(unittest.TestCase):
+    def test_faixas_grandes_respeitam_piso_e_normalizam_os_dois_fallbacks(self):
+        agora = datetime(2026, 12, 13)
+        with tempfile.TemporaryDirectory() as tmp, patch.object(N, "BASE", Path(tmp)):
+            for faixa, delta in [("P", .03)] * 20 + [("GG", .45)] * 2:
+                historico.registrar(dict(t=agora.isoformat(), tarefa="analise", modelo="sonnet",
+                                         conta="conta1", capacidade=1, faixa=faixa, resultado="ok",
+                                         antes={"janela": 0, "semana": 0},
+                                         depois={"janela": delta, "semana": delta / 5}))
+            for modelo, arquivos, janela, semana in [
+                ("sonnet", 100, .32, .064), ("sonnet", 250, .48, .096),
+                ("haiku", 100, .30, .06), ("haiku", 250, .45, .09),
+            ]:
+                with self.subTest(modelo=modelo, arquivos=arquivos):
+                    previsto = historico.custo_previsto(modelo, "analise", "conta3", .5, agora=agora,
+                                                        tamanho={"arquivos": arquivos})
+                    self.assertEqual(previsto, {"janela": janela, "semana": semana})
+
+    def test_fallback_converte_o_porte_de_origem_antes_de_reescalar(self):
+        agora = datetime(2026, 12, 13)
+        with tempfile.TemporaryDirectory() as tmp, patch.object(N, "BASE", Path(tmp)):
+            for _ in range(3):
+                historico.registrar(dict(t=agora.isoformat(), tarefa="analise", modelo="sonnet",
+                                         conta="conta1", capacidade=1, faixa="M", resultado="ok",
+                                         antes={"janela": 0, "semana": 0},
+                                         depois={"janela": .12, "semana": .024}))
+            self.assertEqual(historico.custo_previsto("sonnet", "analise", "conta1", 1, agora=agora,
+                                                      tamanho={"arquivos": 100}),
+                             {"janela": .3, "semana": .06})
+
+    def test_indice_normaliza_tarefas_do_jsonl_antigo(self):
+        agora = datetime(2026, 12, 13)
+        aliases = {"diario": "dom", "analise_economica": "analise",
+                   "analise_empreendimento": "analise", "plano": "melhoria"}
+        with tempfile.TemporaryDirectory() as tmp, patch.object(N, "BASE", Path(tmp)):
+            arquivo = historico._caminho_historico()
+            arquivo.parent.mkdir()
+            for antiga, atual in aliases.items():
+                with self.subTest(tarefa=antiga):
+                    ev = dict(t=agora.isoformat(), tarefa=antiga, modelo="opus", conta="conta1",
+                              resultado="ok", antes={"janela": 0}, depois={"janela": .28})
+                    arquivo.write_text((json.dumps(ev) + "\n") * 3)
+                    previsto = historico.custo_previsto("opus", atual, "conta1", 1, agora=agora)
+                    self.assertEqual(previsto["janela"], .35)
+
+    def test_varredura_para_ao_encher_as_amostras(self):
+        ev = dict(modelo="sonnet", fabricante="claude", faixa="M", capacidade=1,
+                  antes={"janela": 0, "semana": 0}, depois={"janela": .2, "semana": .04})
+
+        def amostras(*_):
+            yield from [ev] * 50
+            self.fail("A previsão leu além das 50 amostras em cada grupo")
+
+        with patch.object(historico, "_amostras_recentes", side_effect=amostras):
+            self.assertEqual(historico.custo_previsto("sonnet", "analise", "conta1", 1,
+                                                      tamanho={"arquivos": 30}),
+                             {"janela": .25, "semana": .05})
+
     def test_registrar_e_ler_e_falha_disco_nao_levanta(self):
         with tempfile.TemporaryDirectory() as tmp, patch.object(N, "BASE", Path(tmp)):
             historico.registrar({

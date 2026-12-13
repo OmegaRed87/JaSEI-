@@ -30,6 +30,7 @@ DIVISOR = "┈┈┈┈┈┈┈┈┈┈┈┈"
 DIAS_CURTOS = ["seg", "ter", "qua", "qui", "sex", "sab", "dom"]
 PESO_MODELO = {"opus": 5.0, "sonnet": 3.0, "haiku": 1.0}
 PESO_TIPO = {"in": 1.0, "cw": 1.25, "cr": 0.1, "out": 5.0}
+RESET_SEMANAL = "sab 13:00"
 
 
 def conta_da_pasta(pasta):
@@ -69,7 +70,7 @@ def familia(modelo):
     return next((f for f in PESO_MODELO if f in m), "")
 
 
-def _coletar(desde, ate=None, pastas=None):
+def _coletar(desde, ate=None, pastas=None, *, desde_por_conta=None):
     """Lê as transcrições uma única vez e devolve (por_origem, por_conta) entre desde e ate."""
     desde = desde.astimezone()
     ate = (ate or datetime.now()).astimezone()
@@ -80,9 +81,10 @@ def _coletar(desde, ate=None, pastas=None):
             continue                     # 2026-11-27.6: projects das contas 2 e 3 é atalho para o da conta 1 (contaria 3×)
         lidas.add(raiz.resolve())
         conta = conta_da_pasta(raiz)
+        corte = (desde_por_conta or {}).get(conta, desde)
         for arq in raiz.glob("*/**/*.jsonl"):
             try:
-                if datetime.fromtimestamp(arq.stat().st_mtime).astimezone() < desde:
+                if datetime.fromtimestamp(arq.stat().st_mtime).astimezone() < corte:
                     continue
             except OSError:
                 continue
@@ -105,7 +107,7 @@ def _coletar(desde, ate=None, pastas=None):
                     if d.get("type") != "assistant" or not u or not ts or msg.get("id") in vistos:
                         continue
                     t = datetime.fromisoformat(ts.replace("Z", "+00:00"))
-                    if not (desde <= t <= ate):
+                    if not (corte <= t <= ate):
                         continue
                     fam = familia(msg.get("model"))
                     if not fam:
@@ -167,7 +169,7 @@ def linhas_periodo(titulo, tot):
     return out
 
 
-def inicio_semana(reset="sab 13:00", agora=None):
+def inicio_semana(reset=RESET_SEMANAL, agora=None):
     dias = {"seg": 0, "ter": 1, "qua": 2, "qui": 3, "sex": 4, "sab": 5, "sáb": 5, "dom": 6}
     agora = agora or datetime.now().astimezone()
     dia, _, hm = reset.partition(" ")
@@ -261,13 +263,24 @@ def _linhas_trocas_recentes(contas_dados, desde, horas):
     return out
 
 
-def relatorio(horas=24, reset="sab 13:00", plano_linhas=None, contas_dados=None):
+def relatorio(horas=24, reset=RESET_SEMANAL, plano_linhas=None, contas_dados=None, *, leituras=None):
     """Texto HTML (Telegram) da gestão de tokens: quadro das contas, trocas, últimas `horas` e a semana do plano."""
     agora = datetime.now().astimezone()
     desde_dia = agora - timedelta(hours=horas)
     semana = inicio_semana(reset, agora)
     dia, dia_por_conta = _coletar(desde_dia)
-    sem, _ = _coletar(semana)
+    contas_locais = dict.fromkeys(conta_da_pasta(pasta) for pasta in PASTAS)
+    cortes = {}
+    for conta in contas_locais:
+        pid = "conta" + conta.removeprefix("Conta ")
+        virada = (leituras or {}).get(pid, {}).get("semana_vira")
+        corte = semana
+        if virada is not None:
+            virada = virada.astimezone(agora.tzinfo)
+            periodo = timedelta(days=7)
+            corte = virada + ((agora - virada) // periodo) * periodo
+        cortes[conta] = corte
+    sem, sem_por_conta = _coletar(semana, desde_por_conta=cortes)
     contas_dados = contas_dados if contas_dados is not None else _ler_contas_claude()
     secoes = [[f"📊 <b>Tokens do Claude neste aparelho · últimas {horas} h</b>",
                "Para ver o uso e os limites das demais contas, abra /ia.", "", f"🕒 {agora:%d/%m %H:%M}"]]
@@ -277,7 +290,13 @@ def relatorio(horas=24, reset="sab 13:00", plano_linhas=None, contas_dados=None)
     if contas_dados:
         secoes.append(_linhas_trocas_recentes(contas_dados, desde_dia, horas))
     secoes.append(linhas_periodo(f"Últimas {horas} h", dia))
-    secoes.append(linhas_periodo(f"Limite semanal (desde {semana:%d/%m %H:%M})", sem))
+    if len(set(cortes.values())) <= 1:
+        corte = next(iter(cortes.values()), semana)
+        secoes.append(linhas_periodo(f"Limite semanal (desde {corte:%d/%m %H:%M})", sem))
+    else:
+        for conta, corte in cortes.items():
+            dados = {conta: sem_por_conta[conta]} if conta in sem_por_conta else {}
+            secoes.append(linhas_periodo(f"Limite semanal · {conta} (desde {corte:%d/%m %H:%M})", dados))
     if plano_linhas:
         secoes.append(["<b>Limite de uso (lido no claude.ai)</b>", ""] + list(plano_linhas))
     secoes.append(["<i>Peso: estimativa proporcional ao preço da API (Opus 5 · Sonnet 3 · Haiku 1; saída vale 5× a "

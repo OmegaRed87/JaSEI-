@@ -302,10 +302,11 @@ def _decidir(tarefa, *, interativo, agora, tamanho, restricoes, reservar,
         custos = {}
 
         def custo(modelo, tarefa_c, conta_c):
-            chave = modelo, tarefa_c, conta_c
+            capacidade = contas[conta_c]["capacidade"]
+            chave = modelo, tarefa_c, conta_c, capacidade
             if chave not in custos:
                 custos[chave] = historico.custo_previsto(
-                    modelo, tarefa_c, conta_c, contas[conta_c]["capacidade"],
+                    modelo, tarefa_c, conta_c, capacidade,
                     agora=agora, tamanho=tamanho)
             return custos[chave]
 
@@ -368,16 +369,6 @@ def _decidir(tarefa, *, interativo, agora, tamanho, restricoes, reservar,
                     leitura_g = {**leitura_g, "valida": False,
                                  "motivo": "sem leitura fresca após reinício"}
             reconciliadas[chave_g] = leitura_g
-
-        custos = {}
-
-        def custo(modelo, tarefa_c, conta_c):
-            chave = modelo, tarefa_c, conta_c
-            if chave not in custos:
-                custos[chave] = historico.custo_previsto(
-                    modelo, tarefa_c, conta_c, contas[conta_c]["capacidade"],
-                    agora=agora, tamanho=tamanho)
-            return custos[chave]
 
         reservas_g = _reservas_por_grupo()
         d = seletor.escolher(tarefa, interativo=interativo, agora=agora, cfg=cfg, leituras=reconciliadas,

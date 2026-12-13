@@ -664,6 +664,8 @@ def rodar_leitura(cmd: list[str], cwd: Path, msg, cabecalho: str, ocultos: set[s
         raise
     except Exception as e:
         bruto.append(repr(e))
+    finally:
+        AN.USO_MODELO.conta = ""
     if inicio_ia is not None:
         N.evento("chamada_ia", finalidade=finalidade, chat=N.chat_de_ia() if chat is None else chat,
                  conta=conta, modelo=modelo, consumo=custo, segundos=round(time.time() - inicio_ia),

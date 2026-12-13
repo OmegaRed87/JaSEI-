@@ -4,7 +4,7 @@ from datetime import datetime, timedelta
 from unittest.mock import Mock
 
 import sei_unidades
-from jasei import analise as AN, comandos as CM, nucleo as N, rotinas as RT
+from jasei import analise as AN, antigravity as AG, comandos as CM, nucleo as N, rotinas as RT
 from test_ia_f4_fluxos import BaseF4, NUMERO, oferta
 
 
@@ -39,6 +39,87 @@ class NoiteF4(BaseF4):
 
     def pausas(self):
         return [c.kwargs for c in N.evento.call_args_list if c.args[0] == "uso_noite_parada"]
+
+    def falhas_dos_itens(self, etapa):
+        return [c.kwargs["processo"] for c in N.evento.call_args_list
+                if c.kwargs.get("onde") == "rotina_item" and c.kwargs.get("etapa") == etapa]
+
+    def test_perder_slot_claude_gemini_ou_codex_na_saida_preserva_a_rotina(self):
+        numeros = [NUMERO, PRIMEIRA, TERCEIRA, "26.18.000000004-4", "26.18.000000005-5"]
+        estados = [self.gravar(f"estado-{i}.json", {}) for i in range(len(numeros))]
+        self.mock(CM, "unidades_coletadas", return_value=[sei_unidades.ativa()])
+        self.mock(RT, "ocupar_na_rotina", return_value=True)
+        self.mock(N.tarefa, "liberar")
+        self.mock(AN, "fila_revisoes_saida", return_value=[
+            ("hoje", n, "saida", "", estado) for n, estado in zip(numeros, estados)])
+        self.mock(AN, "pasta_do_processo", return_value=self.pasta)
+        self.mock(AN.FP, "ceder", return_value=True)
+        self.mock(AN, "_entradas_revisao", return_value=[])
+        self.mock(AN, "instrucao_de", return_value="revise")
+        self.mock(AN, "_saida_avulsa_valida", return_value=True)
+        self.mock(AN, "metadados_ia_avulsa", return_value={})
+        contas = [("conta1", "claude"), ("agy", "gemini"), ("codex", "codex"),
+                  ("conta1", "claude"), ("conta1", "claude")]
+        self.decidir.side_effect = [{**oferta(conta=conta, fabricante=fab), "tarefa": "revisao"}
+                                   for conta, fab in contas]
+        executar = self.mock(AN, "executar_arquivos_avulsos", side_effect=[
+            AG.SlotIndisponivel(fab) for _, fab in contas[:3]
+        ] + [RuntimeError("falha a preparar saída"), {"revisao.json": "{}"}])
+        self.mock(N.modulo_resumo(), "revisao_cartao", return_value={})
+        profundas = self.mock(RT, "aprofundar_ate_o_fim", return_value=(0, 0))
+        pontos = self.mock(RT.PZ, "conferir_pontos_da_noite")
+        self.mock(RT, "manutencao_da_rotina", return_value="")
+
+        RT.rotina_continuar()
+
+        self.assertEqual([c.args[0] for c in executar.call_args_list], numeros)
+        self.assertEqual(self.falhas_dos_itens("saidas"), numeros[:-1])
+        self.assertTrue(all(not json.loads(arq.read_text()) for arq in estados[:-1]))
+        self.assertIn("saida_revisada", json.loads(estados[-1].read_text()))
+        profundas.assert_called_once()
+        pontos.assert_called_once()
+        self.assertEqual(RT.ROTINA["etapa"], "fim")
+
+    def test_excecoes_por_item_preservam_a_fila_e_o_proximo_lote(self):
+        fila = {NUMERO: "1", PRIMEIRA: "1", TERCEIRA: "1"}
+        arq = self.gravar("fila.json", {"processos": fila})
+        self.mock(AN, "arq_fila_noite", return_value=arq)
+        self.mock(AN, "inscrever_triagens_antigas")
+        self.mock(AN, "_estoque_triagens", return_value="")
+        self.mock(AN, "pendentes_da_noite", return_value=fila)
+        self.mock(AN, "chave_fila_processo", new=list(fila).index)
+        self.mock(AN, "_chave_fila_da_pasta", return_value=0)
+        falhas_e_sucesso = [AG.SlotIndisponivel("perdeu oferta"), RuntimeError("falha"), (True, "")]
+        analisar = self.mock(AN, "analisar_processo_agora", side_effect=falhas_e_sucesso)
+        AN.analisar_fila_da_noite(tarefa_ocupada=True)
+        self.assertEqual(json.loads(arq.read_text())["processos"], {NUMERO: "1", PRIMEIRA: "1"})
+        self.assertEqual(self.falhas_dos_itens("fila"), [NUMERO, PRIMEIRA])
+
+        analisar.side_effect = falhas_e_sucesso
+        self.assertEqual(AN._executar_lote("completa", "", [(n, self.pasta) for n in fila], Mock(),
+                                          lambda: True, na_rotina=True), (0, ""))
+        self.assertEqual(self.falhas_dos_itens("novidades"), [NUMERO, PRIMEIRA])
+
+    def test_excecoes_em_profundas_e_pontos_preservam_os_proximos_itens(self):
+        numeros = [NUMERO, PRIMEIRA, TERCEIRA]
+        falhas_e_sucesso = [AG.SlotIndisponivel("perdeu oferta"), RuntimeError("falha")]
+        self.mock(RT, "candidatos_minuciosa", return_value=[("DIRPPO", n) for n in numeros])
+        self.mock(RT, "_candidatos_da_unidade", return_value=numeros)
+        self.mock(RT.FP, "ceder", return_value=True)
+        self.mock(AN, "analisar_processo_agora", side_effect=falhas_e_sucesso + [(True, "")])
+        self.assertEqual(RT.aprofundar_ate_o_fim(Mock()), (1, 3))
+        self.assertEqual(self.falhas_dos_itens("profundas"), numeros[:2])
+        self.assertFalse(AN.PROFUNDA_AUTO.ativa)
+
+        pontos = {AN.so_digitos(n): {"pontos": [{"chat": 1}]} for n in numeros}
+        self.mock(RT.PZ.PM, "_ler_json", side_effect=[pontos, {}, {}, {}])
+        self.mock(RT.PZ, "_caminho_conferido", return_value=self.base / "ponto.json")
+        self.mock(RT.PZ, "_atualizar_fila")
+        self.mock(AN, "pasta_do_processo", return_value=self.pasta)
+        self.mock(RT.PZ, "_conferir", side_effect=falhas_e_sucesso + [{"procede": "sim"}])
+        self.assertEqual(RT.PZ._conferir_fila(), 1)
+        self.assertEqual(self.falhas_dos_itens("pontos"), numeros[:2])
+        self.assertEqual(json.loads((self.base / "ponto.json").read_text())["procede"], "sim")
 
     def test_falha_em_novidades_de_uma_unidade_preserva_as_outras(self):
         from contextlib import nullcontext

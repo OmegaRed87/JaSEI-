@@ -200,15 +200,20 @@ def guardar_uso(pid, leitura, *, apenas_grupo=False):
             entrada = {**{k: v for k, v in leitura.items() if k in
                           ("sessao_pct", "sessao_reinicia", "semana_pct", "semana_reinicia", "lido_em")},
                        "email": i.get("email", ""), "org": i.get("org", "")}
+            usos = d.setdefault("uso", {})
+            tem_data = _hora(entrada.get("lido_em")) is not None
+            atualizar_principal = not apenas_grupo or pid not in usos
             if pid in AG.CONTAS and AG.CONTAS[pid]["tipo"] == "agy":
                 # 2026-12-09 (dono): guarda leitura por grupo de uso sem sobrescrever o grupo principal.
                 grupo = leitura.get("grupo", AG.grupo_uso(pid, d))
                 entrada["grupo"] = grupo
-                d.setdefault("uso_grupos", {}).setdefault(pid, {})[grupo] = dict(entrada)
-                if not apenas_grupo or pid not in (d.get("uso") or {}):
-                    d.setdefault("uso", {})[pid] = dict(entrada)
+                grupos = d.setdefault("uso_grupos", {}).setdefault(pid, {})
+                if tem_data or _hora(grupos.get(grupo, {}).get("lido_em")) is None:
+                    grupos[grupo] = dict(entrada)
             else:
-                d.setdefault("uso", {})[pid] = entrada
+                atualizar_principal = True
+            if atualizar_principal and (tem_data or _hora(usos.get(pid, {}).get("lido_em")) is None):
+                usos[pid] = entrada
             _gravar(d)
         # 2026-12-06.7 (dono): mantém o histórico de uso do Gemini e do Codex, sem dados de login.
         if pid in AG.CONTAS:
@@ -253,10 +258,13 @@ def ler_uso(pid):
     """Uso da conta pedida sem trocar (chamada mínima com o ambiente dela); None se não leu."""
     import jasei.analise as AN
     import jasei.cota_claude as Q
+    conta_anterior = getattr(AN.USO_MODELO, "conta", "")
     try:
         leitura = Q.ler_uso_pelo_claude_code(env=AN.ambiente_claude(pid), conta=pid)  # 2026-12-06.8 (dono)
     except Exception as e:
         leitura = {"ok": False, "motivo": repr(e)[:120]}
+    finally:
+        AN.USO_MODELO.conta = conta_anterior
     if not leitura.get("ok"):
         return None
     guardar_uso(pid, leitura)
@@ -358,13 +366,22 @@ def leitura_vale(pid, agora=None):
 
 def atualizar_leituras(agora=None, todas=False):
     """Lê de novo as contas cuja leitura não vale mais (ou todas): cada uma com o próprio login, sem trocar."""
+    from jasei.ia import catalogo
+
+    cfg = catalogo.ler_piloto()
     for p in ler()["perfis"]:
-        if todas or not leitura_vale(p["id"], agora):
-            ler_uso(p["id"])
+        pid = p["id"]
+        if catalogo.conta_ligada(cfg, pid) and (todas or not leitura_vale(pid, agora)):
+            ler_uso(pid)
 
 
-def atualizar_gemini(agora=None, *, todas=False):
+def atualizar_gemini(agora=None, *, todas=False, so_ligadas=False):
+    from jasei.ia import catalogo
+
+    cfg = catalogo.ler_piloto() if so_ligadas else None
     for pid in AG.CONTAS:
+        if cfg is not None and not catalogo.conta_ligada(cfg, pid):
+            continue
         if AG.eh_codex(pid) and not AG.identidade(pid):
             continue
         if todas or (AG.disponivel(pid) and not leitura_vale(pid, agora)):
@@ -464,7 +481,7 @@ def tela(msg_id=None):
     registro = ler()
     for pid, dados in cfg["contas"].items():
         linhas.extend(admin._linha_conta(pid, dados, leituras.get(pid), agora))
-        identidade_atual = _identidade_slot(pid, registro) or {}
+        identidade_atual = (_identidade_slot(pid, registro) if pid in AG.CONTAS else identidade(pid)) or {}
         if identidade_atual.get("email"):
             linhas.append("   Login " + N.esc(identidade_atual["email"]))
     botoes = [

@@ -119,16 +119,11 @@ def _conferir(digitos, numero, pasta, pontos):
             if not resultado.get("citou_oculto"):
                 return _ler_conclusao(resultado["resposta"])
 
-        try:
-            with AN.admitir_ia("conferencia", interativo=False, pasta=pasta, item=numero, etapa="pontos") as d:
-                conclusao = tentativa(d["conta"], d)
-                if conclusao:
-                    AN.marcar_ia_ok(d)
-                return conclusao
-        except AN.EsperaIA:
-            raise
-        except (ValueError, OSError):
-            return None
+        with AN.admitir_ia("conferencia", interativo=False, pasta=pasta, item=numero, etapa="pontos") as d:
+            conclusao = tentativa(d["conta"], d)
+            if conclusao:
+                AN.marcar_ia_ok(d)
+            return conclusao
     finally:
         with PG.TRAVA_BASE:
             PG.BASES["em_uso"].discard(cwd)
@@ -178,31 +173,42 @@ def _conferir_fila():
     for digitos, registro in itens:
         if N.tarefa_interrompida() or not AN.dentro_da_rotina(margem_min=5):
             break
-        destino = _caminho_conferido(digitos)
-        anterior = PM._ler_json(destino)
-        if anterior and not anterior.get("validado_em"):
-            continue
-        numero = N.modulo_resumo().formatar_numero(digitos)
-        pasta = AN.pasta_do_processo(numero)
-        pontos = registro["pontos"]
-        servidores = {ponto["chat"] for ponto in pontos}
-        if not pasta:
+        numero = digitos
+        try:
+            destino = _caminho_conferido(digitos)
+            anterior = PM._ler_json(destino)
+            if anterior and not anterior.get("validado_em"):
+                continue
+            numero = N.modulo_resumo().formatar_numero(digitos)
+            pasta = AN.pasta_do_processo(numero)
+            pontos = registro["pontos"]
+            servidores = {ponto["chat"] for ponto in pontos}
+            if not pasta:
+                _atualizar_fila(caminho, digitos, remover=len(pontos))
+                for chat in servidores:
+                    N.enviar(f"Não encontrei mais o processo {numero}. O ponto que você levantou saiu da fila.", chat=chat)
+                continue
+            erro = "Conferência sem conclusão válida."
+            try:
+                with RT.trava_processo(numero):
+                    conclusao = _conferir(digitos, numero, pasta, pontos)
+            except AN.EsperaIA:
+                raise
+            except Exception as falha:
+                conclusao, erro = None, falha
+            if conclusao is None:                   # revisor (agy): não repete para sempre sem contar
+                RT.evento_falha_item_noite("pontos", numero, erro)
+                noites = _atualizar_fila(caminho, digitos)
+                if noites == 3:
+                    N.enviar(f"A conferência do ponto sobre {numero} falhou 3 noites; segue na fila.", chat=N.CHAT_ID)
+                continue
+            with TRAVA_VALIDACAO:
+                N._gravar_json_atomico(destino,
+                                      {**conclusao, "pontos": pontos, "em": datetime.now().astimezone().isoformat()})
             _atualizar_fila(caminho, digitos, remover=len(pontos))
-            for chat in servidores:
-                N.enviar(f"Não encontrei mais o processo {numero}. O ponto que você levantou saiu da fila.", chat=chat)
-            continue
-        with RT.trava_processo(numero):
-            conclusao = _conferir(digitos, numero, pasta, pontos)
-        if conclusao is None:                   # revisor (agy): não repete para sempre sem contar
-            noites = _atualizar_fila(caminho, digitos)
-            if noites == 3:
-                N.enviar(f"A conferência do ponto sobre {numero} falhou 3 noites; segue na fila.", chat=N.CHAT_ID)
-            continue
-        with TRAVA_VALIDACAO:
-            N._gravar_json_atomico(destino,
-                                  {**conclusao, "pontos": pontos, "em": datetime.now().astimezone().isoformat()})
-        _atualizar_fila(caminho, digitos, remover=len(pontos))
-        conferidos += 1
+            conferidos += 1
+        except Exception as falha:
+            RT.evento_falha_item_noite("pontos", numero, falha)
     return conferidos
 
 

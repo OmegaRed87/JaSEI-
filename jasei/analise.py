@@ -192,6 +192,7 @@ def ambiente_claude(perfil=None):
     perfil = perfil or (pedido and pedido["slot"])
     if perfil is None:
         raise ValueError("Informe o perfil da oferta do Claude.")
+    USO_MODELO.conta = perfil
     return CC.env_do_perfil(perfil, {**os.environ, "PATH": ":".join(final)}, exigir_perfil=True)
 
 
@@ -2964,7 +2965,7 @@ def _executar_saida_avulsa(numero, comando, arq, painel, *, contexto="", manual=
     except EsperaIA as espera:
         espera.item, espera.etapa = item, "saidas"
         return 1, espera
-    except (ValueError, OSError, KeyError) as erro:
+    except (AG.SlotIndisponivel, ValueError, OSError, KeyError) as erro:
         return 1, str(erro)
 
 
@@ -3425,7 +3426,14 @@ def pendentes_da_noite():
     triagem inicial da verificação de movimentações (2026-11-12.4: ela não dispensa a leitura completa)."""
     # Análises econômicas antigas ainda aguardam uma análise completa.
     fila = ler_fila_da_noite()
-    return {n: q for n, q in fila.items() if pasta_do_processo(n) and not _fila_noite_validada(n, q)}
+    pendentes = {}
+    for numero, inscricao in fila.items():
+        try:
+            if pasta_do_processo(numero) and not _fila_noite_validada(numero, inscricao):
+                pendentes[numero] = inscricao
+        except Exception as falha:
+            RT.evento_falha_item_noite("fila", numero, falha)
+    return pendentes
 
 
 def retirar_resolvidos_da_fila(entradas):
@@ -3455,7 +3463,7 @@ def pasta_em_caixa(numero):
 CARTOES_DA_LEVE_MAX = 6         # cartões no índice da verificação de movimentações
 
 
-def _executar_lote(tipo, argumento, alvos, painel, pode_continuar, *, somente_gravadas=False, progresso=None):
+def _executar_lote(tipo, argumento, alvos, painel, pode_continuar, *, somente_gravadas=False, progresso=None, na_rotina=False):
     pendentes = [(numero, pasta) for numero, pasta in alvos if pasta]
     if tipo != "triagem":
         pendentes.sort(key=lambda item: _chave_fila_da_pasta(item[1]))
@@ -3473,14 +3481,14 @@ def _executar_lote(tipo, argumento, alvos, painel, pode_continuar, *, somente_gr
         # 2026-12-09 (dono): entre processos do piloto, a caixa cede a vaga aos pedidos interativos.
         if (i and tarefa is N.analise_da_fila and not FP.ceder(tarefa, lambda: not pode_continuar())):
             return -3, "Análise interrompida ou fora do horário da rotina."
-        if tipo == "triagem" and tem_analise(pasta):
-            continue
-        if tipo != "triagem" and somente_gravadas:
-            coleta, analise = pasta / "dados.json", pasta / "analise.json"
-            if coleta.exists() and tem_analise(pasta) and analise.stat().st_mtime_ns >= coleta.stat().st_mtime_ns:
+        try:
+            if tipo == "triagem" and tem_analise(pasta):
                 continue
-        if tipo == "triagem":
-            try:
+            if tipo != "triagem" and somente_gravadas:
+                coleta, analise = pasta / "dados.json", pasta / "analise.json"
+                if coleta.exists() and tem_analise(pasta) and analise.stat().st_mtime_ns >= coleta.stat().st_mtime_ns:
+                    continue
+            if tipo == "triagem":
                 with RT.trava_processo(numero):
                     if tem_analise(pasta):
                         continue
@@ -3490,10 +3498,15 @@ def _executar_lote(tipo, argumento, alvos, painel, pode_continuar, *, somente_gr
                             pedido_ia=pedido_do_piloto(d), decisao_piloto=d)
                         if ok:
                             marcar_ia_ok(d)
-            except EsperaIA as recusa:
-                ok, detalhe = False, recusa
-        else:
-            ok, detalhe = analisar_processo_agora(numero, painel, comando=comando)
+            else:
+                ok, detalhe = analisar_processo_agora(numero, painel, comando=comando)
+        except EsperaIA as recusa:
+            ok, detalhe = False, recusa
+        except Exception as falha:
+            if not na_rotina:
+                raise
+            RT.evento_falha_item_noite(etapa, numero, falha)
+            continue
         if isinstance(detalhe, EsperaIA):
             detalhe.etapa = etapa
             RT.adiar_fila_sem_ia(detalhe, etapa)
@@ -3503,7 +3516,10 @@ def _executar_lote(tipo, argumento, alvos, painel, pode_continuar, *, somente_gr
         if progresso is not None:
             progresso.add(etapa)
         if not ok:
-            erro = detalhe
+            if na_rotina:
+                RT.evento_falha_item_noite(etapa, numero, detalhe)
+            else:
+                erro = detalhe
     if recusas and not coube:
         return 1, primeira_espera(recusas)
     return (1, erro) if erro else (0, "")
@@ -3605,8 +3621,21 @@ def analisar_fila_da_noite(*, tarefa_ocupada=False, recuperacao_diurna=False, pr
             print(f"(inscrição de triagens antigas: {e})", flush=True)
     antes = ler_fila_da_noite()
     pendentes = pendentes_da_noite()
-    resolvidos = [n for n, q in antes.items() if n not in pendentes and (_fila_noite_validada(n, q))]
-    fila = sorted(pendentes, key=chave_fila_processo)
+    resolvidos, prioridades = [], {}
+    for numero, inscricao in antes.items():
+        if numero in pendentes:
+            continue
+        try:
+            if _fila_noite_validada(numero, inscricao):
+                resolvidos.append(numero)
+        except Exception as falha:
+            RT.evento_falha_item_noite("fila", numero, falha)
+    for numero in pendentes:
+        try:
+            prioridades[numero] = chave_fila_processo(numero)
+        except Exception as falha:
+            RT.evento_falha_item_noite("fila", numero, falha)
+    fila = sorted(prioridades, key=prioridades.__getitem__)
     if not fila:
         with FILA_NOITE_TRAVA:
             atual = {n: q for n, q in ler_fila_da_noite().items() if n not in resolvidos or antes.get(n) != q}
@@ -3634,8 +3663,16 @@ def analisar_fila_da_noite(*, tarefa_ocupada=False, recuperacao_diurna=False, pr
             if (N.tarefa_atual().parar or N.KILL["ativo"]
                     or not recuperacao_diurna and not dentro_da_rotina(margem_min=5)):
                 break
-            painel.atualizar((i - 1) / len(fila), etapa=f"🧠 Analisando {i} de {len(fila)}", detalhe=n, forcar=True)
-            ok, detalhe = analisar_processo_agora(n, painel)
+            try:
+                painel.atualizar((i - 1) / len(fila), etapa=f"🧠 Analisando {i} de {len(fila)}", detalhe=n,
+                                 forcar=True)
+                ok, detalhe = analisar_processo_agora(n, painel)
+            except EsperaIA as recusa:
+                ok, detalhe = False, recusa
+            except Exception as falha:
+                RT.evento_falha_item_noite("fila", n, falha)
+                tarefa.consumir_parada_local()
+                continue
             if isinstance(detalhe, EsperaIA):
                 # 13/12/2026 (dono): registra a recusa e segue sem repetir o item na passagem.
                 detalhe.etapa = "fila"
@@ -3647,6 +3684,8 @@ def analisar_fila_da_noite(*, tarefa_ocupada=False, recuperacao_diurna=False, pr
                 progresso.add("fila")
             if ok:
                 feitos.append(n)
+            else:
+                RT.evento_falha_item_noite("fila", n, detalhe)
             tarefa.consumir_parada_local()
     finally:
         N.ATUAL.fila_da_noite = fila_anterior
@@ -3710,7 +3749,7 @@ def _analisar_caixa_em_lotes(so_novidades=False, lotes_max=None, lote=None, pula
                 alvos = (_pastas_novidades(dia_novidades) if pend is None else
                          ((n, pasta_do_processo(n)) for n in pend))
                 codigo, saida = _executar_lote("completa", dia_novidades or "", alvos, painel, pode_continuar,
-                                              somente_gravadas=pend is None, progresso=progresso)
+                                              somente_gravadas=pend is None, progresso=progresso, na_rotina=na_rotina)
             if codigo != 0:
                 icone = "⚠️"
                 resumo_final += str(saida) + " "
@@ -3738,7 +3777,7 @@ def _analisar_caixa_em_lotes(so_novidades=False, lotes_max=None, lote=None, pula
             # 13/12/2026 (dono): um lote recusado não esconde os próximos lotes da passagem.
             tentados.update(numero for numero, _ in alvos)
             codigo, saida = _executar_lote("triagem", f"pendentes {lote}", alvos, painel, pode_continuar,
-                                          progresso=progresso)
+                                          progresso=progresso, na_rotina=na_rotina)
             if isinstance(saida, EsperaIA):
                 recusas.append(saida)
                 continue
@@ -3861,29 +3900,34 @@ def fila_revisoes_saida():
             e = json.loads(arq.read_text(encoding="utf-8"))
         except Exception:
             continue
-        pasta = Path(e.get("pasta", "") or "/nao")
-        if not (pasta / "dados.json").exists():
-            continue
-        if e.get("em_caixa") is False and e.get("saida") and not e.get("saida_revisada"):
-            try:                                 # processo só consultado (ex.: acompanhamento) que nunca passou pela unidade
-                if json.loads((pasta / "dados.json").read_text(encoding="utf-8")).get("passou_pela_unidade") is False:
-                    continue
-            except Exception:
-                pass
-            sd = e.get("saida") or {}
-            if "não foi possível consultar" in sd.get("acao", "") and sd.get("tentativas", 1) < 3:
-                continue                         # consulta da saída falhou (ex.: sem internet): a próxima varredura
-                                                 # tenta de novo e só então revisa, com destino e autor do envio
-            fila.append((sd.get("data", ""), e["numero"], "saida", "", arq))
+        if not isinstance(e, dict) or not e.get("numero"):
             continue
         try:
-            reg = json.loads((pasta / "dados.json").read_text(encoding="utf-8"))
-        except Exception:
-            continue
-        for rem in reg.get("remessas_mantido_aberto", []):
-            if rem["chave"] not in e.get("remessas_revisadas", []):
-                fila.append((rem["data"], e["numero"], "saida", rem["chave"], arq))
-                break
+            pasta = Path(e.get("pasta", "") or "/nao")
+            if not (pasta / "dados.json").exists():
+                continue
+            if e.get("em_caixa") is False and e.get("saida") and not e.get("saida_revisada"):
+                try:                                 # processo só consultado (ex.: acompanhamento) que nunca passou pela unidade
+                    if json.loads((pasta / "dados.json").read_text(encoding="utf-8")).get("passou_pela_unidade") is False:
+                        continue
+                except Exception:
+                    pass
+                sd = e.get("saida") or {}
+                if "não foi possível consultar" in sd.get("acao", "") and sd.get("tentativas", 1) < 3:
+                    continue                         # consulta da saída falhou (ex.: sem internet): a próxima varredura
+                                                     # tenta de novo e só então revisa, com destino e autor do envio
+                fila.append((sd.get("data", ""), e["numero"], "saida", "", arq))
+                continue
+            try:
+                reg = json.loads((pasta / "dados.json").read_text(encoding="utf-8"))
+            except Exception:
+                continue
+            for rem in reg.get("remessas_mantido_aberto", []):
+                if rem["chave"] not in e.get("remessas_revisadas", []):
+                    fila.append((rem["data"], e["numero"], "saida", rem["chave"], arq))
+                    break
+        except Exception as falha:
+            RT.evento_falha_item_noite("saidas", e["numero"], falha)
     fila.sort(key=lambda x: N.modulo_resumo().data_flex(x[0]) or datetime.min, reverse=True)
     return fila
 
@@ -3911,58 +3955,66 @@ def revisar_saidas(limite=N.ROTINA_REVISOES_SAIDA, ao_terminar=None, painel=None
         if not pode_revisar:
             interrompida = True
             break
-        painel.atualizar((i - 1) / max(len(fila), 1), etapa=f"Saída {i} de {len(fila)}: {numero}", forcar=True)
-        with RT.trava_processo(numero):
-            pasta = pasta_do_processo(numero)
-            if not pasta:
-                continue
-            # A coleta forma a chave da remessa como data|destino.
-            remessa = {"chave": chave, "destino": chave.partition("|")[2], "data": data} if chave else None
-            prazo_anterior = getattr(tarefa, "prazo_claude", None)
-            if na_rotina:
-                tarefa.prazo_claude = fim_da_noite().timestamp()
-            try:
-                revisao = pasta / "revisao.json"
-                ja_publicada = ler_json(revisao) if chave else None
-                if (isinstance(ja_publicada, dict) and ja_publicada.get("remessa_confirmada") is True
-                        and _saida_avulsa_valida(ja_publicada, revisao.name, ctx)
-                        and ja_publicada.get("remessa_chave") == chave):
-                    codigo, erro = 0, ""
-                else:
-                    opcoes = {"na_rotina": True} if na_rotina else {}
-                    codigo, erro = _executar_saida_avulsa(numero, "revisar-processo.md", revisao, painel,
-                                                           contexto=ctx, remessa=remessa, **opcoes)
-            finally:
+        item = {"processo": numero, "remessa": chave} if chave else numero
+        try:
+            painel.atualizar((i - 1) / max(len(fila), 1), etapa=f"Saída {i} de {len(fila)}: {numero}", forcar=True)
+            with RT.trava_processo(numero):
+                pasta = pasta_do_processo(numero)
+                if not pasta:
+                    continue
+                # A coleta forma a chave da remessa como data|destino.
+                remessa = {"chave": chave, "destino": chave.partition("|")[2], "data": data} if chave else None
+                prazo_anterior = getattr(tarefa, "prazo_claude", None)
                 if na_rotina:
-                    tarefa.prazo_claude = prazo_anterior
-            if isinstance(erro, EsperaIA):
-                erro.etapa = "saidas"
-                recusas.append(erro)
-                continue
-            if codigo:
-                painel.concluir(erro, "⚠️")
-                return (feitos, problemas, True) if na_rotina else (feitos, problemas)
-            if erro:
-                if na_rotina:
-                    painel.concluir(erro, "⚠️")
-                    return feitos, problemas, True
-                continue
-            try:
-                e = json.loads(arq_estado.read_text(encoding="utf-8"))
-                if chave:
-                    revisadas = e.setdefault("remessas_revisadas", [])
-                    if chave not in revisadas:
-                        revisadas.append(chave)
-                else:
-                    e["saida_revisada"] = datetime.now().isoformat(timespec="minutes")
-                N._gravar_json_atomico(arq_estado, e)
-            except Exception:
-                pass
-            feitos += 1
-            c = N.modulo_resumo().revisao_cartao(numero) or {}
-            conf, cob = c.get("conformidade"), c.get("cobertura")
-            if (conf is not None and conf < 85) or (cob is not None and cob < 60):
-                problemas.append((numero, conf, cob))
+                    tarefa.prazo_claude = fim_da_noite().timestamp()
+                try:
+                    revisao = pasta / "revisao.json"
+                    ja_publicada = ler_json(revisao) if chave else None
+                    if (isinstance(ja_publicada, dict) and ja_publicada.get("remessa_confirmada") is True
+                            and _saida_avulsa_valida(ja_publicada, revisao.name, ctx)
+                            and ja_publicada.get("remessa_chave") == chave):
+                        codigo, erro = 0, ""
+                    else:
+                        opcoes = {"na_rotina": True} if na_rotina else {}
+                        codigo, erro = _executar_saida_avulsa(numero, "revisar-processo.md", revisao, painel,
+                                                               contexto=ctx, remessa=remessa, **opcoes)
+                finally:
+                    if na_rotina:
+                        tarefa.prazo_claude = prazo_anterior
+                if isinstance(erro, EsperaIA):
+                    raise erro
+                if codigo or erro:
+                    if na_rotina:
+                        RT.evento_falha_item_noite("saidas", numero, erro, remessa=chave)
+                    elif codigo:
+                        painel.concluir(erro, "⚠️")
+                        return feitos, problemas
+                    continue
+                try:
+                    e = json.loads(arq_estado.read_text(encoding="utf-8"))
+                    if chave:
+                        revisadas = e.setdefault("remessas_revisadas", [])
+                        if chave not in revisadas:
+                            revisadas.append(chave)
+                    else:
+                        e["saida_revisada"] = datetime.now().isoformat(timespec="minutes")
+                    N._gravar_json_atomico(arq_estado, e)
+                except Exception:
+                    if na_rotina:
+                        raise
+                feitos += 1
+                c = N.modulo_resumo().revisao_cartao(numero) or {}
+                conf, cob = c.get("conformidade"), c.get("cobertura")
+                if (conf is not None and conf < 85) or (cob is not None and cob < 60):
+                    problemas.append((numero, conf, cob))
+        except EsperaIA as recusa:
+            recusa.item, recusa.etapa = item, "saidas"
+            recusas.append(recusa)
+            RT.evento_falha_item_noite("saidas", numero, recusa, remessa=chave)
+        except Exception as falha:
+            if not na_rotina:
+                raise
+            RT.evento_falha_item_noite("saidas", numero, falha, remessa=chave)
     painel.concluir(f"{N.plural(feitos, 'saída verificada', 'saídas verificadas')}" + (f"; {len(problemas)} com ponto de atenção." if problemas else "."))
     if problemas:
         avisar_revisoes_saida(problemas)

@@ -713,14 +713,15 @@ def legenda_diario(pdf):
 def enviar_gestao_tokens(horas=24):
     """Envie ao administrador os tokens do Claude neste aparelho e os tetos por conta."""
     try:
-        import importlib, sei_tokens
+        import sei_tokens
+        from jasei.ia import cotas
+
         T = N._recarregar(sei_tokens)
         try:
             plano = Q.linhas_tetos_por_conta()
         except Exception:
             plano = []
-        reset = "sab 13:00"
-        N.enviar(T.relatorio(horas, reset, plano), html=True, chat=N.CHAT_ID)
+        N.enviar(T.relatorio(horas, plano_linhas=plano, leituras=cotas.leituras()), html=True, chat=N.CHAT_ID)
     except Exception as e:
         N.enviar(f"⚠️ Não consegui montar o relatório de tokens. Peça de novo com /tokens.\n<code>{N.h_(repr(e))[:300]}</code>", html=True, chat=N.CHAT_ID)
 

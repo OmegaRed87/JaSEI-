@@ -82,8 +82,11 @@ def dom_claude(instrucao, texto, modelo=None, acum=None, *, chat=None, com_model
             return False, aviso + d["motivo"] + (f" Previsão da conta: {quando}." if quando else "")
         try:
             if d["fabricante"] == "claude":
-                with AN.usar_claude_pedido({"slot": d["conta"], "piloto": d}):
-                    ok, resposta = _dom_claude(instrucao, texto, d["id_cli"], acum, chat=chat, decisao_piloto=d)
+                try:
+                    with AN.usar_claude_pedido({"slot": d["conta"], "piloto": d}):
+                        ok, resposta = _dom_claude(instrucao, texto, d["id_cli"], acum, chat=chat, decisao_piloto=d)
+                finally:
+                    AN.USO_MODELO.conta = AN.USO_MODELO.nome = ""
             else:
                 ok, resposta = _dom_ag(instrucao, texto, d, fundo=chat == 0)
         except AN.EsperaIA as espera:
