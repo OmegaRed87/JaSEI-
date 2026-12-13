@@ -159,6 +159,15 @@ COTA_LIVRE_FRACAO = 0.6          # 2026-11-27.6 (dono): às 08:00, 60 % da janel
 JANELA_CLAUDE_H = 5
 TETO_JANELA_DIA = 0.70      # 2026-11-22.4: uso observado antes de iniciar uma chamada
 TETO_JANELA_NOITE = 0.90
+# 13/12/2026 (dono): teto da janela para pedidos de servidor e automação do piloto.
+TETO_JANELA_HUMANO = 0.99
+TETO_JANELA_AUTO_NOITE = 0.90
+TETO_JANELA_AUTO_DIA = 0.40
+TETO_JANELA_AUTO_RETA_DIA = 0.70
+# 13/12/2026 (dono): rampa semanal da automação e teto da conta compartilhada fora da reta.
+RAMPA_INICIO = 0.15
+RAMPA_FIM = 0.85
+TETO_SEMANA_AUTO_CONTA = {"conta2": 0.65}
 CLAUDE_MODELO = "sonnet"        # análises padrão, documentos, revisões e perguntas ("sonnet" rende mais no Pro)
 CLAUDE_MODELO_PROFUNDA = "opus" # 🔬 análise profunda: o melhor modelo (gasta mais do plano; o teto da semana segura)
 MODELO_HIBRIDO = True           # 🔬 profunda sem piloto: Opus nas classes da profunda automática

@@ -3720,7 +3720,7 @@ def tarefa_claude(titulo, icone, numero, comando, arquivo_saida, depois, detalhe
                         break
                     time.sleep(1)
                 if Q.PLANO["ok"] and Q.PLANO["dados"].get("lido_em", "") >= datetime.fromtimestamp(inicio).isoformat():
-                    N.enviar(Q.texto_plano_agora().replace("Limite de uso do Claude agora", "Última leitura do controle anterior do Claude"),
+                    N.enviar(Q.texto_plano_agora().replace("Limite de uso do Claude agora", "Última leitura do limite do Claude"),
                            html=True)
         finally:
             N.tarefa_atual().liberar()

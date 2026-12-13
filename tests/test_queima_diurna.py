@@ -65,8 +65,6 @@ class QueimaDiurnaTests(unittest.TestCase):
             self.trocar(piloto, nome, {})
         for nome in ("_GRUPOS_VERIFICADOS", "_SONDAS_ATIVAS"):
             self.trocar(piloto, nome, set())
-        self.pausada = self.trocar(piloto.seletor.pausas, "pausada", return_value=None)
-        self.trocar(piloto.seletor.pausas, "verificar")
         self.cfg = deepcopy(catalogo.PADRAO)
         self.trocar(catalogo, "ler_piloto", return_value=self.cfg)
 
@@ -115,13 +113,13 @@ class QueimaDiurnaTests(unittest.TestCase):
                 self.leitura("conta2", VIRA + timedelta(days=1))
                 self.leitura("conta3", valida=False)
                 self.assertEqual(RT.contas_da_queima_diurna(self.agora), esperado)
-        for horario, janela, semana in [(DIA.replace(hour=9, minute=59), 0.70, 0.90),
-                                        (DIA.replace(hour=10), 1.0, 1.0)]:
+        for horario, janela, semana in [(DIA.replace(hour=9, minute=59), 0.70, 0.99),
+                                        (DIA.replace(hour=10), 0.99, 0.99)]:
             with self.subTest(horario=horario):
                 comum = cotas.tetos({"semana_vira": VIRA}, horario, noite=False, interativo=False)
                 queima = cotas.tetos({"semana_vira": VIRA}, horario, noite=False, interativo=False,
                                     queima_diurna=True)
-                self.assertEqual((comum["janela"], comum["semana"]), (0.55, semana))
+                self.assertEqual(comum, queima)
                 self.assertEqual((queima["janela"], queima["semana"]), (janela, semana))
         self.agora = DIA.replace(hour=19)
         self.leitura("conta1", (DIA + timedelta(days=1)).replace(hour=3, minute=35))
@@ -167,7 +165,6 @@ class QueimaDiurnaTests(unittest.TestCase):
                          [("inicio", 1, ["conta1"]), ("fim", 0, ["conta1"])])
         self.agora = DIA.replace(hour=10)
         self.leitura("conta1", janela=0.85)
-        self.pausada.return_value = {"ate": VIRA, "motivo": "janela 85% ≥ 80%"}
         with piloto.chamada("analise", interativo=False, restricoes=RESTRICOES) as d:
             self.assertEqual(d.get("conta"), "conta1")
         self.leitura("conta1", bloqueado_ate=VIRA)

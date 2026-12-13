@@ -48,8 +48,6 @@ class PilotoTests(unittest.TestCase):
         self.evento = self.mock(historico, "registrar")
         self.escolher = self.mock(seletor, "escolher")
         self.sonda = self.mock(piloto, "_renovar_sonda")
-        from jasei.ia import pausas
-        self.mock(pausas, "verificar")  # margem/pausa tem teste próprio  # fase 4: a releitura de uso fica fora destes testes
         self.ofertar("conta2", "sonnet")
         self.pasta = self.base / "processo"
         self.pasta.mkdir()
@@ -414,7 +412,8 @@ class PilotoTests(unittest.TestCase):
         leitura["lido_em"] = datetime.now() + timedelta(seconds=1)
         d = piloto.decidir("triagem", interativo=False)
         piloto.liberar(d["ident"])
-        self.assertEqual(self.escolher.call_args.kwargs["leituras"][("claude", "conta2", "")], leitura)
+        self.assertEqual(self.escolher.call_args.kwargs["leituras"][("claude", "conta2", "")],
+                         {**leitura, "conta": "conta2"})
 
     def test_virada_com_cache_repetido(self):
         leitura = dict(janela=0.3, semana=0.4, lido_em=AGORA, janela_vira=AGORA + timedelta(minutes=1))

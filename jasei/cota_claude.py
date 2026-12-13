@@ -1357,6 +1357,10 @@ def abrir_janela_se_preciso(agora):
     cedo e caber uma segunda janela inteira antes de COTA_LIVRE_AS."""
     if not (N.COTA_ABRIR_JANELA_AS and N.ROTINA_ATIVA and N.ANALISE_ATIVA):
         return
+    from jasei.ia import piloto
+
+    if piloto.ligado():
+        return
     if not noite_de_rotina(agora, N.COTA_ABRIR_JANELA_AS):
         return
     if ler_cota().get("aberta_em") == agora.date().isoformat() or janela_atual(agora) or not AN.achar_claude():
@@ -1409,9 +1413,8 @@ def linhas_cota(agora=None):
     linhas = ["📊 <b>Controle anterior do Claude</b>", ""]
     if piloto.ligado():
         linhas += ["🎠 Gestão atual por conta em /ia.",
-                   "Cada conta segue o teto semanal da sua virada.",
-                   "Pedidos de dia e o Diário têm margem de 10 pontos percentuais sobre os tetos.",
-                   "De dia, o trabalho automático usa o teto de 55 % da janela de 5 h no catálogo padrão.", ""]
+                   "A automação segue a rampa semanal da conta e os tetos de 5 h de cada horário.",
+                   "Pedidos de servidor seguem o limite de 99 % nos dois períodos.", ""]
     linhas.append(f"Perfil do Claude: {N.esc(CC.nome(CC.ativo()))}")
     if N.CLAUDE_MODELO:
         linhas.append(f"🧠 Modelo padrão: {N.esc(N.CLAUDE_MODELO)}")
@@ -1934,7 +1937,7 @@ def _ler_plano_auto(depois, consumo):
     if d.get("ocupado"):                         # Chrome com outra execução (código 6): tenta depois, sem alerta
         return False
     PLANO.update(ultima=datetime.now().strftime("%d/%m %H:%M"), ok=bool(d.get("ok")), motivo=d.get("motivo", ""), ts=time.time(),
-                 dados={k: v for k, v in d.items() if k not in ("ok", "motivo")})
+                 dados={**{k: v for k, v in d.items() if k not in ("ok", "motivo")}, "conta": perfil})
     PLANO["dados"]["depois"] = depois
     N.evento("cota", etapa="leitura_auto", conta=perfil, ok=PLANO["ok"], motivo=PLANO["motivo"][:120],
              depois=depois, consumo=consumo, detalhado=True, sessao=d.get("sessao_pct"), semana=d.get("semana_pct"),
@@ -2285,6 +2288,8 @@ def digitar_codigo_claude(codigo):
 
 
 def texto_plano_agora():
+    from jasei.ia import cotas, piloto
+
     d, ok = PLANO["dados"], PLANO["ok"]
     if not ok:
         return f"⚠️ Não consegui ler o limite de uso agora: {N.sem_tags(PLANO['motivo'] or 'sem resposta')}. Toque em 🔄 Ler de novo."
@@ -2299,12 +2304,20 @@ def texto_plano_agora():
         linhas.append(f"⏳ Limite de {N.JANELA_CLAUDE_H} h: <b>{d['sessao_pct'] * 100:.0f} %</b> usado"
                       + (f" · reinicia {rein('sessao_reinicia')}" if d.get("sessao_reinicia") else " · nenhum em curso"))
     if d.get("semana_pct") is not None:
-        teto = teto_semana()
+        if piloto.ligado():
+            agora = datetime.now()
+            leitura = {"conta": d.get("conta"), "semana_vira": cotas._dt_valor(d.get("semana_reinicia"))}
+            limites = cotas.tetos(leitura, agora, noite=cotas.noite(agora), interativo=False)
+            teto, reta = limites["semana"], limites["reta"]
+            rotulo_teto = "teto automático agora"
+        else:
+            teto, reta = teto_semana(), na_reta_final()
+            rotulo_teto = "teto de hoje"
         linhas.append(f"📅 Limite semanal: <b>{d['semana_pct'] * 100:.0f} %</b> usado"
-                      + (f" (teto de hoje {teto * 100:.0f} %)" if teto is not None else "")
+                      + (f" ({rotulo_teto} {teto * 100:.0f} %)" if teto is not None else "")
                       + (f" · reinicia {rein('semana_reinicia')}" if d.get("semana_reinicia") else ""))
-    if na_reta_final():
-        linhas.append("✅ Reta final da semana: as análises aprofundadas adiantam a fila a qualquer hora, até o teto dela.")
+        if reta:
+            linhas.append("✅ Reta final da semana.")
     return "\n".join(linhas)
 
 

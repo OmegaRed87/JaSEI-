@@ -47,7 +47,7 @@ PADRAO = {
         "revisao": "ponta", "dom": "ponta", "melhoria": "ponta",
     },
     "ofertas_desligadas": [],
-    "tetos": {"lote_dia": 0.55},
+    "tetos": {},   # 13/12/2026 (dono): lote_dia saiu (cota em jasei/ia/cotas.py); chave mantida por compatibilidade
     "novos": [],
 }
 ultimo_erro = None

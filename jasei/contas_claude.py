@@ -444,8 +444,7 @@ def avisar_pausa_ia(agora, cedo, gemini):
     from jasei.ia import piloto
 
     if piloto.ligado():
-        # 2026-12-09 (dono): com o carrossel, a pausa da contagem antiga do Claude não vale nada (quem decide é o
-        # carrossel; conta que passa do teto + 10 tem aviso próprio em jasei/ia/pausas.py): não avisa.
+        # 2026-12-09 (dono): o piloto admite cada chamada; o aviso da contagem antiga é exclusivo do legado.
         return
     with TRAVA_AVISO_IA:
         dados = _ler_aviso_ia()

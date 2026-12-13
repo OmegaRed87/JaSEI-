@@ -87,9 +87,6 @@ class AdminIATests(unittest.TestCase):
         with (
             patch.object(cotas, "leituras", return_value=leituras_sim),
             patch.object(admin, "_piloto_mod", return_value=SimpleNamespace(ligado=lambda: True)),
-            patch.object(admin.pausas, "ler", return_value={
-                "conta1": {"ate": AGORA + timedelta(hours=3), "motivo": "semana ≥ 58%"},
-            }),
             patch.object(N, "enviar", return_value=50) as enviar,
         ):
             admin.tela(agora=AGORA)
@@ -99,8 +96,7 @@ class AdminIATests(unittest.TestCase):
         self.assertIn("10%", texto)
         self.assertIn("16:15", texto)
         self.assertIn("10/12 às 14:00", texto)
-        self.assertIn("Teto semanal de hoje (base): 48%", texto)
-        self.assertIn("⏸️ Pausada até 08/12 às 17:00 · semana ≥ 58%", texto)
+        self.assertIn("Tetos automáticos agora · 5 h 40% · semana 68.2%", texto)
         self.assertIn("leitura velha", texto)
         self.assertIn("cap. 50%", texto)
 

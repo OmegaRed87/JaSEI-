@@ -8,6 +8,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 import sei_bot  # noqa: F401  (carrega os módulos do robô)
+from jasei import nucleo as N
 from jasei.ia import catalogo, cotas, seletor
 
 
@@ -17,7 +18,6 @@ AGORA = datetime(2026, 12, 7, 14)
 class SeletorTests(unittest.TestCase):
     def setUp(self):
         self.agora = AGORA
-        self.enterContext(patch.object(cotas, "MARGEM_EXTRA", 0.0))  # margem de 10 % tem teste próprio
         self.cfg = deepcopy(catalogo.PADRAO)
         for conta, dados in self.cfg["contas"].items():
             dados["ligada"] = conta in ("conta1", "conta3")
@@ -41,7 +41,7 @@ class SeletorTests(unittest.TestCase):
                                 leituras=self.leituras, inventario=inventario, custo=custo, **kwargs)
 
     def test_minuciosa_das_14h_cabe_na_team(self):
-        self.leitura("conta3", 0.54)
+        self.leitura("conta3", 0.81)
         self.leitura("conta1", 0.48)
         self.custos["conta3", "opus"] = (0.19, 0.04)
         escolha = self.escolher()
@@ -61,19 +61,19 @@ class SeletorTests(unittest.TestCase):
             "folga": {"janela": 0.18, "semana": 0.46},
         })
 
-    def test_pedido_do_admin_pula_pausa_e_ritmo_mas_nao_o_limite_real(self):
-        # 2026-12-11 (dono): pedidos do adm pulam as pausas.
+    def test_pedido_humano_ignora_pausa_gravada_e_preserva_bloqueio_real(self):
         self.leitura("conta1", 0.85, semana=0.90)
-        pausa = {"ate": self.agora + timedelta(days=2), "motivo": "semana 90% ≥ 58%"}
-        with patch.object(seletor.pausas, "pausada", return_value=pausa):
+        base = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        estado = base / "estado"
+        estado.mkdir()
+        (estado / "ia_pausas.json").write_text(json.dumps({
+            "conta1": {"ate": (self.agora + timedelta(days=2)).isoformat(), "motivo": "semana ≥ 58%"},
+        }))
+        with patch.object(N, "BASE", base):
+            self.assertFalse(self.escolher(interativo=False)["ok"])
+            self.assertEqual(self.escolher()["conta"], "conta1")
+            self.leituras["conta1"]["bloqueado_ate"] = self.agora + timedelta(hours=1)
             self.assertFalse(self.escolher()["ok"])
-            self.assertFalse(self.escolher(admin=False)["ok"])
-            escolha = self.escolher(admin=True)
-            self.assertEqual((True, "conta1"), (escolha["ok"], escolha["conta"]))
-            with patch.object(seletor.N, "pedido_do_admin", return_value=True):
-                self.assertTrue(self.escolher()["ok"])
-            self.leitura("conta1", 0.95, semana=0.90)
-            self.assertFalse(self.escolher(admin=True)["ok"])      # 0,95 + 0,10 previsto passa de 99 %
 
     def test_janela_aberta_tem_prioridade_sobre_zerada(self):
         self.leitura("conta1", 0)
@@ -85,23 +85,39 @@ class SeletorTests(unittest.TestCase):
         self.leitura("conta3", 0, semana_vira=self.agora + timedelta(hours=8))
         self.assertEqual("conta3", self.escolher()["conta"])
 
-    def test_tetos_do_lote_e_do_interativo_durante_o_dia(self):
-        self.leitura("conta1", 0.45)
+    def test_lote_e_interativo_de_dia_sem_teto_no_catalogo(self):
+        del self.cfg["tetos"]
+        self.leitura("conta1", 0.30)
         self.assertTrue(self.escolher(interativo=False)["ok"])
-        self.leitura("conta1", 0.46)
+        self.leitura("conta1", 0.31)
         self.assertFalse(self.escolher(interativo=False)["ok"])
-        self.cfg["tetos"]["lote_dia"] = 0.56
-        self.assertTrue(self.escolher(interativo=False)["ok"])
-        self.leitura("conta1", 0.60)
         self.assertTrue(self.escolher()["ok"])
-        self.leitura("conta1", 0.61)
-        self.assertFalse(self.escolher()["ok"])
 
-    def test_interativo_de_dia_respeita_o_degrau_diario(self):
-        # 2026-12-09 (dono): pedido de dia não passa do teto diário da semana.
-        self.leitura("conta1", 0.1, semana=0.97)
+    def test_interativo_de_dia_ignora_rampa_ate_o_limite_real(self):
+        self.leitura("conta1", 0.1, semana=0.96)
         self.assertFalse(self.escolher(interativo=False)["ok"])
+        self.assertTrue(self.escolher()["ok"])
+        self.leitura("conta1", 0.1, semana=0.98)
         self.assertIn("semana", self.escolher()["descartes"]["conta1/opus"])
+
+    def test_teto_semanal_da_conta2_usa_o_slot_da_oferta(self):
+        self.cfg["contas"]["conta2"]["ligada"] = True
+        for conta in ("conta1", "conta2"):
+            self.cfg["contas"][conta]["grupo_cota"] = "compartilhada"
+        self.leitura("conta1", 0.10, semana=0.64, semana_vira=self.agora + timedelta(days=1))
+        self.assertEqual(self.escolher(interativo=False)["conta"], "conta1")
+        restricoes = {"contas": ["conta2"]}
+        recusada = self.escolher(interativo=False, restricoes=restricoes)
+        self.assertIn("semana", recusada["descartes"]["conta2/opus"])
+        self.assertEqual(self.escolher(restricoes=restricoes)["conta"], "conta2")
+
+    def test_inicio_da_ultima_janela_libera_lote_comum_e_queima(self):
+        vira = self.agora + timedelta(hours=6)
+        abre_teto = vira - timedelta(hours=5)
+        self.leitura("conta1", 0.80, semana_vira=vira)
+        for restricoes in ({}, {"queima_diurna": True}):
+            escolha = self.escolher(interativo=False, restricoes=restricoes)
+            self.assertEqual(escolha["espera_ate"], abre_teto)
 
     def test_astra63_atende_a_dia_quando_o_claude_lota(self):
         # 2026-12-10 (dono): noite de 09/12 parou com os Codex livres; a camada padrão também oferece Codex.
@@ -143,10 +159,10 @@ class SeletorTests(unittest.TestCase):
     def test_madrugada_pertence_a_noite_anterior_ate_as_6h(self):
         sexta = datetime(2026, 12, 11, 5, 59)
         self.agora = sexta
-        self.leitura("conta1", 0.79)
-        self.assertTrue(self.escolher()["ok"])
+        self.leitura("conta1", 0.79, janela_vira=sexta.replace(hour=8, minute=0))
+        self.assertTrue(self.escolher(interativo=False)["ok"])
         self.agora += timedelta(minutes=1)
-        self.assertFalse(self.escolher()["ok"])
+        self.assertFalse(self.escolher(interativo=False)["ok"])
         self.assertFalse(cotas.noite(sexta.replace(hour=23)))
         self.assertFalse(cotas.noite(datetime(2026, 12, 13, 21, 59)))
         self.assertTrue(cotas.noite(datetime(2026, 12, 13, 22)))
@@ -175,7 +191,7 @@ class SeletorTests(unittest.TestCase):
         self.assertEqual("conta1", self.escolher(inventario=inventario)["conta"])
 
     def test_triagem_usa_apenas_a_camada_padrao(self):
-        self.leitura("conta1", 0.65)
+        self.leitura("conta1", 0.995)
         self.custos["conta1", "haiku"] = (0.01, 0.01)
         escolha = self.escolher("triagem")
         self.assertFalse(escolha["ok"])
@@ -192,23 +208,23 @@ class SeletorTests(unittest.TestCase):
     def test_espera_virada_que_libera_a_oferta_contando_reservas(self):
         janela_vira = self.agora + timedelta(hours=1)
         semana_vira = self.agora + timedelta(hours=2)
-        self.leitura("conta1", 0.55, janela_vira=janela_vira,
+        self.leitura("conta1", 0.85, janela_vira=janela_vira,
                      semana=0.95, semana_vira=semana_vira)
         reservas = {"conta1": {"janela": 0.06, "semana": 0.03}}
         self.assertTrue(self.escolher()["ok"])
         self.assertEqual(semana_vira, self.escolher(reservas=reservas)["espera_ate"])
         reservas["conta1"]["semana"] = 0
         self.assertEqual(janela_vira, self.escolher(reservas=reservas)["espera_ate"])
-        reservas["conta1"]["janela"] = 0.80
+        reservas["conta1"]["janela"] = 0.90
         self.assertIsNone(self.escolher(reservas=reservas)["espera_ate"])
 
     def test_janela_zera_na_virada_mesmo_com_a_leitura_anterior(self):
         virada = self.agora + timedelta(minutes=15)
-        self.leitura("conta1", 0.70, janela_vira=virada)
+        self.leitura("conta1", 0.95, janela_vira=virada)
         self.assertEqual(virada, self.escolher()["espera_ate"])
         self.agora = virada
         self.assertTrue(self.escolher()["ok"])
-        self.assertEqual(0.70, self.leituras["conta1"]["janela"])
+        self.assertEqual(0.95, self.leituras["conta1"]["janela"])
 
     def test_espera_primeira_virada_apta_ignora_bloqueio_sem_leitura(self):
         self.agora = datetime(2026, 12, 11, 4, 44)
@@ -230,12 +246,11 @@ class SeletorTests(unittest.TestCase):
                      bloqueado_ate=self.agora + timedelta(days=2))
         self.assertTrue(self.escolher()["ok"])
 
-    def test_teto_real_limita_o_lote_mesmo_com_teto_configurado_maior(self):
-        self.cfg["tetos"]["lote_dia"] = 1.0
+    def test_teto_real_limita_janela_do_pedido_humano(self):
         self.leitura("conta1", 0.89)
-        self.assertTrue(self.escolher(interativo=False)["ok"])
+        self.assertTrue(self.escolher()["ok"])
         self.leitura("conta1", 0.90)
-        self.assertFalse(self.escolher(interativo=False)["ok"])
+        self.assertFalse(self.escolher()["ok"])
 
     def test_normaliza_viradas_e_exige_percentual_da_semana(self):
         lido = (self.agora - timedelta(hours=6)).isoformat()
@@ -304,7 +319,6 @@ class CatalogoTests(unittest.TestCase):
 class SeletorRestricoesTests(unittest.TestCase):
     def setUp(self):
         self.agora = AGORA
-        self.enterContext(patch.object(cotas, "MARGEM_EXTRA", 0.0))  # margem de 10 % tem teste próprio
         self.cfg = deepcopy(catalogo.PADRAO)
         for conta, dados in self.cfg["contas"].items():
             dados["ligada"] = conta in ("conta1", "conta3")

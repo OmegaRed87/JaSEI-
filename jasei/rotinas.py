@@ -1492,9 +1492,8 @@ def contas_da_queima_diurna(agora):
     for conta, leitura in leituras.items():
         # 13/12/2026: conta já no limite da semana não entra (senão suspende o fundo das outras até a virada).
         viradas = [vira for uso in (leitura, *(leitura.get("grupos") or {}).values())
-                   if uso.get("valida") and (vira := cotas.virada_da_queima_diurna(uso, agora))
-                   and (uso.get("semana") or 0) < cotas.tetos(uso, agora, noite=False, interativo=False,
-                                                               queima_diurna=True)["semana"] - 0.01]
+                   if cotas._leitura_valida(uso) and (vira := cotas.virada_da_queima_diurna(uso, agora))
+                   and uso["semana"] < cotas.tetos(uso, agora, noite=False, interativo=False)["semana"]]
         if viradas:
             contas[conta] = max(viradas)
     return contas
@@ -2275,13 +2274,28 @@ def _rotina_noturna():
     ler_uso_de_todas()  # 2026-12-06.8 (dono): as medições já ficam nos eventos.
     N.ATUAL.chat = N.CHAT_ID
     N.evento("rotina", etapa="inicio", resumo_por_conta=True)
-    c_r = Q.ler_cota()
-    teto_r = Q.teto_semana(agora_r, c_r)
-    regra_semana = ("<b>Reta final da semana:</b> o limite semanal restante pode ser usado por completo até o "
-                    "reinício." if Q.na_reta_final(agora_r, c_r) else
-                    f"As análises aprofundadas param quando o uso semanal chegar a {teto_r * 100:.0f} %, o teto "
-                    "previsto até hoje." if teto_r is not None else
-                    "As análises aprofundadas seguem o teto semanal previsto para o dia.")
+    if AN.piloto.ligado():
+        limites = ["<b>Limites automáticos das contas de IA agora</b>"]
+        cfg = catalogo.ler_piloto()
+        for conta, leitura in cotas.leituras(agora_r).items():
+            if not catalogo.conta_ligada(cfg, conta) or not cotas._leitura_valida(leitura):
+                continue
+            tetos = cotas.tetos({**leitura, "conta": conta}, agora_r, noite=cotas.noite(agora_r), interativo=False)
+            limites.append(f"• {N.esc(CC.nome(conta))} · 5 h {tetos['janela']:.0%} · semana {tetos['semana']:.1%}")
+        texto_limites = ("\n".join(limites) + "\nConfiro a cota antes de cada tarefa. Se precisar esperar, guardo a etapa para retomar.\n"
+                         "Processos sem análise têm prioridade.")
+    else:
+        c_r = Q.ler_cota()
+        teto_r = Q.teto_semana(agora_r, c_r)
+        regra_semana = ("<b>Reta final da semana:</b> o limite semanal restante pode ser usado até o reinício."
+                        if Q.na_reta_final(agora_r, c_r) else
+                        f"As análises aprofundadas param quando o uso semanal chegar a {teto_r:.0%}."
+                        if teto_r is not None else "As análises aprofundadas seguem o teto semanal previsto para o dia.")
+        texto_limites = "<b>Limite de uso do Claude</b>\n"
+        if not Q.na_reta_final(agora_r, c_r):
+            texto_limites += (f"• Às {N.COTA_LIVRE_AS}, a reserva do expediente é de {N.COTA_LIVRE_FRACAO:.0%} "
+                              "do limite de 5 h.\n")
+        texto_limites += f"• Processos sem análise têm prioridade.\n• {regra_semana}"
     N.enviar(f"🌙 <b>Rotina da noite iniciada</b>\n\n🕒 {agora_r:%d/%m} às {agora_r:%H:%M}\n🏁 Término previsto às {N.ROTINA_FIM}\n\n"
            "<b>Etapas</b>\n\n"
            "1. Varredura completa na ordem DIRPPO → GEREST → GERCON → GERAAM, uma caixa por vez.\n"
@@ -2290,16 +2304,7 @@ def _rotina_noturna():
            "4. Análises aprofundadas\n"
            "5. Conferência dos pontos levantados no Pensar junto\n"
            "6. Autodiagnóstico e limpeza de arquivos (resultado no resumo final)\n\n"
-           + ("<b>Limites das contas de IA</b>\n"
-              "Confiro o limite de 5 h e o teto semanal antes de cada tarefa com IA.\n"
-              "Processos sem análise têm prioridade.\n"
-              "Se a próxima tarefa precisar esperar, guardo a etapa para retomar."
-              if AN.piloto.ligado() else "<b>Limite de uso do Claude</b>\n\n"
-           + ("" if Q.na_reta_final(agora_r, c_r) else
-              f"• Às {N.COTA_LIVRE_AS}, pelo menos {N.COTA_LIVRE_FRACAO * 100:.0f} % do limite de 5 h fica disponível para o "
-              "expediente.\n")
-           + "• Processos sem análise têm prioridade sobre as análises aprofundadas.\n"
-           f"• {regra_semana}"), html=True)
+           + texto_limites, html=True)
     varrer_na_rotina()
 
 
@@ -3094,8 +3099,6 @@ def leitura_uso_relogio(agora):
             CC.atualizar_uso_periodico()
             from jasei.ia import descoberta
             descoberta.atualizar_inventario()       # 2026-12-08 (dono): os modelos de cada conta, pelo /model dela
-            from jasei.ia import pausas
-            pausas.verificar()                      # 2026-12-09 (dono): pausa e avisa quem passou do teto + 10 %
         finally:
             LEITURA_USO_TRAVA.release()
 
@@ -3699,6 +3702,8 @@ def gerar_log_estudo():
               "TIMEOUT_ANALISE_MIN", "TIMEOUT_PROFUNDA_MIN", "ROTINA_ATIVA", "ROTINA_HORA", "ROTINA_FIM", "ROTINA_DIAS", "ROTINA_REVISOES_SAIDA",
               "ROTINA_ESPERA_LIMITE_MIN", "PROTEGER_COTA", "COTA_LIVRE_AS", "COTA_LIVRE_FRACAO", "JANELA_CLAUDE_H", "COTA_ABRIR_JANELA_AS",
               "CLAUDE_MODELO", "CLAUDE_MODELO_PROFUNDA", "INTERNET_NA_PROFUNDA", "RESET_SEMANAL", "TETO_ULTIMA_NOITE", "TETO_RETA", "RETA_FINAL_H",
+              "TETO_JANELA_HUMANO", "TETO_JANELA_AUTO_NOITE", "TETO_JANELA_AUTO_DIA", "TETO_JANELA_AUTO_RETA_DIA",
+              "RAMPA_INICIO", "RAMPA_FIM", "TETO_SEMANA_AUTO_CONTA",
               "VIRADA_MIN", "VIRADA_MAX", "VIRADA_SEM_MEDIDA", "FUNDO_DE_DIA",
               "ACOMP_ATIVO", "ACOMP_HORAS", "ACOMP_DIAS"):
         md.append(f"- {k} = {getattr(N, k, None)!r}")          # as constantes de configuração moram no núcleo

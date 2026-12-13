@@ -308,7 +308,7 @@ def _precisa_renovar(chave_g, leitura, deb, res, previsto, cfg, conta, agora, in
     if deb["janela"] >= limiar - 1e-12 or deb["semana"] >= limiar - 1e-12:
         return True
     tetos = cotas.tetos(leitura, agora, noite=cotas.noite(agora),
-                        interativo=interativo, lote_dia=cfg["tetos"]["lote_dia"], queima_diurna=queima_diurna)
+                        interativo=interativo, queima_diurna=queima_diurna)
     if catalogo.em_teste(cfg["contas"][conta], agora):
         tetos = {**tetos, "janela": min(tetos["janela"], 0.70)}
     for periodo in _PERIODOS:
@@ -670,12 +670,6 @@ def concluir(d, *, agora=None):
             **medidas,
         }
         historico.registrar(evento)
-    if not d.get("_simulada"):
-        try:
-            from jasei.ia import pausas
-            pausas.verificar()          # 2026-12-09 (dono): pausa e avisa quem passou do teto + 10 %
-        except Exception:
-            pass
 
 
 def encerrar_tentativa(d, resultado="erro", *, agora=None):

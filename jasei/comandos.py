@@ -1580,11 +1580,7 @@ def cmd_status(_="", msg_id=None):
     linhas += ["", "📰 <b>Diário Oficial</b>\n"] + D.linha_dom_status()
     gestao_atual = AN.piloto.ligado()
     if admin:
-        from jasei.ia import pausas
-
-        qtd = len(pausas.ler(agora)) if gestao_atual else 0
-        linhas += ["", "🎠 <b>Gestão das IAs</b> · " + ("ligada" if gestao_atual else "desligada")
-                   + (f" · {N.plural(qtd, 'conta pausada', 'contas pausadas')}" if gestao_atual else ""),
+        linhas += ["", "🎠 <b>Gestão das IAs</b> · " + ("ligada" if gestao_atual else "desligada"),
                    "Veja contas e limites em /ia.", "", "🧠 <b>Claude · modo anterior</b>"]
     else:
         linhas += ["", "🧠 <b>Análises</b>"]

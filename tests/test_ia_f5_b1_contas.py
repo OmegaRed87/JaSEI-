@@ -41,7 +41,6 @@ class B1ContasTests(unittest.TestCase):
         self.mock(N, "evento")
         self.mock(N, "enviar", return_value=1)
         self.mock(N, "editar", return_value=1)
-        self.mock(cotas, "MARGEM_EXTRA", new=0.0)
 
         self.mock(CC.Path, "home", return_value=self.casa)
         self.mock(CC, "arq", lambda: self.base / "privado" / "contas_claude.json")
