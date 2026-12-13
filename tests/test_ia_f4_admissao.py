@@ -76,7 +76,7 @@ class MigracaoECatalogoTests(BaseF4Tests):
             self.assertEqual(sum(c.args[0] == arq for c in gravar.call_args_list), 1)
         salvo = json.loads(arq.read_text())
         self.assertEqual(salvo["versao"], 2)
-        self.assertEqual(salvo["camadas"]["padrao"], catalogo.PADRAO["camadas"]["padrao"] + ["haiku"])
+        self.assertEqual(salvo["camadas"]["padrao"], catalogo.PADRAO["camadas"]["padrao"])   # 13/12: haiku saiu de propósito
         self.assertEqual(salvo["camadas"]["ponta"], catalogo.PADRAO["camadas"]["ponta"])
         self.assertEqual(salvo["tarefas"], catalogo.PADRAO["tarefas"])
         self.assertNotIn("economica_liberada", salvo)

@@ -303,7 +303,8 @@ def _migrar_v1(dados):
                 raise ValueError(f"camada {origem} deve ser uma lista de modelos")
             for chave in lista:
                 chave = aliases.get(chave, chave)
-                if chave not in incluidos:
+                # 13/12/2026 (dono): modelo conhecido fora das camadas novas saiu de propósito; só o acrescentado pelo dono segue
+                if chave not in incluidos and chave not in PADRAO["modelos"]:
                     camadas[destino].append(chave)
                     incluidos.add(chave)
     dados.update(versao=2, camadas=camadas, tarefas=deepcopy(PADRAO["tarefas"]))
