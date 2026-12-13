@@ -6,6 +6,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 import sei_bot
+import sei_unidades
 
 
 class CartaoJustificativasTests(unittest.TestCase):
@@ -37,16 +38,18 @@ class CartaoJustificativasTests(unittest.TestCase):
         self.assertEqual(["go:caixa", "aj:inicio"], linhas[-1])        # Caixa sempre no cartão
 
     def test_mais_acoes_em_duas_colunas_com_voltar(self):
-        with patch.object(sei_bot.US, "nivel_de", return_value="admin"), \
+        with sei_unidades.usar("GEREST"), patch.object(sei_bot.US, "nivel_de", return_value="admin"), \
                 patch.object(sei_bot.CM, "tem_conferencia", return_value=True), \
                 patch.object(sei_bot.R, "acompanhado", return_value=False):
             linhas = sei_bot.CM.botoes_mais_acoes("111", True)["inline_keyboard"]
         cbs = [x["callback_data"] for l in linhas for x in l]
-        self.assertTrue(all(len(l) == 2 for l in linhas[:-1]))
-        self.assertEqual(["pv:111", "aj:inicio"], cbs[-2:])
+        acoes = len(cbs) - len(linhas[-1])
+        self.assertEqual([len(l) for l in linhas[:-1]], [2] * (acoes // 2) + [1] * (acoes % 2))
+        self.assertEqual(["pv:111", "aj:inicio"], [b["callback_data"] for b in linhas[-1]])
         self.assertIn("full:111", cbs)
         self.assertNotIn("pz:111", cbs)
         self.assertIn("aq:111", cbs)
+        self.assertIn("ao:111", cbs)
         self.assertNotIn("pp:111", cbs)
         self.assertIn("ctr:111", cbs)
         self.assertNotIn("rs:111", cbs)                               # 2026-11-14.3: foi para Produzir documento

@@ -131,20 +131,23 @@ class Revisao24(unittest.TestCase):
             arquivo.writestr("resumo.md", "Dossiê fictício")
         pdf = self.pasta / "teste.pdf"
         pdf.write_bytes(b"%PDF")
-
-        def simular(*args, vigente, **kwargs):
-            vigente.arq.write_text(json.dumps({"semana": "Semana fictícia", "resumo": "Resumo", "saude": [], "sugestoes": []}))
-            return 0, "Saída fictícia"
+        instalacao = self.pasta / "instalacao"
+        instalacao.mkdir()
+        atalho = self.pasta / "atalho"
+        atalho.symlink_to(instalacao, target_is_directory=True)
+        resultado = {"semana": "Semana fictícia", "resumo": "Resumo", "saude": [], "sugestoes": []}
 
         with (
-            patch.object(rt.N, "BASE", self.pasta),
-            patch.object(rt, "PASTA_MELHORIAS", self.pasta / "melhorias"),
+            patch.object(rt.N, "BASE", atalho),
+            patch.object(rt, "PASTA_MELHORIAS", atalho / "melhorias"),
             patch.object(rt, "ARQ_MELHORIA", self.pasta / "estado.json"),
             patch.object(rt, "gerar_log_estudo", return_value=zip_path),
             patch.object(rt, "dossie_qualidade", return_value="Dossiê fictício"),
             patch.object(rt.AN, "instrucao_de", return_value="Avaliação fictícia"),
-            patch.object(rt.AN, "rodar_claude", side_effect=simular),
-            patch.object(rt.N, "tarefa", Mock(ocupada=Mock(return_value=False), parar=False)),
+            rt.AN.piloto.decisao_simulada(conta="codex2", modelo="sol"),
+            patch.object(rt.AN, "executar_arquivos_avulsos",
+                         return_value={"sugestoes.json": json.dumps(resultado)}),
+            patch.object(rt.N, "tarefa", rt.N.Tarefa()),
             patch.object(rt.N, "KILL", {"ativo": False}),
             patch.object(rt.N, "ATUAL", Mock()),
             patch.object(rt.N, "Painel"),
@@ -162,6 +165,7 @@ class Revisao24(unittest.TestCase):
             rt.avaliar_agentes(**argumentos)
             self.assertEqual(rt.ler_melhoria()["feitas"], ["2026-W47", "teste-reset"])
             self.assertEqual(api.call_count, 2)
+            self.assertEqual(list(instalacao.glob("melhorias/*/anteriores.json")), [])
 
     def test_c1_vazao_desconhecida_e_zero_conhecido(self):
         trecho = {"pv_mont": "A", "pv_jus": "B", "dn": 400, "extensao": 10,

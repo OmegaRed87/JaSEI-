@@ -53,12 +53,17 @@ class ResponderMedicao(unittest.TestCase):
         (self.pasta.parent.parent / "_mapa.tsv").write_text("x")
         arq = self.pasta / "medicao.json"
         with patch.object(AN, "entradas_processo_avulso", return_value=[]), \
+             patch.object(AN.sei_unidades, "raiz", return_value=Path(self.tmp.name)), \
+             patch.object(AN.N, "tarefa", AN.N.Tarefa()), patch.dict(AN.N.KILL, ativo=False), \
              patch.object(AN, "arquivo_medicoes", return_value=medicoes), \
              patch.object(AN, "instrucao_de", return_value="instr"), \
              patch.object(AN, "metadados_ia_avulsa", return_value={"conta_ia": "codex2"}), \
-             patch.object(AN, "executar_arquivos_avulsos", return_value={"medicao.json": json.dumps(VALIDA)}) as ex:
-            r = AN._executar_saida_avulsa("26.18.000003840-3", "conferir-medicao.md", arq, None)
-        self.assertEqual(r, (0, ""))
+             patch.object(AN, "executar_arquivos_avulsos", return_value={"medicao.json": json.dumps(VALIDA)}) as ex, \
+             AN.piloto.decisao_simulada(conta="codex2", modelo="sol"), AN.RT.trava_processo("26.18.000003840-3"):
+            self.assertEqual(AN._executar_saida_avulsa("26.18.000003840-3", "conferir-medicao.md", arq, None), (0, ""))
+            self.assertFalse(arq.exists())
+            self.assertEqual(AN.medicoes_anteriores("26.18.000003840-3", arq, None), "")
+        ex.assert_called_once()
         destinos = [str(d) for _, d in ex.call_args[0][3]]
         self.assertIn("medicoes", destinos)
         self.assertIn("caixa/_mapa.tsv", destinos)
