@@ -76,14 +76,16 @@ class RevisaoFinalTests(Base):
     def test_analise_pos_varredura_inclui_a_fila_do_dia(self):
         with patch.object(sei_bot.AN, "_analisar_caixa_em_lotes") as lote, \
              patch.object(sei_bot.N, "ANALISE_ATIVA", True), \
-             patch.object(sei_bot.AN, "achar_claude", return_value=True), \
              patch.object(sei_bot.N, "ANALISAR_APOS_VARREDURA", True), \
+             patch.dict(sei_bot.RT.ROTINA, clear=True), \
              patch.object(sei_bot.CM, "enviar_novidades"), patch.object(sei_bot.R, "avisar_relacionados_novos"), \
              patch.object(sei_bot.CM, "gerar_planilha_silenciosa"), \
              patch.object(sei_bot.AN, "analisar_fila_da_noite") as fila:
             sei_bot.CM.analisar_novos_da_unidade("GERCON", notificar=True)
-        lote.assert_called_once_with(manter_tarefa=True)
-        fila.assert_called_once_with(tarefa_ocupada=True, recuperacao_diurna=False)
+        lote.assert_called_once_with(manter_tarefa=True, progresso=set())
+        progresso = lote.call_args.kwargs["progresso"]
+        fila.assert_called_once_with(tarefa_ocupada=True, recuperacao_diurna=False, progresso=progresso)
+        self.assertIs(fila.call_args.kwargs["progresso"], progresso)
 
     # I4
     def test_trabalhar_como_passa_a_caixa_para_a_unidade(self):

@@ -3699,7 +3699,7 @@ def avaliar_agentes(manual=False, semana=None, chave=None):
                 if nome in z.namelist():
                     (dossie / nome).write_bytes(z.read(nome))
         (dossie / "qualidade.md").write_text(dossie_qualidade(agora - timedelta(days=7)), encoding="utf-8")
-        anteriores = sorted(p for p in PASTA_MELHORIAS.glob("*/sugestoes.json") if p.parent != pasta)
+        anteriores = sorted(p for p in pasta.parent.glob("*/sugestoes.json") if p.parent != pasta)
         if anteriores:
             shutil.copy(anteriores[-1], pasta / "anteriores.json")
         painel.atualizar(None, etapa="A IA está avaliando a semana…",
@@ -3712,9 +3712,9 @@ def avaliar_agentes(manual=False, semana=None, chave=None):
                 instr = AN.instrucao_de("avaliar-agentes.md", ".", recorte=True)
                 arquivos = AN.executar_arquivos_avulsos("", instr, "melhoria", entradas, (arq.name,), painel=painel,
                                                         manual=manual, **AN.opcoes_ia_avulsa(d))
-                codigo, saida = 0, ""
                 res = json.loads(arquivos[arq.name])
-                valida = (isinstance(res, dict)
+                valida = (not N.tarefa_interrompida()
+                          and isinstance(res, dict)
                           and all(isinstance(res.get(k), str) and res[k].strip() for k in ("semana", "resumo"))
                           and all(isinstance(res.get(k), list) for k in ("saude", "sugestoes"))
                           and all(isinstance(res.get(k, []), list) for k in ("anteriores", "sem_evidencia"))
@@ -3733,12 +3733,8 @@ def avaliar_agentes(manual=False, semana=None, chave=None):
             vigente.restaurar()
             raise
         if not valida:
-            N.evento("melhoria", ok=False, codigo=codigo, manual=manual)
-            if codigo == -3 and not manual:
-                painel.concluir("A avaliação precisa esperar. Tento de novo mais tarde.", "⏳")
-            else:
-                motivo = Q.explicar_claude(codigo, saida) if codigo else "A avaliação terminou sem gravar sugestões válidas."
-                painel.concluir(motivo, "⚠️")
+            N.evento("melhoria", ok=False, codigo=0, manual=manual)
+            painel.concluir("A avaliação terminou sem gravar sugestões válidas.", "⚠️")
             return
         if not enviar_melhorias(pasta, res):
             N.evento("melhoria", ok=False, manual=manual)
@@ -3772,7 +3768,7 @@ def enviar_melhorias(pasta, res):
         linhas += ["", "<b>Sugestões</b>"] + [f"{i}. [{esc(s.get('prioridade'))}] {esc(s.get('titulo'))} "
                                              f"<i>({esc(s.get('esforco'))})</i>" for i, s in enumerate(sug[:10], 1)]
     linhas += ["", "<i>Nada foi alterado. Para aplicar, peça ao Claude Code no Pi citando o id (ex.: M-…-1); "
-                   f"tudo está em {esc(pasta.relative_to(N.BASE))}/.</i>"]
+                   f"tudo está em {esc(pasta.resolve().relative_to(N.BASE.resolve()))}/.</i>"]
     N.enviar("\n".join(linhas), html=True)
     cartoes = []
     for s in sug:

@@ -3,6 +3,7 @@ import tempfile
 import unittest
 import unittest.mock
 from pathlib import Path
+from types import SimpleNamespace
 from unittest.mock import patch
 
 import sei_bot
@@ -163,45 +164,77 @@ class MedicaoGuardadaTests(unittest.TestCase):
 class MedicoesAnterioresTests(unittest.TestCase):
     """2026-11-30.4: medição que não é a 1ª lê as anteriores (arquivo medicoes/ ou SEI) e fica guardada."""
 
+    numero = "26.18.000003671-0"
+    anterior = "26.18.000001234-5"
+
+    def preparar_medicao(self):
+        base = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        self.enterContext(U.usar("GEREST"))
+        self.enterContext(patch.object(U, "BASE", base))
+        self.enterContext(patch.object(sei_bot.N, "tarefa", sei_bot.N.Tarefa()))
+        self.enterContext(patch.dict(sei_bot.N.KILL, ativo=False))
+        self.enterContext(patch.object(sei_bot.N, "chat_atual", return_value=sei_bot.N.CHAT_ID))
+        self.enterContext(patch.object(sei_bot.AN, "metadados_ia_avulsa", return_value={}))
+        self.enterContext(sei_bot.AN.piloto.decisao_simulada(conta="codex2", modelo="sol"))
+        caixa = base / "caixa" / "2026-12-08"
+        coleta = caixa / "26_18_000003671-0"
+        coleta.mkdir(parents=True)
+        (coleta / "dados.json").write_text(json.dumps({"numero": self.numero}))
+        anterior = caixa / "26_18_000001234-5"
+        pastas = {self.numero: coleta}
+        self.enterContext(patch.object(sei_bot.AN, "pasta_do_processo", side_effect=pastas.get))
+        return base, coleta / "medicao.json", anterior, pastas
+
     def test_busca_anteriores_confere_de_novo_e_guarda(self):
-        with tempfile.TemporaryDirectory() as d:
-            arq = Path(d) / "medicao.json"
-            arq.write_text(json.dumps({"resumo": "r", "itens": [], "pendencias": [], "contrato": "045/2025",
-                                       "buscar": ["26.18.000001234-5", "26.18.000001234-5"]}), encoding="utf-8")
-            painel, lidos = unittest.mock.MagicMock(), set()
+        base, arq, anterior, pastas = self.preparar_medicao()
+        painel = unittest.mock.MagicMock()
+        primeira = {"resumo": "r", "itens": [], "pendencias": [], "contrato": "045/2025",
+                    "buscar": [self.anterior, self.anterior]}
 
-            def rodar(cmd, **kw):
-                lidos.update(cmd[2:])
-                return unittest.mock.MagicMock(returncode=0)
+        def rodar(cmd, **kw):
+            anterior.mkdir()
+            (anterior / "dados.json").write_text(json.dumps({"numero": self.anterior, "andamentos": []}))
+            (anterior / "para_analise.txt").write_text("Boletim anterior")
+            pastas[self.anterior] = anterior
+            return SimpleNamespace(returncode=0)
 
-            def segunda(numero, comando, arq_, painel_, *, contexto="", manual=False):
-                self.assertIn("26.18.000001234-5", contexto)
-                arq_.write_text(json.dumps({"resumo": "r2", "itens": [], "pendencias": [], "contrato": "045/2025",
-                                            "buscar": []}), encoding="utf-8")
-                return True, ""
+        def executar(numero, instrucao, finalidade, entradas, saidas, **kw):
+            if kw["decisao_piloto"]["_etapa"] == "passada1":
+                return {arq.name: json.dumps(primeira)}
+            self.assertIn(self.anterior, instrucao)
+            self.assertIn((anterior, Path("caixa") / anterior.name), entradas)
+            self.assertEqual(kw["insumos_json"][sei_bot.AN.MEDICAO_PARCIAL], primeira)
+            return {arq.name: json.dumps({**primeira, "resumo": "r2", "buscar": []})}
 
-            with patch.object(sei_bot.AN, "pasta_do_processo", side_effect=lambda n: Path(d) if n in lidos else None), \
-                    patch.object(sei_bot.AN.subprocess, "run", side_effect=rodar) as run, \
-                    patch.object(sei_bot.AN, "_executar_saida_avulsa", side_effect=segunda) as ex, \
-                    patch.object(sei_bot.N, "verificar_sessao", return_value=0), \
-                    patch.object(sei_bot.AN, "arquivo_medicoes", return_value=Path(d) / "medicoes"):
-                self.assertEqual(sei_bot.AN.medicoes_anteriores("26.18.000003671-0", arq, painel), "")
-            self.assertEqual(run.call_count, 1)
-            self.assertEqual(run.call_args[0][0][2:], ["26.18.000001234-5"])
-            ex.assert_called_once()
-            guardada = json.loads((Path(d) / "medicoes" / "26180000036710.json").read_text(encoding="utf-8"))
-            self.assertEqual((guardada["resumo"], guardada["processo"]), ("r2", "26.18.000003671-0"))
-            self.assertNotIn("buscar", guardada)
+        with patch.object(sei_bot.AN.subprocess, "run", side_effect=rodar) as run, \
+                patch.object(sei_bot.AN, "executar_arquivos_avulsos", side_effect=executar) as ex, \
+                patch.object(sei_bot.N, "verificar_sessao", return_value=0), \
+                sei_bot.RT.trava_processo(self.numero):
+            self.assertEqual(sei_bot.AN._executar_saida_avulsa(
+                self.numero, "conferir-medicao.md", arq, painel), (0, ""))
+            self.assertEqual(sei_bot.AN.medicoes_anteriores(self.numero, arq, painel), "")
+        run.assert_called_once()
+        self.assertEqual(run.call_args.args[0][2:], [self.anterior])
+        self.assertEqual(ex.call_count, 2)
+        guardada = json.loads((base / "medicoes" / "26180000036710.json").read_text())
+        self.assertEqual((guardada["resumo"], guardada["processo"]), ("r2", self.numero))
+        self.assertNotIn("buscar", guardada)
 
     def test_sem_buscar_so_guarda(self):
-        with tempfile.TemporaryDirectory() as d:
-            arq = Path(d) / "medicao.json"
-            arq.write_text(json.dumps({"resumo": "r", "itens": [], "pendencias": []}), encoding="utf-8")
-            with patch.object(sei_bot.AN.subprocess, "run") as run, \
-                    patch.object(sei_bot.AN, "arquivo_medicoes", return_value=Path(d) / "m"):
-                sei_bot.AN.medicoes_anteriores("26.18.000003671-0", arq, unittest.mock.MagicMock())
-            run.assert_not_called()
-            self.assertTrue((Path(d) / "m" / "26180000036710.json").exists())
+        base, arq, _, _ = self.preparar_medicao()
+        painel = unittest.mock.MagicMock()
+        resultado = {"resumo": "r", "itens": [], "pendencias": []}
+        with patch.object(sei_bot.AN.subprocess, "run") as run, \
+                patch.object(sei_bot.AN, "executar_arquivos_avulsos",
+                             return_value={arq.name: json.dumps(resultado)}) as ex, \
+                sei_bot.RT.trava_processo(self.numero):
+            self.assertEqual(sei_bot.AN._executar_saida_avulsa(
+                self.numero, "conferir-medicao.md", arq, painel), (0, ""))
+            self.assertEqual(sei_bot.AN.medicoes_anteriores(self.numero, arq, painel), "")
+        run.assert_not_called()
+        ex.assert_called_once()
+        guardada = json.loads((base / "medicoes" / "26180000036710.json").read_text())
+        self.assertEqual(guardada["resumo"], "r")
 
     def test_cartao_mostra_total_e_orgao_de_origem(self):
         with tempfile.TemporaryDirectory() as d:

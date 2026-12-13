@@ -2,7 +2,6 @@ import json
 import unittest
 from pathlib import Path
 from tempfile import TemporaryDirectory
-from types import SimpleNamespace
 from unittest.mock import patch
 
 import sei_calculos
@@ -63,10 +62,12 @@ class Revisao15(unittest.TestCase):
                         return 0, ""
 
                     with (patch.object(AN, "pasta_do_processo", return_value=pasta),
+                          AN.piloto.decisao_simulada(conta="conta1", modelo="sonnet"),
+                          patch.dict(AN.N.KILL, ativo=False),
                           patch.object(AN, "achar_claude", return_value="simulado"),
                           patch.object(AN, "instrucao_de", return_value="simulada"),
                           patch.object(AN, "rodar_claude", side_effect=escritor),
-                          patch.object(AN.N, "tarefa", SimpleNamespace(nome="", parar=False))):
+                          patch.object(AN.N, "tarefa", AN.N.Tarefa())):
                         resultado = AN.analisar_processo_agora(NUMERO, comando="atualizar-analise.md", manual=True)
                     self.assertEqual(resultado, (True, ""))
                     atual = json.loads((pasta / "analise.json").read_text())
