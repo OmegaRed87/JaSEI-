@@ -139,11 +139,12 @@ def _folhas_de_desenho_do_pdf(pasta, d, *, paginas=None):
     return min(len(imgs), max(int(m[1]), len(desenho)))
 
 
-def pranchas_faltando(pasta, a=None, *, conferir_fonte=False, detalhar=False):
+def pranchas_faltando(pasta, a=None, *, conferir_fonte=False, detalhar=False, contar_folhas_sem_imagem=False):
     """2026-11-13: confere se a análise registrou uma linha por prancha (.claude/regras/pranchas.md). Para cada desenho
     do processo, o esperado é o número de folhas (páginas com imagem do PDF; folhas com imagem do DWG) e o achado são
     as linhas de "pranchas" que citam o número SEI dele. PDF e DWG de mesmo nome são o mesmo jogo de pranchas (vale o
     maior). Na conferência avulsa, conta também o total declarado pela coleta da fonte, inclusive nas prévias.
+    No inventário da minuciosa, soma às pranchas as folhas da fonte que ficaram sem imagem na coleta.
     Devolve [{"desenho", "esperado", "achado"}] só dos que ficaram incompletos."""
     pasta = Path(pasta)
     a = a if a is not None else R.ler_json(pasta / "analise.json")
@@ -183,14 +184,21 @@ def pranchas_faltando(pasta, a=None, *, conferir_fonte=False, detalhar=False):
                 fontes = {f"pág. {n}": arquivo for arquivo in d.get("imagens") or []
                           if (m := re.search(r"_img_p(\d+)\.png$", arquivo)) and (n := int(m[1])) in imagens}
         total_fonte = 0
-        if conferir_fonte and d.get("formato") not in ("dwg", "dxf"):
+        if (conferir_fonte or contar_folhas_sem_imagem) and d.get("formato") not in ("dwg", "dxf"):
             txt = pasta / "documentos" / (d.get("arquivo") or "")
             if txt.is_file():
                 corpo = txt.read_text(encoding="utf-8", errors="ignore")
                 totais = re.findall(r"^\[(?:PDF de |Desenho/prancha: \d+ de )(\d+) (?:página|folha)", corpo, re.M)
                 total_fonte = max(map(int, totais), default=0)
+                if contar_folhas_sem_imagem:
+                    total_fonte = max(total_fonte, len(re.findall(r"^--- página \d+", corpo, re.M)))
             if intervalo := re.fullmatch(r"(\d+)-(\d+)", d.get("paginas_pdf") or ""):
                 total_fonte = max(total_fonte, int(intervalo[2]) - int(intervalo[1]) + 1)
+            if contar_folhas_sem_imagem and not conferir_fonte:
+                renderizadas = {int(m[1]) for arquivo in d.get("imagens") or []
+                                if (m := re.search(r"_img_p(\d+)\.png$", arquivo))}
+                folhas += max(0, total_fonte - len(renderizadas))
+                total_fonte = 0
         if not (folhas or total_fonte):
             continue
         chave = re.sub(r"\s*\(\d+\)\s*$", "", nome).strip().lower()

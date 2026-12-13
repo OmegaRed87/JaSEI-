@@ -35,7 +35,7 @@ from pathlib import Path
 import jasei.admissao as ADM
 import jasei.antigravity as AG
 import jasei.fila_pedidos as FP
-from jasei.ia import etapas, piloto
+from jasei.ia import catalogo, etapas, piloto
 import jasei.nucleo as N  # noqa: E402,F401
 import jasei.dom as D  # noqa: E402,F401
 import jasei.unidades.gercon as G  # noqa: E402,F401
@@ -818,8 +818,13 @@ def instrucao_de(arquivo_comando, argumento, pasta=None, *, recorte=False, decis
             r_img = subprocess.run(cmd_img, cwd=N.BASE, env=N.env_unidade(),
                                    capture_output=True, text=True, timeout=600)
             cortadas = re.findall(r"^CORTADAS: (.+)$", r_img.stdout or "", re.M)
-            # 13/12/2026 (dono): a queima usa as imagens locais e registra as folhas que não foram coletadas.
-            if cortadas and not so_local and not N.KILL["ativo"]:
+            if cortadas and so_local:
+                raise EsperaIA({"motivo": "A fonte local tem páginas faltando nos anexos SEI "
+                                          + ", ".join(" ".join(cortadas).split())},
+                               item=argumento, tarefa=RT.TAREFA_MINUCIOSA)
+            if so_local:
+                r_img.check_returncode()
+            if cortadas and not N.KILL["ativo"]:
                 ids = cortadas[0].split()
                 print(f"(desenhos: baixando de novo {len(ids)} com prévia incompleta de {argumento})", flush=True)
                 try:
@@ -843,8 +848,13 @@ def instrucao_de(arquivo_comando, argumento, pasta=None, *, recorte=False, decis
                          "Abra e confira TODAS as pranchas, uma a uma, conforme `.claude/regras/pranchas.md`: uma linha "
                          f'por prancha no campo "pranchas", nenhuma de fora; diga {resumo} quantas o '
                          "processo tem e quantas foram conferidas.")
+        except EsperaIA:
+            raise
         except Exception as e:
             print(f"(mais imagens de {argumento}: {e})")
+            if so_local:
+                raise EsperaIA({"motivo": "Não consegui conferir as folhas da fonte local."},
+                               item=argumento, tarefa=RT.TAREFA_MINUCIOSA) from e
     if arquivo_comando == "analisar-minucioso.md" and pasta:
         if continuacao:
             onde += instrucao_continuacao_minuciosa(pasta)
@@ -2012,6 +2022,7 @@ def _agy_sem_analise(area, ia="Gemini"):
 
 
 def _rodar_etapas_minuciosa(trabalho, instrucao, painel, decisao, *, manual):
+    registro = trabalho.ler_rodada(decisao)
     numero, pasta, area = trabalho.numero, trabalho.pasta, trabalho.area
     conta = decisao["conta"]
     claude = decisao["fabricante"] == "claude"
@@ -2062,7 +2073,6 @@ def _rodar_etapas_minuciosa(trabalho, instrucao, painel, decisao, *, manual):
         "A cobertura será montada com os itens confirmados e as novas saídas. "
         "No Codex, use a ferramenta de edição para gravar os JSONs."
     )
-    registro = RT._ler_objeto(trabalho.rodada / "tentativa.json")
 
     def acesso_ok():
         return acesso_processo_avulso(numero)
@@ -2093,12 +2103,42 @@ def _rodar_etapas_minuciosa(trabalho, instrucao, painel, decisao, *, manual):
 def _minuciosa_por_etapas(numero, pasta, painel, pedido, dados, *, manual, interativo, decisao=None, restricoes=None):
     # 2026-12-09 (dono): cada rodada usa uma reserva e a vaga pesada só durante o CLI.
     tarefa = RT.TAREFA_MINUCIOSA
-    if pedido and restricoes is None:
-        restricoes = pedido.get("restricoes") or {"contas": [pedido["slot"]], "modelos": [pedido["modelo"]],
-                                                 "esforco": pedido["esforco"]}
+    restricoes_pedido = None
+    if pedido:
+        restricoes_pedido = pedido.get("restricoes") or {"contas": [pedido["slot"]], "modelos": [pedido["modelo"]],
+                                                        "esforco": pedido["esforco"]}
+        if restricoes is None:
+            restricoes = restricoes_pedido
     if not acesso_processo_avulso(numero):
         return False, US.NEGADO_RESTRITO
     queima_diurna = bool((restricoes or {}).get("queima_diurna"))
+    restricoes_contexto = restricoes
+    if queima_diurna:
+        interativo = False
+        _, salvo = RT.EtapasMinuciosa.pedido(numero, interativo=False)
+        restricoes_pedido = restricoes_pedido or salvo
+        if restricoes_pedido:
+            restricoes = dict(restricoes)
+            if (contas := restricoes_pedido.get("contas")) is not None:
+                restricoes["contas"] = [conta for conta in restricoes["contas"] if conta in contas]
+                if not restricoes["contas"]:
+                    raise EsperaIA({"motivo": "Nenhuma conta do pedido está em reta final."},
+                                   item=numero, tarefa=tarefa)
+            if (modelos := restricoes_pedido.get("modelos")) is not None:
+                restricoes["modelos"] = modelos
+            if restricoes_pedido.get("esforco") is not None:
+                restricoes["esforco"] = restricoes_pedido["esforco"]
+
+    def preparar_instrucao():
+        return instrucao_de("analisar-minucioso.md", numero, pasta, recorte=True, por_etapas=True,
+                             **({"so_local": True} if queima_diurna else {}))
+
+    def abrir_trabalho():
+        atual = RT.EtapasMinuciosa(numero, pasta)
+        if queima_diurna and any("folha" in item and not item["versoes"].get(item["fonte"])
+                                 for item in atual.itens.values()):
+            raise EsperaIA({"motivo": "Há folhas de desenho sem imagem na coleta local."}, item=numero, tarefa=tarefa)
+        return atual
 
     def publicar():
         parcial = trabalho.parcial()
@@ -2107,6 +2147,17 @@ def _minuciosa_por_etapas(numero, pasta, painel, pedido, dados, *, manual, inter
         if not acesso_processo_avulso(numero):
             return False, US.NEGADO_RESTRITO
         d = parcial["decisao"]
+        if queima_diurna and restricoes_pedido:
+            contas = restricoes_pedido.get("contas")
+            modelos = restricoes_pedido.get("modelos")
+            esforco = restricoes_pedido.get("esforco")
+            if modelos is not None:
+                cfg = catalogo.ler_piloto()["modelos"]
+                modelos = set(modelos) | {cfg.get(modelo, {}).get("id_cli", modelo) for modelo in modelos}
+            if ((contas is not None and d["conta"] not in contas)
+                    or (modelos is not None and d["id_cli"] not in modelos)
+                    or (esforco is not None and d.get("esforco") != esforco)):
+                return None
         dados.update(conta=d["conta"], finalidade=tarefa)
         USO_MODELO.nome, USO_MODELO.conta = d["id_cli"], d["conta"]
         arq = pasta / "analise.json"
@@ -2154,18 +2205,25 @@ def _minuciosa_por_etapas(numero, pasta, painel, pedido, dados, *, manual, inter
         try:
             consultar_ia(tarefa, interativo=prioridade, tamanho=tamanho, restricoes=restricoes, item=numero)
         except EsperaIA as espera:
+            if queima_diurna and restricoes_pedido:
+                raise
             recusa_preparo = espera
 
     # 13/12/2026 (dono): uma síntese deixada em disco pode ser publicada sem outra chamada.
+    instrucao = None
     if manifesto.get("assinatura_insumos") is not None:
         registros, rodada = RT.EtapasMinuciosa.caminhos(numero)
         if ((rodada / "trabalho" / "analise.json").is_file()
                 or (not manifesto.get("pendentes") and (registros / "parcial.json").is_file())):
             try:
-                trabalho = RT.EtapasMinuciosa(numero, pasta)
+                if queima_diurna:
+                    instrucao = preparar_instrucao()
+                trabalho = abrir_trabalho()
                 if publicado := publicar():
                     return publicado
                 manifesto = trabalho.manifesto()
+            except EsperaIA:
+                raise
             except (OSError, ValueError) as erro:
                 return False, "Não consegui recuperar a análise." + CM.detalhe_erro(type(erro).__name__)
 
@@ -2175,12 +2233,14 @@ def _minuciosa_por_etapas(numero, pasta, painel, pedido, dados, *, manual, inter
 
     # A preparação local pode recuperar imagens e mudar o inventário de folhas.
     try:
-        instrucao = instrucao_de("analisar-minucioso.md", numero, pasta, recorte=True, por_etapas=True,
-                                 **({"so_local": True} if queima_diurna else {}))
-        trabalho = RT.EtapasMinuciosa(numero, pasta)
-        manifesto = trabalho.manifesto()
+        if instrucao is None:
+            instrucao = preparar_instrucao()
+            trabalho = abrir_trabalho()
+            manifesto = trabalho.manifesto()
         if not queima_diurna:
             interativo, restricoes = trabalho.pedido(numero, interativo=interativo, restricoes=restricoes)
+    except EsperaIA:
+        raise
     except (OSError, ValueError) as erro:
         return False, "Não consegui preparar a análise." + CM.detalhe_erro(type(erro).__name__)
     if manifesto.get("sem_avanco", 0) >= RT.CONTINUACOES_SEM_AVANCO and not manual:
@@ -2189,7 +2249,7 @@ def _minuciosa_por_etapas(numero, pasta, painel, pedido, dados, *, manual, inter
     if not decisao:
         try:
             preparar_contexto_relacionados(pasta, painel, manual=interativo, item=numero,
-                                           **({"restricoes": restricoes} if queima_diurna else {}))
+                                           **({"restricoes": restricoes_contexto} if queima_diurna else {}))
         except EsperaIA as espera:
             guardar_espera(espera)
             raise
@@ -2197,8 +2257,13 @@ def _minuciosa_por_etapas(numero, pasta, painel, pedido, dados, *, manual, inter
     while not N.tarefa_interrompida() and time.time() < _prazo_claude(N.tarefa_atual()):
         tamanho = RT.porte_lote_minuciosa(pasta, trabalho.lote().values())
         try:
+            if queima_diurna and not piloto.no_piloto(tarefa):
+                raise EsperaIA({"motivo": f"Tarefa {tarefa} fora do piloto."}, item=numero, tarefa=tarefa)
             with (nullcontext(decisao) if decisao else piloto.chamada(
                     tarefa, interativo=interativo, tamanho=tamanho, restricoes=restricoes)) as d:
+                if queima_diurna and not d:
+                    raise EsperaIA({"motivo": "A queima diurna está sem decisão válida do piloto."},
+                                   item=numero, tarefa=tarefa, tamanho=tamanho)
                 if not d["ok"]:
                     raise EsperaIA(d, item=numero, tarefa=tarefa, tamanho=tamanho)
                 if restricoes and restricoes.get("esforco") is not None:
@@ -2226,7 +2291,7 @@ def _minuciosa_por_etapas(numero, pasta, painel, pedido, dados, *, manual, inter
             if N.tarefa_interrompida() or (codigo == -3 and "interrompida" in saida.lower()):
                 return False, "Análise interrompida."
             if codigo == -3 and saida.startswith("COTA_RESERVADA"):
-                if recusa_local:
+                if queima_diurna or recusa_local:
                     raise EsperaIA({"motivo": saida, "espera_ate": RT.proxima_leitura_uso(datetime.now())},
                                    item=numero, tarefa=tarefa, tamanho=tamanho)
                 recusa_local = saida
@@ -2241,7 +2306,7 @@ def _minuciosa_por_etapas(numero, pasta, painel, pedido, dados, *, manual, inter
             return False, US.NEGADO_RESTRITO
         except (OSError, ValueError) as erro:
             return False, "Não consegui concluir a rodada de análise." + CM.detalhe_erro(type(erro).__name__)
-        if trabalho.manifesto().get("sem_avanco", 0) >= RT.CONTINUACOES_SEM_AVANCO:
+        if queima_diurna or trabalho.manifesto().get("sem_avanco", 0) >= RT.CONTINUACOES_SEM_AVANCO:
             return False, "parcial"
         if painel:
             painel.atualizar(etapa=f"🔬 Continuando a análise · {len(trabalho.faltam())} itens pendentes", forcar=True)
@@ -2262,7 +2327,8 @@ def analisar_processo_agora(numero, painel=None, comando="analisar-processo.md",
                                          **({"restricoes": restricoes} if restricoes is not None else {}),
                                          **({"decisao_piloto": decisao_piloto} if decisao_piloto else {}),
                                          **({"interativo": interativo} if interativo is not None else {}))
-        if (erro != "parcial" or not manual or comando != "analisar-minucioso.md" or decisao_piloto
+        if (erro != "parcial" or (restricoes or {}).get("queima_diurna")
+                or not manual or comando != "analisar-minucioso.md" or decisao_piloto
                 or piloto.no_piloto("minuciosa")
                 or N.tarefa_atual().parar or N.KILL["ativo"]):
             return ok, erro
@@ -2342,9 +2408,10 @@ def _analisar_processo_agora(numero, painel, comando, manual, processo_travado, 
     if not pasta:
         return False, aviso_processo_nao_lido(numero)
     tarefa_ia = tarefa_da_analise(comando, pasta)
+    queima_diurna = bool((restricoes or {}).get("queima_diurna"))
     # 13/12/2026 (dono): a queima depende do seletor para respeitar a lista de contas permitidas.
-    if (restricoes or {}).get("queima_diurna") and not piloto.no_piloto(tarefa_ia):
-        raise EsperaIA({"motivo": f"Tarefa {tarefa_ia} fora do piloto.", "espera_ate": None}, item=numero)
+    if queima_diurna and not piloto.no_piloto(tarefa_ia):
+        raise EsperaIA({"motivo": f"Tarefa {tarefa_ia} fora do piloto."}, item=numero, tarefa=tarefa_ia)
     if minuciosa and (decisao_piloto or piloto.no_piloto("minuciosa")):
         interativo = manual if interativo is None else interativo
         with nullcontext() if processo_travado else RT.trava_processo(numero):
@@ -2366,6 +2433,8 @@ def _analisar_processo_agora(numero, painel, comando, manual, processo_travado, 
     usar_piloto = decisao_piloto is not None or piloto.no_piloto(tarefa_ia)
     tem_contexto = comando in ("analisar-processo.md", "analisar-minucioso.md") and not decisao_piloto
     interativo = manual if interativo is None else interativo
+    if queima_diurna:
+        interativo = False
     # 2026-12-09 (dono): o piloto prepara o contexto antes da reserva; no legado a escolha vem primeiro.
     with ExitStack() as escopo:
         if usar_piloto and not processo_travado:
@@ -2386,6 +2455,9 @@ def _analisar_processo_agora(numero, painel, comando, manual, processo_travado, 
                                                **({"restricoes": restricoes} if restricoes is not None else {}))
             decisao_piloto = escopo.enter_context(admitir_ia(
                 tarefa_ia, interativo=interativo, pasta=pasta, tamanho=tamanho, restricoes=restricoes, item=numero))
+        if queima_diurna and not (decisao_piloto and decisao_piloto.get("ok")):
+            raise EsperaIA({"motivo": "A queima diurna está sem decisão válida do piloto."},
+                           item=numero, tarefa=tarefa_ia)
         if decisao_piloto:
             pedido_ia = pedido_do_piloto(decisao_piloto)
             so_gemini = False
@@ -4041,7 +4113,7 @@ def guardar_para_a_noite(numeros):
         for n in numeros:
             # 13/12/2026 (dono): uma nova movimentação reabre a entrada já atendida.
             if n not in fila or _fila_noite_validada(n, fila[n]):
-                fila[n] = datetime.now().isoformat(timespec="seconds")
+                fila[n] = datetime.now().isoformat()
         N._gravar_json_atomico(arq_fila_noite(), {"processos": fila})
     return fila
 

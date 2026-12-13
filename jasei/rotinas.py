@@ -693,7 +693,7 @@ def inventario_minuciosa(pasta):
         docs.setdefault(nome, []).append(chave)
 
     rel = CM.modulo_conferencia()
-    for falta in rel.pranchas_faltando(pasta, {}, detalhar=True):
+    for falta in rel.pranchas_faltando(pasta, {}, detalhar=True, contar_folhas_sem_imagem=True):
         doc, folhas = _folhas_minuciosa(falta)
         textos_cad = {arq: digest for nome, _ in falta.get("fontes", []) for k in docs.get(nome, [])
                       for arq, digest in itens[k]["versoes"].items() if arq.endswith("_dwg.txt")}
@@ -763,6 +763,11 @@ def _ler_objeto(arq, *, limite=None):
     return dados if isinstance(dados, dict) else {}
 
 
+def _digest_insumos(insumos):
+    canonico = json.dumps(insumos, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
+    return hashlib.sha256(canonico.encode("utf-8")).hexdigest()
+
+
 class EtapasMinuciosa:
     """Artefatos locais vinculados às chaves do manifesto. O chamador tem a trava do processo."""
 
@@ -772,6 +777,7 @@ class EtapasMinuciosa:
         self.etapas = etapas
         self.numero, self.pasta = numero, pasta
         self.itens = inventario_minuciosa(pasta)
+        self.assinatura = _digest_insumos(self.itens)
         self.registros, self.rodada = self.caminhos(numero)
         self.area = self.rodada / "trabalho"
         anterior = self.manifesto()
@@ -864,17 +870,22 @@ class EtapasMinuciosa:
         if not self.rodada.is_dir() or self.rodada.is_symlink():
             return False
         registro = _ler_objeto(self.rodada / "tentativa.json")
-        pedidos = registro.get("itens") or {}
+        pedidos = registro.get("itens")
+        if not isinstance(pedidos, dict):
+            pedidos = {}
         if not self.area.is_symlink():
             for chave in self.faltam():
-                if pedidos.get(chave) != self.itens[chave]:
+                if chave not in pedidos:
+                    continue
+                item = self.itens[chave]
+                if pedidos[chave] != item and pedidos[chave] != _digest_insumos(item):
                     continue
                 dado = _ler_objeto(self.area / "itens" / self.nome_item(chave))
                 if self._valido(chave, dado):
                     self._confirmar(chave, dado, registro.get("conta"), registro.get("modelo"))
         faltam = set(self.faltam())
         avancou = bool((pedidos.keys() & self.itens.keys()) - faltam)
-        mesma_coleta = registro.get("assinatura") == self.itens
+        mesma_coleta = registro.get("assinatura") in (self.assinatura, self.itens)
         completa = mesma_coleta and not self.area.is_symlink() and self._guardar_saidas(registro, faltam)
         avancou = avancou or completa
         if (executou if executou is not None else registro.get("iniciada")):
@@ -931,12 +942,17 @@ class EtapasMinuciosa:
         # 13/12/2026 (dono): a mesma lista determina o porte e os itens entregues à IA.
         return {chave: self.itens[chave] for chave in self.faltam()[:N.MINUCIOSA_LOTE_ITENS]}
 
+    @staticmethod
+    def _assinaturas_do_lote(lote):
+        return {chave: _digest_insumos(item) for chave, item in lote.items()}
+
     def preparar_rodada(self, decisao):
         self.rodada.mkdir(mode=0o700)
         for pasta in (self.area, self.area / "itens", self.rodada / "home", self.rodada / "sessions"):
             pasta.mkdir(mode=0o700)
         faltam = self.lote()
-        registro = {"itens": faltam, "assinatura": self.itens, "conta": decisao["conta"], "modelo": decisao["id_cli"],
+        registro = {"itens": self._assinaturas_do_lote(faltam), "assinatura": self.assinatura,
+                    "conta": decisao["conta"], "modelo": decisao["id_cli"],
                     "decisao": {k: decisao.get(k) for k in ("conta", "fabricante", "id_cli", "esforco")},
                     "sem_avanco": self.manifesto().get("sem_avanco", 0)}
         N._gravar_json_atomico(self.rodada / "tentativa.json", registro)
@@ -954,6 +970,14 @@ class EtapasMinuciosa:
             N._gravar_json_atomico(self.area / "calculos_parciais.json", parcial["calculos"])
         return registro
 
+    def ler_rodada(self, decisao):
+        registro = _ler_objeto(self.rodada / "tentativa.json")
+        if (registro.get("assinatura") != self.assinatura
+                or registro.get("itens") != self._assinaturas_do_lote(self.lote())
+                or registro.get("conta") != decisao["conta"] or registro.get("modelo") != decisao["id_cli"]):
+            raise ValueError("Registro da rodada de análise inválido ou ilegível.")
+        return registro
+
     def iniciar(self, registro):
         N._gravar_json_atomico(self.rodada / "tentativa.json", {**registro, "iniciada": True})
 
@@ -962,7 +986,7 @@ class EtapasMinuciosa:
 
     def parcial(self):
         parcial = _ler_objeto(self.registros / "parcial.json", limite=4 * AG.LIMITE_SAIDA)
-        return parcial if parcial.get("assinatura") == self.itens else {}
+        return parcial if parcial.get("assinatura") in (self.assinatura, self.itens) else {}
 
     def _guardar_saidas(self, registro, faltam):
         # 2026-12-09 (dono): guarda a síntese e os cálculos em disco antes de descartar a rodada.
@@ -982,7 +1006,7 @@ class EtapasMinuciosa:
                                     "fabricante": decisao.get("fabricante") or AG.CONTAS.get(conta, {}).get("tipo", "claude")})
         if calculos:
             parcial["calculos"] = calculos
-        N._gravar_json_atomico(self.registros / "parcial.json", {**parcial, "assinatura": self.itens})
+        N._gravar_json_atomico(self.registros / "parcial.json", {**parcial, "assinatura": self.assinatura})
         return atual is not None
 
     def consolidar(self, candidata):
@@ -1473,35 +1497,49 @@ def contas_da_queima_diurna(agora):
     return contas
 
 
+RECUSAS_QUEIMA_DIURNA = {}
+
+
 def _alvo_da_queima_diurna():
     # 13/12/2026 (dono): termina a fila guardada de todas as caixas antes de inscrever triagens antigas.
+    agora = datetime.now()
+    for alvo, ate in list(RECUSAS_QUEIMA_DIURNA.items()):
+        if ate <= agora:
+            del RECUSAS_QUEIMA_DIURNA[alvo]
+
+    def disponivel(unidade, numero, comando):
+        return (unidade, numero, comando) not in RECUSAS_QUEIMA_DIURNA and AN.pasta_em_caixa(numero)
+
     unidades = CM.unidades_coletadas()
     resolvidos = set()
     if AN.piloto.no_piloto("analise") or AN.piloto.no_piloto("analise_empreendimento"):
+        comando = "analisar-processo.md"
         primeiro = None
         for unidade in unidades:
             with sei_unidades.usar(unidade):
                 retirados = AN.retirar_resolvidos_da_fila(AN.ler_fila_da_noite())
                 resolvidos.update((unidade, so_digitos(n)) for n in retirados)
                 if primeiro is None:
-                    numero = next((n for n in AN.pendentes_da_noite() if AN.pasta_em_caixa(n)), None)
+                    numero = next((n for n in AN.pendentes_da_noite() if disponivel(unidade, n, comando)), None)
                     if numero is not None:
-                        primeiro = unidade, numero, "analisar-processo.md"
+                        primeiro = unidade, numero, comando
         if primeiro is not None:
             return primeiro
         for unidade in unidades:
             with sei_unidades.usar(unidade):
                 inscritas = AN.inscrever_triagens_antigas(queima_diurna=True)
-                if inscritas:
-                    return unidade, inscritas[0], "analisar-processo.md"
+                for numero in inscritas:
+                    if disponivel(unidade, numero, comando):
+                        return unidade, numero, comando
     if AN.piloto.no_piloto("minuciosa"):
+        comando = "analisar-minucioso.md"
         for unidade, numero in candidatos_minuciosa():
             # 13/12/2026 (dono): retirar um processo já analisado da fila dispensa IA nessa passagem.
             if (unidade, so_digitos(numero)) in resolvidos:
                 continue
             with sei_unidades.usar(unidade):
-                if AN.pasta_em_caixa(numero):
-                    return unidade, numero, "analisar-minucioso.md"
+                if disponivel(unidade, numero, comando):
+                    return unidade, numero, comando
     return None
 
 
@@ -1517,7 +1555,12 @@ def _analisar_na_queima(unidade, numero, comando, restricoes):
             quando = AN.ler_fila_da_noite().get(numero)
             if quando is None or AN._fila_noite_validada(numero, quando):
                 return False
-        ok, _ = AN.analisar_processo_agora(numero, comando=comando, processo_travado=True, restricoes=restricoes)
+        ok, erro = AN.analisar_processo_agora(numero, comando=comando, processo_travado=True, restricoes=restricoes)
+        if isinstance(erro, AN.EsperaIA):
+            agora = datetime.now()
+            prazos = (_hora_local(hora) for hora in (erro.proxima_tentativa, erro.espera_ate))
+            RECUSAS_QUEIMA_DIURNA[unidade, numero, comando] = next(
+                (ate for ate in prazos if ate is not None and ate > agora), agora + timedelta(minutes=30))
         if ok and quando is not None:
             AN.retirar_resolvidos_da_fila({numero: quando})
     finally:

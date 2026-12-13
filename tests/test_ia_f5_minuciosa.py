@@ -351,6 +351,31 @@ class MinuciosaF5(unittest.TestCase):
         self.assertEqual([opcoes["restricoes"] for opcoes in self.opcoes], [pedido["restricoes"]] * 2)
         self.assertTrue(all(opcoes["interativo"] for opcoes in self.opcoes))
 
+    def test_queima_respeita_conta_modelo_e_esforco_do_pedido_salvo(self):
+        pedido = {"contas": ["conta2", "conta3"], "modelos": ["modelo-claude"], "esforco": "alto"}
+        RT.EtapasMinuciosa.pedido(NUMERO, interativo=True, restricoes=pedido)
+        oferta_negada = {"ok": False, "motivo": "Sem oferta", "espera_ate": None}
+        self.ofertas = [oferta_negada]
+        ok, espera = self.analisar(restricoes={"contas": ["agy"], "queima_diurna": True})
+        self.assertFalse(ok)
+        self.assertIsInstance(espera, AN.EsperaIA)
+        self.assertFalse(self.opcoes, "não deve admitir uma conta fora do pedido")
+
+        def concluir(area, pendentes, anteriores, diario, d):
+            self.assertEqual(d["esforco"], "alto")
+            for chave in pendentes:
+                self.item(area, pendentes, chave)
+            self.publicar(area)
+            return 0, ""
+
+        self.ofertas = [CLAUDE]
+        self.proximas = [concluir]
+        self.assertEqual(self.analisar(restricoes={"contas": ["agy", "conta2"], "queima_diurna": True}), (True, ""))
+        esperado = {"contas": ["conta2"], "modelos": ["modelo-claude"], "esforco": "alto", "queima_diurna": True}
+        self.assertEqual(self.consultar.call_args.kwargs["restricoes"], esperado)
+        self.assertEqual(self.opcoes[-1]["restricoes"], esperado)
+        self.assertFalse(self.opcoes[-1]["interativo"])
+
     def test_parcial_antiga_precisa_de_evidencia_para_confirmar(self):
         atual = {"pedido": "Parcial antiga", "profundidade": "minuciosa parcial", "cobertura": {
             "documentos_total": 1, "documentos_lidos": 1, "documentos_conferidos": ["Desenho (1234567)"],
@@ -437,6 +462,46 @@ class MinuciosaF5(unittest.TestCase):
 
         AN.AG.rodar.side_effect = esperando
         AN._rodar_etapas_minuciosa(trabalho, "instrução", None, decisao, manual=False)
+
+    def test_tentativa_de_inventario_maior_que_2_mib_recolhe_e_avanca_lote_noturno(self):
+        itens = {
+            f"doc/{i}": {"documento": f"Memorial {i} " + "x" * 600, "fonte": "001.txt",
+                         "versoes": {"001.txt": "digest"}}
+            for i in range(3681)
+        }
+        self.assertGreater(len(json.dumps(itens)), AN.AG.LIMITE_SAIDA)
+        self.mock(RT, "inventario_minuciosa", return_value=itens)
+        trabalho = RT.EtapasMinuciosa(NUMERO, self.pasta)
+        d = dict(conta="agy", fabricante="gemini", id_cli="pro")
+        trabalho.preparar_rodada(d)
+        registro = trabalho.rodada / "tentativa.json"
+        tamanho = registro.stat().st_size
+        primeiro = trabalho.lote()
+
+        def rodar(numero, area, tarefa, *, ao_iniciar, **kwargs):
+            ao_iniciar()
+            for chave in primeiro:
+                pendente = dict(primeiro[chave], saida=f"itens/{trabalho.nome_item(chave)}")
+                self.item(area, {chave: pendente}, chave)
+            return 0, "", area
+
+        AN.AG.rodar.side_effect = rodar
+        AN._rodar_etapas_minuciosa(trabalho, "instrução", None, d, manual=False)
+        self.assertTrue(trabalho.recolher())
+        self.assertLess(tamanho, AN.AG.LIMITE_SAIDA)
+        self.assertEqual(len(trabalho.lote()), N.MINUCIOSA_LOTE_ITENS)
+        self.assertFalse(primeiro.keys() & trabalho.lote().keys())
+
+    def test_tentativa_ilegivel_impede_iniciar_cli(self):
+        trabalho = RT.EtapasMinuciosa(NUMERO, self.pasta)
+        d = dict(conta="agy", fabricante="gemini", id_cli="pro")
+        trabalho.preparar_rodada(d)
+        (trabalho.rodada / "tentativa.json").write_text("{")
+        AN.AG.rodar.side_effect = None
+        AN.AG.rodar.return_value = (1, "falha", trabalho.area)
+        with self.assertRaises(ValueError):
+            AN._rodar_etapas_minuciosa(trabalho, "instrução", None, d, manual=False)
+        AN.AG.rodar.assert_not_called()
 
     def test_recoleta_no_mesmo_caminho_invalida_so_as_fontes_alteradas(self):
         trabalho = RT.EtapasMinuciosa(NUMERO, self.pasta)

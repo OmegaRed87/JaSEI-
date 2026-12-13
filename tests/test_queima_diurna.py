@@ -6,8 +6,7 @@ import unittest
 from copy import deepcopy
 from datetime import datetime, timedelta
 from pathlib import Path
-from types import SimpleNamespace
-from unittest.mock import Mock, patch
+from unittest.mock import patch
 
 import sei_bot  # noqa: F401
 import sei_unidades
@@ -46,6 +45,7 @@ class QueimaDiurnaTests(unittest.TestCase):
         self.trocar(N, "pedido_do_admin", return_value=False)
         self.trocar(RT, "ROTINA", {})
         self.trocar(RT, "MINUC", {"ativa": False})
+        self.trocar(RT, "RECUSAS_QUEIMA_DIURNA", {})
         self.trocar(RT.CM, "unidades_coletadas", return_value=["GEREST"])
         self.trocar(RT.CM, "fundo_pausado_ate", return_value=0)
         self.trocar(AN, "rotina_estendida", return_value=None)
@@ -209,43 +209,92 @@ class QueimaDiurnaTests(unittest.TestCase):
         for chamada in piloto.decidir.call_args_list:
             self.assertEqual(chamada.kwargs["restricoes"], RESTRICOES)
 
-    def test_continuacoes_e_retentativa_conservam_as_restricoes(self):
+    def test_piloto_desligado_durante_contexto_impede_escolha_do_executor(self):
         self.coletado(NUMERO)
         self.leitura("conta1")
-        self.leitura("conta2", VIRA + timedelta(days=1), janela=0.0, semana=0.0)
-        trabalho = Mock()
-        manifesto = {"espera_ate": VIRA.isoformat()}
-        self.trocar(AN.etapas, "ler", return_value=manifesto)
-        trabalho.manifesto.return_value = manifesto
-        trabalho.lote.return_value = {}
-        trabalho.faltam.side_effect = [["1", "2"], ["2"]]
-        trabalho.parcial.side_effect = [{}, {}, {"completa": True, "analise": {"pedido": "Projeto"},
-                                               "decisao": {"conta": "conta1", "fabricante": "claude",
-                                                           "id_cli": "opus"}}]
-        preparar = self.trocar(RT, "EtapasMinuciosa", return_value=trabalho)
-        instrucao = self.trocar(AN, "instrucao_de", return_value="Faça a profunda.")
+
+        def desligar(*args, **kwargs):
+            piloto.no_piloto.return_value = False
+
+        self.trocar(AN, "preparar_contexto_relacionados", side_effect=desligar)
+        escolher = self.trocar(AN, "escolher_motor", return_value="claude")
+        self.trocar(AN, "achar_claude", return_value=None)
+        self.trocar(AN, "aviso_claude_indisponivel", return_value="Executor indisponível")
+        ok, espera = AN.analisar_processo_agora(NUMERO, restricoes=RESTRICOES)
+        escolher.assert_not_called()
+        self.assertFalse(ok)
+        self.assertIsInstance(espera, AN.EsperaIA)
+
+    def test_profunda_recolhe_um_lote_e_libera_vaga_e_trava_entre_passagens(self):
+        documentos = [{"nome": f"Memorial {i}", "id": str(i), "arquivo": f"{i:03d}.txt"}
+                      for i in range(1, N.MINUCIOSA_LOTE_ITENS + 2)]
+        pasta = self.coletado(NUMERO, documentos=documentos)
+        (pasta / "documentos").mkdir()
+        for doc in documentos:
+            (pasta / "documentos" / doc["arquivo"]).write_text(doc["nome"])
+        self.leitura("conta1")
+        self.trocar(RT, "_alvo_da_queima_diurna", return_value=("GEREST", NUMERO, "analisar-minucioso.md"))
+        self.trocar(AN, "_prazo_claude", return_value=float("inf"))
+        self.trocar(AN, "instrucao_de", return_value="Faça a profunda.")
+        self.trocar(piloto, "no_piloto", side_effect=lambda t: t != "pedido_curto")
         self.trocar(AN, "carimbar_arquivo")
-        consultar_piloto = piloto.consultar
+        vistos = []
 
-        def consultar(*args, **kwargs):
-            preparar.assert_not_called()
-            instrucao.assert_not_called()
-            return consultar_piloto(*args, **kwargs)
+        def rodada(trabalho, instrucao, painel, decisao, *, manual):
+            self.assertTrue(N.analise_da_fila.ocupada())
+            self.assertEqual(decisao["conta"], "conta1")
+            vistos.append(list(trabalho.lote()))
+            trabalho.iniciar(json.loads((trabalho.rodada / "tentativa.json").read_text()))
+            for chave, item in trabalho.lote().items():
+                N._gravar_json_atomico(trabalho.area / "itens" / trabalho.nome_item(chave), {
+                    "chave": chave, "achado": f"Achado do {item['documento']}",
+                    "evidencia": {"fonte": f"processo/documentos/{item['fonte']}", "localizacao": "página 1"},
+                })
+            self.publicar(trabalho.area, "minuciosa")
+            return 0, ""
 
-        consulta = self.trocar(piloto, "consultar", side_effect=consultar)
-        self.trocar(piloto, "decidir", wraps=piloto.decidir)
-        rodar = self.trocar(AN, "_rodar_etapas_minuciosa", side_effect=[
-            (-3, "COTA_RESERVADA: tente de novo"), (0, "parcial"), (0, "ok")])
-        # 13/12/2026 (dono): uma colisão de vaga e uma parcial exigem novas admissões da mesma lista.
-        ok, _ = AN.analisar_processo_agora(NUMERO, comando="analisar-minucioso.md", restricoes=RESTRICOES)
-        self.assertTrue(ok)
-        self.assertTrue(instrucao.call_args.kwargs["so_local"])
-        consulta.assert_called_once_with("minuciosa", interativo=False, tamanho={"arquivos": 0, "bytes": 0},
-                                         restricoes=RESTRICOES)
-        preparar.pedido.assert_not_called()
-        trabalho.pedido.assert_not_called()
-        self.assertEqual([c.args[3]["conta"] for c in rodar.call_args_list], ["conta1"] * 3)
-        self.assertEqual([c.kwargs["restricoes"] for c in piloto.decidir.call_args_list], [RESTRICOES] * 3)
+        rodar = self.trocar(AN, "_rodar_etapas_minuciosa", side_effect=rodada)
+        self.assertFalse(RT.queima_diurna(CONTAS))
+        rodar.assert_called_once()
+        self.assertFalse(N.analise_da_fila.ocupada())
+        trava = RT.trava_processo(NUMERO)
+        self.assertTrue(trava.acquire(blocking=False))
+        trava.release()
+        manifesto = AN.etapas.ler(NUMERO, "minuciosa")
+        self.assertEqual(len(manifesto["concluidos"]), N.MINUCIOSA_LOTE_ITENS)
+        self.assertEqual(len(manifesto["pendentes"]), 1)
+        self.assertTrue(RT.queima_diurna(CONTAS))
+        self.assertEqual(vistos[1], manifesto["pendentes"])
+        self.assertFalse(N.analise_da_fila.ocupada())
+
+    def test_recusa_pula_candidato_e_avanca_para_outra_caixa_ate_o_prazo(self):
+        self.trocar(RT.CM, "unidades_coletadas", return_value=["GEREST", "GERCON"])
+        self.coletado(NUMERO)
+        AN.guardar_para_a_noite([NUMERO])
+        with sei_unidades.usar("GERCON"):
+            outro = self.coletado(OUTRO)
+            AN.guardar_para_a_noite([OUTRO])
+        self.leitura("conta1")
+        prazo = self.agora + timedelta(minutes=20)
+        execucoes = []
+
+        def analisar(numero, **kwargs):
+            execucoes.append((sei_unidades.ativa(), numero))
+            if numero == NUMERO:
+                return False, AN.EsperaIA({"motivo": "Sem oferta para empreendimento", "espera_ate": VIRA,
+                                           "proxima_tentativa": prazo}, item=numero)
+            self.publicar(outro)
+            return True, ""
+
+        self.trocar(piloto, "no_piloto", side_effect=lambda t: t != "pedido_curto")
+        self.trocar(AN, "analisar_processo_agora", side_effect=analisar)
+        self.passagem()
+        self.agora += timedelta(minutes=5)
+        self.passagem()
+        self.agora = prazo
+        self.passagem()
+        self.assertEqual(execucoes, [("GEREST", NUMERO), ("GERCON", OUTRO), ("GEREST", NUMERO)])
+        self.assertIn(NUMERO, AN.pendentes_da_noite())
 
     def test_readmissao_gemini_restringe_os_slots_da_mesma_cota(self):
         self.trocar(piloto, "contas_com_login", return_value={"agy", "agy2"})
@@ -262,10 +311,17 @@ class QueimaDiurnaTests(unittest.TestCase):
                 self.assertEqual(nova.get("conta"), "agy")
                 self.assertEqual(decidir.call_args.kwargs["restricoes"], restricoes)
 
-    def test_preparacao_da_profunda_usa_imagens_locais_sem_baixar_desenhos(self):
+    def test_profunda_diurna_recusa_previa_cortada_e_inventario_conta_folhas_faltantes(self):
         import sei_dwg
 
-        pasta = self.coletado(NUMERO)
+        pasta = self.coletado(NUMERO, documentos=[
+            {"id": "123", "ordem": 1, "nome": "Projeto (1234567)", "desenho": True,
+             "arquivo": "001.txt", "imagens": ["001_img_p1.png"], "formato": "pdf"},
+        ])
+        (pasta / "documentos").mkdir()
+        (pasta / "documentos" / "001.txt").write_text("[Desenho/prancha: 1 de 3 folhas]")
+        (pasta / "documentos" / "001_img_p1.png").write_bytes(b"imagem")
+        self.leitura("conta1")
         roteiro = self.base / ".claude/commands/analisar-minucioso.md"
         roteiro.parent.mkdir(parents=True)
         roteiro.write_text("Faça a análise de $ARGUMENTS.", encoding="utf-8")
@@ -277,11 +333,42 @@ class QueimaDiurnaTests(unittest.TestCase):
         cad = self.trocar(sei_dwg, "preparar", return_value={"total": 1, "lidos": [], "sem_arquivo": ["001"],
                                                             "falhas": [], "pendentes_tempo": []})
         self.trocar(N, "_recarregar", side_effect=lambda modulo: modulo)
-        subprocesso = self.trocar(AN.subprocess, "run", return_value=SimpleNamespace(stdout="CORTADAS: 123"))
-        instrucao = AN.instrucao_de("analisar-minucioso.md", NUMERO, pasta, recorte=True, por_etapas=True, so_local=True)
+        cortada = AN.subprocess.CompletedProcess([], 0, stdout="CORTADAS: 123")
+        subprocesso = self.trocar(AN.subprocess, "run", return_value=cortada)
+        rodar = self.trocar(AN, "_rodar_etapas_minuciosa", return_value=(1, "falha"))
+        ok, espera = AN.analisar_processo_agora(NUMERO, comando="analisar-minucioso.md", restricoes=RESTRICOES)
+        rodar.assert_not_called()
+        self.assertFalse(ok)
+        self.assertIsInstance(espera, AN.EsperaIA)
+        self.assertFalse((pasta / "analise.json").exists())
         cad.assert_called_once_with(pasta, baixar=None)
         self.assertEqual([c.args[0][2:] for c in subprocesso.call_args_list], [["--mais-imagens", NUMERO, "--integral"]])
-        self.assertIn("páginas faltando", instrucao)
+        folhas = [item["fonte"] for item in RT.inventario_minuciosa(pasta).values() if "folha" in item]
+        self.assertEqual(folhas, ["001_img_p1.png", None, None])
+
+        subprocesso.reset_mock()
+        completa = AN.subprocess.CompletedProcess([], 0, stdout="IMAGENS: 3")
+        subprocesso.side_effect = [cortada, completa, completa]
+        AN.instrucao_de("analisar-minucioso.md", NUMERO, pasta, recorte=True, por_etapas=True)
+        self.assertEqual([c.args[0][2:] for c in subprocesso.call_args_list],
+                         [["--mais-imagens", NUMERO, "--integral"], ["--guardar-desenhos", NUMERO, "123"],
+                          ["--mais-imagens", NUMERO, "--integral"]])
+
+    def test_inventario_de_pdf_misto_completo_so_conta_as_pranchas(self):
+        imagens = [f"001_img_p{i}.png" for i in range(1, 4)]
+        pasta = self.coletado(NUMERO, documentos=[
+            {"id": "123", "ordem": 1, "nome": "Projeto (1234567)", "desenho": True,
+             "arquivo": "001.txt", "imagens": imagens, "formato": "pdf"},
+        ])
+        docs = pasta / "documentos"
+        docs.mkdir()
+        (docs / "001.txt").write_text("[Desenho/prancha: 1 de 3 folhas]\n"
+                                      "--- página 1 ---\nTexto\n--- página 2 ---\nTexto\n--- página 3 ---\n")
+        for imagem, tamanho in zip(imagens, (100, 100, 200)):
+            cabecalho = bytes(16) + tamanho.to_bytes(4, "big") * 2
+            (docs / imagem).write_bytes(cabecalho)
+        folhas = [item["fonte"] for item in RT.inventario_minuciosa(pasta).values() if "folha" in item]
+        self.assertEqual(folhas, ["001_img_p3.png"])
 
     def test_processo_analisado_as_11_sai_da_fila_sem_ia(self):
         pasta = self.coletado(NUMERO)
@@ -298,13 +385,14 @@ class QueimaDiurnaTests(unittest.TestCase):
     def test_reinscricao_atualiza_so_a_entrada_ja_atendida(self):
         pasta = self.coletado(NUMERO)
         outra = self.coletado(OUTRO)
+        self.agora = self.agora.replace(microsecond=100_000)
         entradas = AN.guardar_para_a_noite([NUMERO, OUTRO])
-        self.agora = DIA.replace(hour=11)
+        self.agora = self.agora.replace(microsecond=200_000)
         self.publicar(pasta)
         self.publicar(outra, "triagem")
-        self.agora += timedelta(seconds=1, microseconds=1)
+        self.agora = self.agora.replace(microsecond=800_000)
         atual = AN.guardar_para_a_noite([NUMERO, OUTRO])
-        self.assertEqual(atual, {NUMERO: self.agora.isoformat(timespec="seconds"), OUTRO: entradas[OUTRO]})
+        self.assertEqual(atual, {NUMERO: self.agora.isoformat(), OUTRO: entradas[OUTRO]})
         self.assertEqual(AN.pendentes_da_noite(), atual)
 
     def test_ordem_das_caixas_triagens_e_profundas(self):
