@@ -1,4 +1,4 @@
-"""Fluxos B1 com e sem o piloto."""
+"""Fluxos de gestão de IA da fase 5."""
 import tempfile
 import unittest
 from contextlib import nullcontext
@@ -16,8 +16,7 @@ class FluxosF5(unittest.TestCase):
     def mock(self, alvo, nome, **opcoes):
         return self.enterContext(patch.object(alvo, nome, **opcoes))
 
-    def test_domteste_admite_modelo_explicito_so_com_piloto(self):
-        chave = self.mock(piloto, "no_piloto", return_value=True)
+    def test_domteste_exige_oferta_do_modelo_explicito(self):
         oferta = {"ok": True, "fabricante": "claude", "conta": "conta2", "id_cli": "opus"}
         chamada = self.mock(piloto, "chamada", side_effect=lambda *a, **k: nullcontext(oferta))
         executar = self.mock(D, "_dom_claude", return_value=(True, "resultado"))
@@ -32,12 +31,6 @@ class FluxosF5(unittest.TestCase):
         self.assertEqual(D.dom_claude("leia", "parte", "haiku", chat=1),
                          (False, "Sem oferta autorizada para o modelo haiku. catálogo sem modelo disponível"))
         executar.assert_not_called()
-
-        chave.return_value = False
-        chamada.reset_mock()
-        self.assertEqual(D.dom_claude("leia", "parte", "haiku", chat=1), (True, "resultado"))
-        executar.assert_called_once_with("leia", "parte", "haiku", None, chat=1)
-        chamada.assert_not_called()
 
     def test_roteador_encaminha_o_modelo_de_domteste(self):
         self.mock(RO.US, "nivel_de", return_value="admin")

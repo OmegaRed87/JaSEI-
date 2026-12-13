@@ -163,7 +163,8 @@ class TestNumeros(unittest.TestCase):
 
 class TestAssinatura(Base):
     def test_segunda_chamada_com_os_mesmos_arquivos_nao_refaz(self):
-        res = self.obra()
+        self.ativar_etapas()
+        self.obra()
         (self.p / "a.dwg").write_bytes(b"AC1027")
         chamadas = []
 
@@ -175,12 +176,12 @@ class TestAssinatura(Base):
         with patch.object(sei_bot.G, "arquivos_do_projeto", return_value=[self.p / "a.dwg"]), \
                 patch.object(sei_bot.G, "modelos_para_orcar", side_effect=modelos), \
                 patch.object(sei_bot.G, "numero_do_processo", return_value=NUM), \
-                patch.object(sei_bot.G, "sugestoes_do_claude", return_value={}), \
-                patch.object(M, "revisar", return_value={**res, "rev": 2}) as rev:
+                patch.object(M, "revisar", side_effect=lambda *a, **k: self.obra(
+                    rev=2, escopo=k["escopo"], o_que_entra=k["o_que_entra"])) as rev:
             sei_bot.G.orcar_projeto(DIG)
             sei_bot.G.orcar_projeto(DIG)
             self.assertEqual(rev.call_count, 1)
-        self.assertTrue(any("nada mudou" in t.lower() for t, _ in self.msgs))
+        self.assertTrue(any("Reenvio as planilhas da R2" in t for t, _ in self.msgs))
 
 
 if __name__ == "__main__":

@@ -1,7 +1,5 @@
 import json
-import subprocess
 import tempfile
-import threading
 import unittest
 from contextlib import contextmanager
 from datetime import datetime
@@ -25,7 +23,7 @@ class PensarModelos(unittest.TestCase):
         self.enterContext(patch.object(PM.N, "registrar"))
         self.enterContext(patch.object(PM.N, "enviar"))
         self.editar = self.enterContext(patch.object(PM.N, "editar"))
-        self.enterContext(patch.object(PM.N, "tarefa", Mock(trava=threading.Lock())))
+        self.enterContext(patch.object(PM.N, "tarefa", Mock()))
         self.enterContext(patch.object(PM.N, "tarefa_interrompida", return_value=False))
         self.enterContext(patch.object(PM.US, "nome_de", return_value="Servidor"))
         self.enterContext(patch.object(PM.PJ, "_tem_acesso", return_value=True))
@@ -40,26 +38,23 @@ class PensarModelos(unittest.TestCase):
             "pontos": [{"ponto": "Ponto", "em": self.em, "estado": "aberto"}],
         }
         self.enterContext(patch.object(PM.PJ, "carregar", return_value=self.hist))
-        self.na_trava = False
-        self.enterContext(patch.object(PM.N, "vez_do_claude", self.trava))
-        self.subprocesso = self.enterContext(patch.object(PM.subprocess, "Popen"))
+        self.modelos = {"astra": "Codex", "hydrogen": "agy", "neon": "Neon"}
+        self.enterContext(patch.object(PM.catalogo, "ler", return_value={"modelos": self.modelos}))
+        self.enterContext(patch.object(PM.AN, "admitir_ia", self.admitir))
+        self.enterContext(patch.object(PM.AN, "nome_ia_aprofundar", side_effect=lambda _, nome: nome))
+        self.executar = self.enterContext(patch.object(PM.AN, "executar_arquivos_avulsos",
+                                                       return_value={"parecer.json": ""}))
+        self.enterContext(patch.object(PM.PJ, "marcar_ponto"))
+        self.enterContext(patch.object(PM.PJ, "_atualizar_ponto"))
 
     @contextmanager
-    def trava(self, parar):
-        self.na_trava = True
-        try:
-            yield True
-        finally:
-            self.na_trava = False
+    def admitir(self, tarefa, *, restricoes, **opcoes):
+        self.assertEqual(tarefa, "conferencia")
+        modelo = restricoes["modelos"][0]
+        yield {"conta": "teste", "modelo": modelo, "id_cli": self.modelos[modelo], "resultado": "erro"}
 
     def fila(self):
         return json.loads((self.raiz / PM.ARQ_A_CONFERIR).read_text())
-
-    def ouvir_sem_modelos(self):
-        with patch.object(PM, "perguntar_modelo", side_effect=lambda nome, cmd, **_: {
-            "nome": nome, "procede": None, "motivo": "",
-        }):
-            PM.ouvir(D, 42)
 
     def test_limpeza_tira_cpf_tel_email_matricula_e_mantem_cnpj_e_sei(self):
         texto = ("CPF ***.537.271-** CPF 12345678901 RG 1.234.567-X tel (62) 99999-1234 "
@@ -88,24 +83,22 @@ class PensarModelos(unittest.TestCase):
 
     def test_restrito_visivel_para_o_chat_nao_sai_para_modelos(self):
         self.restritos.return_value = ({D}, {D})
-        with patch.object(PM, "perguntar_modelo") as perguntar:
-            PM.ouvir(D, 42)
-        perguntar.assert_not_called()
+        PM.ouvir(D, 42)
+        self.executar.assert_not_called()
         self.assertFalse((self.raiz / PM.ARQ_A_CONFERIR).exists())
 
     def test_processo_de_pessoal_nao_consulta_modelos(self):
         (self.raiz / "dados.json").write_text('{"classificacao":"Gestão de pessoal"}')
-        with patch.object(PM, "perguntar_modelo") as perguntar:
-            PM.ouvir(D, 42)
-        perguntar.assert_not_called()
+        PM.ouvir(D, 42)
+        self.executar.assert_not_called()
 
     def test_todos_fora_do_ar_vai_para_noite(self):
-        self.ouvir_sem_modelos()
+        PM.ouvir(D, 42)
         ponto, = self.fila()[D]["pontos"]
         self.assertEqual(ponto["placar"], "3 fora do ar")
         self.assertEqual(ponto["fala"], "Fala")
         self.assertEqual(self.editar.call_count, 4)
-        for nome, _ in PM.MODELOS:
+        for nome in self.modelos.values():
             self.assertIn(f"{nome}: fora do ar", self.editar.call_args.args[1])
         self.assertIn(PM.AVISO, self.editar.call_args.args[1])
         self.assertFalse((self.raiz / "correcao.json").exists())
@@ -114,78 +107,24 @@ class PensarModelos(unittest.TestCase):
     def test_quarto_ponto_do_dia_e_recusado(self):
         for i in range(3):
             self.hist["pontos"][0]["ponto"] = f"Ponto {i}"
-            self.ouvir_sem_modelos()
+            PM.ouvir(D, 42)
         self.assertFalse(PM.pode_levantar(125, D, datetime.now())[0])
         self.hist["pontos"][0]["ponto"] = "Quarto ponto"
-        self.ouvir_sem_modelos()
+        PM.ouvir(D, 42)
         self.assertEqual(len(self.fila()[D]["pontos"]), 3)
 
     def test_dois_servidores_mesmo_processo_juntam(self):
-        self.ouvir_sem_modelos()
+        PM.ouvir(D, 42)
         with patch.object(PM.N, "chat_atual", return_value=126):
-            self.ouvir_sem_modelos()
+            PM.ouvir(D, 42)
         fila = self.fila()
         self.assertEqual(list(fila), [D])
         self.assertEqual([ponto["chat"] for ponto in fila[D]["pontos"]], [125, 126])
 
-    def test_modelos_rodam_dentro_da_trava(self):
-        def perguntar(nome, cmd, **_):
-            self.assertTrue(self.na_trava)
-            return {"nome": nome, "procede": "sim", "motivo": "Motivo"}
-
-        with patch.object(PM, "perguntar_modelo", side_effect=perguntar) as falso:
-            PM.ouvir(D, 42)
-        self.assertEqual([c.args[0] for c in falso.call_args_list], ["Codex", "agy", "Neon"])
-        self.assertEqual(self.fila()[D]["pontos"][0]["placar"], "3 procede")
-
-    def test_comandos_e_json_cercado_de_texto(self):
-        pacote = PM.montar_pacote(NUMERO, "Ponto", {}, self.hist, ocultos=set())
+    def test_json_cercado_de_texto(self):
         saida = 'Antes\n```json\n{"procede":"não","motivo":"Art. 17"}\n```\nDepois'
-
-        def abrir(cmd, **kwargs):
-            self.assertEqual(kwargs["stdin"], subprocess.DEVNULL)
-            self.assertTrue(kwargs["start_new_session"])
-            self.assertEqual(list(Path(kwargs["cwd"]).iterdir()), [])
-            if cmd[0] == "codex":
-                self.assertEqual(cmd[1:7], ["exec", "-s", "read-only", "--skip-git-repo-check", "-C", str(kwargs["cwd"])])
-                self.assertEqual(cmd[7], pacote)
-            elif cmd[0] == "env":
-                self.assertEqual(cmd[1:], ["DBUS_SESSION_BUS_ADDRESS=disabled:", "agy", "--mode", "plan",
-                                           "--print-timeout", "170s", f"-p={pacote}"])
-            else:
-                self.assertEqual(cmd, ["agy2", "--model", "Gemini 4 Neon (High)", "--mode", "plan",
-                                       "--print-timeout", "540s", f"-p={pacote}"])
-            proc = Mock(returncode=0)
-            proc.communicate.return_value = (saida, None)
-            return proc
-
-        self.subprocesso.side_effect = abrir
-        for nome, montar in PM.MODELOS:
-            with self.subTest(nome=nome), tempfile.TemporaryDirectory() as tmp:
-                pasta = Path(tmp) / "execucao"
-                pasta.mkdir()
-                self.assertEqual(PM.perguntar_modelo(nome, montar(pacote, pasta), pasta=pasta),
-                                 {"nome": nome, "procede": "não", "motivo": "Art. 17"})
-
-    def test_neon_recusa_e_resposta_invalida(self):
-        for texto in ("Não posso ajudar", "Sorry, something went wrong", '{"procede":"talvez","motivo":"x"}'):
-            with self.subTest(texto=texto):
-                with tempfile.TemporaryDirectory() as tmp:
-                    pasta = Path(tmp) / "execucao"
-                    pasta.mkdir()
-                    cmd = dict(PM.MODELOS)["Neon"]("pacote", pasta)
-                    self.assertNotIn("neon", cmd)      # o robô não chama o neon web
-                    self.subprocesso.return_value.returncode = 0
-                    self.subprocesso.return_value.communicate.return_value = (texto, None)
-                    self.assertIsNone(PM.perguntar_modelo("Neon", cmd)["procede"])
-
-    def test_timeout_mata_o_grupo(self):
-        proc = self.subprocesso.return_value
-        proc.pid = 321
-        proc.communicate.side_effect = [subprocess.TimeoutExpired("agy", 180), ("", None)]
-        with patch.object(PM.os, "killpg") as matar:
-            self.assertIsNone(PM.perguntar_modelo("agy", ["agy"])["procede"])
-        matar.assert_called_once_with(321, PM.signal.SIGKILL)
+        self.assertEqual(PM._ler_parecer("Neon", saida),
+                         {"nome": "Neon", "procede": "não", "motivo": "Art. 17"})
 
     def test_roteador_despacha_pjo(self):
         with patch.object(PM.N, "api"), patch.object(RO.RT, "avisar_rotina_em_curso"), \

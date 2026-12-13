@@ -1,3 +1,4 @@
+from contextlib import nullcontext
 import json
 import tempfile
 import unittest
@@ -38,10 +39,10 @@ class ConferenciaNoturna(unittest.TestCase):
                         '"correcao_proposta":"Corrigir a unidade"}\n```', "codigo": 0,
             "bruto": "", "custo": None,
         })
-        self.slot = self.mock(PZ.AN, "escolher_slot_avulso", return_value="conta1")
-        self.mock(PZ.CC, "ativo", return_value="conta1")
-        self.cota = self.mock(PZ.Q, "cota_permite", return_value=(True, ""))
-        self.mock(PZ.Q, "custo_previsto", side_effect=lambda tipo: 1 if tipo == "minuciosa" else 0)
+        self.oferta = {"conta": "conta1", "id_cli": "sonnet", "resultado": "erro"}
+        self.admitir = self.mock(PZ.AN, "admitir_ia", side_effect=lambda *a, **k: nullcontext(self.oferta))
+        self.mock(PZ.AN, "dentro_da_rotina", return_value=True)
+        self.mock(PZ.RT, "trava_processo", return_value=nullcontext())
         self.mock(PZ.Q, "registrar_uso_claude")
         self.mock(PZ.N, "registrar")
         self.mock(PZ.N, "tarefa_interrompida", return_value=False)
@@ -63,8 +64,8 @@ class ConferenciaNoturna(unittest.TestCase):
         self.assertEqual(dados["pontos"], self.pontos)
         self.assertEqual(dados["procede"], "sim")
         self.assertEqual(self.ler_fila(), {})
-        self.slot.assert_called_once_with(previsto=1)
-        self.assertEqual(self.rodar.call_args.kwargs["previsto"], 1)
+        self.admitir.assert_called_once()
+        self.assertIs(self.rodar.call_args.kwargs["decisao_piloto"], self.oferta)
         self.rodar.assert_called_once()
         cmd = self.rodar.call_args.args[0]
         self.assertIsNone(self.rodar.call_args.kwargs["msg"])
@@ -94,16 +95,6 @@ class ConferenciaNoturna(unittest.TestCase):
         })
         self.assertEqual(json.loads(self.conferido.read_text())["pontos"], self.pontos)
 
-    def test_sem_cota_conta_noite_e_avisa_na_terceira(self):
-        self.slot.return_value = None
-        for noite in range(1, 5):
-            self.assertEqual(PZ.conferir_pontos_da_noite(), 0)
-            self.assertEqual(self.ler_fila()[D]["noites_sem_rodar"], noite)
-            self.assertEqual(self.enviar.call_count, 0 if noite < 3 else 2)
-        self.enviar.assert_any_call(ANY, chat=125)
-        self.enviar.assert_any_call(ANY, chat=PZ.N.CHAT_ID)
-        self.rodar.assert_not_called()
-
     def test_json_invalido_mantem_na_fila(self):
         self.rodar.return_value["resposta"] = "Não consegui conferir. {\"procede\": true}"
         self.assertEqual(PZ.conferir_pontos_da_noite(), 0)
@@ -114,6 +105,6 @@ class ConferenciaNoturna(unittest.TestCase):
         self.pasta_do_processo.return_value = None
         self.assertEqual(PZ.conferir_pontos_da_noite(), 0)
         self.assertEqual(self.ler_fila(), {})
-        self.cota.assert_not_called()
+        self.admitir.assert_not_called()
         self.rodar.assert_not_called()
         self.enviar.assert_called_once_with(ANY, chat=125)

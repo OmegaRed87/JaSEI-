@@ -2,6 +2,7 @@ import json
 import tempfile
 import time
 import unittest
+from contextlib import nullcontext
 from contextlib import ExitStack
 from pathlib import Path
 from unittest.mock import patch
@@ -53,7 +54,11 @@ class PergunteAmbitoGeral(unittest.TestCase):
         return pasta
 
     def comando(self, pergunta="Quais processos tratam do Corredor T-7?"):
-        cmd, visiveis, _, self.consulta = PG._comando_pergunta(pergunta, self.consulta)   # 30/11: pasta pré-montada
+        cwd, instrucao, atuais, ocultos = PG._preparar_pergunta(pergunta, self.consulta)
+        cmd = PG.comando_leitura(instrucao, cwd, self.consulta, claude="claude", modelo="sonnet")
+        self.consulta = cwd
+        visiveis = {sigla: {n for n in processos if PG.so_digitos(n) not in ocultos}
+                    for sigla, processos in atuais.items()}
         regras = cmd[cmd.index("--disallowedTools") + 1].split(",")
         return cmd, cmd[cmd.index("-p") + 1], regras, visiveis
 
@@ -719,12 +724,13 @@ class PergunteAmbitoGeral(unittest.TestCase):
         evento = json.dumps({"type": "result", "result": f"Existe SEI/{FECHADO}/2026 com TEXTO-PROTEGIDO."})
         executavel.write_text(f"#!/bin/sh\ncat <<'EVENTO'\n{evento}\nEVENTO\n", encoding="utf-8")
         executavel.chmod(0o700)
+        oferta = {"ok": True, "conta": "conta1", "fabricante": "claude", "id_cli": "sonnet", "_simulada": True}
         with (patch.dict(vars(N.ATUAL), chat=125), U.usar("GEREST"),
               patch.object(PG.AN, "achar_claude", return_value=str(executavel)),
               patch.object(PG.AN, "pasta_consulta", return_value=self.consulta.parent),
               patch.object(PG.AN, "proteger_claude"), patch.object(PG.AN, "ambiente_claude", return_value=None),
-              patch.object(PG.AN, "escolher_slot_avulso", return_value="conta1"),
-              patch.object(PG.AN, "preparar_claude_avulso", return_value=""), patch.object(PG.Q, "registrar_uso_claude"),
+              patch.object(PG.piloto, "chamada", return_value=nullcontext(oferta)),
+              patch.object(PG.piloto, "validar_claude", return_value=""), patch.object(PG.Q, "registrar_uso_claude"),
               patch.object(N, "registrar"), patch.object(N, "evento"), patch.object(N, "enviar", return_value=1) as enviar,
               patch.object(N, "editar") as editar, patch.object(PG, "_suporta_parciais", return_value=False)):
             PG._responder_ja_sei(f"O que há sobre {FECHADO}?")

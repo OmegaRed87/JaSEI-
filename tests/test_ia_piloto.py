@@ -13,7 +13,7 @@ from unittest.mock import patch
 
 import sei_bot  # noqa: F401
 from jasei import analise as AN, antigravity as AG, contas_claude as CC
-from jasei import dom as D, nucleo as N, pergunte as PG, pensar as PJ
+from jasei import dom as D, nucleo as N, pergunte as PG
 from jasei.ia import catalogo, cotas, descoberta, historico, piloto, seletor
 
 
@@ -113,7 +113,7 @@ class PilotoTests(unittest.TestCase):
         botoes = N.enviar.call_args.kwargs["botoes"]["inline_keyboard"]
         self.assertFalse(any(b["callback_data"] == "ccl:piloto" for linha in botoes for b in linha))
 
-    def test_desligado_preserva_as_quatro_rotas(self):
+    def test_desligado_preserva_triagem_e_contexto(self):
         self.mock(AN, "_lote_individual", return_value=False)
         self.mock(AN, "instrucao_de", return_value="triagem em lote")
         self.mock(AN, "carimbar_lote")
@@ -123,16 +123,6 @@ class PilotoTests(unittest.TestCase):
         self.preparar_contexto()
         AN.preparar_contexto_relacionados(self.pasta)
         self.assertEqual(claude.call_args.kwargs["modelo"], "sonnet")
-        dom = self.mock(D, "_dom_claude", return_value=(True, "diário"))
-        self.assertEqual(D.dom_claude("instrução", "texto"), (True, "diário"))
-        dom.assert_called_once_with("instrução", "texto", None, None, chat=None)
-        self.preparar_pergunta()
-        legado = self.mock(AN, "escolher_slot_avulso", return_value="agy")
-        leitura = self.mock(PG, "ler_avulsa", return_value={"interrupcao": "antes_de_rodar"})
-        PG._responder_ja_sei("pergunta")
-        legado.assert_called_once()
-        self.assertEqual(leitura.call_args.args[0], "agy")
-        self.assertNotIn("modelo_pedido", leitura.call_args.kwargs)
         self.escolher.assert_not_called()
 
     def test_triagem_passa_modelo_e_pula_processo_ja_gravado(self):
@@ -259,9 +249,6 @@ class PilotoTests(unittest.TestCase):
         self.assertIn("Sem oferta autorizada para o modelo haiku", aviso)
         self.assertFalse(self.escolher.call_args.kwargs["ofertas"])
         claude.assert_not_called()
-        piloto.ligar(False)
-        self.assertEqual(D.dom_claude("instrução", "texto", modelo="haiku"), (True, "teste"))
-        claude.assert_called_once_with("instrução", "texto", "haiku", None, chat=None)
         self.assertEqual(self.escolher.call_count, 2)
         executar_ag.assert_called_once()
 
@@ -296,23 +283,6 @@ class PilotoTests(unittest.TestCase):
                 cfg = self.escolher.call_args.kwargs["cfg"]
                 self.assertEqual(cfg["tarefas"]["pergunta"], camada)
         self.assertEqual(self.cfg["tarefas"]["pergunta"], "padrao")
-
-    def test_pensar_usa_leitura_sem_decisao_do_piloto(self):
-        # 2026-12-09 (dono): a leitura sem decisão é o contrato do Pensar Junto com a chave desligada.
-        piloto.ligar(False)
-        self.mock(PJ, "_carregar_para_turno", return_value={"turnos": []})
-        self.mock(PJ, "_dados_da_pasta", return_value=None)
-        self.mock(PJ, "para_prompt", return_value="")
-        self.mock(PJ, "_aviso_sem_acesso", return_value="")
-        self.mock(AN, "pasta_consulta", return_value=self.base)
-        self.mock(PG, "_base_pronta", return_value=(self.pasta, None, {}, set()))
-        leitura = self.mock(PG, "ler_avulsa", return_value={"interrupcao": "antes_de_rodar"})
-        PJ._responder_turno(1, "26180000000011", "pergunta", "GERCON", NUMERO,
-                            self.pasta, "conta1", 0.01, None)
-        self.assertEqual(leitura.call_args.kwargs["finalidade"], "pensar")
-        self.assertNotIn("modelo_pedido", leitura.call_args.kwargs)
-        self.assertNotIn("decisao_piloto", leitura.call_args.kwargs)
-        self.escolher.assert_not_called()
 
     def test_historico_medidas_erro_e_ausencia_de_tentativa(self):
         antes = {"janela": 0.10, "semana": 0.20}
@@ -393,12 +363,12 @@ class PilotoTests(unittest.TestCase):
             (docs / nome).write_bytes(b"imagem derivada" * 100)
         self.assertEqual(AN.porte_ia(self.pasta), {"arquivos": 3, "bytes": sum(map(len, fontes.values()))})
 
-    def test_estimador_nao_aprende_zero_na_semana_arredondada(self):
+    def test_estimador_aplica_piso_na_semana_arredondada(self):
         amostra = {"modelo": "sonnet", "tarefa": "triagem", "resultado": "ok", "capacidade": 1.0,
                    "antes": {"janela": 0.1, "semana": 0.2}, "depois": {"janela": 0.12, "semana": 0.2}}
-        self.mock(historico, "ler", return_value=[amostra] * 20)
+        self.mock(historico, "_amostras_recentes", return_value=[amostra] * 3)
         previsto = self.prever_custo("sonnet", "triagem", "conta2", 1.0)
-        self.assertEqual(previsto, {"janela": 0.02, "semana": 0.008})
+        self.assertEqual(previsto, {"janela": 0.025, "semana": 0.01})
 
     def test_debito_estima_ate_uma_leitura_nova(self):
         leitura = {"janela": 0.1, "semana": 0.2, "valida": True,

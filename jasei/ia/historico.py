@@ -1,6 +1,8 @@
-"""Registro de chamadas e estimativa de custo (P80 com fallback em semente)."""
+"""Registro de chamadas e estimativa de custo pelo uso observado."""
 
+from collections import defaultdict
 from datetime import datetime, timedelta
+from functools import lru_cache
 import json
 import math
 from pathlib import Path
@@ -8,7 +10,6 @@ from pathlib import Path
 from jasei import nucleo as N
 
 _ECONOMICOS = frozenset({"haiku", "terra", "luna", "hydrogen"})
-_INTERMEDIARIOS = frozenset({"sonnet", "neon", "sol"})
 _PONTA = frozenset({"opus", "carbon", "astra", "astra63"})   # 2026-12-11 (dono): astra63 = gpt-6.3-astra
 
 _TAREFAS_ECONOMICAS_MIN = frozenset({"triagem", "contexto"})
@@ -30,9 +31,11 @@ _CAPACIDADES_PADRAO = {
     "codex2": 1.0,
 }
 
-_MIN_AMOSTRAS_P80 = 5
-_AMOSTRAS_SEM_TRAVA = 20
-_MARGEM_TRAVA = 0.25
+_MIN_AMOSTRAS = 3
+_MAX_AMOSTRAS = 50
+_MAX_BYTES_CAUDA = 2 * 1024 * 1024
+_FOLGA = 1.25
+_PISO = 0.01
 JANELA_AMOSTRAS_DIAS = 30
 # 2026-12-09 (dono): multiplicadores de semente por porte (teto de 0,9 na janela) e faixas por arquivos/bytes.
 _MULT_FAIXA = {"P": 1, "M": 2, "G": 4, "GG": 6}
@@ -58,7 +61,7 @@ def _parse_dt(valor) -> datetime | None:
 
 
 def _eh_numero(valor) -> bool:
-    return isinstance(valor, (int, float)) and not isinstance(valor, bool) and not math.isnan(valor)
+    return isinstance(valor, (int, float)) and not isinstance(valor, bool) and math.isfinite(valor)
 
 
 def faixa_de_tamanho(tamanho) -> str | None:
@@ -141,7 +144,7 @@ def ler(desde=None) -> list[dict]:
     return eventos
 
 
-def _capacidades_contas() -> dict[str, float]:
+def _metadados_catalogo():
     caps = dict(_CAPACIDADES_PADRAO)
     cfg = {}
     try:
@@ -162,7 +165,11 @@ def _capacidades_contas() -> dict[str, float]:
             cap = info.get("capacidade")
             if _eh_numero(cap) and cap > 0:
                 caps[conta] = float(cap)
-    return caps
+    fabricantes = {chave: info.get("fabricante") for chave, info in cfg.get("modelos", {}).items()
+                   if isinstance(info, dict)}
+    fabricantes_contas = {chave: info.get("fabricante") for chave, info in cfg.get("contas", {}).items()
+                          if isinstance(info, dict)}
+    return caps, fabricantes, fabricantes_contas
 
 
 def _semente_base(modelo: str, tarefa: str, faixa: str | None = None) -> tuple[float, float]:
@@ -178,26 +185,59 @@ def _semente_base(modelo: str, tarefa: str, faixa: str | None = None) -> tuple[f
     return min(_TETO_SEMENTE_JANELA, janela * mult), semana * mult
 
 
-def _amostra_valida(ev: dict, modelo: str, tarefa: str, faixa: str | None = None) -> bool:
-    if ev.get("modelo") != modelo or ev.get("tarefa") != tarefa:
-        return False
-    # 2026-12-09 (dono): virada e execução concorrente no mesmo grupo ficam fora do P80 individual.
-    if ev.get("resultado") != "ok" or ev.get("virada") or ev.get("concorrente"):
-        return False
-    if faixa is not None:
-        faixa_ev = ev.get("faixa") or faixa_de_tamanho(ev.get("tamanho"))
-        if faixa_ev != faixa:
-            return False
-    antes = ev.get("antes")
-    depois = ev.get("depois")
+@lru_cache(maxsize=2)
+def _ler_cauda(caminho, revisao):
+    """Indexa por tarefa as medições no fim do JSONL, em ordem da mais recente."""
+    _, _, _, tamanho = revisao
+    with caminho.open("rb") as arq:
+        inicio = max(0, tamanho - _MAX_BYTES_CAUDA)
+        if inicio:
+            arq.seek(inicio - 1)
+            if arq.read(1) != b"\n":
+                arq.readline(tamanho - inicio)
+        dados = arq.read(max(0, tamanho - arq.tell()))
+
+    por_tarefa = defaultdict(list)
+    for linha in dados.splitlines():
+        try:
+            ev = json.loads(linha)
+        except ValueError:
+            continue
+        if not isinstance(ev, dict) or ev.get("resultado") != "ok" or ev.get("virada") or ev.get("concorrente"):
+            continue
+        t = _parse_dt(ev.get("t"))
+        tarefa, modelo = ev.get("tarefa"), ev.get("modelo")
+        if t is not None and isinstance(tarefa, str) and isinstance(modelo, str):
+            por_tarefa[tarefa].append((t, ev))
+    for eventos in por_tarefa.values():
+        eventos.reverse()  # preserva o último registro primeiro quando os horários são iguais
+        eventos.sort(key=lambda item: item[0], reverse=True)
+    return por_tarefa
+
+
+def _amostras_recentes(tarefa, agora):
+    caminho = _caminho_historico()
+    try:
+        stat = caminho.stat()
+        eventos = _ler_cauda(caminho, (stat.st_dev, stat.st_ino, stat.st_mtime_ns, stat.st_size)).get(tarefa, ())
+    except OSError:
+        return
+    desde = agora - timedelta(days=JANELA_AMOSTRAS_DIAS)
+    for t, ev in eventos:
+        if t < desde:
+            break
+        if t <= agora:
+            yield ev
+
+
+def _deltas(ev, capacidade):
+    antes, depois = ev.get("antes"), ev.get("depois")
     if not isinstance(antes, dict) or not isinstance(depois, dict):
-        return False
-    aj, as_ = antes.get("janela"), antes.get("semana")
-    dj, ds = depois.get("janela"), depois.get("semana")
-    if not (_eh_numero(aj) and _eh_numero(as_) and _eh_numero(dj) and _eh_numero(ds)):
-        return False
-    # Se o uso diminuiu entre antes e depois, houve virada de janela nesse intervalo.
-    return dj >= aj and ds >= as_
+        return
+    for periodo in ("janela", "semana"):
+        a, d = antes.get(periodo), depois.get(periodo)
+        if _eh_numero(a) and _eh_numero(d) and d >= a:
+            yield periodo, (d - a) * capacidade
 
 
 def _percentil(valores: list[float], p: float) -> float:
@@ -211,16 +251,6 @@ def _percentil(valores: list[float], p: float) -> float:
     return ordenados[inf] + frac * (ordenados[sup] - ordenados[inf])
 
 
-def _estimar(amostras, semente):
-    n = len(amostras)
-    if n < _MIN_AMOSTRAS_P80:
-        return semente
-    previsto = _percentil(amostras, 0.80)
-    if n < _AMOSTRAS_SEM_TRAVA:
-        previsto = min(max(previsto, semente * (1.0 - _MARGEM_TRAVA)), semente * (1.0 + _MARGEM_TRAVA))
-    return previsto
-
-
 def custo_previsto(modelo: str, tarefa: str, conta: str, capacidade: float, *, agora=None, tamanho=None) -> dict[str, float]:
     """Estima o custo em fração da janela e da semana para a conta, capacidade e porte informados."""
     from jasei.ia.catalogo import normalizar_tarefa
@@ -231,28 +261,43 @@ def custo_previsto(modelo: str, tarefa: str, conta: str, capacidade: float, *, a
     tarefa = normalizar_tarefa(tarefa)
     faixa = faixa_de_tamanho(tamanho)
     semente_j, semente_s = _semente_base(modelo, tarefa, faixa=faixa)
-    caps = _capacidades_contas()
+    caps, fabricantes, fabricantes_contas = _metadados_catalogo()
+    fabricante = fabricantes.get(modelo) or fabricantes_contas.get(conta)
 
-    deltas_j = []
-    deltas_s = []
-    # shortcut: relê o JSONL a cada previsão (só os últimos 30 dias); se pesar, guardar em memória por mtime.
-    desde = (agora or datetime.now()) - timedelta(days=JANELA_AMOSTRAS_DIAS)
-    for ev in ler(desde=desde):
-        if not _amostra_valida(ev, modelo, tarefa, faixa=faixa):
+    # Em ordem de prioridade, mesmo modelo e faixa, mesmo modelo, mesmo fabricante.
+    amostras = {"janela": ([], [], []), "semana": ([], [], [])}
+    agora = _parse_dt(agora or datetime.now())
+    for ev in _amostras_recentes(tarefa, agora):
+        modelo_ev = ev["modelo"]
+        conta_ev = ev.get("conta")
+        if not isinstance(conta_ev, str):
+            conta_ev = None
+        fabricante_ev = ev.get("fabricante") or fabricantes.get(modelo_ev) or fabricantes_contas.get(conta_ev)
+        niveis = []
+        if modelo_ev == modelo:
+            faixa_ev = ev.get("faixa") or faixa_de_tamanho(ev.get("tamanho"))
+            if faixa is not None and faixa_ev == faixa:
+                niveis.append(0)
+            niveis.append(1)
+        if fabricante and fabricante_ev == fabricante:
+            niveis.append(2)
+        if not niveis:
             continue
+
         cap_ev = ev.get("capacidade")
         if not (_eh_numero(cap_ev) and cap_ev > 0):
-            cap_ev = caps.get(ev.get("conta"), 1.0)
-        # 2026-12-08 (dono): o painel pode arredondar o delta de um período a zero.
-        # Aproveita o período medido e mantém a semente onde não há amostras positivas suficientes.
-        janela = ev["depois"]["janela"] - ev["antes"]["janela"]
-        semana = ev["depois"]["semana"] - ev["antes"]["semana"]
-        if janela > 0:
-            deltas_j.append(janela * cap_ev)
-        if semana > 0:
-            deltas_s.append(semana * cap_ev)
+            cap_ev = caps.get(conta_ev, 1.0)
+        # O delta medido é uma fração da conta de origem. Converte para capacidade 1 antes de agregar.
+        for periodo, delta in _deltas(ev, cap_ev):
+            for nivel in niveis:
+                grupo = amostras[periodo][nivel]
+                if len(grupo) < _MAX_AMOSTRAS:
+                    grupo.append(delta)
 
-    return {
-        "janela": round(_estimar(deltas_j, semente_j) / capacidade, 6),
-        "semana": round(_estimar(deltas_s, semente_s) / capacidade, 6),
-    }
+    previsto = {}
+    for periodo, semente in (("janela", semente_j), ("semana", semente_s)):
+        grupos = amostras[periodo]
+        grupo = next((g for g in grupos if len(g) >= _MIN_AMOSTRAS), None)
+        custo = _percentil(grupo, 0.75) * _FOLGA if grupo is not None else semente
+        previsto[periodo] = round(max(_PISO, custo / capacidade), 6)
+    return previsto

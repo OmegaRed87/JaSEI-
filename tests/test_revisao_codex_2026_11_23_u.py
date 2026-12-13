@@ -2,6 +2,7 @@
 import json
 import tempfile
 import unittest
+from contextlib import nullcontext
 from pathlib import Path
 from unittest.mock import patch
 
@@ -35,7 +36,7 @@ class TestRevisaoCodex20261123U(unittest.TestCase):
         with tempfile.TemporaryDirectory() as pasta:
             alvo = Path(pasta) / "sugestoes.json"
 
-            def responder(*_):
+            def responder(*_, **opcoes):
                 itens = [{"cod": cod, "tabela": tabela, "descricao": descricao}
                          for cod, tabela, descricao in (("42", "SINAPI", "Material único"),
                                                          ("43", "SINAPI", "Ambíguo"),
@@ -47,6 +48,7 @@ class TestRevisaoCodex20261123U(unittest.TestCase):
                   patch.object(T, "indice", return_value=indice),
                   patch.object(O, "referencias_padrao", return_value=(lambda *_: indice, None)),
                   patch.object(G.N, "Painel"),
+                  patch.object(G.AN, "admitir_ia", return_value=nullcontext({"conta": "agy"})),
                   patch.object(G.AN, "metadados_ia_avulsa", return_value={}),
                   patch.object(G, "_sugestoes_orcamento", side_effect=responder)):
                 sugestoes = G.sugestoes_do_claude(Path(pasta), {"SINAPI": "2026-09"})

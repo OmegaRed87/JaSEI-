@@ -385,7 +385,7 @@ class GrupoCotaTests(BaseF4Tests):
 
 
 class PorteHistoricoTests(BaseF4Tests):
-    def test_gg_preve_mais_que_p_e_p80_aprende_por_faixa_ignorando_sem_porte(self):
+    def test_gg_preve_mais_que_p_e_calibra_por_faixa_com_fallback(self):
         p = historico.custo_previsto("opus", "minuciosa", "conta1", 1.0, agora=AGORA,
                                      tamanho={"arquivos": 10, "bytes": 1000, "paginas": 50})
         gg = historico.custo_previsto("opus", "minuciosa", "conta1", 1.0, agora=AGORA,
@@ -411,29 +411,27 @@ class PorteHistoricoTests(BaseF4Tests):
                 "antes": {"janela": 0.10, "semana": 0.10},
                 "depois": {"janela": 0.12, "semana": 0.11},
             })
-        # Semente base de sonnet/analise é 0.04; faixa M (mult=2) = 0.08.
-        # Sem amostras na faixa M, deve ficar na semente da faixa (0.08), sem misturar os 0.02 sem porte.
+        # Sem amostras na faixa M, usa as medições do mesmo modelo e tarefa.
         m_sem_amostra = historico.custo_previsto("sonnet", "analise", "conta1", 1.0,
                                                  agora=AGORA, tamanho={"arquivos": 50})
-        self.assertEqual(m_sem_amostra["janela"], 0.08)
+        self.assertEqual(m_sem_amostra["janela"], 0.025)
         geral = historico.custo_previsto("sonnet", "analise", "conta1", 1.0, agora=AGORA)
-        # Referência geral usa amostras sem porte (0.02), travada em -25% da semente geral 0.04 = 0.03.
-        self.assertEqual(geral["janela"], 0.03)
+        self.assertEqual(geral["janela"], 0.025)
 
-        # 5 amostras válidas na faixa M aprendem P80 com trava de ±25% sobre a semente da faixa (0.08).
+        # Com medições na faixa M, ela ganha precedência.
         for i in range(5):
             historico.registrar({
                 "t": (AGORA - timedelta(hours=1, minutes=i)).isoformat(),
                 "modelo": "sonnet", "tarefa": "analise", "conta": "conta1", "capacidade": 1.0,
                 "tamanho": {"arquivos": 40}, "resultado": "ok",
                 "antes": {"janela": 0.10, "semana": 0.10},
-                "depois": {"janela": 0.25, "semana": 0.13},  # delta 0.15 -> travado em 0.08 * 1.25 = 0.10
+                "depois": {"janela": 0.25, "semana": 0.13},  # delta 0.15 × 1.25
             })
         m_aprendido = historico.custo_previsto("sonnet", "analise", "conta1", 1.0,
                                                agora=AGORA, tamanho={"arquivos": 45})
-        self.assertEqual(m_aprendido["janela"], 0.10)
+        self.assertEqual(m_aprendido["janela"], 0.1875)
 
-    def test_concorrente_e_virada_ficam_fora_do_p80(self):
+    def test_concorrente_e_virada_ficam_fora_da_calibracao(self):
         # 6 amostras concorrentes e 6 com virada não devem alterar a previsão (fica na semente 0.08 da faixa M).
         for i in range(6):
             historico.registrar({

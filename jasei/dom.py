@@ -32,7 +32,6 @@ from jasei.ia import piloto
 PASTA_DOM_CLAUDE = Path.home() / ".cache" / "sei_dom_claude"   # fora de ~/sei_coleta: o CLAUDE.md do SEI não entra
 DOM_SEM_FERRAMENTAS = ["Bash", "Read", "Write", "Edit", "Glob", "Grep", "WebFetch", "WebSearch", "NotebookEdit", "Task"]
 DOM_MODELOS_TESTE = ("haiku", "sonnet", "opus", "sol", "neon")
-DOM_PILOTO_DESLIGADO = "piloto desligado para o Diário"
 DOM = {"ativo": False, "parar": False, "proc": None, "fila": [], "trava": threading.Lock(), "atual": "",
        "ultima_busca": "", "ultima_retomada": 0.0}
 DOM_FOCO = {}                    # chat → dia (aaaa-mm-dd) da edição em uso na tela do Diário
@@ -74,13 +73,6 @@ def dom_claude(instrucao, texto, modelo=None, acum=None, *, chat=None, com_model
     if DOM["parar"] or N.KILL["ativo"]:
         return False, "parado a pedido"
     # 2026-12-09 (dono): também no teste, o modelo pedido precisa de uma oferta autorizada.
-    if not piloto.no_piloto("dom"):
-        if modelo in ("sol", "neon"):
-            return False, DOM_PILOTO_DESLIGADO
-        if com_modelo:
-            modelo = modelo or N.DOM_MODELO or N.CLAUDE_MODELO
-        ok, resposta = _dom_claude(instrucao, texto, modelo, acum, chat=chat)
-        return (ok, resposta, modelo) if ok and com_modelo else (ok, resposta)
     chat = N.chat_de_ia() if chat is None else chat
     opcoes = {"restricoes": {"modelos": [modelo]}} if modelo is not None else {}
     with piloto.chamada("dom", interativo=bool(chat), **opcoes) as d:
@@ -120,19 +112,11 @@ def _dom_ag(instrucao, texto, d, *, fundo):
     return (False, "parado a pedido") if DOM["parar"] else (True, resposta)
 
 
-def _dom_claude(instrucao, texto, modelo, acum, *, chat, decisao_piloto=None):
+def _dom_claude(instrucao, texto, modelo, acum, *, chat, decisao_piloto):
     claude = AN.achar_claude()
     if not claude:
         return False, "o Claude não está disponível neste computador"
-    # regra do dono (24/11/2026): o Diário não entra no teto de 70 % da janela de 5 h; limite real e semanal valem
-    if not decisao_piloto:
-        pode, motivo = CC.permite_com_troca(previsto=Q.custo_previsto("dom"), ignorar_janela=True)
-        if not pode:
-            N.evento("claude_reservado", motivo=motivo, finalidade="dom", conta=CC.ativo(),
-                     chat=N.chat_de_ia() if chat is None else chat)
-            return False, f"COTA_RESERVADA: {motivo}"
     PASTA_DOM_CLAUDE.mkdir(parents=True, exist_ok=True)
-    modelo = modelo or N.DOM_MODELO or N.CLAUDE_MODELO
     if callable(instrucao):
         instrucao = instrucao(transporte="stdin")
     AN.USO_MODELO.nome = modelo
@@ -140,18 +124,17 @@ def _dom_claude(instrucao, texto, modelo, acum, *, chat, decisao_piloto=None):
             "--disallowedTools", ",".join(DOM_SEM_FERRAMENTAS)]
            + N.CLAUDE_ENXUTO
            + (["--model", modelo] if modelo else [])
-           + (["--no-session-persistence"] if decisao_piloto else []))
+           + ["--no-session-persistence"])
     inicio = time.time()
     try:
-        with N.vez_do_claude(lambda: DOM["parar"] or (decisao_piloto and N.KILL["ativo"])) as livre:
+        with N.vez_do_claude(lambda: DOM["parar"] or N.KILL["ativo"]) as livre:
             if not livre:
                 return False, "Leitura interrompida."
-            if decisao_piloto:
-                if DOM["parar"] or N.KILL["ativo"]:
-                    return False, "parado a pedido"
-                motivo = piloto.validar_claude(decisao_piloto["conta"])
-                if motivo:
-                    return False, motivo
+            if DOM["parar"] or N.KILL["ativo"]:
+                return False, "parado a pedido"
+            motivo = piloto.validar_claude(decisao_piloto["conta"])
+            if motivo:
+                return False, motivo
             piloto.preparar_tentativa(decisao_piloto)
             DOM["proc"] = subprocess.Popen(cmd, cwd=PASTA_DOM_CLAUDE, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
                                            stderr=subprocess.STDOUT, text=True, env=AN.ambiente_claude())
@@ -179,10 +162,10 @@ def _dom_claude(instrucao, texto, modelo, acum, *, chat, decisao_piloto=None):
         acum["saida"] = acum.get("saida", 0) + int(tk.get("tk_saida") or 0)
         acum["segundos"] = acum.get("segundos", 0.0) + (time.time() - inicio)
         acum["chamadas"] = acum.get("chamadas", 0) + 1
-    if decisao_piloto and lim:
+    if lim:
         decisao_piloto["resultado"] = "limite"
     Q.registrar_uso_claude(inicio, resposta, lim, custo, "dom", detalhado=True,
-                           **({"perfil": decisao_piloto["conta"]} if decisao_piloto else {}))
+                           perfil=decisao_piloto["conta"])
     # 2026-12-06.8 (dono): cada parte do Diário recebe a autoria do pedido.
     N.evento("claude", finalidade="dom", chat=N.chat_de_ia() if chat is None else chat, segundos=round(time.time() - inicio), codigo=codigo, limite=lim, chamada="dom",
            consumo=custo, modelo=modelo or "", conta=getattr(AN.USO_MODELO, "conta", ""), **AN.tokens_ultimos())
@@ -313,16 +296,13 @@ def _dom_medir_edicoes(dm, modelos, dias):
                 break
             acum = {}
             arq = pasta_t / f"{chave}_{modelo}.json"
-            if modelo in ("sol", "neon") and not piloto.no_piloto("dom"):
-                res = {"ok": False, "parou": DOM_PILOTO_DESLIGADO}
-            else:
-                try:
-                    res = dm.ler_completo(eds, "padrao", palavras,
-                                          functools.partial(dom_claude, modelo=modelo, acum=acum, com_modelo=True),
-                                          parar=lambda: DOM["parar"] or N.KILL["ativo"], refazer=True, arq=arq,
-                                          transporte_dinamico=True)
-                except Exception as erro:
-                    res = {"ok": False, "parou": f"{type(erro).__name__}: {erro}"[:300]}
+            try:
+                res = dm.ler_completo(eds, "padrao", palavras,
+                                      functools.partial(dom_claude, modelo=modelo, acum=acum, com_modelo=True),
+                                      parar=lambda: DOM["parar"] or N.KILL["ativo"], refazer=True, arq=arq,
+                                      transporte_dinamico=True)
+            except Exception as erro:
+                res = {"ok": False, "parou": f"{type(erro).__name__}: {erro}"[:300]}
             N.evento("dom", etapa="teste_modelo", modelo=modelo, dia=dia.isoformat(), ok=res["ok"], **acum)
             if not res["ok"]:
                 motivo = res.get("parou") or "a leitura não terminou"
@@ -400,11 +380,7 @@ def dom_situacao_hoje(dm, e):
             t += "\n✅ Edição lida por inteiro."
         elif (e.get("auto_parou") or {}).get("dia") == hoje.isoformat():
             if US.nivel_de(N.chat_atual()) != "admin":
-                if piloto.no_piloto("dom"):
-                    return t + "\n" + AVISO_LEITURA_PENDENTE
-                motivo = e["auto_parou"].get("motivo", "")
-                return t + ("\n" + Q.aviso_limite_usuario() if dom_limite(motivo)
-                            else " A leitura automática parou. Tento de novo mais tarde.")
+                return t + "\n" + AVISO_LEITURA_PENDENTE
             t = "⚠️" + t[1:] + (f" A leitura automática parou ({N.esc(dom_motivo(e['auto_parou'].get('motivo', ''))[:80])}). Tento de novo "
                                 f"a cada {N.DOM_RETOMAR_MINUTOS} min; para resumir agora, toque em 🧠 Resumir edição.")
         return t
@@ -560,10 +536,6 @@ def dom_pesquisar(termo, todas=False, msg_id=None):
 NOME_PEDIDO = {"padrao": "o que afeta a SEINFRA e os servidores", "geral": "resumo completo da edição"}
 
 
-def dom_limite(motivo):
-    return motivo.startswith(("COTA_RESERVADA:", "o limite de uso do Claude"))
-
-
 def dom_motivo(motivo):
     if motivo.startswith("COTA_RESERVADA:"):
         return "o limite de uso do Claude está reservado agora (" + motivo.split(":", 1)[1].strip() + ")"
@@ -663,10 +635,10 @@ def _dom_ler(pedido, dia_iso, automatico, refazer):
         motivo = res["parou"]
         if US.nivel_de(N.chat_atual()) == "admin":
             aviso = f"🛑 <b>A leitura parou</b>: {N.esc(dom_motivo(motivo))}."
-        elif piloto.no_piloto("dom") and motivo != "parado a pedido":
+        elif motivo != "parado a pedido":
             aviso = AVISO_LEITURA_PENDENTE
         else:
-            aviso = Q.aviso_limite_usuario() if dom_limite(motivo) else "🛑 <b>A leitura parou</b>."
+            aviso = "🛑 <b>A leitura parou</b>."
         texto = (f"{cab}\n\n{aviso}\n"
                  f"{N.esc(res['texto_cobertura'])}\n<i>O que já foi lido ficou guardado: ao continuar, não leio de novo.</i>")
         botoes = {"inline_keyboard": [[N.b("▶️ Continuar", f"dmr:c:{ref}")]]}
@@ -1241,7 +1213,7 @@ def dom_avisar_nova(dm, dia, eds, e):
 
 
 def dom_le_sozinho():
-    return bool(N.DOM_LER_SOZINHO and N.ANALISE_ATIVA and (piloto.no_piloto("dom") or AN.achar_claude()))
+    return bool(N.DOM_LER_SOZINHO and N.ANALISE_ATIVA)
 
 
 def dom_retomar_automatica(dm, e, agora):

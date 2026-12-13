@@ -1,6 +1,6 @@
 import json
 import sqlite3
-from contextlib import closing, contextmanager
+from contextlib import closing, contextmanager, nullcontext
 from decimal import Decimal
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -38,7 +38,6 @@ class TestComposicaoEdificacao(unittest.TestCase):
         self.enterContext(patch.object(C.sei_unidades, "estado", side_effect=lambda nome: self.raiz / "estado" / nome))
         self.enterContext(patch.object(C.AN, "acesso_processo_avulso", return_value=True))
         self.ia = self.enterContext(patch.object(C.piloto, "chamada", side_effect=self.admissao))
-        self.piloto_ativo = self.enterContext(patch.object(C.piloto, "no_piloto", return_value=True))
         self.executor = self.enterContext(patch.object(
             C.AN, "executar_arquivos_avulsos", return_value={"propostas.json": '{"propostas": []}'}))
         self.analitico = {
@@ -421,8 +420,10 @@ class TestComposicaoEdificacao(unittest.TestCase):
         self.assertEqual(item["referencia"]["codigo"], "103")
         self.ia.assert_called_once()
 
-    def test_piloto_desligado_registra_espera_antes_de_chamada(self):
-        self.piloto_ativo.return_value = False
-        with self.assertRaises(C.AN.EsperaIA):
+    def test_recusa_do_piloto_impede_executar_composicao(self):
+        self.ia.side_effect = lambda *a, **k: nullcontext({"ok": False, "motivo": "Sem oferta"})
+        with self.assertRaises(C.AN.EsperaIA) as espera:
             self.resolver(self.servico)
-        self.ia.assert_not_called()
+        self.assertEqual(espera.exception.motivo, "Sem oferta")
+        self.ia.assert_called_once()
+        self.executor.assert_not_called()

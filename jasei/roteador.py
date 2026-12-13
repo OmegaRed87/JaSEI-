@@ -245,11 +245,8 @@ def tratar(msg):
                    f"os pendentes do dia e os processos sem análise da caixa anterior. Depois vêm a "
                    f"conferência de {AN.qtd_saidas_noite()} e as análises aprofundadas "
                    f"(as mais urgentes primeiro).\n"
-                   + (("🎠 Confiro os limites de cada conta antes de cada tarefa. Detalhes em /ia.\n"
-                       if AN.piloto.ligado() else
-                       f"🧠 Limite de uso do Claude: às {N.COTA_LIVRE_AS}, pelo menos {N.COTA_LIVRE_FRACAO * 100:.0f} % do limite "
-                       "de 5 h livre. As aprofundadas seguem o limite semanal. Detalhes em /cota.\n")
-                      + "Para rodar agora: /rotina agora" if nivel == "admin" else "")
+                   + ("🎠 Confiro os limites de cada conta antes de cada tarefa. Detalhes em /ia.\n"
+                      "Para rodar agora: /rotina agora" if nivel == "admin" else "")
                    + (f"\n🔄 Verificação de movimentações nos dias úteis, às {', '.join(N.CONFERENCIA_LEVE_HORARIOS)}: "
                       "confere a lista de cada caixa no SEI e coleta os processos que chegaram, subiram na lista "
                       "(andamento na unidade) ou saíram." if N.CONFERENCIA_LEVE_HORARIOS else "")
@@ -595,7 +592,7 @@ def tratar_botao(cq):
         N.em_thread(PM.ouvir, resto, msg_id)
     elif acao == "am":
         AN.analise_minuciosa(resto)
-    elif acao == "ao":                          # ✨ profunda com Opus, a pedido do servidor
+    elif acao == "ao":                          # ✨ profunda com oferta restrita a Opus
         AN.analise_minuciosa(resto, opus=True)
     elif acao == "aq":
         if resto.isascii() and resto.isdigit():
@@ -682,7 +679,7 @@ def tratar_botao(cq):
         CM.cmd_buscar(f"/buscar {MN.SUGESTOES.get(resto, '')}")
     elif acao == "cf":                           # confirmação antes das tarefas longas
         texto, _ = MN.CONFIRMAR.get(resto, ("", ""))
-        if resto == "minuciosa" and AN.piloto.no_piloto("minuciosa"):
+        if resto == "minuciosa":
             texto = MN.CONFIRMAR_MINUCIOSA_COM_IA
         if resto == "analisar" and nivel == "admin":
             texto += MN.AVISO_COTA_ANALISE

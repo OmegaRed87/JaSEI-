@@ -1,13 +1,12 @@
 import json
 import unittest
-from datetime import datetime
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from types import SimpleNamespace
 from unittest.mock import patch
 
 import sei_calculos
-from jasei import analise as AN, pergunte, rotinas as RT
+from jasei import analise as AN, rotinas as RT
 
 NUMERO = "26.18.000000001-1"
 
@@ -96,20 +95,3 @@ class Revisao15(unittest.TestCase):
                         "abrangencia_pranchas": "integral", "pranchas": [primeira, *extra],
                     })
                     self.assertEqual(AN.cobertura_integral_vigente(pasta), aceita)
-
-    def test_b4_previsao_da_pergunta_conta_no_teto_diurno(self):
-        agora = datetime(2026, 11, 23, 14)
-        cota = {"inicio": "2026-11-23T12:00:00", "fim": "2026-11-23T17:00:00",
-                "obs_janela": [100], "uso": [["2026-11-23T11:00:00", 2, "pergunta"]],
-                "leituras_janela": [{"em": "2026-11-23T13:55:00", "fim": "2026-11-23T17:00:00",
-                                     "pct": 0.69, "uso_robo": 0}]}
-        q = pergunte.Q
-        cota_permite = q.cota_permite
-        with (patch.object(q, "ler_cota", return_value=cota),
-              patch.object(q, "cota_permite", side_effect=lambda **kw: cota_permite(agora, **kw)),
-              patch.object(pergunte.N, "enviar"),
-              patch.object(pergunte.N, "registrar"),
-              patch.object(AN, "pasta_consulta", side_effect=AssertionError("Começou a preparar a pergunta")) as preparo):
-            pergunte._responder_ja_sei("Pergunta sintética")
-            preparo.assert_not_called()
-

@@ -203,14 +203,6 @@ class MedicaoF5(BaseF4):
         AN.RD.tratar_botao_minuta("mk", mid, 42)
         preparar.assert_called_once()
 
-        preparar.reset_mock(side_effect=True)
-        self.gravar(self.arq.name, resultado("Outra publicação"))
-        self.gravar(self.parcial.name, resultado("Parcial", [ANTERIOR]))
-        self.ativa.return_value = False
-        with patch.object(etapas, "ler") as ler:
-            AN.RD.tratar_botao_minuta("mk", mid, 42)
-        ler.assert_not_called()
-        preparar.assert_called_once()
 
     def test_espera_na_primeira_passada_bloqueia_responder_com_medicao_antiga(self):
         anterior = resultado("Publicação anterior")

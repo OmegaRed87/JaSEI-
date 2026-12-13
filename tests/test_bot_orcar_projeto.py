@@ -1043,18 +1043,19 @@ class TestOrcarRetomadaCivil(Base):
         with patch.object(sei_bot.G.AN, "acesso_processo_avulso", return_value=True):
             self.assertEqual(sei_bot.G._fontes_civis(DIG, NUM, {}), [pasta / "documentos" / "034.txt"])
 
-    def test_civil_piloto_desligado_nao_chama_ia_e_registra_espera(self):
+    def test_civil_sem_oferta_nao_executa_ia_e_registra_espera(self):
         from jasei.ia import etapas, piloto
-        import sei_levantamento_edificacao as LE
+        from contextlib import nullcontext
 
         self.processo_civil()
         with patch.object(sei_bot.G, "_insumos_civis", return_value=(self.p / "cat.sqlite", {"SINAPI": "2026-08"}, {}, {})), \
              patch.object(sei_bot.G, "_modelos_civis", return_value=[]), \
              patch.object(sei_bot.N, "BASE", Path(__file__).resolve().parents[1]), \
              patch.object(sei_bot.G.AN, "acesso_processo_avulso", return_value=True), \
-             patch.object(LE.piloto, "no_piloto", return_value=False), \
-             patch.object(piloto, "chamada", side_effect=AssertionError("chamou piloto.chamada com piloto desligado")):
+             patch.object(piloto, "chamada", return_value=nullcontext({"ok": False, "motivo": "Sem oferta de orcamento"})), \
+             patch.object(sei_bot.G.AN, "executar_arquivos_avulsos") as executar:
             sei_bot.G._orcar_projeto(DIG)
+        executar.assert_not_called()
         manifesto = etapas.ler(NUM, "levantamento_edificacao")
         self.assertIsNotNone(manifesto, self.msgs)
         self.assertEqual(manifesto["sem_avanco"], 0)

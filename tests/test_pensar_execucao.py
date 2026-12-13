@@ -28,14 +28,16 @@ class ExecucaoCompartilhada(unittest.TestCase):
         numero = "26.18.000000002-0"
         evento = json.dumps({"type": "result", "result": f"ver {numero} e fim", "total_cost_usd": 0.25})
         cmd = [sys.executable, "-c", f"print({evento!r})"]
+        oferta = {"conta": "conta1", "_simulada": True}
         with (tempfile.TemporaryDirectory() as pasta,
+              patch.object(PG.piloto, "validar_claude", return_value=""),
               patch.object(PG.AN, "proteger_claude"),
               patch.object(PG.AN, "ambiente_claude", return_value=None),
               patch.object(PG.AN.TOKENS, "ultimo", None, create=True),
               patch.object(PG.N.tarefa, "proc", None),
               patch.object(PG, "_suporta_parciais", return_value=False)):
             resultado = PG.rodar_leitura(cmd, Path(pasta), msg=None, cabecalho="🤔",
-                                         ocultos={"26180000000020"}, acesso_ok=lambda: True)
+                                         ocultos={"26180000000020"}, acesso_ok=lambda: True, decisao_piloto=oferta)
 
         self.assertEqual(resultado["codigo"], 0)
         self.assertEqual(resultado["resposta"], "ver [processo não disponível] e fim")

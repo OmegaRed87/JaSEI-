@@ -482,17 +482,6 @@ class OrcamentoF5(unittest.TestCase):
         ausente, = [i for i in itens if not i["cod"]]
         self.assertNotIn("preco_onerado", ausente)
 
-    def test_chave_desligada_usa_fluxo_legado(self):
-        self.ativa.return_value = False
-        legado = self.mock(G, "sugestoes_do_claude", return_value={"itens_sugeridos": []})
-        G.orcar_projeto(DIG)
-        legado.assert_called_once_with(self.pasta / "R1", self.db.return_value)
-        self.assertTrue(M.estado_obra(DIG)["assinatura"])
-        self.assertIsNone(self.manifesto())
-        self.assertFalse((self.pasta / "_montagem_R1.json").exists())
-        self.decidir.assert_not_called()
-        self.consolidar.assert_not_called()
-
 
 class TestRetomadaGruposCivis(unittest.TestCase):
     def test_civil_retomada_por_grupo_e_revisao(self):
