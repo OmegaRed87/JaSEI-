@@ -1035,12 +1035,14 @@ def rotina_outras_unidades(*, completa=False, noite=None, recuperacao_diurna=Fal
                         resultado = analisar_novos_da_unidade(
                             sigla, notificar=notificar, recuperacao_diurna=recuperacao_diurna,
                             dia_notificacao=dia_dados, noite=noite, na_rotina=seguir_sem_sei, so_fila=so_fila)
-                        # 2026-12-09 (dono): só a espera de IA pausa as demais caixas.
                         if isinstance(resultado, AN.EsperaIA):
-                            esperas.append(resultado)
-                            coleta_parada.set()
-                            return
-                        if acompanhar_caixas and resultado is not False and not parar_analise():
+                            if seguir_sem_sei:
+                                RT.seguir_sem_ia(resultado)
+                            else:
+                                esperas.append(resultado)
+                                coleta_parada.set()
+                                return
+                        elif acompanhar_caixas and resultado is not False and not parar_analise():
                             RT.gravar_rotina(caixas_feitas=[*(RT.ROTINA.get("caixas_feitas") or []), sigla])
                             completar_pedidos_curtos(sigla, parar_analise)
                     except Exception as e:

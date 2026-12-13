@@ -22,6 +22,7 @@ import urllib.request
 import uuid
 from collections import Counter
 from datetime import date, datetime, timedelta
+from itertools import islice
 from pathlib import Path
 
 import jasei.admissao as ADM
@@ -250,6 +251,74 @@ def seguir_sem_ia(espera):
         repescar = set(ROTINA.get("repescar") or []) | ({grupo} if grupo else set())
         gravar_rotina(espera_ia=None, repescar=sorted(repescar))
     N.evento("rotina_sem_ia", **registro)
+    _avisar_recusa_repetida(espera, registro["noite"], registro["etapa"])
+
+
+_AVISO_RECUSAS_TRAVA = threading.Lock()
+
+
+def adiar_fila_sem_ia(espera, etapa):
+    # 13/12/2026 (dono): uma fila chamada de dia fora da rotina não abre uma nova noite de recusa.
+    with ROTINA_TRAVA:
+        noite = ROTINA.get("ultima") if ROTINA.get("em_curso") else None
+        if noite:
+            grupo = "profundas" if etapa == "profundas" else "caixas"
+            repescar = set(ROTINA.get("repescar") or [])
+            if grupo not in repescar:
+                gravar_rotina(repescar=sorted(repescar | {grupo}))
+    if not noite and AN.dentro_da_rotina():
+        noite = f"noite {AN.data_da_noite()}"
+    N.evento("fila_noite_adiada", processo=espera.item, unidade=espera.unidade, noite=noite,
+             etapa=etapa, motivo=espera.motivo)
+    _avisar_recusa_repetida(espera, noite, etapa)
+
+
+def _avisar_recusa_repetida(espera, noite, etapa):
+    # 13/12/2026 (dono): repescagens da mesma noite contam uma vez; o número identifica o processo entre unidades.
+    numero = N.modulo_resumo().formatar_numero(so_digitos(espera.item)) if espera.item else ""
+    if not noite or not N.RE_NUM_PROC.fullmatch(numero):
+        return
+    chave = so_digitos(numero)
+    arq = N.BASE / "estado" / "_avisos_recusa_ia.json"
+    try:
+        with _AVISO_RECUSAS_TRAVA:
+            estado = AN.ler_json(arq)
+            if not isinstance(estado, dict):
+                estado = {}
+            registro = estado.setdefault(chave, {"noites": [], "avisado": False})
+            if registro["avisado"]:
+                return
+            noites = registro["noites"]
+            if noite not in noites and len(noites) < 2:
+                noites.append(noite)
+                N._gravar_json_atomico(arq, estado)
+            if len(noites) < 2:
+                return
+            if N.enviar(_mensagem_recusa_ia(espera, numero, etapa), chat=N.CHAT_ID):
+                registro["avisado"] = True
+                N._gravar_json_atomico(arq, estado)
+    except OSError as erro:
+        print(f"(aviso de recusa de IA para {numero}: {erro})", flush=True)
+
+
+def _mensagem_recusa_ia(espera, numero, etapa):
+    from jasei.ia.historico import faixa_de_tamanho
+
+    d = espera.diagnostico
+    tarefa = d.get("tarefa") or etapa
+    tamanho = d.get("tamanho") or {}
+    porte = faixa_de_tamanho(tamanho) or "indisponível"
+    if "arquivos" in tamanho and "bytes" in tamanho:
+        porte += f" ({tamanho['arquivos']} arquivos, {tamanho['bytes']} bytes)"
+    texto = (f"⚠️ Sem oferta de IA em duas noites para {espera.unidade} · {numero}\n"
+             f"Tarefa {tarefa} · porte {porte}\n{espera.motivo}")
+    melhor = d.get("melhor_oferta")
+    if not melhor:
+        return texto + "\nPrevisão de custo e folga indisponíveis."
+    custo, folga = melhor["previsto"], melhor["folga"]
+    return (texto + f"\nMelhor oferta {melhor['conta']}/{melhor['modelo']}\n"
+            f"Custo previsto: janela {custo['janela']:.1%}, semana {custo['semana']:.1%}\n"
+            f"Folga: janela {folga['janela']:.1%}, semana {folga['semana']:.1%}")
 
 
 REPESCAGEM_MIN = 20     # intervalo entre as tentativas da fila sem IA no fim da rotina
@@ -286,7 +355,6 @@ def _repescar_sem_ia():
                         resultado = CM.analisar_novos_da_unidade(sigla, na_rotina=True)
                         if isinstance(resultado, AN.EsperaIA):
                             seguir_sem_ia(resultado)
-                            break
             finally:
                 ROTINA["analisando_caixas"] = False
         if "profundas" in pendentes and AN.dentro_da_rotina(margem_min=5):
@@ -575,9 +643,28 @@ def cobertura_suficiente(a, pasta):
 TAREFA_MINUCIOSA = "minuciosa"
 
 
+def _documentos_minuciosa(pasta):
+    reg, _ = _documentos_da_pasta(pasta)
+    for posicao, doc in enumerate((reg or {}).get("documentos", []), 1):
+        if doc.get("tipo") != "cancelado":
+            ident = doc.get("id")
+            ordem = doc.get("ordem") or posicao
+            yield f"doc/{ident}" if ident else f"coleta/{ordem}", doc, ordem
+
+
+def _folhas_minuciosa(falta):
+    # O relatório agrupa PDF e DWG equivalentes. As fontes mais completas dão a numeração.
+    doc, folhas = max(falta.get("fontes", []),
+                      key=lambda fonte: (len(fonte[1]), any("_img_p" in f for f in fonte[1].values())),
+                      default=(falta["desenho"], {}))
+    folhas = {folha.removeprefix("folha "): fonte for folha, fonte in folhas.items()}
+    for n in range(len(folhas) + 1, falta["esperado"] + 1):
+        folhas[f"? (inventário {n}/{falta['esperado']})"] = None
+    return doc, folhas
+
+
 def inventario_minuciosa(pasta):
     """2026-12-09 (dono): vincula cada confirmação ao ID SEI e à versão das fontes da coleta."""
-    reg, _ = _documentos_da_pasta(pasta)
     itens, docs, versoes = {}, {}, {}
 
     def versao(nome):
@@ -593,13 +680,9 @@ def inventario_minuciosa(pasta):
                 versoes[nome] = None
         return versoes[nome]
 
-    for posicao, doc in enumerate((reg or {}).get("documentos", []), 1):
-        if doc.get("tipo") == "cancelado":
-            continue
+    for chave, doc, ordem in _documentos_minuciosa(pasta):
         ident = doc.get("id")
-        ordem = doc.get("ordem") or posicao
         nome = doc.get("nome") or f"Documento SEI {ident or ordem}"
-        chave = f"doc/{ident}" if ident else f"coleta/{ordem}"
         arquivo = doc.get("arquivo")
         anexos = list(doc.get("imagens") or [])
         if doc.get("formato") in ("dwg", "dxf"):
@@ -610,14 +693,7 @@ def inventario_minuciosa(pasta):
 
     rel = CM.modulo_conferencia()
     for falta in rel.pranchas_faltando(pasta, {}, detalhar=True):
-        # O relatório agrupa PDF e DWG equivalentes. As fontes mais completas dão a numeração.
-        desenho = falta["desenho"]
-        doc, folhas = max(falta.get("fontes", []),
-                          key=lambda fonte: (len(fonte[1]), any("_img_p" in f for f in fonte[1].values())),
-                          default=(desenho, {}))
-        folhas = {folha.removeprefix("folha "): fonte for folha, fonte in folhas.items()}
-        for n in range(len(folhas) + 1, falta["esperado"] + 1):
-            folhas[f"? (inventário {n}/{falta['esperado']})"] = None
+        doc, folhas = _folhas_minuciosa(falta)
         textos_cad = {arq: digest for nome, _ in falta.get("fontes", []) for k in docs.get(nome, [])
                       for arq, digest in itens[k]["versoes"].items() if arq.endswith("_dwg.txt")}
         for folha, fonte in folhas.items():
@@ -638,15 +714,43 @@ def inventario_minuciosa(pasta):
     return itens
 
 
+def estimar_lote_minuciosa(pasta, manifesto):
+    # 13/12/2026 (dono): usa o inventário salvo ou os documentos e as folhas que já constam da coleta.
+    # O preparo pode encontrar outras folhas. A admissão usa o lote recalculado depois dele.
+    assinatura = manifesto.get("assinatura_insumos")
+    if isinstance(assinatura, dict):
+        pendentes = (assinatura[k] for k in manifesto.get("pendentes", []) if k in assinatura)
+        return porte_lote_minuciosa(pasta, pendentes)
+    docs = list(islice(_documentos_minuciosa(pasta), N.MINUCIOSA_LOTE_ITENS))
+    lote = [{"fonte": doc.get("arquivo")} for _, doc, _ in docs]
+    disponiveis = N.MINUCIOSA_LOTE_ITENS - len(lote)
+    if disponiveis and any(doc.get("desenho") for _, doc, _ in docs):
+        rel = CM.modulo_conferencia()
+        folhas = (fonte for falta in rel.pranchas_faltando(pasta, {}, detalhar=True)
+                  for fonte in _folhas_minuciosa(falta)[1].values())
+        lote.extend({"fonte": fonte} for fonte in islice(folhas, disponiveis))
+    return porte_lote_minuciosa(pasta, lote)
+
+
+def porte_lote_minuciosa(pasta, pendentes):
+    # 13/12/2026 (dono): mede a fonte de cada documento ou folha. Quadrantes e outras imagens são apoio à leitura.
+    fontes = {item["fonte"] for item in islice(pendentes, N.MINUCIOSA_LOTE_ITENS) if item.get("fonte")}
+    return AN._porte_dos_arquivos(pasta / "documentos" / fonte for fonte in fontes if Path(fonte).name == fonte)
+
+
 def estado_minuciosa(numero, pasta, ids):
     if AN.piloto.no_piloto(TAREFA_MINUCIOSA):
         from jasei.ia import etapas
 
         manifesto = etapas.ler(numero, TAREFA_MINUCIOSA)
         if manifesto:
+            # 13/12/2026 (dono): a fila pode retomar uma análise em curso sem reler toda a coleta.
+            if (manifesto.get("assinatura_insumos") is None
+                    or manifesto.get("sem_avanco", 0) < CONTINUACOES_SEM_AVANCO):
+                return "continuar"
             if manifesto.get("assinatura_insumos") != inventario_minuciosa(pasta):
                 return "documento_novo"
-            return "esgotada" if manifesto.get("sem_avanco", 0) >= CONTINUACOES_SEM_AVANCO else "continuar"
+            return "esgotada"
     return estado_parcial(numero, ids)
 
 
@@ -667,11 +771,7 @@ class EtapasMinuciosa:
         self.etapas = etapas
         self.numero, self.pasta = numero, pasta
         self.itens = inventario_minuciosa(pasta)
-        pai = sei_unidades.estado(f"ia_etapas/{so_digitos(numero)}").resolve()
-        self.registros = pai / "minuciosa_itens"
-        ident = hashlib.sha256(os.fsencode(pai)).hexdigest()
-        # O Claude avulso bloqueia a leitura da instalação. A área privada fica em disco, ao lado dela.
-        self.rodada = N.BASE.resolve().parent / f".jasei-minuciosa-{ident}"
+        self.registros, self.rodada = self.caminhos(numero)
         self.area = self.rodada / "trabalho"
         anterior = self.manifesto()
         etapas.abrir(numero, TAREFA_MINUCIOSA, assinatura=self.itens, pendentes=list(self.itens))
@@ -688,6 +788,13 @@ class EtapasMinuciosa:
             etapas.abrir(numero, TAREFA_MINUCIOSA, assinatura=self.itens, pendentes=list(self.itens))
         self.recolher()
 
+    @staticmethod
+    def caminhos(numero):
+        pai = sei_unidades.estado(f"ia_etapas/{so_digitos(numero)}").resolve()
+        ident = hashlib.sha256(os.fsencode(pai)).hexdigest()
+        # O Claude avulso bloqueia a leitura da instalação. A área privada fica em disco, ao lado dela.
+        return pai / "minuciosa_itens", N.BASE.resolve().parent / f".jasei-minuciosa-{ident}"
+
     def manifesto(self):
         return self.etapas.ler(self.numero, TAREFA_MINUCIOSA) or {}
 
@@ -698,12 +805,13 @@ class EtapasMinuciosa:
     def nome_item(chave):
         return hashlib.sha256(chave.encode("utf-8")).hexdigest() + ".json"
 
-    def registrar(self, avancou, espera_ate=None, motivo="", *, previsao_virada=None):
+    def registrar(self, avancou, motivo=""):
         self.etapas.registrar_tentativa(self.numero, TAREFA_MINUCIOSA, avancou=avancou,
-                                        espera_ate=espera_ate, motivo=motivo, previsao_virada=previsao_virada)
+                                        motivo=motivo)
 
-    def pedido(self, *, interativo, restricoes=None):
-        arq = self.registros / "pedido.json"
+    @classmethod
+    def pedido(cls, numero, *, interativo, restricoes=None):
+        arq = cls.caminhos(numero)[0] / "pedido.json"
         if interativo:
             N._gravar_json_atomico(arq, {"interativo": True, "restricoes": restricoes})
             return interativo, restricoes
@@ -818,11 +926,15 @@ class EtapasMinuciosa:
                 linhas.append(f"- {item['documento']}, folha {item['folha']} — {dado['evidencia']} — {dado['achado']}")
         return "\n".join(linhas) + "\n"
 
+    def lote(self):
+        # 13/12/2026 (dono): a mesma lista determina o porte e os itens entregues à IA.
+        return {chave: self.itens[chave] for chave in self.faltam()[:N.MINUCIOSA_LOTE_ITENS]}
+
     def preparar_rodada(self, decisao):
         self.rodada.mkdir(mode=0o700)
         for pasta in (self.area, self.area / "itens", self.rodada / "home", self.rodada / "sessions"):
             pasta.mkdir(mode=0o700)
-        faltam = {chave: self.itens[chave] for chave in self.faltam()}
+        faltam = self.lote()
         registro = {"itens": faltam, "assinatura": self.itens, "conta": decisao["conta"], "modelo": decisao["id_cli"],
                     "decisao": {k: decisao.get(k) for k in ("conta", "fabricante", "id_cli", "esforco")},
                     "sem_avanco": self.manifesto().get("sem_avanco", 0)}
@@ -1861,6 +1973,7 @@ def aprofundar_ate_o_fim(painel):
     """Rotina: análises profundas, uma a uma, enquanto a cota de fundo (teto do dia, virada ou reta final) e o
     plano permitirem, até ROTINA_FIM. A fila é relida a cada processo; limite do plano encerra a etapa."""
     feitos, tentados, motivo = 0, set(), ""
+    primeira_espera, recusas_seguidas = None, 0
     total = len(candidatos_minuciosa())
     while True:
         if N.tarefa.parar or not AN.dentro_da_rotina(margem_min=5):
@@ -1919,19 +2032,24 @@ def aprofundar_ate_o_fim(painel):
                 try:
                     ok, erro = AN.analisar_processo_agora(numero, painel, comando="analisar-minucioso.md",
                                                           processo_travado=True)
-                    if isinstance(erro, AN.EsperaIA):
-                        erro.etapa = "profundas"
-                        raise erro
-                    corte = None if ok or erro == "parcial" or N.tarefa.parar else AN.corte_de_memoria(inicio)
+                    corte = (None if ok or isinstance(erro, AN.EsperaIA) or erro == "parcial" or N.tarefa.parar
+                             else AN.corte_de_memoria(inicio))
                     if corte and AN.aguardar_memoria(corte, painel, f"análise aprofundada de {numero}"):
                         ok, erro = AN.analisar_processo_agora(numero, painel, comando="analisar-minucioso.md",
                                                               processo_travado=True)
-                        if isinstance(erro, AN.EsperaIA):
-                            erro.etapa = "profundas"
-                            raise erro
                 finally:
                     AN.PROFUNDA_AUTO.ativa = False
                     N.tarefa.nome = tarefa
+            if isinstance(erro, AN.EsperaIA):
+                erro.etapa = "profundas"
+                adiar_fila_sem_ia(erro, "profundas")
+                primeira_espera = primeira_espera or erro
+                recusas_seguidas += 1
+                if recusas_seguidas >= AN.FILA_RECUSAS_SEGUIDAS:
+                    primeira_espera.progresso_profundas = feitos, total
+                    raise primeira_espera
+                continue
+            recusas_seguidas = 0
             if N.tarefa.consumir_parada_local():
                 continue
             resultado = "ok" if ok else "parcial" if erro == "parcial" else "erro"
@@ -2378,11 +2496,13 @@ def rotina_continuar(pular_saidas=False, *, da_fila=False, pular_profundas=False
             N.tarefa.painel = painel
             gravar_rotina(etapa="profundas")
             N.evento("rotina", etapa="minuciosas")
+            aviso = ""
             try:
                 minuc, total = aprofundar_ate_o_fim(painel)
             except AN.EsperaIA as espera:
                 seguir_sem_ia(espera)
-                painel.concluir("Análises aprofundadas puladas: nenhuma IA disponível agora; ficam para as próximas noites.", "⏭️")
+                minuc, total = getattr(espera, "progresso_profundas", (0, 0))
+                aviso = " A análise dos processos restantes fica para a repescagem ou para as próximas noites."
             parada_local = N.tarefa.consumir_parada_local()
             if parada_local or N.tarefa_interrompida() or not ROTINA.get("em_curso"):
                 if painel.msg or parada_local:
@@ -2391,7 +2511,7 @@ def rotina_continuar(pular_saidas=False, *, da_fila=False, pular_profundas=False
                     return
             else:
                 painel.concluir(f"{N.plural(minuc, 'análise aprofundada feita', 'análises aprofundadas feitas')}; "
-                                f"{max(total - minuc, 0)} na fila para as próximas noites.")
+                                f"{max(total - minuc, 0)} na fila para as próximas noites.{aviso}")
         if not N.tarefa_interrompida() and ROTINA.get("em_curso"):   # revisor: não pula o fim da rotina
             if AN.piloto.no_piloto("conferencia"):
                 gravar_rotina(etapa="pontos")

@@ -100,14 +100,19 @@ def abrir(processo, tarefa, *, assinatura, pendentes) -> dict:
                 if k in desejadas and isinstance(v, dict)
             }
             novos_pendentes = [k for k in chaves if k not in concluidos]
+            antiga_sem_inventario = existente.get("assinatura_insumos") is None
             existente["assinatura_insumos"] = assinatura
             existente["pendentes"] = novos_pendentes
             existente["concluidos"] = concluidos
             existente["etapa"] = "concluido" if not novos_pendentes else "em_andamento"
-            existente["sem_avanco"] = 0
+            # 13/12/2026 (dono): a espera inicial pode ter sido gravada antes de inventariar a coleta.
+            existente["sem_avanco"] = (
+                _importar_parcial_antiga(so_digitos(str(processo)), assinatura)
+                if tarefa == "minuciosa" and antiga_sem_inventario else 0)
             existente["espera_ate"] = None
             existente["previsao_virada"] = None
             existente["motivo"] = ""
+            existente.pop("diagnostico_espera", None)
             N._gravar_json_atomico(caminho, existente, indent=2)
             return deepcopy(existente)
 
@@ -119,7 +124,7 @@ def abrir(processo, tarefa, *, assinatura, pendentes) -> dict:
             "processo": str(processo),
             "tarefa": tarefa,
             "assinatura_insumos": assinatura,
-            "etapa": "concluido" if not chaves else "em_andamento",
+            "etapa": "concluido" if not chaves and (tarefa != "minuciosa" or assinatura is not None) else "em_andamento",
             "pendentes": chaves,
             "concluidos": {},
             "sem_avanco": sem_avanco_ini,
@@ -161,7 +166,7 @@ def confirmar(processo, tarefa, chave, *, ref, conta=None, modelo=None) -> dict:
 
 
 def registrar_tentativa(processo, tarefa, *, avancou: bool | None, espera_ate=None, motivo="",
-                        previsao_virada=None) -> dict:
+                        previsao_virada=None, diagnostico=None) -> dict:
     """2026-12-09 (dono): atualiza sem_avanco (avancou=None preserva em espera de cota)."""
     caminho = _caminho(processo, tarefa)
     with _trava(caminho):
@@ -176,6 +181,10 @@ def registrar_tentativa(processo, tarefa, *, avancou: bool | None, espera_ate=No
         m["previsao_virada"] = (previsao_virada.isoformat() if isinstance(previsao_virada, datetime)
                                 else previsao_virada)
         m["motivo"] = str(motivo or "")
+        if diagnostico:
+            m["diagnostico_espera"] = diagnostico
+        else:
+            m.pop("diagnostico_espera", None)
         m["ultima_tentativa"] = _agora_iso()
         N._gravar_json_atomico(caminho, m, indent=2)
         return deepcopy(m)
@@ -190,7 +199,8 @@ def faltam(processo, tarefa) -> list[str]:
 def concluido(processo, tarefa) -> bool:
     """Indica se o manifesto existe e não há mais pendências."""
     m = ler(processo, tarefa)
-    return bool(m is not None and not (m.get("pendentes") or []))
+    return bool(m is not None and not (m.get("pendentes") or [])
+                and (tarefa != "minuciosa" or m.get("assinatura_insumos") is not None))
 
 
 def encerrar(processo, tarefa) -> None:

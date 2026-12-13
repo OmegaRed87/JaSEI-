@@ -52,13 +52,14 @@ class EtapasFalsas:
             manifesto["pendentes"].remove(chave)
         manifesto["concluidos"][chave] = dict(ref=ref, conta=conta, modelo=modelo)
 
-    def registrar_tentativa(self, processo, tarefa, *, avancou, espera_ate=None, motivo="", previsao_virada=None):
+    def registrar_tentativa(self, processo, tarefa, *, avancou, espera_ate=None, motivo="", previsao_virada=None,
+                            diagnostico=None):
         manifesto = self.manifestos[processo, tarefa]
         self.tentativas.append((avancou, espera_ate))
         if avancou is not None:
             manifesto["sem_avanco"] = 0 if avancou else manifesto["sem_avanco"] + 1
         manifesto.update(espera_ate=espera_ate.isoformat() if isinstance(espera_ate, datetime) else espera_ate,
-                         motivo=motivo, previsao_virada=previsao_virada)
+                         motivo=motivo, previsao_virada=previsao_virada, diagnostico_espera=diagnostico)
 
     def concluido(self, processo, tarefa):
         return not self.faltam(processo, tarefa)
@@ -70,7 +71,8 @@ class EtapasFalsas:
 @contextmanager
 def etapas_simuladas():
     etapas = EtapasFalsas()
-    with patch.dict(sys.modules, {"jasei.ia.etapas": etapas}), patch.object(ia, "etapas", etapas, create=True):
+    with (patch.dict(sys.modules, {"jasei.ia.etapas": etapas}),
+          patch.object(ia, "etapas", etapas, create=True), patch.object(AN, "etapas", etapas)):
         yield etapas
 
 
@@ -100,6 +102,7 @@ class MinuciosaF5(unittest.TestCase):
         self.opcoes = []
         self.proximas = []
         self.mock(piloto, "chamada", new=self.chamada)
+        self.consultar = self.mock(piloto, "consultar", return_value={"ok": True})
         self.mock(AN, "rodar_claude", side_effect=self.claude)
         self.mock(AN.AG, "rodar", side_effect=self.ag)
         self.vigente = {"pedido": "Resultado anterior", "profundidade": "completa"}
@@ -218,6 +221,48 @@ class MinuciosaF5(unittest.TestCase):
                 self.assertIsNone(self.etapas.ler(NUMERO, "minuciosa"))
                 N._gravar_json_atomico(self.pasta / "analise.json", self.vigente)
 
+    def test_lotes_de_25_retomam_100_itens_e_so_publicam_ao_conferir_as_pranchas(self):
+        for i in range(2, 99):
+            arquivo = f"{i:03d}.txt"
+            self.documentos.append({"nome": f"Documento {i}", "arquivo": arquivo, "id": str(i)})
+            (self.pasta / "documentos" / arquivo).write_bytes(b"x" * i)
+        self.gravar_coleta()
+        visitados = []
+
+        def rodada(area, pendentes, anteriores, diario, d):
+            self.assertEqual(len(pendentes), 25)
+            self.assertEqual(list(anteriores), visitados)
+            for chave in pendentes:
+                self.assertNotIn(chave, visitados)
+                self.item(area, pendentes, chave)
+                visitados.append(chave)
+            self.publicar(area)
+            return 0, ""
+
+        self.ofertas = [GEMINI, {"ok": False, "motivo": "cota", "espera_ate": None}]
+        self.proximas = [rodada] * 4
+        ok, espera = self.analisar()
+        self.assertFalse(ok)
+        self.assertIsInstance(espera, AN.EsperaIA)
+        self.assertEqual(len(visitados), 25)
+        primeiro = {"arquivos": 25, "bytes": (self.pasta / "documentos" / "001.txt").stat().st_size + sum(range(2, 26))}
+        self.assertEqual(self.consultar.call_args.kwargs["tamanho"], primeiro)
+        self.assertEqual(self.opcoes[0]["tamanho"], primeiro)
+        segundo = {"arquivos": 25, "bytes": sum(range(26, 51))}
+        self.assertEqual(self.opcoes[1]["tamanho"], segundo)
+        self.assertEqual(len(self.etapas.ler(NUMERO, "minuciosa")["pendentes"]), 75)
+        self.assertEqual(self.ler(self.pasta / "analise.json"), self.vigente)
+
+        self.mock(AN, "datetime", wraps=datetime).now.return_value = espera.proxima_tentativa + timedelta(seconds=1)
+        self.ofertas = [GEMINI] * 3
+        self.assertEqual(self.analisar(), (True, ""))
+        self.assertEqual(self.consultar.call_args.kwargs["tamanho"], segundo)
+        self.assertEqual(len(visitados), 100)
+        cobertura = self.ler(self.pasta / "analise.json")["cobertura"]
+        self.assertEqual(cobertura["documentos_lidos"], 98)
+        self.assertEqual(cobertura["pranchas_total"], 2)
+        self.assertEqual(cobertura["pranchas_conferidas"], 2)
+
     def test_queda_antes_e_depois_de_gravar_diario_truncado(self):
         for gravado in (False, True):
             with self.subTest(gravado=gravado):
@@ -238,6 +283,30 @@ class MinuciosaF5(unittest.TestCase):
                 self.assertEqual(self.chaves[1] not in trabalho.faltam(), gravado)
                 self.assertEqual(self.ler(self.pasta / "analise.json"), self.vigente)
                 trabalho.encerrar()
+
+    def test_recusa_da_consulta_adia_recuperacao_de_rodada_sem_sintese(self):
+        trabalho = RT.EtapasMinuciosa(NUMERO, self.pasta)
+        trabalho.iniciar(trabalho.preparar_rodada(dict(conta="conta2", id_cli="opus")))
+        inventariar = self.mock(RT, "inventario_minuciosa", side_effect=AssertionError("Inventário sem oferta"))
+        self.consultar.return_value = {"ok": False, "motivo": "cota", "espera_ate": None}
+
+        ok, espera = self.analisar()
+        self.assertFalse(ok)
+        self.assertIsInstance(espera, AN.EsperaIA)
+        self.assertTrue(trabalho.rodada.is_dir())
+        self.assertEqual(trabalho.faltam(), self.chaves)
+        inventariar.assert_not_called()
+        AN.instrucao_de.assert_not_called()
+
+    def test_consulta_inclui_folhas_ja_coletadas_no_primeiro_lote(self):
+        self.consultar.return_value = {"ok": False, "motivo": "cota", "espera_ate": None}
+        ok, espera = self.analisar()
+        self.assertFalse(ok)
+        self.assertIsInstance(espera, AN.EsperaIA)
+        self.assertEqual(self.consultar.call_args.kwargs["tamanho"],
+                         {"arquivos": 3, "bytes": len("[Desenho/prancha: 2 de 2 folhas]") + 2 * len(b"imagem")})
+        self.assertFalse(self.opcoes)
+        AN.instrucao_de.assert_not_called()
 
     def test_documento_novo_poe_so_ele_na_fila(self):
         trabalho = RT.EtapasMinuciosa(NUMERO, self.pasta)

@@ -971,7 +971,7 @@ def preparar_contexto_relacionados(pasta, painel=None, *, manual=False, item=Non
                     if not d["ok"]:
                         # 2026-12-09 (dono): a recusa do contexto também suspende o item do piloto.
                         if item is not None:
-                            raise EsperaIA(d, item=item)
+                            raise EsperaIA(d, item=item, tarefa="contexto")
                         return
                     arquivos = executar_arquivos_avulsos(
                         "", roteiro + "\nOs trechos fornecidos estão em relacionados.json.", "contexto", [],
@@ -1640,11 +1640,14 @@ def _link_ou_copia(origem, destino):
 
 class EsperaIA(ValueError):
     # 2026-12-09 (dono): a mesma recusa serve ao aviso do servidor e à retomada da noite.
-    def __init__(self, decisao, *, item="", etapa=""):
+    def __init__(self, decisao, *, item="", etapa="", tarefa=None, tamanho=None):
         self.motivo = decisao["motivo"]
         self.espera_ate = decisao.get("espera_ate")
         self.descartes = decisao.get("descartes") or {}
         self.proxima_tentativa = decisao.get("proxima_tentativa")
+        # 13/12/2026 (dono): leva ao aviso da noite a previsão e a folga usadas na recusa.
+        self.diagnostico = decisao.get("diagnostico_espera") or {
+            "tarefa": tarefa, "tamanho": tamanho, "melhor_oferta": decisao.get("melhor_oferta")}
         self.item, self.etapa, self.unidade = item, etapa, sei_unidades.ativa()
         super().__init__(Q.aviso_pedido_ia(self.espera_ate))
 
@@ -1656,18 +1659,29 @@ def _espera_comando_negado(mensagem, decisao, item, *, na_rotina=False):
         raise EsperaIA({"motivo": mensagem, "espera_ate": RT.proxima_leitura_uso(datetime.now())}, item=item)
 
 
-def porte_ia(pasta):
-    # 2026-12-09 (dono): contabiliza anexos por metadados, inclusive em coletas grandes.
-    if pasta is None:
-        return None
+def _porte_dos_arquivos(arquivos):
     tamanho = {"arquivos": 0, "bytes": 0}
-    for arquivo in (pasta / "documentos").rglob("*"):
+    for arquivo in arquivos:
         try:
             if not arquivo.is_symlink() and arquivo.is_file():
                 tamanho["bytes"] += arquivo.stat().st_size
                 tamanho["arquivos"] += 1
         except OSError:
             continue
+    return tamanho
+
+
+# 13/12/2026 (dono): renderizações e registros do sei_caixa e do sei_dwg ficam fora do porte dos documentos.
+_DERIVADO_DA_COLETA = re.compile(
+    r"(?:\d{3,}_img_p\d+(?:_q[1-4])?\.png|\.\d{3,}_img_p\d+(?:_q[1-4])?\.tmp\.png"
+    r"|\d{3,}_dwg(?:_p\d+\.png|\.txt)|_cad\.txt|_imagens\.json)")
+
+
+def porte_ia(pasta):
+    if pasta is None:
+        return None
+    tamanho = _porte_dos_arquivos(arquivo for arquivo in (pasta / "documentos").rglob("*")
+                                 if not _DERIVADO_DA_COLETA.fullmatch(arquivo.name))
     dados = ler_json(pasta / "dados.json")
     if not isinstance(dados, dict):
         return tamanho
@@ -1689,6 +1703,12 @@ def porte_ia(pasta):
     return tamanho
 
 
+def consultar_ia(tarefa, *, interativo, tamanho, restricoes, item):
+    d = piloto.consultar(tarefa, interativo=interativo, tamanho=tamanho, restricoes=restricoes)
+    if not d["ok"]:
+        raise EsperaIA(d, item=item, tarefa=tarefa, tamanho=tamanho)
+
+
 @contextmanager
 def admitir_ia(tarefa, *, interativo, pasta=None, tamanho=None, restricoes=None, item="", etapa=""):
     if not piloto.no_piloto(tarefa):
@@ -1700,7 +1720,7 @@ def admitir_ia(tarefa, *, interativo, pasta=None, tamanho=None, restricoes=None,
         opcoes = {"tamanho": tamanho if tamanho is not None else porte_ia(pasta), "restricoes": restricoes}
     with piloto.chamada(tarefa, interativo=interativo, **opcoes) as d:
         if not d["ok"]:
-            raise EsperaIA(d, item=item, etapa=etapa)
+            raise EsperaIA(d, item=item, etapa=etapa, tarefa=tarefa, tamanho=opcoes.get("tamanho"))
         if restricoes and restricoes.get("esforco") is not None:
             d["esforco"] = restricoes["esforco"]
         RT.registrar_retomada_ia(item)
@@ -2020,7 +2040,8 @@ def _rodar_etapas_minuciosa(trabalho, instrucao, painel, decisao, *, manual):
         "Use itens_confirmados.json, pranchas_conferidas.md, processo/analise.json e minuciosa_parcial.json, quando "
         "existirem, como contexto. Consulte o arquivo em ref para ler o achado integral e calculos_parciais.json "
         "para retomar os cálculos, se houver. O inventário define os itens de leitura integral desta rodada, inclusive "
-        "nos passos 1 a 4 do roteiro. Reaproveite os itens confirmados sem reabrir suas fontes. "
+        "nos passos 1 a 4 do roteiro. Itens pendentes fora desta lista ficam para rodadas posteriores. "
+        "Reaproveite os itens confirmados sem reabrir suas fontes. "
         "Ao concluir cada item pendente, grave imediatamente o JSON no caminho indicado em saida. "
         "Inclua chave (idêntica à indicada) e achado (uma conclusão específica ou a lacuna encontrada). "
         "Para documento, evidencia é um objeto com fonte (caminho relativo, como processo/documentos/001.txt, "
@@ -2071,12 +2092,7 @@ def _minuciosa_por_etapas(numero, pasta, painel, pedido, dados, *, manual, inter
                                                  "esforco": pedido["esforco"]}
     if not acesso_processo_avulso(numero):
         return False, US.NEGADO_RESTRITO
-    # A preparação local pode recuperar imagens e mudar o inventário de folhas.
-    try:
-        instrucao = instrucao_de("analisar-minucioso.md", numero, pasta, recorte=True, por_etapas=True)
-        trabalho = RT.EtapasMinuciosa(numero, pasta)
-    except (OSError, ValueError) as erro:
-        return False, "Não consegui preparar a análise." + CM.detalhe_erro(type(erro).__name__)
+
     def publicar():
         parcial = trabalho.parcial()
         if not parcial.get("completa") or N.tarefa_interrompida():
@@ -2095,16 +2111,7 @@ def _minuciosa_por_etapas(numero, pasta, painel, pedido, dados, *, manual, inter
         trabalho.encerrar()
         return True, ""
 
-    # 2026-12-09 (dono): reaproveita a síntese recuperada mesmo sem vaga ou cota para outra chamada.
-    try:
-        if publicado := publicar():
-            return publicado
-    except (OSError, ValueError) as erro:
-        return False, "Não consegui publicar a análise." + CM.detalhe_erro(type(erro).__name__)
-
-    manifesto = trabalho.manifesto()
-    if manifesto.get("sem_avanco", 0) >= RT.CONTINUACOES_SEM_AVANCO and not manual:
-        return False, "parcial"
+    manifesto = etapas.ler(numero, tarefa) or {}
     if not interativo and manifesto.get("espera_ate"):
         previsao = manifesto.get("previsao_virada", manifesto["espera_ate"])
         proxima = RT._hora_local(manifesto["espera_ate"])
@@ -2112,15 +2119,54 @@ def _minuciosa_por_etapas(numero, pasta, painel, pedido, dados, *, manual, inter
             proxima = RT.prazo_da_espera(proxima, ultima)
         if proxima and proxima > datetime.now():
             raise EsperaIA({"motivo": manifesto.get("motivo") or "Cota em espera.",
-                            "espera_ate": previsao, "proxima_tentativa": proxima}, item=numero)
-    interativo, restricoes = trabalho.pedido(interativo=interativo, restricoes=restricoes)
+                            "espera_ate": previsao, "proxima_tentativa": proxima,
+                            "diagnostico_espera": manifesto.get("diagnostico_espera")}, item=numero, tarefa=tarefa)
 
     def guardar_espera(espera):
         agora = datetime.now()
         previsao = RT._hora_local(espera.espera_ate)
         ate = RT.prazo_da_espera(previsao or RT.proxima_leitura_uso(agora), agora)
         espera.proxima_tentativa = ate
-        trabalho.registrar(None, espera_ate=ate, motivo=espera.motivo, previsao_virada=previsao)
+        if not manifesto:
+            etapas.abrir(numero, tarefa, assinatura=None, pendentes=[])
+        etapas.registrar_tentativa(numero, tarefa, avancou=None, espera_ate=ate, motivo=espera.motivo,
+                                   previsao_virada=previsao, diagnostico=espera.diagnostico)
+
+    # 13/12/2026 (dono): uma síntese deixada em disco pode ser publicada sem outra chamada.
+    registros, rodada = RT.EtapasMinuciosa.caminhos(numero)
+    if manifesto.get("assinatura_insumos") is not None and (
+            (rodada / "trabalho" / "analise.json").is_file()
+            or (not manifesto.get("pendentes") and (registros / "parcial.json").is_file())):
+        try:
+            trabalho = RT.EtapasMinuciosa(numero, pasta)
+            if publicado := publicar():
+                return publicado
+            manifesto = trabalho.manifesto()
+        except (OSError, ValueError) as erro:
+            return False, "Não consegui recuperar a análise." + CM.detalhe_erro(type(erro).__name__)
+
+    if not interativo and not decisao:
+        prioridade, restricoes = RT.EtapasMinuciosa.pedido(numero, interativo=False, restricoes=restricoes)
+        try:
+            tamanho = RT.estimar_lote_minuciosa(pasta, manifesto)
+        except (OSError, ValueError) as erro:
+            return False, "Não consegui estimar o porte da análise." + CM.detalhe_erro(type(erro).__name__)
+        try:
+            consultar_ia(tarefa, interativo=prioridade, tamanho=tamanho, restricoes=restricoes, item=numero)
+        except EsperaIA as espera:
+            guardar_espera(espera)
+            raise
+
+    # A preparação local pode recuperar imagens e mudar o inventário de folhas.
+    try:
+        instrucao = instrucao_de("analisar-minucioso.md", numero, pasta, recorte=True, por_etapas=True)
+        trabalho = RT.EtapasMinuciosa(numero, pasta)
+        manifesto = trabalho.manifesto()
+        interativo, restricoes = trabalho.pedido(numero, interativo=interativo, restricoes=restricoes)
+    except (OSError, ValueError) as erro:
+        return False, "Não consegui preparar a análise." + CM.detalhe_erro(type(erro).__name__)
+    if manifesto.get("sem_avanco", 0) >= RT.CONTINUACOES_SEM_AVANCO and not manual:
+        return False, "parcial"
 
     if not decisao:
         try:
@@ -2128,18 +2174,14 @@ def _minuciosa_por_etapas(numero, pasta, painel, pedido, dados, *, manual, inter
         except EsperaIA as espera:
             guardar_espera(espera)
             raise
-    total = len(trabalho.itens)
-    porte = porte_ia(pasta)
     recusa_local = ""
     while not N.tarefa_interrompida() and time.time() < _prazo_claude(N.tarefa_atual()):
-        faltam = len(trabalho.faltam())
-        tamanho = (porte if not total or faltam == total else
-                   {k: max(1, (v * faltam + total - 1) // total) for k, v in porte.items() if v})
+        tamanho = RT.porte_lote_minuciosa(pasta, trabalho.lote().values())
         try:
             with (nullcontext(decisao) if decisao else piloto.chamada(
                     tarefa, interativo=interativo, tamanho=tamanho, restricoes=restricoes)) as d:
                 if not d["ok"]:
-                    raise EsperaIA(d, item=numero)
+                    raise EsperaIA(d, item=numero, tarefa=tarefa, tamanho=tamanho)
                 if restricoes and restricoes.get("esforco") is not None:
                     d["esforco"] = restricoes["esforco"]
                 RT.registrar_retomada_ia(numero)
@@ -2166,7 +2208,8 @@ def _minuciosa_por_etapas(numero, pasta, painel, pedido, dados, *, manual, inter
                 return False, "Análise interrompida."
             if codigo == -3 and saida.startswith("COTA_RESERVADA"):
                 if recusa_local:
-                    raise EsperaIA({"motivo": saida, "espera_ate": RT.proxima_leitura_uso(datetime.now())}, item=numero)
+                    raise EsperaIA({"motivo": saida, "espera_ate": RT.proxima_leitura_uso(datetime.now())},
+                                   item=numero, tarefa=tarefa, tamanho=tamanho)
                 recusa_local = saida
                 continue
             if not executou:
@@ -2301,13 +2344,18 @@ def _analisar_processo_agora(numero, painel, comando, manual, processo_travado, 
             escopo.enter_context(RT.trava_processo(numero))
         if usar_piloto and triagem and tem_analise(pasta):
             return False, "O processo já tem análise."
-        if usar_piloto and tem_contexto:
-            preparar_contexto_relacionados(pasta, painel, manual=interativo, item=numero)
         if usar_piloto and decisao_piloto is None:
             restricoes = ({"contas": [pedido_ia["slot"]], "modelos": [pedido_ia["modelo"]],
                            "esforco": pedido_ia["esforco"]} if pedido_ia else None)
+            tamanho = None
+            if tem_contexto:
+                # 13/12/2026 (dono): só prepara os relacionados quando a análise principal tem oferta.
+                if not interativo:
+                    tamanho = porte_ia(pasta)
+                    consultar_ia(tarefa_ia, interativo=False, tamanho=tamanho, restricoes=restricoes, item=numero)
+                preparar_contexto_relacionados(pasta, painel, manual=interativo, item=numero)
             decisao_piloto = escopo.enter_context(admitir_ia(
-                tarefa_ia, interativo=interativo, pasta=pasta, restricoes=restricoes, item=numero))
+                tarefa_ia, interativo=interativo, pasta=pasta, tamanho=tamanho, restricoes=restricoes, item=numero))
         if decisao_piloto:
             pedido_ia = pedido_do_piloto(decisao_piloto)
             so_gemini = False
@@ -4084,7 +4132,7 @@ def _lote_individual():
     return (not achar_claude() or not CC.permite_com_troca(previsto=Q.custo_previsto("caixa"))[0]) and gemini_no_rodizio()
 
 
-def _executar_lote(tipo, argumento, alvos, painel, pode_continuar, *, somente_gravadas=False):
+def _executar_lote(tipo, argumento, alvos, painel, pode_continuar, *, somente_gravadas=False, na_rotina=False):
     pendentes = [(numero, pasta) for numero, pasta in alvos if pasta]
     lote = tipo, pendentes, somente_gravadas
     # 2026-12-08 (dono): cada processo elegível recebe sua própria oferta no piloto.
@@ -4104,7 +4152,6 @@ def _executar_lote(tipo, argumento, alvos, painel, pode_continuar, *, somente_gr
     custo = "triagem" if tipo == "triagem" else "analise"
     etapa = "triagem" if tipo == "triagem" else "novidades"
     espera, recusas_seguidas = None, 0
-    recusado_antes = (RT.ROTINA.get("espera_ia") or {}).get("item") if usar_piloto else None
     if usar_piloto:
         pendentes = RT.priorizar_item_ia(pendentes, etapa, lambda item: item[0])
     tarefa = N.tarefa_atual()
@@ -4139,6 +4186,8 @@ def _executar_lote(tipo, argumento, alvos, painel, pode_continuar, *, somente_gr
             if isinstance(detalhe, EsperaIA):
                 # 12/12 (dono): como na fila da noite, o processo que não cabe não para a caixa; 3 seguidos param.
                 detalhe.etapa = etapa
+                if espera is not None and detalhe.item != espera.item:
+                    RT.adiar_fila_sem_ia(detalhe, etapa)
                 espera = espera or detalhe
                 recusas_seguidas += 1
                 if recusas_seguidas >= FILA_RECUSAS_SEGUIDAS or tipo == "triagem":
@@ -4151,10 +4200,11 @@ def _executar_lote(tipo, argumento, alvos, painel, pode_continuar, *, somente_gr
         if not ok:
             erro = detalhe
     if espera is not None:
-        if espera.item == recusado_antes:      # recusado de novo na retomada: fica para a próxima noite
-            N.evento("fila_noite_adiada", processo=espera.item, etapa=etapa, motivo=str(espera)[:200])
-        else:
+        if not na_rotina:
             return 1, espera
+        # O lote incompleto é repescado. As outras caixas podem seguir.
+        RT.adiar_fila_sem_ia(espera, etapa)
+        return 1, erro or str(espera)
     return (1, erro) if erro else (0, "")
 
 
@@ -4280,7 +4330,6 @@ def analisar_fila_da_noite(*, tarefa_ocupada=False, recuperacao_diurna=False):
     tarefa.painel = painel
     prazo_anterior = tarefa.prazo_claude
     feitos, espera, recusas_seguidas, percorreu = [], None, 0, False
-    recusado_antes = (RT.ROTINA.get("espera_ia") or {}).get("item") if usar_piloto else None
     fila_anterior = getattr(N.ATUAL, "fila_da_noite", False)
     N.ATUAL.fila_da_noite = True
     try:
@@ -4300,6 +4349,8 @@ def analisar_fila_da_noite(*, tarefa_ocupada=False, recuperacao_diurna=False):
                 # 12/12 (dono): um processo grande que não cabe no teto não trava a fila; para só se 3 seguidos
                 # não couberem (aí falta cota para todos). A espera guardada é a do primeiro, que volta à frente.
                 detalhe.etapa = "fila"
+                if espera is not None and detalhe.item != espera.item:
+                    RT.adiar_fila_sem_ia(detalhe, "fila")
                 espera = espera or detalhe
                 recusas_seguidas += 1
                 if recusas_seguidas >= FILA_RECUSAS_SEGUIDAS:
@@ -4324,10 +4375,9 @@ def analisar_fila_da_noite(*, tarefa_ocupada=False, recuperacao_diurna=False):
                 espera = None
                 if ok:
                     feitos.append(primeiro)
-        # 12/12 (dono): o mesmo processo recusado de novo na retomada fica para a próxima noite; a rotina segue para
-        # as outras caixas (em 12/12 o 26.18.000003464-5 segurou GEREST, GERCON e GERAAM depois das 07:29).
-        if percorreu and espera is not None and espera.item == recusado_antes and recusas_seguidas < FILA_RECUSAS_SEGUIDAS:
-            N.evento("fila_noite_adiada", processo=espera.item, motivo=str(espera)[:200])
+        # A fila foi percorrida. O que ainda não cabe pode esperar enquanto as outras caixas avançam.
+        if percorreu and espera is not None:
+            RT.adiar_fila_sem_ia(espera, "fila")
             espera = None
     finally:
         N.ATUAL.fila_da_noite = fila_anterior
@@ -4388,7 +4438,7 @@ def _analisar_caixa_em_lotes(so_novidades=False, lotes_max=None, lote=None, pula
                 alvos = (_pastas_novidades(dia_novidades) if pend is None else
                          ((n, pasta_do_processo(n)) for n in pend))
                 codigo, saida = _executar_lote("completa", dia_novidades or "", alvos, painel, pode_continuar,
-                                              somente_gravadas=pend is None)
+                                              somente_gravadas=pend is None, na_rotina=na_rotina)
             if codigo != 0:
                 # 2026-12-09 (dono): a unidade com novidades incompletas pula a triagem.
                 icone = "⚠️"

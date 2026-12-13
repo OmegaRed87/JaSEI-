@@ -352,6 +352,32 @@ class PilotoTests(unittest.TestCase):
             self.assertEqual(len({f.result() for f in futuros}), 2)
         self.assertEqual(piloto._RESERVAS, {})
 
+    def test_consulta_reutiliza_seletor_sem_reservar_e_admissao_revalida(self):
+        tamanho = {"arquivos": 25, "bytes": 350}
+        d = piloto.consultar("minuciosa", interativo=False, agora=AGORA, tamanho=tamanho)
+        self.assertTrue(d["ok"])
+        self.assertNotIn("ident", d)
+        self.assertEqual(piloto._POR_IDENT, {})
+        self.assertEqual(piloto._RESERVAS, {})
+        self.assertEqual(piloto._GRUPOS_VERIFICADOS, set())
+        self.escolher.return_value = dict(ok=False, espera_ate=AGORA, motivo="Cota mudou")
+        with piloto.chamada("minuciosa", interativo=False, agora=AGORA, tamanho=tamanho) as atual:
+            self.assertFalse(atual["ok"])
+        self.assertEqual(self.escolher.call_count, 2)
+        self.evento.assert_not_called()
+
+    def test_porte_conta_apenas_as_fontes_e_preserva_imagem_original(self):
+        docs = self.pasta / "documentos"
+        docs.mkdir()
+        fontes = {"001.txt": b"oficio", "002.png": b"original", "03_img_p1.png": b"outro"}
+        derivados = ("001_img_p1.png", "001_img_p1_q4.png", ".001_img_p1_q2.tmp.png", "002_dwg_p10.png",
+                     "002_dwg.txt", "_cad.txt", "_imagens.json", "1000_img_p1.png")
+        for nome, dados in fontes.items():
+            (docs / nome).write_bytes(dados)
+        for nome in derivados:
+            (docs / nome).write_bytes(b"imagem derivada" * 100)
+        self.assertEqual(AN.porte_ia(self.pasta), {"arquivos": 3, "bytes": sum(map(len, fontes.values()))})
+
     def test_estimador_nao_aprende_zero_na_semana_arredondada(self):
         amostra = {"modelo": "sonnet", "tarefa": "triagem", "resultado": "ok", "capacidade": 1.0,
                    "antes": {"janela": 0.1, "semana": 0.2}, "depois": {"janela": 0.12, "semana": 0.2}}

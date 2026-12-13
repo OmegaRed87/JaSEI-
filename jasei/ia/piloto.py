@@ -340,6 +340,18 @@ def _renovar_sonda(fab, conta, gu):
 def decidir(tarefa, *, interativo, agora=None, tamanho=None, restricoes=None,
             _grupo_exigido=None, _leitura_minima=None):
     """Escolhe e reserva na mesma seção crítica, com leitura sob demanda fora da trava."""
+    return _decidir(tarefa, interativo=interativo, agora=agora, tamanho=tamanho, restricoes=restricoes,
+                    reservar=True, _grupo_exigido=_grupo_exigido, _leitura_minima=_leitura_minima)
+
+
+def consultar(tarefa, *, interativo, agora=None, tamanho=None, restricoes=None):
+    """13/12/2026 (dono): verifica as ofertas antes do preparo, sem ocupar cota."""
+    return _decidir(tarefa, interativo=interativo, agora=agora, tamanho=tamanho, restricoes=restricoes,
+                    reservar=False)
+
+
+def _decidir(tarefa, *, interativo, agora, tamanho, restricoes, reservar,
+             _grupo_exigido=None, _leitura_minima=None):
     if callable(_DECIDIR):
         d = _DECIDIR(tarefa, interativo=interativo, agora=agora, tamanho=tamanho, restricoes=restricoes)
         return _normalizar_simulada(d, tarefa, interativo=interativo, tamanho=tamanho,
@@ -439,6 +451,8 @@ def decidir(tarefa, *, interativo, agora=None, tamanho=None, restricoes=None,
                              reservas={c: r.copy() for c, r in _RESERVAS.items()}, reservas_grupo=reservas_g,
                              ofertas={(conta, modelo) for conta, modelo, _ in candidatas})
         if not d["ok"]:
+            return d
+        if not reservar:
             return d
         conta, modelo = d["conta"], d["modelo"]
         chave_cota = cotas.chave_grupo(cfg, conta, modelo)

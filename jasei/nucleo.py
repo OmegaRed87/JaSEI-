@@ -281,6 +281,7 @@ RETOMAR_AUTO_MIN = 15           # reinício no meio da rotina: sem resposta ao m
 ROTINA_ESPERA_LIMITE_MIN = 10   # limite do plano do Claude atingido: tenta de novo a cada N minutos, até ROTINA_FIM
 TIMEOUT_ANALISE_MIN = 20        # tempo máximo de uma análise (de um processo ou de um lote)
 TIMEOUT_PROFUNDA_MIN = 40       # tempo máximo da análise MINUCIOSA (Opus, com conferência técnica e internet): em
+MINUCIOSA_LOTE_ITENS = 25       # 13/12/2026 (dono): máximo de documentos e folhas pendentes por rodada.
 
                                 # 22/10/2026 a de 26.18.000003030-5 passou dos 20 min e foi interrompida sem gravar,
                                 # perdendo o trabalho. A profunda tem teto próprio; as demais seguem em 20.
