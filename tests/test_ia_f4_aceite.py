@@ -228,6 +228,8 @@ class AceiteFase4(unittest.TestCase):
         _, rot = RT.ler_interrupcao()
         self.assertIsNone(rot["espera_ia"])
         self.assertFalse(rot["em_curso"])
-        sem_ia, = [c.kwargs for c in self.evento.call_args_list if c.args[0] == "rotina_sem_ia"]
-        self.assertEqual((sem_ia["etapa"], sem_ia["item"], sem_ia["unidade"]), ("fila", SEGUNDO, self.unidade))
+        # 13/12/2026 (dono): a recusa no fim da fila é adiada e não segura as outras caixas (antes: rotina_sem_ia).
+        adiada, = [c.kwargs for c in self.evento.call_args_list if c.args[0] == "fila_noite_adiada"]
+        self.assertEqual((adiada["etapa"], adiada["processo"], adiada["unidade"]), ("fila", SEGUNDO, self.unidade))
+        self.assertFalse([c for c in self.evento.call_args_list if c.args[0] == "rotina_sem_ia"])
         self.assertFalse([c for c in self.evento.call_args_list if c.args[0] == "uso_noite_parada"])

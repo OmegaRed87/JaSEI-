@@ -1556,6 +1556,7 @@ def _analisar_na_queima(unidade, numero, comando, restricoes):
             if quando is None or AN._fila_noite_validada(numero, quando):
                 return False
         ok, erro = AN.analisar_processo_agora(numero, comando=comando, processo_travado=True, restricoes=restricoes)
+        avancou = erro == "parcial"     # 13/12/2026 (Astra): lote da profunda com progresso volta em 20 s, não em 5 min
         if isinstance(erro, AN.EsperaIA):
             agora = datetime.now()
             prazos = (_hora_local(hora) for hora in (erro.proxima_tentativa, erro.espera_ate))
@@ -1572,7 +1573,7 @@ def _analisar_na_queima(unidade, numero, comando, restricoes):
             preencher_pedidos_curtos(unidade, numero_alvo=numero, restricoes=restricoes)
         except Exception as erro:
             N.evento("erro", onde="pedido curto na queima diurna", processo=numero, erro=repr(erro)[:300])
-    return ok
+    return ok or avancou
 
 
 def queima_diurna(contas):

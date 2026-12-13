@@ -254,7 +254,7 @@ class QueimaDiurnaTests(unittest.TestCase):
             return 0, ""
 
         rodar = self.trocar(AN, "_rodar_etapas_minuciosa", side_effect=rodada)
-        self.assertFalse(RT.queima_diurna(CONTAS))
+        self.assertTrue(RT.queima_diurna(CONTAS))   # 13/12 (Astra): lote com progresso conta como feito (volta em 20 s)
         rodar.assert_called_once()
         self.assertFalse(N.analise_da_fila.ocupada())
         trava = RT.trava_processo(NUMERO)
