@@ -3995,18 +3995,32 @@ def so_triagem(numero):
 TRIAGENS_POR_NOITE = 20
 
 
+def triagens_antigas_fora_da_fila():
+    """Triagens da caixa que ainda não estão na fila da noite: o estoque de onde a fila é completada até 20."""
+    na_fila = {so_digitos(n) for n in ler_fila_da_noite()}
+    return [v for v in N.modulo_resumo().processos_na_caixa()
+            if so_digitos(v["Processo"]) not in na_fila
+            and not (v.get("_fora_comp") or v.get("_erro") or v.get("_nao_vis")) and so_triagem(v["Processo"])]
+
+
+def _estoque_triagens():
+    """13/12/2026 (dono): texto do estoque de triagens antigas para o painel da fila ('' se não der para contar)."""
+    try:
+        n = len(triagens_antigas_fora_da_fila())
+    except Exception:
+        return ""
+    return f" · estoque: {N.plural(n, 'triagem antiga', 'triagens antigas')} fora da fila" if n else ""
+
+
 def inscrever_triagens_antigas(limite=TRIAGENS_POR_NOITE):
     """04/12/2026: triagem antiga parada (sem movimento) nunca ganhava a leitura completa. Completa a fila da noite até
     `limite` com as triagens da caixa, por prioridade, prazo e tempo na unidade; a cota e a janela da rotina
     continuam valendo no laço. Não visualizado fica de fora (abrir registra o recebimento)."""
     resumo = N.modulo_resumo()
-    na_fila = {so_digitos(n) for n in ler_fila_da_noite()}
     vagas = limite - len(pendentes_da_noite())        # não acumula de uma noite para outra quando falta cota
     if vagas <= 0:
         return []
-    candidatas = [v for v in resumo.processos_na_caixa()
-                  if so_digitos(v["Processo"]) not in na_fila
-                  and not (v.get("_fora_comp") or v.get("_erro") or v.get("_nao_vis")) and so_triagem(v["Processo"])]
+    candidatas = triagens_antigas_fora_da_fila()
     candidatas.sort(key=lambda v: (resumo.ORDEM_PRIORIDADE.get(v["_prio"], 3),
                                    not resumo.prazo_urgente(v.get("_prazo")), -v["_dias"]))
     inscritas = [v["Processo"] for v in candidatas[:vagas]]          # número formatado, como o resto da fila
@@ -4261,7 +4275,7 @@ def analisar_fila_da_noite(*, tarefa_ocupada=False, recuperacao_diurna=False):
     if not tarefa_ocupada and not N.tarefa_atual().ocupar("análise dos processos da verificação de movimentações"):
         return                                   # outro pedido pegou a vaga: a fila fica para a próxima noite
     painel = N.Painel(f"Rotina da noite · {sei_unidades.ativa()} · "
-                     f"{N.plural(len(fila), 'processo')} da verificação de movimentações", "🌙")
+                     f"{N.plural(len(fila), 'processo')} na fila{_estoque_triagens()}", "🌙")
     tarefa = N.tarefa_atual()
     tarefa.painel = painel
     prazo_anterior = tarefa.prazo_claude
@@ -4331,7 +4345,8 @@ def analisar_fila_da_noite(*, tarefa_ocupada=False, recuperacao_diurna=False):
         return espera
     resto = [n for n in fila if n not in feitos]
     painel.concluir(f"Analisei {len(fila) - len(resto)} de {N.plural(len(fila), 'processo')}"
-                    + (f"; {N.plural(len(resto), 'fica', 'ficam')} para a próxima noite." if resto else "."))
+                    + (f"; {N.plural(len(resto), 'fica', 'ficam')} para a próxima noite" if resto else "")
+                    + f"{_estoque_triagens()}.")
 
 
 def _analisar_caixa_em_lotes(so_novidades=False, lotes_max=None, lote=None, pular_novidades=False, planilha=False,

@@ -55,6 +55,18 @@ class ConfiancaAnalisesTests(unittest.TestCase):
             self.assertEqual(AN.inscrever_triagens_antigas(2), [])
             guardar.assert_not_called()
 
+    def test_estoque_de_triagens_no_painel(self):
+        caixa = [{"Processo": "1"}, {"Processo": "2"}, {"Processo": "3", "_erro": True}, {"Processo": "4"}]
+        with (patch.object(AN.N, "modulo_resumo", return_value=R),
+              patch.object(R, "processos_na_caixa", return_value=caixa),
+              patch.object(AN, "ler_fila_da_noite", return_value={"1": "x"}),
+              patch.object(AN, "so_triagem", side_effect=lambda n: n != "4")):
+            self.assertEqual(AN._estoque_triagens(), " · estoque: 1 triagem antiga fora da fila")
+            with patch.object(AN, "so_triagem", return_value=False):
+                self.assertEqual(AN._estoque_triagens(), "")
+        with patch.object(AN, "triagens_antigas_fora_da_fila", side_effect=OSError("caixa")):
+            self.assertEqual(AN._estoque_triagens(), "")      # falha na contagem não derruba o painel
+
     def test_inscricao_so_na_rotina_noturna_e_falha_nao_interrompe(self):
         with (patch.object(AN, "inscrever_triagens_antigas", side_effect=OSError("teste")) as inscrever,
               patch.object(AN, "pendentes_da_noite", return_value={}) as pendentes,
