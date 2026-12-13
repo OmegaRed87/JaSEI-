@@ -100,3 +100,20 @@ class TodasIAsRotulos(unittest.TestCase):
         painel.atualizar.assert_called_once_with(
             etapa="🧠 Claude 3 · Sonnet está redigindo o texto…", forcar=True,
         )
+
+
+class DoQueSeTrata(unittest.TestCase):
+    """13/12/2026 (dono): o cartão de uso diz em uma linha do que se trata."""
+
+    def test_linha_por_contexto(self):
+        prof = [{"tipo": "minuciosa"}]
+        self.assertEqual(Q._do_que_se_trata("AUTOMÁTICA", prof),
+                         "🔬 Aprofundadas automáticas, dentro dos limites de cota")
+        self.assertIn("triagem", Q._do_que_se_trata("AUTOMÁTICA", [{"tipo": "triagem"}, {"tipo": "minuciosa"}]))
+        self.assertTrue(Q._do_que_se_trata("ROTINA NOTURNA", [{"tipo": "analise"}]).startswith("🌙 Rotina da noite"))
+        self.assertTrue(Q._do_que_se_trata("PEDIDO DE MARIA", [{"tipo": "pergunta"}]).startswith("🙋"))
+        self.assertEqual(Q._do_que_se_trata("DIÁRIO OFICIAL", [{"tipo": "dom"}]), "")
+
+
+if __name__ == "__main__":
+    unittest.main()

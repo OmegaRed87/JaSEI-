@@ -589,9 +589,29 @@ def _bloco_ias(itens):
     return linhas
 
 
+def _do_que_se_trata(contexto, itens):
+    """13/12/2026 (dono): uma linha dizendo do que se trata o cartão, para não ficar sem saber o motivo do uso."""
+    tipos = list(dict.fromkeys(it.get("tipo") for it in itens))
+    if contexto == "AUTOMÁTICA":
+        if tipos == ["minuciosa"]:
+            return "🔬 Aprofundadas automáticas, dentro dos limites de cota"
+        nomes = ", ".join(ROTULO_CHAMADA.get(t, t or "outra chamada") for t in tipos)
+        return f"⚙️ Trabalho automático de dia ({nomes}), dentro dos limites de cota"
+    if contexto == "ROTINA NOTURNA":
+        nomes = ", ".join(ROTULO_CHAMADA.get(t, t or "outra chamada") for t in tipos)
+        return f"🌙 Rotina da noite: {nomes}"
+    if contexto == "APROFUNDAR TODAS":
+        return "🔬 Aprofundar todas, a pedido do administrador"
+    if contexto.startswith("PEDIDO DE"):
+        nomes = ", ".join(ROTULO_CHAMADA.get(t, t or "outra chamada") for t in tipos)
+        return f"🙋 Pedido feito no Telegram: {nomes}"
+    return ""
+
+
 def _montar_aviso_claude(contexto, dia, inicio_iso, itens, custo_por_conta, tk, agora):
     titulo = f"📊 <b>USO DAS IAs · {N.esc(contexto)} · {dia:%d/%m/%Y}</b>"
-    topo = "\n".join([titulo, *_bloco_ias(itens)])
+    linha = _do_que_se_trata(contexto, itens)
+    topo = "\n".join([titulo, *([N.esc(linha)] if linha else []), *_bloco_ias(itens)])
     cabs = []
     for it in itens:                  # o mesmo processo aparece uma vez, mesmo com IAs diferentes
         if it["cab"] not in cabs:

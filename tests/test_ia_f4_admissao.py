@@ -78,7 +78,7 @@ class MigracaoECatalogoTests(BaseF4Tests):
             self.assertEqual(sum(c.args[0] == arq for c in gravar.call_args_list), 1)
         salvo = json.loads(arq.read_text())
         self.assertEqual(salvo["versao"], 3)
-        self.assertEqual(salvo["camadas"], {"padrao": ["terra", "neon", "sonnet", "hydrogen", "extra"],
+        self.assertEqual(salvo["camadas"], {"padrao": ["terra", "neon_medium", "sonnet", "hydrogen", "extra"],
                                            "ponta": ["astra63", "opus", "neon", "extra"]})
         self.assertEqual(salvo["tarefas"], {**catalogo.PADRAO["tarefas"], "customizada": "ponta"})
         for campo in ("contas", "modelos", "ofertas_desligadas", "novos_ignorados"):
@@ -218,16 +218,16 @@ class GrupoCotaTests(BaseF4Tests):
         self.mock(descoberta, "ler_inventario", return_value={
             "contas": {
                 "agy": {"modelos": ["Gemini 4 Hydrogen (High)"]},
-                "agy2": {"modelos": ["Gemini 4 Neon (High)"]},
+                "agy2": {"modelos": ["Gemini 4 Neon (Medium)"]},
             }
         })
         self.mock(historico, "custo_previsto", side_effect=lambda modelo, *a, **k: (
-            {"janela": 0.10, "semana": 0.02} if modelo == "neon" else {"janela": 0.04, "semana": 0.01}))
+            {"janela": 0.10, "semana": 0.02} if modelo == "neon_medium" else {"janela": 0.04, "semana": 0.01}))
         # Neon reserva 0.10 da janela para o grupo, cujo teto interativo é 0.99.
         with piloto.chamada("analise", interativo=True, agora=AGORA, restricoes={"contas": ["agy2"]}) as d1:
             self.assertTrue(d1["ok"])
             self.assertEqual(d1["conta"], "agy2")
-            self.assertEqual(d1["modelo"], "neon")
+            self.assertEqual(d1["modelo"], "neon_medium")   # 13/12: Neon Medium na padrão
             self.assertEqual(d1["grupo_cota"], "agy")
 
             # Leitura 0.88 + reserva 0.10 + Hydrogen 0.04 ultrapassam 0.99.

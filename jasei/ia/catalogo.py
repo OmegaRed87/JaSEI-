@@ -26,6 +26,8 @@ PADRAO = {
         "haiku": {"fabricante": "claude", "id_cli": "haiku", "ligado": True},
         "carbon": {"fabricante": "gemini", "id_cli": "Gemini 4 Carbon (Medium)", "grupo": "Gemini Models", "ligado": True},
         "neon": {"fabricante": "gemini", "id_cli": "Gemini 4 Neon (High)", "grupo": "Gemini Models", "ligado": True},
+        # 13/12/2026 (dono): Neon Medium na camada padrão; o High fica para a ponta
+        "neon_medium": {"fabricante": "gemini", "id_cli": "Gemini 4 Neon (Medium)", "grupo": "Gemini Models", "ligado": True},
         "hydrogen": {"fabricante": "gemini", "id_cli": "Gemini 4 Hydrogen (High)", "grupo": "Gemini Models", "ligado": True},
         "astra63": {"fabricante": "codex", "id_cli": "gpt-6.3-astra", "ligado": True},
         "astra": {"fabricante": "codex", "id_cli": "gpt-6.2-astra", "ligado": True},
@@ -35,7 +37,7 @@ PADRAO = {
     },
     # 13/12/2026 (dono): duas camadas para as tarefas do robô.
     "camadas": {
-        "padrao": ["terra", "neon", "sonnet", "hydrogen"],
+        "padrao": ["terra", "neon_medium", "sonnet", "hydrogen"],
         "ponta": ["astra63", "opus", "neon"],
     },
     "tarefas": {
