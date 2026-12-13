@@ -638,8 +638,9 @@ def linhas_gestao_ia(gestao):
         total = sum(por_caixa.values())
         caixas = " · ".join(f"{sigla} {quantidade}" for sigla, quantidade in por_caixa.items())
         detalhe = f" ({caixas})" if caixas else ""
+        hora = f" às {fila['as']}" if fila.get("as") else ""
         linhas = [f"Fila de aprofundamento: {plural(total, 'processo', 'processos')}{detalhe}, "
-                  f"{fila['em_andamento']} em andamento"]
+                  f"{fila['em_andamento']} em andamento{hora}"]
     problemas = gestao["problemas"]
     if problemas:
         linhas.append("Contas de IA com problema")

@@ -108,7 +108,7 @@ class RevisaoCodex(unittest.TestCase):
 
         with (
             patch.object(RT, 'candidatos_minuciosa', return_value=[('GEREST', NUMERO)]),
-            patch.object(RT, '_candidatos_da_unidade', return_value=[NUMERO]),
+            patch.object(RT, '_candidato_profunda_ainda_pendente', return_value=True),
             patch.object(AN, 'dentro_da_rotina', return_value=True),
             patch.object(AN, 'analisar_processo_agora', side_effect=analisar),
             patch.object(AN, 'corte_de_memoria', return_value=object()),

@@ -185,6 +185,27 @@ class OnboardingTests(unittest.TestCase):
         self.assertEqual({}, perfis.ler()["contas"])
         self.assertNotIn("agy3", AG.CONTAS)
 
+    def test_cadastro_gemini_inclui_medium_do_inventario_ao_copiar_conta_antiga(self):
+        home = self._criar_candidato_agy3()
+        cfg = catalogo.ler()
+        cfg["contas"]["agy2"]["modelos"] = ["neon"]
+        catalogo.gravar(cfg)
+        high, medium = "Gemini 4 Neon (High)", "Gemini 4 Neon (Medium)"
+        sessao = {"candidato": {"fabricante": "gemini", "home": home, "estado_cli": home / ".gemini",
+                                "bin": AG.CONTAS["agy"]["bin"]},
+                  "conta": "agy3", "cota": {"lido_em": AGORA.isoformat()},
+                  "modelos_draft": onboarding._preparar_modelos_draft([high, medium], "gemini", cfg)}
+        self.assertTrue(onboarding._aplicar_copia(sessao, "agy2", cfg))
+        self.assertTrue(sessao["modelos_draft"][1]["ligado"])
+        # Um rascunho aberto antes da descoberta ainda pode conter só o High.
+        sessao["modelos_draft"].pop()
+        inventario = {"contas": {"agy3": {"modelos": [high, medium]}}}
+        with patch.object(catalogo, "ler_inventario", return_value=inventario):
+            onboarding._salvar_rascunho(1001, sessao)
+        cfg = catalogo.ler()
+        self.assertEqual(cfg["contas"]["agy3"]["modelos"], ["neon", "neon_medium"])
+        self.assertIn(("agy3", "neon_medium"), catalogo.ofertas(cfg, "analise", inventario))
+
     def test_conta_em_teste_so_aparece_na_camada_padrao_e_respeita_70_pct(self):
         cfg = deepcopy(catalogo.PADRAO)
         for c, d in cfg["contas"].items():

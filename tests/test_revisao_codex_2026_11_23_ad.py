@@ -143,12 +143,11 @@ class TestRevisaoCodex20261123AD(unittest.TestCase):
         with TemporaryDirectory() as tmp, patch.object(AN, "arq_fila_noite", return_value=Path(tmp) / "fila.json"):
             AN.guardar_para_a_noite(["já analisado"])
 
-            def consultar():
+            def classificar(entradas, novas):
                 AN.guardar_para_a_noite(["novo"])
-                return {}
+                return {}, list(entradas)
 
-            with (patch.object(AN, "pendentes_da_noite", side_effect=consultar),
-                  patch.object(AN, "_fila_noite_validada", return_value=True),
+            with (patch.object(AN, "_classificar_fila_da_noite", side_effect=classificar),
                   patch.object(AN, "inscrever_triagens_antigas", return_value=[])):   # 04/12/2026: só a concorrência
                 AN.analisar_fila_da_noite()
             self.assertEqual(set(AN.ler_fila_da_noite()), {"novo"})

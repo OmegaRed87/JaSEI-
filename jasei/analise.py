@@ -6,7 +6,7 @@ import hashlib
 from copy import deepcopy
 from inspect import signature
 import sei_unidades
-from sei_resumo import preservar_distribuicao, somente_registros_distribuicao, tem_analise
+from sei_resumo import ler_json_objeto, preservar_distribuicao, somente_registros_distribuicao, tem_analise
 from sei_texto import documento_editavel, so_digitos  # noqa: E402
 from sei_arquivo import gravar_atomico
 from sei_resumo import (REFERENCIA_CONTEXTO_RELACIONADOS, RE_LEITURA_FALTOU, achar_pasta_relacionada,
@@ -371,6 +371,7 @@ def carimbar_arquivo(arq, modelo_se_faltar=False, profunda=None, *, pedido_ia=No
     gravado = datetime.fromtimestamp(mtime).strftime("%Y-%m-%d %H:%M")
     a = json.loads(arq.read_text(encoding="utf-8"))
     if somente_registros_distribuicao(a):
+        RT.invalidar_fila_profundas()
         return
     # Uma análise nova substitui a marca econômica dos arquivos antigos.
     a.pop("economica", None)
@@ -401,6 +402,7 @@ def carimbar_arquivo(arq, modelo_se_faltar=False, profunda=None, *, pedido_ia=No
     mover_leituras_para_confianca(a)                  # M-20261107-8
     travada = travar_confianca(a)
     N._gravar_json_atomico(arq, a, indent=2)
+    RT.invalidar_fila_profundas()
     try:
         # 04/12/2026: guarda o nível efetivamente gravado para calibração.
         historico = sei_unidades.raiz() / "estado" / "_confianca_historico.jsonl"
@@ -3327,7 +3329,11 @@ def guardar_para_a_noite(numeros):
 
 
 def analise_desde(numero, quando):
-    arq = (pasta_do_processo(numero) or Path("/nao")) / "analise.json"
+    return _analise_da_pasta_desde(pasta_do_processo(numero), quando)
+
+
+def _analise_da_pasta_desde(pasta, quando):
+    arq = (pasta or Path("/nao")) / "analise.json"
     try:
         return arq.exists() and datetime.fromtimestamp(arq.stat().st_mtime) >= datetime.fromisoformat(quando)
     except Exception:
@@ -3353,19 +3359,25 @@ def _triagens_antigas_fora_da_fila():
     """Devolve a prioridade e o número formatado de cada triagem elegível."""
     na_fila = {so_digitos(n) for n in ler_fila_da_noite()}
     resumo = N.modulo_resumo()
-    for pasta in resumo.pastas_da_caixa():
-        dados = ler_json(pasta / "dados.json")
-        numero = dados.get("numero", "")
-        digitos = so_digitos(numero)
-        if not digitos or digitos in na_fila or dados.get("em_caixa") is False:
+    for pasta in resumo.pastas_da_caixa(ao_erro=lambda n, e: RT.evento_falha_item_noite("fila", n, e)):
+        if so_digitos(pasta.name) in na_fila:
             continue
-        if not dados.get("andamentos") and (dados.get("nao_visualizado")
-                                              or "Erro na coleta" in (dados.get("observacao") or "")):
-            continue
-        analise = _ler_analise_da_pasta(pasta)
-        if resumo.profundidade_de(analise) == "triagem" and not resumo.fora_da_competencia(analise):
-            na_fila.add(digitos)
-            yield chave_fila(analise, dados), numero
+        try:
+            dados = ler_json_objeto(pasta / "dados.json")
+            numero = dados.get("numero", "")
+            digitos = so_digitos(numero)
+            if not digitos or digitos in na_fila or dados.get("em_caixa") is False:
+                continue
+            if not dados.get("andamentos") and (dados.get("nao_visualizado")
+                                                  or "Erro na coleta" in (dados.get("observacao") or "")):
+                continue
+            analise = ler_json_objeto(pasta / "analise.json", opcional=True)
+            if resumo.profundidade_de(analise) == "triagem" and not resumo.fora_da_competencia(analise):
+                prioridade = chave_fila(analise, dados)
+                na_fila.add(digitos)
+                yield prioridade, numero
+        except (OSError, ValueError, TypeError) as erro:
+            RT.evento_falha_item_noite("fila", pasta.name, erro)
 
 
 def chave_fila(analise, dados):
@@ -3385,8 +3397,12 @@ def chave_fila(analise, dados):
 def _chave_fila_da_pasta(pasta):
     if not pasta:
         return chave_fila({}, {})
-    dados = ler_json(pasta / "dados.json")
-    analise = _ler_analise_da_pasta(pasta)
+    dados = ler_json_objeto(pasta / "dados.json", opcional=True)
+    analise = ler_json_objeto(pasta / "analise.json", opcional=True)
+    return _chave_da_analise_na_fila(pasta, analise, dados)
+
+
+def _chave_da_analise_na_fila(pasta, analise, dados):
     if not analise or somente_registros_distribuicao(analise):
         anterior = ler_json(pasta / "analise_anterior.json")
         analise = anterior if isinstance(anterior, dict) else {}
@@ -3397,9 +3413,11 @@ def chave_fila_processo(numero):
     return _chave_fila_da_pasta(pasta_do_processo(numero))
 
 
-def inscrever_triagens_antigas(*, com_chave=False):
+def inscrever_triagens_antigas(*, com_chave=False, ordenar=True):
     """Inscreve todas as triagens elegíveis por prioridade. A execução obedece à cota e ao horário."""
-    candidatas = sorted(_triagens_antigas_fora_da_fila(), key=lambda item: item[0])
+    candidatas = list(_triagens_antigas_fora_da_fila())
+    if ordenar:
+        candidatas.sort(key=lambda item: item[0])
     inscritas = [numero for _, numero in candidatas]
     if inscritas:
         guardar_para_a_noite(inscritas)
@@ -3407,25 +3425,43 @@ def inscrever_triagens_antigas(*, com_chave=False):
 
 
 def _fila_noite_validada(numero, quando):
-    analise = _ler_analise_do_processo(numero)
+    pasta = pasta_do_processo(numero)
+    return bool(pasta) and _analise_atende_fila(pasta, _ler_analise_da_pasta(pasta), quando)
+
+
+def _analise_atende_fila(pasta, analise, quando):
     pedido = analise.get("pedido")
     return (isinstance(pedido, str) and bool(pedido.strip()) and not analise.get("economica")
-            and N.modulo_resumo().profundidade_de(analise) != "triagem" and analise_desde(numero, quando))
+            and N.modulo_resumo().profundidade_de(analise) != "triagem" and _analise_da_pasta_desde(pasta, quando))
 
 
 def pendentes_da_noite():
     """Da fila da noite, quem ainda espera a análise completa: sem análise desde que entrou na fila, ou só com a
     triagem inicial da verificação de movimentações (2026-11-12.4: ela não dispensa a leitura completa)."""
-    # Análises econômicas antigas ainda aguardam uma análise completa.
     fila = ler_fila_da_noite()
-    pendentes = {}
+    pendentes, _ = _classificar_fila_da_noite(fila, {}, com_prioridade=False)
+    return {numero: fila[numero] for numero in pendentes}
+
+
+def _classificar_fila_da_noite(fila, novas, *, com_prioridade=True):
+    pendentes, resolvidos = {}, []
     for numero, inscricao in fila.items():
         try:
-            if pasta_do_processo(numero) and not _fila_noite_validada(numero, inscricao):
-                pendentes[numero] = inscricao
+            if numero in novas:
+                pendentes[numero] = novas[numero]
+                continue
+            pasta = pasta_do_processo(numero)
+            if not pasta:
+                continue
+            dados = ler_json_objeto(pasta / "dados.json")
+            analise = ler_json_objeto(pasta / "analise.json", opcional=True)
+            if _analise_atende_fila(pasta, analise, inscricao):
+                resolvidos.append(numero)
+            else:
+                pendentes[numero] = _chave_da_analise_na_fila(pasta, analise, dados) if com_prioridade else None
         except Exception as falha:
             RT.evento_falha_item_noite("fila", numero, falha)
-    return pendentes
+    return pendentes, resolvidos
 
 
 def retirar_resolvidos_da_fila(entradas):
@@ -3447,8 +3483,13 @@ def pasta_em_caixa(numero):
     if not pasta:
         return None
     resumo = N.modulo_resumo()
-    if (resumo.estado_do_processo(numero).get("em_caixa") is not False
-            and resumo.ler_json(pasta / "dados.json").get("em_caixa") is not False):
+    try:
+        dados = ler_json_objeto(pasta / "dados.json")
+        ler_json_objeto(pasta / "analise.json", opcional=True)
+    except (OSError, ValueError) as erro:
+        RT.evento_falha_item_noite("fila", numero, erro)
+        return None
+    if (resumo.estado_do_processo(numero).get("em_caixa") is not False and dados.get("em_caixa") is not False):
         return pasta
 
 
@@ -3458,7 +3499,14 @@ CARTOES_DA_LEVE_MAX = 6         # cartões no índice da verificação de movime
 def _executar_lote(tipo, argumento, alvos, painel, pode_continuar, *, somente_gravadas=False, progresso=None, na_rotina=False):
     pendentes = [(numero, pasta) for numero, pasta in alvos if pasta]
     if tipo != "triagem":
-        pendentes.sort(key=lambda item: _chave_fila_da_pasta(item[1]))
+        ordenados = []
+        for numero, pasta in pendentes:
+            try:
+                ordenados.append((_chave_fila_da_pasta(pasta), numero, pasta))
+            except (OSError, ValueError) as falha:
+                RT.evento_falha_item_noite("novidades", numero, falha)
+        ordenados.sort(key=lambda item: item[0])
+        pendentes = [(numero, pasta) for _, numero, pasta in ordenados]
     # 2026-12-08 (dono): cada processo elegível recebe sua própria oferta no piloto.
     comando = "triar-processo.md" if tipo == "triagem" else "analisar-processo.md"
 
@@ -3474,8 +3522,15 @@ def _executar_lote(tipo, argumento, alvos, painel, pode_continuar, *, somente_gr
         if (i and tarefa is N.analise_da_fila and not FP.ceder(tarefa, lambda: not pode_continuar())):
             return -3, "Análise interrompida ou fora do horário da rotina."
         try:
-            if tipo == "triagem" and tem_analise(pasta):
-                continue
+            if tipo == "triagem":
+                try:
+                    ler_json_objeto(pasta / "dados.json", opcional=True)
+                    ler_json_objeto(pasta / "analise.json", opcional=True)
+                except (OSError, ValueError) as falha:
+                    RT.evento_falha_item_noite(etapa, numero, falha)
+                    continue
+                if tem_analise(pasta):
+                    continue
             if tipo != "triagem" and somente_gravadas:
                 coleta, analise = pasta / "dados.json", pasta / "analise.json"
                 if coleta.exists() and tem_analise(pasta) and analise.stat().st_mtime_ns >= coleta.stat().st_mtime_ns:
@@ -3606,47 +3661,45 @@ def cartoes_da_leve(novos, triados):
 
 def analisar_fila_da_noite(*, tarefa_ocupada=False, recuperacao_diurna=False, progresso=None):
     """Rotina: analisa os processos que a conferência leve coletou de dia e deixou para a noite."""
+    novas = {}
     if not recuperacao_diurna:
         try:
-            inscrever_triagens_antigas()
+            novas = {n: chave for chave, n in inscrever_triagens_antigas(com_chave=True, ordenar=False)}
         except Exception as e:
             print(f"(inscrição de triagens antigas: {e})", flush=True)
     antes = ler_fila_da_noite()
-    pendentes = pendentes_da_noite()
-    resolvidos, prioridades = [], {}
-    for numero, inscricao in antes.items():
-        if numero in pendentes:
-            continue
-        try:
-            if _fila_noite_validada(numero, inscricao):
-                resolvidos.append(numero)
-        except Exception as falha:
-            RT.evento_falha_item_noite("fila", numero, falha)
-    for numero in pendentes:
-        try:
-            prioridades[numero] = chave_fila_processo(numero)
-        except Exception as falha:
-            RT.evento_falha_item_noite("fila", numero, falha)
+    prioridades, resolvidos = _classificar_fila_da_noite(antes, novas)
     fila = sorted(prioridades, key=prioridades.__getitem__)
-    if not fila:
+    if resolvidos or not fila:
         with FILA_NOITE_TRAVA:
-            atual = {n: q for n, q in ler_fila_da_noite().items() if n not in resolvidos or antes.get(n) != q}
+            retiraveis = set(resolvidos)
+            atual = {n: q for n, q in ler_fila_da_noite().items() if n not in retiraveis or antes.get(n) != q}
             if atual:
                 N._gravar_json_atomico(arq_fila_noite(), {"processos": atual})
             else:
                 arq_fila_noite().unlink(missing_ok=True)
+    if not fila:
+        return
+    if (N.tarefa_atual().parar or N.KILL["ativo"]
+            or not recuperacao_diurna and not dentro_da_rotina(margem_min=5)):
         return
     if not tarefa_ocupada and not N.tarefa_atual().ocupar("análise dos processos da verificação de movimentações"):
         return                                   # outro pedido pegou a vaga: a fila fica para a próxima noite
-    painel = N.Painel(f"Rotina da noite · {sei_unidades.ativa()} · "
-                     f"{N.plural(len(fila), 'processo')} na fila", "🌙")
     tarefa = N.tarefa_atual()
-    tarefa.painel = painel
     prazo_anterior = tarefa.prazo_claude
     feitos, recusas, coube = [], [], False
     fila_anterior = getattr(N.ATUAL, "fila_da_noite", False)
     N.ATUAL.fila_da_noite = True
     try:
+        tamanho = {"arquivos": 0, "bytes": 0}
+        decisao = piloto.consultar("analise", interativo=False, tamanho=tamanho)
+        if not decisao["ok"]:
+            espera = EsperaIA(decisao, tarefa="analise", etapa="fila", tamanho=tamanho)
+            RT.adiar_fila_sem_ia(espera, "fila")
+            return espera
+        painel = N.Painel(f"Rotina da noite · {sei_unidades.ativa()} · "
+                         f"{N.plural(len(fila), 'processo')} na fila", "🌙")
+        tarefa.painel = painel
         if not recuperacao_diurna:
             tarefa.prazo_claude = fim_da_noite().timestamp()
         for i, n in enumerate(fila, 1):
@@ -3686,7 +3739,7 @@ def analisar_fila_da_noite(*, tarefa_ocupada=False, recuperacao_diurna=False, pr
             N.tarefa_atual().liberar()
     with FILA_NOITE_TRAVA:                       # relê: tira só o que analisou, sem perder o que entrou no meio
         atual = ler_fila_da_noite()
-        for n in feitos + resolvidos:
+        for n in feitos:
             if atual.get(n) == antes.get(n):
                 atual.pop(n, None)
         N._gravar_json_atomico(arq_fila_noite(), {"processos": atual})

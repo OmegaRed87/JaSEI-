@@ -39,23 +39,23 @@ class ConfiancaAnalisesTests(unittest.TestCase):
         esperadas = [f"26.18.{n:09d}-1" for n in range(26, 1, -1)]
         with (patch.object(AN.N, "modulo_resumo", return_value=R),
               patch.object(R, "pastas_da_caixa", return_value=pastas),
-              patch.object(AN, "_ler_analise_da_pasta", wraps=AN._ler_analise_da_pasta) as ler):
+              patch.object(AN, "ler_json_objeto", wraps=AN.ler_json_objeto) as ler):
             self.assertEqual(AN.inscrever_triagens_antigas(), esperadas)
-            self.assertEqual(ler.call_count, 26)
+            self.assertEqual(sum(c.args[0].name == "analise.json" for c in ler.call_args_list), 26)
             self.assertEqual(list(AN.ler_fila_da_noite()), [ja_inscrita, *esperadas])
             self.assertEqual(AN.inscrever_triagens_antigas(), [])
-            self.assertEqual(ler.call_count, 27)
+            self.assertEqual(sum(c.args[0].name == "analise.json" for c in ler.call_args_list), 27)
 
     def test_inscricao_so_na_rotina_noturna_e_falha_nao_interrompe(self):
         with (patch.object(AN, "inscrever_triagens_antigas", side_effect=OSError("teste")) as inscrever,
-              patch.object(AN, "pendentes_da_noite", return_value={}) as pendentes,
+              patch.object(AN, "_classificar_fila_da_noite", return_value=({}, [])) as classificar,
               patch("builtins.print") as imprimir):
             AN.analisar_fila_da_noite(recuperacao_diurna=True)
             inscrever.assert_not_called()
             AN.analisar_fila_da_noite()
-            inscrever.assert_called_once_with()
+            inscrever.assert_called_once_with(com_chave=True, ordenar=False)
             imprimir.assert_called_once()
-            self.assertEqual(pendentes.call_count, 2)
+            self.assertEqual(classificar.call_count, 2)
 
     def test_trava_triagem_e_leituras_faltantes(self):
         a = {"profundidade": "Triagem inicial", "confianca": "media: motivo original"}

@@ -93,7 +93,7 @@ class AceiteFase4(unittest.TestCase):
         self.trocar(CM, "unidades_coletadas", lambda: [self.unidade])
         self.trocar(CM, "varredura_rodando", lambda: False)
         self.trocar(AN.R, "avisar_pessoal_da_analise", Mock())
-        self.trocar(AN, "inscrever_triagens_antigas", Mock())
+        self.trocar(AN, "inscrever_triagens_antigas", Mock(return_value=[]))
         self.trocar(RT, "aprofundar_ate_o_fim", Mock(return_value=(0, 0)))
         self.trocar(RT.PZ, "conferir_pontos_da_noite", Mock())
         self.trocar(RT, "manutencao_da_rotina", Mock(return_value=""))

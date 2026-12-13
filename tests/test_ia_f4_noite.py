@@ -84,9 +84,8 @@ class NoiteF4(BaseF4):
         fila = {NUMERO: "1", PRIMEIRA: "1", TERCEIRA: "1"}
         arq = self.gravar("fila.json", {"processos": fila})
         self.mock(AN, "arq_fila_noite", return_value=arq)
-        self.mock(AN, "inscrever_triagens_antigas")
-        self.mock(AN, "pendentes_da_noite", return_value=fila)
-        self.mock(AN, "chave_fila_processo", new=list(fila).index)
+        self.mock(AN, "inscrever_triagens_antigas", return_value=[])
+        self.mock(AN, "_classificar_fila_da_noite", return_value=({n: i for i, n in enumerate(fila)}, []))
         self.mock(AN, "_chave_fila_da_pasta", return_value=0)
         falhas_e_sucesso = [AG.SlotIndisponivel("perdeu oferta"), RuntimeError("falha"), (True, "")]
         analisar = self.mock(AN, "analisar_processo_agora", side_effect=falhas_e_sucesso)
@@ -103,7 +102,7 @@ class NoiteF4(BaseF4):
         numeros = [NUMERO, PRIMEIRA, TERCEIRA]
         falhas_e_sucesso = [AG.SlotIndisponivel("perdeu oferta"), RuntimeError("falha")]
         self.mock(RT, "candidatos_minuciosa", return_value=[("DIRPPO", n) for n in numeros])
-        self.mock(RT, "_candidatos_da_unidade", return_value=numeros)
+        self.mock(RT, "_candidato_profunda_ainda_pendente", return_value=True)
         self.mock(RT.FP, "ceder", return_value=True)
         self.mock(AN, "analisar_processo_agora", side_effect=falhas_e_sucesso + [(True, "")])
         self.assertEqual(RT.aprofundar_ate_o_fim(Mock()), (1, 3))
@@ -285,9 +284,8 @@ class NoiteF4(BaseF4):
     def test_fila_leve_remove_apenas_publicados_e_adia_recusa_no_fim(self):
         fila = self.gravar("fila.json", {"processos": {PRIMEIRA: "1", NUMERO: "2", TERCEIRA: "3"}})
         self.mock(AN, "arq_fila_noite", return_value=fila)
-        self.mock(AN, "pendentes_da_noite", return_value={PRIMEIRA: "1", NUMERO: "2"})
-        self.mock(AN, "_fila_noite_validada", return_value=False)
-        self.mock(AN, "inscrever_triagens_antigas")
+        self.mock(AN, "_classificar_fila_da_noite", return_value=({PRIMEIRA: 0, NUMERO: 1}, []))
+        self.mock(AN, "inscrever_triagens_antigas", return_value=[])
         executar = self.mock(AN, "analisar_processo_agora", side_effect=[
             (True, ""), (False, AN.EsperaIA(PAUSA, item=NUMERO)),
         ])
@@ -295,13 +293,63 @@ class NoiteF4(BaseF4):
         self.assertEqual(executar.call_count, 2)
         self.assertEqual(json.loads(fila.read_text())["processos"], {NUMERO: "2", TERCEIRA: "3"})
 
+    def test_pre_checa_fila_uma_vez_sem_abrir_painel_quando_nenhuma_conta_cabe(self):
+        entradas = {NUMERO: "2026-12-09T22:00:00", PRIMEIRA: "2026-12-09T22:00:00"}
+        fila = self.gravar("fila.json", {"processos": entradas})
+        self.mock(AN, "arq_fila_noite", return_value=fila)
+        self.mock(AN, "inscrever_triagens_antigas", return_value=[])
+        self.gravar("dados.json", {"numero": NUMERO})
+        localizar = self.mock(AN, "pasta_do_processo", return_value=self.pasta)
+        analisar = self.mock(AN, "analisar_processo_agora")
+        self.consultar.return_value = PAUSA
+        espera = AN.analisar_fila_da_noite(tarefa_ocupada=True)
+        self.assertEqual((espera.etapa, espera.espera_ate), ("fila", VIRADA))
+        self.consultar.assert_called_once_with("analise", interativo=False, tamanho={"arquivos": 0, "bytes": 0})
+        self.assertEqual([c.args[0] for c in localizar.call_args_list], list(entradas))
+        analisar.assert_not_called()
+        N.Painel.assert_not_called()
+        self.assertEqual(json.loads(fila.read_text())["processos"], entradas)
+
+    def test_jsons_invalidos_pulam_so_o_processo_na_inscricao_ordenacao_e_fila(self):
+        self.mock(sei_unidades, "raiz", return_value=self.base)
+        dia = self.base / "caixa" / "2026-12-09"
+        dia.mkdir(parents=True)
+        (dia / "_indice.tsv").touch()
+        entradas, pastas = {}, {}
+        formatos = ["[]", "null", "{"]
+        for i, (arquivo, texto) in enumerate((a, t) for a in ("dados.json", "analise.json") for t in formatos):
+            numero = f"26.18.00000000{i+2}-1"
+            pasta = dia / numero
+            pasta.mkdir()
+            (pasta / "dados.json").write_text(json.dumps({"numero": numero}))
+            (pasta / "analise.json").write_text(json.dumps({"profundidade": "triagem", "pedido": "Pedido"}))
+            (pasta / arquivo).write_text(texto)
+            pastas[numero] = pasta
+            entradas[numero] = "2026-12-09T22:00:00"
+        pastas[NUMERO] = dia / NUMERO
+        pastas[NUMERO].mkdir()
+        (pastas[NUMERO] / "dados.json").write_text(json.dumps({"numero": NUMERO}))
+        (pastas[NUMERO] / "analise.json").write_text(json.dumps({"profundidade": "triagem", "pedido": "Pedido"}))
+        self.assertEqual(AN.inscrever_triagens_antigas(), [NUMERO])
+        self.assertEqual(set(self.falhas_dos_itens("fila")), set(entradas))
+
+        N._gravar_json_atomico(AN.arq_fila_noite(), {"processos": {**AN.ler_fila_da_noite(), **entradas}})
+        self.mock(AN, "pasta_do_processo", side_effect=pastas.get)
+        analisar = self.mock(AN, "analisar_processo_agora", return_value=(True, ""))
+        AN.analisar_fila_da_noite(tarefa_ocupada=True)
+        self.assertEqual([c.args[0] for c in analisar.call_args_list], [NUMERO])
+        self.assertEqual(AN.ler_fila_da_noite(), entradas)
+        analisar.reset_mock()
+        AN._executar_lote("completa", "", pastas.items(), Mock(), lambda: True, na_rotina=True)
+        self.assertEqual([c.args[0] for c in analisar.call_args_list], [NUMERO])
+        self.assertEqual(set(self.falhas_dos_itens("novidades")), set(entradas))
+
     def test_fila_pula_recusados_uma_vez_e_devolve_menor_espera_quando_nenhum_cabe(self):
         # 12/12 (dono): o 26.18.000003464-5 (4.300 páginas) travou a fila da noite das 01:16 às 06:00
         fila = self.gravar("fila.json", {"processos": {NUMERO: "2", PRIMEIRA: "1"}})
         self.mock(AN, "arq_fila_noite", return_value=fila)
-        self.mock(AN, "pendentes_da_noite", return_value={NUMERO: "2", PRIMEIRA: "1"})
-        self.mock(AN, "_fila_noite_validada", return_value=False)
-        self.mock(AN, "inscrever_triagens_antigas")
+        classificar = self.mock(AN, "_classificar_fila_da_noite", return_value=({NUMERO: 0, PRIMEIRA: 1}, []))
+        self.mock(AN, "inscrever_triagens_antigas", return_value=[])
         self.mock(AN, "dentro_da_rotina", return_value=True)
         executar = self.mock(AN, "analisar_processo_agora", side_effect=[
             (False, AN.EsperaIA(PAUSA, item=NUMERO)), (True, ""),
@@ -311,7 +359,7 @@ class NoiteF4(BaseF4):
         self.assertEqual(json.loads(fila.read_text())["processos"], {NUMERO: "2"})
 
         quatro = {NUMERO: "2", PRIMEIRA: "1", TERCEIRA: "3", "26.18.000000004-4": "4"}
-        self.mock(AN, "pendentes_da_noite", return_value=quatro)
+        classificar.return_value = ({n: i for i, n in enumerate(quatro)}, [])
         executar = self.mock(AN, "analisar_processo_agora",
                              side_effect=[(False, AN.EsperaIA(
                                  {**PAUSA, "espera_ate": VIRADA + timedelta(minutes=3-i)}, item=n))
@@ -337,8 +385,9 @@ class NoiteF4(BaseF4):
         self.mock(CM.FP, "ceder", return_value=True)
         self.mock(AN.piloto, "ligado", return_value=False)
         self.mock(AN, "arq_fila_noite", side_effect=lambda: filas[sei_unidades.ativa()])
-        self.mock(AN, "pendentes_da_noite", side_effect=AN.ler_fila_da_noite)
-        self.mock(AN, "inscrever_triagens_antigas")
+        self.gravar("dados.json", {"numero": NUMERO})
+        self.mock(AN, "pasta_do_processo", return_value=self.pasta)
+        self.mock(AN, "inscrever_triagens_antigas", return_value=[])
         executar = self.mock(AN, "analisar_processo_agora", side_effect=lambda n, _: (
             (False, AN.EsperaIA(PAUSA, item=n)) if n == NUMERO else (True, "")))
         continuar = self.mock(RT, "rotina_continuar")
@@ -370,7 +419,7 @@ class NoiteF4(BaseF4):
     def test_profundas_adiam_primeira_recusa_e_analisam_as_duas_seguintes(self):
         numeros = [NUMERO, PRIMEIRA, TERCEIRA]
         self.mock(RT, "candidatos_minuciosa", return_value=[("DIRPPO", n) for n in numeros])
-        self.mock(RT, "_candidatos_da_unidade", return_value=numeros)
+        self.mock(RT, "_candidato_profunda_ainda_pendente", return_value=True)
         self.mock(RT.FP, "ceder", return_value=True)
         executar = self.mock(AN, "analisar_processo_agora", side_effect=lambda n, *_a, **_kw: (
             (False, AN.EsperaIA(PAUSA, item=n)) if n == NUMERO else (True, "")))
@@ -381,10 +430,46 @@ class NoiteF4(BaseF4):
         self.assertEqual((adiado["etapa"], adiado["processo"], adiado["unidade"]), ("profundas", NUMERO, "DIRPPO"))
         self.assertEqual(RT.ROTINA["repescar"], ["profundas"])
 
+    def test_profundas_monta_uma_vez_e_revalida_so_o_processo_escolhido(self):
+        self.mock(sei_unidades, "raiz", return_value=self.base)
+        unidade = sei_unidades.ativa()
+        self.mock(CM, "unidades_coletadas", return_value=[unidade])
+        self.mock(RT.FP, "ceder", return_value=True)
+        dia = self.base / "caixa" / "2026-12-09"
+        dia.mkdir(parents=True)
+        (dia / "_indice.tsv").touch()
+        pastas = {}
+        for n in (NUMERO, PRIMEIRA, TERCEIRA):
+            pasta = dia / n
+            pasta.mkdir()
+            (pasta / "dados.json").write_text(json.dumps({"numero": n, "andamentos": [], "documentos": []}))
+            (pasta / "analise.json").write_text(json.dumps({"profundidade": "completa", "pedido": "Pedido"}))
+            pastas[n] = pasta
+        N._gravar_json_atomico(RT.arq_profundas(), {})
+        listar = self.mock(RT, "_candidatos_da_unidade", wraps=RT._candidatos_da_unidade)
+        validar = self.mock(RT, "_candidato_profunda_ainda_pendente", wraps=RT._candidato_profunda_ainda_pendente)
+
+        def executar(n, *args, **kwargs):
+            if n == NUMERO:
+                (pastas[PRIMEIRA] / "analise.json").write_text(json.dumps({"profundidade": "minuciosa", "pedido": "Feito"}))
+                return False, AN.EsperaIA(PAUSA, item=n)
+            return True, ""
+
+        analisar = self.mock(AN, "analisar_processo_agora", side_effect=executar)
+        self.assertEqual(RT.aprofundar_ate_o_fim(Mock()), (1, 3))
+        listar.assert_called_once()
+        self.assertEqual([c.args[0] for c in validar.call_args_list], [NUMERO, PRIMEIRA, TERCEIRA])
+        self.assertEqual([c.args[0] for c in analisar.call_args_list], [NUMERO, TERCEIRA])
+        RT.candidatos_minuciosa()
+        listar.assert_called_once()
+        RT.registrar_profunda(pastas[PRIMEIRA])
+        self.assertEqual(RT.candidatos_minuciosa(), [(unidade, NUMERO), (unidade, TERCEIRA)])
+        self.assertEqual(listar.call_count, 2)
+
     def test_profundas_passam_por_quatro_recusas_antes_de_analisar(self):
         numeros = [PRIMEIRA, NUMERO, TERCEIRA, "26.18.000000004-4", "26.18.000000005-5"]
         self.mock(RT, "candidatos_minuciosa", return_value=[("DIRPPO", n) for n in numeros])
-        self.mock(RT, "_candidatos_da_unidade", return_value=numeros)
+        self.mock(RT, "_candidato_profunda_ainda_pendente", return_value=True)
         self.mock(RT.FP, "ceder", return_value=True)
         executar = self.mock(AN, "analisar_processo_agora", side_effect=lambda n, *_a, **_kw: (
             (True, "") if n == numeros[-1] else (False, AN.EsperaIA(PAUSA, item=n))))

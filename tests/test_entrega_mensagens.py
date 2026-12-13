@@ -142,13 +142,14 @@ class Mensagens(unittest.TestCase):
         d["chegadas"] = [{"numero": OUTRO, "de": "GEREST"}]
         pdf = Path("diario.pdf")
         rt = relatorios.RT
-        unidades = {"GEREST": ["1", "2"], "GERCON": ["3"], "DIRPPO": []}
+        unidades = {"GEREST": ["1", "2", "4"], "GERCON": ["3"], "DIRPPO": []}
+        self.enterContext(patch.object(nucleo, "BASE", self.raiz))
+        self.enterContext(patch.object(rt, "ROTINA", {"em_curso": False}))
+        self.enterContext(patch.object(rt, "_em_curso_profundas", return_value={("GEREST", "4")}))
 
-        def candidatos(*, em_andamento):
-            sigla = rt.sei_unidades.ativa()
-            if sigla == "GEREST":
-                em_andamento.add(("GEREST", "4"))
-            return unidades[sigla]
+        def candidatos(*, com_chave, incluir_em_curso):
+            self.assertTrue(com_chave and incluir_em_curso)
+            return [(i, n) for i, n in enumerate(unidades[rt.sei_unidades.ativa()])]
 
         for arquivo, pdf_ok, chat in ((pdf, True, 123), (pdf, True, 456)):
             ordem = Mock()
@@ -193,6 +194,32 @@ class Mensagens(unittest.TestCase):
                     self.assertNotIn("Fila de aprofundamento", relatorio)
                     self.assertNotIn("login revogado", relatorio)
                     listar.assert_not_called()
+
+    def test_diario_reusa_contagem_fresca_mede_recontagem_e_durante_noite_mostra_hora(self):
+        rt = relatorios.RT
+        relogio = Mock(return_value=100)
+        with (patch.object(nucleo, "BASE", self.raiz), patch.object(nucleo, "evento") as evento,
+              patch.object(rt, "ROTINA", {"em_curso": False}), patch.object(rt, "_FILA_PROFUNDAS", None),
+              patch.object(rt, "time", SimpleNamespace(monotonic=relogio)),
+              patch.object(rt.CM, "unidades_coletadas", return_value=["GEREST"]),
+              patch.object(rt, "_candidatos_da_unidade", return_value=[(0, NUM)]) as listar):
+            self.assertEqual(rt.resumo_fila_aprofundamento()["por_caixa"], {"GEREST": 1})
+            self.assertEqual(rt.resumo_fila_aprofundamento()["por_caixa"], {"GEREST": 1})
+            listar.assert_called_once()
+            evento.assert_called_once_with("rotina", etapa="fila_aprofundamento_diario", segundos=0)
+            relogio.return_value += 15 * 60
+            listar.return_value = [(0, NUM), (1, OUTRO)]
+            self.assertEqual(rt.resumo_fila_aprofundamento()["por_caixa"], {"GEREST": 2})
+            self.assertEqual(listar.call_count, 2)
+            self.assertEqual(evento.call_count, 2)
+
+            rt.invalidar_fila_profundas()
+            rt.ROTINA.update(em_curso=True, etapa="profundas")
+            fila = rt.resumo_fila_aprofundamento()
+            self.assertEqual(fila["por_caixa"], {"GEREST": 2})
+            self.assertRegex(diario.linhas_gestao_ia({"fila": fila, "problemas": {}})[0], r"2 processos.* às \d\d:\d\d$")
+            self.assertEqual(listar.call_count, 2)
+            self.assertEqual(evento.call_count, 2)
 
     def test_cartao_saida_e_revisao(self):
         reg = {"numero": NUM, "em_caixa": False,

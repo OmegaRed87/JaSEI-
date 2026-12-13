@@ -675,13 +675,15 @@ def modelo_indisponivel(saida):
 
 
 def classificar(rc, saida, conta="agy", agora=None):
+    from jasei.ia import saude
+
     if CONTAS[conta]["tipo"] == "codex":
         if rc and re.search(r"\b(?:usage|rate)[ -]limit\b|try again at\b", saida, re.I):
             return "cota", _prazo_cota_codex(saida, agora or datetime.now())
         # 2026-12-07 (dono): créditos do workspace acabaram; sem hora de volta, segura a conta por 12 h.
         if rc and re.search(r"out of credits|insufficient[_ ]quota", saida, re.I):
             return "cota", 12 * 3600
-        if rc and re.search(r"unauthenticated|authentication|not logged in|please (?:log|sign) in", saida, re.I):
+        if rc and saude.motivo_autenticacao(saida):
             return "auth", "O Codex não conseguiu autenticar a conta."
         return ("erro", f"O Codex terminou com código {rc}.") if rc else ("ok", "")
     for linha in saida.splitlines():
@@ -697,15 +699,24 @@ def classificar(rc, saida, conta="agy", agora=None):
                 segundos = sum(int(n) * {"h": 3600, "m": 60, "s": 1}[u.lower()]
                                for n, u in re.findall(r"(\d+)([hms])", prazo[1], re.I)) if prazo else 0
                 return "cota", segundos
-            if erro.get("status") in ("UNAUTHENTICATED", "PERMISSION_DENIED") or erro.get("error_code") in (401, 403):
+            if (erro.get("status") == "UNAUTHENTICATED" or str(erro.get("error_code")) == "401"
+                    or saude.motivo_autenticacao(linha)):
                 return "auth", "O Antigravity não conseguiu autenticar a conta."
+            if ((erro.get("status") == "PERMISSION_DENIED" or str(erro.get("error_code")) == "403")
+                    and _menciona_modelo(linha)):
+                return "modelo", "O Antigravity negou acesso ao modelo."
             return "erro", f"O Antigravity retornou um erro (código {rc})."
     if "auto-denied" in saida.lower():
         return "negado", "O Antigravity negou uma ferramenta exigida pelo roteiro."
-    if rc and re.search(r"unauthenticated|authentication (?:failed|required)|not logged in|please (?:log|sign) in",
-                        saida, re.I):
+    if rc and saude.motivo_autenticacao(saida):
         return "auth", "O Antigravity não conseguiu autenticar a conta."
+    if rc and re.search(r"\b403\b|PERMISSION_DENIED", saida, re.I) and _menciona_modelo(saida):
+        return "modelo", "O Antigravity negou acesso ao modelo."
     return ("erro", f"O Antigravity terminou com código {rc}.") if rc else ("ok", "")
+
+
+def _menciona_modelo(saida):
+    return re.search(r"\b(?:model(?:o|s|os)?|gemini[- ]\d|neon|hydrogen|carbon)\b|\bmodel_access_", saida, re.I)
 
 
 def _cotas():
@@ -1069,6 +1080,11 @@ def rodar(numero, pasta, roteiro, *, conta="agy", painel=None, modelo_pedido=Non
                     return (-3 if parar() else 1), mensagem or "Análise interrompida.", area
                 agora = datetime.now()
                 classe, detalhe = classificar(proc.returncode, saida, conta, agora)
+                if classe == "modelo":
+                    try:
+                        catalogo.suspender_oferta(conta, escolhido, agora)
+                    except OSError as erro:
+                        N.evento("erro", onde="suspender_oferta_ia", conta=conta, modelo=escolhido, erro=str(erro))
                 saude.registrar_chamada(decisao_piloto, codigo=proc.returncode, saida=saida, classe=classe, agora=agora)
                 comando_negado = cli == "Antigravity" and re.search(
                     r'no output produced[^\n]*required the "command" permission[^\n]*auto-denied', saida, re.I)
@@ -1101,7 +1117,7 @@ def rodar(numero, pasta, roteiro, *, conta="agy", painel=None, modelo_pedido=Non
                                    if US.nivel_de(N.chat_atual()) == "admin" else Q.aviso_limite_usuario(agora))
                     resultado = classe
                     if avulsa:
-                        if not troca_so_antes and (classe in ("cota", "auth")
+                        if not troca_so_antes and (classe in ("cota", "auth", "modelo")
                                                     or (classe == "erro" and modelo_indisponivel(saida))):
                             raise SlotIndisponivel(detalhe)
                         if classe == "ok":
@@ -1127,9 +1143,6 @@ def rodar(numero, pasta, roteiro, *, conta="agy", painel=None, modelo_pedido=Non
             try:
                 with saude.sondagem(conta, inicio_sonda, reverificar=False) as permitida:
                     uso = ler_uso(conta, grupo=grupo) if permitida else None
-            except AcessoRevogado as erro:
-                saude.registrar_leitura_invalida(conta, str(erro) or "acesso revogado", inicio_sonda)
-                uso = None
             except Exception:
                 uso = None
             leitura = cotas._normalizar_uso(uso, inicio_sonda) if isinstance(uso, dict) else {}

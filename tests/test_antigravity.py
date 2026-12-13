@@ -11,6 +11,7 @@ from unittest.mock import Mock, patch
 
 import sei_resumo
 from jasei import analise as AN, antigravity as AG, contas_claude as CC, nucleo as N, usuarios as US
+from jasei.ia import catalogo, saude
 
 NUMERO = "26.18.000000001-1"
 NOME = "26_18_000000001-1"
@@ -506,6 +507,39 @@ class AreaTests(unittest.TestCase):
                 self.assertEqual(codigo, 0 if livre else -3)
                 self.assertEqual(iniciar.call_count, int(livre))
                 self.assertEqual(popen.call_count, int(livre))
+
+    def test_403_de_modelo_suspende_so_a_oferta_por_doze_horas(self):
+        area = self.areas / NOME
+        area.mkdir(parents=True)
+        momento = datetime(2026, 12, 13, 10)
+        proc = Mock(returncode=3)
+        proc.poll.return_value = 3
+        proc.communicate.return_value = (
+            'AGY_ERROR: {"status":"PERMISSION_DENIED","error_code":403,"short_error":"Access to the Neon model denied"}',
+            None,
+        )
+        cfg = catalogo.PADRAO
+        modelo = cfg["modelos"]["neon_medium"]["id_cli"]
+        with (patch.object(N, "BASE", self.base), N.usar_tarefa(N.Tarefa()),
+              patch.object(AG, "datetime", wraps=datetime) as relogio,
+              patch.object(AG, "preparar_area", return_value=area), patch.object(AG, "pedido", return_value="pedido"),
+              patch.object(N, "vez_do_claude", return_value=nullcontext(True)),
+              patch.object(N, "enviar"),
+              patch.object(AG, "disponivel", return_value=True), patch.object(AG.subprocess, "Popen", return_value=proc)):
+            relogio.now.return_value = momento
+            for _ in range(3):
+                codigo, mensagem, _ = AG.rodar(NUMERO, self.pasta, ROTEIRO,
+                                             decisao_piloto={"conta": "agy", "id_cli": modelo})
+                self.assertEqual(codigo, 3)
+                self.assertIn("negou acesso ao modelo", mensagem)
+            self.assertEqual(saude.problemas(), {})
+            ofertas = catalogo.ofertas(cfg, "analise", {}, agora=momento)
+            self.assertNotIn(("agy", "neon_medium"), ofertas)
+            self.assertIn(("agy", "hydrogen"), ofertas)
+            self.assertIn(("agy2", "neon_medium"), ofertas)
+            self.assertIn(("agy", "neon_medium"), catalogo.ofertas(
+                cfg, "analise", {}, agora=momento + timedelta(hours=12)))
+        self.assertEqual(AG.classificar(3, 'AGY_ERROR: {"status":"PERMISSION_DENIED","error_code":403}')[0], "erro")
 
 
     def test_rodar_encerra_grupo_quando_tarefa_para(self):

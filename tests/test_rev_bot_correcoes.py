@@ -267,6 +267,7 @@ class FilaDaNoite(Base):
         for n in nums:
             pastas[n] = self.tmp / "caixa" / n
             pastas[n].mkdir(parents=True)
+            (pastas[n] / 'dados.json').write_text(json.dumps({'numero': n}))
         B.AN.guardar_para_a_noite(list(nums[:2]))
         vaga = []
 
@@ -279,6 +280,7 @@ class FilaDaNoite(Base):
             patch.object(B.AN, 'pasta_do_processo', side_effect=lambda n: pastas.get(n)),
             patch.object(B.AN, 'analisar_processo_agora', side_effect=analisar),
             patch.object(B.AN, 'dentro_da_rotina', return_value=True),
+            patch.object(B.AN.piloto, 'consultar', return_value={'ok': True}),
         ):
             B.AN.analisar_fila_da_noite()
         self.assertEqual(sorted(B.AN.ler_fila_da_noite()), sorted(nums))
@@ -289,11 +291,13 @@ class FilaDaNoite(Base):
         n = "26.18.000000001-0"
         pasta = self.tmp / "caixa" / n
         pasta.mkdir(parents=True)
+        (pasta / 'dados.json').write_text(json.dumps({'numero': n}))
         B.AN.guardar_para_a_noite([n])
         with (
             patch.object(B.AN, 'pasta_do_processo', return_value=pasta),
             patch.object(B.AN, 'analisar_processo_agora', return_value=(True, '')),
             patch.object(B.AN, 'dentro_da_rotina', return_value=True),
+            patch.object(B.AN.piloto, 'consultar', return_value={'ok': True}),
         ):
             B.AN.analisar_fila_da_noite()
         self.assertEqual(B.AN.ler_fila_da_noite(), {})
@@ -302,6 +306,7 @@ class FilaDaNoite(Base):
         n = "26.18.000000001-0"
         pasta = self.tmp / "caixa" / n
         pasta.mkdir(parents=True)
+        (pasta / 'dados.json').write_text(json.dumps({'numero': n}))
         B.AN.guardar_para_a_noite([n])
         B.N.tarefa.ocupar("pedido de um usuário")
         with patch.object(B.AN, "pasta_do_processo", return_value=pasta), \

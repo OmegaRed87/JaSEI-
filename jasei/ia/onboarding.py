@@ -516,6 +516,10 @@ def _aplicar_copia(sessao: dict, conta_ref: str, cfg: dict) -> bool:
     sessao["capacidade"] = float(dados_ref.get("capacidade", 1.0))
     desligadas = set(cfg.get("ofertas_desligadas") or ())
     modelos_ref = dados_ref.get("modelos")
+    if isinstance(modelos_ref, list):
+        modelos_ref = modelos_ref.copy()
+        catalogo.incluir_neon_medium({**dados_ref, "modelos": modelos_ref},
+                                     [m["id_cli"] for m in sessao["modelos_draft"] if not m.get("manual")])
     for m in sessao["modelos_draft"]:
         chave = m["chave"]
         permitido = modelos_ref is None or chave in modelos_ref
@@ -565,6 +569,10 @@ def _salvar_rascunho(chat: int, sessao: dict) -> None:
                 desligadas.append(oferta)
 
     conta_cfg["modelos"] = modelos_conta
+    inventariadas = catalogo.ler_inventario().get("contas")
+    registro = inventariadas.get(conta) if isinstance(inventariadas, dict) else None
+    if isinstance(registro, dict):
+        catalogo.incluir_neon_medium(conta_cfg, registro.get("modelos"))
     cfg["contas"][conta] = conta_cfg
     cfg["ofertas_desligadas"] = desligadas
 

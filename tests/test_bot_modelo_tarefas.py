@@ -150,7 +150,7 @@ class ModeloTests(unittest.TestCase):
             arquivo = pastas[0] / "analise.json"
             arquivo.write_text(json.dumps({"classificacao": casos["a"], "prioridade_motivo": "decisao_prazo", "profundidade": "completa"}))
             self.assertEqual(sei_bot.RT._candidatos_da_unidade(), ["1", "2", "4", "3"])
-            arquivo.write_text(json.dumps({"pedido": "Correção pendente", "profundidade": "triagem"}))
+            arquivo.write_text(json.dumps({"pedido": "Correção pendente", "profundidade": "triagem", "economica": True}))
             self.assertEqual(sei_bot.RT._candidatos_da_unidade(), ["2", "4", "3"])
             with patch.object(sei_bot.RT, "correcoes_pendentes", return_value={"1"}), \
                     patch.object(sei_bot.AN.piloto, "no_piloto", return_value=True), \

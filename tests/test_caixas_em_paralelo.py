@@ -262,7 +262,7 @@ class CaixasIguaisTests(unittest.TestCase):
         candidatos = []
         analisados = []
 
-        def listar(*, com_chave=False):
+        def listar(*, com_chave=False, incluir_em_curso=False):
             candidatos.append(U.ativa())
             return [((3,), NUMERO)] if com_chave else [NUMERO]
 
@@ -273,6 +273,7 @@ class CaixasIguaisTests(unittest.TestCase):
         esperado = [(s, NUMERO) for s in UNIDADES]
         with (
             patch.object(RT, '_candidatos_da_unidade', side_effect=listar),
+            patch.object(RT, '_candidato_profunda_ainda_pendente', return_value=True),
             patch.object(AN, 'dentro_da_rotina', return_value=True),
             patch.object(AN, 'analisar_processo_agora', side_effect=analisar),
             patch.object(RT.Q, 'janela_atual'),

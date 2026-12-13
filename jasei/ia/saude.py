@@ -4,6 +4,7 @@ from datetime import datetime, timedelta
 import json
 import re
 import threading
+from uuid import uuid4
 
 from jasei import nucleo as N
 from jasei.ia import catalogo
@@ -14,6 +15,9 @@ PRAZO_LEITURA = timedelta(hours=2)
 PRAZO_REVERIFICACAO = timedelta(hours=6)
 _TRAVA = threading.RLock()
 _EM_SONDA = set()
+_SONDADAS_NESTE_PROCESSO = set()
+_SESSAO = uuid4().hex
+ARQ_AVISOS = "ia_contas_avisos_pendentes.json"
 
 
 def _ler(nome):
@@ -42,10 +46,34 @@ def _gravar(nome, dados):
 def _avisar(conta, problema):
     texto = (f"⚠️ Conta de IA <b>{N.esc(conta)}</b> com problema: {N.esc(problema['motivo'])}."
              if problema else f"✅ Conta de IA <b>{N.esc(conta)}</b> recuperada.")
-    N.enviar(texto, html=True, chat=N.CHAT_ID)
+    return N.enviar(texto, html=True, chat=N.CHAT_ID)
 
 
-def _registrar(conta, agora, *, leitura=None, invalida_desde=None, lido_em=None, chamada=None):
+def _enviar_pendentes(avisos, conta):
+    while avisos.get(conta):
+        try:
+            if not _avisar(conta, avisos[conta][0]):
+                return
+        except Exception as erro:
+            N.evento("erro", onde="avisar_saude_ia", conta=conta, erro=str(erro))
+            return
+        avisos[conta].pop(0)
+        if not avisos[conta]:
+            del avisos[conta]
+        _gravar(ARQ_AVISOS, avisos)
+
+
+def reenviar_avisos():
+    with _TRAVA:
+        avisos = _ler(ARQ_AVISOS)
+        try:
+            for conta in list(avisos):
+                _enviar_pendentes(avisos, conta)
+        except OSError as erro:
+            N.evento("erro", onde="gravar_saude_ia", erro=str(erro))
+
+
+def _registrar(conta, agora, *, leitura=None, lido_em=None, chamada=None):
     """Uma leitura válida e uma chamada bem-sucedida são evidências de recuperação."""
     with _TRAVA:
         ativos, observacoes = problemas(), _ler(ARQ_OBSERVACOES)
@@ -54,7 +82,9 @@ def _registrar(conta, agora, *, leitura=None, invalida_desde=None, lido_em=None,
         estado = anterior.copy()
         agora_iso = agora.isoformat()
         if leitura:
-            estado.setdefault("invalida_desde", (invalida_desde or agora).isoformat())
+            if estado.get("sessao_leitura") != _SESSAO:
+                estado["sessao_leitura"] = _SESSAO
+                estado["invalida_desde"] = agora_iso
             estado["ultima_invalida"] = agora_iso
             estado["motivo_leitura"] = leitura
         if chamada:
@@ -68,7 +98,7 @@ def _registrar(conta, agora, *, leitura=None, invalida_desde=None, lido_em=None,
         if lido_em is not None:
             ultima_invalida = catalogo._parse_iso(estado.get("ultima_invalida"))
             if ultima_invalida is None or lido_em >= ultima_invalida.replace(microsecond=0):
-                for chave in ("invalida_desde", "ultima_invalida", "motivo_leitura"):
+                for chave in ("invalida_desde", "ultima_invalida", "motivo_leitura", "sessao_leitura"):
                     estado.pop(chave, None)
         recuperou = ativo and (
             (chamada and chamada[0] == "ok")
@@ -91,10 +121,16 @@ def _registrar(conta, agora, *, leitura=None, invalida_desde=None, lido_em=None,
             if novo != ativo:
                 if novo:
                     ativos[conta] = novo
+                    _SONDADAS_NESTE_PROCESSO.add((N.BASE, conta))
                 else:
                     ativos.pop(conta, None)
                 _gravar(ARQ_PROBLEMAS, ativos)
-                _avisar(conta, novo)
+                avisos = _ler(ARQ_AVISOS)
+                fila = avisos.setdefault(conta, [])
+                fila.append(novo)
+                _gravar(ARQ_AVISOS, avisos)
+                if len(fila) == 1:
+                    _enviar_pendentes(avisos, conta)
             if estado != anterior:
                 if estado:
                     observacoes[conta] = estado
@@ -105,8 +141,9 @@ def _registrar(conta, agora, *, leitura=None, invalida_desde=None, lido_em=None,
             N.evento("erro", onde="gravar_saude_ia", erro=str(erro))
 
 
-def registrar_leitura_invalida(conta, motivo, agora, *, desde=None):
-    _registrar(conta, agora, leitura=motivo, invalida_desde=desde)
+def registrar_leitura_invalida(conta, motivo, agora):
+    if motivo == "identidade da conta mudou" or motivo_autenticacao(motivo):
+        _registrar(conta, agora, leitura=motivo)
 
 
 def registrar_leitura_valida(conta, lido_em, agora):
@@ -115,14 +152,14 @@ def registrar_leitura_valida(conta, lido_em, agora):
 
 def motivo_autenticacao(saida):
     texto = saida or ""
-    if re.search(r"\b401\b|unauthenticated|unauthorized|authentication_error|authentication (?:failed|required)|"
+    if re.search(r"\b401\b|unauthenticated|authentication_error|authentication (?:failed|required)|"
                  r"not logged in|please (?:log|sign) in|please run /login|(?:login|token|session)[ _-]+"
                  r"(?:has expired|expired|revoked)|(?:invalid|revoked)[ _-]+(?:access[ _-]+)?token|"
                  r"refresh_token_reused|refresh token was already used|please log out and sign in|"
-                 r"(?:login|acesso) revogado|login expirado", texto, re.I):
+                 r"(?:login|acesso|token) revogado|login expirado|sem login|erro de autentica[çc][ãa]o", texto, re.I):
         return "falha de acesso/autenticação"
     if re.search(r"\b(?:account[ _-]+(?:is[ _-]+)?(?:blocked|disabled|suspended|deactivated)|"
-                 r"conta bloqueada)\b", texto, re.I) and not re.search(
+                 r"conta (?:bloqueada|desativada|suspensa))\b", texto, re.I) and not re.search(
                      r"\b(?:until|at[eé]|retry.after|resets? in|try again (?:at|in))\b", texto, re.I):
         return "conta bloqueada sem prazo"
     return ""
@@ -131,7 +168,7 @@ def motivo_autenticacao(saida):
 def registrar_chamada(decisao, *, codigo, saida="", classe=None, agora=None):
     if not decisao or not decisao.get("conta") or decisao.get("_simulada"):
         return
-    motivo = motivo_autenticacao(saida) if codigo and classe != "cota" else ""
+    motivo = motivo_autenticacao(saida) if codigo and classe not in ("cota", "modelo") else ""
     if classe == "auth":
         motivo = motivo or "falha de acesso/autenticação"
     resultado = "auth" if motivo else "ok" if not codigo else "erro"
@@ -141,12 +178,15 @@ def registrar_chamada(decisao, *, codigo, saida="", classe=None, agora=None):
 @contextmanager
 def sondagem(conta, agora, *, manual=False, reverificar=True):
     """Reserva a sondagem automática da conta e marca o início da reverificação."""
+    from jasei.antigravity import AcessoRevogado
+
     with _TRAVA:
         ativos = problemas()
         ativo = ativos.get(conta)
         ultima = catalogo._parse_iso(ativo.get("ultima_verificacao")) if ativo else None
-        permitida = conta not in _EM_SONDA and (manual or not ativo or
-                     (reverificar and (ultima is None or agora - ultima >= PRAZO_REVERIFICACAO)))
+        chave = N.BASE, conta
+        permitida = conta not in _EM_SONDA and (manual or not ativo or (reverificar and (
+            chave not in _SONDADAS_NESTE_PROCESSO or ultima is None or agora - ultima >= PRAZO_REVERIFICACAO)))
         if permitida and ativo:
             ativo["ultima_verificacao"] = agora.isoformat()
             try:
@@ -156,8 +196,17 @@ def sondagem(conta, agora, *, manual=False, reverificar=True):
                 permitida = manual
         if permitida:
             _EM_SONDA.add(conta)
+            _SONDADAS_NESTE_PROCESSO.add(chave)
     try:
         yield permitida
+    except AcessoRevogado as erro:
+        if permitida:
+            motivo = str(erro) or "acesso revogado"
+            _registrar(conta, agora, leitura=motivo, chamada=("auth", motivo))
+        raise
+    else:
+        if permitida:
+            _registrar(conta, agora, chamada=("sem_falha_auth", ""))
     finally:
         if permitida:
             with _TRAVA:

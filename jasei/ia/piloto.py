@@ -259,8 +259,6 @@ def _renovar_sonda(fab, conta, gu):
                     AG.ler_uso(conta, forcar=True)
                 else:
                     AG.ler_uso(conta, grupo=gu)
-    except AG.AcessoRevogado as erro:
-        saude.registrar_leitura_invalida(conta, str(erro) or "acesso revogado", datetime.now())
     except Exception:
         pass
 

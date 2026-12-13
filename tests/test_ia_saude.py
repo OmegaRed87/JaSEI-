@@ -29,7 +29,7 @@ class SaudeTest(unittest.TestCase):
 
     def test_leitura_invalida_por_duas_horas_e_reverificacao_a_cada_seis(self):
         fim = AGORA + timedelta(hours=2)
-        saude.registrar_leitura_invalida(CONTA, "sem data da leitura", AGORA)
+        saude.registrar_leitura_invalida(CONTA, "login revogado", AGORA)
         saude.registrar_leitura_invalida(CONTA, "login revogado", fim - timedelta(seconds=1))
         self.assertEqual(saude.problemas(), {})
         saude.registrar_leitura_invalida(CONTA, "login revogado", fim)
@@ -124,6 +124,71 @@ class SaudeTest(unittest.TestCase):
             CC.atualizar_uso_periodico(AGORA + timedelta(hours=2), intervalo_min=30)
             self.assertEqual(saude.problemas()[CONTA]["motivo"], "sem login")
             sondar.assert_not_called()
+
+    def test_leitura_velha_ausente_e_cota_esgotada_nao_iniciam_relogio(self):
+        login = {"email": "conta@example.com"}
+        for uso in ({}, {**login, "lido_em": (AGORA - timedelta(hours=8)).isoformat()},
+                    {**login, "lido_em": (AGORA - timedelta(hours=8)).isoformat(), "semana_pct": 1,
+                     "semana_reinicia": (AGORA + timedelta(days=1)).isoformat()}):
+            with self.subTest(uso=uso):
+                CC._observar_saude(CONTA, {"uso": {CONTA: uso}}, AGORA, login)
+                CC._observar_saude(CONTA, {"uso": {CONTA: uso}}, AGORA + timedelta(hours=3), login)
+        for motivo in ("sem data da leitura", "conta bloqueada até 15:00", "out of credits"):
+            saude.registrar_leitura_invalida(CONTA, motivo, AGORA)
+        self.assertEqual(saude._ler(saude.ARQ_OBSERVACOES), {})
+        self.assertEqual(saude.problemas(), {})
+
+    def test_reinicio_recomeca_relogio_e_reverifica_conta_ja_marcada(self):
+        registro = {"uso": {CONTA: {"email": "antiga@example.com", "lido_em": "2026-12-11T00:00:00"}}}
+        login = {"email": "nova@example.com"}
+        CC._observar_saude(CONTA, registro, AGORA - timedelta(hours=4), login)
+        with patch.object(saude, "_SESSAO", "novo-processo"):
+            CC._observar_saude(CONTA, registro, AGORA, login)
+            self.assertEqual(saude.problemas(), {})
+            fim = AGORA + timedelta(hours=2)
+            CC._observar_saude(CONTA, registro, fim, login)
+        self.assertEqual(saude.problemas()[CONTA]["desde"], AGORA.isoformat())
+        reabertura = fim + timedelta(minutes=1)
+
+        def leu(*args, **kwargs):
+            saude.registrar_leitura_valida(CONTA, reabertura, reabertura)
+            return {"lido_em": reabertura.isoformat()}
+
+        with (patch.object(saude, "_SONDADAS_NESTE_PROCESSO", set()),
+              patch.object(AG, "eh_codex", return_value=True),
+              patch.object(AG, "ler_uso", side_effect=leu) as sondar):
+            CC._atualizar_conta(CONTA, reabertura)
+        sondar.assert_called_once_with(CONTA, forcar=True)
+        self.assertEqual(saude.problemas(), {})
+
+    def test_tres_falhas_auth_nas_sondas_periodicas_e_de_admissao(self):
+        for conta, sondar in (("agy", lambda: CC._atualizar_conta("agy", AGORA)),
+                              ("agy2", lambda: piloto._renovar_sonda("gemini", "agy2", "Gemini Models"))):
+            with patch.object(AG, "ler_uso", side_effect=AG.AcessoRevogado("401 Unauthorized")):
+                for _ in range(2):
+                    sondar()
+                    self.assertNotIn(conta, saude.problemas())
+                sondar()
+            self.assertIn(conta, saude.problemas())
+
+    def test_aviso_de_entrada_e_saida_tenta_de_novo_depois_de_falha(self):
+        self.enviar.side_effect = [None, 11, OSError("Telegram fora"), 12]
+        with (patch.object(catalogo, "ler_piloto", return_value=self.cfg),
+              patch.object(CC, "_slots", return_value=[]), patch.dict(N.KILL, ativo=False)):
+            for i in range(3):
+                self.falha(AGORA + timedelta(minutes=i))
+            self.assertIn(CONTA, saude.problemas())
+            CC.atualizar_uso_periodico(AGORA, intervalo_min=30)
+            CC.atualizar_uso_periodico(AGORA, intervalo_min=30)
+            self.assertEqual(self.enviar.call_count, 2)
+            saude.registrar_chamada({"conta": CONTA}, codigo=0, agora=AGORA + timedelta(minutes=3))
+            self.assertNotIn(CONTA, saude.problemas())
+            CC.atualizar_uso_periodico(AGORA, intervalo_min=30)
+            CC.atualizar_uso_periodico(AGORA, intervalo_min=30)
+        entrada1, entrada2, saida1, saida2 = [c.args[0] for c in self.enviar.call_args_list]
+        self.assertEqual(entrada1, entrada2)
+        self.assertEqual(saida1, saida2)
+        self.assertEqual(saude._ler(saude.ARQ_AVISOS), {})
 
     def test_inventario_codex_oferece_terra_para_todas_as_contas_habilitadas(self):
         contas = ("codex", "codex2", CONTA)

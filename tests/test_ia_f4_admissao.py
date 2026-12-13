@@ -62,7 +62,8 @@ class MigracaoECatalogoTests(BaseF4Tests):
             "versao": 2,
             "camadas": {"padrao": ["astra63", "neon", "astra", "extra", "sol", "extra"],
                         "ponta": ["opus", "extra", "carbon"]},
-            "tarefas": {"revisao": "ponta", "triagem": "ponta", "minuciosa": "padrao", "customizada": "ponta"},
+            "tarefas": {"revisao": "ponta", "triagem": "ponta", "minuciosa": "padrao", "customizada": "ponta",
+                        "analise": "dia", "customizada_antiga": "complexa"},
             "contas": {"codex6": {"fabricante": "codex", "ligada": False, "capacidade": 0.8}},
             "modelos": {"extra": {"fabricante": "codex", "id_cli": "extra", "ligado": True},
                         "astra": {"ligado": False}},
@@ -80,10 +81,28 @@ class MigracaoECatalogoTests(BaseF4Tests):
         self.assertEqual(salvo["versao"], 3)
         self.assertEqual(salvo["camadas"], {"padrao": ["terra", "neon_medium", "sonnet", "hydrogen", "extra"],
                                            "ponta": ["astra63", "opus", "neon", "extra"]})
-        self.assertEqual(salvo["tarefas"], {**catalogo.PADRAO["tarefas"], "customizada": "ponta"})
+        self.assertEqual(salvo["tarefas"], {**catalogo.PADRAO["tarefas"], "triagem": "ponta", "minuciosa": "padrao",
+                                           "customizada": "ponta", "customizada_antiga": "padrao"})
         for campo in ("contas", "modelos", "ofertas_desligadas", "novos_ignorados"):
             self.assertEqual(salvo[campo], antigo[campo])
 
+    def test_migracao_acrescenta_neon_medium_so_a_gemini_com_neon_e_inventario(self):
+        arq = self.base / "estado" / "gestao_ia.json"
+        arq.write_text(json.dumps({"versao": 2, "contas": {
+            "agy": {"modelos": ["neon", "hydrogen"]}, "agy2": {"modelos": ["neon"]},
+            "agy3": {"fabricante": "gemini", "ligada": True, "capacidade": 1, "modelos": ["hydrogen"]},
+            "codex": {"modelos": ["terra"]},
+        }}))
+        medium = "Gemini 4 Neon (Medium)"
+        inventario = {"contas": {c: {"modelos": [medium]} for c in ("agy", "agy3", "codex")}}
+        (self.base / "estado" / "gestao_ia_inventario.json").write_text(json.dumps(inventario))
+        cfg = catalogo.ler()
+        self.assertEqual(cfg["contas"]["agy"]["modelos"], ["neon", "hydrogen", "neon_medium"])
+        self.assertEqual(cfg["contas"]["agy2"]["modelos"], ["neon"])
+        self.assertEqual(cfg["contas"]["agy3"]["modelos"], ["hydrogen"])
+        self.assertEqual(cfg["contas"]["codex"]["modelos"], ["terra"])
+        self.assertIn(("agy", "neon_medium"), catalogo.ofertas(cfg, "analise", inventario))
+        self.assertIn("neon_medium", json.loads(arq.read_text())["contas"]["agy"]["modelos"])
 
     def test_catalogo_migra_v1_uma_vez_preservando_ajustes(self):
         antigo = {

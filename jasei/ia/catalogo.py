@@ -1,6 +1,6 @@
 """Configuração e ofertas de conta e modelo para cada tarefa."""
 from copy import deepcopy
-from datetime import datetime
+from datetime import datetime, timedelta
 import json
 import threading
 
@@ -330,13 +330,37 @@ def _migrar_v2(dados):
     camadas, tarefas = dados.get("camadas", {}), dados.get("tarefas", {})
     if not isinstance(camadas, dict) or not isinstance(tarefas, dict):
         raise ValueError("camadas e tarefas devem ser objetos")
+    antigas, camadas = camadas, {}
     for camada, modelos in PADRAO["camadas"].items():
-        anteriores = camadas.get(camada, [])
+        anteriores = antigas.get(camada, [])
         if not isinstance(anteriores, list) or any(not isinstance(m, str) for m in anteriores):
             raise ValueError(f"camada {camada} deve ser uma lista de modelos")
         extras = dict.fromkeys(m for m in anteriores if m not in PADRAO["modelos"])
         camadas[camada] = [*modelos, *extras]
-    dados.update(versao=3, camadas=camadas, tarefas={**tarefas, **PADRAO["tarefas"]})
+    for tarefa in dict.fromkeys((*tarefas, *PADRAO["tarefas"])):
+        camada = tarefas.get(tarefa)
+        if tarefa == "revisao" or not isinstance(camada, str) or camada not in camadas:
+            tarefas[tarefa] = PADRAO["tarefas"].get(tarefa, "padrao")
+    dados.update(versao=3, camadas=camadas, tarefas=tarefas)
+    _incluir_neon_medium(dados.get("contas"), ler_inventario())
+
+
+def incluir_neon_medium(conta, ids):
+    modelos = conta.get("modelos")
+    if (conta.get("fabricante") == "gemini" and isinstance(modelos, list) and "neon" in modelos
+            and "neon_medium" not in modelos and isinstance(ids, list)
+            and PADRAO["modelos"]["neon_medium"]["id_cli"] in ids):
+        modelos.append("neon_medium")
+
+
+def _incluir_neon_medium(contas, inventario):
+    inventariadas = inventario.get("contas")
+    if not isinstance(contas, dict) or not isinstance(inventariadas, dict):
+        return
+    for conta, dados in contas.items():
+        registro = inventariadas.get(conta)
+        if isinstance(dados, dict) and isinstance(registro, dict):
+            incluir_neon_medium({**PADRAO["contas"].get(conta, {}), **dados}, registro.get("modelos"))
 
 
 def _ler_declarado():
@@ -471,9 +495,35 @@ def ler_inventario():
     return dados if isinstance(dados, dict) else {}
 
 
+_TRAVA_OFERTAS = threading.Lock()
+
+
+def _arq_ofertas_temporarias():
+    return N.BASE / "estado" / "ia_ofertas_indisponiveis.json"
+
+
+def _ofertas_temporarias(agora):
+    if agora.tzinfo is not None:
+        agora = agora.astimezone().replace(tzinfo=None)
+    try:
+        dados = json.loads(_arq_ofertas_temporarias().read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+    return {oferta: prazo for oferta, prazo in dados.items()
+            if (ate := _parse_iso(prazo)) is not None and ate > agora} if isinstance(dados, dict) else {}
+
+
+def suspender_oferta(conta, id_cli, agora):
+    with _TRAVA_OFERTAS:
+        dados = _ofertas_temporarias(agora)
+        dados[f"{conta}/{id_cli}"] = (agora + timedelta(hours=12)).isoformat()
+        N._gravar_json_atomico(_arq_ofertas_temporarias(), dados)
+
+
 def _ofertas_da_camada(cfg, camada, inventario, agora=None):
     contas_inventariadas = (inventario or {}).get("contas") or {}
     desligadas = set(cfg.get("ofertas_desligadas") or ())
+    suspensas = _ofertas_temporarias(agora or datetime.now())
     for modelo in cfg["camadas"][camada]:
         dados_modelo = cfg["modelos"][modelo]
         if not dados_modelo["ligado"]:
@@ -482,7 +532,7 @@ def _ofertas_da_camada(cfg, camada, inventario, agora=None):
             if not dados_conta["ligada"] or dados_conta["fabricante"] != dados_modelo["fabricante"]:
                 continue
             # 2026-12-08 (dono): respeita ofertas desligadas, modelos da conta e período de teste.
-            if f"{conta}/{modelo}" in desligadas:
+            if f"{conta}/{modelo}" in desligadas or f"{conta}/{dados_modelo['id_cli']}" in suspensas:
                 continue
             modelos_conta = dados_conta.get("modelos")
             if modelos_conta is not None and modelo not in modelos_conta:

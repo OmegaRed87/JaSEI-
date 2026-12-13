@@ -124,6 +124,21 @@ def ler_json_estrito(arq):
         raise ValueError(f"não consegui ler {arq.name} ({e}); nada foi gravado para não apagar o que já existe") from e
 
 
+def ler_json_objeto(arq, *, opcional=False):
+    """Lê um objeto de processo e identifica o arquivo quando a leitura falha."""
+    try:
+        dados = json.loads(arq.read_text(encoding="utf-8"))
+    except FileNotFoundError:
+        if opcional:
+            return {}
+        raise
+    except ValueError as erro:
+        raise ValueError(f"{arq.name}: JSON inválido") from erro
+    if not isinstance(dados, dict):
+        raise ValueError(f"{arq.name}: esperado um objeto JSON")
+    return dados
+
+
 def achar_pasta(numero):
     """Pasta mais recente do processo, comparando só os dígitos do número. Se a leitura mais recente falhou
     (dados.json só com os dados da lista), vale a última leitura completa ("pasta" do estado/), como na lista
@@ -134,8 +149,11 @@ def achar_pasta(numero):
     for dia in sorted(caixa_dir().glob("????-??-??"), reverse=True):
         for pasta in dia.iterdir():
             if pasta.is_dir() and so_digitos(pasta.name) == alvo and (pasta / "dados.json").exists():
-                reg = ler_json(pasta / "dados.json")
-                if "andamentos" not in reg and not reg.get("nao_visualizado"):   # leitura que falhou
+                try:
+                    reg = ler_json_objeto(pasta / "dados.json")
+                except (OSError, ValueError):
+                    return pasta
+                if "andamentos" not in reg and not reg.get("nao_visualizado"):
                     completa = Path(estado_do_processo(reg.get("numero") or numero).get("pasta") or "/nao")
                     if (completa / "dados.json").exists():
                         return completa
@@ -2352,7 +2370,7 @@ def pasta_vigente_da_caixa(numero):
     return None
 
 
-def pastas_da_caixa(incluir_saidos=False):
+def pastas_da_caixa(incluir_saidos=False, *, ao_erro=None):
     """Pasta da coleta mais recente de cada processo da caixa (uma por processo):
     1) estado/: a última coleta completa ("pasta") ou, para os que só foram listados
        (não visualizados ou com erro), a pasta da lista ("pasta_lista");
@@ -2378,7 +2396,13 @@ def pastas_da_caixa(incluir_saidos=False):
     if ultima:
         for pasta in sorted(ultima.iterdir()):
             if pasta.is_dir() and so_digitos(pasta.name) not in vistos and (pasta / "dados.json").exists():
-                if ler_json(pasta / "dados.json").get("em_caixa", True):
+                try:
+                    dados = ler_json_objeto(pasta / "dados.json")
+                except (OSError, ValueError) as erro:
+                    if ao_erro:
+                        ao_erro(pasta.name, erro)
+                    continue
+                if dados.get("em_caixa", True):
                     pastas.append(pasta)
     return pastas
 

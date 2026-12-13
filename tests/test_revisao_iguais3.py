@@ -234,7 +234,8 @@ class RevisaoIguais3(TestCase):
                 self.subTest(diurna=diurna),
                 patch.object(AN, 'fim_da_noite', return_value=fim),
                 patch.object(AN, 'ler_fila_da_noite', return_value=fila.copy()),
-                patch.object(AN, 'pendentes_da_noite', return_value=fila),
+                patch.object(AN, '_classificar_fila_da_noite', return_value=({NUMERO: 0}, [])),
+                patch.object(AN.piloto, 'consultar', return_value={'ok': True}),
                 patch.object(AN, 'analisar_processo_agora', side_effect=analisar) as executar,
             ):
                 AN.analisar_fila_da_noite(recuperacao_diurna=diurna)

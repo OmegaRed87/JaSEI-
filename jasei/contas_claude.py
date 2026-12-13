@@ -381,54 +381,50 @@ def _observar_saude(pid, registro, agora, login):
     uso = (registro.get("uso") or {}).get(pid) or {}
     leitura = cotas._normalizar_uso(uso, agora, ident=login)
     motivo = "sem login" if not login.get("email") else leitura["motivo"]
-    if motivo:
-        desde = None
-        if motivo.startswith("leitura velha"):
-            desde = leitura["lido_em"] + timedelta(hours=LEITURA_VELHA_H)
-        elif motivo.startswith("semana já virou"):
-            desde = max(leitura["lido_em"], leitura["semana_vira"])
-        saude.registrar_leitura_invalida(pid, motivo, agora, desde=desde)
-    else:
+    if motivo in ("sem login", "identidade da conta mudou"):
+        saude.registrar_leitura_invalida(pid, motivo, agora)
+    elif leitura["valida"]:
         saude.registrar_leitura_valida(pid, leitura["lido_em"], agora)
 
 
 def _atualizar_conta(pid, agora, *, manual=False, sem_login=False):
     from jasei.ia import saude
 
+    if sem_login:
+        return
     problema = pid in saude.problemas()
-    with saude.sondagem(pid, agora, manual=manual) as permitida:
-        if permitida and not sem_login:
-            try:
+    try:
+        with saude.sondagem(pid, agora, manual=manual) as permitida:
+            if permitida:
                 if AG.eh_codex(pid) and problema:
                     return AG.ler_uso(pid, forcar=True)
                 return (AG.ler_uso if pid in AG.CONTAS else ler_uso)(pid)
-            except AG.AcessoRevogado as erro:
-                saude.registrar_leitura_invalida(pid, str(erro) or "acesso revogado", agora)
-                N.evento("leitura_uso", conta=pid, erro="acesso revogado")
+    except AG.AcessoRevogado:
+        N.evento("leitura_uso", conta=pid, erro="acesso revogado")
 
 
 def atualizar_leituras(agora=None, todas=False):
     """Lê de novo as contas cuja leitura não vale mais (ou todas): cada uma com o próprio login, sem trocar."""
-    from jasei.ia import catalogo
+    from jasei.ia import catalogo, saude
 
     cfg = catalogo.ler_piloto()
     agora = agora or datetime.now()
     for p in ler()["perfis"]:
         pid = p["id"]
         if catalogo.conta_ligada(cfg, pid):
-            if todas or not leitura_vale(pid, agora):
+            if todas or pid in saude.problemas() or not leitura_vale(pid, agora):
                 _atualizar_conta(pid, agora)
 
 
 def atualizar_gemini(agora=None, *, todas=False, so_ligadas=False, manual=False):
-    from jasei.ia import catalogo
+    from jasei.ia import catalogo, saude
 
     cfg = catalogo.ler_piloto() if so_ligadas else None
     agora = agora or datetime.now()
     for pid in AG.CONTAS:
         if cfg is not None and not catalogo.conta_ligada(cfg, pid):
             continue
-        if todas or (AG.disponivel(pid) and not leitura_vale(pid, agora)):
+        if todas or pid in saude.problemas() or (AG.disponivel(pid) and not leitura_vale(pid, agora)):
             _atualizar_conta(pid, agora, manual=manual, sem_login=AG.eh_codex(pid) and not AG.identidade(pid))
 
 
@@ -441,6 +437,7 @@ def atualizar_uso_periodico(agora=None, intervalo_min=None, forcar=False):
     agora = agora or datetime.now()
     intervalo = timedelta(minutes=intervalo_min)
     from jasei.ia import catalogo, saude
+    saude.reenviar_avisos()
     cfg_ia = catalogo.ler_piloto()
     d = ler()
     lidas = []

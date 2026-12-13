@@ -5,7 +5,8 @@ from sei_arquivo import trava_arquivo_analise
 import functools
 import hashlib
 import sei_unidades
-from sei_texto import so_digitos  # noqa: E402
+from sei_resumo import ler_json_objeto
+from sei_texto import slug, so_digitos  # noqa: E402
 import json
 import os
 import re
@@ -1188,6 +1189,7 @@ def resultado_minuciosa(vigente, numero, estado, ids, codigo, *, interrompida=Fa
     except Exception:
         vigente.restaurar()
         raise
+    invalidar_fila_profundas()
     if sem_avanco >= CONTINUACOES_SEM_AVANCO:
         N.enviar(f"⚠️ A análise aprofundada de {numero} parou parcial: {sem_avanco} rodadas seguidas sem reduzir as pendências "
                  f"({continuada} continuações ao todo).", chat=N.CHAT_ID)
@@ -1721,7 +1723,13 @@ def _documentos_da_pasta(pasta):
         reg = json.loads((pasta / "dados.json").read_text(encoding="utf-8"))
     except Exception:
         return None, []
-    return reg, [d["id"] for d in reg.get("documentos", []) if d.get("id")]
+    if not isinstance(reg, dict):
+        return None, []
+    return reg, _ids_documentos(reg)
+
+
+def _ids_documentos(reg):
+    return [d["id"] for d in reg.get("documentos", []) if d.get("id")]
 
 
 def pastas_recentes():
@@ -1749,12 +1757,17 @@ def ler_profundas():
             pass
         dados, r = {}, N.modulo_resumo()
         ultima = pastas_recentes()                   # a profunda grava na coleta mais recente do processo
-        for pasta in r.pastas_da_caixa():
+        for pasta in r.pastas_da_caixa(ao_erro=_erro_item_profunda):
             pasta = ultima.get(so_digitos(pasta.name), pasta)
-            a = r.ler_json(pasta / "analise.json") if (pasta / "analise.json").exists() else {}
-            if r.profundidade_de(a) != "minuciosa":
+            try:
+                a = ler_json_objeto(pasta / "analise.json", opcional=True)
+                if r.profundidade_de(a) != "minuciosa":
+                    continue
+                reg = ler_json_objeto(pasta / "dados.json")
+                ids = _ids_documentos(reg)
+            except (OSError, ValueError, TypeError) as erro:
+                _erro_item_profunda(pasta.name, erro)
                 continue
-            reg, ids = _documentos_da_pasta(pasta)
             if reg:
                 dados[so_digitos(reg.get("numero", "") or pasta.name)] = {"em": str(a.get("analisado_em", "")),
                                                                           "ids": ids}
@@ -1777,6 +1790,7 @@ def registrar_profunda(pasta):
         dados[so_digitos(reg.get("numero", "") or pasta.name)] = {"em": datetime.now().strftime("%Y-%m-%d %H:%M"),
                                                                   "ids": ids}
         _gravar_profundas(dados)
+    invalidar_fila_profundas()
     inter = AN.ler_interrompidas()                      # profunda concluída: deixa de estar "interrompida pelo teto"
     numero = reg.get("numero", "") or pasta.name
     if inter.pop(so_digitos(numero), None) is not None:
@@ -1809,26 +1823,119 @@ def correcoes_pendentes():
     return pendentes
 
 
-def candidatos_minuciosa():
-    """Fila automática por prioridade, com a unidade de cada processo."""
-    fila = []
-    for sigla in CM.unidades_coletadas():
-        with sei_unidades.usar(sigla):
-            fila.extend((chave, sigla, numero) for chave, numero in _candidatos_da_unidade(com_chave=True))
-    fila.sort(key=lambda item: item[0])
-    return [(sigla, numero) for _, sigla, numero in fila]
+_FILA_PROFUNDAS_TRAVA = threading.Lock()
+_FILA_PROFUNDAS = None
+_VALIDADE_FILA_PROFUNDAS = 15 * 60
 
 
-def resumo_fila_aprofundamento():
-    """Conta localmente os candidatos da rotina em cada caixa e os que já estão em análise."""
-    por_caixa, em_andamento = {}, set()
-    for sigla in CM.unidades_coletadas():
-        with sei_unidades.usar(sigla):
-            por_caixa[sigla] = len(_candidatos_da_unidade(em_andamento=em_andamento))
+def invalidar_fila_profundas():
+    global _FILA_PROFUNDAS
+    with _FILA_PROFUNDAS_TRAVA:
+        _FILA_PROFUNDAS = None
+
+
+def _arquivo_contagem_profundas():
+    return N.BASE / "estado" / "fila_aprofundamento.json"
+
+
+def _em_curso_profundas():
+    return {FUNDO["chave"], N.tarefa.chave_analise, N.analise_da_fila.chave_analise}
+
+
+def _resumo_profundas(fila, caixas):
+    por_caixa = dict.fromkeys(caixas, 0)
+    em_curso = _em_curso_profundas()
+    em_andamento = set()
+    for sigla, numero in fila:
+        chave = sigla, so_digitos(numero) or numero
+        if chave in em_curso:
+            em_andamento.add(chave)
+        else:
+            por_caixa[sigla] += 1
     return {"por_caixa": por_caixa, "em_andamento": len(em_andamento)}
 
 
-def _candidatos_da_unidade(*, com_chave=False, em_andamento=None):
+def _fila_profundas(*, para_relatorio=False):
+    global _FILA_PROFUNDAS
+    with _FILA_PROFUNDAS_TRAVA:
+        inicio = time.monotonic()
+        if _FILA_PROFUNDAS is not None:
+            base, em, caixas, fila = _FILA_PROFUNDAS
+            if base == N.BASE and inicio - em < _VALIDADE_FILA_PROFUNDAS:
+                return fila, caixas
+        candidatas = []
+        caixas = tuple(CM.unidades_coletadas())
+        for sigla in caixas:
+            with sei_unidades.usar(sigla):
+                candidatas.extend((chave, sigla, numero) for chave, numero in
+                                  _candidatos_da_unidade(com_chave=True, incluir_em_curso=True))
+        candidatas.sort(key=lambda item: item[0])
+        fila = tuple((sigla, numero) for _, sigla, numero in candidatas)
+        _FILA_PROFUNDAS = N.BASE, time.monotonic(), caixas, fila
+        contagem = {**_resumo_profundas(fila, caixas), "em": datetime.now().isoformat(timespec="seconds")}
+        try:
+            N._gravar_json_atomico(_arquivo_contagem_profundas(), contagem)
+        except OSError as erro:
+            N.evento("erro", onde="guardar_contagem_profundas", erro=str(erro))
+        if para_relatorio:
+            N.evento("rotina", etapa="fila_aprofundamento_diario", segundos=round(time.monotonic() - inicio, 3))
+        return fila, caixas
+
+
+def candidatos_minuciosa():
+    """Fila automática por prioridade, com a unidade de cada processo."""
+    fila, _ = _fila_profundas()
+    em_curso = _em_curso_profundas()
+    return [(sigla, n) for sigla, n in fila if (sigla, so_digitos(n) or n) not in em_curso]
+
+
+def resumo_fila_aprofundamento():
+    """Conta pelo cache ou lê a última contagem guardada durante a rotina."""
+    with ROTINA_TRAVA:
+        if not ROTINA.get("em_curso"):
+            fila, caixas = _fila_profundas(para_relatorio=True)
+            return _resumo_profundas(fila, caixas)
+    try:
+        contagem = ler_json_objeto(_arquivo_contagem_profundas(), opcional=True)
+    except (OSError, ValueError):
+        return None
+    quando = _hora_local(contagem.get("em"))
+    return {**contagem, "as": quando.strftime("%H:%M")} if quando else None
+
+
+def _erro_item_profunda(numero, erro):
+    evento_falha_item_noite("profundas", numero, erro)
+
+
+def _chave_candidato_profunda(pasta, recente, corrigidos, profundas, interrompidas, resumo):
+    a = ler_json_objeto(pasta / "analise.json", opcional=True)
+    reg = ler_json_objeto(pasta / "dados.json")
+    numero = reg.get("numero", "")
+    digitos = so_digitos(numero)
+    if recente and recente != pasta:
+        reg_recente = ler_json_objeto(recente / "dados.json") or reg
+        a = ler_json_objeto(recente / "analise.json", opcional=True) or a
+    else:
+        reg_recente = reg
+    if not a or reg_recente.get("em_caixa") is False:
+        return None
+    estado = estado_minuciosa(numero, recente or pasta, _ids_documentos(reg_recente))
+    if estado == "esgotada":
+        return None
+    profundidade = resumo.profundidade_de(a)
+    profunda = profundidade == "minuciosa"
+    volta = digitos in corrigidos or bool(estado) or (profunda and bool(projeto_novo(reg_recente, profundas)))
+    if (profunda or digitos in interrompidas) and not volta:
+        return None
+    # 13/12/2026 (dono): "aprofundar todos quando possível": qualquer profundidade abaixo da minuciosa entra (como antes)
+    if not volta and (a.get("economica") or AN.somente_registros_distribuicao(a)):
+        return None
+    grupo, prazo, dias = AN.chave_fila(a, reg_recente)
+    tecnica = a.get("classificacao") in N.CLASSES_PROFUNDA_AUTO
+    return (grupo, not tecnica, prazo, dias), reg["numero"]
+
+
+def _candidatos_da_unidade(*, com_chave=False, em_andamento=None, incluir_em_curso=False):
     """Processos da caixa com análise que ainda pode melhorar, por prioridade da fila."""
     r = N.modulo_resumo()
     lista = []
@@ -1836,40 +1943,61 @@ def _candidatos_da_unidade(*, com_chave=False, em_andamento=None):
     profundas = ler_profundas()
     interrompidas = AN.ler_interrompidas()
     recentes = pastas_recentes()
-    for pasta in r.pastas_da_caixa():
+    for pasta in r.pastas_da_caixa(ao_erro=_erro_item_profunda):
         try:
-            a = json.loads((pasta / "analise.json").read_text(encoding="utf-8")) if (pasta / "analise.json").exists() else {}
-            reg = json.loads((pasta / "dados.json").read_text(encoding="utf-8"))
-            corrigida = so_digitos(reg.get("numero", "")) in corrigidos
-            recente = recentes.get(so_digitos(reg.get("numero", "")))
-            reg_recente, ids = _documentos_da_pasta(recente or pasta)
-            estado = estado_minuciosa(reg.get("numero", ""), recente or pasta, ids)
-            if estado == "esgotada":
-                continue
-            if recente and recente != pasta:
-                a = AN._ler_analise_da_pasta(recente) or a
-            if not isinstance(a, dict) or not a or (reg_recente or reg).get("em_caixa") is False:
-                continue
-            profundidade = r.profundidade_de(a)
-            profunda = profundidade == "minuciosa"
-            reapresentado = profunda and bool(projeto_novo(reg_recente or reg, profundas))
-            volta = corrigida or reapresentado or bool(estado)
-            if (profunda or so_digitos(reg.get("numero", "")) in interrompidas) and not volta:
-                continue
-            if not volta and (profundidade != "completa" or a.get("economica") or AN.somente_registros_distribuicao(a)):
-                continue
-            grupo, prazo, dias = AN.chave_fila(a, reg_recente or reg)
-            tecnica = a.get("classificacao") in N.CLASSES_PROFUNDA_AUTO
-            lista.append(((grupo, not tecnica, prazo, dias), reg["numero"]))
+            recente = recentes.get(so_digitos(pasta.name))
+            item = _chave_candidato_profunda(pasta, recente, corrigidos, profundas, interrompidas, r)
+            if item:
+                lista.append(item)
         except Exception as falha:
-            evento_falha_item_noite("profundas", pasta.name, falha)
+            _erro_item_profunda(pasta.name, falha)
+    if incluir_em_curso:
+        return lista if com_chave else [numero for _, numero in lista]
     lista.sort(key=lambda item: item[0])
-    # Sem duas análises do mesmo processo ao mesmo tempo.
-    em_curso = {FUNDO["chave"], N.tarefa.chave_analise, N.analise_da_fila.chave_analise}
+    em_curso = _em_curso_profundas()
     if em_andamento is not None:
         em_andamento.update(_chave_processo(numero) for _, numero in lista if _chave_processo(numero) in em_curso)
     disponiveis = [(chave, numero) for chave, numero in lista if _chave_processo(numero) not in em_curso]
     return disponiveis if com_chave else [numero for _, numero in disponiveis]
+
+
+def _candidato_profunda_ainda_pendente(numero):
+    """Confere a coleta, a correção e a parcial do processo escolhido sob a trava dele."""
+    if _chave_processo(numero) in _em_curso_profundas():
+        return False
+    resumo = N.modulo_resumo()
+    estado = resumo.estado_do_processo(numero)
+    if estado.get("em_caixa") is False:
+        return False
+    pastas = (Path(estado[chave]) for chave in ("pasta", "pasta_lista") if estado.get(chave))
+    pasta = next((local for local in pastas if (local / "dados.json").is_file()), None)
+    caixa = sei_unidades.raiz() / "caixa"
+    nomes = {slug(numero), numero, so_digitos(numero)}
+    if pasta:
+        nomes.add(pasta.name)
+    datas = sorted(caixa.glob("????-??-??"), reverse=True)
+    recente, correcao = None, None
+    for dia in datas:
+        for nome in sorted(nomes - {""}):
+            local = dia / nome
+            if recente is None and (local / "dados.json").is_file():
+                recente = local
+            if correcao is None and (local / "correcao.json").is_file():
+                correcao = local / "correcao.json"
+        if recente and correcao:
+            break
+    if pasta is None:
+        ultima = resumo.ultima_varredura_completa()
+        if ultima is None:
+            return False
+        pasta = next((ultima / nome for nome in sorted(nomes - {""}) if (ultima / nome / "dados.json").is_file()), None)
+    if pasta is None:
+        return False
+    a = correcao.with_name("analise.json") if correcao else None
+    corrigidos = {so_digitos(numero)} if correcao and (
+        not a.exists() or correcao.stat().st_mtime > a.stat().st_mtime) else set()
+    profundas = ler_json_objeto(arq_profundas(), opcional=True)
+    return bool(_chave_candidato_profunda(pasta, recente, corrigidos, profundas, AN.ler_interrompidas(), resumo))
 
 
 def evento_falha_item_noite(etapa, numero, erro, **dados):
@@ -1884,29 +2012,22 @@ def evento_falha_item_noite(etapa, numero, erro, **dados):
 
 
 def aprofundar_ate_o_fim(painel):
-    """Rotina: análises profundas, uma a uma, enquanto a cota de fundo (teto do dia, virada ou reta final) e o
-    plano permitirem, até ROTINA_FIM. A fila é relida a cada processo; limite do plano encerra a etapa."""
-    feitos, tentados, motivo = 0, set(), ""
+    """Analisa os candidatos desta passagem até o fim do horário ou da fila."""
+    feitos, motivo = 0, "não há mais processos para a análise aprofundada"
     recusas, coube = [], False
-    total = len(candidatos_minuciosa())
-    while True:
+    fila = candidatos_minuciosa()
+    total = len(fila)
+    for i, (unidade, numero) in enumerate(fila):
         if N.tarefa.parar or not AN.dentro_da_rotina(margem_min=5):
             motivo = "fim do horário da rotina"
             break
         if not FP.ceder(N.tarefa, lambda: N.KILL["ativo"] or not AN.dentro_da_rotina(margem_min=5)):
-            # 2026-12-04.21 (dono): registra por que a etapa parou antes de retomar a fila.
             motivo = "rotina interrompida" if N.tarefa.parar or N.KILL["ativo"] else "fim do horário da rotina"
             break
-        fila = [n for n in candidatos_minuciosa() if n not in tentados]
-        if not fila:
-            motivo = "não há mais processos para a análise aprofundada"
-            break
-        unidade, numero = candidato = fila[0]
-        tentados.add(candidato)
         try:
             with sei_unidades.usar(unidade):
                 painel.atualizar(None, etapa=f"Análise aprofundada: {numero} ({feitos + 1}ª desta noite)…",
-                                 detalhe=f"até as {N.ROTINA_FIM} · {len(fila)} na fila", forcar=True)
+                                 detalhe=f"até as {N.ROTINA_FIM} · {total - i} na fila", forcar=True)
                 inicio = time.time()
                 with trava_processo(numero):
                     if N.tarefa.consumir_parada_local():
@@ -1914,7 +2035,7 @@ def aprofundar_ate_o_fim(painel):
                     if N.tarefa.parar or not AN.dentro_da_rotina(margem_min=5):
                         motivo = "fim do horário da rotina"
                         break
-                    if numero not in _candidatos_da_unidade():
+                    if not _candidato_profunda_ainda_pendente(numero):
                         continue
                     tarefa = N.tarefa.nome
                     AN.PROFUNDA_AUTO.ativa = True
