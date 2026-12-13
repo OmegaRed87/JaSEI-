@@ -3,6 +3,7 @@ e texto parcial filtrado para quem tem processos ocultos."""
 import json
 import os
 import unittest
+from contextlib import nullcontext
 from unittest.mock import patch
 
 import sei_unidades as U
@@ -19,7 +20,11 @@ class PerguntaVeloz(unittest.TestCase):
 
     def preparar(self, pergunta="Quais processos tratam do Corredor T-7?", chat=125):
         with patch.dict(vars(N.ATUAL), chat=chat), U.usar("GEREST"):
-            return PG._comando_pergunta(pergunta, self.consulta)
+            cwd, instrucao, atuais, ocultos = PG._preparar_pergunta(pergunta, self.consulta)
+            cmd = PG.comando_leitura(instrucao, cwd, self.consulta, claude="claude", modelo="sonnet")
+            visiveis = {sigla: {n for n in processos if PG.so_digitos(n) not in ocultos}
+                        for sigla, processos in atuais.items()}
+            return cmd, visiveis, ocultos, cwd
 
     def test_so_normas_inspeciona_ocultos_sem_montar_caixas(self):
         self.processo("GEREST", ABERTO)
@@ -115,12 +120,13 @@ class PerguntaVeloz(unittest.TestCase):
         executavel.write_text(f"#!/bin/sh\n{linhas}\n", encoding="utf-8")
         executavel.chmod(0o700)
         relogio = iter(range(0, 10_000, 3))
+        oferta = {"ok": True, "conta": "conta1", "fabricante": "claude", "id_cli": "sonnet", "_simulada": True}
         with (patch.dict(vars(N.ATUAL), chat=125), U.usar("GEREST"),
               patch.object(PG.AN, "achar_claude", return_value=str(executavel)),
               patch.object(PG.AN, "pasta_consulta", return_value=self.consulta.parent),
               patch.object(PG.AN, "proteger_claude"), patch.object(PG.AN, "ambiente_claude", return_value=None),
-              patch.object(PG.AN, "escolher_slot_avulso", return_value="conta1"),
-              patch.object(PG.AN, "preparar_claude_avulso", return_value=""), patch.object(PG.Q, "registrar_uso_claude"),
+              patch.object(PG.piloto, "chamada", return_value=nullcontext(oferta)),
+              patch.object(PG.piloto, "validar_claude", return_value=""), patch.object(PG.Q, "registrar_uso_claude"),
               patch.object(N, "registrar"), patch.object(N, "evento"), patch.object(N, "enviar", return_value=1),
               patch.object(N, "editar") as editar, patch.object(PG, "_suporta_parciais", return_value=True),
               patch.object(PG.time, "time", side_effect=lambda: next(relogio))):

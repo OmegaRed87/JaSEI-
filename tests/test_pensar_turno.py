@@ -1,6 +1,7 @@
 import json
 import tempfile
 import unittest
+from contextlib import nullcontext
 from pathlib import Path
 from unittest.mock import Mock, patch
 
@@ -42,8 +43,8 @@ class PensarTurno(unittest.TestCase):
         self.enterContext(patch.object(US, "unidades_do_chat", return_value=[UNIDADE]))
         self.acesso = self.enterContext(patch.object(US, "pode_ver_processo", return_value=True))
         self.enterContext(patch.object(US, "permitido", return_value=True))
-        self.cota = self.enterContext(patch.object(AN, "escolher_slot_avulso", return_value="conta1"))
-        self.enterContext(patch.object(Q, "custo_previsto", return_value=1))
+        oferta = {"conta": "conta1", "fabricante": "claude", "id_cli": "sonnet"}
+        self.admitir = self.enterContext(patch.object(AN, "admitir_ia", side_effect=lambda *a, **k: nullcontext(oferta)))
         self.uso = self.enterContext(patch.object(Q, "registrar_uso_claude"))
         self.enterContext(patch.object(PG, "_pergunta_bloqueada", return_value=False))
         self.enterContext(patch.object(PG, "_base_pronta", return_value=(
@@ -102,7 +103,7 @@ class PensarTurno(unittest.TestCase):
         self.enviar.reset_mock()
         FP._trabalhar()
         self.rodar.assert_not_called()
-        self.cota.assert_not_called()
+        self.admitir.assert_not_called()
         self.uso.assert_not_called()
         self.enviar.assert_not_called()
 
@@ -147,7 +148,7 @@ class PensarTurno(unittest.TestCase):
         self.rodar.return_value = dict(interrupcao="na_fila", resposta="", codigo=None, bruto="", custo=None)
         with patch.object(PJ, "guardar_pendente") as guardar:
             PJ.turno(CHAT, D, "e agora?")
-        guardar.assert_called_once_with(CHAT, D, "e agora?", tarefa_ocupada=True, avisar=False)
+        guardar.assert_called_once_with(CHAT, D, "e agora?", avisar=False)
         self.uso.assert_not_called()
         self.assertIn("Sua mensagem ficou guardada", self.editar.call_args.args[1])
 

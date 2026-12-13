@@ -1,6 +1,7 @@
 import json
 import tempfile
 import unittest
+from contextlib import nullcontext
 from pathlib import Path
 from unittest.mock import Mock, patch
 
@@ -64,10 +65,14 @@ class ServicosAvulsos(unittest.TestCase):
         montagem.pedir_sugestoes.return_value = self.orc_arq
         montagem.validar_sugestoes.side_effect = lambda sug, _: sug
         self.mock(G, "_precos_por_regime", side_effect=lambda sug, _: sug)
+        self.oferta_orcamento = {"conta": "agy", "id_cli": "modelo-teste", "fabricante": "gemini"}
+        admitir = AN.admitir_ia
+        self.mock(AN, "admitir_ia", side_effect=lambda tarefa, **k: (
+            nullcontext(self.oferta_orcamento) if tarefa == "orcamento" else admitir(tarefa, **k)))
         self.servicos = (
             ("minuta", self.minuta_arq, self.redigir, "redacao"),
             ("cálculos", self.calc_arq, self.conferir, "conferencia"),
-            ("orçamento", self.orc_arq, lambda: G.sugestoes_do_claude(self.rev, {}), "conferencia"),
+            ("orçamento", self.orc_arq, lambda: G.sugestoes_do_claude(self.rev, {}), "orcamento"),
             ("pré-parecer", self.pre_arq, lambda: G.pre_parecer(DIGITOS), "conferencia"),
         )
 
@@ -210,7 +215,7 @@ class ServicosAvulsos(unittest.TestCase):
         self.executor.side_effect = responder
         self.assertTrue(G.sugestoes_do_claude(self.rev, {}))
         AN.instrucao_de.assert_called_once_with(
-            "orcar-projeto.md", "sugestoes_pedido.json sugestoes.json", self.pasta, recorte=True, decisao_piloto=None)
+            "orcar-projeto.md", "sugestoes_pedido.json sugestoes.json", self.pasta, recorte=True, decisao_piloto=self.oferta_orcamento)
 
     def test_claude_troca_apos_falha_de_spawn(self):
         from contextlib import nullcontext

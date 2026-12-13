@@ -1147,23 +1147,24 @@ class TestGerconInfraNormas(unittest.TestCase):
 
         def fake_montar(numero, arqs, mods, obra, rev, **kw):
             capt.update(kw)
+            digitos = "23180000017442"
+            revisao = M.pasta_obra(digitos) / f"R{rev}"
+            revisao.mkdir(parents=True, exist_ok=True)
+            (revisao / "resultado.json").write_text(json.dumps(res), encoding="utf-8")
+            M.gravar_estado_obra(digitos, {"rev": rev})
             return res
 
         with mock.patch.object(G.AN, "pasta_do_processo", return_value=pasta), \
              mock.patch.object(G.AN, "acesso_processo_avulso", return_value=True), \
-             mock.patch.object(G.AN.piloto, "no_piloto", return_value=False), \
              mock.patch.object(G, "arquivos_do_projeto", return_value=[self.p / "a.dwg"]), \
              mock.patch.object(G, "modelos_para_orcar", return_value={p: self.p / "m.xls" for p in M.PAPEIS}), \
              mock.patch.object(G, "numero_do_processo", return_value="23.18.000001744-2"), \
-             mock.patch.object(G, "_sugestoes_pendentes", return_value={}), \
+             mock.patch.object(G, "_sugestoes_por_etapas", return_value={}), \
+             mock.patch.object(G, "_ler_levantamento_orcamento", return_value={"arquivos": []}), \
              mock.patch.object(M, "montar_orcamento", side_effect=fake_montar) as montar:
             digitos = "23180000017442"
             G._orcar_projeto(digitos)
             self.assertIn(jpr, self.arquivos)
-            M.gravar_estado_obra(digitos, {**M.estado_obra(digitos), "rev": 1})
-            revisao = M.pasta_obra(digitos) / "R1"
-            revisao.mkdir(parents=True, exist_ok=True)
-            (revisao / "resultado.json").write_text(json.dumps(res), encoding="utf-8")
             self.arquivos.clear()
             G._orcar_projeto(digitos)
             montar.assert_called_once()

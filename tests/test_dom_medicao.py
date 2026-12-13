@@ -456,17 +456,3 @@ class MedicaoTests(unittest.TestCase):
         self.assertTrue(dm.resumo_referencia_valido(texto + "."))
         self.assertTrue(dm.resumo_referencia_valido(recusa + " (pág. 1)."))
         self.assertTrue(dm.resumo_referencia_valido("NADA_RELEVANTE"))
-
-    def test_piloto_desligado_nao_chama_ia_para_sol_ou_neon(self):
-        _, dia, _, _ = self.preparar_medicao()
-        self.mock(D.piloto, "no_piloto", return_value=False)
-        legado = self.mock(D, "_dom_claude")
-        rodar = self.mock(D, "dom_claude")
-        D.dom_teste_modelos(("sol", "neon"), [dia])
-        legado.assert_not_called()
-        rodar.assert_not_called()
-        self.assertEqual(D.piloto.no_piloto.call_args, call("dom"))
-        relatorio, = dm.PASTA.joinpath("_medicao").glob("*.md")
-        for modelo in ("sol", "neon"):
-            self.assertIn(f"{modelo}: não terminou (piloto desligado para o Diário)",
-                          relatorio.read_text(encoding="utf-8"))

@@ -1,4 +1,5 @@
 import unittest
+from contextlib import nullcontext
 from datetime import datetime, timedelta
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -40,6 +41,11 @@ class TestLimiteRealDiario(unittest.TestCase):
         self.enterContext(patch.object(D.AN, "tokens_ultimos", return_value={}))
         self.enterContext(patch.object(D.AN, "resultado_claude", return_value=("Resultado fictício", 0)))
         self.enterContext(patch.object(D.AN.USO_MODELO, "nome", "", create=True))
+        oferta = {"ok": True, "conta": "conta1", "fabricante": "claude", "id_cli": "sonnet", "_simulada": True}
+        self.enterContext(patch.object(D.piloto, "chamada", return_value=nullcontext(oferta)))
+        self.enterContext(patch.object(D.CC, "pasta", return_value=Path(tmp)))
+        self.enterContext(patch.object(D.CC, "ativo", return_value="conta1"))
+        self.enterContext(patch.object(D.CC, "ligado", return_value=True))
         self.abrir = self.enterContext(patch.object(D.subprocess, "Popen"))
         self.abrir.return_value.communicate.return_value = ("{}", None)
         self.abrir.return_value.returncode = 0

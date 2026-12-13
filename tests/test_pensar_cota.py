@@ -5,7 +5,8 @@ from datetime import datetime, timedelta
 from pathlib import Path
 from unittest.mock import patch
 
-from jasei import contas_claude as CC, pensar as PJ
+import sei_bot  # noqa: F401
+from jasei import pensar as PJ
 
 
 CHAT = 125
@@ -32,9 +33,6 @@ class PensarCota(unittest.TestCase):
         self.enterContext(patch.object(PJ.US, "nivel_de", return_value="servidor"))
         self.enterContext(patch.object(PJ.US, "unidades_do_chat", return_value=[UNIDADE]))
         self.acesso = self.enterContext(patch.object(PJ.US, "pode_ver_processo", return_value=True))
-        self.cota = self.enterContext(patch.object(PJ.AN, "escolher_slot_avulso", return_value="conta1"))
-        self.enterContext(patch.object(PJ.Q, "custo_previsto", return_value=1))
-        self.enterContext(patch.object(PJ.Q, "pausa_semanal", return_value=False))
         self.enviar = self.enterContext(patch.object(PJ.N, "enviar"))
         self.ocupada = self.enterContext(patch.object(PJ.N.tarefa, "ocupada", return_value=False))
         self.ocupar = self.enterContext(patch.object(PJ.N.tarefa, "ocupar", return_value=True))
@@ -53,17 +51,6 @@ class PensarCota(unittest.TestCase):
 
     def ler(self):
         return json.loads(self.caminho.read_text())
-
-    def test_horario_a_noite_e_amanha_7h(self):
-        self.assertEqual(PJ.horario_de_volta(AGORA.replace(hour=23)), "amanhã às 7h")
-        self.assertEqual(PJ.horario_de_volta(AGORA.replace(hour=3)), "às 7h")
-
-    def test_horario_de_dia_e_a_virada_mais_proxima_entre_contas(self):
-        uso = {str(i): {"sessao_reinicia": f"2026-12-01T{hora}:00"}
-               for i, hora in enumerate(("15:40", "14:10", "13:50"))}
-        with patch.object(CC, "ler", return_value={"uso": {**uso, "agy": {"sessao_reinicia": "2026-12-01T14:01:00"}},
-                                                       "perfis": [{"id": pid} for pid in uso]}):
-            self.assertEqual(PJ.horario_de_volta(AGORA), "às 14:10")
 
     def test_pendente_nao_roda_de_madrugada(self):
         agora = AGORA.replace(hour=3)
@@ -90,22 +77,6 @@ class PensarCota(unittest.TestCase):
         PJ._retomar_pendentes(AGORA)
         self.responder.assert_not_called()
         self.assertIn("expirou", self.enviar.call_args.args[0])
-        self.assertEqual(self.ler(), [])
-
-    def test_sem_cota_junta_mensagens_e_retoma_quando_liberar(self):
-        self.cota.return_value = None
-        with patch.object(PJ.Q, "horario_para_tentar", return_value=AGORA.replace(hour=15, minute=45)):
-            PJ.turno(CHAT, DIGITOS, "primeira")
-            PJ.turno(CHAT, DIGITOS, "segunda")
-        self.assertEqual([p["texto"] for p in self.ler()], ["primeira\nsegunda"])
-        self.assertEqual(self.enviar.call_args_list[0].args[0],
-                         "⏳ Sem IA disponível agora.\n⏳ Este pedido precisa esperar. Tente de novo às <b>15:45</b>.")
-        agora = datetime.fromisoformat(self.ler()[0]["em"]).replace(hour=14)
-        PJ._retomar_pendentes(agora)
-        self.responder.assert_not_called()
-        self.cota.return_value = "conta1"
-        PJ._retomar_pendentes(agora)
-        self.assertEqual(self.responder.call_args.args[2], "primeira\nsegunda")
         self.assertEqual(self.ler(), [])
 
     def test_tarefa_ocupada_guarda_e_retoma_quando_liberar(self):
@@ -142,14 +113,17 @@ class PensarCota(unittest.TestCase):
         self.assertNotIn(CHAT, PJ.RODANDO)
         self.assertEqual(self.ler(), [])
 
-    def test_retomada_reconfere_cota_antes_do_proximo_pendente(self):
-        PJ.guardar_pendente(CHAT + 1, DIGITOS, "mais recente")
-        PJ.guardar_pendente(CHAT, DIGITOS, "mais antiga")
+
+    def test_retomada_aguarda_horario_da_oferta(self):
+        self.pendente()
         pendentes = self.ler()
-        pendentes[1]["em"] = (AGORA - timedelta(minutes=1)).isoformat()
+        volta = AGORA + timedelta(minutes=30)
+        pendentes[0]["espera_ate"] = volta.isoformat()
         PJ.N._gravar_json_atomico(self.caminho, pendentes)
-        self.responder.side_effect = lambda *args, **kwargs: setattr(self.cota, "return_value", None)
+
         PJ._retomar_pendentes(AGORA)
+        self.responder.assert_not_called()
+        self.assertEqual(self.ler(), pendentes)
+        PJ._retomar_pendentes(volta)
         self.responder.assert_called_once()
-        self.assertEqual(self.responder.call_args.args[:3], (CHAT, DIGITOS, "mais antiga"))
-        self.assertEqual(self.ler(), pendentes[:1])
+        self.assertEqual(self.ler(), [])

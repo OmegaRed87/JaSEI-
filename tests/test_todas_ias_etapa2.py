@@ -11,6 +11,7 @@ from jasei import analise as AN, antigravity as AG, documentos as DOC, pensar_po
 
 
 SLOT_PERMITIDO = AN.slot_avulso_permitido
+OFERTA_AGY = {"conta": "agy", "id_cli": "modelo-falso", "fabricante": "gemini", "_simulada": True}
 
 
 class TarefasAvulsas(unittest.TestCase):
@@ -41,10 +42,11 @@ class TarefasAvulsas(unittest.TestCase):
         self.mock(AG.N, "vez_do_claude", side_effect=lambda *a: nullcontext(True))
         base = self.raiz / "app"
         base.mkdir()
-        (base / ".claude").symlink_to(Path(__file__).resolve().parents[1] / ".claude")
+        shutil.copytree(Path(__file__).resolve().parents[1] / ".claude", base / ".claude")
         self.mock(AG.N, "BASE", base)
         self.mock(AN.CC, "restricao", return_value="")
         self.ordem = self.mock(AN.CC, "ordem")
+        self.mock(AN, "admitir_ia", side_effect=lambda *a, **k: nullcontext(dict(OFERTA_AGY)))
 
     def mock(self, obj, nome, *args, **kw):
         remendo = patch.object(obj, nome, *args, **kw)
@@ -135,7 +137,7 @@ class TarefasAvulsas(unittest.TestCase):
 
     def test_classificacao_importa_so_campos_do_anexo(self):
         self.imitar_montagens()
-        self.mock(PN, "PASTA_NOVOS", self.raiz)
+        self.mock(PN, "PASTA_NOVOS", AN.N.BASE / "novos")
         arq = PN.caminho_novo("1")
         pasta = arq.parent / "arquivos"
         pasta.mkdir(parents=True)
@@ -146,12 +148,12 @@ class TarefasAvulsas(unittest.TestCase):
         arq.write_text(json.dumps(anterior))
         self.falso("agy", 'pass')
         with self.assertRaises(ValueError):
-            PN._classificar_com_slot("agy", "1", anterior, None)
+            PN._classificar_anexos("1", anterior, None, decisao=OFERTA_AGY)
         self.assertEqual(json.loads(arq.read_text()), anterior)
         self.falso("agy", 'p = Path("novo.json")\nn = json.loads(p.read_text())\na = n["arquivos"][0]\n'
                    'n["classificacao"] = [dict(arquivo=a["caminho"], caminho="/falso", lixo="x", '
                    'tipo_sei=Path(a["caminho"]).read_text())]\nn["etapa"]="alterada"\np.write_text(json.dumps(n))')
-        PN._classificar_com_slot("agy", "1", anterior, None)
+        PN._classificar_anexos("1", anterior, None, decisao=OFERTA_AGY)
         novo = json.loads(arq.read_text())
         self.assertNotIn("etapa", novo)
         classificacao, = novo["classificacao"]
@@ -160,7 +162,7 @@ class TarefasAvulsas(unittest.TestCase):
 
     def test_classificacao_externa_e_pelo_nome_preservam_edicao_concorrente(self):
         self.imitar_montagens()
-        self.mock(PN, "PASTA_NOVOS", self.raiz)
+        self.mock(PN, "PASTA_NOVOS", AN.N.BASE / "novos")
         arq = PN.caminho_novo("2")
         pasta = arq.parent / "arquivos"
         pasta.mkdir(parents=True)
@@ -170,7 +172,7 @@ class TarefasAvulsas(unittest.TestCase):
         arq.write_text(json.dumps(dict(anterior, etapa="nova")))   # outra parte do robô mexeu durante a IA
         self.falso("agy", 'p = Path("novo.json")\nn = json.loads(p.read_text())\n'
                    'n["classificacao"] = [dict(tipo_sei="Memorial")]\np.write_text(json.dumps(n))')
-        PN._classificar_com_slot("agy", "2", anterior, None)
+        PN._classificar_anexos("2", anterior, None, decisao=OFERTA_AGY)
         novo = json.loads(arq.read_text())
         self.assertEqual((novo["etapa"], novo["classificacao"][0]["tipo_sei"]), ("nova", "Memorial"))
         arq.write_text(json.dumps(dict(anterior, etapa="nova")))
@@ -206,7 +208,7 @@ class TarefasAvulsas(unittest.TestCase):
         with self.assertRaisesRegex(AG.SlotIndisponivel, "Cota esgotada"):
             AN.verificar_claude_avulso(0, "session limit")
 
-    def test_troca_claude_dentro_da_vez_inclusive_leitura(self):
+    def test_troca_claude_dentro_da_vez(self):
         dentro = False
 
         @contextmanager
@@ -230,17 +232,8 @@ class TarefasAvulsas(unittest.TestCase):
         self.mock(AN.Q, "cota_permite", return_value=(True, ""))
         self.mock(AN, "_executar_claude", return_value=(0, "", None))
         AN.executar_avulsa("conta2", lambda _: AN._rodar_claude("instrução"))
-        self.mock(AN, "proteger_claude", side_effect=RuntimeError("fim simulado"))
-        def leitura():
-            return PP.PG.rodar_leitura([], self.raiz, None, "", set(), lambda: True,
-                                       slot_avulso="conta2", previsto=1)
-        leitura()
-        self.assertEqual(usar.call_count, 2)
-        AN.slot_avulso_permitido.return_value = False
-        self.assertEqual(leitura()["codigo"], -3)
-        self.assertEqual(usar.call_count, 2)
+        usar.assert_called_once()
 
-    @unittest.skipUnless(shutil.which("bwrap"), "bwrap ausente")
     def test_estado_so_devolve_credencial(self):
         self.bwrap_sem_scope()
         for slot, sub, credencial, config in [
@@ -295,13 +288,16 @@ assert not (autos / "456/resumo.txt").exists()
 assert not Path({str(processos["456"] / "resumo.txt")!r}).exists()
 print(json.dumps(dict(procede="não", motivo="verificado")))""")
         pontos = [{"fala": relacionado}]
-        self.assertEqual(PP._conferir("123", "123", processos["123"], pontos, "agy")["motivo"], "verificado")
+        self.assertEqual(PP._conferir("123", "123", processos["123"], pontos)["motivo"], "verificado")
 
     def test_claude_classificacao_nova_oficial_e_preserva_edicao(self):
-        self.mock(PN, "PASTA_NOVOS", self.raiz)
+        self.mock(PN, "PASTA_NOVOS", AN.N.BASE / "novos")
         arq = PN.caminho_novo("1")
-        arq.parent.mkdir()
-        anterior = dict(id="1", arquivos=[dict(arquivo="a", caminho="a")],
+        pasta = arq.parent / "arquivos"
+        pasta.mkdir(parents=True)
+        arquivo = pasta / "a"
+        arquivo.touch()
+        anterior = dict(id="1", arquivos=[dict(arquivo="a", caminho=str(arquivo))],
                         classificacao=[dict(tipo_sei="Antiga")], aviso_classificacao="pelo nome")
         arq.write_text(json.dumps(anterior))
         tipos = PN.N.BASE / "estado/_tipos_externo.json"
@@ -309,22 +305,21 @@ print(json.dumps(dict(procede="não", motivo="verificado")))""")
         tipos.write_text('{"tipos":["Ofício"]}')
         def gerar(tipo):
             def rodar(*args, **kwargs):
-                candidato, = arq.parent.glob("*/novo.json")
-                novo = json.loads(candidato.read_text())
+                novo = json.loads(kwargs["iniciais"]["novo.json"])
                 self.assertNotIn("classificacao", novo)
                 novo["etapa"] = "ignorada"
                 if tipo:
                     novo["classificacao"] = [dict(tipo_sei=tipo)]
-                candidato.write_text(json.dumps(novo))
                 PN.alterar_novo("1", etapa="edição concorrente")
-                return 0, ""
+                return {"novo.json": json.dumps(novo)}
             return rodar
+        oferta = {"conta": "conta1", "id_cli": "sonnet", "fabricante": "claude"}
         for tipo in (None, "Inexistente"):
-            with patch.object(AN, "rodar_claude", side_effect=gerar(tipo)), self.assertRaises(ValueError):
-                PN._classificar_com_slot("conta1", "1", anterior, None)
+            with patch.object(AN, "executar_arquivos_avulsos", side_effect=gerar(tipo)), self.assertRaises(ValueError):
+                PN._classificar_anexos("1", anterior, None, decisao=oferta)
             self.assertEqual(PN.ler_novo("1")["aviso_classificacao"], "pelo nome")
-        with patch.object(AN, "rodar_claude", side_effect=gerar("Ofício")):
-            PN._classificar_com_slot("conta1", "1", anterior, None)
+        with patch.object(AN, "executar_arquivos_avulsos", side_effect=gerar("Ofício")):
+            PN._classificar_anexos("1", anterior, None, decisao=oferta)
         atual = PN.ler_novo("1")
         self.assertEqual(atual["classificacao"][0]["tipo_sei"], "Ofício")
         self.assertEqual(atual["etapa"], "edição concorrente")
@@ -403,7 +398,7 @@ print(json.dumps(dict(procede="não", motivo="verificado")))""")
         self.falso("agy", """print(json.dumps(dict(procede="não", motivo="stderr")), file=sys.stderr)
 print("jetski:", json.dumps(dict(procede="não", motivo="log")))
 print(json.dumps(dict(procede="não", motivo="autos")))""")
-        self.assertEqual(PP._conferir("123", "123", base / "dia/123", [], "agy")["motivo"], "autos")
+        self.assertEqual(PP._conferir("123", "123", pasta, [])["motivo"], "autos")
         self.assertFalse(PP.PG._base_pronta.call_args.kwargs["incluir_analises"])
 
     @unittest.skipUnless(shutil.which("bwrap"), "bwrap ausente")

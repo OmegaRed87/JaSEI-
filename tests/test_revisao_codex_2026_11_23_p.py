@@ -1,5 +1,6 @@
 import json
 import unittest
+from contextlib import nullcontext
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest.mock import Mock, patch
@@ -57,16 +58,15 @@ class TestRevisaoCodex20261123P(unittest.TestCase):
             raiz = Path(tmp)
             arq = raiz / "1_1" / "novo.json"
             arq.parent.mkdir()
-            arquivo = {"arquivo": "planta.pdf", "caminho": "planta.pdf"}
+            anexo = arq.parent / "arquivos" / "planta.pdf"
+            anexo.parent.mkdir()
+            anexo.touch()
+            arquivo = {"arquivo": anexo.name, "caminho": str(anexo)}
+            (raiz / ".claude").symlink_to(Path(__file__).resolve().parents[1] / ".claude")
             anterior = {"id": "1_1", "arquivos": [arquivo],
                         "classificacao": [{**arquivo, "tipo_sei": "Planta"}]}
             arq.write_text(json.dumps(anterior))
             painel = Mock()
-
-            def falhar(*args, **kwargs):
-                candidato, = arq.parent.glob("*/novo.json")
-                candidato.write_text(json.dumps({**anterior, "classificacao": [{**arquivo, "tipo_sei": "Ofício"}]}))
-                return 1, "falha simulada"
 
             with (
                 patch.object(pn, "PASTA_NOVOS", raiz),
@@ -75,12 +75,8 @@ class TestRevisaoCodex20261123P(unittest.TestCase):
                 patch.object(pn.N, "tarefa", Mock(ocupada=Mock(return_value=False), parar=False)),
                 patch.object(pn.N, "em_thread", side_effect=lambda f, _entregar_tarefa=False: f()),
                 patch.object(pn, "mostrar_novo"),
-                patch.object(pn.AN, "instrucao_de", return_value="instrução simulada"),
-                patch.object(pn.AN, "escolher_slot_avulso", return_value="conta1"),
-                patch.object(pn.AN.CC, "ativo", return_value="conta1"),
-                patch.object(pn.AN, "achar_claude", return_value="simulado"),
-                patch.object(pn.AN, "rodar_claude", side_effect=falhar),
-                patch.object(pn.Q, "explicar_claude", return_value="Falha simulada"),
+                patch.object(pn.AN, "admitir_ia", return_value=nullcontext({"conta": "conta1", "id_cli": "sonnet"})),
+                patch.object(pn.AN, "executar_arquivos_avulsos", side_effect=ValueError("Falha simulada")),
             ):
                 pn.classificar_novo("1_1")
             self.assertEqual(json.loads(arq.read_text()), anterior)

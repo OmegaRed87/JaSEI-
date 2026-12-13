@@ -1033,10 +1033,10 @@ def sugestoes_do_claude(dir_rev, data_base, *, modalidade=None):
     publicado = False
     try:
         numero = dir_rev.parent.name
-        pasta = AN.pasta_do_processo(numero) if AN.piloto.no_piloto("orcamento") else None
+        pasta = AN.pasta_do_processo(numero)
         with AN.admitir_ia("orcamento", interativo=True, pasta=pasta, item=numero) as d:
             origem_recurso = _ler_json_orcamento(dir_rev / "resultado.json").get("origem_recurso")
-            sug = _sugestoes_orcamento(dir_rev, painel, **({"decisao": d} if d else {}))
+            sug = _sugestoes_orcamento(dir_rev, painel, decisao=d)
             sug = _validar_sugestoes_orcamento(M, sug, data_base, modalidade=modalidade,
                                                origem_recurso=origem_recurso)
             sug.update(AN.metadados_ia_avulsa())
@@ -1098,8 +1098,10 @@ def _indices_das_sugestoes(nomes):
             yield arquivo, f"tabelas/indice/{arquivo.name}", sei_tabelas.INDICE
 
 
-def _sugestoes_orcamento(dir_rev, painel, *, decisao=None, grupo=None):
+def _sugestoes_orcamento(dir_rev, painel, *, decisao, grupo=None):
     numero = dir_rev.parent.name
+    if decisao is None:
+        raise AN.EsperaIA({"motivo": "Orçamento sem oferta do piloto."}, item=numero)
     if not AN.acesso_processo_avulso(numero):
         raise ValueError(AN.US.NEGADO_RESTRITO)
     pasta = AN.pasta_do_processo(numero)
@@ -1133,7 +1135,7 @@ def _sugestoes_orcamento(dir_rev, painel, *, decisao=None, grupo=None):
             'grupo. Se tudo já estiver coberto, grave "itens_sugeridos": [] com o resumo do grupo.'
         )
     arquivos = AN.executar_arquivos_avulsos(
-        numero, instrucao, "orcamento" if decisao else "conferencia", entradas, ("sugestoes.json",), painel=painel,
+        numero, instrucao, "orcamento", entradas, ("sugestoes.json",), painel=painel,
         insumos_json=insumos, **AN.opcoes_ia_avulsa(decisao))
     return json.loads(arquivos["sugestoes.json"])
 
@@ -1491,61 +1493,12 @@ def _orcar_projeto(digitos):
     if not arqs or not mods:
         N.enviar("📐 Faltam os arquivos do projeto ou a planilha-modelo. Toque em 📐 Orçar projeto de novo para ver o que falta.")
         return
-    usar_piloto = AN.piloto.no_piloto("orcamento")
     escopo, o_que_entra, frase_escopo = escopo_do_orcamento(digitos, est)
     origem_recurso = _origem_do_orcamento(numero, est.get("info"), _recursos_processo)
     est = {**est, "_origem_recurso": origem_recurso}
     ass = _assinatura_orcamento(arqs, est, escopo)
-    if usar_piloto:
-        return _orcar_projeto_por_etapas(M, digitos, numero, arqs, mods, est, ass,
-                                        escopo, o_que_entra, frase_escopo)
-    ultima = M.pasta_obra(digitos) / f"R{est.get('rev')}" / "resultado.json"
-    r = _ler_json_orcamento(ultima) if est.get("rev") and est.get("assinatura") == ass else {}
-    if r and _pode_reenviar_revisao(M, r, est, origem_recurso):
-        N.enviar(f"🔄 Nada mudou nos arquivos do projeto, nas planilhas nem nas decisões desde a R{r['rev']}: reenvio a mesma revisão "
-               "em vez de abrir outra.")
-        for papel in M.PAPEIS:
-            N.enviar_arquivo(r["planilhas"][papel], f"💰 {numero} · R{r['rev']} · {papel}")
-        try:
-            sug = json.loads((ultima.parent / "sugestoes.json").read_text(encoding="utf-8"))
-        except (OSError, ValueError):
-            sug = {}
-        if r.get("justificativa_preco_referencial") and Path(r["justificativa_preco_referencial"]).is_file():
-            N.enviar_arquivo(r["justificativa_preco_referencial"],
-                             f"📄 {numero} · R{r['rev']} · Justificativa do Preço Referencial (rascunho)")
-        _enviar_orcamento(numero, dict(r, escopo_texto=frase_escopo, origem_recurso=origem_recurso), sug, digitos)
-        return
-    N.enviar(f"⏳ Orçando o projeto do processo <b>{N.esc(numero)}</b>: medindo, conferindo e preenchendo a planilha. "
-           "Leva de 5 a 20 min.", html=True)
-    try:
-        obra = (est.get("info") or {}).get("obra") or est.get("obra") or numero
-        if est.get("rev"):
-            r = M.revisar(numero, arqs, obra=obra, escopo=escopo, o_que_entra=o_que_entra,
-                          origem_recurso=origem_recurso)
-        else:
-            r = M.montar_orcamento(numero, arqs, mods, obra, 1, escopo=escopo, o_que_entra=o_que_entra,
-                                   origem_recurso=origem_recurso)
-        dir_rev = M.pasta_obra(digitos) / f"R{r['rev']}"
-        try:
-            sug = _sugestoes_pendentes(dir_rev, r)
-        except Exception as e:
-            sug = {}
-            N.evento("erro", onde="sugestões do orçamento", erro=repr(e)[:200])
-    except Exception as e:
-        N.evento("erro", onde="orçar projeto", erro=repr(e)[:300])
-        N.enviar("⚠️ Não consegui montar o orçamento. Confira os arquivos do projeto e tente de novo; se repetir, avise "
-               f"o administrador.\n<i>{N.esc(str(e)[:300])}</i>", html=True)
-        return
-    N.registrar("orçar projeto", f"{numero} R{r['rev']}")
-    est = M.estado_obra(digitos)
-    est["assinatura"] = _assinatura_orcamento(arqs, {**est, "_origem_recurso": origem_recurso}, escopo)
-    M.gravar_estado_obra(digitos, est)
-    for papel in M.PAPEIS:
-        N.enviar_arquivo(r["planilhas"][papel], f"💰 {numero} · R{r['rev']} · {papel}")
-    if r.get("justificativa_preco_referencial") and Path(r["justificativa_preco_referencial"]).is_file():
-        N.enviar_arquivo(r["justificativa_preco_referencial"],
-                         f"📄 {numero} · R{r['rev']} · Justificativa do Preço Referencial (rascunho)")
-    _enviar_orcamento(numero, dict(r, escopo_texto=frase_escopo, origem_recurso=origem_recurso), sug, digitos)
+    return _orcar_projeto_por_etapas(M, digitos, numero, arqs, mods, est, ass,
+                                    escopo, o_que_entra, frase_escopo)
 
 
 def _ler_levantamento_orcamento(dir_rev):
@@ -1926,20 +1879,6 @@ def _orcar_civil_por_etapas(M, digitos, numero, fontes, modelos, est, frase):
         N.enviar_arquivo(r["planilhas"][papel], f"💰 {numero} · R{r['rev']} · {papel}")
     N.enviar_arquivo(r["justificativa_preco_referencial"], f"📄 {numero} · R{r['rev']} · Justificativa do Preço Referencial (rascunho)")
     _enviar_orcamento(numero, dict(r, escopo_texto=frase, origem_recurso=origem), {}, digitos)
-
-
-def _sugestoes_pendentes(dir_rev, r):
-    # 2026-12-09 (dono): a revisão já montada fica disponível enquanto as sugestões aguardam cota.
-    pendente = dir_rev / "_sugestoes_pendentes.json"
-    try:
-        opcoes = {"modalidade": r["modalidade"]} if r.get("modalidade") else {}
-        sug = sugestoes_do_claude(dir_rev, _data_base_sugestoes(r), **opcoes)
-    except AN.EsperaIA as espera:
-        N._gravar_json_atomico(pendente, {"motivo": espera.motivo, "espera_ate": str(espera.espera_ate or "")})
-        return {}
-    if sug:
-        pendente.unlink(missing_ok=True)
-    return sug
 
 
 def _disciplina_orcamento(item):

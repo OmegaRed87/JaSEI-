@@ -393,24 +393,15 @@ def _preparar_pergunta(pergunta, consulta):
     return cwd, instrucao, atuais, ocultos
 
 
-def comando_leitura(instrucao, cwd, consulta, *, claude=None, modelo=None):
-    if claude is None:
-        claude = AN.achar_claude()
+def comando_leitura(instrucao, cwd, consulta, *, claude, modelo):
     negadas = negacoes_leitura(cwd, consulta)
     cmd = [claude, "-p", instrucao, "--output-format", "stream-json", "--verbose",
            "--tools", "Read,Grep,Glob", "--permission-mode", "dontAsk", "--no-session-persistence",
            "--add-dir", str((N.BASE / "normas").resolve()),
            "--disallowedTools", ",".join(dict.fromkeys(negadas))] + N.CLAUDE_ENXUTO
-    modelo = modelo or N.CLAUDE_MODELO
     if modelo:
         cmd += ["--model", modelo]
     return cmd
-
-
-def _comando_pergunta(pergunta, consulta):
-    cwd, instrucao, atuais, ocultos = _preparar_pergunta(pergunta, consulta)
-    cmd = comando_leitura(instrucao, cwd, consulta)
-    return cmd, {sigla: {n for n in processos if so_digitos(n) not in ocultos} for sigla, processos in atuais.items()}, ocultos, cwd
 
 
 def _entradas_leitura(cwd, atuais, ocultos, destino, pasta_extra=None):
@@ -463,9 +454,10 @@ def _ocultos_atualizados(chat, fornecidos, ocultos):
     return None if fornecidos & atuais else atuais
 
 
-def ler_avulsa(slot, previsto, instrucao, cwd, consulta, atuais, ocultos, msg, cabecalho,
-               acesso_ok, inicio, *, finalidade, numero="", chat=None, filtrar_parcial=None, pasta_extra=None,
-               modelo_pedido=None, decisao_piloto=None):
+def ler_avulsa(decisao_piloto, instrucao, cwd, consulta, atuais, ocultos, msg, cabecalho,
+               acesso_ok, inicio, *, finalidade, numero="", chat=None, filtrar_parcial=None, pasta_extra=None):
+    slot = decisao_piloto["conta"]
+    modelo_pedido = decisao_piloto["id_cli"]
     fornecidos = {so_digitos(n) for processos in atuais.values() for n in processos} - ocultos
     if numero:
         fornecidos.add(so_digitos(numero))
@@ -481,7 +473,7 @@ def ler_avulsa(slot, previsto, instrucao, cwd, consulta, atuais, ocultos, msg, c
             normas = (N.BASE / "normas").resolve()
             prompt = instrucao.replace(str(normas), "normas").replace(str(N.BASE / "normas"), "normas")
             prompt = prompt.replace(str(cwd.resolve()), "autos").replace(str(cwd), "autos")
-            modelo = AG.nome_modelo(pid, modelo_pedido or AG.modelo(pid))
+            modelo = AG.nome_modelo(pid, modelo_pedido)
             if AG.eh_codex(pid):
                 modelo = f"Codex {modelo}"
             else:
@@ -498,15 +490,11 @@ def ler_avulsa(slot, previsto, instrucao, cwd, consulta, atuais, ocultos, msg, c
                 except (OSError, ValueError) as erro:
                     N.evento("erro", onde="recorte_leitura", erro=repr(erro))
                     raise
-                opcoes = {"modelo_pedido": modelo_pedido} if modelo_pedido else {}
-                if decisao_piloto:
-                    # 2026-12-09 (dono): a leitura avulsa conserva o esforço da decisão.
-                    opcoes["decisao_piloto"] = decisao_piloto
-                    if decisao_piloto.get("esforco"):
-                        opcoes["esforco"] = decisao_piloto["esforco"]
+                opcoes = {"esforco": decisao_piloto["esforco"]} if decisao_piloto.get("esforco") else {}
                 texto, _ = AG.executar_tarefa(pid, numero, finalidade, prompt,
                                               [(recorte, "autos"), (normas, "normas")], texto_final=True,
-                                              acesso_ok=acesso_ok, **opcoes)
+                                              acesso_ok=acesso_ok, modelo_pedido=modelo_pedido, decisao_piloto=decisao_piloto,
+                                              **opcoes)
             if N.tarefa_interrompida():
                 return {"interrupcao": "durante"}
             resposta = FiltroParcial(ocultos).final_de(texto).strip()
@@ -515,17 +503,14 @@ def ler_avulsa(slot, previsto, instrucao, cwd, consulta, atuais, ocultos, msg, c
         claude = AN.achar_claude()
         if not claude:
             raise AG.SlotIndisponivel("Claude indisponível")
-        cmd = comando_leitura(instrucao, cwd, consulta, claude=claude,
-                              **({"modelo": modelo_pedido} if modelo_pedido else {}))
-        if decisao_piloto and decisao_piloto.get("esforco"):
+        cmd = comando_leitura(instrucao, cwd, consulta, claude=claude, modelo=modelo_pedido)
+        if decisao_piloto.get("esforco"):
             # 2026-12-09 (dono): conserva o esforço também quando a leitura usa Claude.
             cmd += ["--effort", decisao_piloto["esforco"]]
         resultado = rodar_leitura(cmd, cwd, msg, cabecalho, ocultos, acesso_ok, inicio=inicio,
                                   finalidade=finalidade, chat=chat, filtrar_parcial=filtrar_parcial,
-                                  slot_avulso=pid, previsto=previsto, regra_manha=False,
-                                  conferir_visibilidade=conferir_visibilidade,
-                                  **({"decisao_piloto": decisao_piloto} if decisao_piloto else {}))
-        if resultado.get("interrupcao") and not (decisao_piloto and "resultado" in decisao_piloto):
+                                  conferir_visibilidade=conferir_visibilidade, decisao_piloto=decisao_piloto)
+        if resultado.get("interrupcao") and "resultado" not in decisao_piloto:
             return resultado
         if resultado.get("codigo") is not None:
             codigo, bruto = resultado["codigo"], resultado["bruto"]
@@ -547,24 +532,21 @@ def ler_avulsa(slot, previsto, instrucao, cwd, consulta, atuais, ocultos, msg, c
 
     try:
         # 2026-12-08 (dono): uma oferta do piloto vale por uma tentativa, sem trocar o slot.
-        if decisao_piloto:
-            with AN.usar_claude_pedido(
-                    {"slot": slot, "piloto": decisao_piloto} if decisao_piloto["fabricante"] == "claude" else None):
-                return tentativa(slot)
-        return AN.executar_avulsa(slot, tentativa, previsto=previsto, regra_manha=False)
+        with AN.usar_claude_pedido(
+                {"slot": slot, "piloto": decisao_piloto} if decisao_piloto["fabricante"] == "claude" else None):
+            return tentativa(slot)
     except AG.AcessoRevogado:
         return {"resposta": "", "acesso_revogado": True}
-    except (OSError, ValueError, AG.SlotIndisponivel) as erro:
+    except (OSError, ValueError, AG.SlotIndisponivel):
         if N.tarefa_interrompida():
             return {"interrupcao": "antes_de_rodar"}
-        return {"resposta": "", "sem_ia": isinstance(erro.__cause__, AG.SlotIndisponivel), "falha_avulsa": True}
+        return {"resposta": "", "falha_avulsa": True}
 
 
 def rodar_leitura(cmd: list[str], cwd: Path, msg, cabecalho: str, ocultos: set[str],
                   acesso_ok: Callable[[], bool], timeout_min: int = PERGUNTA_TIMEOUT_MIN,
-                  *, inicio: float | None = None, filtrar_parcial: Callable[[str], str] | None = None,
-                  finalidade="pergunta", chat=None, slot_avulso=None, previsto=None,
-                  regra_manha=True, conferir_visibilidade=None, decisao_piloto=None) -> dict:
+                  *, decisao_piloto, inicio: float | None = None, filtrar_parcial: Callable[[str], str] | None = None,
+                  finalidade="pergunta", chat=None, conferir_visibilidade=None) -> dict:
     """Executa a leitura com streaming e devolve a resposta filtrada e os dados da execução."""
     if inicio is None:
         inicio = time.time()
@@ -580,12 +562,10 @@ def rodar_leitura(cmd: list[str], cwd: Path, msg, cabecalho: str, ocultos: set[s
             if not livre:
                 resultado["interrupcao"] = "na_fila"
                 return resultado
-            if slot_avulso:
-                motivo = (piloto.validar_claude(slot_avulso) if decisao_piloto else
-                          AN.preparar_claude_avulso(slot_avulso, previsto, regra_manha=regra_manha))
-                if motivo:
-                    resultado.update(codigo=-3, bruto=f"COTA_RESERVADA: {motivo}")
-                    return resultado
+            motivo = piloto.validar_claude(decisao_piloto["conta"])
+            if motivo:
+                resultado.update(codigo=-3, bruto=f"COTA_RESERVADA: {motivo}")
+                return resultado
             AN.proteger_claude()
             parciais = _suporta_parciais()
             if parciais:
@@ -604,8 +584,7 @@ def rodar_leitura(cmd: list[str], cwd: Path, msg, cabecalho: str, ocultos: set[s
             piloto.iniciar(decisao_piloto)
             # 2026-12-06.8 (dono): mede cada leitura sem gravar o texto da pergunta.
             inicio_ia = time.time()
-            if slot_avulso:
-                resultado["inicio_ia"] = inicio_ia
+            resultado["inicio_ia"] = inicio_ia
             conta = getattr(AN.USO_MODELO, "conta", "")
             modelo = cmd[cmd.index("--model") + 1] if "--model" in cmd else ""
 
@@ -693,7 +672,7 @@ def rodar_leitura(cmd: list[str], cwd: Path, msg, cabecalho: str, ocultos: set[s
                  conta=conta, modelo=modelo, consumo=custo, segundos=round(time.time() - inicio_ia),
                  resultado="ok" if codigo == 0 else "erro", limite=bool(codigo) and Q.limite_do_plano("\n".join(bruto)),
                  **tokens)
-    if decisao_piloto and "resultado" in decisao_piloto and codigo and Q.limite_do_plano("\n".join(bruto)):
+    if "resultado" in decisao_piloto and codigo and Q.limite_do_plano("\n".join(bruto)):
         decisao_piloto["resultado"] = "limite"
     if N.tarefa_interrompida():
         resultado["interrupcao"] = "durante"
@@ -709,13 +688,6 @@ def rodar_leitura(cmd: list[str], cwd: Path, msg, cabecalho: str, ocultos: set[s
 
 
 def _responder_ja_sei(pergunta):
-    previsto = Q.custo_previsto("pergunta")
-    usar_piloto = piloto.no_piloto("pergunta")
-    if not usar_piloto:
-        slot = AN.escolher_slot_avulso(previsto=previsto, regra_manha=False)
-        if not slot:
-            N.enviar(aviso_sem_ia(), html=True)
-            return
     N.registrar("pergunta", pergunta[:150])
     PERGUNTARAM[N.chat_atual()] = time.time()
     inicio = time.time()
@@ -741,19 +713,14 @@ def _responder_ja_sei(pergunta):
         N.evento("pergunta_preparo", segundos=round(time.time() - inicio, 1), so_normas=not visiveis,
                  ocultos=len(ocultos))
         # 2026-12-08 (dono): decide depois do recorte, quando a consulta pode começar.
-        if usar_piloto:
-            with piloto.chamada("pergunta", interativo=True) as d:
-                if not d["ok"]:
-                    N.editar(msg, Q.aviso_pedido_ia(d.get("espera_ate")), html=False)
-                    return
-                resultado = ler_avulsa(d["conta"], previsto, instrucao, pasta_pergunta, pasta_temporaria, atuais,
-                                       ocultos, msg, "💬 Já SEI!", acesso_atual, inicio, finalidade="pergunta",
-                                       modelo_pedido=d["id_cli"], decisao_piloto=d)
-                if resultado.get("resposta") and "resultado" in d:
-                    d["resultado"] = "ok"
-        else:
-            resultado = ler_avulsa(slot, previsto, instrucao, pasta_pergunta, pasta_temporaria, atuais,
+        with piloto.chamada("pergunta", interativo=True) as d:
+            if not d["ok"]:
+                N.editar(msg, Q.aviso_pedido_ia(d.get("espera_ate")), html=False)
+                return
+            resultado = ler_avulsa(d, instrucao, pasta_pergunta, pasta_temporaria, atuais,
                                    ocultos, msg, "💬 Já SEI!", acesso_atual, inicio, finalidade="pergunta")
+            if resultado.get("resposta") and "resultado" in d:
+                d["resultado"] = "ok"
         interrupcao = resultado.get("interrupcao")
         if interrupcao:
             N.editar(msg, "🛑 Pergunta interrompida. Faça a pergunta de novo quando puder.", html=False)
@@ -768,9 +735,6 @@ def _responder_ja_sei(pergunta):
             temporaria.cleanup()
     if resultado.get("acesso_revogado") or not acesso_atual():
         N.editar(msg, "🔒 O acesso às caixas consultadas mudou. Faça a pergunta de novo.", html=False)
-        return
-    if resultado.get("sem_ia"):
-        N.editar(msg, aviso_sem_ia(), html=True)
         return
     fornecidos = {so_digitos(n) for processos in visiveis.values() for n in processos}
     ocultos = _ocultos_atualizados(N.chat_atual(), fornecidos, ocultos)

@@ -1,6 +1,7 @@
 import json
 import os
 import unittest
+from contextlib import nullcontext
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest.mock import Mock, patch
@@ -10,7 +11,7 @@ from jasei import processo_novo as pn, redacao as rd
 
 
 class TestRevisaoCodex20261123Q(unittest.TestCase):
-    def test_a1_classificacao_recebe_dois_caminhos_absolutos(self):
+    def test_a1_classificacao_recebe_lista_oficial_no_recorte(self):
         with TemporaryDirectory() as tmp:
             base = Path(tmp)
             comandos = Path(__file__).resolve().parents[1] / ".claude"
@@ -30,18 +31,18 @@ class TestRevisaoCodex20261123Q(unittest.TestCase):
                 patch.object(pn.N, "tarefa", Mock(ocupada=Mock(return_value=False), parar=False)),
                 patch.object(pn.N, "em_thread", side_effect=lambda f, _entregar_tarefa=False: f()),
                 patch.object(pn, "mostrar_novo"),
-                patch.object(pn.AN, "escolher_slot_avulso", return_value="conta1"),
-                patch.object(pn.AN.CC, "ativo", return_value="conta1"),
-                patch.object(pn.AN, "achar_claude", return_value="simulado"),
-                patch.object(pn.AN, "rodar_claude", return_value=(1, "falha simulada")) as executor,
-                patch.object(pn.Q, "explicar_claude", return_value="Falha simulada"),
+                patch.object(pn.AN, "admitir_ia", return_value=nullcontext({"conta": "conta1", "id_cli": "sonnet"})),
+                patch.object(pn.AN, "executar_arquivos_avulsos",
+                             side_effect=ValueError("Falha simulada")) as executor,
             ):
                 with sei_unidades.usar("GERCON"):
                     pn.classificar_novo("1_1")
-            instrucao = executor.call_args.args[0]
-            self.assertIn(str(arq.parent.resolve()) + "/", instrucao)
+            _, instrucao, tarefa, entradas, saidas = executor.call_args.args
+            self.assertEqual(tarefa, "triagem")
+            self.assertEqual(entradas, [(lista, "_tipos_externo.json")])
+            self.assertEqual(saidas, ("novo.json",))
+            self.assertIn("novo.json e _tipos_externo.json no diretório atual", instrucao)
             self.assertNotIn(str(arq), instrucao)
-            self.assertIn(str(lista), instrucao)
 
     def test_b1_nova_pendencia_no_mesmo_minuto_abre_revisao(self):
         with TemporaryDirectory() as tmp:

@@ -926,7 +926,7 @@ def preparar_no_sei(acao, digitos, alvo):
                          detalhe="nada é assinado nem enviado sem a sua confirmação", forcar=True)
         N.rodar_em_segundo_plano(titulo.lower(), [N.PY, "sei_preparar.py", *args], fim, ao_ler=ao_ler, painel=painel)
 
-    if acao == "criar" and m.get("modo") == "medicao" and AN.piloto.no_piloto(AN.TAREFA_MEDICAO):
+    if acao == "criar" and m.get("modo") == "medicao":
         # 2026-12-09 (dono): o "Sim, criar" pode ser antigo; valide até a tarefa assumir a vaga.
         with RT.trava_processo(numero):
             if AN._medicao_para_minuta(numero, digitos, alvo) is None:

@@ -4,7 +4,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import sei_bot  # noqa: F401
 
-from datetime import datetime
+from datetime import datetime, timedelta
 import json
 import subprocess
 import tempfile
@@ -166,73 +166,83 @@ class TestHistorico(unittest.TestCase):
             self.assertEqual(c3, {"janela": 0.38, "semana": 0.076})
 
             h1 = historico.custo_previsto("haiku", "triagem", "conta1", 1.0)
-            self.assertEqual(h1, {"janela": 0.01, "semana": 0.002})
+            self.assertEqual(h1, {"janela": 0.01, "semana": 0.01})
 
-    def test_p80_ignora_virada_e_aplica_trava_ate_20_amostras(self):
+    def test_calibracao_normaliza_capacidade_aplica_p75_folga_e_piso(self):
+        agora = datetime(2026, 12, 8, 13)
         with tempfile.TemporaryDirectory() as tmp, patch.object(N, "BASE", Path(tmp)):
-            # 4 amostras válidas + 1 com virada (depois < antes) + 1 com erro -> < 5 válidas -> usa semente
-            for i in range(4):
+            def registrar(conta, janela, semana, **extras):
                 historico.registrar({
-                    "t": f"2026-12-08T10:0{i}:00",
-                    "tarefa": "minuciosa",
-                    "conta": "conta1",
-                    "modelo": "opus",
-                    "antes": {"janela": 0.10, "semana": 0.20},
-                    "depois": {"janela": 0.32, "semana": 0.24},
-                    "resultado": "ok",
+                    "t": agora.isoformat(), "tarefa": "minuciosa", "modelo": "opus", "conta": conta,
+                    "antes": {"janela": 0, "semana": 0}, "depois": {"janela": janela, "semana": semana},
+                    "resultado": "ok", **extras,
                 })
-            # Amostra com virada de janela no meio (depois < antes): deve ser ignorada
-            historico.registrar({
-                "t": "2026-12-08T10:10:00",
-                "tarefa": "minuciosa",
-                "conta": "conta1",
-                "modelo": "opus",
-                "antes": {"janela": 0.75, "semana": 0.30},
-                "depois": {"janela": 0.12, "semana": 0.33},
-                "resultado": "ok",
-            })
-            # Amostra com erro: deve ser ignorada
-            historico.registrar({
-                "t": "2026-12-08T10:11:00",
-                "tarefa": "minuciosa",
-                "conta": "conta1",
-                "modelo": "opus",
-                "antes": {"janela": 0.10, "semana": 0.20},
-                "depois": {"janela": 0.15, "semana": 0.21},
-                "resultado": "erro",
-            })
 
-            ainda_semente = historico.custo_previsto("opus", "minuciosa", "conta1", 1.0)
-            self.assertEqual(ainda_semente, {"janela": 0.19, "semana": 0.038})
+            registrar("conta1", 0.02, 0)
+            registrar("conta3", 0.08, 0.008)
+            registrar("conta1", 0.90, 0.90, virada=True)
+            registrar("conta1", 0.90, 0.90, concorrente=True)
+            registrar("conta1", -0.01, -0.01)
+            prev = historico.custo_previsto("opus", "minuciosa", "conta1", 1.0, agora=agora)
+            self.assertEqual(prev, {"janela": 0.19, "semana": 0.038})
 
-            # 5a amostra válida na conta3 (cap 0.5): delta 0.60 * 0.5 = 0.30 em cap 1.0.
-            # P80 com 5 amostras [0.22, 0.22, 0.22, 0.22, 0.30] -> 0.236,
-            # mas trava de +25% sobre semente 0.19 limita em 0.2375 (e semana 0.038 * 1.25 = 0.0475).
-            historico.registrar({
-                "t": "2026-12-08T10:12:00",
-                "tarefa": "minuciosa",
-                "conta": "conta3",
-                "modelo": "opus",
-                "antes": {"janela": 0.10, "semana": 0.10},
-                "depois": {"janela": 0.70, "semana": 0.22},
-                "resultado": "ok",
-            })
-            com_5 = historico.custo_previsto("opus", "minuciosa", "conta1", 1.0)
-            self.assertEqual(com_5, {"janela": 0.236, "semana": 0.044})
+            # A terceira amostra invalida o cache e ganha precedência para a capacidade registrada.
+            registrar("conta1", 0.06, 0.008, capacidade=0.5)
+            # P75 dos deltas unitários de janela [0,02, 0,03, 0,04] = 0,035.
+            prev = historico.custo_previsto("opus", "minuciosa", "conta3", 0.5, agora=agora)
+            self.assertEqual(prev, {"janela": 0.0875, "semana": 0.01})
 
-            # Completa 20 amostras válidas com delta alto (0.30) para liberar da trava de ±25%
-            for i in range(15):
+    def test_fallback_de_fabricante_independente_por_periodo(self):
+        agora = datetime(2026, 12, 8, 13)
+        with tempfile.TemporaryDirectory() as tmp, patch.object(N, "BASE", Path(tmp)):
+            for modelo, conta, janela, semana in [
+                ("sonnet", "conta1", 0.04, 0.02),
+                ("sonnet", "conta1", 0.04, None),
+                ("sonnet", "conta1", 0.04, None),
+                ("haiku", "conta1", 0.90, 0.02),
+                ("opus", "conta2", 0.90, 0.02),
+                ("sol", "codex2", 0.90, 0.90),
+            ]:
                 historico.registrar({
-                    "t": f"2026-12-08T11:{i:02d}:00",
-                    "tarefa": "minuciosa",
-                    "conta": "conta1",
-                    "modelo": "opus",
-                    "antes": {"janela": 0.10, "semana": 0.10},
-                    "depois": {"janela": 0.40, "semana": 0.16},
-                    "resultado": "ok",
+                    "t": agora.isoformat(), "tarefa": "analise", "faixa": "M", "modelo": modelo,
+                    "conta": conta, "resultado": "ok", "antes": {"janela": 0, "semana": 0},
+                    "depois": {"janela": janela, "semana": semana},
                 })
-            sem_trava_c3 = historico.custo_previsto("opus", "minuciosa", "conta3", 0.5)
-            self.assertEqual(sem_trava_c3, {"janela": 0.6, "semana": 0.12})
+            prev = historico.custo_previsto("sonnet", "analise", "conta1", 1.0, agora=agora,
+                                            tamanho={"arquivos": 40})
+            self.assertEqual(prev, {"janela": 0.05, "semana": 0.025})
+
+    def test_janela_de_amostragem_usa_as_chamadas_mais_recentes(self):
+        agora = datetime(2026, 12, 8, 13)
+        with (tempfile.TemporaryDirectory() as tmp, patch.object(N, "BASE", Path(tmp)),
+              patch.object(historico, "_MAX_AMOSTRAS", 3)):
+            for dias, delta in [(0, 0.04), (2, 0.04), (1, 0.04), (31, 0.90), (3, 0.90), (-1, 0.90)]:
+                historico.registrar({
+                    "t": (agora - timedelta(days=dias)).isoformat(), "tarefa": "analise", "modelo": "sonnet",
+                    "conta": "conta1", "resultado": "ok", "antes": {"janela": 0, "semana": 0},
+                    "depois": {"janela": delta, "semana": delta},
+                })
+            prev = historico.custo_previsto("sonnet", "analise", "conta1", 1.0, agora=agora)
+            self.assertEqual(prev, {"janela": 0.05, "semana": 0.05})
+
+    def test_cache_le_apenas_a_cauda_e_reaproveita_a_leitura(self):
+        agora = datetime(2026, 12, 8, 13)
+        amostra = {"t": agora.isoformat(), "tarefa": "analise", "modelo": "sonnet", "resultado": "ok",
+                   "antes": {"janela": 0, "semana": 0}, "depois": {"janela": 0.04, "semana": 0.04}}
+        linha = json.dumps(amostra) + "\n"
+        with (tempfile.TemporaryDirectory() as tmp, patch.object(N, "BASE", Path(tmp)),
+              patch.object(historico, "_MAX_BYTES_CAUDA", 3 * len(linha) + 16)):
+            historico.registrar({**amostra, "depois": {"janela": 0.90, "semana": 0.90}})
+            caminho = historico._caminho_historico()
+            with caminho.open("a", encoding="utf-8") as arq:
+                arq.write(linha * 3)
+            antes = historico._ler_cauda.cache_info()
+            for _ in range(2):
+                prev = historico.custo_previsto("sonnet", "analise", "conta1", 1.0, agora=agora)
+                self.assertEqual(prev, {"janela": 0.05, "semana": 0.05})
+            depois = historico._ler_cauda.cache_info()
+            self.assertEqual(depois.misses - antes.misses, 1)
+            self.assertEqual(depois.hits - antes.hits, 1)
 
 
 if __name__ == "__main__":

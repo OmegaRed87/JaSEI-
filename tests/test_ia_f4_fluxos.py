@@ -171,9 +171,8 @@ class FluxosF4(BaseF4):
             caminhos = (
                 lambda: AN.executar_arquivos_avulsos(NUMERO, "Revise", "revisao", [], ("revisao.json",),
                                                       **AN.opcoes_ia_avulsa(d)),
-                lambda: PG.ler_avulsa("codex2", 1, "Pense", self.pasta, self.base / "consulta",
-                                      {}, set(), 1, "Consulta", lambda: True, 0, finalidade="pensar",
-                                      modelo_pedido=d["id_cli"], decisao_piloto=d),
+                lambda: PG.ler_avulsa(d, "Pense", self.pasta, self.base / "consulta",
+                                      {}, set(), 1, "Consulta", lambda: True, 0, finalidade="pensar"),
             )
             for caminho in caminhos:
                 with self.subTest(caminho=caminho):
@@ -189,8 +188,8 @@ class FluxosF4(BaseF4):
         self.mock(AN, "achar_claude", return_value="claude")
         rodar = self.mock(PG, "rodar_leitura", return_value={"interrupcao": "antes_de_rodar"})
         d = oferta("conta2", "claude", "sonnet")
-        PG.ler_avulsa("conta2", 1, "Pense", self.pasta, self.base / "consulta", {}, set(), 1, "Consulta",
-                     lambda: True, 0, finalidade="pensar", modelo_pedido=d["id_cli"], decisao_piloto=d)
+        PG.ler_avulsa(d, "Pense", self.pasta, self.base / "consulta", {}, set(), 1, "Consulta",
+                     lambda: True, 0, finalidade="pensar")
         cmd = rodar.call_args.args[0]
         self.assertTrue("--effort" in cmd)
         self.assertEqual(cmd[cmd.index("--effort") + 1], "high")
@@ -595,11 +594,11 @@ class FluxosF4(BaseF4):
         self.mock(pensar, "_gravar_turno")
         self.mock(pergunte, "formatar_resposta", return_value=[])
         guardar = self.mock(pensar, "guardar_pendente")
-        args = (1, "26180000000011", "Pergunta", unidade, NUMERO, self.pasta, None, 1, None)
+        args = (1, "26180000000011", "Pergunta", unidade, NUMERO, self.pasta, None)
         pensar._responder_turno(*args)
-        self.assertEqual(leitura.call_args.args[0], "codex2")
-        self.assertEqual(leitura.call_args.kwargs["modelo_pedido"], "modelo-ofertado")
-        self.assertEqual(leitura.call_args.kwargs["decisao_piloto"]["esforco"], "high")
+        self.assertEqual(leitura.call_args.args[0]["conta"], "codex2")
+        self.assertEqual(leitura.call_args.args[0]["id_cli"], "modelo-ofertado")
+        self.assertEqual(leitura.call_args.args[0]["esforco"], "high")
         self.decidir.side_effect = None
         self.decidir.return_value = RECUSA
         self.assertFalse(pensar._responder_turno(*args))
@@ -616,7 +615,7 @@ class FluxosF4(BaseF4):
         self.mock(AN, "pasta_do_processo", return_value=self.pasta)
         self.mock(AN, "pasta_consulta", return_value=self.base / "consulta")
         self.mock(pergunte, "_base_pronta", return_value=(self.base, None, {}, set()))
-        argumentos = ("26180000000011", NUMERO, self.pasta, [{"ponto": "Questão"}], None)
+        argumentos = ("26180000000011", NUMERO, self.pasta, [{"ponto": "Questão"}])
         self.decidir.side_effect = None
         self.decidir.return_value = RECUSA
         with self.assertRaisesRegex(AN.EsperaIA, "Tente de novo em 09/12, às 14:20"):
@@ -632,7 +631,7 @@ class FluxosF4(BaseF4):
         comando = popen.call_args.args[0]
         self.assertEqual(comando[comando.index("--model") + 1], "modelo-ofertado")
         self.assertEqual(comando[comando.index("--effort") + 1], "high")
-        self.assertEqual(popen.call_args.kwargs["slot_avulso"], "conta2")
+        self.assertEqual(popen.call_args.kwargs["decisao_piloto"]["conta"], "conta2")
 
         self.mock(pensar_modelos.PJ, "_tem_acesso", return_value=True)
         self.mock(pensar_modelos.PJ, "carregar", return_value={"pontos": [

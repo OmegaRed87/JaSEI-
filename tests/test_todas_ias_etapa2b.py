@@ -2,7 +2,7 @@ import json
 import shutil
 import tempfile
 import unittest
-from contextlib import nullcontext
+from contextlib import contextmanager, nullcontext
 from datetime import datetime, timedelta
 from io import StringIO
 from pathlib import Path
@@ -46,10 +46,10 @@ class ConversasAvulsas(unittest.TestCase):
         self.mock(AG, "HOME", self.raiz)
         self.mock(AG, "disponivel", return_value=True)
         self.mock(AG, "modelo", side_effect=lambda slot: self.perfis[slot]["modelo"])
-        self.mock(AN.CC, "atualizar_gemini")
-        self.ordem = self.mock(AN.CC, "ordem", return_value=[dict(pid="agy", pode=True)])
-        self.slot_permitido = AN.slot_avulso_permitido
-        self.mock(AN, "slot_avulso_permitido", return_value=True)
+        self.slot = "agy"
+        self.mock(PG.piloto, "no_piloto", return_value=True)
+        self.mock(PG.piloto, "chamada", new=self.ofertar)
+        self.mock(PG.piloto, "validar_claude", return_value="")
         self.mock(AN, "achar_claude", side_effect=AssertionError("Claude inesperado"))
         self.mock(AN, "pasta_consulta", return_value=self.consulta)
         self.mock(AG.ADM, "chamada", side_effect=lambda *a, **kw: nullcontext())
@@ -74,6 +74,18 @@ class ConversasAvulsas(unittest.TestCase):
         self.mock(PG, "_base_pronta", return_value=(
             self.base, {UNIDADE: self.base / UNIDADE}, {UNIDADE: self.processos}, ocultos,
         ))
+
+    @contextmanager
+    def ofertar(self, tarefa, **opcoes):
+        if self.slot is None:
+            yield {"ok": False, "motivo": "Cota em espera", "espera_ate": datetime(2026, 12, 8, 15, 45)}
+            return
+        fabricante, modelo = {
+            "agy": ("gemini", self.perfis["agy"]["modelo"]),
+            "codex2": ("codex", self.perfis["codex2"]["modelo"]),
+            "conta1": ("claude", "sonnet"),
+        }[self.slot]
+        yield dict(ok=True, conta=self.slot, fabricante=fabricante, id_cli=modelo, _simulada=True)
 
     def mock(self, obj, nome, *args, **kwargs):
         return self.enterContext(patch.object(obj, nome, *args, **kwargs))
@@ -160,26 +172,9 @@ print("Consulte o Regimento.")
         self.assertIn("Consulte o Regimento", self.editar.call_args.args[1])
 
     def test_sem_ia_envia_aviso_de_cota(self):
-        self.ordem.return_value = []
+        self.slot = None
         PG._responder_ja_sei(f"O que consta no processo {VISIVEL}?")
-        aviso = self.enviar.call_args.args[0]
-        self.assertIn("Sem IA disponível agora", aviso)
-        self.assertIn("Este pedido precisa esperar", aviso)
-        self.editar.assert_not_called()
-
-    def test_modelo_indisponivel_tenta_segundo_slot(self):
-        self.imitar_montagens()
-        self.ordem.return_value += [dict(pid="codex2", pode=True)]
-        self.falso("agy", 'print("model unavailable", file=sys.stderr)\nsys.exit(1)')
-        self.resposta_codex("Resposta do segundo slot.")
-        PG._responder_ja_sei(f"O que consta no processo {VISIVEL}?")
-        final = self.editar.call_args.args[1]
-        self.assertIn("Resposta do segundo slot", final)
-        self.assertIn("Resposta do Já SEI!", final)
-        self.assertNotIn("Codex", final)
-        self.assertNotIn("diagnóstico", str(self.editar.call_args_list))
-        chamadas = [c.kwargs["conta"] for c in self.evento.call_args_list if c.args == ("chamada_ia",)]
-        self.assertEqual(chamadas, ["agy", "codex2"])
+        self.assertIn("Este pedido precisa esperar", self.editar.call_args.args[1])
 
     def test_revogacao_durante_a_pergunta_impede_entrega(self):
         self.imitar_montagens()
@@ -191,7 +186,7 @@ print("Consulte o Regimento.")
 
     def test_pensar_codex_grava_um_turno_e_separa_o_ponto(self):
         self.imitar_montagens()
-        self.ordem.return_value = [dict(pid="codex2", pode=True)]
+        self.slot = "codex2"
         self.mock(PJ.sei_unidades, "raiz", return_value=self.app)
         self.mock(PJ, "_turno_ainda_vale", return_value=True)
         self.mock(PJ, "_regra_competencias", return_value="Regra de teste")
@@ -220,7 +215,7 @@ print("Consulte o Regimento.")
         self.mock(PJ, "_aviso_sem_acesso", return_value="")
         self.mock(PJ, "_regra_competencias", return_value="Regra de teste")
         PJ._responder_turno(CHAT, DIGITOS, "Qual é o ponto?", UNIDADE, VISIVEL,
-                           self.principal, self.ordem.return_value[0]["pid"], 1, None)
+                           self.principal, None)
 
     def executar_texto(self, texto):
         return self.mock(AG, "executar_tarefa", return_value=(texto, None))
@@ -241,15 +236,6 @@ print("Consulte o Regimento.")
                                  f"Processo\tAssunto\n{VISIVEL}\tvisível\n")
                 self.assertIn("interessado oculto", indice.read_text())
 
-    def test_pensar_guarda_turno_quando_acabam_os_slots(self):
-        self.mock(PG.US, "nivel_de", return_value="admin")
-        self.mock(PJ, "horario_de_volta", return_value="às 15:45")
-        self.mock(PG, "ler_avulsa", return_value={"resposta": "", "sem_ia": True})
-        self.pensar()
-        pendentes = PJ._ler_pendentes(self.app / PJ.ARQ_PENDENTES)
-        self.assertEqual([p["texto"] for p in pendentes], ["Qual é o ponto?"])
-        self.assertIn("Sua conversa está guardada e volta às 15:45", self.editar.call_args.args[1])
-
     def test_respostas_avulsas_vazias_recebem_aviso_amigavel(self):
         explicar = self.mock(PG.Q, "explicar_claude")
         execucao = self.executar_texto(" \n ")
@@ -263,7 +249,7 @@ print("Consulte o Regimento.")
     def test_sucesso_do_claude_com_texto_de_limite_nao_esgota_cota(self):
         AN.achar_claude.side_effect = None
         AN.achar_claude.return_value = "claude-falso"
-        self.ordem.return_value = [dict(pid="conta1", pode=True)]
+        self.slot = "conta1"
         self.mock(AN.CC, "ativo", return_value="conta1")
         self.mock(PG, "comando_leitura")
         self.mock(PG.Q, "limite_do_plano", return_value=True)
@@ -273,18 +259,6 @@ print("Consulte o Regimento.")
         PG._responder_ja_sei(f"O que consta no processo {VISIVEL}?")
         self.assertIs(self.uso_claude.call_args.args[2], False)
         self.assertIn("Resposta válida", self.editar.call_args.args[1])
-
-    def test_claude_ausente_ao_montar_comando_tenta_proximo_slot(self):
-        self.mock(AN.CC, "ativo", return_value="conta1")
-        self.ordem.return_value = [dict(pid="conta1", pode=True), dict(pid="agy", pode=True)]
-        AN.achar_claude.side_effect = ["claude-falso", None, None]
-        self.executar_texto("Resposta do Gemini")
-        PG._responder_ja_sei(f"O que consta no processo {VISIVEL}?")
-        self.assertIn("Resposta do Gemini", self.editar.call_args.args[1])
-        self.editar.reset_mock()
-        self.ordem.return_value.pop()
-        PG._responder_ja_sei(f"O que consta no processo {VISIVEL}?")
-        self.assertIn("Sem IA disponível", self.editar.call_args.args[1])
 
     def test_retomada_mantem_contexto_admin_durante_execucao(self):
         agora = datetime(2026, 12, 7, 14)
@@ -298,10 +272,9 @@ print("Consulte o Regimento.")
         self.enterContext(patch.dict(PJ.RODANDO, clear=True))
         self.mock(PJ, "_tem_acesso", return_value=True)
         self.mock(PJ.N.tarefa, "ocupada", return_value=False)
-        self.mock(PJ, "_cota_para_turno", side_effect=lambda *_: PJ.N.pedido_do_admin())
         self.mock(PJ, "_enviar_turno_pendente",
                   side_effect=lambda *_: self.assertTrue(PJ.N.pedido_do_admin()))
-        PJ.guardar_pendente(CHAT, DIGITOS, "pergunta", tarefa_ocupada=True)
+        PJ.guardar_pendente(CHAT, DIGITOS, "pergunta")
         PJ._retomar_pendentes(agora)
         PJ._enviar_turno_pendente.assert_called_once()
         self.assertFalse(PJ.N.pedido_do_admin())
@@ -311,7 +284,7 @@ print("Consulte o Regimento.")
         self.uso_claude.side_effect = self.registrar_uso_claude
         AN.achar_claude.side_effect = None
         AN.achar_claude.return_value = "claude-falso"
-        self.ordem.return_value = [dict(pid="conta1", pode=True)]
+        self.slot = "conta1"
         ativo = self.mock(AN.CC, "ativo", return_value="conta1")
         self.mock(PG, "comando_leitura")
         self.mock(q, "avisar_uso_claude")
@@ -371,9 +344,9 @@ print("Consulte o Regimento.")
         PG._responder_ja_sei(f"O que consta no processo {VISIVEL}?")
         self.assertIn("Faça a pergunta de novo", self.editar.call_args.args[1])
         explicar.assert_not_called()
-        interrupcao = self.mock(PG.N, "tarefa_interrompida", side_effect=[False, True])
+        interrupcao = self.mock(PG.N, "tarefa_interrompida", return_value=True)
         self.pensar()
-        self.assertEqual(interrupcao.call_count, 2)
+        interrupcao.assert_called()
         self.assertEqual(PJ._ler_pendentes(self.app / PJ.ARQ_PENDENTES)[0]["texto"], "Qual é o ponto?")
 
         self.assertIn("Sua mensagem ficou guardada", self.editar.call_args.args[1])
@@ -396,23 +369,20 @@ print("Consulte o Regimento.")
         gravar.assert_not_called()
         self.assertEqual(self.editar.call_args.args[1], PG.US.NEGADO_RESTRITO)
 
-    def test_revogacao_na_vaga_da_nova_tentativa_impede_popen(self):
+    def test_revogacao_antes_da_execucao_impede_popen(self):
         self.imitar_montagens()
-        self.ordem.return_value += [dict(pid="codex2", pode=True)]
-        self.falso("agy", 'print("model unavailable", file=sys.stderr)\nsys.exit(1)')
-        self.resposta_codex("Esta tentativa não pode iniciar.")
+        self.falso("agy", 'print("Esta tentativa não pode iniciar.")')
         comando = AG._comando_avulso.side_effect
 
-        def montar(conta, *args):
-            argv = comando(conta, *args)
-            if conta == "codex2":
-                self.unidades.return_value = []
+        def montar(conta, *args, **kwargs):
+            argv = comando(conta, *args, **kwargs)
+            self.unidades.return_value = []
             return argv
 
         AG._comando_avulso.side_effect = montar
-        popen = self.mock(AG.subprocess, "Popen", wraps=AG.subprocess.Popen)
+        popen = self.mock(AG.subprocess, "Popen")
         PG._responder_ja_sei(f"O que consta no processo {VISIVEL}?")
-        popen.assert_called_once()
+        popen.assert_not_called()
         self.assertIn("acesso às caixas consultadas mudou", self.editar.call_args.args[1])
 
     def test_reinspecao_descarta_resposta_sem_numero_do_processo_agora_oculto(self):
@@ -427,9 +397,8 @@ print("Consulte o Regimento.")
         self.assertNotIn("Maria", str(self.editar.call_args_list))
 
     def test_parcial_claude_descarta_texto_de_processo_agora_oculto(self):
-        self.ordem.return_value = [dict(pid="conta1", pode=True)]
+        self.slot = "conta1"
         self.mock(AN.CC, "ativo", return_value="conta1")
-        self.mock(AN, "preparar_claude_avulso", return_value="")
         self.mock(AN, "proteger_claude")
         self.mock(AN, "ambiente_claude", return_value={})
         self.mock(PG, "_suporta_parciais", return_value=False)
@@ -490,10 +459,10 @@ print("Consulte o Regimento.")
 
     def test_falha_ao_gravar_cota_inativa_preserva_resposta(self):
         self.uso_claude.side_effect = self.registrar_uso_claude
-        self.ordem.return_value = [dict(pid="conta1", pode=True)]
+        self.slot = "conta1"
         AN.achar_claude.side_effect = None
         AN.achar_claude.return_value = "claude-falso"
-        self.mock(AN.CC, "ativo", side_effect=["conta1", "conta2"])
+        self.mock(AN.CC, "ativo", return_value="conta2")
         self.mock(PG.Q, "avisar_uso_claude")
         self.mock(PG.Q, "_arq_cota_da_conta", return_value=self.raiz / "cota.json")
         self.mock(PG.N, "_gravar_json_atomico", side_effect=PermissionError)
@@ -511,7 +480,7 @@ print("Consulte o Regimento.")
         self.mock(PG.N.tarefa, "ocupar", return_value=True)
         self.mock(PG.N.tarefa, "liberar")
         execucao = self.executar_texto("")
-        execucao.side_effect = AG.SlotIndisponivel("sem IA")
+        self.slot = None
         agora = datetime(2026, 12, 7, 14)
         relogio = self.mock(PJ, "datetime")
         relogio.now.return_value = agora
@@ -519,60 +488,21 @@ print("Consulte o Regimento.")
         PJ.guardar_pendente(CHAT, DIGITOS, "Pergunta", avisar=False)
         caminho = self.app / PJ.ARQ_PENDENTES
         pendente = PJ._ler_pendentes(caminho)[0]
-        for horas in (1, 2, 25):
+        for horas in (1, 2):
             relogio.now.return_value = agora + timedelta(hours=horas)
             PJ._executar_turno(CHAT, DIGITOS, "Pergunta", None, pendente, None)
-            self.assertEqual(PJ._ler_pendentes(caminho), [pendente] if horas < 24 else [])
-        self.assertEqual(execucao.call_count, 2)
+            atualizado, = PJ._ler_pendentes(caminho)
+            self.assertEqual(atualizado, {**pendente, "espera_ate": "2026-12-08 15:45:00"})
+            pendente = atualizado
+        relogio.now.return_value = agora + timedelta(hours=25)
+        PJ._executar_turno(CHAT, DIGITOS, "Pergunta", None, pendente, None)
+        self.assertEqual(PJ._ler_pendentes(caminho), [])
+        execucao.assert_not_called()
 
     def test_pergunte_finaliza_progresso_quando_interrompido_antes_de_rodar(self):
         self.mock(PG, "ler_avulsa", return_value={"interrupcao": "antes_de_rodar"})
         PG._responder_ja_sei(f"O que consta no processo {VISIVEL}?")
         self.assertIn("Pergunta interrompida", self.editar.call_args.args[1])
-
-    def test_pergunte_e_pensar_ignoram_reserva_da_manha_inclusive_na_nova_tentativa(self):
-        self.ordem.return_value = [dict(pid="agy", pode=True), dict(pid="conta1", pode=True)]
-        self.mock(AN.CC, "ativo", return_value="conta1")
-        self.mock(AN.CC, "avaliar", return_value={"pode": True})
-        self.mock(AN.CC, "restricao", return_value="")
-        AN.slot_avulso_permitido.side_effect = self.slot_permitido
-        AN.achar_claude.side_effect = None
-        AN.achar_claude.return_value = "claude-falso"
-        permite = self.mock(PG.Q, "cota_permite", side_effect=lambda *, regra_manha, **kw: (not regra_manha, "reserva"))
-        execucao = self.executar_texto("")
-        execucao.side_effect = AG.SlotIndisponivel("sem Gemini")
-        self.mock(PG, "comando_leitura")
-
-        # Exercita a conferência da vaga no caminho real do Claude com o subprocesso simulado.
-        self.mock(PG, "_suporta_parciais", return_value=False)
-        self.mock(AN, "proteger_claude")
-        self.mock(AN, "ambiente_claude", return_value={})
-        self.mock(AN.CC, "avisar_volta_claude")
-        proc = self.mock(PG.subprocess, "Popen").return_value
-        proc.stdout = self.enterContext(tempfile.TemporaryFile(mode="w+t"))
-        proc.stdout.write(json.dumps({"type": "result", "result": "Claude disponível."}) + "\n")
-        proc.stdout.seek(0)
-        proc.wait.return_value = 0
-        PG.comando_leitura.return_value = ["claude-falso"]
-        PG._responder_ja_sei(f"O que consta no processo {VISIVEL}?")
-        self.assertIn("Claude disponível.", self.editar.call_args.args[1])
-        self.ordem.return_value.pop(0)
-        self.assertEqual(PJ._cota_para_turno(), "conta1")
-        self.assertTrue(all(c.kwargs["regra_manha"] is False for c in permite.call_args_list))
-        self.assertTrue(any("perfil" not in c.kwargs for c in permite.call_args_list))
-
-    def test_falha_de_autenticacao_de_gemini_e_codex_tenta_o_outro_slot(self):
-        self.imitar_montagens()
-        for primeiro, segundo in (("agy", "codex2"), ("codex2", "agy")):
-            with self.subTest(primeiro=primeiro):
-                self.ordem.return_value = [dict(pid=slot, pode=True) for slot in (primeiro, segundo)]
-                self.falso(primeiro, 'print("not logged in", file=sys.stderr)\nsys.exit(1)')
-                if segundo == "codex2":
-                    self.resposta_codex("Resposta do outro slot.")
-                else:
-                    self.falso(segundo, 'print("Resposta do outro slot.")')
-                PG._responder_ja_sei(f"O que consta no processo {VISIVEL}?")
-                self.assertIn("Resposta do outro slot.", self.editar.call_args.args[1])
 
     def test_conferir_conta_le_identidade_e_cota_sob_troca(self):
         q = PG.Q

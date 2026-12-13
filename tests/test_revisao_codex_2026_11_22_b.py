@@ -16,7 +16,7 @@ import sei_dwg as D
 import sei_manutencao as M
 import sei_orcamento as O
 import sei_tubos
-from jasei import analise as AN, cota_claude as Q, pergunte as P, rotinas as R, roteador as A
+from jasei import analise as AN, cota_claude as Q, rotinas as R, roteador as A
 
 
 def trecho(mont, jus, **dados):
@@ -211,17 +211,15 @@ class Programacao(unittest.TestCase):
                 if minutos > 30:
                     evento.assert_called_once_with("cota", etapa="teto_janela_sem_leitura_recente", conta=ANY)
 
-    def test_teto_chega_as_entradas_diretas(self):
+    def test_teto_chega_a_minuciosa_de_fundo(self):
         motivo = "teto de 5 h; a janela reinicia às 17:00"
         with TemporaryDirectory() as tmp, patch.object(Q.CC, "arq", return_value=Path(tmp) / "contas_claude.json"), \
              patch.object(Q, "ler_cota", return_value={}), patch.dict(Q.PLANO, {"dados": {}, "ts": 0, "ok": None, "rodando": False}, clear=True), \
              patch.object(Q, "permite_janela", return_value=(False, motivo)), \
              patch.object(R.subprocess, "Popen") as abrir, patch.object(Q.subprocess, "run") as rodar, \
-             patch.object(R.N, "enviar") as enviar, patch.object(Q.CC, "atualizar_gemini"), \
+             patch.object(R.N, "enviar"), patch.object(Q.CC, "atualizar_gemini"), \
              patch.object(Q.CC, "ordem", return_value=[]):
             self.assertEqual(R._minuciosa_de_fundo(None, "teste", "fundo", None), "reservada")
-            P._responder_ja_sei("pergunta")
-            self.assertIn("17:00", enviar.call_args.args[0])
         abrir.assert_not_called()
         rodar.assert_not_called()
 
