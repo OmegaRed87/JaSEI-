@@ -32,7 +32,6 @@ import uuid
 from datetime import date, datetime, timedelta
 from pathlib import Path
 
-import jasei.admissao as ADM
 import jasei.antigravity as AG
 import jasei.fila_pedidos as FP
 from jasei.ia import catalogo, etapas, piloto
@@ -167,7 +166,7 @@ def proteger_claude():
                 print(f"(pasta da unidade {sigla}: {e})")
 
 
-def ambiente_claude():
+def ambiente_claude(perfil=None):
     """PATH para o Claude Code dentro do serviço: o do terminal (gravado pelo instalar.sh em
     .path_terminal) + pastas comuns do claude e do node (instalação pelo npm precisa do node)."""
     import os, glob
@@ -190,9 +189,10 @@ def ambiente_claude():
             vistos.add(x)
             final.append(x)
     pedido = getattr(CLAUDE_PEDIDO, "valor", None)
-    USO_MODELO.conta = pedido["slot"] if pedido else CC.ativo()
-    opcoes = {"exigir_perfil": True} if pedido and pedido.get("piloto") else {}
-    return CC.env_do_perfil(USO_MODELO.conta, {**os.environ, "PATH": ":".join(final)}, **opcoes)
+    perfil = perfil or (pedido and pedido["slot"])
+    if perfil is None:
+        raise ValueError("Informe o perfil da oferta do Claude.")
+    return CC.env_do_perfil(perfil, {**os.environ, "PATH": ":".join(final)}, exigir_perfil=True)
 
 
 def argumentos_perfil_claude():
@@ -240,7 +240,7 @@ def comando_claude(instrucao, *, modelo=None):
         cli = achar_claude()
         if not cli:
             raise FileNotFoundError("claude")
-        USO_MODELO.nome, USO_MODELO.profunda = modelo or modelo_para(pedido["instrucao"]), False
+        USO_MODELO.nome, USO_MODELO.profunda = modelo, False
         permitidas = ["Read", "Grep", "Glob", "Write", "Edit"]
         escrita = [f"{f}(./{nome})" for nome in pedido["saidas"] for f in ("Write", "Edit")]
         bloqueadas = N.FERRAMENTAS_BLOQUEADAS + negar_leitura(_origens_negadas_claude_avulso(pedido.get("piloto")))
@@ -249,14 +249,6 @@ def comando_claude(instrucao, *, modelo=None):
                  "--allowedTools", ",".join(escrita), "--disallowedTools", ",".join(bloqueadas)]
                 + N.CLAUDE_ENXUTO + (["--model", USO_MODELO.nome] if USO_MODELO.nome else [])
                 + (["--effort", pedido["esforco"]] if pedido.get("esforco") else []))
-    if tipo_da_instrucao(instrucao) == "melhoria":   # 🧭 só lê e grava na pasta da avaliação (dontAsk nega o resto)
-        USO_MODELO.nome, USO_MODELO.profunda = N.MELHORIA_MODELO or N.CLAUDE_MODELO, False
-        # Vazio = diretrizes básicas do agente: sem sobrepor modelo nem esforço.
-        extra = (["--model", N.MELHORIA_MODELO] if N.MELHORIA_MODELO else []) \
-            + (["--effort", N.MELHORIA_ESFORCO] if N.MELHORIA_ESFORCO else [])
-        return ([achar_claude(), "-p", instrucao, "--permission-mode", "dontAsk", "--output-format", "json",
-                 "--tools", "Read,Grep,Glob,Write", "--allowedTools", "Edit(./relatorios/melhorias/**)",
-                 "--disallowedTools", ",".join(N.FERRAMENTAS_BLOQUEADAS)] + extra + N.CLAUDE_ENXUTO)   # 🧭 é do robô todo, não de uma unidade
     perfil = argumentos_perfil_claude()
     profunda = tipo_da_instrucao(instrucao) == "minuciosa"
     web = N.INTERNET_NA_PROFUNDA and profunda
@@ -266,26 +258,19 @@ def comando_claude(instrucao, *, modelo=None):
     if pedido.get("piloto"):
         perfis = {Path(p["dir"]).expanduser() for p in CC.ler()["perfis"]}
         bloqueadas += negar_leitura(perfis | {p.resolve() for p in perfis})
-    escolha = pedido if profunda else None
-    modelo = modelo or (escolha["modelo"] if escolha else modelo_para(instrucao))
-    esforco = pedido.get("esforco") if pedido.get("piloto") or escolha else None
+    esforco = pedido.get("esforco")
     USO_MODELO.nome = modelo or ""                 # para carimbar no analise.json quem fez a análise
     USO_MODELO.profunda = profunda                 # a profunda guarda os documentos que viu (registrar_profunda)
     web_ok = [f"WebFetch(domain:{d})" for d in N.DOMINIOS_WEB] if web else []
     # outra unidade roda na pasta dela; normas/, modelos/, siglas.md e aprendizados.md são atalhos para a BASE
     pastas = [] if sigla == sei_unidades.PADRAO else ["--add-dir", str(N.BASE)]
-    # M-20261107-5: profunda automática com teto de consumo (a CLI não tem --max-turns; --max-budget-usd mede o
-    # mesmo "consumo" que o robô registra). Pedida pelo servidor: sem teto.
-    teto = (["--max-budget-usd", str(TETO_CONSUMO_PROFUNDA_AUTO)]
-            if profunda and TETO_CONSUMO_PROFUNDA_AUTO and getattr(PROFUNDA_AUTO, "ativa", False) else [])
     return ([achar_claude(), "-p", instrucao, "--permission-mode", "acceptEdits", "--output-format", "json",
              "--tools", ",".join(permitidas)] + pastas + (["--allowedTools", ",".join(web_ok)] if web_ok else [])
-            + ["--disallowedTools", ",".join(bloqueadas)] + N.CLAUDE_ENXUTO + perfil + teto
+            + ["--disallowedTools", ",".join(bloqueadas)] + N.CLAUDE_ENXUTO + perfil
             + (["--model", modelo] if modelo else []) + (["--effort", esforco] if esforco else [])
             + (["--no-session-persistence"] if pedido.get("piloto") else []))
 
 
-TETO_CONSUMO_PROFUNDA_AUTO = 0    # 2026-11-27.6 (dono): sem teto por tamanho (era 7.0; 0 desliga o --max-budget-usd).   # consumo máximo de uma profunda automática; 2026-11-13: 3 → 7, a profunda que abre todas as pranchas mede 1,6 a 5,7 (o teto do dia segue valendo)
 PROFUNDA_AUTO = threading.local()  # .ativa = True enquanto a thread roda uma profunda automática
 
 
@@ -304,19 +289,11 @@ def marcar_interrompida(numero, consumo=None):
     d = ler_interrompidas()
     d[so_digitos(numero)] = {"em": datetime.now().isoformat(timespec="minutes"), "consumo": consumo}
     N._gravar_json_atomico(arq_interrompidas(), d)
-    N.evento("profunda_interrompida", processo=numero, consumo=consumo, teto=TETO_CONSUMO_PROFUNDA_AUTO)
+    N.evento("profunda_interrompida", processo=numero, consumo=consumo)
 
 
-def interrompida_pelo_teto(texto, saida, custo):
-    """A profunda automática parou no teto de consumo (e não gravou)?"""
-    # o Claude Code 2.1.332 (25/11/2026) põe "budget":0 em toda saída JSON; só conta o estouro de fato
-    t = re.sub(r'"budget"\s*:', "", f"{texto} {saida}".lower())
-    return bool(TETO_CONSUMO_PROFUNDA_AUTO) and ("budget" in t or (custo or 0) >= TETO_CONSUMO_PROFUNDA_AUTO * 0.95)
-
-
-MODELO_DA_INSTRUCAO = {}        # instrução montada por instrucao_de → modelo escolhido para ela (híbrido ou ✨ Opus)
-TETO_DA_INSTRUCAO = {}          # instrução da profunda → minutos de teto calculados pelo tamanho da pasta
-SEGUNDOS_POR_ARQUIVO_PROFUNDA = 10   # 2026-12-08.5 (dono): o teto da profunda cresce com os arquivos do processo
+TETO_DA_INSTRUCAO = {}
+SEGUNDOS_POR_ARQUIVO_PROFUNDA = 10
 TETO_PROFUNDA_MAX_MIN = 300
 
 
@@ -327,7 +304,6 @@ def teto_profunda_min(pasta):
     except OSError:
         arquivos = 0
     return min(TETO_PROFUNDA_MAX_MIN, max(N.TIMEOUT_PROFUNDA_MIN, arquivos * SEGUNDOS_POR_ARQUIVO_PROFUNDA // 60))
-OPUS_PEDIDO = set()             # processos com "✨ Profunda com Opus" pedido: a próxima profunda deles vai com Opus
 USO_MODELO = threading.local()  # conta e modelo da última chamada nesta thread
 CLAUDE_PEDIDO = threading.local()  # 2026-12-04.7 (dono): modelo, esforço e slot da chamada explícita
 
@@ -340,45 +316,6 @@ def usar_claude_pedido(pedido):
         yield
     finally:
         CLAUDE_PEDIDO.valor = anterior
-
-
-def modelo_para(instrucao):
-    """Resolve o modelo do Claude no modo anterior. No carrossel, a decisão é por chamada."""
-    if instrucao in MODELO_DA_INSTRUCAO:
-        return MODELO_DA_INSTRUCAO[instrucao]
-    # 2026-12-04.6 (dono): o slot do Claude em uso pode ter a IA fixada na tela Contas IA
-    fixo = CC.modelo_fixo()
-    if fixo:
-        return fixo
-    return (N.CLAUDE_MODELO_PROFUNDA or N.CLAUDE_MODELO) if tipo_da_instrucao(instrucao) == "minuciosa" else N.CLAUDE_MODELO
-
-
-def modelo_da_minuciosa(numero):
-    opus = N.CLAUDE_MODELO_PROFUNDA or N.CLAUDE_MODELO
-    num = N.modulo_resumo().formatar_numero(so_digitos(numero))
-    chave = (sei_unidades.ativa(), num)
-    if chave in OPUS_PEDIDO:
-        OPUS_PEDIDO.discard(chave)
-        return opus
-    pasta = pasta_do_processo(num)
-    if e_modelo_de_ponta(pasta):                 # 2026-12-08.6 (dono): medição sempre com Opus
-        return opus
-    fixo = CC.modelo_fixo()                      # 2026-12-04.6: IA fixada no slot vale, salvo o Opus pedido
-    if fixo:
-        return fixo
-    if not N.MODELO_HIBRIDO:
-        return opus
-    try:
-        classe = json.loads((pasta / "analise.json").read_text(encoding="utf-8")).get("classificacao", "")
-    except Exception:
-        classe = ""
-    return opus if not classe or classe in N.CLASSES_PROFUNDA_AUTO else N.CLAUDE_MODELO
-
-
-def modelo_da_analise(a):
-    """Quem fez a análise: o carimbo "modelo"; antes do carimbo (até 18/10/2026), profunda era Opus e o resto Sonnet."""
-    return a.get("modelo") or ((N.CLAUDE_MODELO_PROFUNDA or N.CLAUDE_MODELO) if a.get("profundidade") == "minuciosa"
-                               else N.CLAUDE_MODELO)
 
 
 LEITURA_PENDENTE = re.compile(r"^\W*(ler|abrir|consultar a íntegra)\b", re.I)
@@ -423,7 +360,7 @@ def travar_confianca(a):
 CONFIANCA_HISTORICO_TRAVA = threading.Lock()
 
 
-def carimbar_arquivo(arq, modelo_se_faltar=False, profunda=None, *, pedido_ia=None, inicio_lote=None):
+def carimbar_arquivo(arq, modelo_se_faltar=False, profunda=None, *, pedido_ia=None):
     """Grava no analise.json o modelo que o fez e a hora em que foi gravado. 2026-10-24.4: o modelo não tem
     relógio (166 de 200 análises tinham hora inventada, quase sempre "HH:00"); a hora vem do próprio arquivo.
     modelo_se_faltar: não troca um modelo já carimbado (ex.: profunda de fundo que terminou durante o lote).
@@ -434,9 +371,7 @@ def carimbar_arquivo(arq, modelo_se_faltar=False, profunda=None, *, pedido_ia=No
     a = json.loads(arq.read_text(encoding="utf-8"))
     if somente_registros_distribuicao(a):
         return
-    # 13/12/2026 (dono): a marca legada só sai quando uma análise nova a substitui.
-    if a.get("economica") and inicio_lote is not None and mtime < inicio_lote:
-        return
+    # Uma análise nova substitui a marca econômica dos arquivos antigos.
     a.pop("economica", None)
     if modelo and not (modelo_se_faltar and a.get("modelo")):
         a["modelo"] = modelo
@@ -531,30 +466,6 @@ def carimbar_modelo(numero, inicio, *, agy=False, minuciosa=None, pedido_ia=None
         print(f"(carimbo do modelo em {numero}: {e})", flush=True)
 
 
-def carimbar_revisao(arq):
-    """2026-11-09: grava no revisao.json o modelo da chamada (a última desta thread)."""
-    try:
-        r = json.loads(arq.read_text(encoding="utf-8"))
-        if getattr(USO_MODELO, "nome", ""):
-            r["modelo"] = USO_MODELO.nome
-            N._gravar_json_atomico(arq, r, indent=2)
-    except Exception as e:
-        print(f"(carimbo da revisão {arq.parent.name}: {e})", flush=True)
-
-
-def carimbar_lote(inicio):
-    """Análises da caixa feitas numa chamada só (novidades, triagem em lote): carimba cada analise.json gravado
-    desde inicio (as cópias entre dias guardam a data antiga, então não entram)."""
-    for arq in (sei_unidades.raiz() / "caixa").glob("????-??-??/*/analise.json"):
-        try:
-            if arq.stat().st_mtime >= inicio - 5:
-                with RT.trava_campos_da_analise(arq.parent.name):
-                    if arq.stat().st_mtime >= inicio - 5:
-                        carimbar_arquivo(arq, modelo_se_faltar=True, profunda=False, inicio_lote=inicio)
-        except Exception as e:
-            print(f"(carimbo de {arq.parent.name}: {e})", flush=True)
-
-
 TOKENS = threading.local()                       # tokens da última chamada ao Claude nesta thread (para o evento)
 
 
@@ -625,7 +536,6 @@ def tipo_da_instrucao(instrucao):
 # CLAUDE.md (passo 4 do roteiro) manda o próprio Claude abrir o roteiro depois de classificar.
 ROTEIROS_DO_TIPO = {"Análise/aprovação de projeto": "empreendimento",
                     **{c: "orcamento_gercon" for c in N.CLASSES_GERCON_ORCAMENTO}}
-EMPREENDIMENTO_COM_OPUS = True   # 2026-11-01.3 (pedido do Gustavo): toda análise de empreendimento (completa,
 
 
 def classe_da_pasta(pasta):
@@ -649,24 +559,6 @@ def e_medicao(pasta):
     except Exception:
         esp = ""
     return bool(re.search(r"medi[çc][ãa]o", esp or "", re.I))
-
-
-def e_modelo_de_ponta(pasta):
-    """Política de modelo do modo anterior."""
-    return e_medicao(pasta)
-
-
-def e_empreendimento(pasta):
-    """Pela classificação da análise anterior; sem ela, pela especificação do processo no SEI."""
-    if not pasta:
-        return False
-    if ROTEIROS_DO_TIPO.get(classe_da_pasta(pasta)) == "empreendimento":
-        return True
-    try:
-        esp = json.loads((pasta / "dados.json").read_text(encoding="utf-8")).get("especificacao", "")
-    except Exception:
-        esp = ""
-    return bool(re.search(r"empreendimento|loteamento|condom[íi]nio", esp or "", re.I))
 
 
 def aviso_roteiro(pasta, arquivo_comando):
@@ -875,24 +767,11 @@ def instrucao_de(arquivo_comando, argumento, pasta=None, *, recorte=False, decis
                    "No fim, responda em no máximo 3 linhas.")
     if arquivo_comando == "analisar-minucioso.md":
         # 2026-12-09 (dono): a oferta já traz o modelo. O teto segue ligado ao roteiro.
-        if not decisao_piloto and not por_etapas:
-            if len(MODELO_DA_INSTRUCAO) > 200:
-                MODELO_DA_INSTRUCAO.clear()
-            MODELO_DA_INSTRUCAO[instrucao] = modelo_da_minuciosa(argumento)
         if not por_etapas:
             if len(TETO_DA_INSTRUCAO) > 200:
                 TETO_DA_INSTRUCAO.clear()
             if pasta:
                 TETO_DA_INSTRUCAO[instrucao] = teto_min
-    elif not decisao_piloto and (arquivo_comando == "orcar-projeto.md" or (  # 2026-11-09: orçamento sempre com Opus
-            arquivo_comando.startswith(("analisar", "atualizar", "revisar", "conferir-calculos", "conferir-medicao",
-                                        "redigir-documento"))
-            and ((EMPREENDIMENTO_COM_OPUS                     # redação em empreendimento também (1º termo = nº do processo)
-                  and e_empreendimento(pasta or pasta_do_processo((str(argumento).split() or [""])[0])))
-                 or e_modelo_de_ponta(pasta or pasta_do_processo((str(argumento).split() or [""])[0]))))):   # 2026-12-08.6
-        if len(MODELO_DA_INSTRUCAO) > 200:
-            MODELO_DA_INSTRUCAO.clear()
-        MODELO_DA_INSTRUCAO[instrucao] = N.CLAUDE_MODELO_PROFUNDA or N.CLAUDE_MODELO
     return instrucao
 
 
@@ -971,9 +850,6 @@ def preparar_contexto_relacionados(pasta, painel=None, *, manual=False, item=Non
         anterior = destino.stat().st_mtime_ns if destino.is_file() else 0
         if not anterior or anterior < max(fonte.stat().st_mtime_ns for _, fonte in fontes):
             # 13/12/2026 (dono): sem contexto no piloto, a queima segue só com o material local.
-            usar_piloto = piloto.no_piloto("contexto")
-            if not usar_piloto and (restricoes or {}).get("queima_diurna"):
-                return
             roteiro = (N.BASE / ".claude/commands/contexto-relacionados.md").read_text(encoding="utf-8")
             # 2026-12-06.9 (dono): mantém as permissões de leitura entre caixas do Claude.
             blocos = []
@@ -981,37 +857,22 @@ def preparar_contexto_relacionados(pasta, painel=None, *, manual=False, item=Non
                 with fonte.open(encoding="utf-8", errors="replace") as arquivo:
                     blocos.append({"processo": numero, "fonte": fonte.name, "trecho": arquivo.read(6000)})
             # 2026-12-08 (dono): publica só o candidato avulso que menciona todos os relacionados.
-            if usar_piloto:
-                with piloto.chamada("contexto", interativo=manual,
-                                    **({"restricoes": restricoes} if restricoes is not None else {})) as d:
-                    if not d["ok"]:
-                        # 2026-12-09 (dono): a recusa do contexto também suspende o item do piloto.
-                        if item is not None:
-                            raise EsperaIA(d, item=item, tarefa="contexto")
-                        return
-                    arquivos = executar_arquivos_avulsos(
-                        "", roteiro + "\nOs trechos fornecidos estão em relacionados.json.", "contexto", [],
-                        (destino.name,), painel=painel, manual=manual, insumos_json={"relacionados.json": blocos}, **opcoes_ia_avulsa(d))
-                    novo = arquivos[destino.name]
-                    if any(numero not in novo for numero, _ in fontes):
-                        return
-                    gravar_atomico(destino, novo)
-                    if "resultado" in d:
-                        d["resultado"] = "ok"
-            else:
-                instrucao = (f"{roteiro}\nArquivo de saída: `{destino.resolve()}`\n"
-                             f"Dados dos relacionados:\n{json.dumps(blocos, ensure_ascii=False)}")
-                vigente = RT.SaidaVigente(destino)
-                try:
-                    codigo, _ = rodar_claude(instrucao, painel, manual=manual, modelo="sonnet",
-                                             finalidade="contexto", vigente=vigente)
-                    novo = destino.read_text(encoding="utf-8") if destino.is_file() else ""
-                    if codigo or not vigente.mudou() or any(numero not in novo for numero, _ in fontes):
-                        vigente.restaurar()
-                        return
-                except Exception:
-                    vigente.restaurar()
-                    raise
+            with piloto.chamada("contexto", interativo=manual,
+                                **({"restricoes": restricoes} if restricoes is not None else {})) as d:
+                if not d["ok"]:
+                    # 2026-12-09 (dono): a recusa do contexto também suspende o item do piloto.
+                    if item is not None:
+                        raise EsperaIA(d, item=item, tarefa="contexto")
+                    return
+                arquivos = executar_arquivos_avulsos(
+                    "", roteiro + "\nOs trechos fornecidos estão em relacionados.json.", "contexto", [],
+                    (destino.name,), painel=painel, manual=manual, insumos_json={"relacionados.json": blocos}, **opcoes_ia_avulsa(d))
+                novo = arquivos[destino.name]
+                if any(numero not in novo for numero, _ in fontes):
+                    return
+                gravar_atomico(destino, novo)
+                if "resultado" in d:
+                    d["resultado"] = "ok"
         para_analise = pasta / "para_analise.txt"
         texto = para_analise.read_text(encoding="utf-8")
         if REFERENCIA_CONTEXTO_RELACIONADOS not in texto:
@@ -1087,143 +948,52 @@ def aguardar_memoria(corte, painel=None, nome="", *, parar=None):
 
 
 def rodar_claude(instrucao, painel=None, tipo=None, manual=False, vigente=None, *,
-                 lote_noite=None, processo=None, alternativas=None, finalidade=None, modelo=None):
-    """Chamada ao Claude Code. Na rotina da noite, se o limite do plano acabar, espera o reinício
-    (ou ROTINA_ESPERA_LIMITE_MIN) e tenta de novo, continuando de onde parou. Entre ROTINA_HORA e
-    COTA_LIVRE_AS, não chama o Claude se isso deixar a janela das COTA_LIVRE_AS sem a folga combinada.
-    Com o limite esgotado (horário de reinício conhecido), não chama: devolve COTA_RESERVADA na hora."""
+                 processo=None, finalidade=None, modelo=None):
+    """Executa a oferta do Claude no perfil admitido pelo piloto."""
+    pedido_ia = getattr(CLAUDE_PEDIDO, "valor", None)
+    if not pedido_ia or not pedido_ia.get("piloto"):
+        return -3, "COTA_RESERVADA: chamada sem oferta do carrossel"
+    decisao = pedido_ia["piloto"]
+    modelo = modelo or decisao["id_cli"]
+    perfil = pedido_ia["slot"]
     comando = instrucao.split("\n", 1)[0][:80]
     tipo = tipo or tipo_da_instrucao(instrucao)
     # 2026-12-06.8 (dono): identifica o uso sem registrar texto do pedido no evento.
-    if finalidade is None and lote_noite:
-        finalidade = "triagem" if lote_noite[0] == "triagem" else "analise"
     if finalidade is None:
         finalidade = ("conferencia" if comando.lower().startswith(("confira", "confer")) else
                       "triagem" if tipo == "triagem" else
                       "analise" if tipo in ("analise", "minuciosa", "caixa", "documento") else tipo)
     chat = N.chat_de_ia()
-    cortes = 0
-    pedido_ia = getattr(CLAUDE_PEDIDO, "valor", None)
-    avulsa = pedido_ia and pedido_ia.get("avulsa")
-    decisao = pedido_ia and pedido_ia.get("piloto")
-    # 2026-12-08 (dono): só o piloto admite e fixa este perfil, mesmo quando outro está ativo.
-    if decisao and not modelo:
-        modelo = decisao["id_cli"]
-    while True:
-        if time.time() >= _prazo_claude(N.tarefa_atual()):
-            return -3, "Fim do horário da rotina."
-        if N.tarefa_atual().parar and (N.tarefa_atual() is N.analise_da_fila or N.tarefa_atual().ocupada()):
-            return -3, "Análise interrompida."
-        if N.KILL["ativo"]:
-            N.evento("claude_reservado", comando=comando, motivo="kill switch", tarefa=N.tarefa_atual().nome)
-            return -3, CM.TRAVADO
-        regra = not (manual and tipo == "minuciosa")
-        perfil = pedido_ia["slot"] if avulsa or decisao else CC.ativo()
-        if pedido_ia and not (avulsa or decisao) and (pedido_ia["slot"] != perfil or not CC.ligado(perfil)):
-            return -3, "COTA_RESERVADA: o slot do Claude escolhido foi desligado ou deixou de estar em uso"
-        previsto = Q.custo_previsto(tipo)
-        pode, motivo = (True, "") if avulsa or decisao else Q.cota_permite(previsto=previsto, regra_manha=regra)
-        if pode and not (avulsa or decisao) and getattr(N.ATUAL, "rotina", False) and CC.arq().exists():
-            motivo = CC.esgotada(Q.custo_previsto(tipo), regra)   # 2026-12-03.1: a rotina para no teto semanal da
-            pode = not motivo                                      # conta (cota_permite não olha a semana)
-        if not pode and not pedido_ia and (CC.trocar_se_esgotada(
-                previsto=Q.custo_previsto(tipo), regra_manha=regra) or CC.ativo() != perfil):
-            continue                             # outra conta serve (trocada agora ou pelo relógio): reavalia nela
-        tipo_sombra = "fundo" if getattr(PROFUNDA_AUTO, "ativa", False) else tipo
-        escopo = "fixa" if pedido_ia else alternativas or "claude"
-        if not pode:
-            ADM.observar("chamada_claude", tipo_sombra, False, perfil, motivo,
-                         previsto=previsto, processo=processo, escopo=escopo)
-            N.evento("claude_reservado", motivo=motivo, tarefa=N.tarefa_atual().nome,
-                   rotina=RT.ROTINA.get("em_curso", False), conta=perfil, finalidade=finalidade, chat=chat)
-            return -3, f"COTA_RESERVADA: {motivo}"
-        inicio = time.time()
-        if avulsa:
-            pedido_ia["previsto"] = previsto
-        USO_MODELO.conta = perfil
-        USO_MODELO.nome = ""
-        sombra = (nullcontext() if decisao else ADM.chamada(
-            "chamada_claude", tipo_sombra, perfil, previsto=previsto, processo=processo, escopo=escopo))
-        with sombra:
-            codigo, saida, custo = _rodar_claude(instrucao, painel, **({"modelo": modelo} if modelo else {}))
-        if avulsa or decisao:
-            inicio = pedido_ia.get("inicio_execucao", inicio)
-        conta_chamada = USO_MODELO.conta
-        if lote_noite:
-            registrar_lote_da_noite(lote_noite, conta_chamada, inicio)
-        lim = Q.limite_do_plano(saida) and (codigo != 0 or vigente is not None or bool(avulsa or decisao))
-        teto = (vigente is not None and getattr(PROFUNDA_AUTO, "ativa", False)
-                and interrompida_pelo_teto(saida, "", custo if codigo else None))
-        if vigente is not None and (codigo != 0 or lim or teto or N.tarefa_atual().parar or N.KILL["ativo"]):
-            vigente.restaurar()                # também antes das novas tentativas dentro deste laço
-            if not codigo:
-                codigo = 1
-                if teto:
-                    saida = "budget: " + saida
-        executada = codigo != -3 or saida == "Fim do horário da rotina."
-        if (decisao and "resultado" in decisao) or (codigo != -3 and (codigo != -1 or time.time() - inicio > 10)):
-            Q.registrar_uso_claude(inicio, saida, lim, custo, tipo, detalhado=True,
-                                   **({"perfil": perfil} if decisao else {}))
-        if decisao and "resultado" in decisao and lim:
-            decisao["resultado"] = "limite"
-        # 2026-12-06.7 (dono): liga a chamada e seu consumo ao resultado do processo.
-        motivo = ("teto da análise" if teto else "passou do prazo" if saida.startswith("passou de ")
-                  else "fim da janela da noite" if saida == "Fim do horário da rotina." else "")
-        N.evento("claude", processo=processo, motivo=motivo, finalidade=finalidade, chat=chat,
-                 segundos=round(time.time() - inicio), codigo=codigo, limite=lim,
-               tarefa=N.tarefa_atual().nome, rotina=RT.ROTINA.get("em_curso", False), chamada=tipo, consumo=custo,
-               conta=conta_chamada, modelo=getattr(USO_MODELO, "nome", ""), executada=executada, **tokens_ultimos())
-        # 2026-12-06.4 (dono): uma chamada aceita pelo Claude confirma a volta, mesmo sem troca.
-        if codigo == 0 and not Q.limite_do_plano(saida):
-            CC.avisar_volta_claude()
-        if decisao:
-            return codigo, saida
-        # 2026-11-22.4: o registro de corte explica a falha antes da sonda de internet.
-        corte = corte_de_memoria(inicio) if codigo not in (0, -3) and not lim and not N.tarefa_atual().parar else None
-        if corte:
-            if avulsa:
-                return codigo, "O Pi ficou sem memória durante a análise."
-            if cortes < TENTATIVAS_MEMORIA:
-                cortes += 1
-                if aguardar_memoria(corte, painel, N.tarefa_atual().nome or comando):
-                    if RT.tem_internet() or RT.aguardar_conexao(N.tarefa_atual().nome or comando):
-                        continue
-                    N.tarefa_atual().parar = True
-            return codigo, saida
-        if not lim and not N.tarefa_atual().parar and RT.falha_de_conexao(codigo, saida):
-            if avulsa:
-                return codigo, "A conexão caiu durante a análise."
-            if painel:
-                painel.atualizar(detalhe="⚠️ a internet caiu; espero voltar e pergunto se continuo", forcar=True)
-            if RT.aguardar_conexao(N.tarefa_atual().nome or comando):
-                continue                          # o que já foi gravado (analise.json de cada processo) fica
-            N.tarefa_atual().parar = True                   # encerrar: as tarefas em lotes param aqui
-            return codigo, saida
-        if avulsa or (lim and pedido_ia):
-            return codigo, saida
-        if lim and not N.tarefa_atual().parar and CC.trocar_se_esgotada(previsto=Q.custo_previsto(tipo), regra_manha=regra):
-            continue                             # bateu o limite desta conta: tenta de novo na próxima
-        if lim and lote_noite and gemini_no_rodizio():
-            return codigo, saida  # o lote continua individualmente com os alvos ainda pendentes
-        if not (lim and RT.ROTINA.get("em_curso") and not N.tarefa_atual().parar and dentro_da_rotina(margem_min=N.ROTINA_ESPERA_LIMITE_MIN)):
-            return codigo, saida
-        volta = datetime.now() + timedelta(minutes=N.ROTINA_ESPERA_LIMITE_MIN)
-        reinicio = Q.reset_da_mensagem(saida)
-        if reinicio and timedelta(0) < reinicio - datetime.now() <= timedelta(hours=N.JANELA_CLAUDE_H):
-            if not Q.cota_permite(reinicio + timedelta(minutes=1), previsto=Q.custo_previsto(tipo), ignorar_janela=True)[0]:
-                N.evento("rotina", etapa="limite_sem_janela_noturna", reinicio=reinicio.strftime("%H:%M"))
-                return codigo, saida              # depois do reinício, uma janela nova passaria das 7h: para aqui
-            volta = max(volta, reinicio + timedelta(minutes=1))
-            if not dentro_da_rotina() or volta >= fim_da_noite():
-                return codigo, saida
-        if painel:
-            painel.atualizar(detalhe=(f"⏳ nenhuma conta de IA disponível; tento de novo às {volta:%H:%M}"
-                                     if US.nivel_de(N.chat_atual()) == "admin" else Q.aviso_limite_usuario()), forcar=True)
-        N.evento("rotina", etapa="espera_limite", ate=volta.strftime("%H:%M"))
-        while datetime.now() < volta:
-            if N.tarefa_atual().parar or N.KILL["ativo"] or time.time() >= _prazo_claude(N.tarefa_atual()):
-                return codigo, saida
-            time.sleep(10)
+    if time.time() >= _prazo_claude(N.tarefa_atual()):
+        return -3, "Fim do horário da rotina."
+    if N.tarefa_atual().parar and (N.tarefa_atual() is N.analise_da_fila or N.tarefa_atual().ocupada()):
+        return -3, "Análise interrompida."
+    if N.KILL["ativo"]:
+        N.evento("claude_reservado", comando=comando, motivo="kill switch", tarefa=N.tarefa_atual().nome)
+        return -3, CM.TRAVADO
+    inicio = time.time()
+    USO_MODELO.conta, USO_MODELO.nome = perfil, ""
+    codigo, saida, custo = _rodar_claude(instrucao, painel, modelo=modelo)
+    inicio = pedido_ia.get("inicio_execucao", inicio)
+    conta_chamada = USO_MODELO.conta
+    lim = Q.limite_do_plano(saida) and (codigo != 0 or vigente is not None or bool(decisao))
+    if vigente is not None and (codigo != 0 or lim or N.tarefa_atual().parar or N.KILL["ativo"]):
+        vigente.restaurar()
+        codigo = codigo or 1
+    executada = codigo != -3 or saida == "Fim do horário da rotina."
+    if (decisao and "resultado" in decisao) or (codigo != -3 and (codigo != -1 or time.time() - inicio > 10)):
+        Q.registrar_uso_claude(inicio, saida, lim, custo, tipo, detalhado=True,
+                               perfil=perfil)
+    if decisao and "resultado" in decisao and lim:
+        decisao["resultado"] = "limite"
+    # 2026-12-06.7 (dono): liga a chamada e seu consumo ao resultado do processo.
+    motivo = ("passou do prazo" if saida.startswith("passou de ")
+              else "fim da janela da noite" if saida == "Fim do horário da rotina." else "")
+    N.evento("claude", processo=processo, motivo=motivo, finalidade=finalidade, chat=chat,
+             segundos=round(time.time() - inicio), codigo=codigo, limite=lim,
+           tarefa=N.tarefa_atual().nome, rotina=RT.ROTINA.get("em_curso", False), chamada=tipo, consumo=custo,
+           conta=conta_chamada, modelo=getattr(USO_MODELO, "nome", ""), executada=executada, **tokens_ultimos())
+    return codigo, saida
 
 
 ARQ_ROTINA_ESTENDIDA = N.BASE / "estado" / "_rotina_estendida.json"
@@ -1293,15 +1063,14 @@ def _rodar_claude(instrucao, painel=None, *, modelo=None):
         if not livre:
             return -3, "Análise interrompida.", None
         pedido = getattr(CLAUDE_PEDIDO, "valor", None)
-        decisao = pedido and pedido.get("piloto")
-        if decisao or (pedido and pedido.get("avulsa")):
-            motivo = (piloto.validar_claude(pedido["slot"]) if decisao else
-                      preparar_claude_avulso(pedido["slot"], pedido.get("previsto", 0)))
-            if motivo:
-                return -3, f"COTA_RESERVADA: {motivo}", None
-            if pedido.get("acesso_ok") and not pedido["acesso_ok"]():
-                return -3, US.NEGADO_RESTRITO, None
-            pedido["inicio_execucao"] = time.time()
+        if not pedido or not pedido.get("piloto"):
+            return -3, "COTA_RESERVADA: chamada sem oferta do carrossel", None
+        motivo = piloto.validar_claude(pedido["slot"])
+        if motivo:
+            return -3, f"COTA_RESERVADA: {motivo}", None
+        if pedido.get("acesso_ok") and not pedido["acesso_ok"]():
+            return -3, US.NEGADO_RESTRITO, None
+        pedido["inicio_execucao"] = time.time()
         return _executar_claude(instrucao, painel, tarefa, **({"modelo": modelo} if modelo else {}))
 
 
@@ -1344,7 +1113,7 @@ def _executar_claude(instrucao, painel, tarefa, *, modelo=None):
         etapa = getattr(painel, "etapa", "")
         if isinstance(etapa, str) and etapa.startswith("🧠 A IA "):
             acao = etapa.removeprefix("🧠 A IA ")
-        autor = (CC.rotulo_ia(getattr(USO_MODELO, "conta", "") or CC.ativo(), USO_MODELO.nome)
+        autor = (CC.rotulo_ia(USO_MODELO.conta, USO_MODELO.nome)
                  if US.nivel_de(N.chat_atual()) == "admin" else "A IA")
         painel.atualizar(etapa=f"🧠 {N.esc(autor)} {acao}", forcar=True)
     # a minuciosa lê o processo inteiro e confere norma por norma: tem teto próprio (TIMEOUT_PROFUNDA_MIN)
@@ -1462,100 +1231,6 @@ def instrucao_continuacao_minuciosa(pasta):
             "contradição. Não deixe nada por economia ou limite de uso: leia nesta rodada tudo o que falta. "
             "Confira a cobertura acumulada de todo o processo. Ao gravar, "
             '\"profundidade\": \"minuciosa\".' + o_que_falta_na_parcial(pasta))
-
-
-def _periodo_avulsa():
-    agora = datetime.now()
-    return agora, Q.periodo_atual(agora) == "noturna" or getattr(N.ATUAL, "rotina", False)
-
-
-def slot_avulso_permitido(pid, previsto=None, *, regra_manha=True):
-    agora, noite = _periodo_avulsa()
-    av = CC.avaliar(pid, agora, noite=noite)
-    if not av["pode"] and not (pid in AG.CONTAS and not noite      # 2026-12-08.10: reserva do pool (Gemini/Codex)
-                               and pid in [a["pid"] for a in _candidatas_gemini_rodizio() if not a["pode"]]):
-        return False
-    if pid in AG.CONTAS:
-        return True
-    return not CC.restricao(pid, agora) and Q.cota_permite(previsto=previsto or 0.0, perfil=pid, regra_manha=regra_manha)[0]
-
-
-def preparar_claude_avulso(slot, previsto, *, regra_manha=True):
-    """Executar dentro da vez do Claude. A cota medida pertence ao perfil ativo."""
-    previsto = previsto or 0.0
-    if not slot_avulso_permitido(slot, previsto, regra_manha=regra_manha):   # antes de trocar o perfil de todo o robô
-        return "Conta sem cota agora."
-    if CC.ativo() != slot:
-        ok, motivo = CC.usar(slot, por="troca automática")
-        if not ok:
-            return motivo or "Conta do Claude indisponível."
-    pode, motivo = Q.cota_permite(previsto=previsto, regra_manha=regra_manha)
-    if pode and getattr(N.ATUAL, "rotina", False) and CC.arq().exists():
-        return CC.esgotada(previsto, regra_manha=regra_manha)
-    return "" if pode else motivo or "Conta sem cota agora."
-
-
-def escolher_slot_avulso(excluir=(), previsto=None, *, regra_manha=True):
-    CC.atualizar_gemini()   # uso do Gemini/Codex fresco antes de escolher, como no rodízio
-    agora, noite = _periodo_avulsa()
-    for avaliacao in CC.ordem(agora, incluir_gemini=True, noite=noite):
-        pid = avaliacao["pid"]
-        if not avaliacao["pode"] or pid in excluir:
-            continue
-        if pid in AG.CONTAS:
-            return pid
-        ativo = CC.ativo()
-        if ativo != pid and ativo not in excluir and slot_avulso_permitido(ativo, previsto, regra_manha=regra_manha):
-            return ativo
-        if slot_avulso_permitido(pid, previsto, regra_manha=regra_manha):
-            return pid
-    # 2026-12-08.10 (dono): ninguém abaixo do ritmo da semana → Gemini/Codex de maior folga, em vez de parar
-    reserva = [a for a in CC.reserva_do_pool(CC.ordem(agora, incluir_gemini=True, noite=noite), noite)
-               if a["pid"] not in excluir]
-    return reserva[0]["pid"] if reserva else None
-
-
-def executar_avulsa(slot, tentativa, previsto=None, *, regra_manha=True, max_tentativas=None):
-    excluidos = set()
-    while slot and slot not in excluidos:
-        if N.tarefa_interrompida():
-            raise ValueError("Tarefa interrompida.")
-        try:
-            if slot in AG.CONTAS:
-                return tentativa(slot)
-            if not achar_claude():
-                raise AG.SlotIndisponivel("Claude indisponível")
-            with usar_claude_pedido({"slot": slot, "avulsa": True}):
-                return tentativa(slot)
-        except AG.SlotIndisponivel as erro:
-            excluidos.add(slot)
-            if max_tentativas is not None and len(excluidos) >= max_tentativas:
-                raise ValueError(aviso_sem_ia_avulsa()) from erro
-            slot = escolher_slot_avulso(excluir=excluidos, previsto=previsto, regra_manha=regra_manha)
-            if not slot or slot in excluidos:
-                raise ValueError(aviso_sem_ia_avulsa() if max_tentativas is not None else str(erro)) from erro
-    raise ValueError("Sem IA disponível agora.")
-
-
-def aviso_sem_ia_avulsa():
-    agora, noite = _periodo_avulsa()
-    voltas = [Q.horario_para_tentar(agora)]
-    usos = CC.ler().get("uso") or {}
-    teto = N.TETO_JANELA_NOITE if noite else N.TETO_JANELA_DIA
-    for pid in AG.CONTAS:
-        if not AG.ligada(pid):
-            continue
-        avaliacao = CC.avaliar(pid, agora, noite=noite)
-        uso = usos.get(pid) or {}
-        bloqueios = [AG.volta_cota(pid, agora)]
-        if uso.get("sessao_pct") is not None and uso["sessao_pct"] >= teto:
-            bloqueios.append(CC._hora(uso.get("sessao_reinicia")))
-        if avaliacao.get("folga") is not None and avaliacao["folga"] <= CC.MARGEM_FOLGA:
-            bloqueios.append(avaliacao["virada"])
-        voltas.append(max((v for v in bloqueios if v and not v.tzinfo and v > agora), default=None))
-    if volta := min((v for v in voltas if v and v > agora), default=None):
-        return f"⏳ Sem IA disponível agora. Tente novamente em {volta:%d/%m às %H:%M}."
-    return PG.aviso_sem_ia(agora)
 
 
 def _pasta_avulsa_restrita(pasta, *, nivel_restrito_ok=False):
@@ -1757,9 +1432,6 @@ def consultar_ia(tarefa, *, interativo, tamanho, restricoes, item, pasta=None):
 
 @contextmanager
 def admitir_ia(tarefa, *, interativo, pasta=None, tamanho=None, restricoes=None, item="", etapa=""):
-    if not piloto.no_piloto(tarefa):
-        yield None
-        return
     if camada := camada_por_processo(tarefa, pasta):
         restricoes = {**(restricoes or {}), "camada": camada}
     # A chave da triagem já existe nas instalações da fase 3.
@@ -1782,8 +1454,6 @@ def pedido_do_piloto(d):
 
 
 def opcoes_ia_avulsa(d):
-    if not d:
-        return {}
     return dict(slot=d["conta"], modelo_pedido=d["id_cli"], esforco=d.get("esforco"), decisao_piloto=d)
 
 
@@ -1810,10 +1480,6 @@ def tarefa_da_analise(comando):
     return "analise"
 
 
-def piloto_da_caixa():
-    return any(piloto.no_piloto(t) for t in ("analise", "triagem"))
-
-
 class AcessoLoteRevogado(ValueError):
     pass
 
@@ -1821,19 +1487,19 @@ class AcessoLoteRevogado(ValueError):
 def executar_arquivos_avulsos(numero, instrucao, finalidade, entradas, saidas, *,
                               painel=None, iniciais=None, insumos_json=None, orientacao_saida="", manual=False, slot=None,
                               modelo_pedido=None, esforco=None, decisao_piloto=None, acesso_lote=None):
-    """Entrega candidatos para validação pelo chamador, com até uma troca antes do consumo."""
+    """Executa a oferta e entrega candidatos para validação pelo chamador."""
     if finalidade == "pedido_curto" and acesso_lote is None:
         raise ValueError("Revalidação de acesso obrigatória para o lote.")
     erro_acesso = AcessoLoteRevogado if acesso_lote is not None else ValueError
     tipo = tipo_da_instrucao(instrucao)
-    previsto = Q.custo_previsto(tipo)
     USO_MODELO.esforco = None
-    slot = decisao_piloto["conta"] if decisao_piloto else slot or escolher_slot_avulso(previsto=previsto)
-    if not slot:
-        raise ValueError(aviso_sem_ia_avulsa())
+    if not decisao_piloto or not decisao_piloto.get("ok"):
+        raise ValueError("A tarefa está sem oferta do carrossel.")
+    slot = decisao_piloto["conta"]
+    modelo_pedido = decisao_piloto["id_cli"]
     perfil = sei_unidades.PERFIS_DIR / sei_unidades.ativa() / "perfil.md"
     nomes = ("normas", "CLAUDE.md", ".claude/regras", ".claude/roteiros", "siglas.md", "aprendizados.md")
-    if decisao_piloto and finalidade == "contexto":
+    if finalidade == "contexto":
         nomes = ("CLAUDE.md",)
     referencias = [(N.BASE / nome, nome, N.BASE) for nome in nomes]
     if finalidade == "parecer_pensar":
@@ -1879,11 +1545,7 @@ def executar_arquivos_avulsos(numero, instrucao, finalidade, entradas, saidas, *
             if not acesso_ok():
                 raise erro_acesso(US.NEGADO_RESTRITO)
             if pid in AG.CONTAS:
-                # 2026-12-08 (dono): o modelo explícito vale também quando há um modelo de ponta.
-                modelo = modelo_pedido or AG.modelo_de_ponta(pid, numero) or AG.modelo(pid)
-                opcoes = {"modelo_pedido": modelo_pedido} if modelo_pedido else {"modelo_configurado": modelo}
-                if decisao_piloto:
-                    opcoes = opcoes_ag_piloto(decisao_piloto, esforco)
+                opcoes = opcoes_ag_piloto(decisao_piloto, esforco)
                 try:
                     _, arquivos = AG.executar_tarefa(
                         pid, numero, finalidade, prompt_para_ia(prompt, pid), [(p, p.name) for p in recorte.iterdir()],
@@ -1892,15 +1554,14 @@ def executar_arquivos_avulsos(numero, instrucao, finalidade, entradas, saidas, *
                 except ValueError as erro:
                     _espera_comando_negado(str(erro), decisao_piloto, numero)
                     raise
-                USO_MODELO.conta, USO_MODELO.nome = ((decisao_piloto["conta"], decisao_piloto["id_cli"])
-                                                     if decisao_piloto else (pid, modelo))
+                USO_MODELO.conta, USO_MODELO.nome = decisao_piloto["conta"], decisao_piloto["id_cli"]
                 return arquivos
             # Cópia de verdade: um link deixaria o Claude alterar o original.
             # 2026-12-09 (dono): o recorte privado do piloto fica em disco, ao lado da instalação.
-            diretorio = N.BASE.resolve().parent if decisao_piloto else N.BASE / "tmp"
+            diretorio = N.BASE.resolve().parent
             with tempfile.TemporaryDirectory(prefix="jasei-resultado-", dir=diretorio) as tmp_saida:
                 area = Path(tmp_saida)
-                if decisao_piloto and any(
+                if any(
                         pai.match(str(negada)) for pai in (area, *area.parents)
                         for negada in _origens_negadas_claude_avulso(True)):
                     raise ValueError("A área avulsa está sob uma raiz de leitura bloqueada.")
@@ -1923,16 +1584,14 @@ def executar_arquivos_avulsos(numero, instrucao, finalidade, entradas, saidas, *
                 return {nome: AG.ler_saida_tarefa(area, nome) for nome in saidas}
 
         try:
-            arquivos = (tentativa(slot) if decisao_piloto else
-                        executar_avulsa(slot, tentativa, previsto=previsto, max_tentativas=2))
+            arquivos = tentativa(slot)
         except AG.AcessoRevogado as erro:
             raise erro_acesso(US.NEGADO_RESTRITO) from erro
         if N.tarefa_interrompida():
             raise ValueError("Tarefa interrompida.")
         if not acesso_ok():
             raise erro_acesso(US.NEGADO_RESTRITO)
-        if decisao_piloto:
-            USO_MODELO.esforco = decisao_piloto.get("esforco")
+        USO_MODELO.esforco = decisao_piloto.get("esforco")
         return arquivos
 
 
@@ -1956,95 +1615,7 @@ def verificar_claude_avulso(codigo, saida):
         raise ValueError(Q.explicar_claude(codigo or 1, saida))
 
 
-def _avaliar_gemini_rodizio():
-    CC.atualizar_gemini()
-    agora = datetime.now()
-    noite = Q.periodo_atual(agora) == "noturna" or getattr(N.ATUAL, "rotina", False)
-    return agora, noite, [CC.avaliar(pid, agora, noite=noite) for pid in AG.CONTAS]
-
-
 # 2026-12-07 (dono): inclui o Codex. Os nomes antigos continuam aceitos pelos chamadores.
-def _candidatas_gemini_rodizio():
-    if N.AGY_MODO != "rodizio":
-        return []
-    _agora, noite, avs = _avaliar_gemini_rodizio()
-    return [a for a in avs if a["pode"]] or CC.reserva_do_pool(avs, noite)
-
-
-def gemini_no_rodizio(*, so_gemini=False):
-    """Permite que uma fila de análises individuais siga mesmo sem cota no Claude."""
-    return bool(_candidatas_gemini_rodizio())
-
-
-def estourou_claude(numero, horas=12):
-    """2026-12-08.12 (dono): este processo esgotou a janela de uma conta do Claude nas últimas horas? (o 3840-3
-    esgotou a conta3 duas vezes no mesmo dia). Lê o fim do registro de eventos."""
-    if not numero:
-        return False
-    desde = (datetime.now() - timedelta(hours=horas)).isoformat(timespec="seconds")
-    alvo = f":{numero}\""
-    try:
-        with open(N.PASTA_LOGS / "eventos.jsonl", "rb") as f:
-            f.seek(0, 2)
-            f.seek(max(0, f.tell() - 3_000_000))
-            linhas = f.read().decode("utf-8", "replace").splitlines()
-    except OSError:
-        return False
-    for linha in reversed(linhas):
-        if linha[7:26] < desde:
-            break
-        if '"tipo": "claude"' in linha and '"limite": true' in linha and alvo in linha:
-            return True
-    return False
-
-
-def escolher_motor(manual, minuciosa, modo, conta, numero=None):
-    # 2026-12-04.2 (dono): o retorno no rodízio identifica a própria conta fora do Claude.
-    if modo == "rodizio":
-        agora, noite, gemini = _avaliar_gemini_rodizio()
-        d = CC.ler()
-        ids = [p["id"] for p in d["perfis"]] if d.get("auto") else [CC.ativo()]
-        claude = [CC.avaliar(pid, agora, noite=noite) for pid in ids if not CC.restricao(pid, agora)]
-        if estourou_claude(numero):
-            # 2026-12-08.12 (dono): processo que esgotou uma conta do Claude vai para Gemini/Codex se houver
-            fora = [a for a in gemini if a["pode"]] or CC.reserva_do_pool(gemini, noite)
-            if fora:
-                return min(fora, key=CC._chave)["pid"]
-        if not any(a["pode"] for a in gemini):
-            # 2026-12-08.10 (dono): todo o pool no ritmo da semana e nenhum Claude livre → Gemini/Codex de maior folga
-            reserva = [] if any(a["pode"] for a in claude) else CC.reserva_do_pool(gemini, noite)
-            return reserva[0]["pid"] if reserva else "claude"
-        candidatas = [a for a in claude + gemini if a["pode"]]
-        # 2026-12-04.21 (dono): ativa o perfil Claude escolhido antes de chamar a análise.
-        for candidata in sorted(candidatas, key=CC._chave):
-            pid = candidata["pid"]
-            if pid in AG.CONTAS:
-                return pid
-            with CC.TROCA:
-                anterior = CC.ativo()
-                if pid == anterior:
-                    return "claude"
-                if CC.usar(pid, por="troca automática")[0]:
-                    CC._registrar_troca(anterior, pid, motivo="rodízio")
-                    N.evento("conta_claude", etapa="troca_auto", de=anterior, para=pid, motivo="rodízio")
-                    return "claude"
-    if not _admite_agy(modo, conta):
-        return "claude"
-    if modo == "sempre":
-        return "agy"
-    previsto = Q.custo_previsto("minuciosa" if minuciosa else "analise")
-    regra = not (manual and minuciosa)
-    if not CC.esgotada(previsto, regra) or CC.trocar_se_esgotada(previsto=previsto, regra_manha=regra):
-        return "claude"
-    return "agy" if CC.esgotada(previsto, regra) else "claude"
-
-
-def _admite_agy(modo, conta):
-    if modo == "rodizio":
-        return any(AG.disponivel(pid) for pid in AG.CONTAS)
-    return modo in ("sempre", "reserva") and AG.disponivel(conta)
-
-
 def _agy_sem_analise(area, ia="Gemini"):
     return f"o {ia} terminou sem gravar analise.json; veja {area / 'agy.saida'}"
 
@@ -2285,8 +1856,6 @@ def _minuciosa_por_etapas(numero, pasta, painel, pedido, dados, *, manual, inter
     while not N.tarefa_interrompida() and time.time() < _prazo_claude(N.tarefa_atual()):
         tamanho = RT.porte_lote_minuciosa(pasta, trabalho.lote().values())
         try:
-            if queima_diurna and not piloto.no_piloto(tarefa):
-                raise EsperaIA({"motivo": f"Tarefa {tarefa} fora do piloto."}, item=numero, tarefa=tarefa)
             with (nullcontext(decisao) if decisao else piloto.chamada(
                     tarefa, interativo=interativo, tamanho=tamanho, restricoes=restricoes)) as d:
                 if queima_diurna and not d:
@@ -2342,45 +1911,20 @@ def _minuciosa_por_etapas(numero, pasta, painel, pedido, dados, *, manual, inter
 
 
 def analisar_processo_agora(numero, painel=None, comando="analisar-processo.md", manual=False, *,
-                            processo_travado=False, pedido_ia=None, so_gemini=False, decisao_piloto=None, interativo=None,
+                            processo_travado=False, pedido_ia=None, decisao_piloto=None, interativo=None,
                             restricoes=None):
     """2026-12-08.5 (dono): a profunda pedida à mão continua sozinha até cobrir o processo inteiro, sem novo clique.
     Para quando cobre tudo, quando a tarefa é interrompida ou quando CONTINUACOES_SEM_AVANCO rodadas seguidas não
     baixam o menor número de pendências já alcançado (pendências que vão e voltam não prendem a tarefa).
     A rotina e o fundo não encadeiam aqui: retomam as parciais pela fila deles."""
-    rodada, menor, sem_melhora = 1, None, 0
-    while True:
-        ok, erro = _analisar_e_registrar(numero, painel, comando, manual, processo_travado=processo_travado,
-                                         pedido_ia=pedido_ia, so_gemini=so_gemini,
-                                         **({"restricoes": restricoes} if restricoes is not None else {}),
-                                         **({"decisao_piloto": decisao_piloto} if decisao_piloto else {}),
-                                         **({"interativo": interativo} if interativo is not None else {}))
-        if (erro != "parcial" or (restricoes or {}).get("queima_diurna")
-                or not manual or comando != "analisar-minucioso.md" or decisao_piloto
-                or piloto.no_piloto("minuciosa")
-                or N.tarefa_atual().parar or N.KILL["ativo"]):
-            return ok, erro
-        pasta = pasta_do_processo(numero)
-        _, ids = RT._documentos_da_pasta(pasta) if pasta else (None, [])
-        if not pasta or RT.estado_parcial(numero, ids) != "continuar":
-            return ok, erro
-        try:
-            faltam = len(json.loads(RT.arq_parcial(numero).read_text(encoding="utf-8")).get("pendentes") or [])
-        except (OSError, ValueError, AttributeError):
-            return ok, erro
-        if menor is None or faltam < menor:
-            menor, sem_melhora = faltam, 0
-        else:
-            sem_melhora += 1
-            if sem_melhora >= RT.CONTINUACOES_SEM_AVANCO:
-                return ok, erro
-        rodada += 1
-        if painel:
-            painel.atualizar(etapa=f"🔬 Ainda falta parte do processo: continuando a leitura (rodada {rodada})",
-                             forcar=True)
+    return _analisar_e_registrar(
+        numero, painel, comando, manual, processo_travado=processo_travado,
+        pedido_ia=pedido_ia, restricoes=restricoes, decisao_piloto=decisao_piloto,
+        interativo=interativo)
 
 
-def _analisar_e_registrar(numero, painel, comando, manual, *, processo_travado, pedido_ia, so_gemini,
+
+def _analisar_e_registrar(numero, painel, comando, manual, *, processo_travado, pedido_ia,
                          decisao_piloto=None, interativo=None, restricoes=None):
     # 2026-12-06.7 (dono): distingue saída gravada de uma chamada que apenas terminou com código zero.
     evento_resultado = "analise_noite" if RT.ROTINA.get("em_curso") else "analise_processo"
@@ -2391,7 +1935,6 @@ def _analisar_e_registrar(numero, painel, comando, manual, *, processo_travado, 
     ok, erro = False, ""
     try:
         ok, erro = _analisar_processo_agora(numero, painel, comando, manual, processo_travado, pedido_ia, dados,
-                                           so_gemini=so_gemini,
                                            **({"restricoes": restricoes} if restricoes is not None else {}),
                                            **({"decisao_piloto": decisao_piloto} if decisao_piloto else {}),
                                            **({"interativo": interativo} if interativo is not None else {}))
@@ -2413,8 +1956,6 @@ FALHA_LEITURA_SEI = "Não consegui ler o processo no SEI agora. Tente de novo em
 def aviso_claude_indisponivel():
     # 2026-12-06.4 (dono): o dono recebe um aviso por dia, com o diagnóstico reservado ao administrador.
     texto = "⚠️ O programa do Claude não abriu no computador do Já SEI!."
-    if gemini_no_rodizio(so_gemini=True):
-        texto += " As análises seguem com outra IA."
     detalhe = "Claude não encontrado. Confira o executável com which claude e configure CLAUDE_BIN em sei_bot.py."
     CC.avisar_programa_claude_ausente(texto + CM.detalhe_erro(detalhe, chat=N.CHAT_ID))
     return "Não consegui iniciar a análise agora. Avisei o administrador."
@@ -2425,12 +1966,10 @@ def aviso_processo_nao_lido(numero):
 
 
 def _analisar_processo_agora(numero, painel, comando, manual, processo_travado, pedido_ia, dados, *,
-                            so_gemini=False, decisao_piloto=None, interativo=None, restricoes=None):
+                            decisao_piloto=None, interativo=None, restricoes=None):
     """Roda a análise de um processo dentro da tarefa atual (bloqueia até terminar)."""
     triagem = comando == "triar-processo.md"
     tipo = "triagem" if triagem else "minuciosa" if comando == "analisar-minucioso.md" else "analise"
-    registrar_noite = bool(dados)
-    modo, conta = N.AGY_MODO, N.AGY_CONTA
     minuciosa = comando == "analisar-minucioso.md"
     pasta = pasta_do_processo(numero)
     if not pasta:
@@ -2438,38 +1977,26 @@ def _analisar_processo_agora(numero, painel, comando, manual, processo_travado, 
     tarefa_ia = tarefa_da_analise(comando)
     queima_diurna = bool((restricoes or {}).get("queima_diurna"))
     # 13/12/2026 (dono): a queima depende do seletor para respeitar a lista de contas permitidas.
-    if queima_diurna and not piloto.no_piloto(tarefa_ia):
-        raise EsperaIA({"motivo": f"Tarefa {tarefa_ia} fora do piloto."}, item=numero, tarefa=tarefa_ia)
-    if minuciosa and (decisao_piloto or piloto.no_piloto("minuciosa")):
+    if minuciosa:
         interativo = manual if interativo is None else interativo
         with nullcontext() if processo_travado else RT.trava_processo(numero):
             pasta = pasta_do_processo(numero) or pasta
             return _minuciosa_por_etapas(numero, pasta, painel, pedido_ia, dados, manual=manual,
                                          interativo=interativo, decisao=decisao_piloto,
                                          **({"restricoes": restricoes} if restricoes is not None else {}))
-    estado, ids = "", []
-    if minuciosa:
-        _, ids = RT._documentos_da_pasta(pasta)
-        estado = RT.estado_parcial(numero, ids)
-        if estado == "esgotada" and not manual:
-            return False, "parcial"
-        if estado == "continuar":
-            dados["analise"] = "continuação"
-    chave = (sei_unidades.ativa(), N.modulo_resumo().formatar_numero(so_digitos(numero))) if minuciosa else None
     automatica = (getattr(PROFUNDA_AUTO, "ativa", False) or getattr(N.ATUAL, "rotina", False)
                   or getattr(N.ATUAL, "fila_da_noite", False))
-    usar_piloto = decisao_piloto is not None or piloto.no_piloto(tarefa_ia)
     tem_contexto = comando in ("analisar-processo.md", "analisar-minucioso.md") and not decisao_piloto
     interativo = manual if interativo is None else interativo
     if queima_diurna:
         interativo = False
-    # 2026-12-09 (dono): o piloto prepara o contexto antes da reserva; no legado a escolha vem primeiro.
+    # 2026-12-09 (dono): o piloto prepara o contexto antes da reserva.
     with ExitStack() as escopo:
-        if usar_piloto and not processo_travado:
+        if not processo_travado:
             escopo.enter_context(RT.trava_processo(numero))
-        if usar_piloto and triagem and tem_analise(pasta):
+        if triagem and tem_analise(pasta):
             return False, "O processo já tem análise."
-        if usar_piloto and decisao_piloto is None:
+        if decisao_piloto is None:
             if restricoes is None and pedido_ia:
                 restricoes = {"contas": [pedido_ia["slot"]], "modelos": [pedido_ia["modelo"]],
                               "esforco": pedido_ia["esforco"]}
@@ -2487,63 +2014,30 @@ def _analisar_processo_agora(numero, painel, comando, manual, processo_travado, 
         if queima_diurna and not (decisao_piloto and decisao_piloto.get("ok")):
             raise EsperaIA({"motivo": "A queima diurna está sem decisão válida do piloto."},
                            item=numero, tarefa=tarefa_ia)
-        if decisao_piloto:
-            pedido_ia = pedido_do_piloto(decisao_piloto)
-            so_gemini = False
-            dados["conta"] = decisao_piloto["conta"]
-            dados["finalidade"] = decisao_piloto.get("tarefa", tarefa_ia)
-        # 2026-12-04.7 (dono): o pedido explícito chega com a tarefa do processo, fora do rodízio.
-        if so_gemini:
-            candidatas = _candidatas_gemini_rodizio()
-            if not candidatas:
-                return False, "reservada"
-            motor = min(candidatas, key=CC._chave)["pid"]
-        else:
-            motor = (pedido_ia["conta"] if pedido_ia else
-                     "claude" if chave in OPUS_PEDIDO or (automatica and modo != "rodizio")
-                     else escolher_motor(manual, minuciosa, modo, conta, numero=numero))
-        if (pedido_ia or modo == "rodizio") and motor in AG.CONTAS:
-            conta = motor
-        escolha = (dict(modelo_pedido=pedido_ia["modelo"], esforco=pedido_ia["esforco"]) if pedido_ia else {})
+        pedido_ia = pedido_do_piloto(decisao_piloto)
+        dados["conta"] = decisao_piloto["conta"]
+        dados["finalidade"] = decisao_piloto.get("tarefa", tarefa_ia)
+        motor = conta = pedido_ia["conta"]
+        escolha = dict(modelo_pedido=pedido_ia["modelo"], esforco=pedido_ia["esforco"])
         ia = "Codex" if AG.eh_codex(conta) else "Gemini"
         if motor == "claude" and not achar_claude():
             return False, aviso_claude_indisponivel()
         inicio = time.time()
         N.tarefa_atual().nome = f"análise de {numero}"
-        if not usar_piloto:
-            if not processo_travado:
-                escopo.enter_context(RT.trava_processo(numero))
-            if triagem and tem_analise(pasta):
-                return False, "O processo já tem análise."
-            if tem_contexto:
-                preparar_contexto_relacionados(pasta, painel, manual=manual)
         try:
-            instrucao = instrucao_de(comando, numero, pasta,
-                                     **({"decisao_piloto": decisao_piloto} if decisao_piloto else {}))
-            retomada = {}
-            if motor in AG.CONTAS and estado in ("continuar", "esgotada"):
-                retomada["continuacao"] = instrucao_continuacao_minuciosa(pasta)
+            instrucao = instrucao_de(comando, numero, pasta, decisao_piloto=decisao_piloto)
         except Exception as e:
             return False, ("Não consegui preparar a análise. Tente de novo em alguns minutos."
                            + CM.detalhe_erro(type(e).__name__ if minuciosa else str(e)))
-        vigente = RT.AnaliseVigente(pasta / "analise.json", preservar_analise_simples=minuciosa and motor == "claude",
-                                    incluir_diario=minuciosa and motor in AG.CONTAS)
+        vigente = RT.AnaliseVigente(pasta / "analise.json", preservar_analise_simples=False)
         try:
             if motor in AG.CONTAS:
-                modelo_em_uso = escolha.get("modelo_pedido") or AG.modelo_de_ponta(conta, numero) or AG.modelo(conta)
-                if not pedido_ia:
-                    retomada["modelo_configurado"] = modelo_em_uso
+                codigo, saida, area = AG.rodar(
+                    numero, pasta, comando, conta=conta, painel=painel, instrucao=instrucao,
+                    fundo=getattr(PROFUNDA_AUTO, "ativa", False), decisao_piloto=decisao_piloto, **escolha)
+                conta, modelo_em_uso = decisao_piloto["conta"], decisao_piloto["id_cli"]
+                escolha["esforco"] = decisao_piloto.get("esforco")
                 dados["conta"] = conta
-                if getattr(PROFUNDA_AUTO, "ativa", False):
-                    retomada["fundo"] = True
-                if decisao_piloto:
-                    retomada["decisao_piloto"] = decisao_piloto
-                codigo, saida, area = AG.rodar(numero, pasta, comando, conta=conta, painel=painel,
-                                               instrucao=instrucao, **escolha, **retomada)
-                if decisao_piloto:
-                    conta, modelo_em_uso = decisao_piloto["conta"], decisao_piloto["id_cli"]
-                    escolha["esforco"] = decisao_piloto.get("esforco")
-                    dados["conta"] = conta
                 if N.tarefa_atual().parar or N.KILL["ativo"]:
                     return False, "Análise interrompida."
                 if codigo:
@@ -2570,63 +2064,29 @@ def _analisar_processo_agora(numero, painel, comando, manual, processo_travado, 
                         dados["motivo"] = "análise inválida"
                         codigo, saida = 1, f"O {ia} terminou sem gravar uma análise válida."
                 if codigo:
-                    if so_gemini:
-                        return False, "limite" if AG.volta_cota(conta) else Q.explicar_claude(codigo, saida)
-                    if pedido_ia or modo == "desligado" or not achar_claude():
-                        return False, Q.explicar_claude(codigo, saida)
-                    # 2026-12-04.2: a volta ao Claude respeita os limites dele (à noite o Gemini segue sozinho)
-                    if modo == "rodizio" and not CC.permite_com_troca(
-                            previsto=Q.custo_previsto(tipo))[0]:
-                        return False, Q.explicar_claude(codigo, saida)
-                    # 2026-12-06.7 (dono): a troca de motor não apaga a falha da primeira conta.
-                    if registrar_noite:
-                        N.evento("analise_noite" if RT.ROTINA.get("em_curso") else "analise_processo",
-                                 processo=numero, resultado="erro", chat=N.chat_de_ia(), **dados)
-                    dados.pop("motivo", None)
-                    motor = "claude"
-                    vigente.preservar_analise_simples = minuciosa
-                    if painel:
-                        painel.atualizar(etapa="🧠 Preparando nova tentativa de análise",
-                                         detalhe=saida if US.nivel_de(N.chat_atual()) == "admin" else "", forcar=True)
-            if motor == "claude":
-                alternativas = None
-                if not pedido_ia and chave not in OPUS_PEDIDO and (not automatica or modo == "rodizio"):
-                    if modo == "rodizio":
-                        alternativas = "todas"
-                    elif modo in ("sempre", "reserva"):
-                        alternativas = conta
+                    return False, Q.explicar_claude(codigo, saida)
+            else:
                 USO_MODELO.conta = ""
-                pedido = {**pedido_ia, "piloto": decisao_piloto} if decisao_piloto else pedido_ia
+                pedido = {**pedido_ia, "piloto": decisao_piloto}
                 with usar_claude_pedido(pedido):
-                    codigo, saida = rodar_claude(instrucao, painel, tipo,
-                                                manual=manual, vigente=vigente,
-                                                processo=f"{sei_unidades.ativa()}:{numero}", finalidade="triagem" if triagem else "analise",
-                                                alternativas=alternativas,
-                                                **({"modelo": pedido["modelo"]} if decisao_piloto else {}))
+                    codigo, saida = rodar_claude(
+                        instrucao, painel, tipo, manual=manual, vigente=vigente,
+                        processo=f"{sei_unidades.ativa()}:{numero}", finalidade="triagem" if triagem else "analise",
+                        modelo=pedido["modelo"])
                 dados["conta"] = USO_MODELO.conta
             interrompida = (N.tarefa_atual().parar or N.KILL["ativo"]
                             or (motor == "claude" and Q.limite_do_plano(saida)))
-            if minuciosa:
-                resultado = RT.resultado_minuciosa(vigente, numero, estado, ids, codigo,
-                                                   interrompida=interrompida)
-                if resultado == "parcial":
-                    marcar_ia_ok(decisao_piloto)
-                    if pedido_ia and motor == "claude":
-                        carimbar_modelo(numero, inicio, minuciosa=True, pedido_ia=pedido_ia)
-                    return False, resultado
-                gravada = resultado == "ok"
-            else:
-                atual = None
-                if codigo == 0 and not interrompida and vigente.mudou():
-                    try:
-                        atual = json.loads(vigente.arq.read_text(encoding="utf-8"))
-                    except (OSError, ValueError):
-                        pass
-                pedido = atual.get("pedido") if isinstance(atual, dict) else None
-                gravada = (isinstance(pedido, str) and bool(pedido.strip())
-                           and (not triagem or atual.get("profundidade") == "triagem"))
-                if not gravada:
-                    vigente.restaurar()
+            atual = None
+            if codigo == 0 and not interrompida and vigente.mudou():
+                try:
+                    atual = json.loads(vigente.arq.read_text(encoding="utf-8"))
+                except (OSError, ValueError):
+                    pass
+            pedido = atual.get("pedido") if isinstance(atual, dict) else None
+            gravada = (isinstance(pedido, str) and bool(pedido.strip())
+                       and (not triagem or atual.get("profundidade") == "triagem"))
+            if not gravada:
+                vigente.restaurar()
         except Exception:
             vigente.restaurar()
             raise
@@ -2692,14 +2152,6 @@ def cmd_agy(texto):
         N.enviar(aviso_processo_nao_lido(numero), html=True)
         return
     conta = N.AGY_CONTA
-    if not piloto.no_piloto("minuciosa") and not AG.disponivel(conta):
-        volta = AG.volta_cota(conta) if AG.ligada(conta) else None
-        if US.nivel_de(N.chat_atual()) == "admin":
-            N.enviar(f"Cota do Antigravity esgotada. Tente após {volta:%H:%M}." if volta else
-                     "Conta do Antigravity desligada ou sem cota.")
-        else:
-            N.enviar(Q.aviso_limite_usuario() if volta else "Serviço de análise indisponível.", html=True)
-        return
     painel = N.Painel(f"Espelho de {numero}", "🧠")
     if not N.tarefa_atual().ocupar(f"espelho de {numero}", painel, chave_analise=RT._chave_processo(numero)):
         painel.concluir(N.msg_ocupado(), "⏳")   # 2026-12-05.11 (dono): responde em vez de sair calado
@@ -2718,7 +2170,7 @@ def cmd_agy(texto):
                 atual, _ = resumo.analise_de(pasta, reg)
                 # 2026-12-08 (dono): o espelho prepara o mesmo pedido da análise individual.
                 roteiro = "analisar-minucioso.md"
-                contexto = {"item": numero} if piloto.no_piloto("minuciosa") else {}
+                contexto = ({'item': numero})
                 preparar_contexto_relacionados(pasta, painel, manual=True, **contexto)
                 _, ids = RT._documentos_da_pasta(pasta)
                 continuacao = (instrucao_continuacao_minuciosa(pasta)
@@ -2726,18 +2178,10 @@ def cmd_agy(texto):
                 with admitir_ia("minuciosa", interativo=True, pasta=pasta,
                                 restricoes={"contas": [conta]}, item=numero) as d:
                     instrucao = instrucao_de(roteiro, numero, pasta, decisao_piloto=d)
-                    if d:
-                        modelo = d["id_cli"]
-                        opcoes = dict(modelo_pedido=modelo, esforco=d.get("esforco"), decisao_piloto=d)
-                    else:
-                        modelo = AG.modelo(conta)
-                        opcoes = dict(modelo_configurado=modelo)
+                    opcoes = opcoes_ag_piloto(d)
                     codigo, saida, area = AG.rodar(numero, pasta, roteiro, conta=conta, painel=painel,
                                                    instrucao=instrucao, continuacao=continuacao, **opcoes)
-                    if d:
-                        conta_resultado, modelo = d["conta"], d["id_cli"]
-                    else:
-                        conta_resultado = conta
+                    conta_resultado, modelo = d["conta"], d["id_cli"]
                     if codigo == -3:
                         painel.concluir("Análise interrompida.", "⚠️")
                         return
@@ -2774,10 +2218,6 @@ def cmd_analisar(texto):
         N.enviar("🔒 A análise de processos está desligada. Só o administrador pode ligá-la."
                  + CM.detalhe_erro("ANALISE_ATIVA em sei_bot.py"), html=True)
         return
-    if (not piloto_da_caixa() and not achar_claude() and not (N.numeros_do_texto(texto) and _admite_agy(N.AGY_MODO, N.AGY_CONTA))
-            and not gemini_no_rodizio()):
-        N.enviar(aviso_claude_indisponivel(), html=True)
-        return
     m_pend = re.search(r"pendentes?\s*(\d+)?", texto, re.I)
     if m_pend:
         qtd = int(m_pend.group(1) or 20)
@@ -2798,7 +2238,7 @@ def cmd_analisar(texto):
         def alvo():
             try:
                 reler_antes_de_analisar(numero, painel)
-                opcoes = {"interativo": True} if piloto_da_caixa() else {}
+                opcoes = {"interativo": True}
                 ok, erro = analisar_processo_agora(numero, painel, **opcoes)
                 if ok:
                     painel.concluir("Análise gravada. O cartão vem a seguir.")
@@ -3124,8 +2564,7 @@ MEDICAO_INVALIDA = "A tarefa terminou sem gravar um novo resultado válido e com
 
 
 def _medicao_pendente(pasta, numero):
-    return (pasta and piloto.no_piloto(TAREFA_MEDICAO)
-            and ((pasta / MEDICAO_PARCIAL).is_file() or etapas.ler(numero, TAREFA_MEDICAO) is not None))
+    return (pasta and (pasta / MEDICAO_PARCIAL).is_file()) or etapas.ler(numero, TAREFA_MEDICAO) is not None
 
 
 def conferir_medicao(digitos, refazer=False, depois=None):
@@ -3190,40 +2629,10 @@ def medicoes_anteriores(numero, arq, painel, manual=False):
     """📏 Medição que não é a 1ª: o Claude pede em "buscar" os processos das medições anteriores que não estão
     lidos (cada medição tem processo próprio). O robô os lê no SEI e confere de novo, uma vez. No fim, guarda a
     conferência no arquivo medicoes/. Devolve o erro da 2ª passada ou ""."""
-    if piloto.no_piloto(TAREFA_MEDICAO):
-        try:
-            return _retomar_medicao(numero, arq, painel, manual)
-        except (OSError, ValueError, KeyError, TypeError) as erro:
-            return str(erro) or "A publicação da medição não terminou."
     try:
-        pedidos = json.loads(arq.read_text(encoding="utf-8")).get("buscar") or []
-    except (OSError, ValueError, AttributeError):
-        pedidos = []
-    faltam = [n for n in N.numeros_do_texto(" ".join(map(str, pedidos)))
-              if not pasta_do_processo(n)][:MAX_MEDICOES_A_BUSCAR]
-    if faltam and N.verificar_sessao() == 0 and not N.KILL["ativo"]:
-        _ler_medicoes_no_sei(numero, faltam, painel)
-        lidos = [n for n in faltam if pasta_do_processo(n)]
-        nao = [n for n in faltam if n not in lidos]
-        contexto = ('2ª passada (não use "buscar" de novo): o robô acabou de ler no SEI os processos '
-                    + (", ".join(lidos) or "nenhum")
-                    + (f"; não conseguiu ler {', '.join(nao)} (o que depender deles é não verificável)" if nao else "")
-                    + ". As pastas estão em caixa/.")
-        painel.atualizar(None, etapa="🧠 A IA está conferindo de novo com as medições anteriores", forcar=True)
-        _, erro = _executar_saida_avulsa(numero, "conferir-medicao.md", arq, painel, contexto=contexto, manual=manual)
-        if erro:
-            return erro
-    try:                                          # guarda para as próximas medições do mesmo contrato
-        m = json.loads(arq.read_text(encoding="utf-8"))
-        m.pop("buscar", None)
-        m["processo"] = N.modulo_resumo().formatar_numero(numero)
-        m["conferido_em"] = datetime.now().isoformat(timespec="seconds")
-        destino = arquivo_medicoes()
-        destino.mkdir(parents=True, exist_ok=True)
-        N._gravar_json_atomico(destino / f"{so_digitos(numero)}.json", m, indent=1)
-    except Exception as e:
-        print(f"(arquivo de medições, {numero}: {e})", flush=True)
-    return ""
+        return _retomar_medicao(numero, arq, painel, manual)
+    except (OSError, ValueError, KeyError, TypeError) as erro:
+        return str(erro) or "A publicação da medição não terminou."
 
 
 def _saida_avulsa_valida(atual, arquivo, contexto):
@@ -3480,11 +2889,11 @@ def _rodar_passada_medicao(numero, comando, argumento, arq, painel, contexto, ma
             instrucao = instrucao_de(comando, argumento, pasta, recorte=True, decisao_piloto=d)
             if parcial is not None:
                 instrucao += "\n\n" + contexto
-            saidas = executar_arquivos_avulsos(numero, instrucao, "medicao" if d else "conferencia", entradas, (arq.name,),
+            saidas = executar_arquivos_avulsos(numero, instrucao, "medicao", entradas, (arq.name,),
                                                painel=painel, manual=manual, **insumos, **opcoes_ia_avulsa(d))
             atual = json.loads(saidas[arq.name])
         except (AG.SlotIndisponivel, ValueError) as erro:
-            if d and (isinstance(erro, AG.SlotIndisponivel) or d.get("resultado") == "limite"):
+            if isinstance(erro, AG.SlotIndisponivel) or d.get("resultado") == "limite":
                 espera = {"motivo": str(erro),
                           "espera_ate": d.get("bloqueado_ate") or RT.proxima_leitura_uso(datetime.now())}
                 raise EsperaIA(espera, item=numero, etapa="passada2" if parcial is not None else "passada1") from erro
@@ -3499,23 +2908,14 @@ def _rodar_passada_medicao(numero, comando, argumento, arq, painel, contexto, ma
 
 
 def _conferir_medicao_no_pool(numero, comando, argumento, arq, painel, contexto, manual):
-    usar_piloto = piloto.no_piloto(TAREFA_MEDICAO)
     try:
-        if usar_piloto:
-            return _iniciar_medicao(numero, comando, argumento, arq, painel, manual)
-        atual = _rodar_passada_medicao(numero, comando, argumento, arq, painel, contexto, manual)
-        if atual is None:
-            return 0, MEDICAO_INVALIDA
-        N._gravar_json_atomico(arq, atual, indent=1)
+        return _iniciar_medicao(numero, comando, argumento, arq, painel, manual)
     except EsperaIA as espera:
         return 1, espera
     except (ValueError, KeyError, TypeError) as erro:
         return 1, str(erro) or "A conferência da medição não terminou."
     except OSError as erro:
-        if not usar_piloto:
-            raise
         return 1, str(erro) or "A conferência da medição não terminou."
-    return 0, ""
 
 
 def _entradas_revisao(numero, pasta, contexto, remessa):
@@ -3542,67 +2942,37 @@ def _executar_saida_avulsa(numero, comando, arq, painel, *, contexto="", manual=
         argumento += " " + json.dumps(remessa, ensure_ascii=False)
     if arq.name == "medicao.json":
         return _conferir_medicao_no_pool(numero, comando, argumento, arq, painel, contexto, manual)
-    if piloto.no_piloto("revisao"):
-        item = {"processo": numero, "remessa": remessa["chave"]} if remessa else numero
-        try:
-            entradas = _entradas_revisao(numero, arq.parent, contexto, remessa)
-            with admitir_ia("revisao", interativo=not na_rotina, pasta=arq.parent,
-                            item=item, etapa="saidas") as d:
-                instrucao = instrucao_de(comando, argumento, arq.parent, recorte=True, decisao_piloto=d)
-                saidas = executar_arquivos_avulsos(numero, instrucao, "revisao", entradas, (arq.name,),
-                                                   painel=painel, manual=manual, **opcoes_ia_avulsa(d))
-                atual = json.loads(saidas[arq.name])
-                if (not _saida_avulsa_valida(atual, arq.name, contexto)
-                        or (remessa and atual.get("remessa_chave") != remessa["chave"])):
-                    return 0, "A tarefa terminou sem gravar um novo resultado válido e completo."
-                # 2026-12-09 (dono): a retomada só usa confirmações que vieram na resposta da IA.
-                atual.pop("remessa_confirmada", None)
-                if remessa:
-                    atual["remessa_confirmada"] = True
-                N._gravar_json_atomico(arq, {**atual, **metadados_ia_avulsa()}, indent=1)
-                marcar_ia_ok(d)
-            return 0, ""
-        except EsperaIA as espera:
-            espera.item, espera.etapa = item, "saidas"
-            return 1, espera
-        except (ValueError, OSError, KeyError) as erro:
-            return 1, str(erro)
-    instrucao = instrucao_de(comando, argumento, arq.parent)
-    vigente = RT.SaidaVigente(arq)
+    item = {"processo": numero, "remessa": remessa["chave"]} if remessa else numero
     try:
-        codigo, saida = rodar_claude(instrucao, painel, manual=manual, vigente=vigente,
-                                     finalidade="conferencia" if comando.startswith("conferir") else "revisao")
-        interrompida = N.tarefa_atual().parar or N.KILL["ativo"] or Q.limite_do_plano(saida)
-        if codigo or interrompida:
-            vigente.restaurar()
-            return codigo or 1, Q.explicar_claude(codigo or 1, saida)
-        try:
-            atual = json.loads(arq.read_text(encoding="utf-8")) if vigente.mudou() else None
-        except (OSError, ValueError):
-            atual = None
-        if (not _saida_avulsa_valida(atual, arq.name, contexto)
-                # sem remessa_chave (remessa não identificada) aceita como antes, para não repetir toda noite
-                or (remessa and atual.get("remessa_chave") not in (None, remessa["chave"]))):
-            vigente.restaurar()
-            return 0, "A tarefa terminou sem gravar um novo resultado válido e completo."
-    except Exception:
-        vigente.restaurar()
-        raise
-    if arq.name == "revisao.json":
-        carimbar_revisao(arq)
-    return 0, ""
+        entradas = _entradas_revisao(numero, arq.parent, contexto, remessa)
+        with admitir_ia("revisao", interativo=not na_rotina, pasta=arq.parent,
+                        item=item, etapa="saidas") as d:
+            instrucao = instrucao_de(comando, argumento, arq.parent, recorte=True, decisao_piloto=d)
+            saidas = executar_arquivos_avulsos(numero, instrucao, "revisao", entradas, (arq.name,),
+                                               painel=painel, manual=manual, **opcoes_ia_avulsa(d))
+            atual = json.loads(saidas[arq.name])
+            if (not _saida_avulsa_valida(atual, arq.name, contexto)
+                    or (remessa and atual.get("remessa_chave") != remessa["chave"])):
+                return 0, "A tarefa terminou sem gravar um novo resultado válido e completo."
+            # 2026-12-09 (dono): a retomada só usa confirmações que vieram na resposta da IA.
+            atual.pop("remessa_confirmada", None)
+            if remessa:
+                atual["remessa_confirmada"] = True
+            N._gravar_json_atomico(arq, {**atual, **metadados_ia_avulsa()}, indent=1)
+            marcar_ia_ok(d)
+        return 0, ""
+    except EsperaIA as espera:
+        espera.item, espera.etapa = item, "saidas"
+        return 1, espera
+    except (ValueError, OSError, KeyError) as erro:
+        return 1, str(erro)
 
 
 def _conferir_calculos_avulsa(numero, pasta, painel, *, manual=False):
     entradas = entradas_processo_avulso(numero, pasta)
-    slot = None
-    if not piloto.no_piloto("conferencia"):
-        slot = escolher_slot_avulso(previsto=Q.custo_previsto("analise"))
-        if not slot:
-            raise ValueError(aviso_sem_ia_avulsa())
     # A extração da coleta antecede a reserva para que a oferta use o porte atualizado.
     instrucao = instrucao_de("conferir-calculos.md", numero, pasta, recorte=True,
-                             decisao_piloto=piloto.no_piloto("conferencia"))
+                             decisao_piloto=True)
     arq_diario = pasta / "pranchas_conferidas.md"
     if arq_diario.is_symlink():
         raise ValueError("Diário de pranchas fora do recorte.")
@@ -3611,7 +2981,7 @@ def _conferir_calculos_avulsa(numero, pasta, painel, *, manual=False):
     diario = RT.SaidaVigente(arq_diario)
     registro = diario.conteudo.decode("utf-8") if diario.conteudo else ""
     with admitir_ia("conferencia", interativo=True, pasta=pasta, item=numero) as d:
-        opcoes = opcoes_ia_avulsa(d) if d else {"slot": slot}
+        opcoes = opcoes_ia_avulsa(d)
         saidas = executar_arquivos_avulsos(
             numero, instrucao, "conferencia", entradas, (entrada.name, diario.arq.name),
             painel=painel, iniciais={diario.arq.name: registro}, manual=manual, **opcoes,
@@ -3650,24 +3020,13 @@ def tarefa_claude(titulo, icone, numero, comando, arquivo_saida, depois, detalhe
     """Executa a tarefa com painel de progresso e chama depois() se gravou o arquivo.
 
     O carrossel escolhe a conta, o modelo e o esforço compatíveis com a tarefa.
-    Com a chave desligada, vale a escolha do modo anterior.
     """
     pasta = pasta_do_processo(numero)
-    tarefa_ia = (tarefa_da_analise(comando) if arquivo_saida == "analise.json" else
-                 "medicao" if arquivo_saida == "medicao.json" else
-                 "conferencia" if comando == "conferir-calculos.md" else "revisao")
-    usar_piloto = piloto.no_piloto(tarefa_ia)
-    pode_agy = usar_piloto or (pedido_ia["conta"] in AG.CONTAS if pedido_ia else
-                arquivo_saida == "analise.json" and _admite_agy(N.AGY_MODO, N.AGY_CONTA))
-    if comando != "conferir-calculos.md" and not pode_agy and not achar_claude():
-        N.enviar(aviso_claude_indisponivel(), html=True)
-        return
     if not pasta:
         N.enviar(aviso_processo_nao_lido(numero), html=True)
         return
     painel = N.Painel(titulo, icone)
-    etapa = "🧠 Preparando a análise" if pode_agy else "🧠 A IA está lendo os documentos e as normas"
-    painel.atualizar(None, etapa=etapa, detalhe=detalhe, forcar=True)
+    painel.atualizar(None, etapa="🧠 Preparando a análise", detalhe=detalhe, forcar=True)
 
     def alvo():
         try:
@@ -3677,8 +3036,7 @@ def tarefa_claude(titulo, icone, numero, comando, arquivo_saida, depois, detalhe
                 reler_antes_de_analisar(arg, painel)
             if arquivo_saida == "analise.json":
                 escolha = {"pedido_ia": pedido_ia} if pedido_ia else {}
-                if usar_piloto:
-                    escolha["interativo"] = True
+                escolha["interativo"] = True
                 ok, erro = analisar_processo_agora(arg, painel, comando=comando, manual=manual, **escolha)
                 if not ok:
                     painel.concluir("Análise aprofundada parcial." if erro == "parcial" else str(erro), "⚠️")
@@ -3696,7 +3054,7 @@ def tarefa_claude(titulo, icone, numero, comando, arquivo_saida, depois, detalhe
                     painel.concluir("Concluído. O resultado vem nas mensagens abaixo.")
                     depois(pasta_atual)
             else:
-                medicao_piloto = usar_piloto and arquivo_saida == "medicao.json"
+                medicao = arquivo_saida == 'medicao.json'
                 with RT.trava_processo(numero):
                     pasta_atual = pasta_do_processo(numero) or pasta
                     arq = pasta_atual / arquivo_saida
@@ -3707,24 +3065,14 @@ def tarefa_claude(titulo, icone, numero, comando, arquivo_saida, depois, detalhe
                         painel.concluir(str(erro), "⚠️")
                         return
                     painel.concluir("Concluído. O resultado vem nas mensagens abaixo.")
-                    if not medicao_piloto:
+                    if not medicao:
                         depois()
-                if medicao_piloto:
+                if medicao:
                     # 2026-12-09 (dono): Responder abre a minuta e adquire a trava após a baixa da reconferência.
                     depois()
             if arquivo_saida == "analise.json":
                 painel.concluir("Concluído. O resultado vem nas mensagens abaixo.")
                 depois()
-            if (N.PLANO_APOS_ANALISE and N.PLANO_AUTO_MIN and US.nivel_de(N.chat_atual()) == "admin"
-                    and (comando != "conferir-calculos.md" or USO_MODELO.conta not in AG.CONTAS)):
-                time.sleep(3)                 # a leitura disparada no fim da chamada já está em curso
-                for _ in range(90):
-                    if not Q.PLANO["rodando"]:
-                        break
-                    time.sleep(1)
-                if Q.PLANO["ok"] and Q.PLANO["dados"].get("lido_em", "") >= datetime.fromtimestamp(inicio).isoformat():
-                    N.enviar(Q.texto_plano_agora().replace("Limite de uso do Claude agora", "Última leitura do limite do Claude"),
-                           html=True)
         finally:
             N.tarefa_atual().liberar()
 
@@ -3746,7 +3094,7 @@ TRAVA_MODELOS_APROFUNDAR = threading.Lock()
 
 
 def nome_ia_aprofundar(slot, modelo):
-    return AG.nome_modelo(slot, modelo) if slot in AG.CONTAS else dict(CC.MODELOS_CLAUDE).get(modelo, modelo)
+    return AG.nome_modelo(slot, modelo) if slot in AG.CONTAS else f"Claude {modelo.capitalize()}"
 
 
 def permite_esforco(conta):
@@ -3755,65 +3103,38 @@ def permite_esforco(conta):
 
 def escolher_ia_aprofundar(digitos):
     registro = CC.ler()
-    usar_piloto = piloto.no_piloto("minuciosa")
-    ativo = None if usar_piloto else CC.ativo()
     ofertas_por_conta = {}
-    if usar_piloto:
-        # 2026-12-09 (dono): a escolha manual usa as ofertas habilitadas, inclusive de outro perfil Claude.
-        from jasei.ia import catalogo, descoberta
+    # 2026-12-09 (dono): a escolha manual usa as ofertas habilitadas, inclusive de outro perfil Claude.
+    from jasei.ia import catalogo, descoberta
 
-        cfg = catalogo.ler()
-        for slot, chave in catalogo.ofertas(cfg, "minuciosa", descoberta.ler_inventario()):
-            ofertas_por_conta.setdefault(slot, []).append(cfg["modelos"][chave]["id_cli"])
+    cfg = catalogo.ler()
+    for slot, chave in catalogo.ofertas(cfg, "minuciosa", descoberta.ler_inventario()):
+        ofertas_por_conta.setdefault(slot, []).append(cfg["modelos"][chave]["id_cli"])
     admin = US.nivel_de(N.chat_atual()) == "admin"
     linhas, botoes = ["🧠 <b>Escolha a IA da análise aprofundada</b>"], []
-    mostrados = set()
-    cota_bloqueou = False
     for i, slot in enumerate(CC._slots(registro)):
         titulo = f"Slot {i + 1} · {CC.nome(slot)}"
-        externa = slot in AG.CONTAS
         motivo = ""
-        if not CC.ligado(slot, registro):
+        if not catalogo.conta_ligada(cfg, slot):
             motivo = "desligado"
-        elif usar_piloto:
+        else:
             if slot not in ofertas_por_conta:
                 motivo = "sem oferta habilitada"
-        elif externa:
-            volta = AG.volta_cota(slot)
-            if volta:
-                motivo = f"cota até {volta:%d/%m às %H:%M}"
-                cota_bloqueou = True
-        elif slot != ativo:
-            motivo = "fora de uso no Claude"
-        else:
-            motivo = CC.limite_real()
-            cota_bloqueou |= bool(motivo)
         if admin:
             linhas.append(f"\n<b>{N.esc(titulo)}</b>" + (f" · {N.esc(motivo)}" if motivo else ""))
         if motivo:
             continue
-        if usar_piloto:
-            modelos = ofertas_por_conta[slot]
-        elif externa:
-            modelos = AG.modelos_disponiveis(slot)
-            if not modelos and AG.CONTAS[slot]["tipo"] == "agy":
-                modelos = (registro.get("modelos_disp") or {}).get(slot) or []
-        else:
-            # Fable 5.2 exige créditos avulsos.
-            modelos = [modelo for modelo, _ in CC.MODELOS_CLAUDE if modelo]
+        modelos = ofertas_por_conta[slot]
         if admin and not modelos:
             linhas.append("Nenhum modelo disponível.")
         for k, modelo in enumerate(dict.fromkeys(modelos), 1):
             nome = nome_ia_aprofundar(slot, modelo)
-            if not admin and not usar_piloto and nome in mostrados:
-                continue
-            mostrados.add(nome)
             opcao = (i, slot, modelo)
             with TRAVA_MODELOS_APROFUNDAR:
                 if opcao not in MODELOS_APROFUNDAR:
                     MODELOS_APROFUNDAR.append(opcao)
                 indice = INDICE_MODELOS + MODELOS_APROFUNDAR.index(opcao)
-            prefixo = f"{i + 1}.{k} " if admin else f"{i + 1} · " if usar_piloto else ""
+            prefixo = f"{i + 1}.{k} " if admin else (f'{i + 1} · ')
             rotulo = prefixo + nome
             if len(rotulo) > 20:
                 rotulo = rotulo[:19] + "…"
@@ -3821,7 +3142,7 @@ def escolher_ia_aprofundar(digitos):
                 linhas.append(f"{prefixo}{N.esc(nome)}")
             botoes.append([N.b(rotulo, f"aqm:{digitos}:{i}:{indice}")])
     if not admin and not botoes:
-        N.enviar(Q.aviso_limite_usuario() if cota_bloqueou else "Nenhum modelo disponível agora.", html=True)
+        N.enviar("Nenhum modelo disponível agora.", html=True)
         return
     N.enviar("\n".join(linhas), html=True, botoes={"inline_keyboard": botoes} if botoes else None)
 
@@ -3860,17 +3181,12 @@ def escolher_esforco_aprofundar(resto, pedido):
 def analise_minuciosa(digitos, opus=False, *, pedido_ia=None):
     """Análise aprofundada a pedido, sujeita aos limites da conta escolhida.
 
-    Com o carrossel desligado, vale a regra anterior, sem a reserva da manhã.
     opus=True pede Opus explicitamente.
     """
     numero = N.modulo_resumo().formatar_numero(digitos)
-    unidade = sei_unidades.ativa()
-    chave = (unidade, numero)
-    OPUS_PEDIDO.discard(chave)
     if opus:
         # 2026-12-09 (dono): Opus pode sair por qualquer conta autorizada pelo piloto.
-        pedido_ia = ({"restricoes": {"modelos": ["opus"]}} if piloto.no_piloto("minuciosa")
-                     else dict(conta="claude", slot=CC.ativo(), modelo="opus", esforco=None))
+        pedido_ia = {"restricoes": {"modelos": ["opus"]}}
     # O pedido acompanha esta chamada da fila até o início da análise, sem sobrar para a próxima.
     escolha = {"pedido_ia": pedido_ia} if pedido_ia else {}
     tarefa_claude(f"Análise aprofundada de {numero}" + (" com Opus" if opus and US.nivel_de(N.chat_atual()) == "admin" else ""), "🔬", numero,
@@ -4107,12 +3423,9 @@ def _fila_noite_validada(numero, quando):
 def pendentes_da_noite():
     """Da fila da noite, quem ainda espera a análise completa: sem análise desde que entrou na fila, ou só com a
     triagem inicial da verificação de movimentações (2026-11-12.4: ela não dispensa a leitura completa)."""
-    # 2026-12-08 (dono): a econômica continua pendente até a análise com o modelo da noite.
+    # Análises econômicas antigas ainda aguardam uma análise completa.
     fila = ler_fila_da_noite()
-    if piloto.no_piloto("analise"):
-        return {n: q for n, q in fila.items() if pasta_do_processo(n) and not _fila_noite_validada(n, q)}
-    return {n: q for n, q in fila.items() if pasta_do_processo(n) and (
-            not analise_desde(n, q) or so_triagem(n) or _ler_analise_do_processo(n).get("economica"))}
+    return {n: q for n, q in fila.items() if pasta_do_processo(n) and not _fila_noite_validada(n, q)}
 
 
 def retirar_resolvidos_da_fila(entradas):
@@ -4142,109 +3455,52 @@ def pasta_em_caixa(numero):
 CARTOES_DA_LEVE_MAX = 6         # cartões no índice da verificação de movimentações
 
 
-def registrar_lote_da_noite(lote, conta, inicio):
-    """Confere os arquivos dos alvos logo após cada chamada, antes de uma eventual troca de conta."""
-    tipo, alvos, somente_gravadas = lote
-    for numero, pasta in alvos.copy():
-        resultado, profundidade = "erro", tipo
-        if inicio is not None:
-            arq = pasta / "analise.json"
-            try:
-                if arq.stat().st_mtime >= inicio:
-                    dados = json.loads(arq.read_text(encoding="utf-8"))
-                    if isinstance(dados, dict) and dados.get("pedido"):
-                        resultado = "ok"
-                        if dados.get("profundidade") == "triagem":
-                            profundidade = "triagem"
-                        elif dados.get("profundidade") == "minuciosa":
-                            profundidade = "aprofundada"
-            except (OSError, ValueError):
-                pass
-        if resultado == "ok":
-            alvos.remove((numero, pasta))  # numa nova tentativa, a análise já gravada fica com a conta que a fez
-        if resultado == "ok" or not somente_gravadas:
-            evento = "analise_noite" if RT.ROTINA.get("em_curso") else "analise_processo"
-            N.evento(evento, processo=numero, analise=profundidade, conta=conta, resultado=resultado,
-                     finalidade="triagem" if tipo == "triagem" else "analise", chat=N.chat_de_ia(), lote=True)
-
-
-def _lote_individual():
-    if N.AGY_MODO != "rodizio":
-        return False
-    if escolher_motor(False, False, N.AGY_MODO, N.AGY_CONTA) in AG.CONTAS:
-        return True
-    return (not achar_claude() or not CC.permite_com_troca(previsto=Q.custo_previsto("caixa"))[0]) and gemini_no_rodizio()
-
-
 def _executar_lote(tipo, argumento, alvos, painel, pode_continuar, *, somente_gravadas=False, progresso=None):
     pendentes = [(numero, pasta) for numero, pasta in alvos if pasta]
     if tipo != "triagem":
         pendentes.sort(key=lambda item: _chave_fila_da_pasta(item[1]))
-    lote = tipo, pendentes, somente_gravadas
     # 2026-12-08 (dono): cada processo elegível recebe sua própria oferta no piloto.
     comando = "triar-processo.md" if tipo == "triagem" else "analisar-processo.md"
-    usar_piloto = piloto.no_piloto("triagem" if tipo == "triagem" else "analise")
-    if not usar_piloto and not _lote_individual():
-        inicio = time.time()
-        try:
-            instrucao = instrucao_de("analisar-caixa.md", argumento)
-            if tipo != "triagem":
-                ordem = ", ".join(n for n, _ in pendentes if N.RE_NUM_PROC.fullmatch(n))
-                if ordem:
-                    instrucao += "\n\nPriorize os processos pendentes nesta ordem: " + ordem
-            codigo, saida = rodar_claude(instrucao, painel, lote_noite=lote)
-        finally:
-            carimbar_lote(inicio)
-        if not (codigo and Q.erro_de_cota(saida) and gemini_no_rodizio()):
-            if progresso is not None and codigo == 0 and pendentes:
-                progresso.add("triagem" if tipo == "triagem" else "novidades")
-            return codigo, Q.explicar_claude(codigo, saida) if codigo else ""
 
     erro = ""
-    custo = "triagem" if tipo == "triagem" else "analise"
     etapa = "triagem" if tipo == "triagem" else "novidades"
     recusas, coube = [], False
-    if usar_piloto:
-        pendentes = RT.priorizar_item_ia(pendentes, etapa, lambda item: item[0])
+    pendentes = RT.priorizar_item_ia(pendentes, etapa, lambda item: item[0])
     tarefa = N.tarefa_atual()
     for i, (numero, pasta) in enumerate(pendentes):
         if not pode_continuar():
             return -3, "Análise interrompida ou fora do horário da rotina."
         # 2026-12-09 (dono): entre processos do piloto, a caixa cede a vaga aos pedidos interativos.
-        if i and usar_piloto and tarefa is N.analise_da_fila and not FP.ceder(tarefa, lambda: not pode_continuar()):
+        if (i and tarefa is N.analise_da_fila and not FP.ceder(tarefa, lambda: not pode_continuar())):
             return -3, "Análise interrompida ou fora do horário da rotina."
         if tipo == "triagem" and tem_analise(pasta):
             continue
-        if usar_piloto:
-            if tipo != "triagem" and somente_gravadas:
-                coleta, analise = pasta / "dados.json", pasta / "analise.json"
-                if coleta.exists() and tem_analise(pasta) and analise.stat().st_mtime_ns >= coleta.stat().st_mtime_ns:
-                    continue
-            if tipo == "triagem":
-                try:
-                    with RT.trava_processo(numero):
-                        if tem_analise(pasta):
-                            continue
-                        with admitir_ia("triagem", interativo=False, pasta=pasta, item=numero, etapa=etapa) as d:
-                            ok, detalhe = analisar_processo_agora(
-                                numero, painel, comando=comando, processo_travado=True,
-                                pedido_ia=pedido_do_piloto(d), decisao_piloto=d)
-                            if ok:
-                                marcar_ia_ok(d)
-                except EsperaIA as recusa:
-                    ok, detalhe = False, recusa
-            else:
-                ok, detalhe = analisar_processo_agora(numero, painel, comando=comando)
-            if isinstance(detalhe, EsperaIA):
-                detalhe.etapa = etapa
-                RT.adiar_fila_sem_ia(detalhe, etapa)
-                recusas.append(detalhe)
+        if tipo != "triagem" and somente_gravadas:
+            coleta, analise = pasta / "dados.json", pasta / "analise.json"
+            if coleta.exists() and tem_analise(pasta) and analise.stat().st_mtime_ns >= coleta.stat().st_mtime_ns:
                 continue
-            coube = True
+        if tipo == "triagem":
+            try:
+                with RT.trava_processo(numero):
+                    if tem_analise(pasta):
+                        continue
+                    with admitir_ia("triagem", interativo=False, pasta=pasta, item=numero, etapa=etapa) as d:
+                        ok, detalhe = analisar_processo_agora(
+                            numero, painel, comando=comando, processo_travado=True,
+                            pedido_ia=pedido_do_piloto(d), decisao_piloto=d)
+                        if ok:
+                            marcar_ia_ok(d)
+            except EsperaIA as recusa:
+                ok, detalhe = False, recusa
         else:
-            fora_do_claude = not achar_claude() or not CC.permite_com_troca(previsto=Q.custo_previsto(custo))[0]
-            ok, detalhe = analisar_processo_agora(numero, painel, comando=comando, so_gemini=fora_do_claude)
-        if progresso is not None and (usar_piloto or ok):
+            ok, detalhe = analisar_processo_agora(numero, painel, comando=comando)
+        if isinstance(detalhe, EsperaIA):
+            detalhe.etapa = etapa
+            RT.adiar_fila_sem_ia(detalhe, etapa)
+            recusas.append(detalhe)
+            continue
+        coube = True
+        if progresso is not None:
             progresso.add(etapa)
         if not ok:
             erro = detalhe
@@ -4289,8 +3545,7 @@ def triagem_inicial(numeros, painel=None):
     leitura completa continua na fila da noite (pendentes_da_noite)."""
     alvos = [(n, pasta_do_processo(n)) for n in numeros]
     alvos = [(n, p) for n, p in alvos if p and not tem_analise(p)][:N.LOTE_ANALISE]
-    if not (N.TRIAGEM_NA_LEVE and N.ANALISE_ATIVA and alvos
-            and (piloto.no_piloto("triagem") or achar_claude() or gemini_no_rodizio())):
+    if not (N.TRIAGEM_NA_LEVE and N.ANALISE_ATIVA and alvos):
         return [], []
     argumento = "triagem\n" + "\n".join(f"{n}\t{p}" for n, p in alvos)
 
@@ -4329,11 +3584,10 @@ def cartoes_da_leve(novos, triados):
             espec = N.especificacao_processo(numero)
             rotulo = f"{i}. {espec}" if espec else str(i)
             botoes.append(N.b(f"🗂️ {rotulo[:20]}", f"pc:{so_digitos(numero)}"))
-        R = N.modulo_resumo()
         mostrados = len(linhas)
-        while mostrados > 1 and len(R.ENTRE_ITENS.join(linhas[:mostrados])) > 3500:   # corta em item inteiro
+        while mostrados > 1 and len(N.ENTRE_ITENS.join(linhas[:mostrados])) > 3500:   # corta em item inteiro
             mostrados -= 1
-        texto = "🗂️ <b>Cartões dos processos</b>\n\n" + R.ENTRE_ITENS.join(linhas[:mostrados])
+        texto = "🗂️ <b>Cartões dos processos</b>\n\n" + N.ENTRE_ITENS.join(linhas[:mostrados])
         if len(alvos) > mostrados:
             texto += f"\n\n<i>… e mais {len(alvos) - mostrados}. Veja em 📥 Caixa.</i>"
         vis = botoes[:mostrados]
@@ -4351,8 +3605,7 @@ def analisar_fila_da_noite(*, tarefa_ocupada=False, recuperacao_diurna=False, pr
             print(f"(inscrição de triagens antigas: {e})", flush=True)
     antes = ler_fila_da_noite()
     pendentes = pendentes_da_noite()
-    usar_piloto = piloto.no_piloto("analise")
-    resolvidos = [n for n, q in antes.items() if n not in pendentes and (not usar_piloto or _fila_noite_validada(n, q))]
+    resolvidos = [n for n, q in antes.items() if n not in pendentes and (_fila_noite_validada(n, q))]
     fila = sorted(pendentes, key=chave_fila_processo)
     if not fila:
         with FILA_NOITE_TRAVA:
@@ -4379,9 +3632,7 @@ def analisar_fila_da_noite(*, tarefa_ocupada=False, recuperacao_diurna=False, pr
             if tarefa is N.analise_da_fila and not FP.ceder(tarefa, lambda: N.KILL["ativo"]):
                 break
             if (N.tarefa_atual().parar or N.KILL["ativo"]
-                    or (not recuperacao_diurna and not dentro_da_rotina(margem_min=5))
-                    or not (usar_piloto or CC.permite_com_troca(previsto=Q.custo_previsto("analise"))[0]
-                            or gemini_no_rodizio())):
+                    or not recuperacao_diurna and not dentro_da_rotina(margem_min=5)):
                 break
             painel.atualizar((i - 1) / len(fila), etapa=f"🧠 Analisando {i} de {len(fila)}", detalhe=n, forcar=True)
             ok, detalhe = analisar_processo_agora(n, painel)
@@ -4405,7 +3656,7 @@ def analisar_fila_da_noite(*, tarefa_ocupada=False, recuperacao_diurna=False, pr
     with FILA_NOITE_TRAVA:                       # relê: tira só o que analisou, sem perder o que entrou no meio
         atual = ler_fila_da_noite()
         for n in feitos + resolvidos:
-            if not usar_piloto or atual.get(n) == antes.get(n):
+            if atual.get(n) == antes.get(n):
                 atual.pop(n, None)
         N._gravar_json_atomico(arq_fila_noite(), {"processos": atual})
     if recusas and not coube:
@@ -4471,7 +3722,6 @@ def _analisar_caixa_em_lotes(so_novidades=False, lotes_max=None, lote=None, pula
                 return primeira_espera(recusas)
         inicial = antes = contar_sem_analise()
         n_lote = 0
-        piloto_triagem = piloto.no_piloto("triagem")
         tentados = set()
         while antes and pode_continuar() and (lotes_max is None or n_lote < lotes_max):
             if tarefa is N.analise_da_fila and not FP.ceder(
@@ -4482,12 +3732,11 @@ def _analisar_caixa_em_lotes(so_novidades=False, lotes_max=None, lote=None, pula
             painel.atualizar(feitos_ate_agora / inicial if inicial else 0.0,
                              etapa=f"Etapa 2 de 2: processos sem análise · lote {n_lote} · {feitos_ate_agora} de {inicial}",
                              detalhe=f"faltam {antes} · 🛑 Parar encerra esta análise", forcar=True)
-            alvos = _alvos_pendentes(lote, tentados=tentados) if piloto_triagem else _alvos_pendentes(lote)
-            if piloto_triagem:
-                if not alvos:
-                    break
-                # 13/12/2026 (dono): um lote recusado não esconde os próximos lotes da passagem.
-                tentados.update(numero for numero, _ in alvos)
+            alvos = (_alvos_pendentes(lote, tentados=tentados))
+            if not alvos:
+                break
+            # 13/12/2026 (dono): um lote recusado não esconde os próximos lotes da passagem.
+            tentados.update(numero for numero, _ in alvos)
             codigo, saida = _executar_lote("triagem", f"pendentes {lote}", alvos, painel, pode_continuar,
                                           progresso=progresso)
             if isinstance(saida, EsperaIA):
@@ -4496,11 +3745,6 @@ def _analisar_caixa_em_lotes(so_novidades=False, lotes_max=None, lote=None, pula
             if codigo == -3:
                 break
             depois = contar_sem_analise()
-            if antes - depois <= 0 and not piloto_triagem:
-                icone = "⚠️"
-                resumo_final = (f"O lote {n_lote} não analisou nenhum processo. {saida} "
-                                f"Faltam {N.plural(antes, 'processo')}; mande /analisar mais tarde para continuar.")
-                break
             antes = depois
         if recusas and not progresso:
             espera = primeira_espera(recusas)
@@ -4647,7 +3891,7 @@ def fila_revisoes_saida():
 def revisar_saidas(limite=N.ROTINA_REVISOES_SAIDA, ao_terminar=None, painel=None, *, na_rotina=False):
     """Roda a revisão das saídas pendentes, uma a uma (dentro da tarefa atual)."""
     fila = fila_revisoes_saida()
-    if na_rotina and piloto.no_piloto("revisao"):
+    if na_rotina:
         fila = RT.priorizar_item_ia(fila, "saidas",
                                     lambda item: {"processo": item[1], "remessa": item[3]} if item[3] else item[1])
     if na_rotina and not fila:
@@ -4679,13 +3923,13 @@ def revisar_saidas(limite=N.ROTINA_REVISOES_SAIDA, ao_terminar=None, painel=None
                 tarefa.prazo_claude = fim_da_noite().timestamp()
             try:
                 revisao = pasta / "revisao.json"
-                ja_publicada = ler_json(revisao) if chave and piloto.no_piloto("revisao") else None
+                ja_publicada = ler_json(revisao) if chave else None
                 if (isinstance(ja_publicada, dict) and ja_publicada.get("remessa_confirmada") is True
                         and _saida_avulsa_valida(ja_publicada, revisao.name, ctx)
                         and ja_publicada.get("remessa_chave") == chave):
                     codigo, erro = 0, ""
                 else:
-                    opcoes = {"na_rotina": True} if na_rotina and piloto.no_piloto("revisao") else {}
+                    opcoes = {"na_rotina": True} if na_rotina else {}
                     codigo, erro = _executar_saida_avulsa(numero, "revisar-processo.md", revisao, painel,
                                                            contexto=ctx, remessa=remessa, **opcoes)
             finally:
@@ -4697,11 +3941,11 @@ def revisar_saidas(limite=N.ROTINA_REVISOES_SAIDA, ao_terminar=None, painel=None
                 continue
             if codigo:
                 painel.concluir(erro, "⚠️")
-                return (feitos, problemas, primeira_espera(recusas) or True) if na_rotina else (feitos, problemas)
+                return (feitos, problemas, True) if na_rotina else (feitos, problemas)
             if erro:
                 if na_rotina:
                     painel.concluir(erro, "⚠️")
-                    return feitos, problemas, primeira_espera(recusas) or True
+                    return feitos, problemas, True
                 continue
             try:
                 e = json.loads(arq_estado.read_text(encoding="utf-8"))

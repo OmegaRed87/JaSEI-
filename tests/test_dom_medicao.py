@@ -227,7 +227,6 @@ class MedicaoTests(unittest.TestCase):
     def test_nova_medicao_preserva_resumo_e_relatorio_pendentes(self):
         _, dia, anexo, _ = self.preparar_medicao()
         self.mock(D, "datetime").now.return_value = datetime(2026, 11, 27, 10, 30)
-        self.mock(D.Q, "pct_semana", return_value="0% da semana")
         self.mock(D, "dom_claude", side_effect=[
             (True, "A01 | ★ | Primeira anotação\nFIM DA PARTE 1/1", "haiku"), (True, "Primeiro resumo", "haiku"),
             (True, "A01 | · | Segunda anotação\nFIM DA PARTE 1/1", "haiku"),
@@ -252,7 +251,6 @@ class MedicaoTests(unittest.TestCase):
         _, dia, anexo, leitura = self.preparar_medicao(leitura_real=True)
         recente = date(2026, 11, 28)
         self.mock(D, "datetime").now.return_value = datetime(2026, 11, 28, 10, 30)
-        self.mock(D.Q, "pct_semana", return_value="0% da semana")
         ref = {**json.loads(leitura.read_bytes()), "modelo": "opus"}
         eds = dm.edicoes_locais(recente)
         chave = dm.chave_leitura(eds, "padrao", [])
@@ -275,7 +273,6 @@ class MedicaoTests(unittest.TestCase):
         _, dia, anexo, leitura = self.preparar_medicao(leitura_real=True)
         recente = date(2026, 11, 28)
         self.mock(D, "datetime").now.return_value = datetime(2026, 11, 28, 10, 30)
-        self.mock(D.Q, "pct_semana", return_value="0% da semana")
         ref = {**json.loads(leitura.read_bytes()), "modelo": "opus"}
         edicoes = dm.edicoes_locais.side_effect
         dm.edicoes_locais.side_effect = lambda data: edicoes(data) if data in (dia, recente) else []
@@ -325,7 +322,6 @@ class MedicaoTests(unittest.TestCase):
     def test_medicao_usa_opus_operacional_quando_falta_referencia_legada_valida(self):
         _, dia, anexo, leitura = self.preparar_medicao(leitura_real=True)
         self.mock(D, "datetime").now.return_value = datetime(2026, 11, 27, 10, 30)
-        self.mock(D.Q, "pct_semana", return_value="0% da semana")
         eds = dm.edicoes_locais(dia)
         leitura.write_text(json.dumps({"final": "Não consigo ler o arquivo."}), encoding="utf-8")
         resumo = "Portaria do GEREST (pág. 1)."
@@ -341,7 +337,6 @@ class MedicaoTests(unittest.TestCase):
     def test_avisa_por_arquivo_pendente_e_mantem_anexos_para_reenvio(self):
         _, _, anexo, _ = self.preparar_medicao()
         self.mock(D, "datetime").now.return_value = datetime(2026, 11, 27, 10, 30)
-        self.mock(D.Q, "pct_semana", return_value="0% da semana")
         self.mock(D, "dom_claude", return_value=(True, "A01 | · | Anotação nova\nFIM DA PARTE 1/1", "haiku"))
         anexo.side_effect = [False, False, True]
 
@@ -395,8 +390,6 @@ class MedicaoTests(unittest.TestCase):
         dm.edicoes_locais.side_effect = edicoes
         ref["linhas"] = {f"A{i:02d}": [i <= 10, f"Anotação antiga {i:02d}"] for i in range(1, 20)}
         dm.ler_leitura.side_effect = [{"final": "Sem atos anotados", "linhas": {}}, ref]
-        self.mock(D.piloto, "no_piloto", return_value=False)
-        self.mock(D.Q, "pct_semana", return_value="0% da semana")
         resposta = "\n".join(f"A{i:02d} | {'★' if i == 1 or i > 10 else '·'} | Anotação nova {i:02d}"
                              for i in range(1, 20))
         rodar = self.mock(D, "dom_claude", side_effect=[
@@ -417,7 +410,6 @@ class MedicaoTests(unittest.TestCase):
     def test_sem_datas_pula_autoria_nao_opus_e_resumo_de_recusa(self):
         _, dia, anexo, leitura = self.preparar_medicao()
         self.mock(D, "datetime").now.return_value = datetime(2026, 11, 29, 10, 30)
-        self.mock(D.Q, "pct_semana", return_value="0% da semana")
         ref = json.loads(leitura.read_bytes())
         dm.ler_leitura.side_effect = [
             {**ref, "modelo": "sonnet"},

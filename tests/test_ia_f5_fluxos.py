@@ -46,8 +46,7 @@ class FluxosF5(unittest.TestCase):
         RO.tratar({"text": "/domteste haiku opus", "chat": {"id": 1, "type": "private"}})
         chamar.assert_called_once_with(D.dom_teste_modelos, ("haiku", "opus"))
 
-    def test_botao_ao_usa_restricao_ou_slot_ativo(self):
-        chave = self.mock(piloto, "no_piloto", return_value=True)
+    def test_botao_ao_restringe_ofertas_a_opus(self):
         ativa = self.mock(AN.CC, "ativo", return_value="conta3")
         tarefa = self.mock(AN, "tarefa_claude")
         self.mock(RO.US, "nivel_de", return_value="admin")
@@ -62,26 +61,16 @@ class FluxosF5(unittest.TestCase):
         RO.tratar_botao(botao)
         self.assertEqual(tarefa.call_args.kwargs["pedido_ia"], {"restricoes": {"modelos": ["opus"]}})
         ativa.assert_not_called()
-        chave.return_value = False
-        RO.tratar_botao(botao)
-        self.assertEqual(tarefa.call_args.kwargs["pedido_ia"],
-                         {"conta": "claude", "slot": "conta3", "modelo": "opus", "esforco": None})
-        ativa.assert_called_once()
 
     def test_medicao_sem_classificacao_independe_da_politica_de_modelo(self):
-        chave = self.mock(piloto, "no_piloto", return_value=True)
         pasta = Path(self.enterContext(tempfile.TemporaryDirectory()))
         N._gravar_json_atomico(pasta / "analise.json", {})
         N._gravar_json_atomico(pasta / "dados.json", {"especificacao": "Medição de obra"})
         self.mock(AN, "pasta_do_processo", return_value=pasta)
         self.mock(RD.sei_unidades, "ativa", return_value="GERAAM")
-        self.mock(AN, "e_modelo_de_ponta", side_effect=AssertionError("política de modelo"))
         medicao = self.mock(AN, "responder_medicao")
-        for ligado in (True, False):
-            chave.return_value = ligado
-            RD.responder_automatico(DIGITOS, 4)
-        self.assertEqual(medicao.call_count, 2)
-        self.assertEqual(medicao.call_args.args, (DIGITOS, 4))
+        RD.responder_automatico(DIGITOS, 4)
+        medicao.assert_called_once_with(DIGITOS, 4)
 
     def test_predicados_de_elegibilidade_e_instrucao(self):
         self.mock(N, "BASE", new=Path(__file__).resolve().parents[1])
@@ -89,51 +78,11 @@ class FluxosF5(unittest.TestCase):
         self.mock(AN, "aviso_roteiro", return_value="")
         self.mock(AN, "instrucao_resposta", return_value="")
         self.mock(AN, "pasta_do_processo", return_value=None)
-        modelo = self.mock(AN, "modelo_da_minuciosa", return_value="opus")
         self.mock(N.modulo_resumo(), "gerar_mapa")
         com_oferta = AN.instrucao_de("analisar-minucioso.md", DIGITOS, recorte=True, decisao_piloto={"id_cli": "sol"})
-        modelo.assert_not_called()
         sem_oferta = AN.instrucao_de("analisar-minucioso.md", DIGITOS, recorte=True)
         self.assertEqual(com_oferta, sem_oferta)
-        self.assertEqual(AN.MODELO_DA_INSTRUCAO.pop(sem_oferta), "opus")
 
-    def test_origem_do_fundo(self):
-        class FimDoCiclo(BaseException):
-            pass
-
-        chave = self.mock(piloto, "no_piloto", side_effect=lambda t: t == "minuciosa")
-        self.mock(RT, "candidatos_minuciosa", return_value=[("GEREST", DIGITOS)])
-        self.mock(RT.sei_unidades, "usar", return_value=nullcontext())
-        self.mock(RT, "ROTINA", new={})
-        self.mock(N, "ANALISE_ATIVA", new=True)
-        self.mock(N, "KILL", new={"ativo": False})
-        self.mock(N.tarefa, "ocupada", return_value=False)
-        self.mock(RT.CM, "fundo_pausado_ate", return_value=0)
-        executar = self.mock(RT, "minuciosa_de_fundo", return_value="ok")
-        virada = self.mock(RT.Q, "virada_permite", return_value=(True, "virada"))
-        self.mock(RT.time, "sleep", side_effect=[None, FimDoCiclo, None, FimDoCiclo])
-        with self.assertRaises(FimDoCiclo):
-            RT.laco_fundo()
-        executar.assert_called_once_with(DIGITOS, "fundo")
-        virada.assert_not_called()
-
-        chave.side_effect = None
-        chave.return_value = False
-        self.mock(AN, "achar_claude", return_value="claude")
-        self.mock(RT.Q, "plano_atualizado")
-        self.mock(RT.Q, "fundo_permite", return_value=(False, ""))
-        self.mock(RT.Q, "cota_permite", return_value=(True, ""))
-        self.mock(RT.Q, "janela_atual", return_value=None)
-        self.mock(AN, "gemini_no_rodizio", return_value=False)
-        self.mock(AN, "contar_sem_analise", return_value=0)
-        self.mock(RT.CM, "unidades_coletadas", return_value=[])
-        self.mock(RT.Q, "contar_fundo")
-        self.mock(N, "evento")
-        executar.reset_mock()
-        with self.assertRaises(FimDoCiclo):
-            RT.laco_fundo()
-        virada.assert_called_once()
-        self.assertEqual(executar.call_args.args[:2], (DIGITOS, "virada"))
 
 
 if __name__ == "__main__":

@@ -577,18 +577,6 @@ class MinuciosaF5(unittest.TestCase):
         pedido.join(2)
         self.assertTrue(adquirido.is_set())
 
-    def test_desligado_usa_o_fluxo_anterior(self):
-        self.ligado.return_value = False
-        legado = self.mock(RT, "resultado_minuciosa", return_value="ok")
-        self.mock(AN, "carimbar_modelo")
-        self.mock(AN, "aplicar_calculos")
-        self.mock(AN, "escolher_motor", return_value="claude")
-        self.mock(AN, "achar_claude", return_value="/claude")
-        AN.rodar_claude.side_effect = None
-        AN.rodar_claude.return_value = (0, "")
-        self.assertEqual(self.analisar(), (True, ""))
-        legado.assert_called_once()
-        self.assertFalse(self.etapas.manifestos)
 
 
 if __name__ == "__main__":

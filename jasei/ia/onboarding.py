@@ -607,8 +607,6 @@ def _salvar_rascunho(chat: int, sessao: dict) -> None:
         cota_txt = f"{cota['sessao_pct'] * 100:.0f}% (5h) | {cota['semana_pct'] * 100:.0f}% (sem.)"
     else:
         cota_txt = "sem leitura (use 🔄 Ler uso agora)"
-    from jasei.ia import piloto
-
     status_txt = f"Em período de teste ({dias} {'dia' if dias == 1 else 'dias'})" if dias > 0 else "Uso pleno"
     msg_id = sessao.get("msg_id")
     _SESSOES.pop(chat, None)
@@ -618,7 +616,6 @@ def _salvar_rascunho(chat: int, sessao: dict) -> None:
         "✅ <b>Conta cadastrada</b>\n\n"
         f"Conta: <code>{N.esc(conta)}</code>\n"
         f"Status: {status_txt}\n"
-        f"Carrossel {'ligado' if piloto.ligado() else 'desligado'}.\n"
         f"Cota atual: {cota_txt}\n\n"
         "Se mudou de ideia, pode desfazer agora.",
         [[N.b("↩️ Desfazer cadastro", "gia:nc:desf"), N.b("🏠 Menu", "gia:ver")]],

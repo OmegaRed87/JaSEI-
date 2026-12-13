@@ -85,19 +85,13 @@ class Programacao(unittest.TestCase):
                                      profundidade_de=lambda a: a.get("profundidade"),
                                      formatar_numero=lambda _: NUMERO,
                                      prioridade_de=lambda a, reg=None: "", ORDEM_PRIORIDADE={})
-            with patch.multiple(
-                RT, correcoes_pendentes=lambda: set(), ler_profundas=lambda: {},
-                pastas_recentes=lambda: {}, estado_parcial=lambda *a: "",
-            ), patch.multiple(
-                AN, achar_claude=lambda: "/falso/claude", pasta_do_processo=lambda _: pasta,
-                ler_interrompidas=lambda: set(), reler_antes_de_analisar=reler_simulado,
-                analisar_processo_agora=lambda *a, **kw: (False, "fim da simulação"),
-            ), patch.multiple(
-                AN.N, modulo_resumo=lambda: resumo, tarefa=tarefa, em_thread=lambda alvo, _entregar_tarefa=False: alvo(),
-                Painel=lambda *a: SimpleNamespace(atualizar=lambda *a, **kw: None,
-                                                  concluir=lambda *a, **kw: None),
-            ), patch.dict(RT.ROTINA, em_curso=False), patch.dict(RT.FUNDO, chave=None), \
-                 patch.object(AN, "OPUS_PEDIDO", set()):
+            with (
+                patch.multiple(RT, correcoes_pendentes=lambda: set(), ler_profundas=lambda: {}, pastas_recentes=lambda: {}, estado_parcial=lambda *a: ''),
+                patch.multiple(AN, achar_claude=lambda: '/falso/claude', pasta_do_processo=lambda _: pasta, ler_interrompidas=lambda: set(), reler_antes_de_analisar=reler_simulado, analisar_processo_agora=lambda *a, **kw: (False, 'fim da simulação')),
+                patch.multiple(AN.N, modulo_resumo=lambda: resumo, tarefa=tarefa, em_thread=lambda alvo, _entregar_tarefa=False: alvo(), Painel=lambda *a: SimpleNamespace(atualizar=lambda *a, **kw: None, concluir=lambda *a, **kw: None)),
+                patch.dict(RT.ROTINA, em_curso=False),
+                patch.dict(RT.FUNDO, chave=None),
+            ):
                 self.assertEqual(RT._candidatos_da_unidade(), [NUMERO])
                 AN.analise_minuciosa(digitos)
                 self.assertIsNone(tarefa.chave_analise)

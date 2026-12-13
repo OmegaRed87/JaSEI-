@@ -22,10 +22,11 @@ def gravar(pasta, nome, dados):
 
 class Revisao16(unittest.TestCase):
     def test_a1_avulsa_autoriza_registro_imediato_nos_quatro_perfis(self):
-        with (patch.object(AN, "pasta_do_processo", return_value=None),
-              patch.object(AN, "aviso_roteiro", return_value=""),
-              patch.object(AN, "aviso_injecao", return_value=""),
-              patch.object(AN, "e_empreendimento", return_value=False)):
+        with (
+            patch.object(AN, 'pasta_do_processo', return_value=None),
+            patch.object(AN, 'aviso_roteiro', return_value=''),
+            patch.object(AN, 'aviso_injecao', return_value=''),
+        ):
             for sigla in ("DIRPPO", "GERAAM", "GERCON", "GEREST"):
                 with self.subTest(sigla=sigla), sei_unidades.usar(sigla):
                     prompt = AN.instrucao_de("conferir-calculos.md", NUMERO)
@@ -51,7 +52,8 @@ class Revisao16(unittest.TestCase):
                   patch.object(AN, "achar_claude", return_value="simulado"),
                   patch.object(AN, "instrucao_de", return_value="simulada"),
                   patch.object(AN, "rodar_claude", side_effect=atualizar) as escritor,
-                  patch.object(AN.N, "tarefa", SimpleNamespace(nome="", parar=False)),
+                  AN.piloto.decisao_simulada(conta="conta1", modelo="sonnet"),
+                  patch.object(AN.N, "tarefa", SimpleNamespace(prazo_claude=None, nome="", parar=False)),
                   patch.object(AN.CM, "_filtrar", return_value=[]),
                   patch.object(AN.N, "enviar") as enviar,
                   patch.object(AN.N, "enviar_arquivo") as enviar_arquivo,
@@ -82,7 +84,7 @@ class Revisao16(unittest.TestCase):
                   patch.object(AN, "achar_claude", return_value="simulado"),
                   patch.object(AN, "instrucao_de", return_value="simulada"),
                   patch.object(AN, "rodar_claude", side_effect=escrever),
-                  patch.object(AN.N, "tarefa", SimpleNamespace(nome="", parar=False))):
+                  patch.object(AN.N, "tarefa", SimpleNamespace(prazo_claude=None, nome="", parar=False))):
                 ok, _ = AN.analisar_processo_agora(NUMERO, comando="analisar-minucioso.md", manual=True)
             self.assertFalse(ok)
             self.assertEqual((analise.read_bytes(), entrada.read_bytes()), antes)
@@ -102,20 +104,21 @@ class Revisao16(unittest.TestCase):
                 return {entrada.name: json.dumps(candidato), "pranchas_conferidas.md": ""}
 
             tarefa = SimpleNamespace(ocupada=lambda: False, ocupar=lambda *a, **kw: True,
-                                     parar=False, liberar=Mock())
-            with (patch.object(AN, "pasta_do_processo", return_value=pasta),
-                  patch.object(AN, "entradas_processo_avulso", return_value=[]),
-                  patch.object(AN, "escolher_slot_avulso", return_value="agy"),
-                  patch.object(AN, "metadados_ia_avulsa", return_value={"conta_ia": "agy", "modelo_ia": "Gemini"}),
-                  patch.object(AN, "instrucao_de", return_value="simulada"),
-                  patch.object(AN, "executar_arquivos_avulsos", side_effect=extrair),
-                  patch.object(AN.N, "tarefa", tarefa),
-                  patch.object(AN.N, "Painel"),
-                  patch.object(AN.N, "PLANO_APOS_ANALISE", False),
-                  patch.object(AN.N, "em_thread", side_effect=lambda fn, _entregar_tarefa=False: fn()),
-                  patch.object(AN.CM, "_filtrar", return_value=[]),
-                  patch.object(AN.N, "enviar") as enviar,
-                  patch.object(AN.N, "enviar_arquivo")):
+                                     parar=False, prazo_claude=None, liberar=Mock())
+            with (
+                patch.object(AN, 'pasta_do_processo', return_value=pasta),
+                patch.object(AN, 'entradas_processo_avulso', return_value=[]),
+                patch.object(AN, 'metadados_ia_avulsa', return_value={'conta_ia': 'agy', 'modelo_ia': 'Gemini'}),
+                patch.object(AN, 'instrucao_de', return_value='simulada'),
+                patch.object(AN, 'executar_arquivos_avulsos', side_effect=extrair),
+                AN.piloto.decisao_simulada(conta='agy', modelo='neon'),
+                patch.object(AN.N, 'tarefa', tarefa),
+                patch.object(AN.N, 'Painel'),
+                patch.object(AN.N, 'em_thread', side_effect=lambda fn, _entregar_tarefa=False: fn()),
+                patch.object(AN.CM, '_filtrar', return_value=[]),
+                patch.object(AN.N, 'enviar') as enviar,
+                patch.object(AN.N, 'enviar_arquivo'),
+            ):
                 AN.conferir_calculos("26180000000011", refazer=True)
             conf = json.loads((pasta / "conferencia_calculos.json").read_bytes())
             self.assertTrue(conf["pendencias"])

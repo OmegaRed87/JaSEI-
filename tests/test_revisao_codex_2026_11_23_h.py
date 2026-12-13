@@ -50,38 +50,6 @@ class TestRevisaoCodex20261123H(unittest.TestCase):
                 self.assertEqual(json.loads(publicacao.read_bytes())["pendencias"], [])
                 self.assertEqual([arq.read_bytes() if arq.exists() else None for arq in arquivos], originais)
 
-    def test_b2_previsao_impede_lancamento_acima_do_teto(self):
-        agora = datetime(2026, 11, 23, 3)
-        fim = "2026-11-23T05:00"
-        cota = {"inicio": "2026-11-23T00:00", "fim": fim, "leituras_janela": [
-            {"em": "2026-11-23T02:55", "fim": fim, "pct": .89, "uso_robo": 89}],
-            "uso": [["2026-11-22T01:00:00", 4, "minuciosa"]]}
-        with (TemporaryDirectory() as tmp, patch.dict(RT.MINUC), patch.dict(RT.FUNDO),
-              patch.dict(RT.N.KILL, ativo=False), patch.object(RT.N, "PROTEGER_COTA", True),
-              patch.object(Q, "ler_cota", return_value=cota), patch.object(Q, "datetime", wraps=datetime) as relogio,
-              patch.object(Q, "periodo_atual", return_value="noturna"), patch.object(Q, "registrar_uso_claude"),
-              patch.object(RT.N, "evento"), patch.object(AN, "instrucao_de", return_value="simulada") as preparar,
-              patch.object(AN, "comando_claude", return_value=["simulado"]),
-              patch.object(AN, "ambiente_claude", return_value={}), patch.object(RT.N, "cwd_claude", return_value=tmp),
-              patch.object(RT.subprocess, "Popen", side_effect=OSError("simulado")) as abrir):
-            relogio.now.return_value = agora
-            self.assertEqual(Q.custo_previsto("minuciosa"), 4)
-            self.assertEqual(RT._minuciosa_de_fundo(None, NUMERO, "fundo", Path(tmp)), "reservada")
-            abrir.assert_not_called()
-            self.assertTrue(RT._cota_minuciosa_de_fundo("continua"))   # Aprofundar todas: sem o teto da janela
-            preparar.assert_not_called()
-
-            leitura = cota["leituras_janela"][0]
-            leitura.update(pct=.85, uso_robo=85)
-
-            def preparar_com_nova_leitura(*args):
-                leitura.update(pct=.89, uso_robo=89)
-                return "simulada"
-
-            preparar.side_effect = preparar_com_nova_leitura
-            self.assertEqual(RT._minuciosa_de_fundo(None, NUMERO, "fundo", Path(tmp)), "reservada")
-            preparar.assert_called_once()
-            abrir.assert_not_called()
 
     def test_b3_cobertura_no_cache_no_resumo_e_na_planilha(self):
         folha = {"documento": "Projeto (SEI 123)", "folha": "2/2", "titulo": "Perfil",

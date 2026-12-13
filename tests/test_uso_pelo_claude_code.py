@@ -23,13 +23,13 @@ class UsoPeloClaudeCodeTests(unittest.TestCase):
     def test_le_do_stream_json_sem_chrome(self):
         saida = "\n".join([json.dumps({"type": "system"}), json.dumps(EVENTO), json.dumps({"type": "result"})])
         with patch.object(Q.subprocess, "run", return_value=MagicMock(stdout=saida, returncode=0)) as run:
-            d = Q.ler_uso_pelo_claude_code()
+            d = Q.ler_uso_pelo_claude_code(env={}, conta="conta1")
         self.assertEqual(0.54, d["semana_pct"])
         self.assertNotIn("sei_plano.py", " ".join(map(str, run.call_args.args[0])))
 
     def test_sem_evento_e_falha(self):
         with patch.object(Q.subprocess, "run", return_value=MagicMock(stdout="{}", returncode=1)):
-            self.assertFalse(Q.ler_uso_pelo_claude_code()["ok"])
+            self.assertFalse(Q.ler_uso_pelo_claude_code(env={}, conta="conta1")["ok"])
 
 
 if __name__ == "__main__":

@@ -76,7 +76,6 @@ class FluxosF4(BaseF4):
         self.mock(AN, "instrucao_de", return_value="Análise do processo")
         self.mock(AN, "aplicar_calculos")
         self.mock(AN, "carimbar_modelo")
-        self.legado = self.mock(AN, "escolher_motor", return_value="claude")
         self.mock(AN, "achar_claude", return_value="/claude")
         self.mock(RT, "trava_processo", side_effect=lambda _: nullcontext())
         self.gravar("dados.json", {"documentos": [{"paginas_pdf": "10-14"}]})
@@ -86,16 +85,6 @@ class FluxosF4(BaseF4):
         self.mock(AN.AG, "importar", side_effect=lambda *a, **kw: self.gravar("analise.json", {"pedido": "Pedido"}))
         self.ag = self.mock(AN.AG, "rodar", return_value=(0, "", self.pasta))
 
-    def test_contexto_legado_so_depois_de_motor_disponivel(self):
-        self.preparar_analise()
-        self.ativa.return_value = False
-        AN.achar_claude.return_value = None
-        self.mock(AN, "aviso_claude_indisponivel", return_value="sem Claude")
-        classificar = self.mock(AN, "e_empreendimento")
-        self.assertEqual(AN.analisar_processo_agora(NUMERO), (False, "sem Claude"))
-        classificar.assert_not_called()
-        AN.preparar_contexto_relacionados.assert_not_called()
-        self.decidir.assert_not_called()
 
     def test_claude_avulso_tem_recorte_privado_fora_das_negacoes(self):
         d = oferta("conta2", "claude", "sonnet")
@@ -127,10 +116,9 @@ class FluxosF4(BaseF4):
         self.mock(AN.CC, "ler", return_value=registro)
         self.mock(AN.CC, "ativo", return_value="conta1")
         self.mock(AN.CC, "_slots", return_value=["conta1", "conta2"])
-        self.mock(AN.CC, "ligado", return_value=True)
-        self.mock(AN.CC, "limite_real", return_value="")
+        self.mock(catalogo, "conta_ligada", return_value=True)
         self.mock(AN.US, "nivel_de", return_value="admin")
-        self.mock(catalogo, "ler", return_value={"modelos": {"sonnet": {"id_cli": "sonnet"}}})
+        self.mock(catalogo, "ler", return_value={"modelos": {"sonnet": {"id_cli": "sonnet"}}, "contas": {}})
         self.mock(catalogo, "ofertas", return_value=[("conta1", "sonnet"), ("conta2", "sonnet")])
         self.mock(descoberta, "ler_inventario", return_value={})
         self.mock(AN, "MODELOS_APROFUNDAR", new=[])
@@ -218,7 +206,6 @@ class FluxosF4(BaseF4):
                 ok, espera = AN.analisar_processo_agora(NUMERO, comando=comando, interativo=True)
                 self.assertFalse(ok)
                 self.assertIn("Tente de novo em 09/12, às 14:20", str(espera))
-        self.legado.assert_not_called()
         self.assertEqual(self.ag.call_count, 2)
 
     def test_minuciosa_em_duas_rodadas_com_restricoes(self):
@@ -266,7 +253,6 @@ class FluxosF4(BaseF4):
         self.mock(AN.CC, "ler", return_value={"ativo": "conta1", "perfis": [
             {"id": "conta1", "dir": str(self.base / "conta1")}, {"id": "conta2", "dir": str(perfil)}]})
         self.mock(piloto, "validar_claude", return_value="")
-        usar = self.mock(AN.CC, "usar")
         self.mock(N, "cwd_claude", return_value=self.base)
         self.mock(N, "vez_do_claude", side_effect=lambda *_: nullcontext(True))
         self.mock(N.tarefa_atual(), "proc", new=None)
@@ -287,8 +273,6 @@ class FluxosF4(BaseF4):
         self.assertEqual(comando[comando.index("--effort") + 1], "high")
         self.assertEqual(popen.call_args.kwargs["env"]["CLAUDE_CONFIG_DIR"], str(perfil))
         self.assertEqual(consumo.call_args.kwargs["perfil"], "conta2")
-        usar.assert_not_called()
-        self.legado.assert_not_called()
 
     def preparar_avulsos(self):
         self.mock(AN, "pasta_do_processo", return_value=self.pasta)
@@ -398,7 +382,6 @@ class FluxosF4(BaseF4):
 
     def test_calculos_admite_extracao_e_pre_parecer_usa_conferencia(self):
         executar = self.preparar_avulsos()
-        legado = self.mock(AN, "escolher_slot_avulso")
         self.mock(AN, "_cobertura_integral", return_value=True)
         self.mock(AN, "aplicar_calculos", return_value={})
         executar.return_value = {"calculos_entrada.json": json.dumps({"processo": NUMERO, "pranchas": []}),
@@ -410,7 +393,6 @@ class FluxosF4(BaseF4):
         self.assertEqual(gercon._pre_parecer_avulso(NUMERO, {"minutas": [], "modalidade": ""}, None)["motor"],
                          "codex2")
         self.validar_oferta_avulsa(executar, "conferencia")
-        legado.assert_not_called()
         self.decidir.side_effect = None
         self.decidir.return_value = RECUSA
         with self.assertRaisesRegex(AN.EsperaIA, "Tente de novo em 09/12, às 14:20"):
@@ -533,7 +515,6 @@ class FluxosF4(BaseF4):
         self.mock(processo_novo, "ler_novo", side_effect=lambda _: json.loads(arq.read_text()))
         self.mock(processo_novo, "gravar_novo", side_effect=lambda p: arq.write_text(json.dumps(p)))
         self.mock(processo_novo, "mostrar_novo")
-        legado = self.mock(AN, "escolher_slot_avulso")
         self.mock(N, "Painel", return_value=Mock())
         self.mock(N, "em_thread", side_effect=lambda fn, **_: fn())
         self.mock(N.tarefa, "ocupar", return_value=True)
@@ -551,7 +532,6 @@ class FluxosF4(BaseF4):
         processo_novo.classificar_novo.__wrapped__(nid)
         self.assertIn("Tente de novo em 09/12, às 14:20", N.Painel.return_value.concluir.call_args.args[0])
         self.assertEqual(arq.read_text(), antes)
-        legado.assert_not_called()
 
     def test_pensar_passa_modelo_e_grava_turno_pendente_na_recusa(self):
         import sei_unidades
@@ -729,14 +709,6 @@ class FluxosF4(BaseF4):
         self.assertEqual(json.loads(publicado.read_text())["resumo"], "Pronto")
         executar.assert_called_once()
 
-    def test_chave_desligada_nao_consulta_seletor(self):
-        self.preparar_analise()
-        self.ativa.return_value = False
-        self.mock(AN, "rodar_claude", side_effect=lambda *a, **kw: (
-            self.gravar("analise.json", {"pedido": "Pedido"}) and 0, ""))
-        self.assertTrue(AN.analisar_processo_agora(NUMERO, interativo=True)[0])
-        self.legado.assert_called_once()
-        self.decidir.assert_not_called()
 
 
 if __name__ == "__main__":

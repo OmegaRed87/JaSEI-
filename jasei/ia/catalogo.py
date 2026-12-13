@@ -413,10 +413,8 @@ def migrar_desligamentos(registro=None) -> bool:
 
 
 def ler_piloto():
-    from jasei.ia import piloto
-
     cfg = ler()
-    if piloto.ligado() and not cfg.get("gemini_desligadas_migradas") and migrar_desligamentos():
+    if not cfg.get("gemini_desligadas_migradas") and migrar_desligamentos():
         return ler()
     return cfg
 

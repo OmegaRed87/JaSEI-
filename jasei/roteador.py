@@ -257,7 +257,7 @@ def tratar(msg):
         RD.cmd_minutas()
         return
     if comando == "/cota":
-        Q.cmd_cota(texto)
+        Q.cmd_cota()
         return
     if comando == "/plano":
         N.em_thread(Q.cmd_plano_agora)
@@ -741,10 +741,7 @@ def tratar_botao(cq):
                 N.enviar("ℹ️ Este botão saiu. Veja a situação das análises em /status.")
                 return
             if resto == "cota":
-                Q.cmd_cota("/cota")
-                return
-            if resto == "semanal_retomar":
-                N.enviar(Q.retomar_semanal(), html=True)
+                Q.cmd_cota()
                 return
             if resto == "claude_deck":
                 N.em_thread(Q.login_claude_pelo_deck)

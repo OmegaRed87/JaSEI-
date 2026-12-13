@@ -2,8 +2,7 @@ import json
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from types import SimpleNamespace
-import contextlib
-from _pool_medicao import medicao_no_pool
+from _pool_medicao import saida_no_carrossel
 import unittest
 from unittest.mock import Mock, patch
 
@@ -52,31 +51,36 @@ class RevisaoCodexNTests(unittest.TestCase):
                 arq.write_text(json.dumps(anterior), encoding="utf-8")
 
             def rodar(*args, **kwargs):
-                if novo is not None:
-                    arq.write_text(json.dumps(novo), encoding="utf-8")
-                return codigo, ""
+                if codigo:
+                    raise ValueError("executor indisponível")
+                return {arq.name: json.dumps(novo)}
+
 
             def cartao(_):
                 conf, cob, _ = sei_resumo.notas_revisao(json.loads(arq.read_text(encoding="utf-8")))
                 return {"conformidade": conf, "cobertura": cob}
 
-            resumo = SimpleNamespace(data_flex=lambda _: None, revisao_cartao=cartao)
+            resumo = SimpleNamespace(data_flex=lambda _: None, revisao_cartao=cartao,
+                                      estado_do_processo=lambda _: registro)
             with (
                 patch.object(AN.sei_unidades, "raiz", return_value=raiz),
-                patch.object(AN.N, "tarefa", SimpleNamespace(parar=False)),
+                patch.object(AN.N, "tarefa", SimpleNamespace(prazo_claude=None, parar=False, ocupada=lambda: False)),
                 patch.object(AN.N, "KILL", {"ativo": False}),
                 patch.object(AN.N, "modulo_resumo", return_value=resumo),
                 patch.object(AN.N, "enviar") as envio,
                 patch.object(AN, "pasta_do_processo", return_value=pasta),
                 patch.object(AN, "instrucao_de", return_value="instrução sintética"),
-                patch.object(AN, "rodar_claude", side_effect=rodar) as executar,
+                patch.object(AN, "_entradas_revisao", return_value=[]),
+                patch.object(AN, "metadados_ia_avulsa", return_value={}),
+                AN.piloto.decisao_simulada(conta="agy", modelo="neon"),
+                patch.object(AN, "executar_arquivos_avulsos", side_effect=rodar) as executar,
                 patch.object(AN.RT, "trava_processo", wraps=AN.RT.trava_processo) as trava,
             ):
                 resultado = AN.revisar_saidas(painel=Mock())
                 fila = AN.fila_revisoes_saida()
             atual = json.loads(arq.read_text(encoding="utf-8")) if arq.exists() else None
             return (resultado, len(fila), atual, envio.call_count,
-                    json.loads(marcador.read_text(encoding="utf-8")), executar.call_args.kwargs, trava.call_args)
+                    json.loads(marcador.read_text(encoding="utf-8")), (executar.call_args.kwargs if executar.called else {}), trava.call_args)
 
     def test_b1_fila_preserva_revisao_e_marcador_em_execucao_invalida(self):
         rascunho = {"contexto": "saida"}
@@ -94,9 +98,9 @@ class RevisaoCodexNTests(unittest.TestCase):
             with self.subTest(remessa=remessa):
                 revisao = {**REVISAO, "remessa_chave": CHAVE_REMESSA} if remessa else REVISAO
                 resultado, fila, atual, _, estado, args, trava = self.executar_fila(revisao, remessa=remessa)
-                self.assertEqual((resultado, fila, atual), ((1, []), 0, revisao))
+                self.assertEqual((resultado, fila, atual), ((1, []), 0, {**revisao, **({"remessa_confirmada": True} if remessa else {})}))
                 self.assertTrue(estado.get("remessas_revisadas" if remessa else "saida_revisada"))
-                self.assertIsInstance(args.get("vigente"), AN.RT.SaidaVigente)
+                self.assertEqual(args["decisao_piloto"]["conta"], "agy")
                 self.assertEqual(trava.args, (NUMERO,))
 
     def test_b2_medicao_e_revisao_manuais_validam_antes_de_publicar(self):
@@ -126,23 +130,21 @@ class RevisaoCodexNTests(unittest.TestCase):
                         return 0, ""
 
                     with (
-                        patch.object(AN, "pasta_do_processo", return_value=pasta),
-                        patch.object(AN, "achar_claude", return_value="simulado"),
-                        patch.object(AN, "instrucao_de", return_value="instrução sintética"),
-                        patch.object(AN, "rodar_claude", side_effect=rodar),
-                        (medicao_no_pool(AN, rodar, arq) if arquivo == "medicao.json" else contextlib.nullcontext()),
-                        patch.object(AN, "carimbar_revisao"),
-                        patch.object(AN.N, "modulo_resumo", return_value=Mock(formatar_numero=lambda _: NUMERO)),
-                        patch.object(AN.N, "Painel", return_value=painel),
-                        patch.object(AN.N, "KILL", {"ativo": False}),
-                        patch.object(AN.N, "tarefa", tarefa),
-                        patch.object(AN.N, "em_thread", side_effect=lambda alvo, _entregar_tarefa=False: alvo()),
-                        patch.object(AN.N, "PLANO_APOS_ANALISE", False),
+                        patch.object(AN, 'pasta_do_processo', return_value=pasta),
+                        patch.object(AN, 'achar_claude', return_value='simulado'),
+                        patch.object(AN, 'instrucao_de', return_value='instrução sintética'),
+                        saida_no_carrossel(AN, rodar, arq),
+                        patch.object(AN.N, 'modulo_resumo', return_value=Mock(formatar_numero=lambda _: NUMERO)),
+                        patch.object(AN.N, 'Painel', return_value=painel),
+                        patch.object(AN.N, 'KILL', {'ativo': False}),
+                        patch.object(AN.N, 'tarefa', tarefa),
+                        patch.object(AN.N, 'em_thread', side_effect=lambda alvo, _entregar_tarefa=False: alvo()),
                     ):
                         AN.tarefa_claude("Teste", "", NUMERO, comando, arquivo, depois)
                     if novo == valido:
-                        depois.assert_called_once()
-                        self.assertEqual(json.loads(arq.read_text(encoding="utf-8")), novo)
+                        self.assertEqual(depois.call_count, 1, painel.concluir.call_args)
+                        esperado = {"buscar": [], **novo} if arquivo == "medicao.json" else novo
+                        self.assertEqual(json.loads(arq.read_text(encoding="utf-8")), esperado)
                     else:
                         depois.assert_not_called()
                         self.assertEqual(arq.read_text(encoding="utf-8"), anterior)

@@ -250,52 +250,6 @@ with open(sys.argv[1], 'ab') as trava:
                 self.assertTrue((sei_unidades.estado("_travas_analise") / arquivo.name).is_file())
         self.assertEqual(subprocess.run(comando, timeout=5).returncode, 0)
 
-    def test_carimbar_lote_espera_cli_e_preserva_pedido_curto(self):
-        numero, arq = self.criar_processo(1)
-        programa = """
-import fcntl, json, sys
-from pathlib import Path
-with open(sys.argv[1], 'ab') as trava:
-    fcntl.flock(trava, fcntl.LOCK_EX)
-    print('travado', flush=True)
-    if sys.stdin.readline():
-        arq = Path(sys.argv[2])
-        dados = json.loads(arq.read_text())
-        dados['pedido_curto'] = sys.argv[3]
-        arq.write_text(json.dumps(dados))
-"""
-        with pedido_curto.RT.trava_campos_da_analise(numero):
-            arquivo = next(sei_unidades.estado("_travas_analise").glob("*.lock"))
-        comando = [sys.executable, "-c", programa, str(arquivo), str(arq), RESUMO]
-        tentativa = threading.Event()
-        flock = fcntl.flock
-
-        def disputar(*args):
-            tentativa.set()
-            return flock(*args)
-
-        def carimbar_na_unidade():
-            with sei_unidades.usar("GEREST"):
-                pedido_curto.AN.carimbar_lote(0)
-
-        with subprocess.Popen(comando, stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True) as cli:
-            try:
-                self.assertEqual(cli.stdout.readline().strip(), "travado")
-                with (patch.object(fcntl, "flock", side_effect=disputar),
-                      concurrent.futures.ThreadPoolExecutor() as executor):
-                    carimbo = executor.submit(carimbar_na_unidade)
-                    try:
-                        self.assertTrue(tentativa.wait(timeout=2))
-                        self.assertFalse(carimbo.done())
-                    finally:
-                        cli.communicate("gravar\n", timeout=5)
-                    carimbo.result(timeout=5)
-            finally:
-                if cli.poll() is None:
-                    cli.kill()
-        dados = json.loads(arq.read_text())
-        self.assertEqual(dados["pedido_curto"], RESUMO)
-        self.assertIn("analisado_em", dados)
 
     def test_descarta_ambos_os_tipos_de_lote_se_perder_acesso_antes_do_consumo(self):
         pc = pedido_curto
@@ -323,24 +277,6 @@ with open(sys.argv[1], 'ab') as trava:
                 executar.assert_called_once()
                 self.assertEqual(json.loads(segundo.read_text()), self.analise)
 
-    def test_revalida_acesso_antes_de_repetir_em_outra_conta(self):
-        pc = pedido_curto
-        numero, arq = self.criar_processo(1)
-        self.gravar_dados(arq, acesso_coletado="publico")
-
-        def primeira_tentativa(*args, **kw):
-            self.gravar_dados(arq, acesso_coletado="restrito")
-            raise pc.AN.AG.SlotIndisponivel("Cota indisponível")
-
-        with (patch.object(pc.AN, "acesso_processo_avulso", return_value=True),
-              patch.object(pc.AN, "escolher_slot_avulso", return_value="codex2"),
-              patch.object(pc.AN.AG, "executar_tarefa", side_effect=primeira_tentativa) as executar):
-            with self.assertRaises(pc.AN.AcessoLoteRevogado):
-                pc.AN.executar_arquivos_avulsos(
-                    "", pc.INSTRUCAO, "pedido_curto", [], (pc.SAIDA,), slot="codex", modelo_pedido="teste",
-                    insumos_json={"pedidos.json": [{"numero": numero}]},
-                    acesso_lote=lambda: pc._acesso_lote(((numero, arq.parent),)))
-        executar.assert_called_once()
 
 
 class MarcadorSugerido20261210(unittest.TestCase):

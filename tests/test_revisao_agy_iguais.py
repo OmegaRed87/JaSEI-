@@ -125,7 +125,7 @@ class RevisaoAgyIguais(unittest.TestCase):
         with (N.vez_do_claude(lambda: False), patch.object(AN, "achar_claude", return_value="claude"),
               patch.object(AN, "ambiente_claude", return_value={}),
               patch.object(N.subprocess, "run", return_value=resultado) as iniciar):
-            self.assertEqual(RT.Q.ler_uso_pelo_claude_code()["sessao_pct"], 0.15)
+            self.assertEqual(RT.Q.ler_uso_pelo_claude_code(conta="conta1")["sessao_pct"], 0.15)
         self.assertIn("haiku", iniciar.call_args.args[0])
 
     def test_2_login_com_vaga_reservada_preserva_o_processo_do_claude(self):
@@ -195,15 +195,19 @@ class RevisaoAgyIguais(unittest.TestCase):
             analisados.append((U.ativa(), numero))
             return True, ""
 
-        with (N.usar_tarefa(N.analise_da_fila), U.usar("DIRPPO"),
-              patch.object(N, "ANALISE_ATIVA", True), patch.object(N, "ANALISAR_APOS_VARREDURA", False),
-              patch.object(AN, "achar_claude", return_value=True), patch.object(AN, "dentro_da_rotina", return_value=False),
-              patch.object(AN, "ler_fila_da_noite", return_value=fila),
-              patch.object(AN, "pendentes_da_noite", return_value=fila),
-              patch.object(AN.CC, "permite_com_troca", return_value=(True, "")),
-              patch.object(AN, "_analisar_caixa_em_lotes") as lote,
-              patch.object(AN, "analisar_processo_agora", side_effect=analisar),
-              patch.object(CM, "gerar_planilha_silenciosa", side_effect=lambda: analisados.append("planilha"))):
+        with (
+            N.usar_tarefa(N.analise_da_fila),
+            U.usar('DIRPPO'),
+            patch.object(N, 'ANALISE_ATIVA', True),
+            patch.object(N, 'ANALISAR_APOS_VARREDURA', False),
+            patch.object(AN, 'achar_claude', return_value=True),
+            patch.object(AN, 'dentro_da_rotina', return_value=False),
+            patch.object(AN, 'ler_fila_da_noite', return_value=fila),
+            patch.object(AN, 'pendentes_da_noite', return_value=fila),
+            patch.object(AN, '_analisar_caixa_em_lotes') as lote,
+            patch.object(AN, 'analisar_processo_agora', side_effect=analisar),
+            patch.object(CM, 'gerar_planilha_silenciosa', side_effect=lambda: analisados.append('planilha')),
+        ):
             CM.analisar_novos_da_unidade("DIRPPO", recuperacao_diurna=True)
         lote.assert_not_called()
         self.assertEqual(analisados, [("DIRPPO", NUMERO), "planilha"])
@@ -222,7 +226,7 @@ class RevisaoAgyIguais(unittest.TestCase):
               patch.object(AN, "revisar_saidas", side_effect=revisar),
               patch.object(RT, "aprofundar_ate_o_fim", return_value=(0, 0)),
               patch.object(RT, "manutencao_da_rotina", return_value=""),
-              patch.object(RT.Q, "ler_cota"), patch.object(RT.Q, "linhas_plano_status", return_value=[])):
+              patch.object(RT.Q, "ler_cota"), patch.object(RT.Q, "linhas_tetos_por_conta", return_value=[])):
             RT.rotina_continuar()
         self.assertEqual([sigla for sigla, _ in vistos], ["DIRPPO", "GEREST"])
         self.assertIsNot(vistos[0][1], vistos[1][1])
@@ -275,20 +279,6 @@ class RevisaoAgyIguais(unittest.TestCase):
         self.assertIn("go:entrar", str(N.enviar.call_args.kwargs["botoes"]))
         self.assertFalse(N.tarefa.ocupada())
 
-    def test_9_vaga_disputada_nao_penaliza_a_triagem_por_uma_hora(self):
-        with (patch.object(N, "ANALISE_ATIVA", True), patch.dict(RT.ROTINA, em_curso=False),
-              patch.dict(RT.MINUC, ativa=False), patch.dict(RT.FUNDO, atual=""),
-              patch.object(RT.time, "sleep", side_effect=[None, None, StopIteration]),
-              patch.object(CM, "fundo_pausado_ate", return_value=0),
-              patch.object(AN, "achar_claude", return_value=True),
-              patch.object(AN, "contar_sem_analise", return_value=1),
-              patch.object(RT.Q, "plano_atualizado"),
-              patch.object(RT.Q, "fundo_permite", return_value=(True, "")),
-              patch.object(RT.Q, "cota_permite", return_value=(True, "")),
-              patch.object(RT, "triagem_prioritaria", side_effect=[False, True]) as triagem):
-            with self.assertRaises(StopIteration):
-                RT.laco_fundo()
-        self.assertEqual(triagem.call_count, 2)
 
     def test_9_retomada_avulsa_restabelece_unidade_registrada(self):
         for tarefa, opcao in (("varredura da caixa", "varrer"), ("análise da caixa", "analise_avulsa")):

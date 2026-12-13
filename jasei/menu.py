@@ -223,7 +223,6 @@ MENUS = {
               "<b>▶️ Mais ações</b> · acesso a 📋 Completo, correção da análise, revisão processual, envio e acompanhamento\n\n"
               "As ações disponíveis dependem da sua caixa e do seu nível de acesso. "
               "Na chegada, quando consigo, faço a triagem.\n"
-              "Se houver tempo durante o dia, preparo a 🪙 análise econômica.\n"
               "O processo continua na fila da noite.\n\n"
               "Nas listas, toque no <b>número do processo</b> para abrir o cartão e em <b>/d_…</b> para receber um documento.",
               [[N.b("▶️ Próximo", "aj:guia2")],
@@ -266,7 +265,7 @@ MENUS = {
                  "/dom · Diário Oficial: pesquisa, PDF e leitura · /dom 14/10 · /dom resumo <i>pedido</i>\n"
                  "/dom + <i>palavra</i> · /dom - <i>nº</i> · suas palavras monitoradas do Diário\n"
                  "/novo · criar processo no SEI com os seus arquivos (administrador)\n"
-                 "/cota · controle anterior do Claude · /arvore <i>nº</i> · situação dos documentos (administrador)\n"
+                 "/cota · tetos por conta de IA · /arvore <i>nº</i> · situação dos documentos (administrador)\n"
                  "/ia · ver limites, modelos e cadastrar conta (administrador)\n"
                  "/relatorio · relatório semanal em PDF · /relatorio enviar · manda a todos que recebem (administrador)\n"
                  "/relatorio dia · relatório diário (chegadas, saídas, o que foi feito) · /relatorio dia AAAA-MM-DD\n"
@@ -933,9 +932,9 @@ MENU = [("caixa", "Painel e lista da caixa"), ("pendencias", "Pendências: prazo
         ("ajuda", "Menu com botões"), ("novo", "Criar processo no SEI com os seus arquivos (administrador)"), ("pergunta", "Pergunte ao Já SEI! (normas, competências, processos)"), ("minutas", "Minutas de documentos"), ("chrome", "Abrir o navegador do SEI"),
         ("revisoes", "Revisão processual e saídas (administrador)"), ("rotina", "Rotina da noite (administrador)"),
         ("log", "Registro do funcionamento (administrador)"),
-        ("acompanhar", "Acompanhamento processual (administrador)"), ("cota", "Controle anterior do Claude (administrador)"),
+        ("acompanhar", "Acompanhamento processual (administrador)"), ("cota", "Tetos por conta de IA (administrador)"),
         ("arvore", "Situação dos documentos na árvore do SEI (administrador)"),
-        ("usuarios", "Usuários e convites (administrador)"), ("contas", "Contas do modo anterior (administrador)"),
+        ("usuarios", "Usuários e convites (administrador)"), ("contas", "Contas de IA (administrador)"),
         ("ia", "Limites, modelos e cadastro de contas (administrador)")]
 
 

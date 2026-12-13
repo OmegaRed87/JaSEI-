@@ -273,18 +273,18 @@ class RevisaoIguais2(TestCase):
             self.assertEqual(AN.novidades_pendentes(dia=str(NOITE)), [NUMERO])
 
     def test_lotes_da_noite_param_no_prazo_e_aceitam_data_das_novidades(self):
-        with (patch.object(AN, "fim_da_noite", return_value=datetime(2026, 11, 30, 6)),
-              patch.object(AN, "dentro_da_rotina", side_effect=[True, True, False]),
-              patch.object(AN, "contar_sem_analise", return_value=2),
-              patch.object(AN, "novidades_pendentes", return_value=[NUMERO]) as pendentes,
-              patch.object(AN, "carimbar_lote"),
-              patch.object(AN, "instrucao_de", return_value="instrução") as instrucao,
-              patch.object(AN, "rodar_claude", return_value=(0, "")) as claude,
-              patch.object(CM, "gerar_planilha_silenciosa")):
+        with (
+            patch.object(AN, 'fim_da_noite', return_value=datetime(2026, 11, 30, 6)),
+            patch.object(AN, 'dentro_da_rotina', side_effect=[True, True, False]),
+            patch.object(AN, 'contar_sem_analise', return_value=2),
+            patch.object(AN, 'novidades_pendentes', return_value=[NUMERO]) as pendentes,
+            patch.object(AN, 'pasta_do_processo', return_value=__import__('pathlib').Path('/tmp')),
+            patch.object(AN, '_executar_lote', return_value=(0, '')) as lote,
+            patch.object(CM, 'gerar_planilha_silenciosa'),
+        ):
             AN._analisar_caixa_em_lotes(manter_tarefa=True, na_rotina=True, dia_novidades=str(NOITE))
         pendentes.assert_called_once_with(dia=str(NOITE))
-        instrucao.assert_called_once_with("analisar-caixa.md", str(NOITE))
-        claude.assert_called_once()
+        self.assertEqual(lote.call_args.args[:2], ("completa", str(NOITE)))
         self.assertIsNone(N.tarefa.prazo_claude)
 
     def test_transicao_da_rotina_impede_continuacao_de_analise_manual(self):
@@ -329,28 +329,14 @@ class RevisaoIguais2(TestCase):
                     worker.join(timeout=3)
                     self.assertFalse(worker.is_alive())
 
-    def test_fundo_revalida_rotina_e_cota_ao_receber_a_trava(self):
-        for origem, ativa in (("fundo", True), ("continua", False)):
-            with self.subTest(origem=origem), patch.dict(RT.ROTINA, em_curso=False), patch.dict(RT.FUNDO):
-                @contextmanager
-                def vez(_):
-                    RT.ROTINA["em_curso"] = ativa
-                    yield True
-
-                with (patch.object(RT, "_cota_minuciosa_de_fundo", side_effect=[True, True, False]),
-                      patch.object(RT, "_documentos_da_pasta", return_value=({}, [])),
-                      patch.object(AN, "instrucao_de"), patch.object(AN, "comando_claude"),
-                      patch.object(N, "vez_do_claude", vez),
-                      patch.object(N.subprocess, "Popen") as iniciar):
-                    res = RT._minuciosa_de_fundo(None, NUMERO, origem, self.base)
-                self.assertEqual(res, "parado" if ativa else "reservada")
-                iniciar.assert_not_called()
 
     def test_status_nao_repete_o_processo_da_analise_da_fila(self):
         N.analise_da_fila.proc = SimpleNamespace(pid=22)
-        with (patch.object(CM, "processos_do_robo", return_value=[(22, "duplicado", 3), (23, "outro", 3)]),
-              patch.object(CM.Q, "ler_cota"), patch.object(CM.Q, "cota_batida", return_value=None),
-              patch.object(AN, "rotina_estendida", return_value=None)):
+        with (
+            patch.object(CM, 'processos_do_robo', return_value=[(22, 'duplicado', 3), (23, 'outro', 3)]),
+            patch.object(CM.Q, 'ler_cota'),
+            patch.object(AN, 'rotina_estendida', return_value=None),
+        ):
             linhas = "\n".join(CM.linhas_atividades(datetime.now()))
         self.assertNotIn("duplicado", linhas)
         self.assertIn("outro", linhas)

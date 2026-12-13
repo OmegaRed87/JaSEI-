@@ -211,12 +211,14 @@ class ProcessoDoClaude(Base):
 
         def alvo():
             try:
-                res["r"] = B.AN._rodar_claude("Analise o processo")
+                with B.AN.usar_claude_pedido({"slot": "conta1", "piloto": {"conta": "conta1", "id_cli": "sonnet", "_simulada": True}}):
+                    res["r"] = B.AN._rodar_claude("Analise o processo", modelo="sonnet")
             except Exception as e:
                 res["r"] = repr(e)
         with patch.object(B.N, "INTERVALO_EDICAO_S", 0.1), patch.object(B.N, "cwd_claude", return_value=self.tmp), \
                 patch.object(B.AN, "comando_claude", return_value=["sh", "-c", "sleep 0.8; echo SAIDA_DA_ANALISE"]), \
-                patch.object(B.AN, "ambiente_claude", return_value=None):
+                patch.object(B.AN, "ambiente_claude", return_value=None), \
+                patch.object(B.AN.piloto, "validar_claude", return_value=""):
             t = threading.Thread(target=alvo)
             t.start()
             time.sleep(0.3)
@@ -273,10 +275,11 @@ class FilaDaNoite(Base):
             if n == nums[0]:
                 B.AN.guardar_para_a_noite([nums[2]])
             return False, "limite"
-        with patch.object(B.AN, "pasta_do_processo", side_effect=lambda n: pastas.get(n)), \
-                patch.object(B.AN, "analisar_processo_agora", side_effect=analisar), \
-                patch.object(B.AN, "dentro_da_rotina", return_value=True), \
-                patch.object(B.Q, "cota_permite", return_value=(True, "")):
+        with (
+            patch.object(B.AN, 'pasta_do_processo', side_effect=lambda n: pastas.get(n)),
+            patch.object(B.AN, 'analisar_processo_agora', side_effect=analisar),
+            patch.object(B.AN, 'dentro_da_rotina', return_value=True),
+        ):
             B.AN.analisar_fila_da_noite()
         self.assertEqual(sorted(B.AN.ler_fila_da_noite()), sorted(nums))
         self.assertEqual(vaga, [True, True])
@@ -287,10 +290,11 @@ class FilaDaNoite(Base):
         pasta = self.tmp / "caixa" / n
         pasta.mkdir(parents=True)
         B.AN.guardar_para_a_noite([n])
-        with patch.object(B.AN, "pasta_do_processo", return_value=pasta), \
-                patch.object(B.AN, "analisar_processo_agora", return_value=(True, "")), \
-                patch.object(B.AN, "dentro_da_rotina", return_value=True), \
-                patch.object(B.Q, "cota_permite", return_value=(True, "")):
+        with (
+            patch.object(B.AN, 'pasta_do_processo', return_value=pasta),
+            patch.object(B.AN, 'analisar_processo_agora', return_value=(True, '')),
+            patch.object(B.AN, 'dentro_da_rotina', return_value=True),
+        ):
             B.AN.analisar_fila_da_noite()
         self.assertEqual(B.AN.ler_fila_da_noite(), {})
 
@@ -486,7 +490,7 @@ class Diversos(Base):
     def test_log_de_estudo_le_a_configuracao_do_nucleo(self):
         """A lista de configurações do log de estudo busca cada constante no núcleo (em globals() viria vazio)."""
         self.assertNotIn("globals().get(k)", fonte_do_robo())
-        for k in ("ROTINA_HORA", "CLAUDE_MODELO", "ACOMP_DIAS"):
+        for k in ("ROTINA_HORA", "LEITURA_USO_MIN", "ACOMP_DIAS"):
             self.assertIsNotNone(getattr(B.N, k, None), k)
 
     def test_texto_diario_abre_a_tela_do_diario(self):

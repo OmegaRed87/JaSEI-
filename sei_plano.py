@@ -22,6 +22,7 @@ Leitura: 6 = o claude.ai está em outra conta, não na do Claude Code (claude.js
 """
 import asyncio
 import json
+import os
 import re
 import sys
 from datetime import datetime, timedelta
@@ -166,8 +167,11 @@ def ler_dados(d):
 def org_do_claude_code():
     """Organização em que o Claude Code está, a do plano que o robô gasta. O mesmo e-mail pode ter mais de uma no
     claude.ai: em 11/11/2026 eram três, uma delas a antiga, desativada, com os percentuais parados."""
+    if os.environ.get("JASEI_ORG_DO_NAVEGADOR") == "1":
+        return ""
     try:
-        org = json.loads((Path.home() / ".claude.json").read_text(encoding="utf-8"))["oauthAccount"]["organizationUuid"]
+        pasta = Path(os.environ["CLAUDE_CONFIG_DIR"]) if os.environ.get("CLAUDE_CONFIG_DIR") else Path.home()
+        org = json.loads((pasta / ".claude.json").read_text(encoding="utf-8"))["oauthAccount"]["organizationUuid"]
     except Exception:
         return ""
     return org if re.fullmatch(r"[0-9a-f-]{36}", org or "") else ""
@@ -249,7 +253,7 @@ async def ler_pagina():
     r = ler_dados(dados)
     if not r:
         return 1, {"ok": False, "motivo": "não achei os percentuais nos dados de uso do claude.ai"}
-    return 0, {"ok": True, **r, "conta": conta}
+    return 0, {"ok": True, **r, "conta": conta, "organizacao": org}
 
 
 async def sair():

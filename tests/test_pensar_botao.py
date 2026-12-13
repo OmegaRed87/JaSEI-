@@ -22,8 +22,7 @@ class PensarBotao(unittest.TestCase):
         self.enterContext(patch.object(N, "identificacao_processo", return_value=NUMERO))
 
     def botoes_cartao(self, tem_analise):
-        with patch.object(CM, "analise_nao_e_opus", return_value=False), \
-                patch.object(CM, "minuta_com_justificativas", return_value=""), \
+        with patch.object(CM, "minuta_com_justificativas", return_value=""), \
                 patch.object(CM, "botoes_mais_acoes", return_value={"inline_keyboard": []}):
             return [b for linha in CM.botoes_processo(D, tem_analise)["inline_keyboard"] for b in linha]
 

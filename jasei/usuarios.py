@@ -147,7 +147,7 @@ BOTOES_DESEMPENHO = ("ds:", "dp:", "dr:", "dq:", "go:desempenho", "aj:desempenho
 BOTOES_ADMIN = ("ccl:", "gia:", "go:contas_claude", "go:parar", "go:fundo_retomar", "ask:varrer", "aj:acoes", "apv:", "ptl:", "uh:", "ua:", "ut:", "uv:", "ug:", "ur:", "um:", "uy:", "un:", "ux:", "uxs:", "uc:", "at:", "uq:", "ud:", "rl:", "ds:", "dp:", "go:usuarios", "go:desempenho",
                 "ms:", "mk:", "mv:", "mds:", "pe:", "pd:", "pk:", "ask:destino", "go:chrome", "go:entrar", "uz:", "uw:", "ue:",
                 "ub:", "up:", "ask:msg_usuario", "ask:aviso_todos", "rv:", "rr:", "go:revisoes", "go:revsaidas", "go:log", "go:rotina", "aj:admin", "aj:sistema", "ufi:",
-                "go:plano", "go:fundo_dia", "go:claude_login", "go:cota", "go:semanal_retomar", "go:claude_deck", "go:claude_pronto",
+                "go:plano", "go:fundo_dia", "go:claude_login", "go:cota", "go:claude_deck", "go:claude_pronto",
                 "cf:minuciosa", "go:parar_minuc", "pjv:",
                 "ac:", "ask:acompanhar", "ask:desacompanhar", "ask:marcar", "rn:", "np:", "pnm:", "rz:", "rq:", "ks:",
                 # "dmp:" saiu daqui em 2026-11-11: as palavras-chave do Diário Oficial são de cada usuário

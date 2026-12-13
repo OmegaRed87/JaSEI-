@@ -998,8 +998,7 @@ class TestOrcarRetomadaCivil(Base):
     def test_menu_civil_sem_dwg_e_sem_tres_modelos_de_infra(self):
         self.processo_civil()
         with patch.object(M, "montar_orcamento") as infra, \
-             patch.object(sei_bot.G, "_orcar_civil_por_etapas") as civil, \
-             patch.object(sei_bot.G.AN.piloto, "no_piloto", return_value=False):
+             patch.object(sei_bot.G, "_orcar_civil_por_etapas") as civil:
             sei_bot.G.menu_orcar(DIG)
             self.assertIn(f"op:ok:{DIG}", self.botoes())
             sei_bot.G._orcar_projeto(DIG)
@@ -1096,8 +1095,7 @@ class TestOrcarRetomadaCivil(Base):
              patch.object(sei_bot.G, "_orcar_civil_por_etapas") as civil, \
              patch.object(M, "estado_obra", return_value={}), \
              patch.object(M, "montar_orcamento", return_value=self.obra()) as infra, \
-             patch.object(sei_bot.G, "sugestoes_do_claude", return_value={}), \
-             patch.object(sei_bot.G.AN.piloto, "no_piloto", return_value=False):
+             patch.object(sei_bot.G, "sugestoes_do_claude", return_value={}):
             self.assertIsNone(sei_bot.G._fontes_civis(DIG, NUM, {}))
             sei_bot.G.menu_orcar(DIG)
             self.assertIn("Orçar projeto", self.msgs[-1][0])

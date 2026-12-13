@@ -52,7 +52,6 @@ class ConversasAvulsas(unittest.TestCase):
         self.mock(PG.piloto, "validar_claude", return_value="")
         self.mock(AN, "achar_claude", side_effect=AssertionError("Claude inesperado"))
         self.mock(AN, "pasta_consulta", return_value=self.consulta)
-        self.mock(AG.ADM, "chamada", side_effect=lambda *a, **kw: nullcontext())
         self.mock(PG.N, "vez_do_claude", side_effect=lambda *a: nullcontext(True))
         self.mock(PG.N, "BASE", self.app)
         self.mock(PG.N.tarefa, "proc", None)
@@ -65,8 +64,6 @@ class ConversasAvulsas(unittest.TestCase):
         self.unidades = self.mock(PG.US, "unidades_do_chat", return_value=[UNIDADE])
         self.mock(PJ.US, "pode_ver_processo", return_value=True)
         self.mock(PG.N, "com_assunto", side_effect=lambda texto, **kw: texto)
-        self.mock(PG.Q, "custo_previsto", return_value=1)
-        self.mock(PG.Q, "horario_para_tentar", return_value=None)
         self.registrar_uso_claude = PG.Q.registrar_uso_claude
         self.uso_claude = self.mock(PG.Q, "registrar_uso_claude")
         ocultos = {OCULTO.replace(".", "").replace("-", "")}
@@ -289,10 +286,7 @@ print("Consulte o Regimento.")
         self.mock(PG, "comando_leitura")
         self.mock(q, "avisar_uso_claude")
         arq = self.raiz / "cota-conta1.json"
-        self.mock(q, "_arq_cota_da_conta", return_value=arq)
-        self.mock(AN.CC, "_cota_salva", side_effect=AssertionError("leitura por outro caminho"))
-        consumo_ativo = self.mock(q, "registrar_consumo")
-        self.mock(q, "gravar_cota")
+        self.mock(q, "_arq_cota_do_perfil", return_value=arq)
 
         def ler(*a, **kw):
             ativo.return_value = "conta2"
@@ -300,9 +294,8 @@ print("Consulte o Regimento.")
 
         self.mock(PG, "rodar_leitura", side_effect=ler)
         PG._responder_ja_sei(f"O que consta no processo {VISIVEL}?")
-        q._arq_cota_da_conta.assert_called_once_with("conta1")
+        q._arq_cota_do_perfil.assert_called_once_with("conta1")
         self.assertIn('0.25', arq.read_text())
-        consumo_ativo.assert_not_called()
 
     def test_recorte_reescreve_caminhos_inclui_processo_e_registra_falha(self):
         alias = self.raiz / "alias"
@@ -448,7 +441,7 @@ print("Consulte o Regimento.")
         self.mock(AN.CC, "ativo", return_value="conta2")
         self.mock(PG.Q, "avisar_uso_claude")
         arq = self.raiz / "cota.json"
-        self.mock(PG.Q, "_arq_cota_da_conta", return_value=arq)
+        self.mock(PG.Q, "_arq_cota_do_perfil", return_value=arq)
         for bruto in ("{", "[]", '{"uso": null}'):
             with self.subTest(bruto=bruto):
                 arq.write_text(bruto)
@@ -464,7 +457,7 @@ print("Consulte o Regimento.")
         AN.achar_claude.return_value = "claude-falso"
         self.mock(AN.CC, "ativo", return_value="conta2")
         self.mock(PG.Q, "avisar_uso_claude")
-        self.mock(PG.Q, "_arq_cota_da_conta", return_value=self.raiz / "cota.json")
+        self.mock(PG.Q, "_arq_cota_do_perfil", return_value=self.raiz / "cota.json")
         self.mock(PG.N, "_gravar_json_atomico", side_effect=PermissionError)
         self.mock(PG, "comando_leitura")
         self.mock(PG, "rodar_leitura", return_value=dict(resposta="Resposta válida.", codigo=0, bruto="", custo=0.25))
@@ -503,20 +496,3 @@ print("Consulte o Regimento.")
         self.mock(PG, "ler_avulsa", return_value={"interrupcao": "antes_de_rodar"})
         PG._responder_ja_sei(f"O que consta no processo {VISIVEL}?")
         self.assertIn("Pergunta interrompida", self.editar.call_args.args[1])
-
-    def test_conferir_conta_le_identidade_e_cota_sob_troca(self):
-        q = PG.Q
-        identidade = {"email": "teste@example.invalid", "org": "", "plano": ""}
-
-        def logada():
-            self.assertTrue(AN.CC.TROCA._is_owned())
-            return identidade
-
-        def cota():
-            self.assertTrue(AN.CC.TROCA._is_owned())
-            return {}
-
-        self.mock(q, "conta_logada", side_effect=logada)
-        self.mock(q, "ler_cota", side_effect=cota)
-        self.mock(q, "ler_conta", return_value=identidade)
-        self.assertFalse(q.conferir_conta())

@@ -10,12 +10,6 @@ from jasei import nucleo as N
 from jasei import usuarios as US
 from jasei.ia import catalogo, cotas, descoberta, onboarding
 
-try:
-    from jasei.ia import piloto
-except ImportError:
-    piloto = None
-
-
 _LENDO = threading.Lock()
 
 _CAMADAS = (
@@ -23,16 +17,6 @@ _CAMADAS = (
     ("ponta", "🏗️ Ponta"),
 )
 _FAB_LABEL = {"claude": "Claude", "gemini": "Gemini", "codex": "Codex"}
-
-
-def _piloto_mod():
-    if piloto is not None:
-        return piloto
-    try:
-        from jasei.ia import piloto as mod
-        return mod
-    except ImportError:
-        return None
 
 
 def _eh_admin() -> bool:
@@ -166,7 +150,7 @@ def tela(msg_id=None, *, agora=None) -> None:
         US.avisar_bloqueio()
         return
     agora_dt = agora or datetime.now()
-    cfg = catalogo.ler()
+    cfg = catalogo.ler_piloto()
     inv = descoberta.ler_inventario()
     leituras = cotas.leituras(agora_dt)
 
@@ -176,11 +160,7 @@ def tela(msg_id=None, *, agora=None) -> None:
         if isinstance(d_c, dict):
             lideres_cota.setdefault((d_c.get("fabricante", ""), catalogo.grupo_cota(cfg, c)), c)
 
-    p = _piloto_mod()
-    piloto_on = bool(p.ligado()) if p and hasattr(p, "ligado") else False
-    linhas = ["🎠 <b>Gestão das IAs</b>",
-              "🎠 Ligado · escolho conta, modelo e esforço a cada chamada." if piloto_on
-              else "🎠 Desligado · vale a escolha do modo anterior.", ""]
+    linhas = ["🎠 <b>Gestão das IAs</b>", ""]
     for conta, dados in contas_cfg.items():
         if isinstance(dados, dict):
             grupo = catalogo.grupo_cota(cfg, conta)
@@ -223,7 +203,6 @@ def tela(msg_id=None, *, agora=None) -> None:
     else:
         linhas.append("🔄 Para atualizar o uso, toque em Ler uso agora.")
 
-    botoes.append([N.b("🎠 Desligar carrossel" if piloto_on else "🎠 Ligar carrossel", "gia:piloto")])
     botoes.append([N.b("🔄 Ler uso agora", "gia:ler"), N.b("➕ Conta nova", "gia:nc:ini")])
     botoes.append([N.b("◀️ Admin", "aj:admin"), N.b("🏠 Início", "aj:inicio")])
     _mostrar(msg_id, "\n".join(linhas), botoes)
@@ -471,18 +450,6 @@ def tratar_botao(resto: str, msg_id) -> None:
         return
     if acao == "ign":
         _ignorar_novo(valor, msg_id)
-        return
-    if acao == "piloto":
-        p = _piloto_mod()
-        if p and hasattr(p, "ligar") and hasattr(p, "ligado"):
-            p.ligar(not bool(p.ligado()))
-            tela(msg_id)
-        else:
-            _mostrar(
-                msg_id,
-                "⚠️ Chave do carrossel novo ainda não está disponível.",
-                [[N.b("◀️ Voltar", "gia:ver")]],
-            )
         return
     if acao == "ler":
         _ler_uso_agora(msg_id)

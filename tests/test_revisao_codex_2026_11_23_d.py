@@ -100,31 +100,6 @@ class Programacao(unittest.TestCase):
             CX.gerar_imagens(reg, pasta, integral=True)
             self.assertEqual({nome: (docs / nome).stat().st_ino for nome in imagens}, inodes)
 
-    def test_b3_teto_persiste_na_janela_e_sonda_pode_renovar(self):
-        agora = datetime(2026, 11, 23, 14)
-        fim = agora + timedelta(hours=2)
-        cota = {"fim": fim.isoformat(), "leituras_janela": [
-            {"em": (agora - timedelta(minutes=31)).isoformat(), "pct": .75, "fim": fim.isoformat()},
-            {"em": agora.isoformat(), "pct": "inválida", "fim": fim.isoformat()}]}
-        with patch.object(Q, "ler_cota", return_value=cota), patch.object(Q.N, "PROTEGER_COTA", True), \
-             patch.object(Q, "_janela_sem_leitura_avisada", None), \
-             patch.object(Q.N, "evento") as evento, patch.object(Q, "ler_uso_pelo_claude_code",
-             return_value={"ok": True, "sessao_pct": .69}) as sonda, \
-             patch.object(Q, "registrar_leitura_plano", return_value=True), patch.dict(Q.PLANO, rodando=False):
-            self.assertFalse(Q.cota_permite(agora, regra_manha=False)[0])
-            self.assertTrue(Q.ler_plano_auto(forcar=True))
-            sonda.assert_called_once()
-            self.assertTrue(Q.cota_permite(fim, regra_manha=False)[0])
-            cota["leituras_janela"].append({"em": agora.isoformat(), "pct": .69, "fim": fim.isoformat()})
-            self.assertTrue(Q.cota_permite(agora, regra_manha=False)[0])
-            cota["leituras_janela"].clear()
-            for minutos in (1, 6, 11):
-                self.assertTrue(Q.cota_permite(agora + timedelta(minutes=minutos), regra_manha=False)[0])
-            aviso = "teto_janela_sem_leitura_recente"
-            self.assertEqual(sum(c.kwargs.get("etapa") == aviso for c in evento.call_args_list), 1)
-            cota["fim"] = (fim + timedelta(hours=5)).isoformat()
-            self.assertTrue(Q.cota_permite(fim, regra_manha=False)[0])
-            self.assertEqual(sum(c.kwargs.get("etapa") == aviso for c in evento.call_args_list), 2)
 
     def test_b4_candidatas_por_unidade_e_numero_em_ambos_os_planos(self):
         with TemporaryDirectory() as tmp, sei_unidades.usar("GERCON"):

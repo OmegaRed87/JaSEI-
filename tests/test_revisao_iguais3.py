@@ -230,11 +230,13 @@ class RevisaoIguais3(TestCase):
             return True, ""
 
         for diurna in (False, True):
-            with (self.subTest(diurna=diurna), patch.object(AN, "fim_da_noite", return_value=fim),
-                  patch.object(AN, "ler_fila_da_noite", return_value=fila.copy()),
-                  patch.object(AN, "pendentes_da_noite", return_value=fila),
-                  patch.object(AN.CC, "permite_com_troca", return_value=(True, "")),
-                  patch.object(AN, "analisar_processo_agora", side_effect=analisar) as executar):
+            with (
+                self.subTest(diurna=diurna),
+                patch.object(AN, 'fim_da_noite', return_value=fim),
+                patch.object(AN, 'ler_fila_da_noite', return_value=fila.copy()),
+                patch.object(AN, 'pendentes_da_noite', return_value=fila),
+                patch.object(AN, 'analisar_processo_agora', side_effect=analisar) as executar,
+            ):
                 AN.analisar_fila_da_noite(recuperacao_diurna=diurna)
             executar.assert_called_once()
             self.assertIsNone(N.tarefa.prazo_claude)

@@ -42,7 +42,6 @@ class QueimaDiurnaTests(unittest.TestCase):
         self.trocar(N, "KILL", {"ativo": False})
         self.trocar(N, "ROTINA_DIAS", tuple(range(7)))
         self.eventos = self.trocar(N, "evento")
-        self.trocar(N, "pedido_do_admin", return_value=False)
         self.trocar(RT, "ROTINA", {})
         self.trocar(RT, "MINUC", {"ativa": False})
         self.trocar(RT, "RECUSAS_QUEIMA_DIURNA", {})
@@ -51,7 +50,6 @@ class QueimaDiurnaTests(unittest.TestCase):
         self.trocar(AN, "rotina_estendida", return_value=None)
         self.trocar(AN, "pasta_do_processo", side_effect=lambda n: self.pastas.get((sei_unidades.ativa(), n)))
         self.trocar(AN, "acesso_processo_avulso", return_value=True)
-        self.trocar(AN, "e_empreendimento", return_value=False)
         self.trocar(piloto, "ligado", return_value=True)
         self.trocar(piloto, "no_piloto", return_value=True)
         self.trocar(piloto, "contas_com_login", return_value={"conta1", "conta2", "conta3"})
@@ -237,21 +235,6 @@ class QueimaDiurnaTests(unittest.TestCase):
         for chamada in piloto.decidir.call_args_list:
             self.assertEqual(chamada.kwargs["restricoes"], RESTRICOES)
 
-    def test_piloto_desligado_durante_contexto_impede_escolha_do_executor(self):
-        self.coletado(NUMERO)
-        self.leitura("conta1")
-
-        def desligar(*args, **kwargs):
-            piloto.no_piloto.return_value = False
-
-        self.trocar(AN, "preparar_contexto_relacionados", side_effect=desligar)
-        escolher = self.trocar(AN, "escolher_motor", return_value="claude")
-        self.trocar(AN, "achar_claude", return_value=None)
-        self.trocar(AN, "aviso_claude_indisponivel", return_value="Executor indisponível")
-        ok, espera = AN.analisar_processo_agora(NUMERO, restricoes=RESTRICOES)
-        escolher.assert_not_called()
-        self.assertFalse(ok)
-        self.assertIsInstance(espera, AN.EsperaIA)
 
     def test_profunda_recolhe_um_lote_e_libera_vaga_e_trava_entre_passagens(self):
         documentos = [{"nome": f"Memorial {i}", "id": str(i), "arquivo": f"{i:03d}.txt"}

@@ -36,18 +36,9 @@ class ModeloTests(unittest.TestCase):
             x.stop()
         self.tmp.cleanup()
 
-    def modelo(self, cmd, arg):
-        return sei_bot.AN.modelo_para(sei_bot.AN.instrucao_de(cmd, arg))
 
-    def test_conferir_calculos(self):
-        self.assertEqual(self.modelo("conferir-calculos.md", "26.18.000000001-1"), "opus")
-        self.assertEqual(self.modelo("conferir-calculos.md", "26.18.000000002-2"), "sonnet")
 
-    def test_orcar_sempre_opus(self):
-        self.assertEqual(self.modelo("orcar-projeto.md", "/x/sugestoes_pedido.json /x/alvo.json"), "opus")
 
-    def test_redigir_fora_de_empreendimento_sonnet(self):
-        self.assertEqual(self.modelo("redigir-documento.md", "26.18.000000002-2 /x.json"), "sonnet")
 
     def test_redigir_em_empreendimento_grava_modelo_na_minuta(self):
         m = {"id": "1", "numero": "26.18.000000001-1"}
@@ -55,24 +46,26 @@ class ModeloTests(unittest.TestCase):
         arq = self.p / "m.json"
         arq.write_text(json.dumps({**m, "texto": ""}), encoding="utf-8")
 
-        def claude(instr, painel, **_):
+        def claude(instr, painel, *, modelo, **_):
             pedido = sei_bot.AN.CLAUDE_PEDIDO.valor
-            cmd = sei_bot.AN.comando_claude(instr)
+            cmd = sei_bot.AN.comando_claude(instr, modelo=modelo)
             self.assertEqual(cmd[cmd.index("--model") + 1], "opus")
             self.assertNotIn("--add-dir", cmd)
             (pedido["area"] / "resultado.json").write_text(json.dumps({"texto": "novo"}), encoding="utf-8")
             sei_bot.AN.USO_MODELO.conta = pedido["slot"]
             return 0, ""
-        with patch.object(sei_bot.AN, "achar_claude", return_value="simulado"), \
-                patch.object(sei_bot.AN, "escolher_slot_avulso", return_value="conta1"), \
-                patch.object(sei_bot.AN, "entradas_processo_avulso", return_value=[]), \
-                patch.object(sei_bot.AN, "acesso_processo_avulso", return_value=True), \
-                patch.object(sei_bot.RD.PN, "PASTA_MODELOS", self.p / "modelos"), \
-                patch.object(sei_bot.N, "Painel", MagicMock()), \
-                patch.object(sei_bot.N, "em_thread", side_effect=lambda f, _entregar_tarefa=False: f()), \
-                patch.object(sei_bot.RD, "caminho_minuta", return_value=arq), \
-                patch.object(sei_bot.RD, "gravar_minuta", side_effect=lambda x: guardada.update(m=x)), \
-                patch.object(sei_bot.AN, "rodar_claude", side_effect=claude):
+        with (
+            patch.object(sei_bot.AN, 'achar_claude', return_value='simulado'),
+            patch.object(sei_bot.AN, 'entradas_processo_avulso', return_value=[]),
+            patch.object(sei_bot.AN, 'acesso_processo_avulso', return_value=True),
+            patch.object(sei_bot.RD.PN, 'PASTA_MODELOS', self.p / 'modelos'),
+            patch.object(sei_bot.N, 'Painel', MagicMock()),
+            patch.object(sei_bot.N, 'em_thread', side_effect=lambda f, _entregar_tarefa=False: f()),
+            patch.object(sei_bot.RD, 'caminho_minuta', return_value=arq),
+            patch.object(sei_bot.RD, 'gravar_minuta', side_effect=lambda x: guardada.update(m=x)),
+            patch.object(sei_bot.AN, 'rodar_claude', side_effect=claude),
+            sei_bot.AN.piloto.decisao_simulada(conta="conta1", modelo="opus"),
+        ):
             sei_bot.RD.processar_minuta("1", "t", depois=lambda mid: None)
         self.assertEqual(guardada["m"]["modelo_ia"], "opus")
 

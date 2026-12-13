@@ -356,21 +356,12 @@ def enviar_relatorio_conferencia(numero, avisar_sem=True, aviso=None):
     return False
 
 
-def analise_nao_e_opus(digitos):
-    try:
-        pasta = AN.pasta_do_processo(N.modulo_resumo().formatar_numero(digitos))
-        a = json.loads((pasta / "analise.json").read_text(encoding="utf-8"))
-    except Exception:
-        return False
-    return "opus" not in AN.modelo_da_analise(a).lower()
-
-
 def botoes_mais_acoes(digitos, tem_analise, profundidade="", tem_revisao=False):
     """2026-11-14.2: em 2 colunas, agrupado por assunto (análise · prazos e envio · GERCON · acompanhar); ◀️ Voltar
     fecha a última linha."""
     # 2026-12-06.1 (dono): escolha de IA em Mais ações e orçamento agrupado.
     # 2026-12-06.3 (dono): rótulos dos seletores sem reticências.
-    bt = [N.b("🔬 Escolher IA", f"aq:{digitos}")]
+    bt = [N.b("🔬 Escolher IA", f"aq:{digitos}"), N.b("✨ Profunda com Opus", f"ao:{digitos}")]
     if tem_analise and profundidade != "minuciosa":
         bt.append(N.b("🧠 Reanálise padrão", f"anl:{digitos}"))
     if tem_analise:
@@ -785,7 +776,7 @@ def cmd_varrer(texto):
                 painel.atualizar(None, etapa="🧠 A IA está analisando o processo lido",
                                  detalhe="leva alguns minutos; não há como saber quanto falta", forcar=True)
                 N.tarefa.chrome = False
-                opcoes = {"interativo": True} if AN.piloto_da_caixa() else {}
+                opcoes = ({'interativo': True})
                 ok, erro = AN.analisar_processo_agora(numeros[0], painel, **opcoes)
                 aviso = "" if ok else f"⚠️ A análise não terminou: {erro}\nAbaixo, os dados lidos no SEI. Peça a análise de novo pelo cartão."
                 painel.concluir(("Processo lido no SEI e analisado." if ok else "Processo lido no SEI; a análise não terminou.")
@@ -797,7 +788,7 @@ def cmd_varrer(texto):
             enviar_resumo(numeros[0], aviso)
             return
         if codigo == 0:
-            analisar = N.ANALISE_ATIVA and N.ANALISAR_APOS_VARREDURA and (AN.piloto_da_caixa() or AN.achar_claude() or AN.gemini_no_rodizio())
+            analisar = (N.ANALISE_ATIVA and N.ANALISAR_APOS_VARREDURA)
             painel.concluir("Caixa lida no SEI. " + ("As novidades vêm a seguir; depois começo a análise." if analisar else
                                                     "As novidades vêm a seguir."))
             enviar_novidades()
@@ -930,14 +921,12 @@ def analisar_novos_da_unidade(sigla, *, notificar=False, recuperacao_diurna=Fals
             if novas_enviadas and not N.tarefa_interrompida():
                 if R.avisar_relacionados_novos(dia=dia_notificacao) and noite is not None:
                     RT.marcar_completa(noite, notificada=True, dia_dados=dia_notificacao)
-        usar_piloto = AN.piloto_da_caixa()
         progresso = set()
-        acompanhar = {"progresso": progresso} if usar_piloto else {}
-        if not N.tarefa_interrompida() and N.ANALISE_ATIVA and (usar_piloto or AN.achar_claude() or AN.gemini_no_rodizio()):
+        acompanhar = ({'progresso': progresso})
+        if (not N.tarefa_interrompida() and N.ANALISE_ATIVA):
             pendentes = None
             espera = RT.ROTINA.get("espera_ia") or {}
-            etapa = (espera.get("etapa") if usar_piloto and RT.ROTINA.get("retomando_ia")
-                     and espera.get("unidade") == sigla else "")
+            etapa = (espera.get("etapa") if (RT.ROTINA.get('retomando_ia') and espera.get('unidade') == sigla) else "")
             so_fila = so_fila or etapa == "fila"
             if not so_fila and N.ANALISAR_APOS_VARREDURA:
                 pendentes = AN.novidades_pendentes(dia=dia_notificacao) if dia_notificacao else AN.novidades_pendentes()
@@ -945,7 +934,7 @@ def analisar_novos_da_unidade(sigla, *, notificar=False, recuperacao_diurna=Fals
                 opcoes = dict(manter_tarefa=True)
                 if dia_notificacao is not None:
                     opcoes["dia_novidades"] = dia_notificacao
-                if na_rotina and usar_piloto:
+                if na_rotina:
                     opcoes["na_rotina"] = True
                 if etapa == "triagem":
                     opcoes["pular_novidades"] = True
@@ -957,7 +946,7 @@ def analisar_novos_da_unidade(sigla, *, notificar=False, recuperacao_diurna=Fals
                 if esperas:
                     resultado = None if progresso else AN.primeira_espera(esperas)
         if not N.tarefa_interrompida():
-            if na_rotina and N.ANALISE_ATIVA and AN.piloto.ligado() and AN.dentro_da_rotina(margem_min=5):
+            if (na_rotina and N.ANALISE_ATIVA and AN.dentro_da_rotina(margem_min=5)):
                 from ferramentas.pedido_curto import preencher_marcadores, preencher_pedidos_curtos
 
                 try:
@@ -1012,7 +1001,7 @@ def rotina_outras_unidades(*, completa=False, noite=None, recuperacao_diurna=Fal
     sucesso = True
     analista = None
     esperas = []
-    acompanhar_caixas = seguir_sem_sei and AN.piloto_da_caixa()
+    acompanhar_caixas = seguir_sem_sei
     coleta_parada = threading.Event()
     coletor = threading.current_thread()
 
@@ -1417,12 +1406,6 @@ def linhas_atividades(agora):
     for pid, rotulo, seg in processos_do_robo():
         if pid not in conhecidos:
             linhas.append(f"{rotulo} · há {N.duracao(seg)}")
-    c = Q.ler_cota()
-    batida = Q.cota_batida(agora, c)
-    if batida:
-        motivo, renova = batida
-        linhas.append(f"🛑 Controle anterior do Claude: {N.esc(motivo)}" + (f" · renova {renova:%d/%m %H:%M}" if renova else "")
-                      + ("" if AN.piloto.ligado() else " · as análises automáticas esperam"))
     if AN.rotina_estendida(agora):
         linhas.append("🌙 Rotina da noite estendida além das " + N.ROTINA_FIM + " (pedido do administrador)")
     return linhas
@@ -1580,28 +1563,13 @@ def cmd_status(_="", msg_id=None):
     except Exception:
         pass
     linhas += ["", "📰 <b>Diário Oficial</b>\n"] + D.linha_dom_status()
-    gestao_atual = AN.piloto.ligado()
-    if admin:
-        linhas += ["", "🎠 <b>Gestão das IAs</b> · " + ("ligada" if gestao_atual else "desligada"),
-                   "Veja contas e limites em /ia.", "", "🧠 <b>Claude · modo anterior</b>"]
-    else:
-        linhas += ["", "🧠 <b>Análises</b>"]
-    if not admin:
-        if not N.ANALISE_ATIVA:
-            linhas.append("• Análises desligadas pelo administrador.")
-        elif gestao_atual:
-            linhas.append("• Confiro se a análise pode começar quando você fizer o pedido.")
-        else:
-            linhas += Q.linhas_plano_status(agora, detalhado=False)
-    elif not N.ANALISE_ATIVA:
+    linhas += ["", "🧠 <b>Análises</b>"]
+    if not N.ANALISE_ATIVA:
         linhas.append("• Análises desligadas pelo administrador.")
-    elif not AN.achar_claude():
-        linhas.append("• Claude: não encontrado no computador do Já SEI!")
-    else:
-        try:
-            linhas += Q.linhas_plano_status(agora, detalhado=admin)
-        except Exception:
-            linhas.append("• Claude: instalado")
+    elif not admin:
+        linhas.append("• Confiro se a análise pode começar quando você fizer o pedido.")
+    if admin:
+        linhas += ["", "🎠 <b>Tetos automáticos por conta</b>", *Q.linhas_tetos_por_conta(agora)]
     # 2026-12-06.1 (dono): versão e horário fecham a tela de situação.
     versao = f"Versão {N.h_(N.VERSAO)} · " if N.VERSAO else ""
     linhas.append(f"\n<i>{versao}Atualizado em {agora:%d/%m/%Y às %H:%M}</i>")
@@ -1610,7 +1578,7 @@ def cmd_status(_="", msg_id=None):
     if fundo_pausado_ate() > time.time() and completo:
         acoes.insert(0, N.b("▶️ Retomar análises", "go:fundo_retomar"))
     if admin:
-        acoes.insert(1, N.b("📊 Cota anterior", "go:cota"))
+        acoes.insert(1, N.b("📊 Tetos de IA", "go:cota"))
     if chrome_fechado and admin:
         acoes.insert(0, N.b("🔑 Abrir o navegador", "go:chrome"))
     elif admin and any(DESCR_SESSAO_STATUS[2] in l or DESCR_SESSAO_STATUS[3] in l for l in linhas):

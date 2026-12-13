@@ -304,13 +304,12 @@ def main():
     threading.Thread(target=D.relogio_dom, daemon=True).start()
     threading.Thread(target=PG.laco_aquecimento, daemon=True).start()   # 30/11: pergunta pronta para começar logo
     threading.Thread(target=PJ.laco_pendentes, daemon=True).start()
-    CC.ler(criar=True)                           # registro das contas do Claude (liga a troca automática)
+    CC.ler(criar=True)                           # registro dos perfis Claude
     try:                                         # 2026-12-08 (dono): aplica perfis dinâmicos de IA cadastrados
         from jasei.ia import perfis as IA_PF
         IA_PF.aplicar()
     except Exception as e:
         print(f"(perfis IA na inicialização: {e})")
-    threading.Thread(target=Q.relogio_conta, daemon=True).start()
     try:                                         # nome oficial do robô no Telegram
         if N.api("getMyName", {}, timeout=15).get("result", {}).get("name") != RT.NOME_ROBO:
             N.api("setMyName", {"name": RT.NOME_ROBO}, timeout=15)
@@ -339,7 +338,6 @@ def main():
         except Exception as e:
             N.evento("erro", onde="retomar_depois_de_reiniciar", erro=repr(e)[:300])
     threading.Thread(target=SC.laco_sessao, daemon=True).start()
-    ultimo_plano = time.time() - N.PLANO_AUTO_MIN * 60 + 120   # primeira leitura 2 min depois de ligar
     while True:
         try:
             r = N.api("getUpdates", {"timeout": 50, **({"offset": offset} if offset else {})})
@@ -351,11 +349,6 @@ def main():
         for u in r.get("result", []):
             offset = u["update_id"] + 1
             RO.despachar(u)
-        chrome_livre = not N.tarefa.ocupada() or not N.tarefa.chrome
-        if N.PLANO_AUTO_MIN and chrome_livre and time.time() - ultimo_plano > N.PLANO_AUTO_MIN * 60:
-            ultimo_plano = time.time()
-            if Q.plano_precisa_ler(N.PLANO_AUTO_MIN):
-                N.em_thread(Q.ler_plano_auto)
 
 
 # ------------------------------------------------------------ ⚡ respostas sem fila única
@@ -370,5 +363,4 @@ for _nome, _rotulo in (("ler_plano_auto", "🧠 leitura do limite de uso do Clau
             setattr(_mod, _nome, N.com_atividade(_rotulo, vars(_mod)[_nome]))
 
 if __name__ == "__main__":
-    N.AGY_MODO = "rodizio"   # 2026-12-04.2 (dono): Claude e Gemini nas análises individuais
     main()

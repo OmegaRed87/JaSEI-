@@ -58,7 +58,7 @@ class TestRevisaoCodex20261123AD(unittest.TestCase):
                 alvo.write_text(anterior, encoding="utf-8")
 
                 def responder(*args, **kwargs):
-                    if codigo or novo is None:
+                    if codigo or parar or novo is None:
                         raise ValueError("Falha simulada.")
                     return json.loads(novo)
 
@@ -70,6 +70,7 @@ class TestRevisaoCodex20261123AD(unittest.TestCase):
                       patch.object(G.N, "Painel"),
                       patch.object(G.N, "tarefa_interrompida", return_value=parar),
                       patch.object(G.AN, "metadados_ia_avulsa", return_value={}),
+                      AN.piloto.decisao_simulada(conta="agy", modelo="neon"),
                       patch.object(G, "_sugestoes_orcamento", side_effect=responder),
                       patch.dict(G.N.KILL, ativo=False)):
                     obtido = G.sugestoes_do_claude(Path(tmp), {})
@@ -88,12 +89,13 @@ class TestRevisaoCodex20261123AD(unittest.TestCase):
             evento = {"t": datetime.now().isoformat(), "tipo": "tarefa", "nome": "download de documento",
                       "ultimas": [f"baixando: {titulo}"]}
             (raiz / "eventos.jsonl").write_text(json.dumps(evento), encoding="utf-8")
-            with (patch.multiple(RT.N, BASE=raiz, PASTA_LOGS=raiz, ARQ_ATIVIDADE=raiz / "ausente"),
-                  patch.object(RT.subprocess, "run", return_value=Mock(stdout=f"baixando: {titulo}")),
-                  patch.object(RT.Q, "ler_cota", return_value={}),
-                  patch.object(RT.Q, "linha_leitura_plano", return_value=""),
-                  patch.object(RT.Q, "linhas_cota", return_value=[]),
-                  ZipFile(RT.gerar_log_estudo()) as zip_log):
+            with (
+                patch.multiple(RT.N, BASE=raiz, PASTA_LOGS=raiz, ARQ_ATIVIDADE=raiz / 'ausente'),
+                patch.object(RT.subprocess, 'run', return_value=Mock(stdout=f'baixando: {titulo}')),
+                patch.object(RT.Q, 'ler_cota', return_value={}),
+                patch.object(RT.Q, 'linhas_tetos_por_conta', return_value=[]),
+                ZipFile(RT.gerar_log_estudo()) as zip_log,
+            ):
                 journal = zip_log.read("journal_72h.txt").decode()
                 exportado = json.loads(zip_log.read("eventos_7dias.jsonl"))["ultimas"][0]
         for texto in (journal, exportado):
@@ -146,6 +148,7 @@ class TestRevisaoCodex20261123AD(unittest.TestCase):
                 return {}
 
             with (patch.object(AN, "pendentes_da_noite", side_effect=consultar),
+                  patch.object(AN, "_fila_noite_validada", return_value=True),
                   patch.object(AN, "inscrever_triagens_antigas", return_value=[])):   # 04/12/2026: só a concorrência
                 AN.analisar_fila_da_noite()
             self.assertEqual(set(AN.ler_fila_da_noite()), {"novo"})

@@ -77,60 +77,14 @@ class PilotoTests(unittest.TestCase):
         self.mock(PG, "_ocultos_atualizados", return_value=set())
         self.enterContext(patch.dict(PG.PERGUNTARAM, {}))
 
-    def test_chave_e_botao_admin(self):
-        self.assertFalse(piloto.ligado())
-        self.assertCountEqual(piloto.tarefas(), catalogo.PADRAO["tarefas"])
-        self.assertIn("minuciosa", piloto.tarefas())  # fase 4: todas as tarefas
-        nivel = self.mock(PG.US, "nivel_de", return_value="servidor")
-        tela = self.mock(CC, "tela")
-        CC.tratar_botao("piloto", 7)
-        self.assertFalse(piloto.ligado())
-        tela.assert_not_called()
-        nivel.return_value = "admin"
-        CC.tratar_botao("piloto", 7)
-        self.assertTrue(piloto.no_piloto("triagem"))
-        arq = self.base / "estado" / "ia_piloto.json"
-        self.assertTrue(json.loads(arq.read_text())["ligado"])
-        CC.tratar_botao("piloto", 7)
-        self.assertFalse(piloto.ligado())
 
-    def test_tela_exibe_rotulo_e_callback_so_para_admin(self):
-        self.mock(CC, "ler", return_value={"ativo": "conta1", "perfis": [
-            {"id": "conta1", "dir": str(self.base / "perfil1")}]})
-        self.mock(CC, "identidade", return_value={})
-        self.mock(AG, "identidade", return_value={})
-        self.mock(CC, "arq_aviso_ia", return_value=None)
-        nivel = self.mock(PG.US, "nivel_de", return_value="admin")
 
-        for ligado, rotulo in ((False, "❌"), (True, "✅")):
-            with self.subTest(ligado=ligado):
-                piloto.ligar(ligado)
-                CC.tela()
-                botoes = N.enviar.call_args.kwargs["botoes"]["inline_keyboard"]
-                self.assertIn([N.b(f"🎠 Carrossel {rotulo}", "ccl:piloto")], botoes)
-        nivel.return_value = "servidor"
-        CC.tela()
-        botoes = N.enviar.call_args.kwargs["botoes"]["inline_keyboard"]
-        self.assertFalse(any(b["callback_data"] == "ccl:piloto" for linha in botoes for b in linha))
-
-    def test_desligado_preserva_triagem_e_contexto(self):
-        self.mock(AN, "_lote_individual", return_value=False)
-        self.mock(AN, "instrucao_de", return_value="triagem em lote")
-        self.mock(AN, "carimbar_lote")
-        claude = self.mock(AN, "rodar_claude", return_value=(0, ""))
-        AN._executar_lote("triagem", "", [(NUMERO, self.pasta)], None, lambda: True)
-        self.assertIn("lote_noite", claude.call_args.kwargs)
-        self.preparar_contexto()
-        AN.preparar_contexto_relacionados(self.pasta)
-        self.assertEqual(claude.call_args.kwargs["modelo"], "sonnet")
-        self.escolher.assert_not_called()
 
     def test_triagem_passa_modelo_e_pula_processo_ja_gravado(self):
-        piloto.ligar(True)
+
         self.cfg["modelos"]["sonnet"]["id_cli"] = "sonnet-explicito"
         self.ofertar("conta2", "sonnet")
         chamada = self.mock(AN, "analisar_processo_agora", return_value=(True, ""))
-        legado = self.mock(AN, "_lote_individual")
         pronta = self.base / "pronta"
         pronta.mkdir()
         (pronta / "analise.json").write_text("{}")
@@ -140,22 +94,17 @@ class PilotoTests(unittest.TestCase):
         pedido = chamada.call_args.kwargs["pedido_ia"]
         self.assertEqual(pedido, dict(conta="claude", slot="conta2", modelo="sonnet-explicito", esforco=None))
         self.assertNotIn("so_gemini", chamada.call_args.kwargs)
-        legado.assert_not_called()
 
     def test_esperas_sem_rodizio_e_aviso_com_hora(self):
-        piloto.ligar(True)
+
         self.escolher.return_value = dict(ok=False, espera_ate=AGORA, motivo="Sem oferta agora.")
-        legado = self.mock(AN, "_lote_individual")
         chamada = self.mock(AN, "analisar_processo_agora")
         codigo, _ = AN._executar_lote("triagem", "", [(NUMERO, self.pasta)], None, lambda: True)
         self.assertEqual(codigo, 1)
-        legado.assert_not_called()
         chamada.assert_not_called()
         self.preparar_pergunta()
-        slot_antigo = self.mock(AN, "escolher_slot_avulso")
         leitura = self.mock(PG, "ler_avulsa")
         PG._responder_ja_sei("pergunta")
-        slot_antigo.assert_not_called()
         leitura.assert_not_called()
         self.editar.assert_called_once_with(1, "Este pedido precisa esperar.\nTente de novo em 08/12, às 14:00.", html=False)
         self.assertTrue(self.escolher.call_args.kwargs["interativo"])
@@ -169,11 +118,10 @@ class PilotoTests(unittest.TestCase):
         }}
         self.mock(CC, "ler", return_value={"ativo": "conta1", "perfis": [
             {"id": "conta1", "dir": str(self.base / "perfil1")}, {"id": "conta2", "dir": str(perfil)}]})
-        usar = self.mock(CC, "usar")
+        self.mock(piloto, "validar_claude", side_effect=lambda pid: "" if CC.pasta(pid).is_dir() else "Perfil indisponível.")
         self.mock(AN, "achar_claude", return_value="claude-falso")
         self.mock(N, "cwd_claude", return_value=self.base)
         self.mock(N, "vez_do_claude", side_effect=lambda *_: nullcontext(True))
-        self.mock(AN.Q, "cota_permite", return_value=(True, ""))
         registrar = self.mock(AN.Q, "registrar_uso_claude")
         processo = self.mock(AN.subprocess, "Popen")
         processo.return_value.returncode = 0
@@ -189,7 +137,6 @@ class PilotoTests(unittest.TestCase):
         self.assertIn("--no-session-persistence", cmd)
         self.assertEqual(processo.call_args.kwargs["env"]["CLAUDE_CONFIG_DIR"], str(perfil))
         self.assertEqual(registrar.call_args.kwargs["perfil"], "conta2")
-        usar.assert_not_called()
         self.assertEqual(CC.ativo(), "conta1")
         processo.reset_mock()
         perfil.rmdir()
@@ -200,7 +147,7 @@ class PilotoTests(unittest.TestCase):
         self.assertEqual(self.evento.call_count, 1)
 
     def test_contexto_modelo_explicito_e_saida_invalida_preserva_anterior(self):
-        piloto.ligar(True)
+
         self.ofertar("agy", "neon")
         destino = self.preparar_contexto()
         destino.write_text("contexto anterior")
@@ -218,13 +165,12 @@ class PilotoTests(unittest.TestCase):
     def test_avulso_ag_encaminha_modelo_com_prioridade(self):
         rodar = self.mock(AG, "rodar", return_value=(0, "resposta", None))
         resposta, _ = AG.executar_tarefa("agy", NUMERO, "pergunta", "instrução", [], texto_final=True,
-                                         modelo_pedido="escolhido", modelo_configurado="legado")
+                                         modelo_pedido="escolhido", decisao_piloto={"conta": "agy", "id_cli": "escolhido"})
         self.assertEqual(resposta, "resposta")
         self.assertEqual(rodar.call_args.kwargs["modelo_pedido"], "escolhido")
-        self.assertEqual(rodar.call_args.kwargs["modelo_configurado"], "legado")
 
     def test_dom_ag_texto_prazo_parada_e_domteste(self):
-        piloto.ligar(True)
+
         self.ofertar("agy", "neon")
 
         def executar(conta, numero, tarefa, instrucao, entradas, **opcoes):
@@ -253,13 +199,12 @@ class PilotoTests(unittest.TestCase):
         executar_ag.assert_called_once()
 
     def test_pergunte_usa_modelo_no_comando_e_nao_tenta_outro_slot(self):
-        piloto.ligar(True)
+
         self.preparar_pergunta()
+        self.mock(piloto, "validar_claude", side_effect=lambda pid: "" if CC.pasta(pid).is_dir() else "Perfil indisponível.")
         self.mock(AN, "achar_claude", return_value="claude-falso")
         self.mock(PG, "negacoes_leitura", return_value=[])
         self.mock(PG.Q, "registrar_uso_claude")
-        antigo = self.mock(AN, "executar_avulsa")
-        escolher = self.mock(AN, "escolher_slot_avulso")
         rodar = self.mock(PG, "rodar_leitura", return_value={
             "resposta": "", "codigo": 1, "bruto": "sem resposta", "custo": None})
         PG._responder_ja_sei("pergunta")
@@ -267,11 +212,9 @@ class PilotoTests(unittest.TestCase):
         self.assertEqual(cmd[cmd.index("--model") + 1], "sonnet")
         self.assertIn("--no-session-persistence", cmd)
         self.assertIn("Não consegui responder", self.editar.call_args.args[1])
-        escolher.assert_not_called()
-        antigo.assert_not_called()
 
     def test_pergunta_sobe_para_ponta_quando_cita_processo_judicial_visivel(self):
-        piloto.ligar(True)
+
         self.preparar_pergunta()
         (self.pasta / "analise.json").write_text('{"prioridade_motivo": "decisao_prazo"}')
         self.escolher.return_value = {"ok": False, "motivo": "sem oferta", "espera_ate": None}

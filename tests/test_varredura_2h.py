@@ -90,19 +90,18 @@ class TriagemInicialTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as d:
             pastas = self.pastas(d)
 
-            def claude(instrucao, painel=None, **_):
+            def analisar(numero, painel=None, **_):
                 (pastas["1"] / "analise.json").write_text(json.dumps(
                     {"profundidade": "triagem", "classificacao": "Vistoria / laudo técnico", "prioridade": "média",
                      "pedido": "Interessado: <Fulano> quer vistoria."}), encoding="utf-8")
-                return 0, "ok"
+                return True, ""
 
             with patch.object(sei_bot.AN, "pasta_do_processo", side_effect=pastas.get), \
-                    patch.object(sei_bot.AN, "achar_claude", return_value="claude"), \
-                    patch.object(sei_bot.AN, "instrucao_de", side_effect=lambda arq, arg: arg) as inst, \
-                    patch.object(sei_bot.AN, "rodar_claude", side_effect=claude), \
-                    patch.object(sei_bot.AN, "carimbar_lote"):
+                    sei_bot.AN.piloto.decisao_simulada(conta="conta1", modelo="sonnet"), \
+                    patch.object(sei_bot.AN, "analisar_processo_agora", side_effect=analisar) as executar:
                 linhas, triados = sei_bot.AN.triagem_inicial(["1", "2", "3"])
-            self.assertEqual(f"triagem\n1\t{pastas['1']}", inst.call_args.args[1])   # o 2 tem análise; o 3 não foi lido
+            self.assertEqual(executar.call_args.args[0], "1")
+            self.assertEqual(executar.call_args.kwargs["comando"], "triar-processo.md")
             self.assertEqual(["1"], triados)
             self.assertIn("triagem inicial de 1 processo", linhas[0])
             self.assertEqual('{"profundidade": "completa"}', (pastas["2"] / "analise.json").read_text(encoding="utf-8"))
@@ -111,13 +110,10 @@ class TriagemInicialTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as d:
             pastas = self.pastas(d)
             with patch.object(sei_bot.AN, "pasta_do_processo", side_effect=pastas.get), \
-                    patch.object(sei_bot.AN, "achar_claude", return_value="claude"), \
-                    patch.object(sei_bot.AN, "instrucao_de", return_value="x"), \
-                    patch.object(sei_bot.AN, "rodar_claude", return_value=(-3, "COTA_RESERVADA: limite do dia")), \
-                    patch.object(sei_bot.AN, "carimbar_lote"):
+                    sei_bot.AN.piloto.decisao_simulada(ok=False, motivo="sem oferta"):
                 linhas, triados = sei_bot.AN.triagem_inicial(["1"])
             self.assertEqual((1, []), (len(linhas), triados))
-            self.assertIn("rotina da noite", linhas[0])
+            self.assertIn("indisponível agora", linhas[0])
 
     def test_cartao_de_quem_chegou(self):
         with (patch.object(sei_bot.CM, "enviar_cartao") as cartao,
@@ -136,7 +132,8 @@ class TriagemInicialTests(unittest.TestCase):
     def test_triagem_nao_tira_da_fila_da_noite(self):
         with tempfile.TemporaryDirectory() as d:
             pastas = self.pastas(d)
-            (pastas["1"] / "analise.json").write_text('{"profundidade": "triagem"}', encoding="utf-8")
+            (pastas["1"] / "analise.json").write_text('{"profundidade": "triagem", "pedido": "triagem"}', encoding="utf-8")
+            (pastas["2"] / "analise.json").write_text('{"profundidade": "completa", "pedido": "análise"}', encoding="utf-8")
             with patch.object(sei_bot.AN, "pasta_do_processo", side_effect=pastas.get), \
                     patch.object(sei_bot.AN, "ler_fila_da_noite", return_value={"1": "2000-01-01T00:00:00",
                                                                              "2": "2000-01-01T00:00:00"}):

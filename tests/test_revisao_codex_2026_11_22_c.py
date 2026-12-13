@@ -73,29 +73,6 @@ class Revisao(unittest.TestCase):
         self.assertIn('formato em "Processo de pessoal" de `.claude/regras/pedidos_especificos.md`',
                       self.ler("CLAUDE.md"))
 
-    def test_b1_virada_no_teto(self):
-        agora = datetime(2026, 11, 23, 15)
-        fim = agora + timedelta(minutes=1)
-        inicio = fim - timedelta(hours=5)
-        cota = {"inicio": inicio.isoformat(), "fim": fim.isoformat(),
-                "leituras_janela": [{"em": agora.isoformat(), "pct": .70}]}
-        with patch.object(Q, "ler_cota", return_value=cota), \
-             patch.object(Q, "periodo_atual", return_value="diurna"), \
-             patch.object(N, "ANALISE_ATIVA", True), patch.object(N, "VIRADA_MAX", 2):
-            virada_permite = Q.virada_permite
-            pode, motivo = virada_permite(agora)
-            with patch.object(R, "candidatos_minuciosa", return_value=["sintético"]), \
-                 patch.object(R.AN, "dentro_da_rotina", return_value=True), \
-                 patch.object(N, "tarefa", Mock(parar=False)), patch.object(N, "evento"), \
-                 patch.object(Q, "plano_atualizado"), patch.object(Q, "fundo_permite", return_value=(False, "")), \
-                 patch.object(Q, "virada_permite", wraps=lambda: virada_permite(agora)), \
-                 patch.object(R.CC, "trocar_se_esgotada", return_value=None), \
-                 patch.object(Q, "cota_permite", return_value=(False, "")) as segunda_trava:
-                self.assertEqual(R.aprofundar_ate_o_fim(Mock()), (0, 1))
-                segunda_trava.assert_not_called()
-            self.assertIs(pode, False)
-            self.assertEqual(motivo, Q.teto_janela_batido(agora, cota)[0])
-            self.assertIsInstance(motivo, str)
 
     def test_b2_journal(self):
         for acao in ("pergunta", "texto", "outra ação", "/comando:livre"):
@@ -114,53 +91,7 @@ class Revisao(unittest.TestCase):
         self.assertEqual(R._journal_para_dossie(linha),
                          "AÇÃO Pessoa: Sintética: pergunta · [texto omitido]")
 
-    def test_b3_retomada_e_comandos_com_erro_de_gravacao(self):
-        with TemporaryDirectory() as tmp, patch.object(Q, "ARQ_COTA", Path(tmp) / "cota.json"), \
-             patch.object(N, "evento") as evento, patch.object(N, "enviar") as enviar, \
-             patch.object(Q, "proximo_reset_semanal", return_value=None):
-            gravou = Q.gravar_cota({"semanal": "pausa"})
-            with patch.object(N, "_gravar_json_atomico", side_effect=OSError("disco simulado")):
-                mensagem = Q.retomar_semanal()
-                self.assertIn("Falha ao gravar", mensagem)
-                self.assertIs(Q.gravar_cota({}), False)
-                for arg in ("limpar", "zerar", "semana 5%", "semana sab 13:00", "15:01 42%"):
-                    with self.subTest(arg=arg), patch.object(Q, "datetime", wraps=datetime) as relogio:
-                        relogio.now.return_value = datetime(2026, 11, 23, 15)
-                        Q.cmd_cota(f"/cota {arg}")
-                        self.assertIn("Falha ao gravar", enviar.call_args.args[0])
-            self.assertIs(gravou, True)
-            self.assertEqual(Q.ler_cota()["semanal"], "pausa")
-            self.assertFalse(any(c.kwargs.get("etapa") == "semanal_retomado" for c in evento.call_args_list))
-            self.assertIn("Uso do Claude retomado", Q.retomar_semanal())
-            self.assertEqual(Q.ler_cota()["semanal"], "ativo")
 
-    def test_b3_leitura_e_troca_de_conta_com_erro_de_gravacao(self):
-        with TemporaryDirectory() as tmp:
-            pasta = Path(tmp)
-            cota = pasta / "cota.json"
-            antes = {"email": "conta@example.invalid", "org": "A", "plano": "pro"}
-            nova = antes | {"org": "B"}
-            gravar = N._gravar_json_atomico
-
-            def gravar_com_falha(arq, dados):
-                if arq == cota:
-                    raise OSError("disco simulado")
-                gravar(arq, dados)
-
-            with patch.multiple(Q, ARQ_COTA=cota, ARQ_CONTA=pasta / "conta.json",
-                                ARQ_CLAUDE=pasta / "claude.json", PASTA_COTAS=pasta / "cotas"), \
-                 patch.object(Q, "ler_uso_pelo_claude_code", return_value={"ok": True, "semana_pct": .25}), \
-                 patch.object(Q, "controle_semanal", return_value=False), \
-                 patch.object(Q, "conta_logada", return_value=nova), patch.object(Q, "ler_conta", return_value=antes), \
-                 patch.object(N, "_gravar_json_atomico", side_effect=gravar_com_falha), \
-                 patch.object(N, "evento"), patch.object(N, "enviar") as enviar, \
-                 patch.object(Q.threading, "Thread") as thread, patch.dict(Q.PLANO):
-                self.assertIs(Q.ler_plano_auto(forcar=True), False)
-                self.assertIn("Falha ao gravar", Q.PLANO["motivo"])
-                self.assertIs(Q.conferir_conta(), False)
-                self.assertFalse(Q.ARQ_CONTA.exists())
-                enviar.assert_not_called()
-                thread.assert_not_called()
 
     def test_c1_tc_invalido(self):
         for tc in (-100, 0, math.inf, math.nan):

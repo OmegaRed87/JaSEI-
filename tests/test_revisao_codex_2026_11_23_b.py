@@ -62,7 +62,6 @@ class ProgramacaoTests(unittest.TestCase):
                 patch.object(AN, "pasta_do_processo", return_value=Path(pasta)),
                 patch.object(AN, "reler_antes_de_analisar"),
                 patch.object(AN, "analisar_processo_agora", side_effect=analisar),
-                patch.object(N, "PLANO_APOS_ANALISE", False),
                 patch.object(RT.CM, "enviar_resumo"),
                 patch.object(RT.CM, "enviar_relatorio_conferencia"),
                 patch.object(RT.CM, "avisar_pranchas"),
@@ -81,65 +80,8 @@ class ProgramacaoTests(unittest.TestCase):
                 self.assertTrue(fila.trava.wait_for(lambda: not N.tarefa.ocupada(), timeout=3))
         self.assertEqual(vistos, [("GERCON", 2), ("GERCON", 3), ("GEREST", 4)])
 
-    @contextlib.contextmanager
-    def tentativa(self):
-        with TemporaryDirectory() as tmp, contextlib.ExitStack() as pilha:
-            pasta = Path(tmp)
-            arq = pasta / "analise.json"
-            estado = pasta / "parcial.json"
-            arq.write_bytes(b'{ "profundidade": "minuciosa", "resumo": "sintese" }\n')
-            (pasta / "dados.json").write_text('{"documentos": [{"id": "1"}]}')
-            for obj, valores in (
-                (AN, {"achar_claude": Mock(return_value=True), "pasta_do_processo": lambda _: pasta,
-                      "instrucao_de": Mock(return_value="Minuciosa"), "carimbar_modelo": Mock(),
-                      "aplicar_calculos": Mock(), "comando_claude": Mock(), "ambiente_claude": Mock()}),
-                (N, {"tarefa": Mock(parar=False), "enviar": Mock(), "evento": Mock()}),
-                (RT, {"arq_parcial": lambda _: estado, "falha_de_conexao": Mock(return_value=False)}),
-                (RT.Q, {"cota_permite": Mock(return_value=(True, "")), "registrar_uso_claude": Mock()}),
-            ):
-                for nome, valor in valores.items():
-                    pilha.enter_context(patch.object(obj, nome, valor))
-            for d in (N.KILL, RT.FUNDO, RT.MINUC):
-                pilha.enter_context(patch.dict(d))
-            N.KILL["ativo"] = False
-            yield arq, estado
 
-    def test_b2_saida_zero_sem_nova_gravacao_preserva_analise_e_estado(self):
-        with self.tentativa() as (arq, estado), patch.object(AN, "rodar_claude", return_value=(0, "")):
-            original = arq.read_bytes()
-            for continuacao in (None, b'{"ids":["1"], "continuada":false}'):
-                if continuacao:
-                    estado.write_bytes(continuacao)
-                ok, erro = AN.analisar_processo_agora(NUMERO, comando="analisar-minucioso.md")
-                self.assertFalse(ok)
-                self.assertIn("terminou sem resultado", erro)
-                self.assertEqual(arq.read_bytes(), original)
-                self.assertEqual(estado.read_bytes() if estado.exists() else None, continuacao)
-            N.enviar.assert_not_called()
 
-    def test_b3_rascunhos_interrompidos_sao_descartados(self):
-        casos = (("queda", -9, False, "erro"), ("parada", 0, True, "parado"),
-                 ("limite", 0, False, "limite"), ("teto", 1, False, "erro"))
-        for causa, codigo, parado, esperado in casos:
-            with self.subTest(causa=causa), self.tentativa() as (arq, estado):
-                original = arq.read_bytes()
-                continuacao = b'{"ids":["1"], "continuada":false}'
-                estado.write_bytes(continuacao)
-                proc = Mock(returncode=codigo)
-                def resposta(**kwargs):
-                    arq.write_text('{"profundidade":"minuciosa","resumo":"rascunho"}')
-                    if parado:
-                        RT.FUNDO["parado"] = True
-                    texto = {"limite": "usage limit reached", "teto": "budget exceeded"}.get(causa, "sintético")
-                    return json.dumps({"result": texto, "total_cost_usd": 1}), ""
-                proc.communicate.side_effect = resposta
-                with (patch.object(RT.Q.CC, "arq", return_value=arq.parent / "contas_claude.json"),
-                      patch.object(RT.Q, "ler_cota", return_value={}), patch.dict(RT.Q.PLANO, {"dados": {}, "ts": 0, "ok": None, "rodando": False}, clear=True),
-                      patch.object(RT.subprocess, "Popen", return_value=proc), patch.object(AN, "marcar_interrompida")):
-                    self.assertEqual(RT._minuciosa_de_fundo(None, NUMERO, "continua", arq.parent), esperado)
-                self.assertEqual(arq.read_bytes(), original)
-                self.assertEqual(estado.read_bytes(), continuacao)
-                N.enviar.assert_not_called()
 
     def test_b4_motivo_exige_prefixo_e_causa(self):
         with TemporaryDirectory() as tmp:

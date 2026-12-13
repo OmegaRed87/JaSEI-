@@ -192,54 +192,9 @@ class Programacao(unittest.TestCase):
                 self.assertNotIn(pdf, [p for _, p in M.candidatos_limpeza(agora)])
                 aviso.assert_any_call("Limpeza de PDF adiada: estado ilegível em GERCON.")
 
-    def test_tetos_janela_por_periodo_e_leitura_velha(self):
-        agora = datetime(2026, 11, 23, 14)
-        fim = agora + timedelta(hours=3)
-        for periodo, pct, minutos, permite in (
-                ("diurna", .70, 0, False), ("noturna", .89, 1, True),
-                ("noturna", .90, 30, False), ("geral", .75, 31, False)):
-            c = {"fim": fim.isoformat(), "leituras_janela": [
-                {"em": (agora - timedelta(minutes=minutos)).isoformat(), "pct": pct}]}
-            with patch.object(Q, "ler_cota", return_value=c), patch.object(Q, "periodo_atual", return_value=periodo), \
-                 patch.object(Q, "_janela_sem_leitura_avisada", None), \
-                 patch.object(Q.N, "PROTEGER_COTA", True), patch.object(Q.N, "evento") as evento:
-                ok, motivo = Q.cota_permite(agora, regra_manha=False)
-                self.assertEqual(ok, permite)
-                if not permite:
-                    self.assertIn("17:00", motivo)
-                    self.assertEqual(Q.cota_batida(agora, c)[1], fim)
-                if minutos > 30:
-                    evento.assert_called_once_with("cota", etapa="teto_janela_sem_leitura_recente", conta=ANY)
 
-    def test_teto_chega_a_minuciosa_de_fundo(self):
-        motivo = "teto de 5 h; a janela reinicia às 17:00"
-        with TemporaryDirectory() as tmp, patch.object(Q.CC, "arq", return_value=Path(tmp) / "contas_claude.json"), \
-             patch.object(Q, "ler_cota", return_value={}), patch.dict(Q.PLANO, {"dados": {}, "ts": 0, "ok": None, "rodando": False}, clear=True), \
-             patch.object(Q, "permite_janela", return_value=(False, motivo)), \
-             patch.object(R.subprocess, "Popen") as abrir, patch.object(Q.subprocess, "run") as rodar, \
-             patch.object(R.N, "enviar"), patch.object(Q.CC, "atualizar_gemini"), \
-             patch.object(Q.CC, "ordem", return_value=[]):
-            self.assertEqual(R._minuciosa_de_fundo(None, "teste", "fundo", None), "reservada")
-        abrir.assert_not_called()
-        rodar.assert_not_called()
 
-    def test_falha_escrita_cota_sinalizada(self):
-        with patch.object(Q.N, "_gravar_json_atomico", side_effect=OSError("privado")), patch.object(Q.N, "evento") as evento:
-            Q.gravar_cota({})                    # registra e segue: não derruba quem chamou
-        evento.assert_called_once_with("erro", onde="gravar_cota", erro="falha_gravacao_cota")
 
-    def test_corte_memoria_antes_da_queda_de_rede(self):
-        with patch.object(AN, "_rodar_claude", return_value=(-9, "", 0)), \
-             patch.object(AN, "tokens_ultimos", return_value={}), patch.object(Q, "cota_permite", return_value=(True, "")), \
-             patch.object(Q, "registrar_uso_claude"), patch.object(R.N, "evento"), patch.object(R.N.tarefa, "parar", False), \
-             patch.object(AN, "corte_de_memoria", return_value={"mb": 4000}), \
-             patch.object(AN, "aguardar_memoria", return_value=True) as memoria, \
-             patch.object(R, "tem_internet", return_value=False), patch.object(R, "aguardar_conexao", return_value=False) as rede, \
-             patch.object(R, "falha_de_conexao", return_value=True) as falha:
-            self.assertEqual(AN.rodar_claude("analisar-minucioso.md teste"), (-9, ""))
-        memoria.assert_called_once()
-        rede.assert_called_once()
-        falha.assert_not_called()
 
     def test_dossie_saneia_excecoes_e_journal(self):
         privado = "MARCADOR_PRIVADO"

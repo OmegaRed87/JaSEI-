@@ -113,7 +113,6 @@ ENTRAR_SOZINHO = True           # sessão caiu e há credencial guardada (sei_cr
 ANALISE_ATIVA = True            # False = desliga /analisar e a análise automática
 LEITURA_USO_MIN = 30            # 2026-12-08 (dono): intervalo da leitura de uso das contas (0 desliga)
 IA_RELER_DEBITO = 0.02          # 2026-12-09 (dono): débito acumulado (ou folga mínima) para reler uso sob demanda
-AGY_MODO = "desligado"   # desligado, rodizio, reserva (Claude sem conta livre) ou sempre (ensaio)
 AGY_CONTA = "agy"
 AGY_MEMORIA = "2G"
 AGY_PRAZO_S = 2700
@@ -147,18 +146,7 @@ ROTINA_DIAS = tuple(range(7))   # 11/12/2026 (dono): todas as noites, inclusive 
 
                                 # são as mesmas noites que antecedem os dias úteis — às 20:00 elas começavam na
                                 # véspera (domingo a quinta). Mudar ROTINA_HORA de lado da meia-noite move isto junto.
-# Plano do Claude (Pro): janelas de 5 h, contadas da primeira mensagem, e um limite semanal.
-# Regra da manhã: às COTA_LIVRE_AS, pelo menos COTA_LIVRE_FRACAO da janela tem de estar livre. Entre ROTINA_HORA
-# e COTA_LIVRE_AS o robô usa à vontade uma janela que reinicia até COTA_LIVRE_AS; se a janela for passar desse
-# horário, usa no máximo (1 - COTA_LIVRE_FRACAO) dela. O tamanho da janela é aprendido sozinho: cada chamada
-# registra o consumo informado pelo Claude Code e, quando o limite bate, o robô anota quanto cabia.
-# Vale para todas as chamadas do robô nesse horário (rotina, análises e pedidos pelo Telegram).
-PROTEGER_COTA = True
-COTA_LIVRE_AS = "08:00"
-COTA_LIVRE_FRACAO = 0.6          # 2026-11-27.6 (dono): às 08:00, 60 % da janela de 5 h livre para o dia
 JANELA_CLAUDE_H = 5
-TETO_JANELA_DIA = 0.70      # 2026-11-22.4: uso observado antes de iniciar uma chamada
-TETO_JANELA_NOITE = 0.90
 # 13/12/2026 (dono): teto da janela para pedidos de servidor e automação do piloto.
 TETO_JANELA_HUMANO = 0.99
 TETO_JANELA_AUTO_NOITE = 0.90
@@ -168,9 +156,6 @@ TETO_JANELA_AUTO_RETA_DIA = 0.70
 RAMPA_INICIO = 0.15
 RAMPA_FIM = 0.85
 TETO_SEMANA_AUTO_CONTA = {"conta2": 0.65}
-CLAUDE_MODELO = "sonnet"        # análises padrão, documentos, revisões e perguntas ("sonnet" rende mais no Pro)
-CLAUDE_MODELO_PROFUNDA = "opus" # 🔬 análise profunda: o melhor modelo (gasta mais do plano; o teto da semana segura)
-MODELO_HIBRIDO = True           # 🔬 profunda sem piloto: Opus nas classes da profunda automática
 CLASSES_GERCON_ORCAMENTO = ("Orçamento: elaboração a partir de projeto", "Orçamento: análise/aprovação",
                             "Orçamento: atualização de data-base / revisão",
                             "TR / ETP / ECO / Projeto Básico / instrução de licitação")   # 2026-11-11: é dinheiro público
@@ -180,65 +165,13 @@ CLASSES_PROFUNDA_AUTO = (
     "Diligência de órgão de controle", "Aditivo / reprogramação contratual",
     *CLASSES_GERCON_ORCAMENTO, "Elaboração de estudo, projeto ou termo de referência",
 )
-MODELO_DE_PONTA = {"agy": "Gemini 4 Neon (High)", "codex": "gpt-6.3-astra"}  # seleção sem piloto
 INTERNET_NA_PROFUNDA = True     # 🔬 WebFetch de domínios oficiais na análise profunda
-# Limite semanal e análises minuciosas graduais (de fundo, sem ninguém pedir):
-LIMITE_SEMANAL = None           # o plano tem limite semanal? None = pelo plano da conta logada no Claude Code (limite_semanal():
+RETA_FINAL_H = 10
+LENTO_SEG = 3
+CLAUDE_LOGIN = "email"
+PP_JANELA_PADRAO = 0.08  # estimativa para exibir a contabilidade do Claude
 
-                                # Team/Enterprise só têm a janela de 5 h; Pro/Max têm o semanal). True/False força. False desliga o
-                                # teto do dia, a reta final e a estimativa da semana. Se a página de uso voltar a mostrar um
-                                # limite semanal, o robô PAUSA todo uso do Claude e avisa o administrador; o controle da
-                                # semana só liga quando você retomar (/cota retomar ou o botão ▶️ do aviso).
-SEMANAL_LEMBRAR_H = 6           # pausado pelo limite semanal: repete o aviso ao administrador a cada N horas
-RESET_SEMANAL = "sab 13:00"     # reinício do limite semanal (claude.ai → Configurações → Uso). Também por
 
-                                # /cota semana sab 13:00; vazio = o robô aprende quando o limite semanal bater.
-                                # Só vale de reserva: o valor lido no claude.ai (estado/_cota_claude.json) tem preferência.
-# 2026-12-04.10 (dono): teto do uso semanal de cada conta pela virada DELA, contado em noites (é à noite que mais se gasta).
-# Última noite de rotina antes da reta final: até TETO_ULTIMA_NOITE. Cada noite antes dela: um degrau a menos
-# (TETO_ULTIMA_NOITE / noites de rotina na semana = 16 %); de dia vale o degrau da noite que passou.
-TETO_ULTIMA_NOITE = 0.80
-# Reta final: as RETA_FINAL_H horas antes da virada, a qualquer hora, sem a regra da manhã, adiantando a fila de
-# profundas. A primeira metade (uma janela de 5 h) vai até TETO_RETA; a última, até 100 %.
-TETO_RETA = 0.90
-RETA_FINAL_H = 10               # quantas horas antes da virada ela começa. Medida da virada para trás, acompanha
-
-                                # o reinício se o plano mudar de dia (com sab 13:00: começa sexta às 22:00).
-PLANO_AUTO_MIN = 20             # lê o uso do plano sozinho em claude.ai → Configurações → Uso (pelo Chrome do SEI, aba
-
-                                # própria) a cada N min, com o Chrome livre. Precisa do claude.ai logado nesse Chrome. 0 = só /cota.
-PLANO_OCIOSO_MIN = 60           # sem uso do Claude pelo robô desde a última leitura, só relê o plano depois de N min
-
-                                # (cada leitura abre o claude.ai no navegador do robô: pesa no Raspberry)
-PLANO_DEPOIS_MIN = 10           # depois de análises seguidas, no máximo uma leitura a cada N min (salvo perto do limite)
-LENTO_SEG = 3                   # resposta a uma mensagem ou botão que passar disso entra no log para estudo
-PLANO_APOS_ANALISE = True       # lê o plano também depois de cada análise (padrão, profunda, caixa, revisão): registra no
-
-                                # log o uso medido após cada uma e, se foi você quem pediu, informa os limites
-CLAUDE_LOGIN = "email"          # login no claude.ai pelo robô: "email" (o claude.ai manda um código; você responde no
-
-                                # Telegram) ou "google" (usa a conta Google já logada no Chrome do SEI)
-CLAUDE_LOGIN_AUTO = True        # se a leitura achar o claude.ai deslogado, o robô tenta entrar sozinho (no máximo a cada 6 h)
-VIRADA_MIN = 45                 # fim de janela (rotina diurna): nos últimos N minutos de uma janela com sobra,
-VIRADA_MAX = 0                  # 2026-10-30.1: 0 = desligado (de dia, nada automático; era 15). Faz até VIRADA_MAX profundas (as que couberem na sobra; 2 se o tamanho da janela ainda
-VIRADA_SEM_MEDIDA = 2           # não foi medido). Respeita o teto da semana. 0 em VIRADA_MAX desliga.
-PP_JANELA_PADRAO = 0.08         # quanto da semana uma janela de 5 h inteira consome (log de 09/10: ~8 pp). O robô mede
-EFICIENCIA_NOITE = 0.9          # pelas leituras do claude.ai; isto é só o ponto de partida. Eficiência: parte das janelas
-
-                                # noturnas que o robô de fato consegue usar.
-FUNDO_DE_DIA = False            # False = fora da reta final e das viradas, as profundas de fundo só rodam à noite (ROTINA_HORA–ROTINA_FIM)
-
-# Como o fundo decide: compara quanto do limite semanal já foi usado com o teto do dia. O tamanho da semana é aprendido:
-# pelo limite semanal (quando bate), pelas leituras que você manda (/cota semana 35%) e, enquanto não há
-# nenhuma medida, por uma estimativa prudente a partir do tamanho da janela de 5 h.
-PLANO_NOITE_AS = "21:50"        # 2026-11-26.11: lê o uso das contas do Claude e escolhe a ordem da noite (contas_claude.plano_noite);
-                                # a leitura de cada conta já abre a janela de 5 h dela, que vira antes da manhã
-COTA_ABRIR_JANELA_AS = ""      # 2026-11-27.6: desligado; a leitura na virada de 5 h (contas_claude) mantém as janelas abertas. Era "23:55"  # chamada mínima ao Claude nesse horário (nas noites de rotina, antes de ROTINA_HORA): a janela
-
-                                # de 5 h começa junto com a rotina e reinicia ~1h, e cabe outra inteira (1h–6h) antes das 8h.
-                                # Sem isso, a janela só abria depois da varredura (~22h) e a noite rendia uma janela só.
-                                # Não abre se já houver uma janela em curso. Vazio = desligado.
-# Acompanhamento processual (administrador): processos acompanhados, dentro ou fora da caixa.
 ACOMP_ATIVO = True
 RELATORIO_ATIVO = True          # 📊 relatório semanal em PDF (Tufte) para a gestão: semana anterior, de segunda a domingo
 RELATORIO_DIA = 0               # 0 = segunda-feira
@@ -260,13 +193,10 @@ MIDIA_JUNTO_NO_DIA = "2026-11-30"   # dono (29/11): só nesse dia, vídeo instit
 # 🧭 Avaliação semanal dos agentes (2026-10-26.2): no dia do reinício do plano, no início de uma janela nova,
 # um agente de planejamento lê os logs da semana e sugere melhorias (só sugere; /melhorias roda na hora)
 MELHORIA_ATIVA = True
-MELHORIA_APOS_RESET_MIN = 5     # minutos depois do reinício semanal do plano (o robô lê o reinício e acompanha a mudança)
-MELHORIA_DIA = 5                # só para plano sem limite semanal (sem reinício conhecido): 5 = sábado
+MELHORIA_APOS_RESET_MIN = 5
+MELHORIA_DIA = 5                # sábado, quando não há leitura com limite semanal
 MELHORIA_HORA = "13:15"
 MELHORIA_ATE = "23:30"          # horário limite para começar a avaliação
-MELHORIA_JANELA_NOVA_MIN = 15   # "início da nova janela": sem janela em curso, ou janela aberta há até N min
-MELHORIA_MODELO = "opus"        # vazio = diretrizes básicas do agente (CLAUDE_MODELO); preenchido, força o modelo
-MELHORIA_ESFORCO = "medium"     # era "max", que pesava demais: a avaliação roda logo após a virada da semana, com a cota cheia
 TIMEOUT_MELHORIA_MIN = 60
 ACOMP_HORAS = ("07:15", "13:00", "18:00")   # verificações automáticas (só avisa se houver andamento novo)
 ACOMP_DIAS = (0, 1, 2, 3, 4)                # segunda a sexta
@@ -295,7 +225,6 @@ DOM_FIM = "20:00"               # leitura automática que parou: insiste até es
 DOM_MINUTOS = 5                 # de quanto em quanto tempo procura a edição do dia, até ela sair
 DOM_RETOMAR_MINUTOS = 20        # leitura automática que parou (limite do plano, falha): intervalo entre as tentativas
 DOM_LER_SOZINHO = True          # quando a edição sai, o Claude lê o Diário INTEIRO e manda o que importa (usa o plano)
-DOM_MODELO = "opus"             # 2026-11-05.11: Opus (teste de 05/11: ≈0,45% da semana por edição). Vazio = CLAUDE_MODELO
 DOM_HORARIOS_FIXOS = ("12:00", "20:00")   # 2026-10-31.1: sábado, domingo e feriado: procura a edição só nestes horários
 DOM_FIXOS_TOLERANCIA_MIN = 60   # busca do horário fixo que falhou (rede, site): tenta de novo até N min depois
 DOM_TIMEOUT_MIN = 12            # tempo máximo de cada parte da leitura
@@ -423,13 +352,16 @@ def dia_util_da_noite(noite):
     return noite + timedelta(days=1) if _hm(ROTINA_HORA) > _hm(ROTINA_FIM) else noite
 
 
-COTA_LIVRE_TOLERANCIA_MIN = 15  # 2026-11-27.7: janela que vira até 08:15 conta como livre às 08:00 (a virada anda 1–2 min por ciclo)
-TROCAS_ALERTA = (3, 30)         # 2026-11-27.7: 3 trocas automáticas em 30 min = vai-e-vem; aí avisa na hora (o resto vai no relatório)
-PLANO_DIA_AS = "07:55"          # 2026-11-27.6: antes do expediente, passa para a conta do Claude com mais folga na janela de 5 h
 
 
 def chat_atual():
     return getattr(ATUAL, "chat", None) or CHAT_ID
+
+
+def pedido_do_admin():
+    """2026-12-01.5 (dono): trabalho que nasceu de mensagem ou botão do administrador no Telegram (também na thread
+    e na fila de pedidos que ele abriu)."""
+    return bool(getattr(ATUAL, "pedido_admin", False))
 
 
 def chat_de_ia():
@@ -440,12 +372,6 @@ def chat_de_ia():
             chat == CHAT_ID and not pedido_do_admin()):
         return 0
     return chat
-
-
-def pedido_do_admin():
-    """2026-12-01.5 (dono): trabalho que nasceu de mensagem ou botão do administrador no Telegram (também na thread
-    e na fila de pedidos que ele abriu). Esse trabalho ignora as travas do plano em Q.cota_permite."""
-    return bool(getattr(ATUAL, "pedido_admin", False))
 
 
 def env_unidade(sigla=None):

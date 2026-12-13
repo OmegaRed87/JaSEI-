@@ -20,7 +20,6 @@ from zoneinfo import ZoneInfo
 
 import sei_unidades
 from sei_texto import so_digitos
-from jasei import admissao as ADM
 from jasei import nucleo as N
 
 FUSO = ZoneInfo("America/Sao_Paulo")
@@ -184,7 +183,6 @@ def _tokens_codex(conta, area, iniciado, sessoes=None):
 
 def ler_uso(conta, grupo=None, *, forcar=False):
     from jasei import contas_claude as CC
-    from jasei.ia import piloto
 
     perfil = CONTAS[conta]
     if perfil["tipo"] == "codex":
@@ -194,10 +192,7 @@ def ler_uso(conta, grupo=None, *, forcar=False):
         if forcar or not uso or datetime.fromisoformat(uso["lido_em"]) < agora - timedelta(minutes=15):
             _chamada_minima_codex(conta)            # como no Claude: uma chamada curta grava a cota atual
             uso = _uso_codex(conta, _hora_local(datetime.now(FUSO))) or uso
-        if not uso:
-            if not piloto.ligado():
-                ADM.marcar_leitura(conta, falhou=True)
-        else:
+        if uso:
             CC.guardar_uso(conta, uso)
         return uso
 
@@ -206,17 +201,12 @@ def ler_uso(conta, grupo=None, *, forcar=False):
         proc = subprocess.run([str(perfil["bin"]), "usage"], env=env, capture_output=True,
                               text=True, encoding="utf-8", errors="replace", timeout=60)
     except (OSError, subprocess.TimeoutExpired):
-        if not piloto.ligado():
-            ADM.marcar_leitura(conta, falhou=True)
         return None
     grupo_padrao = grupo_uso(conta)
     grupo_alvo = grupo or grupo_padrao
     agora_dt = datetime.now()
     uso = interpretar_uso(proc.stdout, agora_dt, grupo_alvo) if proc.returncode == 0 else None
-    if not uso:
-        if not piloto.ligado():
-            ADM.marcar_leitura(conta, falhou=True)
-    else:
+    if uso:
         CC.guardar_uso(conta, {**uso, "grupo": grupo_alvo}, apenas_grupo=grupo_alvo != grupo_padrao)
         # 2026-12-09 (dono): aproveita a mesma leitura do `agy usage` para atualizar outros grupos de uso.
         for outro_grupo in ("Gemini Models", "Claude and GPT models"):
@@ -604,7 +594,7 @@ def ler_saida_tarefa(area, nome, *, limite=None):
 
 def executar_tarefa(conta, numero, finalidade, prompt, entradas, *, saidas=(), texto_final=False,
                     iniciais=None, painel=None, fundo=False, subpasta_saida=None, acesso_ok=None,
-                    modelo_configurado=None, troca_so_antes=False, modelo_pedido=None,
+                    troca_so_antes=False, modelo_pedido=None,
                     decisao_piloto=None, parar_extra=None, timeout_s=None, esforco=None):
     """Devolve texto e arquivos candidatos. O chamador valida antes da publicação."""
     with tempfile.TemporaryDirectory(prefix="jasei-") as tmp:
@@ -626,7 +616,7 @@ def executar_tarefa(conta, numero, finalidade, prompt, entradas, *, saidas=(), t
                                         esforco=esforco).items() if v is not None}
         codigo, texto, _ = rodar(numero, area, finalidade, conta=conta, painel=painel, fundo=fundo,
                                  avulsa=(prompt, entradas, texto_final), acesso_ok=acesso_ok,
-                                 modelo_configurado=modelo_configurado, troca_so_antes=troca_so_antes, **opcoes)
+                                 troca_so_antes=troca_so_antes, **opcoes)
         if codigo or N.tarefa_interrompida():
             raise ValueError(texto if codigo else "Tarefa interrompida.")
         if texto_final and eh_codex(conta):
@@ -750,12 +740,8 @@ def volta_cota(conta, agora=None, *, grupo=None, cfg=None, membros_legados=None)
 
 
 def modelo(conta, registro=None):
-    """2026-12-04.3 (dono): o slot não fica preso a um modelo; vale o escolhido na tela Contas IA."""
-    from jasei import contas_claude as CC
-
-    registro = CC.ler() if registro is None else registro
-    escolhido = (registro.get("modelos") or {}).get(conta) or CONTAS[conta]["modelo"]
-    return _disponivel_ou_padrao(conta, escolhido)
+    """Modelo padrão do perfil para sondas e identificação do grupo de uso."""
+    return _disponivel_ou_padrao(conta, CONTAS[conta]["modelo"])
 
 
 def _inventario_da_conta(conta):
@@ -775,18 +761,6 @@ def _disponivel_ou_padrao(conta, escolhido):
         return escolhido
     padrao = CONTAS[conta]["modelo"]
     return padrao if padrao in disp else disp[0]
-
-
-def modelo_de_ponta(conta, numero):
-    """2026-12-08.6 (dono): medição com o modelo de ponta do fabricante (Neon no Gemini, Astra no Codex); senão None."""
-    from jasei import analise as AN
-    try:
-        pasta = AN.pasta_do_processo(numero) if numero else None
-    except Exception:
-        return None
-    ponta = N.MODELO_DE_PONTA.get(CONTAS[conta]["tipo"]) if AN.e_modelo_de_ponta(pasta) else None
-    disp = _inventario_da_conta(conta)
-    return None if ponta and disp and ponta not in disp else ponta   # 2026-12-08 (dono): só se a conta tiver
 
 
 def grupo_uso_modelo(id_cli):
@@ -844,11 +818,9 @@ def ligada(conta, registro=None):
 def disponivel(conta, *, grupo=None, cfg=None):
     from jasei.ia import catalogo, piloto
 
-    if piloto.ligado():
-        # 2026-12-09 (dono): com piloto ligado, disponibilidade vem do catálogo.
-        cfg = catalogo.ler_piloto() if cfg is None else cfg
-        return conta in piloto.contas_com_login(cfg) and volta_cota(conta, grupo=grupo, cfg=cfg) is None
-    return ligada(conta) and volta_cota(conta, grupo=grupo) is None
+    # 2026-12-09 (dono): com piloto ligado, disponibilidade vem do catálogo.
+    cfg = catalogo.ler_piloto() if cfg is None else cfg
+    return conta in piloto.contas_com_login(cfg) and volta_cota(conta, grupo=grupo, cfg=cfg) is None
 
 
 def _avisar_chamada(inicio, tipo, conta, escolhido, numero, limite=False, tokens=None, custo=None, janela=None):
@@ -878,13 +850,15 @@ def _consumo_semanal(antes, depois, inicio=None, *, periodo="semana"):
     return None
 
 
-def rodar(numero, pasta, roteiro, *, conta="agy", painel=None, modelo_pedido=None, modelo_configurado=None,
+def rodar(numero, pasta, roteiro, *, conta="agy", painel=None, modelo_pedido=None,
           esforco=None, continuacao="", fundo=False, avulsa=None, acesso_ok=None, troca_so_antes=False, instrucao=None,
           decisao_piloto=None, parar_extra=None, timeout_s=None, ao_iniciar=None):
     from jasei import contas_claude as CC
     from jasei.analise import EsperaIA
     from jasei.ia import catalogo, cotas, piloto
 
+    if not decisao_piloto or not decisao_piloto.get("ok", True) or decisao_piloto.get("conta") != conta:
+        return -3, "COTA_RESERVADA: chamada sem oferta do carrossel", None
     cli = "Codex" if eh_codex(conta) else "Antigravity"
     tarefa = N.tarefa_atual()
     prazo = tarefa.prazo_claude or float("inf")
@@ -894,7 +868,7 @@ def rodar(numero, pasta, roteiro, *, conta="agy", painel=None, modelo_pedido=Non
 
     area = None
     inicio, inicio_real, motivo, resultado = None, None, "", "erro"
-    escolhido = modelo_pedido or modelo_de_ponta(conta, numero) or modelo_configurado or modelo(conta)
+    escolhido = decisao_piloto["id_cli"]
     finalidade = roteiro if avulsa else "triagem" if roteiro == "triar-processo.md" else "analise"
     tipo_uso = "minuciosa" if roteiro == "analisar-minucioso.md" else finalidade
     profundidade = "continuação" if continuacao else "triagem" if finalidade == "triagem" else ""
@@ -962,28 +936,15 @@ def rodar(numero, pasta, roteiro, *, conta="agy", painel=None, modelo_pedido=Non
                     if tentativa:
                         return proc_rc, erro_repeticao, area
                     return -3, "Análise interrompida.", area
-                tipo_sombra = "fundo" if fundo else "minuciosa" if roteiro == "analisar-minucioso.md" else finalidade
-                processo = f"{sei_unidades.ativa()}:{numero}"
-                escopo = "fixa" if modelo_pedido and not fundo else "todas" if N.AGY_MODO == "rodizio" else conta
-                if avulsa and not decisao_piloto:
-                    from jasei import analise as AN
-                    if not AN.slot_avulso_permitido(conta):
-                        raise SlotIndisponivel("Conta sem cota disponível agora.")
                 if not disponivel(conta, grupo=grupo):
                     if tentativa:
                         return proc_rc, erro_repeticao, area
-                    if not piloto.ligado():
-                        ADM.observar("chamada_agy", tipo_sombra, False, conta, "desligada_ou_sem_cota",
-                                     processo=processo, escopo=escopo, fundo_ativo=conta if fundo else None)
                     from jasei import cota_claude as Q, usuarios as US
                     aviso_conta = (f"Conta do {cli} desligada ou sem cota." if US.nivel_de(N.chat_atual()) == "admin"
                                    else Q.aviso_limite_usuario() if volta_cota(conta, grupo=grupo) else "Serviço de análise indisponível.")
                     if avulsa:
                         raise SlotIndisponivel(aviso_conta)
                     return 1, aviso_conta, area
-                if not piloto.ligado():
-                    conta_em_uso.enter_context(ADM.chamada("chamada_agy", tipo_sombra, conta,
-                                                           processo=processo, escopo=escopo, fundo_ativo=conta if fundo else None))
                 TRABALHOS_EM_USO[conta] = (tarefa, tarefa.inicio, uuid.uuid4().hex[:16])
                 EM_USO.add(conta)
                 conta_em_uso.callback(TRABALHOS_EM_USO.pop, conta, None)

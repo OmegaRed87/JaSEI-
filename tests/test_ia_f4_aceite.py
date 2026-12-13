@@ -13,7 +13,7 @@ from unittest.mock import Mock, patch
 
 import sei_bot  # noqa: F401
 import sei_unidades
-from jasei import admissao, analise as AN, antigravity as AG, comandos as CM
+from jasei import analise as AN, antigravity as AG, comandos as CM
 from jasei import contas_claude as CC, cota_claude as Q, nucleo as N, rotinas as RT
 from jasei.ia import catalogo, cotas, historico, piloto
 
@@ -50,8 +50,6 @@ class AceiteFase4(unittest.TestCase):
         self.trocar(N, "tarefa", N.Tarefa())
         self.trocar(N, "analise_da_fila", N.Tarefa())
         self.trocar(N.FP, "pendentes", [])
-        for nome in ("_RESERVAS", "_RECUSAS", "_FALHAS"):
-            self.trocar(admissao, nome, getattr(admissao, nome).copy())
         self.enterContext(patch.dict(N.KILL, ativo=False))
         for nome, valor in {
             "ROTINA_ATIVA": True, "ROTINA_HORA": "22:00", "ROTINA_FIM": "06:00",
@@ -69,7 +67,7 @@ class AceiteFase4(unittest.TestCase):
             def now(cls, tz=None):
                 return teste.agora if tz is None else teste.agora.astimezone(tz)
 
-        for modulo in (AN, CC, Q, RT, admissao, cotas, historico, piloto):
+        for modulo in (AN, CC, Q, RT, cotas, historico, piloto):
             self.trocar(modulo, "datetime", Relogio)
         tempo = Mock(wraps=time)
         tempo.time.side_effect = lambda: self.agora.timestamp()
@@ -114,7 +112,7 @@ class AceiteFase4(unittest.TestCase):
         cfg = catalogo.ler()
         cfg["modelos"]["opus"].update(id_cli=ID_CLI, esforco=ESFORCO)
         catalogo.gravar(cfg)
-        piloto.ligar(True)
+
         self.perfil = self.base / "perfil-conta1"
         N._gravar_json_atomico(self.perfil / ".claude.json", {
             "oauthAccount": {"emailAddress": "conta1@example.test"},

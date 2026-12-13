@@ -165,14 +165,6 @@ class NoiteF4(BaseF4):
         self.assertEqual(self.decidir.call_count, 2)
         self.assertEqual(analisar.call_args.args[0], PRIMEIRA)
 
-    def test_chave_desligada_ignora_espera_salva_pelo_piloto(self):
-        RT.pausar_rotina_ia(AN.EsperaIA(PAUSA, item=NUMERO, etapa="novidades"))
-        self.ativa.return_value = False
-        renovar = self.mock(RT, "ler_uso_de_todas")
-        ocupar = self.mock(N.tarefa, "ocupar")
-        RT.retomar_espera_relogio(VIRADA)
-        renovar.assert_not_called()
-        ocupar.assert_not_called()
 
     def test_recusa_no_meio_do_lote_noturno_e_adiada_depois_dos_itens_validos(self):
         pastas = {n: self.base / n for n in (PRIMEIRA, NUMERO, TERCEIRA)}
@@ -301,7 +293,6 @@ class NoiteF4(BaseF4):
         self.mock(RT, "candidatos_minuciosa", return_value=[("DIRPPO", n) for n in numeros])
         self.mock(RT, "_candidatos_da_unidade", return_value=numeros)
         self.mock(RT.FP, "ceder", return_value=True)
-        self.mock(RT.Q, "contar_fundo")
         executar = self.mock(AN, "analisar_processo_agora", side_effect=lambda n, *_a, **_kw: (
             (False, AN.EsperaIA(PAUSA, item=n)) if n == NUMERO else (True, "")))
 
@@ -316,7 +307,6 @@ class NoiteF4(BaseF4):
         self.mock(RT, "candidatos_minuciosa", return_value=[("DIRPPO", n) for n in numeros])
         self.mock(RT, "_candidatos_da_unidade", return_value=numeros)
         self.mock(RT.FP, "ceder", return_value=True)
-        self.mock(RT.Q, "contar_fundo")
         executar = self.mock(AN, "analisar_processo_agora", side_effect=lambda n, *_a, **_kw: (
             (True, "") if n == numeros[-1] else (False, AN.EsperaIA(PAUSA, item=n))))
 

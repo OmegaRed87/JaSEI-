@@ -30,7 +30,6 @@ class AdminIATests(unittest.TestCase):
             patch.object(N, "editar", return_value=50),
             patch.object(N, "api", return_value={"ok": True}),
             patch.object(N, "registrar"),
-            patch.object(admin, "piloto", None),
         ):
             p.start()
             self.addCleanup(p.stop)
@@ -67,7 +66,7 @@ class AdminIATests(unittest.TestCase):
             patch.object(US, "avisar_bloqueio") as avisar,
         ):
             admin.tela()
-            admin.tratar_botao("piloto", 10)
+            admin.tratar_botao("ver", 10)
             self.assertEqual(2, avisar.call_count)
 
     @patch.multiple("jasei.nucleo", ROTINA_DIAS=(6, 0, 1, 2, 3), ROTINA_FERIADOS=False)   # calendário antigo (dom–qui)
@@ -86,7 +85,6 @@ class AdminIATests(unittest.TestCase):
             }
         with (
             patch.object(cotas, "leituras", return_value=leituras_sim),
-            patch.object(admin, "_piloto_mod", return_value=SimpleNamespace(ligado=lambda: True)),
             patch.object(N, "enviar", return_value=50) as enviar,
         ):
             admin.tela(agora=AGORA)
@@ -141,33 +139,6 @@ class AdminIATests(unittest.TestCase):
         self.assertIn(chave, cfg["camadas"]["ponta"])
         self.assertIn(("agy", chave), catalogo.ofertas(cfg, "minuciosa", inv))
 
-    def test_chave_do_piloto_chama_piloto_ligar(self):
-        estado = {"ativo": False}
-
-        class PilotoMock:
-            @staticmethod
-            def ligado():
-                return estado["ativo"]
-
-            @staticmethod
-            def ligar(valor):
-                estado["ativo"] = bool(valor)
-
-        piloto_spy = SimpleNamespace(
-            ligado=MagicMock(side_effect=PilotoMock.ligado),
-            ligar=MagicMock(side_effect=PilotoMock.ligar),
-        )
-        with (
-            patch.object(admin, "piloto", piloto_spy),
-            patch.object(cotas, "leituras", return_value={}),
-            patch.object(N, "enviar", return_value=50) as enviar,
-            patch.object(N, "editar", return_value=50) as editar,
-        ):
-            admin.tela(agora=AGORA)
-            self.assertIn("🎠 Desligado · vale a escolha do modo anterior.", enviar.call_args.args[0])
-            admin.tratar_botao("piloto", 50)
-            piloto_spy.ligar.assert_called_once_with(True)
-            self.assertIn("🎠 Ligado · escolho conta, modelo e esforço a cada chamada.", editar.call_args.args[1])
 
     def test_ler_uso_agora_chama_atualizar_uso_em_thread(self):
         class ThreadSincrona:

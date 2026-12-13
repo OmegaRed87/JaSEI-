@@ -155,11 +155,12 @@ class RevisaoCodexTests(unittest.TestCase):
             self.assertEqual([], dom.dom_palavras_de(99))
 
     def test_execucao_claude_interrompida_antes_do_subprocesso_nao_conta_uso(self):
-        with patch.object(analise, "_rodar_claude", return_value=(-3, "Análise interrompida.", None)), \
-             patch.object(analise, "corte_de_memoria", return_value=None), \
-             patch.object(analise.RT, "tem_internet", return_value=True), \
-             patch.object(analise.Q, "cota_permite", return_value=(True, "")), \
-             patch.object(analise.Q, "registrar_uso_claude") as uso:
+        with (
+            patch.object(analise, '_rodar_claude', return_value=(-3, 'Análise interrompida.', None)),
+            patch.object(analise, 'corte_de_memoria', return_value=None),
+            patch.object(analise.RT, 'tem_internet', return_value=True),
+            patch.object(analise.Q, 'registrar_uso_claude') as uso,
+        ):
             self.assertEqual(-3, analise.rodar_claude("teste", tipo="triagem")[0])
         uso.assert_not_called()
 
@@ -172,19 +173,6 @@ class RevisaoCodexTests(unittest.TestCase):
             rotinas.minuciosa_continua()
             self.assertTrue(rotinas.MINUC["parar"])
 
-    def test_trava_de_processo_cobre_carimbo_do_lote(self):
-        arq = self.pasta / "caixa" / "2026-11-28" / "26.1" / "analise.json"
-        arq.parent.mkdir(parents=True)
-        arq.write_text("{}")
-        trava = rotinas.trava_processo(arq.parent.name)
-
-        def carimbar(*args, **kwargs):
-            self.assertTrue(trava.locked())
-
-        with patch.object(sei_unidades, "raiz", return_value=self.pasta), \
-             patch.object(analise, "carimbar_arquivo", side_effect=carimbar) as fn:
-            analise.carimbar_lote(0)
-        fn.assert_called_once()
 
     def test_banco_de_exigencias_em_pasta_nova(self):
         banco = self.pasta / "estado" / "exigencias.md"
@@ -204,20 +192,12 @@ class RevisaoCodexTests(unittest.TestCase):
 
     def test_parada_bloqueia_verificacao_de_cota_da_vaga_principal(self):
         tarefa = Mock(parar=True, prazo_claude=None)
-        with patch.object(analise.N, "tarefa_atual", return_value=tarefa), \
-             patch.object(analise.Q, "cota_permite") as permitir:
+        with (patch.object(analise.N, "tarefa_atual", return_value=tarefa),
+              patch.object(analise.piloto, "validar_claude") as validar,
+              analise.usar_claude_pedido({"slot": "conta1", "piloto": {"id_cli": "sonnet"}})):
             self.assertEqual(-3, analise.rodar_claude("teste", tipo="triagem")[0])
-        permitir.assert_not_called()
+        validar.assert_not_called()
 
-    def test_relogio_de_contas_aguarda_parada_total(self):
-        from jasei import cota_claude
-
-        with patch.dict(cota_claude.N.KILL, ativo=True), \
-             patch.object(cota_claude, "assinatura_login") as assinatura, \
-             patch.object(cota_claude.time, "sleep", side_effect=KeyboardInterrupt):
-            with self.assertRaises(KeyboardInterrupt):
-                cota_claude.relogio_conta()
-        assinatura.assert_not_called()
 
     def test_pergunta_seguinte_roda_mesmo_se_aviso_anterior_falhar(self):
         from jasei import pergunte
@@ -476,7 +456,7 @@ class RevisaoCodexTests(unittest.TestCase):
             return True
 
         with patch.object(cota_claude, "_ler_plano_auto", side_effect=ler) as leitura:
-            self.assertTrue(cota_claude.ler_plano_auto(forcar=True))
+            self.assertTrue(cota_claude.ler_plano_auto())
         leitura.assert_called_once()
         self.assertFalse(cota_claude.PLANO["rodando"])
 
@@ -632,18 +612,21 @@ class RevisaoCodexTests(unittest.TestCase):
         tarefa.ocupar("análise da caixa")
         numero = "26.18.000000001-0"
         fila = {numero: {"motivo": "movimentação"}}
-        with patch.object(analise.N, "tarefa_atual", return_value=tarefa), \
-             patch.dict(analise.RT.ROTINA, em_curso=True, analisando_caixas=False), \
-             patch.dict(analise.N.KILL, ativo=False), patch.object(analise.RT, "gravar_rotina"), \
-             patch.object(analise, "_analisar_caixa_em_lotes"), patch.object(analise.N, "Painel"), \
-             patch.object(analise, "ler_fila_da_noite", side_effect=lambda: fila.copy()), \
-             patch.object(analise, "pendentes_da_noite", return_value=[numero]), \
-             patch.object(analise, "arq_fila_noite", return_value=self.pasta / "fila.json"), \
-             patch.object(analise, "fim_da_noite", return_value=datetime(2026, 11, 29, 5)), \
-             patch.object(analise, "dentro_da_rotina", return_value=True), \
-             patch.object(analise.CC, "permite_com_troca", return_value=(True, "")), \
-             patch.object(analise, "analisar_processo_agora", return_value=(True, "")) as analisar, \
-             patch.object(analise.N, "em_thread") as continuar:
+        with (
+            patch.object(analise.N, 'tarefa_atual', return_value=tarefa),
+            patch.dict(analise.RT.ROTINA, em_curso=True, analisando_caixas=False),
+            patch.dict(analise.N.KILL, ativo=False),
+            patch.object(analise.RT, 'gravar_rotina'),
+            patch.object(analise, '_analisar_caixa_em_lotes'),
+            patch.object(analise.N, 'Painel'),
+            patch.object(analise, 'ler_fila_da_noite', side_effect=lambda: fila.copy()),
+            patch.object(analise, 'pendentes_da_noite', return_value=[numero]),
+            patch.object(analise, 'arq_fila_noite', return_value=self.pasta / 'fila.json'),
+            patch.object(analise, 'fim_da_noite', return_value=datetime(2026, 11, 29, 5)),
+            patch.object(analise, 'dentro_da_rotina', return_value=True),
+            patch.object(analise, 'analisar_processo_agora', return_value=(True, '')) as analisar,
+            patch.object(analise.N, 'em_thread') as continuar,
+        ):
             analise.analisar_caixa_em_lotes(manter_tarefa=True)
         analisar.assert_called_once_with(numero, ANY)
         self.assertEqual({"processos": {}}, json.loads((self.pasta / "fila.json").read_text()))

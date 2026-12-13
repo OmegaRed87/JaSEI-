@@ -24,42 +24,20 @@ class CotaPrivada(TestCase):
               patch.object(CM.FP, "linhas", return_value=[]),
               patch.object(N, "modulo_resumo", return_value=SimpleNamespace()),
               patch.object(Q, "ler_cota", return_value={}),
-              patch.object(Q, "cota_permite", return_value=(False, "teto 70% de conta@email")),
-              patch.object(Q, "horario_para_tentar", return_value=None),
               patch.object(N, "enviar") as enviar):
             CM.cmd_status()
         texto = enviar.call_args.args[0]
         self.assertIn("Uma análise de IA em andamento", texto)
-        self.assertIn("Este pedido precisa esperar", texto)
+        self.assertIn("Confiro se a análise pode começar", texto)
         for privado in ("%", "conta@email", "Gemini", "Codex", "teto"):
             self.assertNotIn(privado, str(enviar.call_args))
 
-    def test_virada_mais_proxima_das_contas_que_podem_rodar(self):
-        agora = datetime(2026, 12, 5, 10)
-        contas = {"ativo": "conta1", "auto": True, "perfis": [
-            {"id": f"conta{i}"} for i in range(1, 5)], "gemini_desligadas": ["conta3"],
-            "uso": {
-                "conta1": {"sessao_pct": 1.0, "sessao_reinicia": "2026-12-05T10:10",
-                           "semana_pct": 1.0, "semana_reinicia": "2026-12-06T09:00"},
-                "conta2": {"sessao_pct": 1.0, "sessao_reinicia": "2026-12-05T11:00"},
-                "conta3": {"sessao_pct": 1.0, "sessao_reinicia": "2026-12-05T10:05"},
-                "conta4": {"sessao_pct": 1.0, "sessao_reinicia": "2026-12-05T10:08"},
-            }}
-        with (patch.object(Q.CC, "ler", return_value=contas),
-              patch.object(Q.CC, "identidade", return_value={"email": "teste@example.org"}),
-              patch.object(Q.CC, "restricao", side_effect=lambda pid, _: "só à noite" if pid == "conta4" else ""),
-              patch.object(Q.CC, "_cota_salva", return_value={})):
-            self.assertEqual(Q.horario_para_tentar(agora), datetime(2026, 12, 5, 11, 5))
-            self.assertIn("às <b>11:05</b>.", Q.aviso_limite_usuario(agora))
-            contas["uso"].clear()
-            self.assertEqual(Q.aviso_limite_usuario(agora),
-                             "⏳ Este pedido precisa esperar. Tente de novo mais tarde.")
 
     def test_explicar_claude_por_nivel(self):
         for saida in ("COTA_RESERVADA: conta 1 no teto semanal (80%)", "You hit your usage limit"):
             with self.subTest(saida=saida), patch.object(Q, "aviso_limite_usuario", return_value="aviso padrão"):
                 with patch.object(Q.US, "nivel_de", return_value="diretor"):
-                    self.assertEqual(Q.explicar_claude(1, saida), "aviso padrão")
+                    self.assertIn("limite" if Q.limite_do_plano(saida) else "aviso padrão", Q.explicar_claude(1, saida))
                 with patch.object(Q.US, "nivel_de", return_value="admin"):
                     self.assertIn("Claude", Q.explicar_claude(1, saida))
 
@@ -118,7 +96,6 @@ class ResumoDaNoite(TestCase):
               patch.object(RT, "montar_resumo_noite", return_value=["Contas", "Análises", "Manutenção"]) as montar,
               patch.object(Q, "ler_cota", return_value={}),
               patch.object(Q, "inicio_da_semana", return_value=None),
-              patch.object(Q, "fundo_permite", return_value=(True, "")),
               patch.object(N, "ATUAL", type(N.ATUAL)()),
               patch.object(N, "tarefa", N.Tarefa()),
               patch.object(N, "Painel"),
@@ -139,11 +116,3 @@ class ResumoDaNoite(TestCase):
         self.assertEqual([b["text"] for linha in linhas for b in linha],
                          ["📋 Novidades", "🔎 Revisões", "📋 Registro", "📥 Caixa", "🏠 Início"])
         self.assertTrue(all(len(linha) <= 2 for linha in linhas))
-
-
-class ModeloDaMinuciosa(TestCase):
-    def test_nao_depende_de_variaveis_da_analise(self):
-        # 05/12: a marcação "continuação" foi parar dentro de modelo_da_minuciosa e quebrava toda aprofundada
-        from jasei import analise as AN
-        with patch.object(AN.CC, "modelo_fixo", return_value="sonnet"):
-            self.assertEqual(AN.modelo_da_minuciosa("26.18.000000000-0"), "sonnet")

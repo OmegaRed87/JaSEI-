@@ -31,29 +31,6 @@ class Revisao(unittest.TestCase):
         self.assertIn('somente as folhas abertas no campo "pranchas"', extracao)
         self.assertIn("abra TODAS as pranchas", extracao)
 
-    def test_b1_minuciosa_respeita_so_o_limite_real(self):
-        # dono, 26/11/2026: 🔬 Aprofundar todas ignora a pausa semanal; só o reinício informado pelo Claude segura
-        with patch.object(Q, "ler_cota", return_value={"semanal": "pausa"}), patch.dict(RT.MINUC):
-            self.assertTrue(RT._cota_minuciosa_de_fundo("continua"))
-            self.assertFalse(RT._cota_minuciosa_de_fundo("fundo"))
-        bloqueios = ({"bloqueado_ate": (datetime.now() + timedelta(hours=1)).isoformat()},)
-        with patch.dict(N.KILL, ativo=False), patch.object(N, "PROTEGER_COTA", True), patch.dict(RT.FUNDO), \
-                patch.object(N, "evento"), patch.dict(RT.MINUC), \
-                patch.object(AN, "instrucao_de", return_value="simulada"), \
-                patch.object(AN, "comando_claude", return_value=["simulado"]), \
-                patch.object(AN, "ambiente_claude", return_value={}), \
-                patch.object(N, "cwd_claude", return_value=Path.cwd()), \
-                patch.object(AN, "pasta_do_processo", return_value=None), \
-                patch.object(Q, "registrar_uso_claude"), TemporaryDirectory() as pasta, \
-                patch.object(RT.CC, "trocar_se_esgotada", return_value=None), \
-                patch.object(RT.subprocess, "Popen") as iniciar:
-            iniciar.return_value.communicate.return_value = ("", "")
-            iniciar.return_value.returncode = 0
-            for cota in bloqueios:
-                with self.subTest(cota=cota), patch.object(Q, "ler_cota", return_value=cota):
-                    self.assertEqual(RT._minuciosa_de_fundo(Mock(), "SINTETICO", "continua", Path(pasta)), "reservada")
-                    iniciar.assert_not_called()
-                    self.assertIn("limite", RT.MINUC["situacao"])
 
     def test_b2_fila_revalida_pausa_no_chat_do_remetente(self):
         mensagens = []
@@ -68,10 +45,8 @@ class Revisao(unittest.TestCase):
             N.tarefa.ocupar("rotina")
             P.responder_ja_sei("segunda")
             worker = P.FP.worker
-            with (patch.object(Q, "pausa_semanal", return_value=True),
-                  patch.object(Q, "horario_para_tentar", return_value=None)):
-                N.tarefa.liberar()
-                worker.join(timeout=3)
+            N.tarefa.liberar()
+            worker.join(timeout=3)
             self.assertFalse(worker.is_alive())
             # 2026-12-07 (dono): a pausa semanal é do Claude; a pergunta segue para a escolha de IA com cota.
             responder.assert_called_once_with("segunda")
@@ -86,36 +61,21 @@ class Revisao(unittest.TestCase):
         with TemporaryDirectory() as pasta:
             raiz = Path(pasta)
             (raiz / "eventos.jsonl").write_text(json.dumps(evento), encoding="utf-8")
-            with patch.object(N, "BASE", raiz), patch.object(N, "PASTA_LOGS", raiz), \
-                    patch.object(N, "ARQ_ATIVIDADE", raiz / "atividade.jsonl"), \
-                    patch.object(RT.subprocess, "run", return_value=Mock(stdout=journal)), \
-                    patch.object(Q, "ler_cota", return_value={}), patch.object(Q, "linha_leitura_plano", return_value=""), \
-                    patch.object(Q, "linhas_cota", return_value=[]), ZipFile(RT.gerar_log_estudo()) as dossie:
+            with (
+                patch.object(N, 'BASE', raiz),
+                patch.object(N, 'PASTA_LOGS', raiz),
+                patch.object(N, 'ARQ_ATIVIDADE', raiz / 'atividade.jsonl'),
+                patch.object(RT.subprocess, 'run', return_value=Mock(stdout=journal)),
+                patch.object(Q, 'ler_cota', return_value={}),
+                patch.object(Q, 'linhas_tetos_por_conta', return_value=[]),
+                ZipFile(RT.gerar_log_estudo()) as dossie,
+            ):
                 for nome in ("eventos_7dias.jsonl", "journal_72h.txt", "resumo.md"):
                     with self.subTest(nome=nome):
                         self.assertNotIn(marca.encode(), dossie.read(nome))
                 self.assertEqual(json.loads(dossie.read("eventos_7dias.jsonl"))["codigo"], 1)
                 self.assertIn(b"Falha operacional", dossie.read("journal_72h.txt"))
 
-    def test_b3_minuciosa_registra_codigo_sem_saida_livre(self):
-        marca = "CONTEUDO_SINTETICO"
-        proc = Mock(returncode=1)
-        proc.communicate.return_value = (marca, "")
-        saida = io.StringIO()
-        with TemporaryDirectory() as pasta, redirect_stdout(saida), patch.dict(N.KILL, ativo=False), \
-                patch.dict(RT.FUNDO), patch.dict(RT.MINUC), patch.object(Q, "ler_cota", return_value={}), \
-                patch.object(Q, "registrar_uso_claude"), patch.object(N, "evento") as evento, \
-                patch.object(RT, "falha_de_conexao", return_value=False), \
-                patch.object(N, "cwd_claude", return_value=Path(pasta)), \
-                patch.object(AN, "instrucao_de", return_value="simulada"), \
-                patch.object(AN, "comando_claude", return_value=["simulado"]), \
-                patch.object(AN, "ambiente_claude", return_value={}), \
-                patch.object(AN, "pasta_do_processo", return_value=None), \
-                patch.object(RT.subprocess, "Popen", return_value=proc):
-            RT._minuciosa_de_fundo(Mock(), "SINTETICO", "continua", Path(pasta))
-            self.assertNotIn(marca, str(evento.call_args_list))
-            self.assertNotIn(marca, saida.getvalue())
-            self.assertEqual(evento.call_args.kwargs["codigo"], 1)
 
     def test_c1_recobrimento_parcial_em_ambas_as_pontas(self):
         trecho = dict(pv_mont="PV1", pv_jus="Lançamento", extensao=40, cota_fundo_mont=100,

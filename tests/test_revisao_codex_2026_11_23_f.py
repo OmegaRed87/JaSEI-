@@ -41,23 +41,6 @@ class Revisao11(unittest.TestCase):
         self.assertIn("NBR 8890:2020", regra)
         self.assertIn("texto integral", regra)
 
-    def test_b1_teto_inclui_consumo_local_e_previsao(self):
-        agora = datetime(2026, 11, 23, 14)
-        estado = {
-            "inicio": "2026-11-23T12:00",
-            "fim": "2026-11-23T17:00",
-            "obs_janela": [100.0],
-            "leituras_janela": [
-                {"em": "2026-11-23T13:50", "fim": "2026-11-23T17:00", "pct": .69},
-                {"em": "2026-11-23T13:59", "fim": "2026-11-23T18:00", "pct": .01},
-            ],
-            "uso": [["2026-11-23T13:55:00", 2.0, "analise"]],
-        }
-        with patch.object(cota, "ler_cota", return_value=estado), patch.object(cota, "pausa_semanal", return_value=None):
-            self.assertFalse(cota.cota_permite(agora, regra_manha=False)[0])
-            estado["uso"].clear()
-            self.assertFalse(cota.cota_permite(agora, previsto=2.0, regra_manha=False)[0])
-            self.assertTrue(cota.cota_permite(agora, regra_manha=False)[0])
 
     def test_b2_mescla_rele_analise_publicada_sob_a_trava(self):
         numero = "26.18.000000001-4"

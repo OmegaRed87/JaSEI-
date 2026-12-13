@@ -177,8 +177,6 @@ class CaixasIguaisTests(unittest.TestCase):
               patch.object(CM, "varredura_rodando", return_value=False),
               patch.object(RT, "rotina_continuar", side_effect=lambda **_: linha.append(("profundas",))),
               patch.dict(RT.ROTINA, em_curso=False),
-              patch.object(RT.Q, "ler_cota"), patch.object(RT.Q, "teto_semana", return_value=None),
-              patch.object(RT.Q, "na_reta_final", return_value=False),
               patch.object(RT, "datetime", wraps=datetime) as relogio):
             relogio.now.return_value = inicio
             RT._rotina_noturna()
@@ -247,7 +245,7 @@ class CaixasIguaisTests(unittest.TestCase):
             RT.varrer_na_rotina()
         coleta.assert_not_called()
         continua.assert_called_once_with(da_fila=True)
-        self.assertEqual(vistos, [(s, {"tarefa_ocupada": True, "recuperacao_diurna": False}, True) for s in UNIDADES])
+        self.assertEqual(vistos, [(s, {"tarefa_ocupada": True, "recuperacao_diurna": False, "progresso": set()}, True) for s in UNIDADES])
 
     def test_kill_durante_a_leitura_impede_as_proximas_caixas(self):
         def coleta(*args, **kwargs):
@@ -273,41 +271,13 @@ class CaixasIguaisTests(unittest.TestCase):
             return True, ""
 
         esperado = [(s, NUMERO) for s in UNIDADES]
-        with (patch.object(RT, "_candidatos_da_unidade", side_effect=listar),
-              patch.object(AN, "dentro_da_rotina", return_value=True),
-              patch.object(AN, "analisar_processo_agora", side_effect=analisar),
-              patch.object(RT.CC, "rever_noite"),
-              patch.object(RT.CC, "permite_com_troca", return_value=(True, "")),
-              patch.object(RT.Q, "plano_atualizado"),
-              patch.object(RT.Q, "janela_atual"),
-              patch.object(RT.Q, "fundo_permite", return_value=(True, "")),
-              patch.object(RT.Q, "contar_fundo")):
+        with (
+            patch.object(RT, '_candidatos_da_unidade', side_effect=listar),
+            patch.object(AN, 'dentro_da_rotina', return_value=True),
+            patch.object(AN, 'analisar_processo_agora', side_effect=analisar),
+            patch.object(RT.Q, 'janela_atual'),
+        ):
             self.assertEqual(RT.candidatos_minuciosa(), esperado)
             self.assertEqual(candidatos, UNIDADES)
             self.assertEqual(RT.aprofundar_ate_o_fim(Mock()), (4, 4))
         self.assertEqual(analisados, esperado)
-
-    def test_fundo_confere_triagem_em_ordem_e_usa_a_unidade_do_candidato(self):
-        vistas = []
-
-        def contar():
-            vistas.append(U.ativa())
-            return 0
-
-        with (patch.object(RT.time, "sleep", side_effect=[None, StopIteration]),
-              patch.dict(RT.ROTINA, em_curso=False),
-              patch.dict(RT.MINUC, ativa=False),
-              patch.dict(RT.FUNDO, atual=""),
-              patch.object(N, "ANALISE_ATIVA", True),
-              patch.object(AN, "achar_claude", return_value=True),
-              patch.object(AN, "contar_sem_analise", side_effect=contar),
-              patch.object(CM, "fundo_pausado_ate", return_value=0),
-              patch.object(RT.Q, "plano_atualizado"),
-              patch.object(RT.Q, "fundo_permite", return_value=(True, "")),
-              patch.object(RT.Q, "cota_permite", return_value=(True, "")),
-              patch.object(RT.Q, "janela_atual", return_value=None),
-              patch.object(RT, "candidatos_minuciosa", return_value=[("GERCON", NUMERO)]),
-              patch.object(RT, "minuciosa_de_fundo", side_effect=lambda *_: vistas.append(U.ativa()))):
-            with self.assertRaises(StopIteration):
-                RT.laco_fundo()
-        self.assertEqual(vistas, UNIDADES + ["GERCON"])

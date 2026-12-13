@@ -25,7 +25,6 @@ from datetime import date, datetime, timedelta
 from itertools import islice
 from pathlib import Path
 
-import jasei.admissao as ADM
 import jasei.antigravity as AG
 import jasei.fila_pedidos as FP
 import jasei.nucleo as N  # noqa: E402,F401
@@ -216,7 +215,7 @@ def espera_rotina_ativa(espera):
         return False
     etapa = espera.get("etapa")
     if etapa in ("varredura", "analise", "novidades", "fila"):
-        return AN.piloto.no_piloto("analise")
+        return True
     tarefa = {"triagem": "triagem", "saidas": "revisao", "profundas": "minuciosa", "pontos": "conferencia"}.get(etapa)
     return bool(tarefa and AN.piloto.no_piloto(tarefa))
 
@@ -407,14 +406,7 @@ def avisar_rotina_em_curso(chat):
            html=True, chat=chat)
 
 
-# Duas formas, ambas pelas mesmas regras do plano (cota_permite: limite esgotado e regra da manhã):
-#  - fundo gradual (laco_fundo, automático): à noite, enquanto o uso da semana estiver abaixo do teto do dia; a
-#    qualquer hora, nos últimos VIRADA_MIN min de uma janela de 5 h com sobra (viradas); na reta final (rotina da
-#    véspera do reinício semanal), tudo o que sobrar. A rotina faz as suas pela mesma regra (aprofundar_ate_o_fim).
-#  - contínua (🔬 Aprofundar todas, /minuciosa ou /profunda, administrador): sem as travas do plano (dono, 26/11/2026;
-#    a 2026-11-22.7 tinha posto de volta a pausa semanal e o teto da janela): não segue o teto da semana nem da
-#    janela de 5 h, a previsão de consumo, a regra da manhã, a pausa semanal, a rotina ou outra tarefa. Só espera
-#    quando o limite do plano acabou de fato. Cada processo segue com o teto de consumo (TETO_CONSUMO_PROFUNDA_AUTO).
+# Estado da análise aprofundada contínua.
 MINUC_TRAVA = threading.Lock()
 MINUC = {"ativa": False, "parar": False, "feitos": 0, "falhas": 0, "atual": "", "fila": 0, "inicio": 0.0,
          "proc": None, "msg": None, "situacao": ""}
@@ -458,11 +450,7 @@ def _painel_minuc(final=False):
              + (f"\n🔎 Agora: {MINUC['atual']}\n" if MINUC["atual"] and not final else "")
              + (f"💬 {MINUC['situacao']}\n" if MINUC["situacao"] and not final else "")
              + f"\n🕒 Tempo: {N.duracao(time.time() - MINUC['inicio'])}\n\n"
-             + ("<i>Confiro os limites antes de cada análise. Se a próxima precisar esperar, guardo o lugar na fila.</i>"
-                if AN.piloto.no_piloto("minuciosa") else
-                "<i>Usam o limite do plano sem as pausas que poupam a semana e a janela de 5 h, junto com a rotina e as "
-             f"outras tarefas. Só esperam quando nenhuma conta de IA tem limite (tento de novo a cada "
-             f"{N.ROTINA_ESPERA_LIMITE_MIN} min).</i>"))
+             + "<i>Confiro os limites antes de cada análise. Se a próxima precisar esperar, guardo o lugar na fila.</i>")
     painel = MINUC["painel"]
     if final:
         painel.concluir(texto.split("\n", 1)[1], "🔬")
@@ -743,18 +731,17 @@ def porte_lote_minuciosa(pasta, pendentes):
 
 
 def estado_minuciosa(numero, pasta, ids):
-    if AN.piloto.no_piloto(TAREFA_MINUCIOSA):
-        from jasei.ia import etapas
+    from jasei.ia import etapas
 
-        manifesto = etapas.ler(numero, TAREFA_MINUCIOSA)
-        if manifesto:
-            # 13/12/2026 (dono): a fila pode retomar uma análise em curso sem reler toda a coleta.
-            if (manifesto.get("assinatura_insumos") is None
-                    or manifesto.get("sem_avanco", 0) < CONTINUACOES_SEM_AVANCO):
-                return "continuar"
-            if manifesto.get("assinatura_insumos") != inventario_minuciosa(pasta):
-                return "documento_novo"
-            return "esgotada"
+    manifesto = etapas.ler(numero, TAREFA_MINUCIOSA)
+    if manifesto:
+        # 13/12/2026 (dono): a fila pode retomar uma análise em curso sem reler toda a coleta.
+        if (manifesto.get("assinatura_insumos") is None
+                or manifesto.get("sem_avanco", 0) < CONTINUACOES_SEM_AVANCO):
+            return "continuar"
+        if manifesto.get("assinatura_insumos") != inventario_minuciosa(pasta):
+            return "documento_novo"
+        return "esgotada"
     return estado_parcial(numero, ids)
 
 
@@ -1211,7 +1198,7 @@ def limpar_parcial(numero):
     arq_parcial(numero).unlink(missing_ok=True)
 
 
-def minuciosa_de_fundo(numero, origem="fundo", *, so_gemini=False):
+def minuciosa_de_fundo(numero, origem="fundo"):
     """Uma análise profunda fora da fila de tarefas (não ocupa o robô). Confere antes se o processo ainda
     precisa dela. Devolve "ok", "limite", "pulado" ou "erro"."""
     vaga = N.analise_de_fundo
@@ -1220,12 +1207,12 @@ def minuciosa_de_fundo(numero, origem="fundo", *, so_gemini=False):
         return "parado"
     try:
         with N.usar_tarefa(vaga):
-            return _minuciosa_de_fundo_com_vaga(numero, origem, so_gemini=so_gemini)
+            return _minuciosa_de_fundo_com_vaga(numero, origem)
     finally:
         vaga.liberar()
 
 
-def _minuciosa_de_fundo_com_vaga(numero, origem, *, so_gemini=False):
+def _minuciosa_de_fundo_com_vaga(numero, origem):
     with FUNDO_TRAVA, trava_processo(numero):
         r = N.modulo_resumo()
         pasta = AN.pasta_do_processo(numero)
@@ -1244,7 +1231,7 @@ def _minuciosa_de_fundo_com_vaga(numero, origem, *, so_gemini=False):
         FUNDO["chave"] = _chave_processo(numero)
         try:
             while True:
-                res = _minuciosa_de_fundo(r, numero, origem, pasta, so_gemini=so_gemini)
+                res = _minuciosa_de_fundo(r, numero, origem, pasta)
                 if res != "conexao":
                     return res
                 opcoes = {"parar": lambda: MINUC["parar"]} if origem == "continua" else {}
@@ -1256,75 +1243,13 @@ def _minuciosa_de_fundo_com_vaga(numero, origem, *, so_gemini=False):
             FUNDO["chave"] = None
 
 
-def _leitura_velha_com_teto(pid, agora=None, minutos=3):
-    """Há regra do dono com teto para a conta e o uso gravado tem mais de `minutos`."""
-    d = CC.ler()
-    r = (d.get("restricoes") or {}).get(pid) or {}
-    if r.get("sessao_max") is None and r.get("semana_max") is None:
-        return False
-    try:
-        lido = datetime.fromisoformat(((d.get("uso") or {}).get(pid) or {}).get("lido_em") or "")
-    except (TypeError, ValueError):
-        return True
-    return (agora or datetime.now()) - lido > timedelta(minutes=minutos)
-
-
-def _cota_minuciosa_de_fundo(origem):
-    if origem == "continua":            # 🔬 Aprofundar todas (dono, 26/11/2026): sem as travas do plano; só o limite real
-        if CC.arq().exists() and _leitura_velha_com_teto(CC.ativo()):
-            CC.ler_uso(CC.ativo())      # 2026-11-29.2: a regra do dono conferida com a leitura antiga deixou passar de 70 %
-        mot_r = CC.restricao(CC.ativo()) if CC.arq().exists() else ""
-        if mot_r:                       # 2026-11-28.7: regra temporária da conta (teto por conta do dono): troca ou espera
-            if CC.trocar_se_esgotada(previsto=Q.custo_previsto("minuciosa"), regra_manha=False, so_limite_real=True):
-                return True
-            MINUC["situacao"] = mot_r
-            return False
-        # 2026-11-30: sem os tetos do plano, mas não começa a chamada que não cabe no limite real (pct + previsto)
-        pode, mot = Q.cota_permite(previsto=Q.custo_previsto("minuciosa"), regra_manha=False, so_limite_real=True)
-        if not pode:
-            if CC.trocar_se_esgotada(previsto=Q.custo_previsto("minuciosa"), regra_manha=False, so_limite_real=True):
-                return True
-            MINUC["situacao"] = mot
-            return False
-        try:
-            volta = datetime.fromisoformat(Q.ler_cota().get("bloqueado_ate") or "")
-        except (TypeError, ValueError):
-            return True
-        if volta <= datetime.now():
-            return True
-        if CC.trocar_se_esgotada(previsto=Q.custo_previsto("minuciosa"), regra_manha=False, so_limite_real=True):
-            return True                     # outra conta do Claude sem o limite batido: segue sem esperar
-        MINUC["situacao"] = f"A próxima análise aguarda uma IA disponível. Previsão: {Q.quando_tentar(volta)}."
-        return False
-    pode, motivo = Q.cota_permite(previsto=Q.custo_previsto("minuciosa"), regra_manha=False)
-    if not pode and origem == "continua":
-        MINUC["situacao"] = motivo
-    return pode
-
-
-def _minuciosa_de_fundo(_r, numero, origem, pasta, *, so_gemini=False):
+def _minuciosa_de_fundo(_r, numero, origem, pasta):
     if N.KILL["ativo"]:
         return "parado"
-    if AN.piloto.no_piloto("minuciosa"):
-        return _minuciosa_de_fundo_comum(numero, origem)
-    if not so_gemini and _cota_minuciosa_de_fundo(origem):
-        if N.AGY_MODO == "rodizio" and (
-                AN.escolher_motor(False, True, N.AGY_MODO, N.AGY_CONTA) in AG.CONTAS
-                or (not AN.achar_claude() and AN.gemini_no_rodizio())):
-            return _minuciosa_de_fundo_gemini(numero, origem)
-        resultado = _minuciosa_de_fundo_claude(numero, origem, pasta)
-        if resultado != "reservada":
-            return resultado
-    if not AN.gemini_no_rodizio(so_gemini=True):
-        return "reservada"
-    return _minuciosa_de_fundo_gemini(numero, origem)
+    return _minuciosa_de_fundo_comum(numero, origem)
 
 
-def _minuciosa_de_fundo_gemini(numero, origem):
-    return _minuciosa_de_fundo_comum(numero, origem, so_gemini=True)
-
-
-def _minuciosa_de_fundo_comum(numero, origem, *, so_gemini=False):
+def _minuciosa_de_fundo_comum(numero, origem):
     tarefa = N.tarefa_atual()
     inicio, nome = time.time(), tarefa.nome
     with FUNDO_ESTADO:
@@ -1336,7 +1261,7 @@ def _minuciosa_de_fundo_comum(numero, origem, *, so_gemini=False):
     try:
         AN.PROFUNDA_AUTO.ativa = True
         ok, erro = AN.analisar_processo_agora(numero, None, comando="analisar-minucioso.md",
-                                              processo_travado=True, so_gemini=so_gemini)
+                                              processo_travado=True)
     except Exception as e:
         ok, erro = False, repr(e)
     finally:
@@ -1363,113 +1288,9 @@ def _minuciosa_de_fundo_comum(numero, origem, *, so_gemini=False):
         resultado = "erro"
     # 2026-12-07 (dono): inclui o Codex. O marcador histórico agrupa as chamadas externas
     # nos relatórios; analisar_processo_agora registra a conta que executou a análise.
-    N.evento("minuciosa_" + origem, processo=numero, motor="gemini" if so_gemini else "carrossel", finalidade="analise", chat=0, ok=resultado == "ok",
+    N.evento("minuciosa_" + origem, processo=numero, motor="carrossel", finalidade="analise", chat=0, ok=resultado == "ok",
              resultado=resultado, parado=parado, limite=resultado == "limite", segundos=round(time.time() - inicio))
     return resultado
-
-
-def _minuciosa_de_fundo_claude(numero, origem, pasta):
-    if True:
-        with FUNDO_ESTADO:
-            FUNDO.update(atual=numero, origem=origem, inicio=time.time())
-        inicio, saida, codigo = time.time(), "", None
-        conta = ""  # 2026-12-06.7 (dono): conta do ambiente usado pelo subprocesso.
-        _, ids = _documentos_da_pasta(pasta)
-        estado = estado_parcial(numero, ids)
-        vigente = None
-
-        def parar():
-            return N.tarefa_interrompida() or FUNDO.get("parado") or (origem == "continua" and MINUC["parar"])
-
-        def resultado_parada():
-            vaga = N.tarefa_atual()
-            local = FUNDO.get("parada_local") or (vaga is N.analise_de_fundo and vaga.parada_local)
-            if local and origem == "continua" and not (MINUC["parar"] or N.KILL["ativo"]):
-                return "pulado"
-            return "parado"
-
-        try:
-            AN.PROFUNDA_AUTO.ativa = True
-            try:
-                cmd = AN.comando_claude(AN.instrucao_de("analisar-minucioso.md", numero, pasta))
-            finally:
-                AN.PROFUNDA_AUTO.ativa = False
-            vigente = AnaliseVigente(pasta / "analise.json")
-            if not _cota_minuciosa_de_fundo(origem):   # o preparo de pranchas e CAD pode demorar
-                return "reservada"
-            with N.vez_do_claude(parar) as livre:
-                if not livre or parar():
-                    return resultado_parada()
-                if origem != "continua" and ROTINA.get("em_curso"):
-                    return "parado"
-                if not _cota_minuciosa_de_fundo(origem):
-                    return "reservada"
-                with FUNDO_ESTADO:
-                    if parar():
-                        return resultado_parada()
-                    env = AN.ambiente_claude()
-                    conta = getattr(AN.USO_MODELO, "conta", "")
-                    proc = subprocess.Popen(cmd, cwd=N.cwd_claude(),
-                                            stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, env=env)
-                    FUNDO["proc"] = proc
-                    if origem == "continua":
-                        MINUC["proc"] = proc
-                try:
-                    saida, _ = proc.communicate(timeout=AN.teto_profunda_min(pasta) * 60)
-                    codigo = proc.returncode
-                except subprocess.TimeoutExpired:
-                    proc.kill()
-                    proc.communicate()
-                    saida, codigo = "tempo esgotado", 124
-        except Exception as e:
-            saida, codigo = repr(e), -1
-        finally:
-            with FUNDO_ESTADO:
-                estado_parada = resultado_parada()
-                parado = FUNDO.pop("parado", False)
-                FUNDO.pop("parada_local", None)
-                FUNDO.update(proc=None, atual="")
-                MINUC["proc"] = None
-        texto, custo = AN.resultado_claude(saida)
-        lim = Q.limite_do_plano(texto)
-        teto = AN.interrompida_pelo_teto(texto, saida, custo if codigo else None)
-        parado = parado or N.KILL["ativo"]
-        resultado = resultado_minuciosa(vigente, numero, estado, ids, codigo,
-                                         interrompida=parado or lim or teto) if vigente else "erro"
-        if parado:
-            Q.registrar_uso_claude(inicio, texto, False, custo, "minuciosa", detalhado=True)
-            N.evento("minuciosa_" + origem, processo=numero, conta=conta, finalidade="analise", chat=0, ok=False, parado=True,
-                     segundos=round(time.time() - inicio), consumo=custo,
-                     modelo=getattr(AN.USO_MODELO, "nome", ""), **AN.tokens_ultimos())
-            return estado_parada
-        Q.registrar_uso_claude(inicio, texto, lim, custo, "minuciosa", detalhado=True)
-        ok = resultado == "ok"
-        tk = AN.tokens_ultimos()
-        segundos = round(time.time() - inicio)
-        print(f"[profunda {origem}] {numero} · código={codigo} · ok={ok} · limite={lim} · {segundos}s", flush=True)
-        N.evento("minuciosa_" + origem, processo=numero, conta=conta, finalidade="analise", chat=0, ok=ok, resultado=resultado,
-                 analise="continuação" if estado == "continuar" else "aprofundada",
-                 codigo=codigo, segundos=segundos, motivo="teto da análise" if teto else "",
-                 limite=lim, consumo=custo, modelo=getattr(AN.USO_MODELO, "nome", ""), **tk)
-        if resultado == "parcial":
-            return resultado
-        if not ok and not lim and falha_de_conexao(codigo, texto):
-            return "conexao"
-        if ok:
-            AN.carimbar_modelo(numero, inicio)
-            AN.aplicar_calculos(numero, processo_travado=True)
-            FUNDO["ultima"] = f"{numero} às {datetime.now():%H:%M}"
-            return "ok"
-        if lim:
-            return "limite"
-        if teto:
-            AN.marcar_interrompida(numero, custo)
-            return "erro"
-        # falha "vazia": o Claude Code nem trabalhou (sem tokens, poucos segundos) → problema do ambiente, não do processo
-        vazia = codigo != 0 and not any(v for k, v in tk.items() if "entrada" in k or "saida" in k) and not custo and segundos < 60
-        FUNDO["ultimo_erro"] = ("terminou sem gravar análise válida" if codigo == 0
-                               else f"código {codigo} ({'sem trabalho registrado' if vazia else 'análise não concluída'})")
-        return "erro_vazio" if vazia else "erro"
 
 
 def triagem_prioritaria(pend, motivo_virada=""):
@@ -1488,10 +1309,10 @@ def triagem_prioritaria(pend, motivo_virada=""):
 
 def contas_da_queima_diurna(agora):
     # 13/12/2026 (dono): o relógio usa a leitura local das contas com login, inclusive dos grupos Gemini.
-    if cotas.noite(agora) or AN.rotina_estendida(agora) or not AN.piloto.ligado():
+    if (cotas.noite(agora) or AN.rotina_estendida(agora)):
         return {}
     leituras = AN.piloto.leituras_com_login(AN.piloto.contas_com_login(catalogo.ler_piloto()), agora)
-    tarefas = [t for t in ("analise", "minuciosa") if AN.piloto.no_piloto(t)]
+    tarefas = ("analise", "minuciosa")
     contas = {}
     for conta, leitura in leituras.items():
         viradas = [vira for uso in (leitura, *(leitura.get("grupos") or {}).values())
@@ -1519,33 +1340,31 @@ def _alvo_da_queima_diurna():
 
     unidades = CM.unidades_coletadas()
     resolvidos = set()
-    if AN.piloto.no_piloto("analise"):
-        comando = "analisar-processo.md"
-        candidatos = []
-        for unidade in unidades:
-            with sei_unidades.usar(unidade):
-                retirados = AN.retirar_resolvidos_da_fila(AN.ler_fila_da_noite())
-                resolvidos.update((unidade, so_digitos(n)) for n in retirados)
-                candidatos.extend((AN.chave_fila_processo(n), unidade, n, comando)
-                                  for n in AN.pendentes_da_noite() if disponivel(unidade, n, comando))
-        if candidatos:
-            return min(candidatos, key=lambda item: item[0])[1:]
-        for unidade in unidades:
-            with sei_unidades.usar(unidade):
-                inscritas = AN.inscrever_triagens_antigas(queima_diurna=True)
-                candidatos.extend((AN.chave_fila_processo(n), unidade, n, comando)
-                                  for n in inscritas if disponivel(unidade, n, comando))
-        if candidatos:
-            return min(candidatos, key=lambda item: item[0])[1:]
-    if AN.piloto.no_piloto("minuciosa"):
-        comando = "analisar-minucioso.md"
-        for unidade, numero in candidatos_minuciosa():
-            # 13/12/2026 (dono): retirar um processo já analisado da fila dispensa IA nessa passagem.
-            if (unidade, so_digitos(numero)) in resolvidos:
-                continue
-            with sei_unidades.usar(unidade):
-                if disponivel(unidade, numero, comando):
-                    return unidade, numero, comando
+    comando = "analisar-processo.md"
+    candidatos = []
+    for unidade in unidades:
+        with sei_unidades.usar(unidade):
+            retirados = AN.retirar_resolvidos_da_fila(AN.ler_fila_da_noite())
+            resolvidos.update((unidade, so_digitos(n)) for n in retirados)
+            candidatos.extend((AN.chave_fila_processo(n), unidade, n, comando)
+                              for n in AN.pendentes_da_noite() if disponivel(unidade, n, comando))
+    if candidatos:
+        return min(candidatos, key=lambda item: item[0])[1:]
+    for unidade in unidades:
+        with sei_unidades.usar(unidade):
+            inscritas = AN.inscrever_triagens_antigas(queima_diurna=True)
+            candidatos.extend((AN.chave_fila_processo(n), unidade, n, comando)
+                              for n in inscritas if disponivel(unidade, n, comando))
+    if candidatos:
+        return min(candidatos, key=lambda item: item[0])[1:]
+    comando = "analisar-minucioso.md"
+    for unidade, numero in candidatos_minuciosa():
+        # 13/12/2026 (dono): retirar um processo já analisado da fila dispensa IA nessa passagem.
+        if (unidade, so_digitos(numero)) in resolvidos:
+            continue
+        with sei_unidades.usar(unidade):
+            if disponivel(unidade, numero, comando):
+                return unidade, numero, comando
     return None
 
 
@@ -1572,7 +1391,7 @@ def _analisar_na_queima(unidade, numero, comando, restricoes):
             AN.retirar_resolvidos_da_fila({numero: quando})
     finally:
         trava.release()
-    if ok and AN.piloto.no_piloto("pedido_curto") and AN.pasta_em_caixa(numero):
+    if (ok and AN.pasta_em_caixa(numero)):
         from ferramentas.pedido_curto import preencher_pedidos_curtos
 
         try:
@@ -1628,7 +1447,6 @@ def laco_fundo():
     """Thread: a cada 5 min, se a cota de fundo e o plano permitem e o robô está livre, faz uma minuciosa."""
     time.sleep(180)
     falhas = {}
-    ultima_pausa = ""
     while True:
         try:
             contas = contas_da_queima_diurna(datetime.now()) if N.ANALISE_ATIVA and not N.KILL["ativo"] else {}
@@ -1636,83 +1454,15 @@ def laco_fundo():
                     and time.time() >= CM.fundo_pausado_ate() and queima_diurna(contas)):
                 time.sleep(20)
                 continue
-            usar_piloto = AN.piloto.no_piloto("minuciosa")
             aguardando_noite = espera_rotina_ativa(ROTINA.get("espera_ia")) and AN.dentro_da_rotina()
-            if (N.ANALISE_ATIVA and not N.KILL["ativo"] and not ROTINA.get("em_curso") and not aguardando_noite
-                    and not MINUC["ativa"] and not FUNDO["atual"]
-                    and not N.tarefa.ocupada() and time.time() >= CM.fundo_pausado_ate()
-                    and (usar_piloto or AN.achar_claude() or AN.gemini_no_rodizio())):
-                if usar_piloto:
-                    _fundo_pelo_piloto(falhas)
-                    espera = ROTINA.get("espera_fundo_ia")
-                    prazo = (_hora_espera(espera) - datetime.now()).total_seconds() if espera else 300
-                    time.sleep(max(20, min(300, prazo)))
-                    continue
-                Q.plano_atualizado(N.PLANO_AUTO_MIN)
-                pode_f, motivo_f = Q.fundo_permite()
-                pode_v, motivo_v = (False, "") if pode_f else Q.virada_permite()
-                priorizou_triagem = False
-                if (pode_f or pode_v) and (Q.cota_permite(previsto=Q.custo_previsto("analise"))[0]
-                                           or AN.gemini_no_rodizio()):
-                    for sigla in CM.unidades_coletadas():
-                        chave = ("_triagem_ate", sigla)
-                        if time.time() <= falhas.get(chave, 0):
-                            continue
-                        with sei_unidades.usar(sigla):
-                            pend = AN.contar_sem_analise()
-                            if not pend:
-                                falhas[chave] = time.time() + 1800
-                                continue
-                            if (triagem_prioritaria(pend, motivo_v if pode_v else "")
-                                    and AN.contar_sem_analise() >= pend):
-                                falhas[chave] = time.time() + 3600
-                        priorizou_triagem = True
-                        break
-                if priorizou_triagem:
-                    time.sleep(20)
-                    continue
-                cabe, motivo_cota = (Q.cota_permite(previsto=Q.custo_previsto("minuciosa"))
-                                     if pode_f or pode_v else (False, motivo_f))
-                if cabe or ((pode_f or pode_v or Q.periodo_atual() == "noturna")
-                           and AN.gemini_no_rodizio(so_gemini=True)):
-                    if ultima_pausa and AN.dentro_da_rotina():
-                        N.evento("uso_noite_parada", etapa="retomou")
-                    ultima_pausa = ""
-                    fila = [n for n in candidatos_minuciosa() if falhas.get(n, 0) < 2]
-                    j = Q.janela_atual()
-                    if fila:
-                        unidade, numero = fila[0]
-                        if pode_v:
-                            N.evento("cota", etapa="virada", processo=numero, unidade=unidade, motivo=motivo_v[:160])
-                        with sei_unidades.usar(unidade):
-                            res = minuciosa_de_fundo(numero, "virada" if pode_v else "fundo",
-                                                     **({"so_gemini": True} if not cabe else {}))
-                        if res == "ok":
-                            Q.contar_fundo()
-                            if pode_v and j:
-                                Q.contar_virada(j[1])
-                        elif res == "erro":
-                            falhas[fila[0]] = 2       # M-20261107-4: falhou depois de trabalhar: vai para o fim
-                            falhas["_vazias"] = 0
-                        elif res == "erro_vazio":
-                            falhas["_vazias"] = falhas.get("_vazias", 0) + 1
-                            if falhas["_vazias"] >= DISJUNTOR_FALHAS:
-                                falhas["_vazias"] = 0
-                                CM.pausar_fundo(time.time() + 3600)
-                                N.enviar(f"⚠️ <b>Análises aprofundadas automáticas pausadas por 1 h</b>: {DISJUNTOR_FALHAS} tentativas "
-                                       "seguidas sem resultado. Volto a tentar sozinho.\nÚltimo erro: "
-                                       f"<code>{N.h_(FUNDO.get('ultimo_erro', '')[:250])}</code>", chat=N.CHAT_ID, html=True)
-                        elif res == "pulado":
-                            falhas[fila[0]] = 99      # já tinha profunda (ou não tem análise base): não insiste
-                        if res in ("ok", "pulado"):
-                            falhas["_vazias"] = 0
-                        if res in ("ok", "pulado"):
-                            time.sleep(20)
-                            continue              # ainda cabe outra? confere já, sem esperar 5 min
-                elif AN.dentro_da_rotina() and motivo_cota and motivo_cota != ultima_pausa:
-                    # 2026-12-06.7 (dono): registra a pausa sem repetir a cada volta do relógio.
-                    ultima_pausa = motivo_cota
-                    N.evento("uso_noite_parada", motivo=motivo_cota[:160])
+            if (N.ANALISE_ATIVA and not N.KILL["ativo"] and not ROTINA.get("em_curso")
+                    and not aguardando_noite and not MINUC["ativa"] and not FUNDO["atual"]
+                    and not N.tarefa.ocupada() and time.time() >= CM.fundo_pausado_ate()):
+                _fundo_pelo_piloto(falhas)
+                espera = ROTINA.get("espera_fundo_ia")
+                prazo = (_hora_espera(espera) - datetime.now()).total_seconds() if espera else 300
+                time.sleep(max(20, min(300, prazo)))
+                continue
         except Exception:
             N.evento("erro", onde="laco_fundo", erro="falha_minuciosa")
         time.sleep(300)
@@ -1730,7 +1480,7 @@ def _fundo_pelo_piloto(falhas):
         if _hora_espera(espera) > agora or espera["noite"] and not AN.dentro_da_rotina(agora=agora):
             return
         ler_uso_de_todas(frescas=True)
-    elif AN.piloto.no_piloto("triagem"):
+    else:
         for sigla in CM.unidades_coletadas():
             chave = ("_triagem_ate", sigla)
             if time.time() <= falhas.get(chave, 0):
@@ -1807,7 +1557,7 @@ def _minuciosa_continua():
             MINUC["fila"] = len(fila)
             if not fila:
                 break
-            espera = ROTINA.get("espera_continua_ia") if AN.piloto.no_piloto("minuciosa") else None
+            espera = ROTINA.get("espera_continua_ia")
             guardado = (espera["unidade"], espera["item"]) if espera else None
             if espera and guardado not in fila:
                 gravar_rotina(espera_continua_ia=None)
@@ -1861,9 +1611,6 @@ def _minuciosa_continua():
                 continue
             elif res == "limite" and not MINUC["parar"]:
                 MINUC["atual"] = ""
-                if (not AN.piloto.no_piloto("minuciosa")
-                        and CC.trocar_se_esgotada(previsto=Q.custo_previsto("minuciosa"), regra_manha=False, so_limite_real=True)):
-                    continue                    # outra conta do Claude: segue na hora, sem esperar
                 _esperar(N.ROTINA_ESPERA_LIMITE_MIN * 60, f"⏳ nenhuma conta de IA disponível; tento de novo em "
                                                         f"{N.ROTINA_ESPERA_LIMITE_MIN} min")
                 continue
@@ -2125,37 +1872,11 @@ def aprofundar_ate_o_fim(painel):
             # 2026-12-04.21 (dono): registra por que a etapa parou antes de retomar a fila.
             motivo = "rotina interrompida" if N.tarefa.parar or N.KILL["ativo"] else "fim do horário da rotina"
             break
-        usar_piloto = AN.piloto.no_piloto("minuciosa")
-        virada, j = False, None
-        if not usar_piloto:
-            fundo_ativo = ADM.conta_ativa()
-            CC.rever_noite()                          # 2026-11-26.11: outra conta passou à frente no plano da noite?
-            Q.plano_atualizado(15)
-            pode_f, motivo = Q.fundo_permite()
-            if not pode_f and CC.trocar_se_esgotada(previsto=Q.custo_previsto("minuciosa")):
-                pode_f, motivo = Q.fundo_permite()   # outra conta do Claude com folga (troca automática)
-            virada = False
-            if not pode_f and not AN.gemini_no_rodizio():
-                virada, motivo_v = Q.virada_permite()   # janela de 5 h acabando com sobra: aproveita antes do reinício
-                if not virada:
-                    ADM.observar("fundo_permite", "fundo", False, "claude", motivo,
-                                 escopo="claude", fundo_ativo=fundo_ativo)
-                    break
-                motivo = motivo_v
-            j = Q.janela_atual()
-            pode, motivo = CC.permite_com_troca(previsto=Q.custo_previsto("minuciosa"))
-            if not pode and not AN.gemini_no_rodizio():
-                ADM.observar("fundo_permite", "fundo", False, "claude", motivo,
-                             escopo="claude", fundo_ativo=fundo_ativo)
-                break
         fila = [n for n in candidatos_minuciosa() if n not in tentados]
         if not fila:
             motivo = "não há mais processos para a análise aprofundada"
             break
         unidade, numero = candidato = fila[0]
-        if not usar_piloto:
-            ADM.observar("fundo_permite", "fundo", True, "claude" if pode else None, motivo,
-                         escopo="claude", fundo_ativo=fundo_ativo)
         tentados.add(candidato)
         with sei_unidades.usar(unidade):
             painel.atualizar(None, etapa=f"Análise aprofundada: {numero} ({feitos + 1}ª desta noite)…",
@@ -2199,14 +1920,6 @@ def aprofundar_ate_o_fim(painel):
                 AN.marcar_interrompida(numero)
             if ok:
                 feitos += 1
-                Q.contar_fundo()
-                if virada and j:
-                    Q.contar_virada(j[1])
-                continue
-            t = (erro or "").lower()
-            if not usar_piloto and (Q.limite_do_plano(erro) or "não chamado" in t or "cota_reservada" in t):
-                motivo = "limite do plano" if Q.limite_do_plano(erro) else "cota reservada"
-                break                                 # limite ou folga da manhã: para aqui (o laço de fundo continua depois)
     if recusas and not coube:
         espera = AN.primeira_espera(recusas)
         espera.progresso_profundas = feitos, total
@@ -2269,28 +1982,15 @@ def _rotina_noturna():
     ler_uso_de_todas()  # 2026-12-06.8 (dono): as medições já ficam nos eventos.
     N.ATUAL.chat = N.CHAT_ID
     N.evento("rotina", etapa="inicio", resumo_por_conta=True)
-    if AN.piloto.ligado():
-        limites = ["<b>Limites automáticos das contas de IA agora</b>"]
-        cfg = catalogo.ler_piloto()
-        for conta, leitura in cotas.leituras(agora_r).items():
-            if not catalogo.conta_ligada(cfg, conta) or not cotas._leitura_valida(leitura):
-                continue
-            tetos = cotas.tetos({**leitura, "conta": conta}, agora_r, noite=cotas.noite(agora_r), interativo=False)
-            limites.append(f"• {N.esc(CC.nome(conta))} · 5 h {tetos['janela']:.0%} · semana {tetos['semana']:.1%}")
-        texto_limites = ("\n".join(limites) + "\nConfiro a cota antes de cada tarefa. Se precisar esperar, guardo a etapa para retomar.\n"
-                         "Processos sem análise têm prioridade.")
-    else:
-        c_r = Q.ler_cota()
-        teto_r = Q.teto_semana(agora_r, c_r)
-        regra_semana = ("<b>Reta final da semana:</b> o limite semanal restante pode ser usado até o reinício."
-                        if Q.na_reta_final(agora_r, c_r) else
-                        f"As análises aprofundadas param quando o uso semanal chegar a {teto_r:.0%}."
-                        if teto_r is not None else "As análises aprofundadas seguem o teto semanal previsto para o dia.")
-        texto_limites = "<b>Limite de uso do Claude</b>\n"
-        if not Q.na_reta_final(agora_r, c_r):
-            texto_limites += (f"• Às {N.COTA_LIVRE_AS}, a reserva do expediente é de {N.COTA_LIVRE_FRACAO:.0%} "
-                              "do limite de 5 h.\n")
-        texto_limites += f"• Processos sem análise têm prioridade.\n• {regra_semana}"
+    limites = ["<b>Limites automáticos das contas de IA agora</b>"]
+    cfg = catalogo.ler_piloto()
+    for conta, leitura in cotas.leituras(agora_r).items():
+        if not catalogo.conta_ligada(cfg, conta) or not cotas._leitura_valida(leitura):
+            continue
+        tetos = cotas.tetos({**leitura, "conta": conta}, agora_r, noite=cotas.noite(agora_r), interativo=False)
+        limites.append(f"• {N.esc(CC.nome(conta))} · 5 h {tetos['janela']:.0%} · semana {tetos['semana']:.1%}")
+    texto_limites = ("\n".join(limites) + "\nConfiro a cota antes de cada tarefa. Se precisar esperar, guardo a etapa para retomar.\n"
+                     "Processos sem análise têm prioridade.")
     N.enviar(f"🌙 <b>Rotina da noite iniciada</b>\n\n🕒 {agora_r:%d/%m} às {agora_r:%H:%M}\n🏁 Término previsto às {N.ROTINA_FIM}\n\n"
            "<b>Etapas</b>\n\n"
            "1. Varredura completa na ordem DIRPPO → GEREST → GERCON → GERAAM, uma caixa por vez.\n"
@@ -2636,14 +2336,10 @@ def rotina_continuar(pular_saidas=False, *, da_fila=False, pular_profundas=False
     noite = ROTINA.get("ultima", "")
     pular_saidas = pular_saidas or ROTINA.get("saidas_feitas") == noite
     prazo_anterior = N.tarefa.prazo_claude
-    retomar_saidas = AN.piloto.no_piloto("revisao")
-    if not retomar_saidas:
-        rev = problemas = 0
-    if retomar_saidas or any(AN.piloto.no_piloto(t) for t in ("minuciosa", "conferencia")):
-        N.tarefa.prazo_claude = AN.fim_da_noite().timestamp()
+    N.tarefa.prazo_claude = AN.fim_da_noite().timestamp()
     try:
         if not pular_saidas:
-            rev, problemas = _revisar_saidas_da_noite(noite, retomar=retomar_saidas)
+            rev, problemas = _revisar_saidas_da_noite(noite, retomar=True)
         if N.tarefa_interrompida() or not ROTINA.get("em_curso"):
             return
         if not pular_profundas:
@@ -2668,30 +2364,15 @@ def rotina_continuar(pular_saidas=False, *, da_fila=False, pular_profundas=False
                 painel.concluir(f"{N.plural(minuc, 'análise aprofundada feita', 'análises aprofundadas feitas')}; "
                                 f"{max(total - minuc, 0)} na fila para as próximas noites.{aviso}")
         if not N.tarefa_interrompida() and ROTINA.get("em_curso"):   # revisor: não pula o fim da rotina
-            if AN.piloto.no_piloto("conferencia"):
-                gravar_rotina(etapa="pontos")
+            gravar_rotina(etapa="pontos")
             PZ.conferir_pontos_da_noite()
         _repescar_sem_ia()
-        if retomar_saidas:
-            rev = ROTINA.get("revisoes_validas") or rev
-            problemas = ROTINA.get("revisoes_alertas") or problemas
+        rev = ROTINA.get("revisoes_validas") or rev
+        problemas = ROTINA.get("revisoes_alertas") or problemas
         if N.tarefa_interrompida() or not ROTINA.get("em_curso"):
             return
         N.evento("rotina", etapa="fim", saidas=rev, profundas=minuc, fila=total)
         calibrar = ""
-        try:
-            c = Q.ler_cota()
-            ini = Q.inicio_da_semana(None, c)
-            leu = ini and any(l.get("em", "") >= ini.isoformat() for l in c.get("leituras_semana", [])
-                              if l.get("em", "") >= (datetime.now() - timedelta(days=1)).isoformat())
-            if (not AN.piloto.no_piloto("minuciosa") and "teto" in Q.fundo_permite()[1]
-                    and Q.tamanho_semana(c)[1] != "medido" and not leu):
-                calibrar = ("\n\n⚠️ Controle anterior do Claude: o uso semanal é <b>estimado</b> e atingiu o teto previsto. "
-                            "Para corrigir a medida, abra 🧠 Modo anterior (Administração) "
-                            "ou envie a leitura de claude.ai → Configurações → Uso, por exemplo "
-                            "<code>/cota semana 40%</code>.")
-        except Exception:
-            pass
         if N.tarefa_interrompida() or not ROTINA.get("em_curso"):
             return
         fim = datetime.now()
@@ -3154,7 +2835,7 @@ def relogio_da_rotina():
         return g
 
     _restaurar_esperas_ia(ler_interrupcao()[1])
-    relogios = (_disparar_uso_noite, retomar_espera_relogio, noturna_relogio, recuperacao, so_destravado(CC.plano_noite_relogio), so_destravado(Q.abrir_janela_se_preciso),
+    relogios = (_disparar_uso_noite, retomar_espera_relogio, noturna_relogio, recuperacao,
                 so_destravado(R.acomp_relogio), so_destravado(conferencia_leve_relogio),
                 so_destravado(leitura_uso_relogio), teste_ia_relogio,
                 so_destravado(melhoria_relogio), so_destravado(E.portal_relogio), R.relatorio_relogio, R.relatorio_diario_relogio,
@@ -3450,8 +3131,6 @@ def retomar_depois_de_reiniciar(ex, rot):
 
 def botoes_retomada(etapa):
     ordem = list(ETAPAS_ROTINA)
-    if etapa != "pontos" and not AN.piloto.no_piloto("conferencia"):
-        ordem.remove("pontos")
     curto = {"varredura": "varredura", "analise": "análise", "saidas": "saídas", "profundas": "aprofund.", "pontos": "pontos"}
     linhas = [[N.b("▶️ Continuar", f"rz:{etapa}"), N.b("🔄 Recomeçar", "rz:inicio")]]
     depois = [e for e in ordem[ordem.index(etapa) + 1:]]
@@ -3709,29 +3388,14 @@ def gerar_log_estudo():
           "## Configuração", ""]
     for k in ("MANTER_SESSAO_MIN", "ENTRAR_SOZINHO", "ANALISE_ATIVA", "ANALISAR_APOS_VARREDURA", "LOTE_ANALISE",
               "TIMEOUT_ANALISE_MIN", "TIMEOUT_PROFUNDA_MIN", "ROTINA_ATIVA", "ROTINA_HORA", "ROTINA_FIM", "ROTINA_DIAS", "ROTINA_REVISOES_SAIDA",
-              "ROTINA_ESPERA_LIMITE_MIN", "PROTEGER_COTA", "COTA_LIVRE_AS", "COTA_LIVRE_FRACAO", "JANELA_CLAUDE_H", "COTA_ABRIR_JANELA_AS",
-              "CLAUDE_MODELO", "CLAUDE_MODELO_PROFUNDA", "INTERNET_NA_PROFUNDA", "RESET_SEMANAL", "TETO_ULTIMA_NOITE", "TETO_RETA", "RETA_FINAL_H",
+              "ROTINA_ESPERA_LIMITE_MIN", "LEITURA_USO_MIN", "JANELA_CLAUDE_H",
+              "INTERNET_NA_PROFUNDA", "RETA_FINAL_H",
               "TETO_JANELA_HUMANO", "TETO_JANELA_AUTO_NOITE", "TETO_JANELA_AUTO_DIA", "TETO_JANELA_AUTO_RETA_DIA",
               "RAMPA_INICIO", "RAMPA_FIM", "TETO_SEMANA_AUTO_CONTA",
-              "VIRADA_MIN", "VIRADA_MAX", "VIRADA_SEM_MEDIDA", "FUNDO_DE_DIA",
               "ACOMP_ATIVO", "ACOMP_HORAS", "ACOMP_DIAS"):
         md.append(f"- {k} = {getattr(N, k, None)!r}")          # as constantes de configuração moram no núcleo
-    try:
-        c_ = Q.ler_cota()
-        md += ["", "## Controle anterior do Claude", "", f"- {N.sem_tags(Q.linha_leitura_plano())}"] + [
-            f"- {N.sem_tags(l)}" for l in Q.linhas_cota() if l.strip()]
-        por_tipo = {}
-        for u in c_.get("uso", []):
-            if u[0] >= (agora - timedelta(days=7)).isoformat():
-                por_tipo.setdefault(u[2], []).append(u[1])
-        cap_ = Q.capacidade_janela(c_)
-        for t_, v_ in sorted(por_tipo.items()):
-            md.append(f"- consumo {t_}: {N.plural(len(v_), 'chamada')}, média {sum(v_) / len(v_):.3f}"
-                      + (f" ({sum(v_) / len(v_) / cap_:.0%} de uma janela)" if cap_ else ""))
-        md.append(f"- medidas da janela: {c_.get('obs_janela', [])} · da semana: {c_.get('obs_semana', [])} · "
-                  f"leituras: janela {c_.get('leituras_janela', [])[-3:]} · semana {c_.get('leituras_semana', [])[-3:]}")
-    except Exception as e_:
-        md.append(f"(plano: {e_})")
+    md += ["", "## Cota por conta de IA", "", *(
+        f"- {N.sem_tags(linha).strip()}" for linha in Q.linhas_tetos_por_conta(agora))]
     md += ["", "## Varreduras (últimas)", "", "| fim | total (min) | abertos | média aberto (s) | reaproveitados | completa |",
            "|---|---|---|---|---|---|"]
     md += [f"| {v['fim'][:16]} | {v['total_min']} | {v.get('aberto', '')} | {v.get('media_aberto_s', '')} | "
@@ -3864,38 +3528,42 @@ def semana_iso(dia):
 
 
 def melhoria_relogio(agora):
-    """MELHORIA_APOS_RESET_MIN depois do reinício semanal do plano (lido pelo robô; acompanha quando o plano muda),
-    no início de uma janela nova: sem janela em curso (a chamada abre uma) ou janela aberta há até
-    MELHORIA_JANELA_NOVA_MIN. Uma vez por semana; robô fora do ar, tenta nos 2 dias seguintes. Reservada pela cota:
-    tenta de novo a cada 20 min. Plano sem limite semanal: cai no dia/hora fixos MELHORIA_DIA/MELHORIA_HORA."""
+    """Agenda a avaliação após uma virada semanal de conta acompanhada pelo carrossel."""
     if not N.MELHORIA_ATIVA:
         return
+    from jasei.ia import catalogo, cotas
+
     d = ler_melhoria()
-    cota = Q.ler_cota()
-    reset = Q.proximo_reset_semanal(agora, cota)
-    if reset:
-        # só conta reinício que o robô viu agendado e passar: o "seg 04:00" menos 7 dias, logo depois de o plano
-        # mudar de dia, daria um reinício que nunca houve (2026-11-22.2)
-        prev = d.get("proximo_reset")
-        if prev != reset.isoformat():
-            # 2026-11-22.4: a passagem confirma o horário antigo se a agenda avançou um ciclo.
-            if prev:
-                anterior = datetime.fromisoformat(prev)
-                if anterior <= agora and reset == anterior + timedelta(days=7):
-                    d["ultimo_reset"] = prev
-            d["proximo_reset"] = reset.isoformat()
+    cfg = catalogo.ler_piloto()
+    contas = AN.piloto.contas_com_login(cfg)
+    leituras = AN.piloto.leituras_com_login(contas, agora)
+    if any(l.get("semana") is not None or l.get("semana_vira") for l in leituras.values()):
+        viradas = {}
+        anteriores = d.get("viradas_por_conta") or {}
+        confirmadas = []
+        for conta, leitura in leituras.items():
+            virada = cotas.proxima_virada_semanal(leitura.get("semana_vira"), agora)
+            if virada is None:
+                continue
+            viradas[conta] = virada.isoformat()
+            anterior = _hora_local(anteriores.get(conta))
+            if anterior and anterior <= agora and anterior + timedelta(days=7) == virada:
+                confirmadas.append(anterior)
+        if viradas != anteriores:
+            d["viradas_por_conta"] = viradas
+            if confirmadas:
+                d["ultimo_reset"] = max(confirmadas).isoformat()
             gravar_melhoria(d)
-        if not d.get("ultimo_reset"):
+        reset = _hora_local(d.get("ultimo_reset"))
+        if reset is None:
             return
-        inicio = datetime.fromisoformat(d["ultimo_reset"]) + timedelta(minutes=N.MELHORIA_APOS_RESET_MIN)
-        chave = d["ultimo_reset"]                  # um por reinício: dois reinícios na mesma semana ISO são dois
-    elif Q.controle_semanal(cota):
-        return
+        inicio = reset + timedelta(minutes=N.MELHORIA_APOS_RESET_MIN)
+        chave = reset.isoformat()
     else:
         base = agora.date() - timedelta(days=(agora.weekday() - N.MELHORIA_DIA) % 7)
         inicio = datetime.combine(base, N._hm(N.MELHORIA_HORA))
         chave = semana_iso(base)
-        if agora.time() < N._hm(N.MELHORIA_HORA):  # dias de recuperação também só a partir da hora fixa
+        if agora.time() < N._hm(N.MELHORIA_HORA):
             return
     if not inicio <= agora < inicio + timedelta(days=3) or agora.time() >= N._hm(N.MELHORIA_ATE):
         return
@@ -3908,9 +3576,6 @@ def melhoria_relogio(agora):
             return
     except ValueError:
         pass
-    j = Q.janela_atual(agora)
-    if not AN.piloto.no_piloto("melhoria") and j and agora - j[0] > timedelta(minutes=N.MELHORIA_JANELA_NOVA_MIN):
-        return                                     # janela já gasta pela metade: espera a próxima começar
     d["tentativa"] = agora.isoformat(timespec="seconds")
     gravar_melhoria(d)
     N.em_thread(avaliar_agentes, False, semana_iso(inicio.date()), chave)
@@ -4021,31 +3686,18 @@ def avaliar_agentes(manual=False, semana=None, chave=None):
         anteriores = sorted(p for p in PASTA_MELHORIAS.glob("*/sugestoes.json") if p.parent != pasta)
         if anteriores:
             shutil.copy(anteriores[-1], pasta / "anteriores.json")
-        comorodar = ", ".join(x for x in (N.MELHORIA_MODELO or N.CLAUDE_MODELO,
-                                          f"esforço {N.MELHORIA_ESFORCO}" if N.MELHORIA_ESFORCO else "") if x)
-        executor = "A IA" if AN.piloto.no_piloto("melhoria") else f"O Claude ({comorodar})"
-        painel.atualizar(None, etapa=f"{executor} está avaliando a semana…",
+        painel.atualizar(None, etapa="A IA está avaliando a semana…",
                          detalhe="pode levar de 10 a 40 min", forcar=True)
         arq = pasta / "sugestoes.json"
         vigente = SaidaVigente(arq)
         try:
             with AN.admitir_ia("melhoria", interativo=manual, item=semana) as d:
-                if d:
-                    entradas = [(dossie, "dossie", pasta), (pasta / "anteriores.json", "anteriores.json", pasta)]
-                    instr = AN.instrucao_de("avaliar-agentes.md", ".", recorte=True)
-                    arquivos = AN.executar_arquivos_avulsos("", instr, "melhoria", entradas, (arq.name,), painel=painel,
-                                                            manual=manual, **AN.opcoes_ia_avulsa(d))
-                    codigo, saida = 0, ""
-                    res = json.loads(arquivos[arq.name])
-                else:
-                    codigo, saida = AN.rodar_claude(AN.instrucao_de("avaliar-agentes.md", str(pasta)), painel,
-                                                 tipo="melhoria", manual=manual, vigente=vigente)
-                    if not codigo and (N.tarefa.parar or N.KILL["ativo"] or Q.limite_do_plano(saida)):
-                        codigo = 1
-                    try:
-                        res = json.loads(arq.read_text(encoding="utf-8")) if not codigo and vigente.mudou() else None
-                    except (OSError, ValueError):
-                        res = None
+                entradas = [(dossie, "dossie", pasta), (pasta / "anteriores.json", "anteriores.json", pasta)]
+                instr = AN.instrucao_de("avaliar-agentes.md", ".", recorte=True)
+                arquivos = AN.executar_arquivos_avulsos("", instr, "melhoria", entradas, (arq.name,), painel=painel,
+                                                        manual=manual, **AN.opcoes_ia_avulsa(d))
+                codigo, saida = 0, ""
+                res = json.loads(arquivos[arq.name])
                 valida = (isinstance(res, dict)
                           and all(isinstance(res.get(k), str) and res[k].strip() for k in ("semana", "resumo"))
                           and all(isinstance(res.get(k), list) for k in ("saude", "sugestoes"))
@@ -4055,7 +3707,7 @@ def avaliar_agentes(manual=False, semana=None, chave=None):
                                   for x in res[lista]))
                 if not valida:
                     vigente.restaurar()
-                elif d:
+                else:
                     N._gravar_json_atomico(arq, res)
                     AN.marcar_ia_ok(d)
         except AN.EsperaIA as espera:

@@ -9,10 +9,11 @@ import jasei.rotinas as RT
 
 
 def _dispara(agora, reset_txt, estado, semanal=True):
-    cota = {"reset_semanal": reset_txt, "semanal": "ativo"}
-    with patch.object(RT.Q, "ler_cota", return_value=cota), \
-         patch.object(RT.Q, "controle_semanal", return_value=semanal), \
-         patch.object(RT.Q, "janela_atual", return_value=None), \
+    virada = RT.Q.proximo_reset_semanal(agora, {"reset_semanal": reset_txt})
+    leituras = {"conta1": {"semana": 0.10, "semana_vira": virada}} if semanal else {}
+    with patch("jasei.ia.catalogo.ler_piloto", return_value={}), \
+         patch.object(RT.AN.piloto, "contas_com_login", return_value={"conta1"}), \
+         patch.object(RT.AN.piloto, "leituras_com_login", return_value=leituras), \
          patch.object(RT, "ROTINA", {}), \
          patch.object(RT.N.tarefa, "ocupada", return_value=False), \
          patch.object(RT.R, "varredura_em_curso", return_value=False), \

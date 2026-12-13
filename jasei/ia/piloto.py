@@ -1,5 +1,4 @@
-"""Chave, admissão e histórico das chamadas do carrossel."""
-import json
+"""Admissão e histórico das chamadas do carrossel."""
 import sys
 import threading
 import time
@@ -14,13 +13,9 @@ from jasei import nucleo as N
 from jasei.ia import catalogo, cotas, descoberta, historico, seletor
 
 
-# 13/12/2026 (dono): a lista acompanha o catálogo de tarefas.
-_VERSAO = 3
-_TAREFAS = tuple(catalogo.PADRAO["tarefas"])
 _PERIODOS = ("janela", "semana")
 _FRESCO_REINICIO_MIN = 10
 _TRAVA = threading.RLock()
-_TRAVA_ESTADO = threading.RLock()
 _RESERVAS = {}
 _POR_IDENT = {}
 _DEBITOS = {}
@@ -42,70 +37,17 @@ def marcar_reinicio():
         _PROXIMA_SONDA.clear()
 
 
-def _caminho():
-    return N.BASE / "estado" / "ia_piloto.json"
-
-
-def _estado():
-    # 2026-12-09 (dono): ler e migrar sob a mesma trava usada para alternar a chave.
-    with _TRAVA_ESTADO:
-        try:
-            dados = json.loads(_caminho().read_text(encoding="utf-8"))
-        except (OSError, ValueError):
-            return {"versao": _VERSAO, "ligado": False, "tarefas": list(_TAREFAS)}
-        if not isinstance(dados, dict):
-            return {"versao": _VERSAO, "ligado": False, "tarefas": list(_TAREFAS)}
-        lista = dados.get("tarefas", _TAREFAS)
-        if not isinstance(lista, (list, tuple)):
-            lista = _TAREFAS
-        lista = list(dict.fromkeys(t for t in map(catalogo.normalizar_tarefa, lista) if t in _TAREFAS))
-        estado = {
-            "versao": _VERSAO,
-            "ligado": dados.get("ligado") is True,
-            "tarefas": lista,
-        }
-        if dados.get("versao") != _VERSAO:
-            if "analise" in lista and "pedido_curto" not in lista:
-                lista.append("pedido_curto")
-            try:
-                N._gravar_json_atomico(_caminho(), estado)
-            except OSError:
-                pass
-        return estado
-
-
 def ligado():
-    return _estado()["ligado"]
+    """O carrossel é a política permanente de admissão."""
+    return True
 
 
 def tarefas():
-    return _estado()["tarefas"]
-
-
-def ligar(valor: bool):
-    _mudar_chave(bool(valor))
-
-
-def alternar():
-    _mudar_chave()
-
-
-def _mudar_chave(valor=None):
-    # 2026-12-09 (dono): vincula a cota ativa antes de trocar a política ou admitir novas chamadas.
-    with CC.TROCA, Q.COTA_TRAVA, CC.TRAVA, _TRAVA_ESTADO:
-        estado = _estado()
-        if valor is None:
-            valor = not estado["ligado"]
-        if valor:
-            catalogo.migrar_desligamentos()
-        if valor != estado["ligado"]:
-            Q.reconciliar_cota_ativa(para_piloto=valor)
-        N._gravar_json_atomico(_caminho(), {**estado, "versao": _VERSAO, "ligado": valor})
+    return list(catalogo.PADRAO["tarefas"])
 
 
 def no_piloto(tarefa):
-    estado = _estado()
-    return estado["ligado"] and catalogo.normalizar_tarefa(tarefa) in estado["tarefas"]
+    return catalogo.normalizar_tarefa(tarefa) in catalogo.PADRAO["tarefas"]
 
 
 @contextmanager
@@ -183,31 +125,23 @@ def _leitura_grupo(cfg, leituras, conta, modelo, chave_g, agora):
     membros = cotas.membros_com_leitura(cfg, conta, leituras, fab, gu)
     if fab == "claude":
         voltas = []
-        if ligado():
-            # 2026-12-09 (dono): lê bloqueios reais do grupo e as regras de cada perfil.
-            try:
-                salvas = Q.cota_por_identidade(conta, agora=agora, cfg=cfg, membros=membros) or {}
-                voltas.append(cotas._dt_valor(salvas.get("bloqueado_ate")))
-            except (OSError, AttributeError, TypeError, ValueError):
-                pass
-            if CC.arq().exists():
-                restricoes = CC.ler().get("restricoes") or {}
-                for membro in membros:
-                    try:
-                        if CC.restricao(membro, agora):
-                            r = restricoes.get(membro) or {}
-                            ate_r = cotas._dt_valor(r.get("ate"))
-                            if ate_r and ate_r > agora:
-                                if r.get("so_noite") and Q.periodo_atual(agora) != "noturna":
-                                    ate_r = min(ate_r, Q.proxima(N.ROTINA_HORA, agora))
-                                voltas.append(ate_r)
-                    except (OSError, AttributeError, TypeError, ValueError):
-                        continue
-        elif CC.arq().exists():
+        # 2026-12-09 (dono): lê bloqueios reais do grupo e as regras de cada perfil.
+        try:
+            salvas = Q.cota_por_identidade(conta, agora=agora, cfg=cfg, membros=membros) or {}
+            voltas.append(cotas._dt_valor(salvas.get("bloqueado_ate")))
+        except (OSError, AttributeError, TypeError, ValueError):
+            pass
+        if CC.arq().exists():
+            restricoes = CC.ler().get("restricoes") or {}
             for membro in membros:
                 try:
-                    salvas = CC._cota_salva(membro) or {}
-                    voltas.append(cotas._dt_valor(salvas.get("bloqueado_ate")))
+                    if CC.restricao(membro, agora):
+                        r = restricoes.get(membro) or {}
+                        ate_r = cotas._dt_valor(r.get("ate"))
+                        if ate_r and ate_r > agora:
+                            if r.get("so_noite") and Q.periodo_atual(agora) != "noturna":
+                                ate_r = min(ate_r, Q.proxima(N.ROTINA_HORA, agora))
+                            voltas.append(ate_r)
                 except (OSError, AttributeError, TypeError, ValueError):
                     continue
     else:
@@ -224,14 +158,11 @@ def _leitura_grupo(cfg, leituras, conta, modelo, chave_g, agora):
 
 
 def contas_com_login(cfg):
-    por_catalogo = ligado()
     disponiveis = set()
     for conta, dados in cfg["contas"].items():
         fabricante = dados["fabricante"]
         claude = fabricante == "claude"
-        ativa = (catalogo.conta_ligada(cfg, conta) if por_catalogo else
-                 CC.ligado(conta) if claude else AG.ligada(conta))
-        if not ativa:
+        if not catalogo.conta_ligada(cfg, conta):
             continue
         if claude:
             ident = CC.identidade(conta) if CC.tem_credencial(conta) else {}
@@ -536,9 +467,9 @@ def validar_claude(slot):
     pasta = CC.pasta(slot)
     if pasta is None or not pasta.is_dir():
         return "Perfil do Claude indisponível."
-    if not (catalogo.conta_ligada(catalogo.ler_piloto(), slot) if ligado() else CC.ligado(slot)):
+    if not catalogo.conta_ligada(catalogo.ler_piloto(), slot):
         return "Perfil do Claude indisponível."
-    pode, motivo = Q.cota_permite(so_limite_real=True, regra_manha=False, perfil=slot)
+    pode, motivo = Q.limite_real_do_perfil(slot)
     return "" if pode else motivo or "Conta sem cota agora."
 
 
@@ -628,7 +559,7 @@ MEDIR_DEPOIS_NOS_TESTES = False
 def _sonda_permitida(d):
     if not d or d.get("_simulada") or d.get("_agora") is not None:
         return False
-    return "unittest" not in sys.modules or MEDIR_DEPOIS_NOS_TESTES   # como admissao._diario_ativo
+    return "unittest" not in sys.modules or MEDIR_DEPOIS_NOS_TESTES
 
 
 def _sondar(d):

@@ -138,23 +138,6 @@ class DespachoTests(unittest.TestCase):
 
 
 class ContextoTests(unittest.TestCase):
-    def setUp(self):
-        # 2026-12-08: o caminho antigo, sem depender da chave do carrossel gravada no estado real
-        from jasei.ia import piloto
-        trava = patch.object(piloto, "no_piloto", return_value=False)
-        trava.start()
-        self.addCleanup(trava.stop)
-
-    def test_modelo_opcional_na_linha_de_comando(self):
-        from jasei import analise as A
-
-        with patch.object(A, "achar_claude", return_value="claude"), \
-                patch.object(A, "modelo_para", return_value="haiku"), patch.object(A, "USO_MODELO", SimpleNamespace()):
-            padrao = A.comando_claude("Resuma os processos relacionados")
-            contexto = A.comando_claude("Resuma os processos relacionados", modelo="sonnet")
-        self.assertEqual(padrao[padrao.index("--model") + 1], "haiku")
-        self.assertEqual(contexto[contexto.index("--model") + 1], "sonnet")
-
     def test_chama_so_se_faltar_ou_estiver_desatualizado(self):
         from jasei import analise as A
 
@@ -168,15 +151,15 @@ class ContextoTests(unittest.TestCase):
             fonte.write_text("Resumo da contratação", encoding="utf-8")
             destino = pasta / "relacionados_contexto.md"
 
-            def gerar(instrucao, *args, **kwargs):
-                self.assertIn("Resumo da contratação", instrucao)
-                self.assertEqual(kwargs["modelo"], "sonnet")
-                destino.write_text(f"{BASE}\nResumo\nProvidências\n", encoding="utf-8")
-                return 0, ""
+            def gerar(_numero, _instrucao, _tarefa, _entradas, _saidas, **kwargs):
+                self.assertIn("Resumo da contratação", str(kwargs["insumos_json"]))
+                self.assertEqual(kwargs["modelo_pedido"], "sonnet")
+                return {destino.name: f"{BASE}\nResumo\nProvidências\n"}
 
             with patch.object(A.N, "BASE", Path(__file__).resolve().parents[1]), \
                     patch.object(A, "achar_pasta_relacionada", return_value=local), \
-                    patch.object(A, "rodar_claude", side_effect=gerar) as rodar:
+                    A.piloto.decisao_simulada(conta="conta1", modelo="sonnet"), \
+                    patch.object(A, "executar_arquivos_avulsos", side_effect=gerar) as rodar:
                 A.preparar_contexto_relacionados(pasta)
                 self.assertEqual(rodar.call_count, 1)
                 self.assertIn("relacionados_contexto.md", (pasta / "para_analise.txt").read_text(encoding="utf-8"))

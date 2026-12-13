@@ -25,10 +25,11 @@ def gravar(pasta, nome, dados):
 class Revisao17(unittest.TestCase):
     def test_a1_instrucao_e_manual_autorizam_registro_de_pranchas(self):
         manual = (RAIZ / "CLAUDE.md").read_text(encoding="utf-8")
-        with (sei_unidades.usar("GERCON"),
-              patch.object(AN, "aviso_roteiro", return_value=""),
-              patch.object(AN, "aviso_injecao", return_value=""),
-              patch.object(AN, "e_empreendimento", return_value=False)):
+        with (
+            sei_unidades.usar('GERCON'),
+            patch.object(AN, 'aviso_roteiro', return_value=''),
+            patch.object(AN, 'aviso_injecao', return_value=''),
+        ):
             for comando, arg in (
                 ("pre-parecer.md", f"{NUMERO} minutas/preparecer.json"),
                 ("orcar-projeto.md", "projeto/sugestoes_pedido.json projeto/sugestoes.json"),
@@ -53,67 +54,6 @@ class Revisao17(unittest.TestCase):
         self.assertIn("só reabra a instrução original se o documento novo mudar o objeto ou o escopo", perfil)
         self.assertNotIn("O primeiro passo dele vale em toda análise", perfil)
 
-    def test_b1_minuciosa_parcial_atualiza_so_o_par_da_entrada_vigente(self):
-        with TemporaryDirectory() as tmp:
-            pasta = Path(tmp)
-            gravar(pasta, "dados.json", {"documentos": [
-                {"nome": "Memorial", "ordem": 1, "tipo": "externo", "id": "100001"},
-                {"nome": "Despacho", "ordem": 2, "tipo": "interno", "id": "100002"},
-            ]})
-            anterior = {"abrangencia_pranchas": "integral", "pranchas": [],
-                        "pavimento": [{"via": "Via sintética", "cbr_subleito": 20}]}
-            entrada = gravar(pasta, "calculos_entrada.json", anterior)
-            sei_calculos.rodar(entrada)
-            arq_json = pasta / "conferencia_calculos.json"
-            arq_xlsx = pasta / "conferencia_calculos.xlsx"
-            planilha_anterior = arq_xlsx.read_bytes()
-            analise = gravar(pasta, "analise.json", {"pedido": "Conferir pavimento", "profundidade": "completa"})
-
-            def extrair(*args, **kwargs):
-                gravar(pasta, entrada.name, {
-                    **anterior, "pavimento": [{"via": "Via sintética", "cbr_subleito": 1.5}],
-                })
-                gravar(pasta, analise.name, {
-                    "pedido": "Conferir pavimento", "profundidade": "minuciosa",
-                    "cobertura": {"documentos_total": 2, "documentos_lidos": 1,
-                                  "pranchas_total": 0, "pranchas_conferidas": 0,
-                                  "nao_lidos": [{"documento": "Despacho", "motivo": "Leitura pendente"}]},
-                })
-                return 0, ""
-
-            with (patch.object(AN, "pasta_do_processo", return_value=pasta),
-                  patch.object(AN, "achar_claude", return_value="simulado"),
-                  patch.object(AN, "instrucao_de", return_value="simulada"),
-                  patch.object(AN, "rodar_claude", side_effect=extrair),
-                  patch.object(AN.N, "tarefa", SimpleNamespace(nome="", parar=False)),
-                  patch.object(RT, "arq_parcial", return_value=pasta / "parcial.json"),
-                  patch.object(AN.CM, "_filtrar", return_value=[]),
-                  patch.object(AN.N, "enviar") as enviar,
-                  patch.object(AN.N, "enviar_arquivo") as anexar,
-                  patch.object(AN, "tarefa_claude") as nova_tarefa):
-                self.assertEqual(AN.analisar_processo_agora(NUMERO, comando="analisar-minucioso.md",
-                                                            manual=True), (False, "parcial"))
-                antes = analise.read_bytes()
-                self.assertEqual(json.loads(antes)["profundidade"], "minuciosa parcial")
-                self.assertTrue(AN.cobertura_integral_vigente(pasta))
-                # Datas distintas mesmo em um sistema de arquivos com resolução de um segundo.
-                antigo = entrada.stat().st_mtime_ns - 1_000_000_000
-                for arquivo in (arq_json, arq_xlsx):
-                    os.utime(arquivo, ns=(antigo, antigo))
-                AN.conferir_calculos(NUMERO)
-                nova_tarefa.assert_not_called()
-                self.assertIn("2 a verificar", enviar.call_args.args[0])
-                self.assertIn("substituir pelo menos 1,00 m", enviar.call_args.args[0])
-                anexar.assert_called_once()
-                self.assertEqual(anexar.call_args.args[0], arq_xlsx)
-                self.assertNotEqual(arq_xlsx.read_bytes(), planilha_anterior)
-                with arq_xlsx.open("rb") as arquivo:
-                    wb = load_workbook(arquivo, read_only=True)
-                    try:
-                        self.assertTrue(any("substituir pelo menos 1,00 m" in str(linha) for linha in wb["Resumo"].values))
-                    finally:
-                        wb.close()
-                self.assertEqual(analise.read_bytes(), antes)
 
     def test_b1_regenera_par_ao_encontrar_versao_antiga_em_qualquer_saida(self):
         for desatualizado in ("json", "xlsx"):

@@ -41,7 +41,6 @@ class TodasIAsRotulos(unittest.TestCase):
             patch.object(AG, "preparar_area", return_value=Path(tmp)),
             patch.object(AG, "pedido", return_value="pedido"),
             patch.object(AG, "comando", return_value=["simulado"]),
-            patch.object(AG.ADM, "chamada", return_value=nullcontext()),
             patch.object(AG.subprocess, "Popen", return_value=proc),
             patch.object(N, "vez_do_claude", return_value=nullcontext(True)),
             patch.object(N, "evento"),
@@ -50,7 +49,8 @@ class TodasIAsRotulos(unittest.TestCase):
             patch.object(Q, "AVISO_CLAUDE", {"msg": None}),
         ):
             codigo, _, _ = AG.rodar(NUMERO, Path(tmp), "analisar-minucioso.md", painel=painel,
-                                    conta="agy", modelo_pedido="Gemini 4 Hydrogen (XHigh)")
+                                    conta="agy", modelo_pedido="Gemini 4 Hydrogen (XHigh)",
+                                    decisao_piloto=dict(conta='agy', id_cli='Gemini 4 Hydrogen (XHigh)', _simulada=True))
         self.assertEqual(codigo, 0)
         painel.atualizar.assert_called_once_with(
             etapa="🧠 Gemini 1 · Hydrogen está lendo os documentos e as normas", forcar=True,
@@ -82,14 +82,13 @@ class TodasIAsRotulos(unittest.TestCase):
                       "🔢 1 chamada · 1,91 mi tokens ≈ US$ 1,91 · 6 min", cartao)
         self.assertEqual("gemini-4-neon", Q._chave_preco("Gemini 4 Neon (High)"))
 
-    def test_painel_claude_usa_perfil_ativo_e_modelo_da_chamada(self):
+    def test_painel_claude_usa_perfil_e_modelo_da_oferta(self):
         proc = Mock(returncode=0)
         proc.communicate.return_value = ('{"result":"ok"}', None)
         painel = Mock(etapa="🧠 A IA está redigindo o texto…")
-        AN.USO_MODELO.conta = ""   # ambiente_claude (simulado aqui) é quem grava a conta da chamada
+        AN.USO_MODELO.conta = "conta3"
         with (
             N.usar_tarefa(N.Tarefa()),
-            patch.object(CC, "ativo", return_value="conta3"),
             patch.object(AN, "ambiente_claude", return_value={}),
             patch.object(AN, "achar_claude", return_value="simulado"),
             patch.object(AN, "_negacoes_analise", return_value=[]),

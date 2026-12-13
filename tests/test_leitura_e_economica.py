@@ -33,7 +33,8 @@ class LeituraPeriodicaTests(unittest.TestCase):
                 "codex2": dict(velha, email="codex2@example.com"),
             },
         }
-        with patch.object(CC, "ler", return_value=registro), patch.object(CC, "identidade", return_value={}), \
+        with patch("jasei.ia.catalogo.conta_ligada", side_effect=lambda cfg, pid: pid not in registro["gemini_desligadas"]), \
+                patch.object(CC, "ler", return_value=registro), patch.object(CC, "identidade", return_value={}), \
                 patch.object(CC.AG, "identidade", side_effect=lambda pid: (
                     {"email": "atual@example.com", "org": "Google"} if pid == "agy" else {"email": f"{pid}@example.com"})), \
                 patch.object(CC, "ler_uso", side_effect=RuntimeError("falhou")) as claude, \
@@ -43,7 +44,7 @@ class LeituraPeriodicaTests(unittest.TestCase):
             self.assertEqual(["agy", "codex2"], CC.atualizar_uso_periodico(AGORA))
             claude.assert_called_once_with("conta1")
             self.assertEqual(["agy", "codex2"], [c.args[0] for c in externas.call_args_list])
-            evento.assert_called_once_with("leitura_uso", conta="conta1", erro="RuntimeError('falhou')")
+            evento.assert_any_call("leitura_uso", conta="conta1", erro="RuntimeError('falhou')")
             imprimir.assert_called_once()
 
     def test_forcar_le_recente_e_codex_esgotado(self):
@@ -53,11 +54,11 @@ class LeituraPeriodicaTests(unittest.TestCase):
             "codex": dict(recente, email="codex@example.com", semana_pct=1,
                           semana_reinicia=(AGORA + timedelta(days=1)).isoformat()),
             "codex2": dict(recente, email="codex2@example.com")}}
-        with patch.object(CC, "ler", return_value=registro), patch.object(CC, "_slots", return_value=["codex", "codex2"]), \
+        with patch("jasei.ia.catalogo.conta_ligada", return_value=True), \
+                patch.object(CC, "ler", return_value=registro), patch.object(CC, "_slots", return_value=["codex", "codex2"]), \
                 patch.object(CC.AG, "identidade", side_effect=lambda pid: {"email": f"{pid}@example.com"}), \
                 patch.object(CC.AG, "ligada", return_value=True), \
                 patch.object(CC.AG, "ler_uso", return_value=recente) as externas, \
-                patch("jasei.ia.piloto.ligado", return_value=False), \
                 patch.object(N, "KILL", {"ativo": False}), patch.object(N, "LEITURA_USO_MIN", 30):
             self.assertEqual([], CC.atualizar_uso_periodico(AGORA))
             self.assertEqual(["codex", "codex2"], CC.atualizar_uso_periodico(AGORA, intervalo_min=0.01, forcar=True))
@@ -90,61 +91,6 @@ class LeituraPeriodicaTests(unittest.TestCase):
             self.assertEqual(2, thread.call_count)
 
 
-class EconomicaLegadaTests(unittest.TestCase):
-    def setUp(self):
-        base = Path(self.enterContext(tempfile.TemporaryDirectory()))
-        self.enterContext(patch.object(sei_unidades, "BASE", base))
-        self.enterContext(sei_unidades.usar(sei_unidades.PADRAO))
-        self.enterContext(patch.object(N, "KILL", {"ativo": False}))
-        self.enterContext(patch.object(N, "tarefa", N.Tarefa()))
-        self.evento = self.enterContext(patch.object(N, "evento"))
-        self.pasta = base / "processo"
-        self.pasta.mkdir()
-        self.arq = self.pasta / "analise.json"
-        self.gravar_analise({"profundidade": "triagem", "pedido": "Pedido inicial"})
-        self.enterContext(patch.object(AN, "pasta_do_processo", return_value=self.pasta))
-        self.enterContext(patch.object(N, "modulo_resumo", return_value=sei_resumo))
-
-    def gravar_analise(self, a):
-        self.arq.write_text(json.dumps(a), encoding="utf-8")
-
-    def test_analise_legada_continua_pendente_na_fila_da_noite(self):
-        fila = AN.guardar_para_a_noite([NUMERO])
-        self.gravar_analise({"profundidade": "completa", "pedido": "Pedido",
-                             "economica": {"modelo": "haiku", "conta": "conta1"}})
-        self.assertEqual(AN.pendentes_da_noite(), fila)
-        self.assertEqual(AN.retirar_resolvidos_da_fila(fila), set())
-
-    def test_historico_e_relatorio_entendem_tarefas_antigas(self):
-        caminho = self.pasta / "historico.jsonl"
-        antigas = {"analise_economica": "analise", "analise_empreendimento": "analise", "plano": "melhoria"}
-        caminho.write_text("".join(json.dumps({"tarefa": tarefa}) + "\n" for tarefa in antigas))
-        with patch.object(historico, "_caminho_historico", return_value=caminho):
-            self.assertEqual([e["tarefa"] for e in historico.ler()], list(antigas.values()))
-        for antiga, nova in antigas.items():
-            self.assertEqual(finalidade({"finalidade": antiga}), nova)
-        self.assertEqual(finalidade({"tipo": "chamada_ia", "finalidade": "plano", "modelo": "haiku"}),
-                         "leitura_plano")
-
-    def test_carimbo_da_analise_nova_remove_a_marca_economica(self):
-        self.gravar_analise({"profundidade": "completa", "pedido": "Pedido",
-                             "economica": {"modelo": "haiku", "conta": "conta1"}})
-        with patch.object(AN.R, "avisar_pessoal_da_analise"), patch.object(AN, "aprender_exigencias"):
-            depois = self.arq.stat().st_mtime + 1
-            AN.carimbar_arquivo(self.arq, inicio_lote=depois)
-            self.assertIn("economica", json.loads(self.arq.read_text(encoding="utf-8")))
-            AN.carimbar_arquivo(self.arq)
-        self.assertNotIn("economica", json.loads(self.arq.read_text(encoding="utf-8")))
-
-    def test_cartao_mostra_o_selo_e_o_botao_existente(self):
-        dados = {"numero": NUMERO, "em_caixa": True, "documentos": []}
-        a = {"profundidade": "completa", "pedido": "Pedido", "economica": {"modelo": "haiku", "conta": "conta1"}}
-        with patch.object(sei_resumo, "carregar", return_value=(self.pasta, dados, a, "")):
-            texto = sei_resumo.cartao_processo(NUMERO)["texto"]
-        self.assertIn("🪙 <b>Tipo de análise:</b> econômica", texto)
-        self.assertIn("🪙 Análise econômica concluída.", texto)
-        self.assertIn("segue na fila da noite para nova análise.", texto)
-        self.assertIn("toque em 🔬 Análise aprofundada", texto)
 
 
 if __name__ == "__main__":

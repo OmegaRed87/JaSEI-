@@ -59,9 +59,10 @@ class TestRevisao14(unittest.TestCase):
                       patch.object(AN, "achar_claude", return_value="simulado"),
                       patch.object(AN, "instrucao_de", return_value="simulada"),
                       patch.object(AN, "rodar_claude", side_effect=executar),
+                      AN.piloto.decisao_simulada(conta="conta1", modelo="sonnet"),
                       patch.object(AN, "carimbar_modelo"),
                       patch.object(AN, "aplicar_calculos") as aplicar,
-                      patch.object(AN.N, "tarefa", SimpleNamespace(nome="", parar=parar))):
+                      patch.object(AN.N, "tarefa", SimpleNamespace(prazo_claude=None, nome="", parar=parar))):
                     ok, _ = AN.analisar_processo_agora(NUMERO)
                 self.assertEqual(ok, aceita)
                 self.assertEqual(json.loads(analise.read_text()), nova if aceita else anterior)
@@ -100,22 +101,21 @@ class TestRevisao14(unittest.TestCase):
 
             tarefa = MagicMock(parar=False)
             tarefa.ocupada.return_value = False
-            with (patch.object(AN, "pasta_do_processo", return_value=pasta),
-                  patch.object(AN, "instrucao_de", return_value="simulada"),
-                  patch.object(AN, "entradas_processo_avulso", return_value=[]),
-                  patch.object(AN, "escolher_slot_avulso", return_value="agy"),
-                  patch.object(AN, "metadados_ia_avulsa", return_value={}),
-                  patch.object(AN, "executar_arquivos_avulsos", side_effect=extrair) as rodar,
-                  patch.object(AN.N, "modulo_resumo",
-                               return_value=SimpleNamespace(formatar_numero=lambda _: NUMERO, ler_json=lambda _: {},
-                                                                limitar_itens=lambda t, i, *a, **k: "\n".join([t, *i]))),
-                  patch.object(AN.N, "tarefa", tarefa),
-                  patch.object(AN.N, "Painel"),
-                  patch.object(AN.N, "PLANO_APOS_ANALISE", False),
-                  patch.object(AN.N, "em_thread", side_effect=lambda alvo, _entregar_tarefa=False: alvo()),
-                  patch.object(AN.N, "enviar") as enviar,
-                  patch.object(AN.N, "enviar_arquivo") as planilha,
-                  patch.object(AN.CM, "_filtrar", side_effect=lambda botoes: botoes)):
+            with (
+                patch.object(AN, 'pasta_do_processo', return_value=pasta),
+                patch.object(AN, 'instrucao_de', return_value='simulada'),
+                patch.object(AN, 'entradas_processo_avulso', return_value=[]),
+                patch.object(AN, 'metadados_ia_avulsa', return_value={}),
+                AN.piloto.decisao_simulada(conta='agy', modelo='neon'),
+                patch.object(AN, 'executar_arquivos_avulsos', side_effect=extrair) as rodar,
+                patch.object(AN.N, 'modulo_resumo', return_value=SimpleNamespace(formatar_numero=lambda _: NUMERO, ler_json=lambda _: {}, limitar_itens=lambda t, i, *a, **k: '\n'.join([t, *i]))),
+                patch.object(AN.N, 'tarefa', tarefa),
+                patch.object(AN.N, 'Painel'),
+                patch.object(AN.N, 'em_thread', side_effect=lambda alvo, _entregar_tarefa=False: alvo()),
+                patch.object(AN.N, 'enviar') as enviar,
+                patch.object(AN.N, 'enviar_arquivo') as planilha,
+                patch.object(AN.CM, '_filtrar', side_effect=lambda botoes: botoes),
+            ):
                 AN.conferir_calculos(NUMERO)
                 enviar.assert_not_called()
                 self.assertEqual(json.loads(entrada.read_text()), {"pranchas": [folha]})

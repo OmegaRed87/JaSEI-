@@ -10,8 +10,7 @@ from unittest.mock import Mock, patch
 from jasei import analise as AN, antigravity as AG, documentos as DOC, pensar_ponto as PP, processo_novo as PN
 
 
-SLOT_PERMITIDO = AN.slot_avulso_permitido
-OFERTA_AGY = {"conta": "agy", "id_cli": "modelo-falso", "fabricante": "gemini", "_simulada": True}
+OFERTA_AGY = {"ok": True, "conta": "agy", "id_cli": "modelo-falso", "fabricante": "gemini", "_simulada": True}
 
 
 class TarefasAvulsas(unittest.TestCase):
@@ -33,19 +32,16 @@ class TarefasAvulsas(unittest.TestCase):
         remendo.start()
         self.addCleanup(remendo.stop)
         self.mock(AG, "HOME", self.raiz)
-        self.mock(AN, "slot_avulso_permitido", return_value=True)
         self.mock(AN.CC, "atualizar_gemini")
         self.mock(AG, "disponivel", return_value=True)
         self.mock(AG, "modelo", return_value="modelo-falso")
         self.mock(AG.N, "evento")
-        self.mock(AG.ADM, "chamada", side_effect=lambda *a, **kw: nullcontext())
         self.mock(AG.N, "vez_do_claude", side_effect=lambda *a: nullcontext(True))
         base = self.raiz / "app"
         base.mkdir()
         shutil.copytree(Path(__file__).resolve().parents[1] / ".claude", base / ".claude")
         self.mock(AG.N, "BASE", base)
         self.mock(AN.CC, "restricao", return_value="")
-        self.ordem = self.mock(AN.CC, "ordem")
         self.mock(AN, "admitir_ia", side_effect=lambda *a, **k: nullcontext(dict(OFERTA_AGY)))
 
     def mock(self, obj, nome, *args, **kw):
@@ -54,22 +50,8 @@ class TarefasAvulsas(unittest.TestCase):
         return remendo.start()
 
     def cotas(self, ativo="conta1", **slots):
-        self.ordem.return_value = [dict(pid=k, pode=v) for k, v in slots.items()]
         self.mock(AN.CC, "ativo", return_value=ativo)
-        AN.slot_avulso_permitido.side_effect = lambda pid, previsto=None, *, regra_manha=True: slots.get(pid, False)
 
-    def test_escolha(self):
-        self.cotas(conta1=False, codex2=False)
-        self.assertIsNone(AN.escolher_slot_avulso())
-        self.cotas(conta1=False, agy=True, conta2=True)
-        self.assertEqual(AN.escolher_slot_avulso(), "agy")
-        self.assertEqual(AN.escolher_slot_avulso(("agy",)), "conta2")
-        self.assertTrue(self.ordem.call_args.kwargs["incluir_gemini"])
-        # Vez do Claude: fica na conta ativa se ela pode, sem trocar o perfil do robô.
-        self.cotas(ativo="conta1", conta2=True, conta1=True)
-        self.assertEqual(AN.escolher_slot_avulso(), "conta1")
-        self.cotas(ativo="conta1", conta2=True, conta1=False)
-        self.assertEqual(AN.escolher_slot_avulso(), "conta2")
 
     def falso(self, slot, script):
         binario = self.perfis[slot]["bin"]
@@ -98,18 +80,6 @@ class TarefasAvulsas(unittest.TestCase):
             return AG._argumentos(conta, self.perfis[conta]["bin"], area, prompt, prazo, modelo, texto_final=texto)
         self.mock(AG, "_comando_avulso", side_effect=montar)
 
-    def test_modelo_indisponivel_passa_para_codex_uma_vez(self):
-        self.imitar_montagens()
-        self.cotas(conta1=False, agy=True, codex2=True)
-        entrada = self.raiz / "texto"
-        entrada.write_text("conclusão do arquivo")
-        self.falso("agy", 'print("model unavailable", file=sys.stderr)\nsys.exit(1)')
-        self.falso("codex2", 'p = Path(sys.argv[sys.argv.index("--output-last-message") + 1])\n'
-                   'p.write_text(Path("recorte").read_text())\nprint("diagnóstico")')
-        texto, _ = AN.executar_avulsa(AN.escolher_slot_avulso(), lambda slot:
-            AG.executar_tarefa(slot, "123", "conferencia", "pedido", [(entrada, "recorte")], texto_final=True))
-        self.assertEqual(texto, "conclusão do arquivo")
-        self.assertEqual([c.kwargs["conta"] for c in AG.N.evento.call_args_list], ["agy", "codex2"])
 
     def test_documento_so_publica_json_desta_tentativa(self):
         self.imitar_montagens()
@@ -126,13 +96,13 @@ class TarefasAvulsas(unittest.TestCase):
         for script in ('pass', 'Path("001.json").write_text("{")', 'Path("001.json").symlink_to("dados.json")'):
             self.falso("agy", script)
             with self.subTest(script=script), self.assertRaises((ValueError, OSError)):
-                DOC._documento_avulso("agy", pasta, "123", 1, None)
+                DOC._documento_avulso(pasta, "123", 1, None, decisao=OFERTA_AGY)
             self.assertEqual(json.loads(saida.read_text()), {"resumo": "anterior"})
         self.falso("agy", 'assert json.loads(Path("dados.json").read_text())["documentos"][0]["imagens"] == ["1.png","2.png"]\n'
                    'assert sorted(p.name for p in Path("documentos").iterdir()) == ["1.png","1.txt","2.png"]\n'
                    'Path("001.json").write_text(json.dumps({"resumo":Path("documentos/1.txt").read_text()}))')
         with patch.object(DOC.US, "pode_ver_processo", return_value=True):
-            DOC._documento_avulso("agy", pasta, "123", 1, None)
+            DOC._documento_avulso(pasta, "123", 1, None, decisao=OFERTA_AGY)
         self.assertEqual(json.loads(saida.read_text()), {"resumo": "1.txt"})
 
     def test_classificacao_importa_so_campos_do_anexo(self):
@@ -181,58 +151,8 @@ class TarefasAvulsas(unittest.TestCase):
         self.assertEqual(novo["etapa"], "nova")
         self.assertTrue(novo["classificacao"])
 
-    def test_esgota_slots_e_cancelamento_encerra(self):
-        self.cotas(agy=True, codex2=True, conta2=True)
-        self.mock(AN, "achar_claude", return_value="simulado")
-        chamadas = []
 
-        def indisponivel(slot):
-            chamadas.append(slot)
-            raise AG.SlotIndisponivel("modelo indisponível " + slot)
 
-        with self.assertRaisesRegex(ValueError, "modelo indisponível conta2"):
-            AN.executar_avulsa("agy", indisponivel)
-        self.assertEqual(chamadas, ["agy", "codex2", "conta2"])
-        with patch.object(AN.N, "tarefa_interrompida", return_value=True), self.assertRaises(ValueError):
-            AN.executar_avulsa("agy", indisponivel)
-        self.assertEqual(len(chamadas), 3)
-
-    def test_previsto_filtra_claude_e_limite_com_sucesso_troca(self):
-        self.cotas(conta1=True, agy=True)
-        AN.slot_avulso_permitido.side_effect = SLOT_PERMITIDO
-        self.mock(AN.CC, "avaliar", return_value={"pode": True})
-        cota = self.mock(AN.Q, "cota_permite", return_value=(False, "Sem margem."))
-        self.assertEqual(AN.escolher_slot_avulso(previsto=3), "agy")
-        cota.assert_called_once_with(previsto=3, perfil="conta1", regra_manha=True)
-        self.mock(AN.Q, "explicar_claude", return_value="Cota esgotada.")
-        with self.assertRaisesRegex(AG.SlotIndisponivel, "Cota esgotada"):
-            AN.verificar_claude_avulso(0, "session limit")
-
-    def test_troca_claude_dentro_da_vez(self):
-        dentro = False
-
-        @contextmanager
-        def vez(*args):
-            nonlocal dentro
-            self.assertFalse(dentro)
-            dentro = True
-            try:
-                yield True
-            finally:
-                dentro = False
-
-        def trocar(slot, por):
-            self.assertTrue(dentro)
-            return True, ""
-
-        self.mock(AN.N, "vez_do_claude", side_effect=vez)
-        self.mock(AN.CC, "ativo", return_value="conta1")
-        usar = self.mock(AN.CC, "usar", side_effect=trocar)
-        self.mock(AN, "achar_claude", return_value="falso")
-        self.mock(AN.Q, "cota_permite", return_value=(True, ""))
-        self.mock(AN, "_executar_claude", return_value=(0, "", None))
-        AN.executar_avulsa("conta2", lambda _: AN._rodar_claude("instrução"))
-        usar.assert_called_once()
 
     def test_estado_so_devolve_credencial(self):
         self.bwrap_sem_scope()
@@ -254,7 +174,7 @@ assert not (p / "AGENTS.md").exists()
 (p / {config!r}).write_text("alterado")
 (p / "AGENTS.md").write_text("alterado")
 """)
-                AG.executar_tarefa(slot, "123", "triagem", "pedido", [])
+                AG.executar_tarefa(slot, "123", "triagem", "pedido", [], decisao_piloto={**OFERTA_AGY, "conta": slot})
                 self.assertEqual((estado / credencial).read_text(), '{"teste":2}')
                 self.assertEqual((estado / config).read_text(), "original")
                 self.assertEqual((estado / "AGENTS.md").read_text(), "privado")
@@ -262,7 +182,7 @@ assert not (p / "AGENTS.md").exists()
 p.unlink()
 p.symlink_to({config!r})""")
                 with self.assertRaises(ValueError):
-                    AG.executar_tarefa(slot, "123", "triagem", "pedido", [])
+                    AG.executar_tarefa(slot, "123", "triagem", "pedido", [], decisao_piloto={**OFERTA_AGY, "conta": slot})
                 self.assertEqual((estado / credencial).read_text(), '{"teste":2}')
 
     @unittest.skipUnless(shutil.which("bwrap"), "bwrap ausente")
@@ -325,18 +245,18 @@ print(json.dumps(dict(procede="não", motivo="verificado")))""")
         self.assertEqual(atual["etapa"], "edição concorrente")
         self.assertNotIn("aviso_classificacao", atual)
 
-    def test_documento_sem_arquivo_usa_texto_e_saida_na_subpasta(self):
+    def test_documento_sem_arquivo_usa_texto_e_publica_na_subpasta(self):
         self.imitar_montagens()
         pasta = self.raiz / "processo"
         pasta.mkdir()
         (pasta / "dados.json").write_text('{"documentos":[{"ordem":1,"arquivo":"ausente.pdf"}]}')
         with self.assertRaisesRegex(ValueError, "Nenhum texto"):
-            DOC._documento_avulso("agy", pasta, "123", 1, None)
+            DOC._documento_avulso(pasta, "123", 1, None, decisao=OFERTA_AGY)
         (pasta / "para_analise.txt").write_text("pedido")
-        self.falso("agy", 'Path("analises_docs/001.json").write_text(json.dumps('
+        self.falso("agy", 'Path("001.json").write_text(json.dumps('
                    '{"resumo":Path("para_analise.txt").read_text()}))')
         with patch.object(DOC.US, "pode_ver_processo", return_value=True):
-            DOC._documento_avulso("agy", pasta, "123", 1, None)
+            DOC._documento_avulso(pasta, "123", 1, None, decisao=OFERTA_AGY)
         self.assertEqual(json.loads((pasta / "analises_docs/001.json").read_text())["resumo"], "pedido")
 
     def test_painel_documento_traduz_falhas_de_arquivo(self):
@@ -346,7 +266,6 @@ print(json.dumps(dict(procede="não", motivo="verificado")))""")
         self.mock(DOC.N, "modulo_resumo")
         self.mock(DOC.N, "em_thread", side_effect=lambda alvo, **kw: alvo())
         self.mock(DOC.N, "tarefa", Mock())
-        self.mock(AN, "escolher_slot_avulso", return_value="agy")
         for erro in (FileNotFoundError("/tmp/privado"), OSError("/tmp/privado"),
                      KeyError("documentos"), json.JSONDecodeError("JSON inválido", "", 0)):
             with self.subTest(erro=erro), patch.object(DOC, "_documento_avulso", side_effect=erro):
@@ -368,18 +287,6 @@ print(json.dumps(dict(procede="não", motivo="verificado")))""")
         self.assertEqual(AG._tokens_codex("codex2", self.raiz, 0, sessoes), {})
         guardar.assert_called_once_with("codex2", {"sessao_pct": 0.3})
 
-    def test_diagnostico_avulsa_antes_de_retornar(self):
-        chamar = self.mock(AN, "_rodar_claude", return_value=(1, "falha", None))
-        self.mock(AN.Q, "registrar_uso_claude")
-        memoria = self.mock(AN, "corte_de_memoria", side_effect=[{"mb": 1}, None])
-        rede = self.mock(AN.RT, "falha_de_conexao", return_value=True)
-        with AN.usar_claude_pedido({"slot": "conta1", "avulsa": True}):
-            self.assertIn("memória", AN.rodar_claude("teste")[1])
-            rede.assert_not_called()
-            self.assertIn("conexão", AN.rodar_claude("teste")[1])
-        self.assertEqual(chamar.call_count, 2)
-        self.assertEqual(memoria.call_count, 2)
-        rede.assert_called_once()
 
     def test_ponto_le_so_conclusao_do_stdout(self):
         self.imitar_montagens()
@@ -415,10 +322,10 @@ print(json.dumps(dict(procede="não", motivo="autos")))""")
                    'p.write_text(Path("entrada").read_text())\nPath("resultado").write_text("ok")')
         for _ in range(2):
             self.assertEqual(AG.executar_tarefa("codex2", "123", "documento", "pedido", [(entrada, "entrada")],
-                                                saidas=["resultado"], texto_final=True), ("dados", {"resultado": "ok"}))
+                                                saidas=["resultado"], texto_final=True, decisao_piloto={**OFERTA_AGY, "conta": 'codex2'}), ("dados", {"resultado": "ok"}))
         self.assertEqual([p.name for p in (estado / "sessions").iterdir()], ["anterior"])
         with patch.object(AG, "LIMITE_SAIDA", 3), self.assertRaisesRegex(ValueError, "inválida"):
-            AG.executar_tarefa("codex2", "123", "documento", "pedido", [(entrada, "entrada")], texto_final=True)
+            AG.executar_tarefa("codex2", "123", "documento", "pedido", [(entrada, "entrada")], texto_final=True, decisao_piloto={**OFERTA_AGY, "conta": 'codex2'})
 
     @unittest.skipUnless(shutil.which("bwrap"), "bwrap ausente")
     def test_bwrap_real_le_apenas_recorte(self):

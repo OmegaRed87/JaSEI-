@@ -60,9 +60,10 @@ class FilaPedidosTests(unittest.TestCase):
         def pergunta(texto):
             vistos.append((texto, N.chat_atual(), U.ativa()))
 
-        with (patch.object(B.AN, "achar_claude", return_value="claude"),
-              patch.object(B.Q, "pausa_semanal", return_value=False),
-              patch.object(B.PG, "_responder_ja_sei", side_effect=pergunta)):
+        with (
+            patch.object(B.AN, 'achar_claude', return_value='claude'),
+            patch.object(B.PG, '_responder_ja_sei', side_effect=pergunta),
+        ):
             N.ATUAL.chat = 1
             with U.usar("GERCON"):
                 B.PG.responder_ja_sei("primeira")

@@ -55,39 +55,7 @@ class BaseF4Tests(unittest.TestCase):
 
 
 class MigracaoECatalogoTests(BaseF4Tests):
-    def test_migracao_estado_fase3_preserva_ligado(self):
-        arq = self.base / "estado" / "ia_piloto.json"
-        arq.write_text(json.dumps({
-            "versao": 2,
-            "ligado": True,
-            "tarefas": ["triagem", "contexto", "diario", "pergunta", "analise_economica", "retirada"],
-        }), encoding="utf-8")
 
-        self.assertTrue(piloto.ligado())
-        esperadas = ["triagem", "contexto", "dom", "pergunta", "analise", "pedido_curto"]
-        self.assertEqual(piloto.tarefas(), esperadas)
-        for t in ("minuciosa", "medicao", "revisao", "orcamento", "redacao", "pensar", "melhoria"):
-            self.assertFalse(piloto.no_piloto(t))
-
-        salvo = json.loads(arq.read_text(encoding="utf-8"))
-        self.assertEqual(salvo["versao"], 3)
-        self.assertTrue(salvo["ligado"])
-        self.assertEqual(salvo["tarefas"], esperadas)
-
-    def test_chave_desligada_preserva_legado_apos_migracao(self):
-        arq = self.base / "estado" / "ia_piloto.json"
-        arq.write_text(json.dumps({
-            "ligado": False,
-            "tarefas": ["triagem", "contexto", "dom", "pergunta"],
-        }), encoding="utf-8")
-
-        self.assertFalse(piloto.ligado())
-        self.assertFalse(piloto.no_piloto("triagem"))
-        self.assertFalse(piloto.no_piloto("minuciosa"))
-        salvo = json.loads(arq.read_text(encoding="utf-8"))
-        self.assertEqual(salvo["versao"], 3)
-        self.assertFalse(salvo["ligado"])
-        self.assertEqual(salvo["tarefas"], ["triagem", "contexto", "dom", "pergunta"])
 
     def test_catalogo_migra_v1_uma_vez_preservando_ajustes(self):
         antigo = {
@@ -175,6 +143,7 @@ class MigracaoECatalogoTests(BaseF4Tests):
 class GrupoCotaTests(BaseF4Tests):
     def _cfg_so_agy(self):
         cfg = deepcopy(catalogo.PADRAO)
+        cfg["gemini_desligadas_migradas"] = True
         for c, d in cfg["contas"].items():
             d["ligada"] = c in ("agy", "agy2")
         return cfg
@@ -270,7 +239,6 @@ class GrupoCotaTests(BaseF4Tests):
             dados["ligada"] = conta in ("codex", "codex2")
         cfg["contas"]["codex2"]["grupo_cota"] = "codex"
         self.mock(catalogo, "ler", return_value=cfg)
-        self.mock(piloto, "ligado", return_value=True)
         self.mock(AG, "datetime", wraps=datetime).now.return_value = AGORA
         volta = AGORA + timedelta(hours=2)
         caminho = self.base / "estado" / AG.ARQ_COTA
@@ -300,6 +268,7 @@ class GrupoCotaTests(BaseF4Tests):
 
     def test_login_fisico_e_exigido_tambem_do_claude_e_gemini(self):
         cfg = deepcopy(catalogo.PADRAO)
+        cfg["gemini_desligadas_migradas"] = True
         self.mock(catalogo, "ler", return_value=cfg)
         AG.identidade.side_effect = CC.identidade.side_effect = None
         valida = {"janela": 0.1, "semana": 0.1, "lido_em": AGORA, "valida": True}
@@ -314,9 +283,9 @@ class GrupoCotaTests(BaseF4Tests):
 
     def test_bloqueio_legado_do_claude_sem_login_nao_contamina_grupo(self):
         cfg = deepcopy(catalogo.PADRAO)
+        cfg["gemini_desligadas_migradas"] = True
         cfg["contas"]["conta2"]["grupo_cota"] = "conta1"
         self.mock(catalogo, "ler", return_value=cfg)
-        self.mock(piloto, "ligado", return_value=True)
         CC.identidade.side_effect = lambda c: {"email": "conta1@example.com"} if c == "conta1" else {}
         valida = {"janela": 0.1, "janela_vira": AGORA + timedelta(hours=3),
                   "semana": 0.1, "semana_vira": AGORA + timedelta(days=4), "lido_em": AGORA, "valida": True}
@@ -326,10 +295,11 @@ class GrupoCotaTests(BaseF4Tests):
         d = piloto.decidir("analise", interativo=True, agora=AGORA, restricoes={"contas": ["conta1"]})
         self.assertTrue(d["ok"], d)
         piloto.liberar(d["ident"])
-        self.assertTrue(Q.cota_permite(agora=AGORA, perfil="conta1", so_limite_real=True)[0])
+        self.assertTrue(Q.limite_real_do_perfil("conta1", AGORA)[0])
 
     def test_grupos_de_modelo_independentes_e_troca_de_identidade(self):
         cfg = deepcopy(catalogo.PADRAO)
+        cfg["gemini_desligadas_migradas"] = True
         for c, d in cfg["contas"].items():
             d["ligada"] = c == "agy"
         cfg["modelos"]["claude_agy"] = {
@@ -454,6 +424,7 @@ class PorteHistoricoTests(BaseF4Tests):
 
     def test_piloto_grava_campos_porte_e_marca_concorrente_no_grupo(self):
         cfg = deepcopy(catalogo.PADRAO)
+        cfg["gemini_desligadas_migradas"] = True
         for c, d in cfg["contas"].items():
             d["ligada"] = c in ("agy", "agy2")
         cfg["contas"]["agy"]["grupo_cota"] = "agy"
@@ -497,6 +468,7 @@ class PorteHistoricoTests(BaseF4Tests):
 class LeituraSobDemandaTests(BaseF4Tests):
     def _cfg_so_conta1(self):
         cfg = deepcopy(catalogo.PADRAO)
+        cfg["gemini_desligadas_migradas"] = True
         for c, d in cfg["contas"].items():
             d["ligada"] = c == "conta1"
         return cfg
@@ -611,12 +583,10 @@ class RepeticaoComandoNegadoTests(BaseF4Tests):
         self.mock(AG, "comando", return_value=["agy-falso"])
         self.mock(AG, "disponivel", return_value=True)
         self.mock(AG, "modelo", return_value="Gemini 4 Hydrogen (High)")
-        self.mock(AG, "modelo_de_ponta", return_value=None)
         self.mock(AG, "_avisar_chamada")
         self.mock(N, "chat_de_ia", return_value=0)
         self.mock(AG.sei_unidades, "ativa", return_value="GEREST")
         self.mock(N, "vez_do_claude", side_effect=lambda *a: nullcontext(True))
-        self.mock(AG.ADM, "chamada", side_effect=lambda *a, **kw: nullcontext())
         tarefa = SimpleNamespace(prazo_claude=None, parar=False, inicio=0.0,
                                  proc=None, trava=AG.threading.Lock())
         self.mock(N, "tarefa_atual", return_value=tarefa)
@@ -649,6 +619,7 @@ class RepeticaoComandoNegadoTests(BaseF4Tests):
             with self.subTest(conta=conta):
                 agora[0] = AGORA
                 cfg = deepcopy(catalogo.PADRAO)
+                cfg["gemini_desligadas_migradas"] = True
                 for c, dados in cfg["contas"].items():
                     dados["ligada"] = c == conta
                 leitura = {"janela": .94, "semana": .02, "lido_em": AGORA, "valida": True,
@@ -678,6 +649,7 @@ class RepeticaoComandoNegadoTests(BaseF4Tests):
 
     def test_negado_com_tempo_e_cota_repete_uma_vez(self):
         cfg = deepcopy(catalogo.PADRAO)
+        cfg["gemini_desligadas_migradas"] = True
         for c, d in cfg["contas"].items():
             d["ligada"] = c == "agy"
         self.mock(catalogo, "ler", return_value=cfg)
@@ -732,6 +704,7 @@ class RepeticaoComandoNegadoTests(BaseF4Tests):
 
     def test_negado_sem_tempo_nao_abre_outro_subprocesso(self):
         cfg = deepcopy(catalogo.PADRAO)
+        cfg["gemini_desligadas_migradas"] = True
         for c, d in cfg["contas"].items():
             d["ligada"] = c == "agy"
         self.mock(catalogo, "ler", return_value=cfg)
@@ -766,6 +739,7 @@ class RepeticaoComandoNegadoTests(BaseF4Tests):
 
     def test_negado_sem_cota_nao_abre_outro_subprocesso(self):
         cfg = deepcopy(catalogo.PADRAO)
+        cfg["gemini_desligadas_migradas"] = True
         for c, d in cfg["contas"].items():
             d["ligada"] = c == "agy"
         self.mock(catalogo, "ler", return_value=cfg)
@@ -876,6 +850,7 @@ class RestricoesEDecisaoSimuladaTests(BaseF4Tests):
 
     def test_restricoes_limita_contas_e_modelos(self):
         cfg = deepcopy(catalogo.PADRAO)
+        cfg["gemini_desligadas_migradas"] = True
         self.mock(catalogo, "ler", return_value=cfg)
         leituras = {
             c: {
@@ -927,6 +902,7 @@ class RevisaoF4Tests(BaseF4Tests):
 
     def configurar(self, *contas, grupo=False):
         cfg = deepcopy(catalogo.PADRAO)
+        cfg["gemini_desligadas_migradas"] = True
         for conta, dados in cfg["contas"].items():
             dados["ligada"] = conta in contas
         if grupo:
@@ -1056,14 +1032,13 @@ class RevisaoF4Tests(BaseF4Tests):
         cfg = catalogo.ler()
         self.assertNotEqual(catalogo.grupo_cota(cfg, "agy"), catalogo.grupo_cota(cfg, "agy2"))
 
-    def rodar_cli(self, primeira_saida, *, sonda=True, esperar=0, modelo=None, com_piloto=True):
+    def rodar_cli(self, primeira_saida, *, sonda=True, esperar=0, modelo=None):
         pasta = self.base / "area"
         pasta.mkdir()
         self.mock(AG, "preparar_area", return_value=pasta)
         self.mock(AG, "pedido", return_value="pedido")
         self.mock(AG, "comando", return_value=["cli"])
         self.mock(AG, "disponivel", return_value=True)
-        self.mock(AG, "modelo_de_ponta", return_value=None)
         self.mock(AG, "_tokens_codex", return_value={})
         self.mock(AG, "_avisar_chamada")
         self.mock(N, "tarefa_atual", return_value=SimpleNamespace(
@@ -1100,11 +1075,12 @@ class RevisaoF4Tests(BaseF4Tests):
                 return atual
             return sonda(conta)
         self.mock(AG, "ler_uso", side_effect=sondar)
-        contexto = piloto.chamada("analise", interativo=True, agora=AGORA) if com_piloto else nullcontext()
-        with contexto as d:
-            if com_piloto:
-                self.assertTrue(d["ok"], d)
-                self.assertEqual(d["conta"], "agy")
+        restricoes = {}
+        if modelo:
+            restricoes["modelos"] = ["claude_agy"]
+        with piloto.chamada("analise", interativo=True, agora=AGORA, restricoes=restricoes) as d:
+            self.assertTrue(d["ok"], d)
+            self.assertEqual(d["conta"], "agy")
             rc, saida, _ = AG.rodar("26.18.000000001-1", pasta, "analisar-processo.md",
                                     conta="agy", decisao_piloto=d, timeout_s=300, modelo_pedido=modelo)
         return rc, saida, popen.call_count
@@ -1154,6 +1130,7 @@ class RevisaoF4Tests(BaseF4Tests):
             cfg["contas"]["agy"]["ligada"] = False
             cfg["contas"]["agy2"]["ligada"] = True
             uso.update(self.uso(AGORA + timedelta(seconds=50)))
+            CC.ler.return_value["uso"]["agy2"] = uso.copy()
             return uso
 
         rc, _, chamadas = self.negar_comando(sonda=sondar)
@@ -1193,7 +1170,7 @@ class RevisaoF4Tests(BaseF4Tests):
         }}})
         self.mock(AG, "classificar", return_value=("cota", 7200))
         self.mock(AG, "datetime", wraps=datetime).now.return_value = AGORA
-        self.rodar_cli("limite", modelo="Claude 4 Sonnet", com_piloto=False)
+        self.rodar_cli("limite", modelo="Claude 4 Sonnet")
         piloto.marcar_reinicio()
         d = piloto.decidir("analise", interativo=True, agora=AGORA, restricoes={"contas": ["agy2"]})
         self.assertTrue(d["ok"], d)
@@ -1225,39 +1202,6 @@ class RevisaoF4Tests(BaseF4Tests):
         self.assertFalse(piloto.decidir("minuciosa", interativo=False, agora=AGORA)["ok"])
         sonda.assert_called_once_with("codex")
 
-    def test_migracao_le_estado_sob_a_mesma_trava_da_gravacao(self):
-        arq = self.base / "estado" / "ia_piloto.json"
-        arq.write_text('{"ligado": true}', encoding="utf-8")
-        leu, permitir_migracao, admin_iniciou = Event(), Event(), Event()
-        ler = Path.read_text
-
-        def leitura(caminho, *args, **kwargs):
-            dados = ler(caminho, *args, **kwargs)
-            if not leu.is_set():
-                leu.set()
-                if not permitir_migracao.wait(5):
-                    raise TimeoutError("migração não liberada")
-            return dados
-
-        def desligar():
-            admin_iniciou.set()
-            piloto.ligar(False)
-
-        self.mock(Path, "read_text", leitura)
-        with ThreadPoolExecutor(max_workers=2) as pool:
-            migracao = pool.submit(piloto.ligado)
-            try:
-                self.assertTrue(leu.wait(5))
-                admin = pool.submit(desligar)
-                self.assertTrue(admin_iniciou.wait(5))
-                # Enquanto a migração está entre leitura e escrita, o admin deve esperar.
-                with self.assertRaises(FutureTimeout):
-                    admin.result(timeout=0.1)
-            finally:
-                permitir_migracao.set()
-            migracao.result(timeout=5)
-            admin.result(timeout=5)
-        self.assertFalse(piloto.ligado())
 
 
 if __name__ == "__main__":

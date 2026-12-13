@@ -153,8 +153,6 @@ class RodizioTests(unittest.TestCase):
         for contexto in (patch.object(CC, "arq", return_value=self.arq),
                          patch.object(CC, "identidade", side_effect=lambda pid:
                                       {"email": "teste@claude"} if pid == "conta1" else {}),
-                         patch.object(CC, "_cota_salva", return_value={}),
-                         patch.object(CC, "_bloqueada_salva", return_value=False),
                          patch.object(AG, "identidade", return_value={}),
                          patch.object(AG, "_cotas", return_value={}),
                          patch.object(AG, "CODEX_SESSOES", Path(temp.name) / "codex_sessoes")):
@@ -181,7 +179,7 @@ class RodizioTests(unittest.TestCase):
         self.assertEqual(CC.ler()["uso"]["agy2"]["sessao_pct"], 0.08)
         self.assertEqual(CC.ler()["uso"]["conta1"]["email"], "teste@claude")
 
-    def test_leitura_codex_local_entra_no_rodizio(self):
+    def test_leitura_codex_local_reaproveita_evento(self):
         self.registro["gemini_desligadas"] = ["codex2"]
         self.salvar()
         with tempfile.TemporaryDirectory() as d:
@@ -202,11 +200,6 @@ class RodizioTests(unittest.TestCase):
             with patch.dict(AG.CONTAS, codex=dict(AG.CONTAS["codex"], estado_cli=raiz)), \
                     patch.object(AG.subprocess, "run") as run:
                 self.assertEqual(AG.ler_uso("codex")["semana_pct"], 0.08)
-                self.assertEqual(AN.escolher_motor(False, False, "rodizio", "agy"), "codex")
-                self.registro = CC.ler()
-                self.registro["gemini_desligadas"].append("codex")
-                self.salvar()
-                self.assertEqual(AN.escolher_motor(False, False, "rodizio", "agy"), "agy")
             run.assert_not_called()
 
     def test_leitura_codex_velha_faz_chamada_minima(self):
@@ -229,178 +222,14 @@ class RodizioTests(unittest.TestCase):
             self.assertFalse(CC.leitura_vale("codex", agora))                          # não esgotada: 6 h valem
 
     def test_uso_usa_grupo_do_modelo_agy(self):
-        self.registro["modelos"] = {"agy2": "Claude Opus 5.5"}
-        self.salvar()
         saida = ("Gemini Models\tWeekly Limit Remaining\t42%\t2099-12-08T16:55:02Z\n"
                  "Claude and GPT models\tWeekly Limit Remaining\t75%\t2099-12-08T16:55:02Z\n"
                  "Claude and GPT models\tFive Hour Limit Remaining\t96%\t2099-12-04T14:12:06Z")
         with patch.object(AG.subprocess, "run", return_value=Mock(returncode=0, stdout=saida)):
-            self.assertEqual(AG.ler_uso("agy2")["semana_pct"], 0.25)
-        self.assertTrue(CC.leitura_vale("agy2"))
-        self.registro = CC.ler()
-        self.registro["modelos"]["agy2"] = "Gemini 4 Hydrogen (XHigh)"
-        self.salvar()
-        self.assertFalse(CC.leitura_vale("agy2"))
+            self.assertEqual(AG.ler_uso("agy2", grupo="Claude and GPT models")["semana_pct"], 0.25)
+        usos = CC.ler()["uso_grupos"]["agy2"]
+        self.assertEqual(usos["Claude and GPT models"]["semana_pct"], 0.25)
 
-    def test_tela_exibe_identidades_e_lista_inteira(self):
-        opcoes = [f"Gemini modelo longo número {k}" for k in range(25)]
-        with patch.object(N, "editar") as editar, \
-                patch.object(AG, "modelos_disponiveis", return_value=opcoes), \
-                patch.object(AG, "identidade", side_effect=lambda pid: {
-                    "agy": dict(email="gug123@example.test", org="Google"),
-                    "codex": dict(email="gus123@example.test", org="ChatGPT plus")}.get(pid, {})):
-            CC.tratar_botao("mods:agy2", 42)
-            texto = editar.call_args.args[1]
-            self.assertIn("Gemini 1 · gug… (Google)", texto)
-            self.assertIn("Codex · gus… (ChatGPT plus)", texto)
-            self.assertIn("IA: GPT-6.2-Sol", texto)
-            teclado = editar.call_args.kwargs["botoes"]["inline_keyboard"]
-            self.assertEqual(len(teclado), 26)
-            self.assertTrue(all(len(linha) == 1 and len(linha[0]["text"]) <= 20 for linha in teclado))
-            CC.tratar_botao("mod:agy2:24", 42)
-            self.assertEqual(AG.modelo("agy2"), opcoes[-1])
-        with patch.object(N, "editar") as editar:
-            CC.tela(42)
-            self.assertIn("Gemini 1 · gug… (Google)", editar.call_args.args[1])
-
-    def test_avaliacao_respeita_teto_do_periodo_e_da_semana(self):
-        with patch.multiple(N, TETO_JANELA_DIA=0.5, TETO_JANELA_NOITE=0.9):
-            self.registro["uso"]["agy"]["sessao_pct"] = 0.5
-            self.salvar()
-            self.assertFalse(CC.avaliar("agy", self.agora, noite=False)["pode"])
-            self.assertTrue(CC.avaliar("agy", self.agora)["pode"])
-        self.registro["uso"]["agy2"].update(semana_pct=0.59,
-            semana_reinicia=(self.agora + timedelta(hours=48)).isoformat())
-        self.salvar()
-        with patch("jasei.cota_claude.teto_ate_virada", return_value=0.6):
-            a = CC.avaliar("agy2", self.agora)
-        self.assertEqual(a["folga"], 0.01)
-        self.assertFalse(a["pode"])
-
-    def test_escolhe_gemini_pela_virada_e_exclui_teto_cota_e_desligada(self):
-        def escolher():
-            return AN.escolher_motor(False, False, "rodizio", "agy")
-
-        with patch.object(AG, "ler_uso") as ler:
-            self.assertEqual(escolher(), "agy")
-            self.registro["uso"]["agy"]["sessao_pct"] = 1.0
-            self.salvar()
-            self.assertEqual(escolher(), "agy2")
-            self.registro["gemini_desligadas"] = ["agy"]
-            self.salvar()
-            with patch.object(AG, "_cotas", return_value={"agy2": "2099-01-01T14:30:00"}):
-                self.assertEqual(escolher(), "claude")
-            self.registro["uso"]["agy2"]["lido_em"] = (self.agora - timedelta(minutes=16)).isoformat()
-            self.salvar()
-            self.assertEqual(escolher(), "claude")
-            self.assertEqual([c.args[0] for c in ler.call_args_list if not AG.eh_codex(c.args[0])], ["agy2"])
-
-    def test_rodizio_aciona_o_perfil_claude_escolhido(self):
-        uso = self.registro["uso"]
-        uso["conta2"] = dict(uso["conta1"], email="outra@claude",
-                           semana_reinicia=(self.agora + timedelta(hours=2)).isoformat())
-        uso["conta1"]["sessao_pct"] = 1.0
-        self.salvar()
-
-        def rodar(*args, **kwargs):
-            self.assertEqual(CC.ativo(), "conta2")
-            return 1, "fim do teste"
-
-        with (N.usar_tarefa(N.Tarefa()), patch.object(N, "AGY_MODO", "rodizio"),
-              patch.object(CC, "atualizar_gemini"), patch.object(CC, "trocou_em", 0),
-              patch.object(CC, "identidade", side_effect=lambda pid: {"email": uso.get(pid, {}).get("email")}),
-              patch.object(AN.Q, "conferir_conta"), patch.object(AN.Q, "conta_logada", return_value="outra@claude"),
-              patch.object(AN.Q, "ler_conta", return_value={"email": "outra@claude"}),
-              patch.object(AN, "achar_claude", return_value="claude"),
-              patch.object(AN, "pasta_do_processo", return_value=self.arq.parent),
-              patch.object(AN.RT, "trava_processo", return_value=nullcontext()),
-              patch.object(AN, "instrucao_de", return_value="instrução"),
-              patch.object(AG, "rodar") as externo, patch.object(AN, "rodar_claude", side_effect=rodar) as claude,
-              patch.object(N, "evento") as evento):
-            AN.analisar_processo_agora(NUMERO)
-        externo.assert_not_called()
-        claude.assert_called_once()
-        troca, = CC.ler()["trocas"]
-        self.assertEqual((troca["de"], troca["para"], troca["motivo"], troca["por"]),
-                         ("conta1", "conta2", "rodízio", "troca automática"))
-        evento.assert_any_call("conta_claude", etapa="troca_auto", de="conta1", para="conta2", motivo="rodízio")
-
-    def test_trocar_ia_do_slot(self):
-        self.assertEqual(AG.modelo("agy2"), "Gemini 4 Hydrogen (High)")
-        with patch.object(N, "editar") as editar, patch.object(N, "enviar"), \
-                patch.object(AG, "modelos_disponiveis", return_value=["Gemini 4 Hydrogen (XHigh)", "Gemini 4 Hydrogen (High)"]):
-            CC.tratar_botao("mods:agy2", 42)
-            botoes = editar.call_args.kwargs["botoes"]["inline_keyboard"]
-            atual = next(linha[0] for linha in botoes if linha[0]["callback_data"] == "ccl:mod:agy2:1")
-            self.assertTrue(atual["text"].startswith("✅"))
-            CC.tratar_botao("mod:agy2:0", 42)
-            CC.tratar_botao("mod:agy2:9", 42)            # índice fora da lista: nada muda
-        self.assertEqual(AG.modelo("agy2"), "Gemini 4 Hydrogen (XHigh)")
-        self.assertEqual(AG.modelo("agy"), "Gemini 4 Hydrogen (XHigh)")
-        argv = AG.comando("agy2", Path("/tmp/area"), "p", 60)
-        self.assertEqual(argv[argv.index("--model") + 1], "Gemini 4 Hydrogen (XHigh)")
-        self.assertIn("IA: Gemini 4 Hydrogen (XHigh)", editar.call_args.args[1])
-
-    def test_slot_do_claude_liga_desliga_e_fixa_ia(self):
-        with patch.object(N, "editar"), patch.object(N, "enviar") as enviar, \
-                patch.object(CC, "usar", return_value=(True, "")) as usar:
-            CC.tratar_botao("gem:conta2", 42)
-            self.assertFalse(CC.ligado("conta2"))
-            self.assertEqual(CC.avaliar("conta2")["motivo"], "desligada")
-            CC.tratar_botao("gem:conta3", 42)
-            CC.tratar_botao("gem:conta1", 42)              # o último do Claude não desliga
-            self.assertTrue(CC.ligado("conta1"))
-            self.assertIn("Pelo menos um slot do Claude", enviar.call_args.args[0])
-            usar.assert_not_called()
-            CC.tratar_botao("gem:conta2", 42)              # religa o 2 e desliga o 1 (em uso): troca para o 2
-            CC.tratar_botao("gem:conta1", 42)
-            usar.assert_called_once_with("conta2", por="slot desligado")
-            CC.tratar_botao("mod:conta1:1", 42)            # Claude Opus fixado no slot 1
-        self.assertEqual(CC.modelo_fixo("conta1"), "opus")
-        with patch.object(CC, "ativo", return_value="conta1"):
-            self.assertEqual(AN.modelo_para("qualquer instrução"), "opus")
-        with patch.object(N, "editar"):
-            CC.tratar_botao("mod:conta1:0", 42)            # volta a "conforme a tarefa"
-        self.assertIsNone(CC.modelo_fixo("conta1"))
-
-    def test_check_so_em_quem_esta_em_uso(self):
-        with patch.object(N, "editar") as editar:
-            CC.tela(42)
-            texto = editar.call_args.args[1]
-            self.assertIn("✅ <b>Slot 1</b> · ligado · em uso agora", texto)     # conta do Claude em uso
-            self.assertIn("⚪ <b>Slot 2</b> · ligado\n", texto)
-            self.assertIn("⚪ <b>Slot 5</b> · ligado\n", texto)
-            with patch.object(AG, "EM_USO", {"agy2"}):                        # análise rodando no Gemini 2
-                CC.tela(42)
-            self.assertIn("✅ <b>Slot 5</b> · ligado · em uso agora", editar.call_args.args[1])
-
-    def test_tela_e_botao_gemini(self):
-        with patch.object(N, "editar") as editar:
-            CC.tela(42)
-            texto = editar.call_args.args[1]
-            for nome in ("Contas de IA", "Slot 1", "Slot 5", "Slot 6", "Conta 1", "Conta 3", "Conta: Gemini 1", "Conta: Gemini 2",
-                         "IA: Gemini 4 Hydrogen (XHigh)", "IA: Claude", "Conta: Codex"):
-                self.assertIn(nome, texto)
-            teclado = editar.call_args.kwargs["botoes"]["inline_keyboard"]
-            self.assertIn([N.b("⏸️ Desligar slot 5", "ccl:gem:agy2"), N.b("🔄 IA do slot 5", "ccl:mods:agy2")],
-                          teclado)
-            CC.tratar_botao("gem:agy2", 42)
-            self.assertEqual(CC.ler()["gemini_desligadas"], ["agy2"])
-            self.assertIn("<b>Slot 5</b> · desligado", editar.call_args.args[1])
-            CC.tratar_botao("gem:agy2", 42)
-            self.assertTrue(AG.ligada("agy2"))
-
-
-    def test_planos_incluem_gemini_sem_ativa_la_no_claude(self):
-        with patch.object(N, "AGY_MODO", "rodizio"), patch.object(CC, "usar") as usar, \
-                patch.object(N, "evento"):
-            self.assertEqual(CC.plano_noite(self.agora, ler_agora=False)[:2], ["agy", "agy2"])
-            self.assertEqual(CC.plano_dia(self.agora, ler_agora=False), "conta1")
-        usar.assert_not_called()
-        for nome in ("noite", "dia"):
-            plano = CC.ler()[nome]
-            self.assertEqual(plano["ordem"][:2], ["agy", "agy2"])
-            self.assertCountEqual(plano["contas"], ["conta1", "conta2", "conta3", "agy", "agy2", "codex", "codex2"])
 
     def test_ler_todas_consulta_seis_contas(self):
         with patch.object(CC.threading, "Thread", side_effect=lambda target, **_kw: Mock(start=target)), \
@@ -646,13 +475,15 @@ class AreaTests(unittest.TestCase):
         with patch.object(N, "BASE", self.base), N.usar_tarefa(N.Tarefa()), \
                 patch.object(AG, "preparar_area", return_value=area), patch.object(AG, "pedido", return_value="pedido"), \
                 patch.object(N, "enviar"), patch.object(N, "vez_do_claude", return_value=nullcontext(True)), \
+                patch.object(AG, "disponivel", return_value=True), \
                 patch.object(AG.subprocess, "Popen", return_value=proc) as popen:
-            codigo, mensagem, destino = AG.rodar(NUMERO, self.pasta, ROTEIRO)
+            codigo, mensagem, destino = AG.rodar(NUMERO, self.pasta, ROTEIRO,
+                                    decisao_piloto=dict(conta="agy", id_cli=AG.CONTAS["agy"]["modelo"], _simulada=True))
             self.assertEqual(codigo, 3)
             self.assertIn("Cota", mensagem)
             self.assertEqual(destino, area)
-            self.assertFalse(AG.disponivel("agy"))
-            self.assertTrue(AG.disponivel("agy2"))
+            self.assertIsNotNone(AG.volta_cota("agy"))
+            self.assertIsNone(AG.volta_cota("agy2"))
         self.assertEqual((area / "agy.saida").read_text(), COTA)
         self.assertEqual(popen.call_args.kwargs["stdin"], subprocess.DEVNULL)
         self.assertEqual(popen.call_args.kwargs["cwd"], area)
@@ -670,46 +501,12 @@ class AreaTests(unittest.TestCase):
                   patch.object(N, "vez_do_claude", return_value=nullcontext(livre)),
                   patch.object(AG.subprocess, "Popen", return_value=proc) as popen):
                 iniciar = Mock(side_effect=popen.assert_called_once)
-                codigo, _, _ = AG.rodar(NUMERO, self.pasta, ROTEIRO, ao_iniciar=iniciar)
+                codigo, _, _ = AG.rodar(NUMERO, self.pasta, ROTEIRO, ao_iniciar=iniciar,
+                                    decisao_piloto=dict(conta="agy", id_cli=AG.CONTAS["agy"]["modelo"], _simulada=True))
                 self.assertEqual(codigo, 0 if livre else -3)
                 self.assertEqual(iniciar.call_count, int(livre))
                 self.assertEqual(popen.call_count, int(livre))
 
-    def test_gemini_e_codex_recebem_a_continuacao_da_minuciosa(self):
-        roteiro = "analisar-minucioso.md"
-        documento = "Memorial (1234567)"
-        parcial = {"cobertura": {"nao_lidos": [{"documento": documento, "motivo": "falta leitura"}]}}
-        self.gravar(self.pasta / "analise.json", json.dumps(parcial))
-        self.gravar(self.pasta / "pranchas_conferidas.md", "Registro das folhas já conferidas")
-        arquivo_estado = self.raiz / "parcial.json"
-        self.gravar(arquivo_estado, '{"ids": []}')
-        proc = Mock(returncode=1)
-        proc.communicate.return_value = ("fim do teste", None)
-        proc.poll.return_value = 1
-
-        for conta in ("agy", "codex"):
-            area = self.areas / conta
-            self.gravar(area / ".claude/commands" / roteiro, "Analise $ARGUMENTS")
-            pedido_ia = dict(conta=conta, modelo="modelo-teste", esforco=None)
-            with (self.subTest(conta=conta), N.usar_tarefa(N.Tarefa()), patch.dict(N.KILL, ativo=False),
-                  patch.object(N, "vez_do_claude", return_value=nullcontext(True)),
-                  patch.object(AN, "pasta_do_processo", return_value=self.pasta),
-                  patch.object(AN.RT, "arq_parcial", return_value=arquivo_estado),
-                  patch.object(AN.RT, "trava_processo", return_value=nullcontext()),
-                  patch.object(AN, "instrucao_de", return_value="instrução do Claude"),
-                  patch.object(AG, "preparar_area", return_value=area),
-                  patch.object(AG, "disponivel", return_value=True),
-                  patch.object(AG, "CODEX_SESSOES", self.raiz / "sessoes"),
-                  patch.dict(AG.CONTAS["codex"], estado_cli=self.raiz / "estado-codex"),
-                  patch.object(AG.subprocess, "Popen", return_value=proc) as popen):
-                AN.analisar_processo_agora(NUMERO, comando=roteiro, pedido_ia=pedido_ia)
-                prompt = popen.call_args.args[0][-1]
-                self.assertIn("instrução do Claude", prompt)
-                self.assertIn("Continuação da minuciosa parcial", prompt)
-                self.assertIn(AN.o_que_falta_na_parcial(self.pasta), prompt)
-                self.assertIn(f"{documento}: falta leitura", prompt)
-                self.assertEqual((area / NOME / "pranchas_conferidas.md").read_text(encoding="utf-8"),
-                                 "Registro das folhas já conferidas")
 
     def test_rodar_encerra_grupo_quando_tarefa_para(self):
         area = self.areas / NOME
@@ -727,50 +524,16 @@ class AreaTests(unittest.TestCase):
         with N.usar_tarefa(tarefa), patch.object(N, "BASE", self.base), \
                 patch.object(AG, "preparar_area", return_value=area), patch.object(AG, "pedido", return_value="pedido"), \
                 patch.object(N, "vez_do_claude", return_value=nullcontext(True)), \
+                patch.object(AG, "disponivel", return_value=True), \
                 patch.object(AG.subprocess, "Popen", return_value=proc), patch.object(AG.os, "killpg") as matar:
-            codigo, _, _ = AG.rodar(NUMERO, self.pasta, ROTEIRO)
+            codigo, _, _ = AG.rodar(NUMERO, self.pasta, ROTEIRO,
+                                    decisao_piloto=dict(conta="agy", id_cli=AG.CONTAS["agy"]["modelo"], _simulada=True))
         self.assertEqual(codigo, -3)
         matar.assert_called_once_with(123, AG.signal.SIGKILL)
         self.assertIsNone(tarefa.proc)
         self.assertEqual((area / "agy.saida").read_text(), "saída parcial")
 
 
-    def test_repete_comando_negado_uma_vez_na_mesma_conta(self):
-        negado = ('jetski: no output produced — a tool required the "command" permission '
-                  'that headless mode cannot prompt for, so it was auto-denied.')
-        for segunda_saida, esperado in ((negado, "comando negado"), ("análise gravada", "")):
-            with self.subTest(motivo=esperado):
-                areas = [self.areas / nome for nome in ("primeira", "segunda")]
-                for area in areas:
-                    area.mkdir(parents=True, exist_ok=True)
-                procs = [Mock(returncode=1), Mock(returncode=int(bool(esperado)))]
-                for proc, saida in zip(procs, (negado, segunda_saida)):
-                    proc.communicate.return_value = (saida, None)
-                    proc.poll.return_value = proc.returncode
-                with (N.usar_tarefa(N.Tarefa()), patch.object(N, "BASE", self.base),
-                      patch.object(N, "api", side_effect=AssertionError("Telegram")),
-                      patch.object(N, "evento") as evento,
-                      patch.object(AG, "disponivel", return_value=True),
-                      patch.object(AG, "preparar_area", side_effect=areas),
-                      patch.object(AG, "pedido", return_value="pedido inicial"),
-                      patch.object(AG, "comando", return_value=["agy"]) as comando,
-                      patch.object(N, "vez_do_claude", return_value=nullcontext(True)),
-                      patch.object(AG, "ler_uso", side_effect=lambda *a, **kw: {
-                          "sessao_pct": 0.1, "semana_pct": 0.2, "lido_em": datetime.now().isoformat(),
-                      }),
-                      patch.object(AG.subprocess, "Popen", side_effect=procs) as popen):
-                    codigo, _, destino = AG.rodar(NUMERO, self.pasta, ROTEIRO, conta="agy2")
-                self.assertEqual(codigo, int(bool(esperado)))
-                self.assertEqual(destino, areas[1])
-                self.assertEqual(popen.call_count, 2)
-                primeira, segunda = [c.args for c in comando.call_args_list]
-                self.assertEqual(primeira[0], segunda[0])
-                self.assertEqual(primeira[2], "pedido inicial")
-                self.assertIn("pedido inicial\nO comando anterior foi negado", segunda[2])
-                self.assertIn(", ".join(N.AGY_COMANDOS), segunda[2])
-                self.assertIn("grep -n, head ou tail", segunda[2])
-                self.assertEqual(evento.call_args.kwargs["motivo"], esperado)
-                self.assertEqual((areas[0] / "agy.saida").read_text(), negado)
 
     def test_prazo_maior_so_para_gemini_grande_de_fundo_fora_da_rotina_principal(self):
         area = self.areas / NOME
@@ -794,7 +557,8 @@ class AreaTests(unittest.TestCase):
                 with (self.subTest(conta=conta, fundo=fundo, noite=noite, rotina=rotina),
                       N.usar_tarefa(N.Tarefa()), patch.dict(AN.RT.ROTINA, em_curso=rotina),
                       patch.object(AN, "dentro_da_rotina", return_value=noite)):
-                    AG.rodar(NUMERO, self.pasta, ROTEIRO, conta=conta, fundo=fundo)
+                    AG.rodar(NUMERO, self.pasta, ROTEIRO, conta=conta, fundo=fundo,
+                                    decisao_piloto=dict(conta=conta, id_cli=AG.CONTAS[conta]["modelo"], _simulada=True))
                     self.assertIn(comando.call_args.args[3], (prazo - 1, prazo))
             # 2026-12-06.8: texto pequeno, mas muitos documentos (22.6.000000879-3: 23 KB, 202 docs)
             self.gravar(self.pasta / "para_analise.txt", "x" * 100)
@@ -802,7 +566,8 @@ class AreaTests(unittest.TestCase):
                 self.gravar(self.pasta / "documentos" / f"{i:03d}.txt", "x")
             with (N.usar_tarefa(N.Tarefa()), patch.dict(AN.RT.ROTINA, em_curso=False),
                   patch.object(AN, "dentro_da_rotina", return_value=True)):
-                AG.rodar(NUMERO, self.pasta, ROTEIRO, conta="agy", fundo=True)
+                AG.rodar(NUMERO, self.pasta, ROTEIRO, conta="agy", fundo=True,
+                                    decisao_piloto=dict(conta='agy', id_cli=AG.CONTAS['agy']["modelo"], _simulada=True))
                 self.assertIn(comando.call_args.args[3], (4499, 4500))
 
     def test_prazo_esgotado_aparece_no_evento(self):
@@ -818,190 +583,21 @@ class AreaTests(unittest.TestCase):
               patch.object(AG, "comando", return_value=["agy"]),
               patch.object(N, "vez_do_claude", return_value=nullcontext(True)),
               patch.object(AG.subprocess, "Popen", return_value=proc)):
-            codigo, _, _ = AG.rodar(NUMERO, self.pasta, ROTEIRO)
+            codigo, _, _ = AG.rodar(NUMERO, self.pasta, ROTEIRO,
+                                    decisao_piloto=dict(conta="agy", id_cli=AG.CONTAS["agy"]["modelo"], _simulada=True))
         self.assertEqual(codigo, 124)
-        self.assertEqual(evento.call_args.kwargs["motivo"], "passou do prazo")
+        self.assertTrue(any(c.kwargs.get("motivo") == "passou do prazo" for c in evento.call_args_list))
 
 
 class IntegracaoTests(unittest.TestCase):
-    def test_escolher_motor(self):
-        for modo, disponivel, esgotada, troca, esperado in (
-            ("desligado", True, "cota", None, "claude"),
-            ("sempre", True, "", None, "agy"),
-            ("sempre", False, "", None, "claude"),
-            ("reserva", True, "", None, "claude"),
-            ("reserva", True, "cota", "conta2", "claude"),
-            ("reserva", True, "cota", None, "agy"),
-        ):
-            with self.subTest(modo=modo, esgotada=esgotada, troca=troca), \
-                    patch.object(AG, "disponivel", return_value=disponivel), \
-                    patch.object(AN.CC, "esgotada", return_value=esgotada), \
-                    patch.object(AN.CC, "trocar_se_esgotada", return_value=troca):
-                self.assertEqual(AN.escolher_motor(False, False, modo, "agy2"), esperado)
 
-    def test_fallback_unico_quando_agy_falha(self):
-        for modo, codigo, chamadas in (("sempre", 3, 1), ("reserva", 3, 1), ("rodizio", 3, 1), ("sempre", -3, 0)):
-            def rodar(*args, **kwargs):
-                return codigo, "erro de cota", None
 
-            with self.subTest(modo=modo, codigo=codigo), tempfile.TemporaryDirectory() as d, \
-                    N.usar_tarefa(N.Tarefa()), patch.object(N, "AGY_MODO", modo), \
-                    patch.object(AN, "escolher_motor", return_value="agy"), \
-                    patch.object(AN, "achar_claude", return_value="claude"), \
-                    patch.object(AN, "pasta_do_processo", return_value=Path(d)), \
-                    patch.object(AN.RT, "trava_processo", return_value=nullcontext()), \
-                    patch.object(AN, "instrucao_de", return_value="instrução"), \
-                    patch.object(N, "enviar"), \
-                    patch.object(AN.CC, "permite_com_troca", return_value=(True, "")), \
-                    patch.object(AG, "rodar", side_effect=rodar) as agy, \
-                    patch.object(AN, "rodar_claude", return_value=(1, "erro de execução")) as claude:
-                self.assertFalse(AN.analisar_processo_agora(NUMERO)[0])
-                agy.assert_called_once()
-                self.assertEqual(claude.call_count, chamadas)
 
-    def test_minuciosa_automatica_invalida_retorna_uma_vez_ao_claude(self):
-        with tempfile.TemporaryDirectory() as d, N.usar_tarefa(N.Tarefa()), \
-                patch.object(N, "AGY_MODO", "rodizio"), patch.object(AN.PROFUNDA_AUTO, "ativa", True, create=True), \
-                patch.object(AN, "escolher_motor", return_value="agy2"), \
-                patch.object(AN, "achar_claude", return_value="claude"), \
-                patch.object(AN, "pasta_do_processo", return_value=Path(d)), \
-                patch.object(AN.RT, "trava_processo", return_value=nullcontext()), \
-                patch.object(AN.RT, "estado_parcial", return_value=""), \
-                patch.object(AN, "instrucao_de", return_value="instrução"), \
-                patch.object(N, "enviar"), \
-                patch.object(AN.CC, "permite_com_troca", return_value=(True, "")), \
-                patch.object(AG, "rodar", return_value=(0, "", Path(d))) as agy, \
-                patch.object(AG, "ler_analise", side_effect=ValueError), \
-                patch.object(AG, "importar") as importar, \
-                patch.object(AN, "rodar_claude", return_value=(1, "erro")) as claude:
-            self.assertFalse(AN.analisar_processo_agora(NUMERO, comando="analisar-minucioso.md")[0])
-        self.assertEqual(agy.call_args.kwargs["conta"], "agy2")
-        importar.assert_not_called()
-        claude.assert_called_once()
 
-    def test_aprofundada_de_fundo_usa_codex2_quando_claude_sem_cota(self):
-        avaliacoes = [dict(pid="codex2", pode=True, reta=True, virada=None, folga=1),
-                      dict(pid="agy", pode=False, reta=True, virada=None, folga=1),
-                      dict(pid="agy2", pode=True, reta=False, virada=None, folga=0.5)]
-        with (tempfile.TemporaryDirectory() as d, N.usar_tarefa(N.Tarefa()),
-              patch.dict(N.KILL, ativo=False), patch.object(N, "AGY_MODO", "rodizio"),
-              patch.dict(AN.RT.ROTINA, em_curso=False), patch.dict(AN.RT.FUNDO), patch.object(N, "evento") as evento,
-              patch.object(AN.RT, "_cota_minuciosa_de_fundo", return_value=False),
-              patch.object(N, "enviar"), patch.object(AN, "pasta_do_processo", return_value=Path(d)),
-              patch.object(AN.RT, "estado_parcial", return_value=""),
-              patch.object(AN, "_avaliar_gemini_rodizio", return_value=(None, True, avaliacoes)),
-              patch.object(AN, "instrucao_de", return_value="instrução"),
-              patch.object(AN.RT, "cobertura_suficiente", return_value=True), patch.object(AN.RT, "limpar_parcial"),
-              patch.object(AN, "carimbar_modelo"), patch.object(AN, "aplicar_calculos"),
-              patch.object(AG, "rodar", return_value=(0, "", Path(d) / "area")) as agy,
-              patch.object(AN, "rodar_claude") as claude):
-            copia = Path(d) / "area" / NOME
-            copia.mkdir(parents=True)
-            (copia / "analise.json").write_text(json.dumps(dict(ANALISE, profundidade="minuciosa", cobertura={})))
-            self.assertEqual(AN.RT._minuciosa_de_fundo(None, NUMERO, "fundo", Path(d)), "ok")
-            resultado, = [c.kwargs for c in evento.call_args_list if c.args == ("analise_processo",)]
-            self.assertEqual((resultado["conta"], resultado["resultado"]), ("codex2", "ok"))
-            agy.assert_called_once_with(NUMERO, Path(d), "analisar-minucioso.md", conta="codex2",
-                                        painel=None, modelo_configurado="gpt-6.3-astra", fundo=True, instrucao="instrução")
-            claude.assert_not_called()
 
-    def test_rodizio_nao_volta_ao_claude_sem_limite(self):
-        for permite, chamadas in ((False, 0), (True, 1)):
-            with self.subTest(permite=permite), tempfile.TemporaryDirectory() as d, \
-                    N.usar_tarefa(N.Tarefa()), patch.object(N, "AGY_MODO", "rodizio"), \
-                    patch.object(AN, "escolher_motor", return_value="agy"), \
-                    patch.object(AN, "achar_claude", return_value="claude"), \
-                    patch.object(AN, "pasta_do_processo", return_value=Path(d)), \
-                    patch.object(AN.RT, "trava_processo", return_value=nullcontext()), \
-                    patch.object(AN, "instrucao_de", return_value="instrução"), \
-                    patch.object(AN.CC, "permite_com_troca", return_value=(permite, "teto")), \
-                    patch.object(AG, "rodar", return_value=(3, "erro de cota", None)), \
-                    patch.object(AN, "rodar_claude", return_value=(1, "erro de execução")) as claude:
-                self.assertFalse(AN.analisar_processo_agora(NUMERO)[0])
-                self.assertEqual(claude.call_count, chamadas)
 
-    def test_agy_sem_analise_aponta_log_sem_claude(self):
-        for roteiro in (ROTEIRO, "analisar-minucioso.md"):
-            with self.subTest(roteiro=roteiro), tempfile.TemporaryDirectory() as d, \
-                    N.usar_tarefa(N.Tarefa()), patch.object(N, "AGY_MODO", "reserva"), \
-                    patch.object(AN, "achar_claude", return_value=None), patch.object(N, "enviar"), \
-                    patch.object(AN, "escolher_motor", return_value="agy"), \
-                    patch.object(AN, "pasta_do_processo", return_value=Path(d)), \
-                    patch.object(AN.RT, "trava_processo", return_value=nullcontext()), \
-                    patch.object(AN, "instrucao_de", return_value="instrução"), \
-                    patch.object(AG, "rodar", return_value=(0, "", Path(d))), \
-                    patch.object(AN.RT, "cobertura_suficiente") as cobertura:
-                ok, erro = AN.analisar_processo_agora(NUMERO, comando=roteiro, manual=True)
-                self.assertFalse(ok)   # 2026-12-06.1: texto comum + detalhe técnico do admin
-                self.assertIn(f"o Gemini terminou sem gravar analise.json; veja {d}/agy.saida", erro)
-                cobertura.assert_not_called()
 
-    def test_analise_publicada_preserva_carimbo_e_aplica_calculos(self):
-        with tempfile.TemporaryDirectory() as d:
-            pasta = Path(d) / "coleta"
-            pasta.mkdir()
-            area = Path(d) / "area"
-            origem = area / NOME
-            origem.mkdir(parents=True)
-            (origem / "analise.json").write_text(json.dumps(dict(ANALISE, profundidade="completa")))
-            def rodar(*args, **kwargs):
-                N.AGY_CONTA = "agy2"
-                return 0, "", area
 
-            with N.usar_tarefa(N.Tarefa()), patch.object(AN, "escolher_motor", return_value="agy"), \
-                    patch.object(N, "AGY_CONTA", "agy"), \
-                    patch.object(AN, "pasta_do_processo", return_value=pasta), \
-                    patch.object(AN.RT, "trava_processo", return_value=nullcontext()), \
-                    patch.object(AN, "instrucao_de", return_value="instrução"), \
-                    patch.object(AG, "rodar", side_effect=rodar) as agy, \
-                    patch.object(AN, "rodar_claude") as claude, patch.object(AN, "aplicar_calculos") as calcular, \
-                    patch.object(AN, "USO_MODELO", Mock(nome="opus")), \
-                    patch.object(AN.R, "avisar_pessoal_da_analise"), patch.object(AN, "aprender_exigencias"):
-                self.assertEqual(AN.analisar_processo_agora(NUMERO), (True, ""))
-            resultado = json.loads((pasta / "analise.json").read_text())
-        claude.assert_not_called()
-        self.assertEqual(agy.call_args.kwargs["conta"], "agy")
-        calcular.assert_called_once_with(NUMERO, processo_travado=True)
-        self.assertEqual(resultado["modelo"], "Gemini 4 Hydrogen (XHigh)")
-        self.assertEqual(resultado["motor"], "agy")
-        self.assertIn("analisado_em", resultado)
-
-    def test_triagem_individual_da_noite_importa_e_registra_a_conta(self):
-        with (tempfile.TemporaryDirectory() as d, N.usar_tarefa(N.Tarefa()),
-              patch.dict(N.KILL, ativo=False), patch.dict(AN.RT.ROTINA, em_curso=True),
-              patch.object(N, "AGY_MODO", "rodizio"), patch.object(AN, "escolher_motor", return_value="codex2"),
-              patch.object(AN, "pasta_do_processo", return_value=Path(d)),
-              patch.object(AN, "instrucao_de", return_value="instrução"),
-              patch.object(AN, "carimbar_modelo"), patch.object(AN, "aplicar_calculos"),
-              patch.object(AG, "rodar", return_value=(0, "", Path(d) / "area")) as rodar,
-              patch.object(AN, "rodar_claude") as claude, patch.object(N, "evento") as evento):
-            copia = Path(d) / "area" / NOME
-            copia.mkdir(parents=True)
-            (copia / "analise.json").write_text(json.dumps(dict(ANALISE, profundidade="triagem")))
-            self.assertEqual(AN.analisar_processo_agora(NUMERO, comando="triar-processo.md"), (True, ""))
-            self.assertEqual(json.loads((Path(d) / "analise.json").read_text())["profundidade"], "triagem")
-            rodar.assert_called_once_with(NUMERO, Path(d), "triar-processo.md", conta="codex2",
-                                          painel=None, modelo_configurado="gpt-6.3-astra", instrucao="instrução")
-            claude.assert_not_called()
-            resultado, = [c.kwargs for c in evento.call_args_list if c.args == ("analise_noite",)]
-            self.assertEqual((resultado["finalidade"], resultado["conta"], resultado["resultado"]),
-                             ("triagem", "codex2", "ok"))
-
-    def test_opus_explicito_passa_direto_para_claude(self):
-        with tempfile.TemporaryDirectory() as d, N.usar_tarefa(N.Tarefa()), \
-                patch.object(N, "AGY_MODO", "rodizio"), \
-                patch.object(AN, "OPUS_PEDIDO", {(AN.sei_unidades.ativa(), NUMERO)}), \
-                patch.object(AN, "escolher_motor", return_value="agy") as escolher, \
-                patch.object(AN, "achar_claude", return_value="claude"), \
-                patch.object(AN, "pasta_do_processo", return_value=Path(d)), \
-                patch.object(AN.RT, "trava_processo", return_value=nullcontext()), \
-                patch.object(AN, "instrucao_de", return_value="instrução"), \
-                patch.object(AG, "rodar") as agy, \
-                patch.object(AN, "rodar_claude", return_value=(1, "erro")) as claude:
-            AN.analisar_processo_agora(NUMERO, comando="analisar-minucioso.md", manual=True)
-        escolher.assert_not_called()
-        agy.assert_not_called()
-        claude.assert_called_once()
 
     def test_espelho_compara_sem_importar(self):
         atual = {"classificacao": "A", "prioridade": "alta", "pendencias": ["x"],
@@ -1018,6 +614,7 @@ class IntegracaoTests(unittest.TestCase):
                 patch.object(sei_resumo, "analise_de", return_value=(atual, "")), \
                 patch.object(AN, "preparar_contexto_relacionados") as contexto, \
                 patch.object(AN, "instrucao_de", side_effect=lambda *args, **kwargs: contexto.call_count and "instrução"), \
+                AN.piloto.decisao_simulada(conta="agy2", modelo="hydrogen"), \
                 patch.object(N, "AGY_CONTA", "agy2"), patch.object(AG, "disponivel", return_value=True), \
                 patch.object(AG, "rodar", return_value=(0, "", Path(d))) as rodar, \
                 patch.object(AG, "ler_analise", return_value=candidata), patch.object(AG, "importar") as importar:
@@ -1029,16 +626,6 @@ class IntegracaoTests(unittest.TestCase):
         for trecho in ("A → B", "alta → normal", "1 → 0", "1/1 documentos", "26.18.000000002-2", "Tempo do espelho"):
             self.assertIn(trecho, texto)
 
-    def test_espelho_sem_cota_nao_ocupa_tarefa(self):
-        tarefa = Mock()
-        with patch.object(N, "tarefa_atual", return_value=tarefa), \
-                patch.object(AN, "pasta_do_processo", return_value=Path("/tmp")), \
-                patch.object(N, "AGY_CONTA", "agy"), patch.object(AG, "disponivel", return_value=False), \
-                patch.object(AG, "_cotas", return_value={"agy": "2099-01-01T14:30:00"}), \
-                patch.object(N, "enviar") as enviar:
-            AN.cmd_agy.__wrapped__(f"/agy {NUMERO}")
-        tarefa.ocupar.assert_not_called()
-        enviar.assert_called_once_with("Cota do Antigravity esgotada. Tente após 14:30.")
 
     def test_espelho_conclui_painel_em_caso_de_falha(self):
         for codigo, candidata, mensagem in (
@@ -1054,6 +641,8 @@ class IntegracaoTests(unittest.TestCase):
                     patch.object(N, "Painel") as painel, patch.object(N, "enviar") as enviar, \
                     patch.object(N, "modulo_resumo", return_value=Mock(analise_de=Mock(return_value=({}, "")))), \
                     patch.object(AN, "instrucao_de", return_value="instrução"), \
+                    patch.object(AN, "preparar_contexto_relacionados"), \
+                    AN.piloto.decisao_simulada(conta="agy", modelo="hydrogen"), \
                     patch.object(AG, "disponivel", return_value=True), \
                     patch.object(AG, "rodar", return_value=(codigo, "", Path("/tmp"))), \
                     patch.object(AG, "ler_analise", return_value=candidata), \

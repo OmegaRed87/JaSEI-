@@ -438,13 +438,6 @@ def _entradas_leitura(cwd, atuais, ocultos, destino, pasta_extra=None):
             os.link(origem, alvo, follow_symlinks=False)
 
 
-def aviso_sem_ia(agora=None):
-    # A explicação do Claude traz a hora de volta (janela de 5 h ou semana).
-    motivo = Q.cota_permite(regra_manha=False)[1]
-    return "⏳ Sem IA disponível agora.\n" + (Q.explicar_claude(-3, f"COTA_RESERVADA: {motivo}") if motivo
-                                              else Q.aviso_limite_usuario(agora))
-
-
 def _ocultos_atualizados(chat, fornecidos, ocultos):
     try:
         atuais = ocultos | set(restritos_ocultos(chat, None))
@@ -681,9 +674,6 @@ def rodar_leitura(cmd: list[str], cwd: Path, msg, cabecalho: str, ocultos: set[s
     if N.tarefa_interrompida():
         resultado["interrupcao"] = "durante"
     resposta = (final or texto or "").strip() if codigo == 0 else ""
-    # 2026-12-06.4 (dono): o Pergunte também pode confirmar a volta do Claude.
-    if resposta and not Q.limite_do_plano(resposta):
-        CC.avisar_volta_claude()
     resultado.update(resposta=filtro.final_de(resposta), codigo=codigo, bruto="\n".join(bruto), custo=custo)
     # O Pergunte troca a resposta inteira se o texto original citou um processo oculto.
     if _cita_oculto(resposta, ocultos):

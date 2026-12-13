@@ -176,8 +176,6 @@ def _dom_claude(instrucao, texto, modelo, acum, *, chat, decisao_piloto):
             return False, "o limite de uso do Claude acabou"
         return False, (resposta or "o Claude não respondeu").strip()[:300]
     # 2026-12-06.4 (dono): uma leitura bem-sucedida do Diário também confirma a volta.
-    if resposta and not Q.limite_do_plano(resposta):
-        CC.avisar_volta_claude()
     return True, resposta
 
 
@@ -204,7 +202,7 @@ def _consumo_leitura_guardada(ref):
 
 def _resumo_consumo(acum):
     return (f"{acum.get('chamadas', 0)} chamadas · {acum.get('tokens', 0) / 1000:.0f} mil tokens · "
-            f"saída {acum.get('saida', 0) / 1000:.0f} mil · {Q.pct_semana(acum.get('consumo', 0.0))}")
+            f"saída {acum.get('saida', 0) / 1000:.0f} mil · consumo {acum.get('consumo', 0.0):.2f}")
 
 
 def dom_teste_modelos(modelos=("haiku",), dias=None):

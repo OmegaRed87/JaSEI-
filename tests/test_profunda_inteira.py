@@ -51,17 +51,8 @@ class EncadeamentoTests(unittest.TestCase):
             r = AN.analisar_processo_agora("26.18.000003840-3", None, comando="analisar-minucioso.md", manual=True)
         return r, len(chamadas)
 
-    def test_parcial_continua_ate_completar(self):
-        r, n = self._rodar([(False, "parcial"), (False, "parcial"), (True, "")], ["continuar", "continuar"])
-        self.assertEqual((r, n), ((True, ""), 3))
 
-    def test_para_quando_esgota_sem_avanco(self):
-        r, n = self._rodar([(False, "parcial"), (False, "parcial")], ["continuar", "esgotada"])
-        self.assertEqual((r, n), ((False, "parcial"), 2))
 
-    def test_pendencias_que_vao_e_voltam_nao_prendem(self):
-        r, n = self._rodar([(False, "parcial")] * 4, ["continuar"] * 4, [["a", "b"], ["a"], ["a", "b"], ["a"]])
-        self.assertEqual((r, n), ((False, "parcial"), 4))   # parou: 2 rodadas sem baixar o mínimo
 
     def test_rotina_nao_encadeia(self):
         with patch.object(AN, "_analisar_e_registrar", return_value=(False, "parcial")) as m:

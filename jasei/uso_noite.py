@@ -4,7 +4,7 @@ from datetime import datetime, timedelta
 
 from jasei import antigravity as AG, contas_claude as CC, nucleo as N, usuarios as US
 from jasei.formato_relatorios import indicador, secao
-from jasei.ia import catalogo, cotas, piloto
+from jasei.ia import catalogo, cotas
 from sei_resumo import formatar_numero
 from sei_texto import so_digitos
 
@@ -27,7 +27,8 @@ def leitura(e):
         return {}
     if e.get("etapa") in ("consumo", "janela_aberta"):
         return {}
-    uso = CC._resumo_uso_troca(e)
+    uso = {k: e[k] for k in ("lido_em", "sessao_pct", "semana_pct", "sessao_reinicia", "semana_reinicia")
+           if e.get(k) is not None}
     for campo in ("sessao", "semana"):
         if e.get(campo) is not None:
             uso[f"{campo}_pct"] = e[campo]
@@ -512,7 +513,6 @@ def blocos(inicio, fim, eventos, registro, uso_inicio, *, anteriores=(), semanal
     trocas = sorted(trocas.values(), key=lambda e: e["t"])
     uso_fim = registro.get("uso") or {}
     limites = []
-    exibir_teto = piloto.ligado()
     contas = []
     ordem_resultado = {"erro": 0, "parcial": 1, "ok": 2, "indefinido": 3}
     for pid in dict.fromkeys([*gastos, *por_conta, *leituras, *uso_fim, *uso_inicio,
@@ -534,7 +534,7 @@ def blocos(inicio, fim, eventos, registro, uso_inicio, *, anteriores=(), semanal
             medidas.append((lido, final))
         nome = nomes.get(pid, pid)
         pct = depois.get("semana_pct")
-        limites.append((pct, _medida(nome, "semana", {}, depois, referencia=fim if exibir_teto else None, conta=pid)))
+        limites.append((pct, _medida(nome, "semana", {}, depois, referencia=fim, conta=pid)))
         if pid not in gastos and pid not in por_conta:
             continue
         ident = identidade_outras if pid in AG.CONTAS else identidade_claude
@@ -561,7 +561,7 @@ def blocos(inicio, fim, eventos, registro, uso_inicio, *, anteriores=(), semanal
         if placar:
             linhas.append("Chamadas · " + " · ".join(placar))
         linhas += [_medida("5 h", "sessao", antes, depois),
-                   _medida("Semana", "semana", antes, depois, referencia=fim if exibir_teto else None, conta=pid)]
+                   _medida("Semana", "semana", antes, depois, referencia=fim, conta=pid)]
         if semanal and (paradas := _paradas(pid, trocas, grupo, ordem)):
             linhas.append(f"🛑 Tetos ou limites · {len(paradas)}")
         linhas += _janelas(pid, medidas, ordem, trocas, inicio, fim, grupo,

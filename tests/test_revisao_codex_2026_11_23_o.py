@@ -2,8 +2,7 @@ import json
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from types import SimpleNamespace
-import contextlib
-from _pool_medicao import medicao_no_pool
+from _pool_medicao import saida_no_carrossel
 import unittest
 from unittest.mock import Mock, patch
 
@@ -41,20 +40,22 @@ class RevisaoCodexOTests(unittest.TestCase):
                 revisao = {"revisado_em": "2026-11-23 16:00", "contexto": "saida",
                            "checklist": "geral + saida", "conclusao": "Envio conferido.",
                            "itens": [], "recomendacoes": [], "remessa_chave": next(chaves_gravadas)}
-                arq.write_text(json.dumps(revisao), encoding="utf-8")
-                return 0, ""
+                return {arq.name: json.dumps(revisao)}
 
-            resumo = SimpleNamespace(data_flex=lambda _: None, revisao_cartao=lambda _: {})
+            resumo = SimpleNamespace(data_flex=lambda _: None, revisao_cartao=lambda _: {},
+                                     estado_do_processo=lambda _: json.loads(estado.read_text()))
             with (
                 patch.object(AN.sei_unidades, "raiz", return_value=raiz),
-                patch.object(AN.N, "tarefa", SimpleNamespace(parar=False)),
+                patch.object(AN.N, "tarefa", SimpleNamespace(prazo_claude=None, parar=False, ocupada=lambda: False)),
                 patch.object(AN.N, "KILL", {"ativo": False}),
                 patch.object(AN.N, "modulo_resumo", return_value=resumo),
                 patch.object(AN.N, "enviar"),
                 patch.object(AN, "pasta_do_processo", return_value=pasta),
                 patch.object(AN, "instrucao_de", return_value="instrução simulada") as instrucao,
-                patch.object(AN, "carimbar_revisao"),
-                patch.object(AN, "rodar_claude", side_effect=rodar),
+                patch.object(AN, "_entradas_revisao", return_value=[]),
+                patch.object(AN, "metadados_ia_avulsa", return_value={}),
+                AN.piloto.decisao_simulada(conta="agy", modelo="neon"),
+                patch.object(AN, "executar_arquivos_avulsos", side_effect=rodar),
             ):
                 self.assertEqual(AN.revisar_saidas(painel=Mock()), (1, []))
                 pedido1 = instrucao.call_args.args[1]
@@ -106,6 +107,7 @@ class RevisaoCodexOTests(unittest.TestCase):
                     patch.object(AN, "pasta_do_processo", return_value=None),
                     patch.object(AN, "acesso_processo_avulso", return_value=True),
                     patch.object(AN, "instrucao_de", return_value="instrução simulada"),
+                    AN.piloto.decisao_simulada(conta="agy", modelo="neon"),
                     patch.object(AN, "executar_arquivos_avulsos", side_effect=rodar),
                     patch.object(AN, "metadados_ia_avulsa", return_value={}),
                     patch.object(AN.N, "tarefa_interrompida", side_effect=lambda: tarefa.parar),
@@ -145,14 +147,16 @@ class RevisaoCodexOTests(unittest.TestCase):
 
                 with (
                     patch.object(AN, "instrucao_de", return_value="instrução simulada"),
-                    patch.object(AN, "rodar_claude", side_effect=rodar),
-                    medicao_no_pool(AN, rodar, arq),
-                    patch.object(AN.N, "tarefa", SimpleNamespace(parar=False)),
+                    saida_no_carrossel(AN, rodar, arq),
+                    patch.object(AN.N, "tarefa", SimpleNamespace(prazo_claude=None, parar=False, ocupada=lambda: False)),
                     patch.object(AN.N, "KILL", {"ativo": False}),
+                    patch.object(AN.N, "modulo_resumo", return_value=Mock(formatar_numero=lambda _: NUMERO)),
                     AN.RT.trava_processo(NUMERO),
                 ):
                     codigo, erro = AN._executar_saida_avulsa(NUMERO, "conferir-medicao.md", arq, Mock())
-                self.assertEqual(codigo, 0)
+                    if not codigo and not erro:
+                        erro = AN.medicoes_anteriores(NUMERO, arq, Mock())
+                self.assertEqual(codigo, 0, erro)
                 if aceita:
                     self.assertEqual(erro, "")
                     self.assertEqual(json.loads(arq.read_text())["itens"], itens)

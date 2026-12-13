@@ -711,15 +711,15 @@ def legenda_diario(pdf):
 
 
 def enviar_gestao_tokens(horas=24):
-    """Envie ao administrador os tokens do Claude neste aparelho e a leitura do modo anterior."""
+    """Envie ao administrador os tokens do Claude neste aparelho e os tetos por conta."""
     try:
         import importlib, sei_tokens
         T = N._recarregar(sei_tokens)
         try:
-            plano = [l for l in Q.linhas_plano_status() if "Limite" in l or "janela" in l.lower()][:4]
+            plano = Q.linhas_tetos_por_conta()
         except Exception:
             plano = []
-        reset = (Q.ler_cota().get("reset_semanal") or N.RESET_SEMANAL or "sab 13:00")
+        reset = "sab 13:00"
         N.enviar(T.relatorio(horas, reset, plano), html=True, chat=N.CHAT_ID)
     except Exception as e:
         N.enviar(f"⚠️ Não consegui montar o relatório de tokens. Peça de novo com /tokens.\n<code>{N.h_(repr(e))[:300]}</code>", html=True, chat=N.CHAT_ID)

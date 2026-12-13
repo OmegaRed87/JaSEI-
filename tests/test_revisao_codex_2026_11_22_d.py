@@ -27,8 +27,10 @@ class Revisao(unittest.TestCase):
 
     def test_a1_saidas_autorizadas_pelo_comando(self):
         for comando in ("analisar-processo.md", "analisar-minucioso.md"):
-            with self.subTest(comando=comando), patch.object(A.N, "modulo_resumo"), \
-                 patch.object(A, "modelo_da_minuciosa", return_value="sonnet"):
+            with (
+                self.subTest(comando=comando),
+                patch.object(A.N, 'modulo_resumo'),
+            ):
                 texto = A.instrucao_de(comando, "processo")
                 sufixo = texto.rsplit("Você está rodando sem terminal", 1)[1]
                 self.assertIn("só leia os arquivos e grave o analise.json", sufixo)
@@ -43,47 +45,7 @@ class Revisao(unittest.TestCase):
         self.assertIn("não refaça nem repita como 📐", calculo)
         self.assertNotIn("volume de reservatório", calculo)
 
-    def test_b1_horario_invalido_preserva_estado(self):
-        cota = self.raiz / "cota.json"
-        anterior = '{"reset_semanal":"seg 04:00","semanal":"ativo"}'
-        cota.write_text(anterior)
-        with patch.object(Q, "ARQ_COTA", cota), patch.object(Q.N, "enviar") as enviar:
-            for arg in ("semana qua 24:00", "semana qua 23:60", "24:00 70%", "23:60 70%"):
-                with self.subTest(arg=arg):
-                    Q.cmd_cota("/cota " + arg)
-                    self.assertIn("formato", enviar.call_args.args[0])
-                    self.assertEqual(cota.read_text(), anterior)
 
-    def test_b2_retomada_preserva_historico_anterior(self):
-        antes = {"email": "a@example.invalid", "org": "A", "plano": "pro"}
-        nova = {"email": "b@example.invalid", "org": "B", "plano": "pro"}
-        cota_a, cota_b = {"uso": [["2026-11-22T12:00:00", .1, "analise"]]}, {"semanal": "pausa"}
-        ativa, cota, pasta = (self.raiz / n for n in ("conta.json", "cota.json", "cotas"))
-        pasta.mkdir()
-        ativa.write_text(json.dumps(antes))
-        cota.write_text(json.dumps(cota_a))
-        gravar = Q.N._gravar_json_atomico
-
-        def disco(caminho, dados):
-            if caminho == ativa and falhas:
-                falhas.pop()
-                raise OSError("falha simulada")
-            return gravar(caminho, dados)
-
-        falhas = [True]
-        with patch.multiple(Q, ARQ_CONTA=ativa, ARQ_COTA=cota, PASTA_COTAS=pasta,
-                            ARQ_CLAUDE=self.raiz / "config-sintetica.json"), \
-             patch.object(Q, "conta_logada", return_value=nova), \
-             patch.object(Q.N, "_gravar_json_atomico", side_effect=disco), \
-             patch.multiple(Q.N, enviar=lambda *a, **k: None, evento=lambda *a, **k: None), \
-             patch.object(Q.threading, "Thread"), patch.dict(Q.PLANO):
-            gravar(Q.arq_cota_de(nova), cota_b)
-            with self.assertRaises(OSError):
-                Q.conferir_conta()
-            self.assertTrue(Q.conferir_conta())
-            self.assertEqual(json.loads(Q.arq_cota_de(antes).read_text()), cota_a)
-            self.assertEqual(Q.ler_conta(), nova)
-            self.assertEqual(Q.ler_cota(), cota_b)
 
     def test_b3_dossie_sem_identificadores_de_conta(self):
         evento = {"tipo": "conta_claude", "antes": "a@example.invalid", "agora": "id-nova",

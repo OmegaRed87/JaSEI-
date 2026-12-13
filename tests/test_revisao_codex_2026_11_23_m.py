@@ -1,9 +1,8 @@
 import os
 from pathlib import Path
 from tempfile import TemporaryDirectory
-import contextlib
 import json
-from _pool_medicao import medicao_no_pool
+from _pool_medicao import saida_no_carrossel
 import unittest
 from unittest.mock import Mock, patch
 
@@ -22,10 +21,7 @@ class RevisaoCodexMTests(unittest.TestCase):
         inicio = 1_800_000_000
         anterior = '{"resumo":"Resultado anterior"}'
         medicoes = '{"resumo":"Resultado novo","itens":[],"pendencias":[]}'
-        revisao = ('{"contexto":"processo","revisado_em":"2026-11-23 12:00","checklist":"geral",'
-                   '"itens":[],"conclusao":"Resultado novo","recomendacoes":[]}')
-        for comando, arquivo, novo in (("conferir-medicao.md", "medicao.json", medicoes),
-                                       ("revisar-processo.md", "revisao.json", revisao)):
+        for comando, arquivo, novo in (("conferir-medicao.md", "medicao.json", medicoes),):
             casos = (
                 (1, False, anterior, None, False),
                 (1, False, anterior, novo, False),
@@ -55,30 +51,27 @@ class RevisaoCodexMTests(unittest.TestCase):
                             tarefa.parar = parar
                             return codigo, ""
 
-                        with (patch.object(AN, "pasta_do_processo", return_value=pasta),
-                              patch.object(AN, "achar_claude", return_value="simulado"),
-                              patch.object(AN, "instrucao_de", return_value="instrução sintética"),
-                              patch.object(AN, "rodar_claude", side_effect=executar),
-                              (medicao_no_pool(AN, executar, saida) if arquivo == "medicao.json"
-                               else contextlib.nullcontext()),
-                              patch.object(AN, "carimbar_revisao") as carimbar,
-                              patch.object(AN.time, "time", return_value=inicio),
-                              patch.object(AN.N, "modulo_resumo", return_value=Mock(formatar_numero=lambda _: numero)),
-                              patch.object(AN.N, "Painel", return_value=painel),
-                              patch.object(AN.N, "KILL", {"ativo": False}),
-                              patch.object(AN.N, "tarefa", tarefa),
-                              patch.object(AN.N, "em_thread", side_effect=lambda alvo, _entregar_tarefa=False: alvo()),
-                              patch.object(AN.N, "PLANO_APOS_ANALISE", False)):
+                        with (
+                            patch.object(AN, 'pasta_do_processo', return_value=pasta),
+                            patch.object(AN, 'achar_claude', return_value='simulado'),
+                            patch.object(AN, 'instrucao_de', return_value='instrução sintética'),
+                            saida_no_carrossel(AN, executar, saida),
+                            patch.object(AN.time, 'time', return_value=inicio),
+                            patch.object(AN.N, 'modulo_resumo', return_value=Mock(formatar_numero=lambda _: numero)),
+                            patch.object(AN.N, 'Painel', return_value=painel),
+                            patch.object(AN.N, 'KILL', {'ativo': False}),
+                            patch.object(AN.N, 'tarefa', tarefa),
+                            patch.object(AN.N, 'em_thread', side_effect=lambda alvo, _entregar_tarefa=False: alvo()),
+                        ):
                             AN.tarefa_claude("Teste", "", numero, comando, arquivo, depois)
 
                         painel.concluir.assert_called_once()
-                        self.assertEqual(painel.concluir.call_args.args[0].startswith("Concluído"), publica)
+                        self.assertEqual(painel.concluir.call_args.args[0].startswith("Concluído"), publica, painel.concluir.call_args)
                         self.assertEqual(depois.call_count, int(publica))
-                        self.assertEqual(carimbar.call_count, int(publica and arquivo == "revisao.json"))
                         lido = saida.read_text(encoding="utf-8") if saida.exists() else None
                         esperado = gravar if publica else vigente
                         if arquivo == "medicao.json" and publica:   # o pool regrava o JSON publicado (indentado)
-                            lido, esperado = json.loads(lido), json.loads(esperado)
+                            lido, esperado = json.loads(lido), {"buscar": [], **json.loads(esperado)}
                         self.assertEqual(lido, esperado)
 
     def test_c1_hm_usa_menor_cbr_salvo_troca_valida_ou_adocao_explicita(self):

@@ -235,7 +235,6 @@ class MedicaoF5(BaseF4):
         self.mock(N, "enviar")
         self.mock(N, "Painel")
         self.mock(N, "em_thread", side_effect=lambda alvo, **kw: alvo())
-        self.mock(N, "PLANO_APOS_ANALISE", new=False)
         self.mock(AN.FP, "pedir", side_effect=lambda _, executar, *args, **kw: executar(*args))
         self.mock(AN.RD, "ler_minuta", return_value=None)
         salvar = self.mock(AN.RD, "gravar_minuta")
@@ -426,23 +425,6 @@ class MedicaoF5(BaseF4):
         AN.mostrar_medicao(DIGITOS)
         self.assertIn("mds:", str(N.enviar.call_args.kwargs["botoes"]))
 
-    def test_chave_desligada_usa_legado(self):
-        self.ativa.return_value = False
-        legado = resultado("Legado")
-        self.gravar(self.parcial.name, resultado("Parcial de outro pedido", [ANTERIOR]))
-        executar = self.mock(AN, "executar_arquivos_avulsos",
-                              return_value={self.arq.name: json.dumps(legado)})
-        self.mock(AN, "metadados_ia_avulsa", return_value={})
-        with patch.object(etapas, "ler") as ler:
-            self.assertEqual(self.iniciar(), (0, ""))
-            self.assertEqual(self.continuar(), "")
-        ler.assert_not_called()
-        self.decidir.assert_not_called()
-        self.assertEqual(executar.call_args.args[2], "conferencia")
-        self.assertNotIn("insumos_json", executar.call_args.kwargs)
-        self.assertEqual(json.loads(self.arq.read_text()), legado)
-        self.assertEqual(json.loads(self.arquivo.read_text())["resumo"], "Legado")
-        self.assertTrue(self.parcial.is_file())
 
     def test_mudanca_no_documento_substitui_a_primeira_passada(self):
         executar = self.simular_passadas(resultado("Original", [ANTERIOR]), resultado("Coleta atualizada"))

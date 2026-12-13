@@ -79,28 +79,6 @@ class HarnessUnicoTests(unittest.TestCase):
         (self.copia / "analise.json").write_text(json.dumps(analise), encoding="utf-8")
         (self.copia / DIARIO).write_text("Folha 1 conferida.\n", encoding="utf-8")
 
-    def test_gemini_recebe_instrucao_e_publica_parcial_com_diario(self):
-        self.gravar_candidata()
-        parcial = self.raiz / "estado/rodada.json"
-        instrucao = "Roteiro expandido e tempo disponível."
-        with (N.usar_tarefa(N.Tarefa()), patch.dict(N.KILL, ativo=False), patch.object(N, "AGY_CONTA", "agy"),
-              patch.object(AN, "escolher_motor", return_value="agy"),
-              patch.object(AN, "pasta_do_processo", return_value=self.pasta),
-              patch.object(AN, "instrucao_de", return_value=instrucao),
-              patch.object(AN, "preparar_contexto_relacionados"),
-              patch.object(AG, "rodar", return_value=(0, "", self.area)) as rodar,
-              patch.object(AN, "rodar_claude") as claude,
-              patch.object(RT, "arq_parcial", return_value=parcial),
-              patch.object(RT, "cobertura_suficiente", return_value=False)):
-            resultado = AN._analisar_processo_agora(NUMERO, None, ROTEIRO, True, False, None, {})
-            self.assertEqual(resultado, (False, "parcial"))
-            self.assertEqual(RT.estado_parcial(NUMERO, []), "continuar")
-        rodar.assert_called_once()
-        self.assertEqual(rodar.call_args.kwargs["instrucao"], instrucao)
-        claude.assert_not_called()
-        atual = json.loads((self.pasta / "analise.json").read_text(encoding="utf-8"))
-        self.assertEqual((atual["profundidade"], atual["motor"]), ("minuciosa parcial", "agy"))
-        self.assertEqual((self.pasta / DIARIO).read_text(encoding="utf-8"), "Folha 1 conferida.\n")
 
     def test_falha_na_publicacao_restaura_diario_e_analise(self):
         self.gravar_candidata()

@@ -22,6 +22,8 @@ class ServicosAvulsos(unittest.TestCase):
         self.rev = self.raiz / "minutas" / "orcamento" / DIGITOS / "R1"
         self.rev.mkdir(parents=True)
         self.gravar(self.rev / "sugestoes_pedido.json", {})
+        self.gravar(self.rev / "levantamento.json", {})
+        self.gravar(self.rev / "resultado.json", {})
         self.minuta = {"id": DIGITOS + "_1", "numero": NUMERO, "texto": "Texto anterior", "versoes": []}
         self.minuta_arq = self.raiz / "minutas" / (self.minuta["id"] + ".json")
         self.gravar(self.minuta_arq, self.minuta)
@@ -50,13 +52,9 @@ class ServicosAvulsos(unittest.TestCase):
         self.mock(AN, "instrucao_de", side_effect=lambda comando, *a, **k: comando)
         self.mock(AN, "aplicar_calculos", return_value={})
         self.mock(AN.CM, "modulo_conferencia", return_value=Mock(pranchas_faltando=lambda *a, **k: []))
-        self.mock(AN.Q, "custo_previsto", return_value=0.1)
         self.mock(AN.CC, "atualizar_gemini")
         self.mock(AN.CC, "ativo", return_value="conta1")
-        self.ordem = self.mock(AN.CC, "ordem", return_value=[
-            {"pid": "conta1", "pode": False}, {"pid": "agy", "pode": True},
-            {"pid": "codex2", "pode": True}, {"pid": "agy2", "pode": True},
-        ])
+        self.enterContext(AN.piloto.decisao_simulada(conta="agy", modelo="modelo-teste", fabricante="gemini"))
         self.claude = self.mock(AN, "rodar_claude")
         self.mock(AG, "modelo", return_value="modelo-teste")
         self.executor = self.mock(AG, "executar_tarefa", side_effect=self.responder)
@@ -65,7 +63,7 @@ class ServicosAvulsos(unittest.TestCase):
         montagem.pedir_sugestoes.return_value = self.orc_arq
         montagem.validar_sugestoes.side_effect = lambda sug, _: sug
         self.mock(G, "_precos_por_regime", side_effect=lambda sug, _: sug)
-        self.oferta_orcamento = {"conta": "agy", "id_cli": "modelo-teste", "fabricante": "gemini"}
+        self.oferta_orcamento = {"ok": True, "conta": "agy", "id_cli": "modelo-teste", "fabricante": "gemini"}
         admitir = AN.admitir_ia
         self.mock(AN, "admitir_ia", side_effect=lambda tarefa, **k: (
             nullcontext(self.oferta_orcamento) if tarefa == "orcamento" else admitir(tarefa, **k)))
@@ -99,18 +97,6 @@ class ServicosAvulsos(unittest.TestCase):
         }[prompt.splitlines()[0]]
         return "", {nome: "" if nome.endswith(".md") else json.dumps(payload) for nome in saidas}
 
-    def test_quatro_servicos_usam_agy_quando_claude_esta_sem_cota(self):
-        for nome, arq, rodar, finalidade in self.servicos:
-            with self.subTest(servico=nome):
-                rodar()
-                self.assertEqual(self.executor.call_args.args[0], "agy")
-                self.assertEqual(self.executor.call_args.args[2], finalidade)
-                salvo = json.loads(arq.read_text())
-                self.assertEqual((salvo["conta_ia"], salvo["modelo_ia"]), ("agy", "modelo-teste"))
-        self.claude.assert_not_called()
-        minuta = json.loads(self.minuta_arq.read_text())
-        self.assertEqual(minuta["id"], self.minuta["id"])
-        self.assertEqual(minuta["status"], "rascunho")
 
     def test_quatro_servicos_nao_trocam_depois_de_consumir(self):
         self.executor.side_effect = ValueError("Falha depois do consumo")
@@ -134,12 +120,6 @@ class ServicosAvulsos(unittest.TestCase):
                 self.assertEqual(arq.read_bytes(), antes)
         AN.aplicar_calculos.assert_not_called()
 
-    def test_apenas_uma_troca_quando_as_falhas_sao_anteriores_ao_consumo(self):
-        self.mock(AN, "aviso_sem_ia_avulsa", return_value="Tente novamente às 18:00.")
-        self.executor.side_effect = AG.SlotIndisponivel("Binário indisponível")
-        self.redigir()
-        self.assertEqual([c.args[0] for c in self.executor.call_args_list], ["agy", "codex2"])
-        AN.N.Painel.return_value.concluir.assert_called_once_with("Tente novamente às 18:00.", "⚠️")
 
     def test_restrito_de_outra_unidade_nao_chega_ao_executor(self):
         self.gravar(self.pasta / "dados.json", {"numero": NUMERO, "acesso_restrito": True})
@@ -217,28 +197,6 @@ class ServicosAvulsos(unittest.TestCase):
         AN.instrucao_de.assert_called_once_with(
             "orcar-projeto.md", "sugestoes_pedido.json sugestoes.json", self.pasta, recorte=True, decisao_piloto=self.oferta_orcamento)
 
-    def test_claude_troca_apos_falha_de_spawn(self):
-        from contextlib import nullcontext
-
-        self.ordem.return_value[0]["pode"] = True
-        self.mock(AN, "slot_avulso_permitido", return_value=True)
-        AN.N.tarefa.trava = nullcontext()
-        self.mock(AN, "ambiente_claude", return_value={})
-        self.mock(AN, "modelo_para", return_value=None)
-        cli = self.mock(AN, "achar_claude")
-        popen = self.mock(AN.subprocess, "Popen", side_effect=PermissionError("sem execução"))
-        self.claude.side_effect = lambda instrucao, *a, **k: AN._executar_claude(instrucao, None, AN.N.tarefa)[:2]
-        for rotulo, respostas in (("sumiu", ["claude", None]), ("sem permissão", ["claude", "claude"])):
-            with self.subTest(rotulo=rotulo):
-                self.claude.reset_mock()
-                self.executor.reset_mock()
-                popen.reset_mock()
-                cli.side_effect = respostas
-                self.redigir()
-                self.claude.assert_called_once()
-                self.executor.assert_called_once()
-                self.assertEqual(self.executor.call_args.args[0], "agy")
-                self.assertEqual(popen.call_count, int(respostas[-1] is not None))
 
     def test_ajuste_vazio_preserva_minuta_antiga_com_escolher_tipo(self):
         self.minuta["escolher_tipo"] = True
@@ -325,7 +283,6 @@ class ServicosAvulsos(unittest.TestCase):
         area.mkdir()
         self.mock(AN.N, "vez_do_claude", side_effect=lambda _: nullcontext(True))
         self.mock(AN.N, "evento")
-        self.mock(AN, "slot_avulso_permitido", return_value=True)
         self.mock(AN.CC, "ler", return_value={})
         self.mock(AN.US, "nivel_de", return_value="admin")
         self.mock(AG, "disponivel", return_value=True)
@@ -333,7 +290,6 @@ class ServicosAvulsos(unittest.TestCase):
         self.mock(AG, "_comando_avulso", return_value=["cli-simulado"])
         self.mock(AG, "_cotas", return_value={})
         self.mock(AG, "_avisar_chamada")
-        self.mock(AG.ADM, "chamada", side_effect=lambda *a, **k: nullcontext())
         self.mock(AN.N, "_gravar_json_atomico")
 
         def iniciar(*args, stdout, **kwargs):
@@ -343,20 +299,7 @@ class ServicosAvulsos(unittest.TestCase):
         iniciar_cli = self.mock(AG.subprocess, "Popen", side_effect=iniciar)
         AN.N.tarefa.prazo_claude = None
         AN.N.tarefa.trava = nullcontext()
-        codigo, _, _ = AG.rodar(NUMERO, area, "conferencia", avulsa=("pedido", [], False), troca_so_antes=True)
+        codigo, _, _ = AG.rodar(NUMERO, area, "conferencia", avulsa=("pedido", [], False), troca_so_antes=True,
+                                  decisao_piloto=dict(conta="agy", id_cli="modelo-teste", _simulada=True))
         self.assertEqual(codigo, 1)
         iniciar_cli.assert_called_once()
-
-    def test_sem_cota_informa_a_primeira_virada_conhecida(self):
-        from datetime import datetime
-
-        agora = datetime(2026, 12, 7, 16)
-        self.mock(AN, "_periodo_avulsa", return_value=(agora, False))
-        self.mock(AN.Q, "horario_para_tentar", return_value=agora.replace(hour=20))
-        self.mock(AN.CC, "ler", return_value={"uso": {"agy": {
-            "sessao_pct": 1.0, "sessao_reinicia": agora.replace(hour=18).isoformat(),
-        }}})
-        self.mock(AN.CC, "avaliar", return_value={"pode": False})
-        self.mock(AG, "ligada", side_effect=lambda pid: pid == "agy")
-        self.mock(AG, "volta_cota", return_value=None)
-        self.assertIn("07/12 às 18:00", AN.aviso_sem_ia_avulsa())
