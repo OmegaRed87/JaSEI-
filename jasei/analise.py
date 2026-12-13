@@ -3453,7 +3453,7 @@ def _classificar_fila_da_noite(fila, novas, *, com_prioridade=True):
             pasta = pasta_do_processo(numero)
             if not pasta:
                 continue
-            dados = ler_json_objeto(pasta / "dados.json")
+            dados = ler_json_objeto(pasta / "dados.json", opcional=True)
             analise = ler_json_objeto(pasta / "analise.json", opcional=True)
             if _analise_atende_fila(pasta, analise, inscricao):
                 resolvidos.append(numero)

@@ -204,7 +204,9 @@ class RevisaoAgyIguais(unittest.TestCase):
             patch.object(AN, 'dentro_da_rotina', return_value=False),
             patch.object(AN, 'ler_fila_da_noite', return_value=fila),
             patch.object(AN, 'pendentes_da_noite', return_value=fila),
+            patch.object(AN, '_classificar_fila_da_noite', return_value=({NUMERO: (3, 0, 0)}, [])),
             patch.object(AN, '_analisar_caixa_em_lotes') as lote,
+            patch.object(AN.piloto, 'consultar', return_value={"ok": True}),   # pré-checagem de cota da fila
             patch.object(AN, 'analisar_processo_agora', side_effect=analisar),
             patch.object(CM, 'gerar_planilha_silenciosa', side_effect=lambda: analisados.append('planilha')),
         ):
