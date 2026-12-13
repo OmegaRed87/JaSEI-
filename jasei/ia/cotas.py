@@ -245,7 +245,15 @@ def noite(agora):
     return dia.weekday() in N.ROTINA_DIAS
 
 
-def tetos(leitura, agora, *, noite, interativo, lote_dia=None, margem=0.0):
+def virada_da_queima_diurna(leitura, agora):
+    # 13/12/2026 (dono): só vale na reta final de uma virada semanal fora do horário noturno.
+    vira = leitura.get("semana_vira")
+    if vira is not None and Q.inicio_reta_final(vira) <= agora < vira and not (noite(agora) or noite(vira)):
+        return vira
+    return None
+
+
+def tetos(leitura, agora, *, noite, interativo, lote_dia=None, margem=0.0, queima_diurna=False):
     """Aplica os tetos da janela e da semana para o horário da chamada."""
     if noite:
         janela = N.TETO_JANELA_NOITE
@@ -258,6 +266,9 @@ def tetos(leitura, agora, *, noite, interativo, lote_dia=None, margem=0.0):
     if vira is not None and vira <= agora:
         vira = None
     reta = vira is not None and agora >= Q.inicio_reta_final(vira)
+    # 13/12/2026 (dono): só a queima sobe o teto do lote diurno, a 100 % nas últimas 5 h da semana.
+    if queima_diurna and not (noite or interativo) and virada_da_queima_diurna(leitura, agora):
+        janela = 1.0 if vira - agora <= timedelta(hours=N.JANELA_CLAUDE_H) else N.TETO_JANELA_DIA
     # 2026-12-09 (dono): pedido de dia também respeita o teto diário da semana (antes podia ir até LIMITE_REAL).
     semana = Q.teto_ate_virada(agora, vira) if vira is not None else 1.0
     if vira is not None and not interativo and not noite and not reta:

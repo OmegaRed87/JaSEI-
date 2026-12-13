@@ -298,7 +298,7 @@ def _debito_pendente(chave_g, leitura, agora):
     return total
 
 
-def _precisa_renovar(chave_g, leitura, deb, res, previsto, cfg, conta, agora, interativo):
+def _precisa_renovar(chave_g, leitura, deb, res, previsto, cfg, conta, agora, interativo, *, queima_diurna=False):
     bloqueado_ate = cotas._dt_valor((leitura or {}).get("bloqueado_ate"))
     if bloqueado_ate is not None and bloqueado_ate > agora:
         return False
@@ -313,7 +313,7 @@ def _precisa_renovar(chave_g, leitura, deb, res, previsto, cfg, conta, agora, in
     if deb["janela"] >= limiar - 1e-12 or deb["semana"] >= limiar - 1e-12:
         return True
     tetos = cotas.tetos(leitura, agora, noite=cotas.noite(agora),
-                        interativo=interativo, lote_dia=cfg["tetos"]["lote_dia"])
+                        interativo=interativo, lote_dia=cfg["tetos"]["lote_dia"], queima_diurna=queima_diurna)
     if catalogo.em_teste(cfg["contas"][conta], agora):
         tetos = {**tetos, "janela": min(tetos["janela"], 0.70)}
     for periodo in _PERIODOS:
@@ -348,6 +348,7 @@ def decidir(tarefa, *, interativo, agora=None, tamanho=None, restricoes=None,
     # 2026-12-09 (dono): só congela o relógio quando o chamador injeta a hora.
     agora_injetado = agora
     agora = agora_injetado or datetime.now()
+    queima_diurna = bool((restricoes or {}).get("queima_diurna"))
     # 2026-12-09 (dono): identifica grupos que precisam de leitura nova antes de sair da trava.
     with _TRAVA:
         _sincronizar_reinicio()
@@ -376,10 +377,14 @@ def decidir(tarefa, *, interativo, agora=None, tamanho=None, restricoes=None,
                     or _PROXIMA_SONDA.get(chave_g, datetime.min) > agora):
                 continue
             leitura_g = _leitura_grupo(cfg, leituras, conta, modelo, chave_g, agora)
+            # 13/12/2026 (dono): a queima só sonda ofertas com leitura válida na reta final diurna.
+            if queima_diurna and (not cotas._leitura_valida(leitura_g)
+                                  or not cotas.virada_da_queima_diurna(leitura_g, agora)):
+                continue
             deb = _debito_pendente(chave_g, leitura_g, agora)
             previsto = custo(modelo, tarefa, conta)
             if _precisa_renovar(chave_g, leitura_g, deb, reservas_g.get(chave_g, {}),
-                                previsto, cfg, conta, agora, interativo):
+                                previsto, cfg, conta, agora, interativo, queima_diurna=queima_diurna):
                 sondas[chave_g] = (chave_g[0], conta, chave_g[2])
         _SONDAS_ATIVAS.update(sondas)
 
@@ -436,6 +441,7 @@ def decidir(tarefa, *, interativo, agora=None, tamanho=None, restricoes=None,
         reservas_g = _reservas_por_grupo()
         d = seletor.escolher(tarefa, interativo=interativo, agora=agora, cfg=cfg, leituras=reconciliadas,
                              inventario=inv_efetivo, custo=custo,
+                             restricoes=restricoes,
                              reservas={c: r.copy() for c, r in _RESERVAS.items()}, reservas_grupo=reservas_g,
                              ofertas={(conta, modelo) for conta, modelo, _ in candidatas})
         if not d["ok"]:
@@ -474,6 +480,7 @@ def decidir(tarefa, *, interativo, agora=None, tamanho=None, restricoes=None,
             "_cfg": cfg,
             "_interativo": interativo,
             "_restricoes": restricoes,
+            **({"_virada_queima": reconciliadas[chave_cota]["semana_vira"]} if queima_diurna else {}),
             **({"_agora": agora_injetado} if agora_injetado is not None else {}),
         }
 
@@ -714,10 +721,18 @@ def chamada(tarefa, *, interativo, tamanho=None, restricoes=None, agora=None):
     if not d["ok"]:
         yield d
         return
+    # 13/12/2026 (dono): a chamada termina até a virada da conta escolhida, mesmo se outra virar mais tarde.
+    vaga = N.tarefa_atual()
+    prazo_anterior = vaga.prazo_claude
+    vira = d.get("_virada_queima")
+    if vira is not None:
+        vaga.prazo_claude = min(vira.timestamp(), prazo_anterior or float("inf"))
     try:
         preparar_tentativa(d, agora=agora)
         yield d
     finally:
+        if vira is not None:
+            vaga.prazo_claude = prazo_anterior
         if agora is None:
             _ler_depois(d)
         with _TRAVA:

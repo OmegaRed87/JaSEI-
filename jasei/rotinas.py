@@ -39,6 +39,7 @@ import jasei.redacao as RD  # noqa: E402,F401
 import jasei.sei_chrome as SC  # noqa: E402,F401
 import jasei.uso_noite as UN
 from jasei import relatorio_sistema as RS
+from jasei.ia import catalogo, cotas
 import jasei.cota_claude as Q  # noqa: E402,F401
 
 
@@ -1346,6 +1347,121 @@ def triagem_prioritaria(pend, motivo_virada=""):
     return True
 
 
+def contas_da_queima_diurna(agora):
+    # 13/12/2026 (dono): o relógio usa a leitura local das contas com login, inclusive dos grupos Gemini.
+    if cotas.noite(agora) or AN.rotina_estendida(agora) or not AN.piloto.ligado():
+        return {}
+    leituras = AN.piloto.leituras_com_login(AN.piloto.contas_com_login(catalogo.ler_piloto()), agora)
+    contas = {}
+    for conta, leitura in leituras.items():
+        viradas = [vira for uso in (leitura, *(leitura.get("grupos") or {}).values())
+                   if uso.get("valida") and (vira := cotas.virada_da_queima_diurna(uso, agora))]
+        if viradas:
+            contas[conta] = max(viradas)
+    return contas
+
+
+def _alvo_da_queima_diurna():
+    # 13/12/2026 (dono): termina a fila guardada de todas as caixas antes de inscrever triagens antigas.
+    unidades = CM.unidades_coletadas()
+    resolvidos = set()
+    if AN.piloto.no_piloto("analise") or AN.piloto.no_piloto("analise_empreendimento"):
+        primeiro = None
+        for unidade in unidades:
+            with sei_unidades.usar(unidade):
+                retirados = AN.retirar_resolvidos_da_fila(AN.ler_fila_da_noite())
+                resolvidos.update((unidade, so_digitos(n)) for n in retirados)
+                if primeiro is None:
+                    numero = next((n for n in AN.pendentes_da_noite() if AN.pasta_em_caixa(n)), None)
+                    if numero is not None:
+                        primeiro = unidade, numero, "analisar-processo.md"
+        if primeiro is not None:
+            return primeiro
+        for unidade in unidades:
+            with sei_unidades.usar(unidade):
+                inscritas = AN.inscrever_triagens_antigas(queima_diurna=True)
+                if inscritas:
+                    return unidade, inscritas[0], "analisar-processo.md"
+    if AN.piloto.no_piloto("minuciosa"):
+        for unidade, numero in candidatos_minuciosa():
+            # 13/12/2026 (dono): retirar um processo já analisado da fila dispensa IA nessa passagem.
+            if (unidade, so_digitos(numero)) in resolvidos:
+                continue
+            with sei_unidades.usar(unidade):
+                if AN.pasta_em_caixa(numero):
+                    return unidade, numero, "analisar-minucioso.md"
+    return None
+
+
+def _analisar_na_queima(unidade, numero, comando, restricoes):
+    trava = trava_processo(numero)
+    if not trava.acquire(blocking=False):
+        return False
+    quando = None
+    try:
+        if not AN.pasta_em_caixa(numero):
+            return False
+        if comando == "analisar-processo.md":
+            quando = AN.ler_fila_da_noite().get(numero)
+            if quando is None or AN._fila_noite_validada(numero, quando):
+                return False
+        ok, _ = AN.analisar_processo_agora(numero, comando=comando, processo_travado=True, restricoes=restricoes)
+        if ok and quando is not None:
+            AN.retirar_resolvidos_da_fila({numero: quando})
+    finally:
+        trava.release()
+    if ok and AN.piloto.no_piloto("pedido_curto") and AN.pasta_em_caixa(numero):
+        from ferramentas.pedido_curto import preencher_pedidos_curtos
+
+        try:
+            preencher_pedidos_curtos(unidade, numero_alvo=numero, restricoes=restricoes)
+        except Exception as erro:
+            N.evento("erro", onde="pedido curto na queima diurna", processo=numero, erro=repr(erro)[:300])
+    return ok
+
+
+def queima_diurna(contas):
+    # 13/12/2026 (dono): só uma análise local por passagem, na vaga que cede a pedidos dos servidores.
+    alvo = _alvo_da_queima_diurna()
+    if not alvo:
+        return False
+    unidade, numero, comando = alvo
+    restricoes = {"contas": list(contas), "queima_diurna": True}
+    vaga = N.analise_da_fila
+    with sei_unidades.usar(unidade), N.usar_tarefa(vaga):
+        with FP.trava:
+            if (N.tarefa.ocupada() or N.analise_de_fundo.ocupada()
+                    or not vaga.ocupar(f"análise de {numero}")):
+                return False
+        prazo_anterior = vaga.prazo_claude
+        try:
+            limite = max(contas.values())
+            # 13/12/2026 (dono): a vaga é devolvida na abertura da próxima noite, mesmo com cota diurna restante.
+            inicio_noite = Q.proxima(N.ROTINA_HORA, datetime.now())
+            if cotas.noite(inicio_noite):
+                limite = min(limite, inicio_noite)
+            vaga.prazo_claude = limite.timestamp()
+
+            def parar():
+                agora = datetime.now()
+                return (N.KILL["ativo"] or ROTINA.get("em_curso") or agora >= limite
+                        or cotas.noite(agora) or AN.rotina_estendida(agora))
+
+            if not FP.ceder(vaga, parar):
+                return False
+            evento = dict(contas=list(contas), unidade=unidade, processo=numero)
+            N.evento("queima_diurna", etapa="inicio", processos=1, **evento)
+            ok = False
+            try:
+                ok = _analisar_na_queima(unidade, numero, comando, restricoes)
+                return ok
+            finally:
+                N.evento("queima_diurna", etapa="fim", processos=int(ok), **evento)
+        finally:
+            vaga.prazo_claude = prazo_anterior
+            vaga.liberar()
+
+
 def laco_fundo():
     """Thread: a cada 5 min, se a cota de fundo e o plano permitem e o robô está livre, faz uma minuciosa."""
     time.sleep(180)
@@ -1353,6 +1469,13 @@ def laco_fundo():
     ultima_pausa = ""
     while True:
         try:
+            # 13/12/2026 (dono): a passagem da queima fica com a lista de contas em reta, mesmo se faltar folga.
+            contas = contas_da_queima_diurna(datetime.now()) if N.ANALISE_ATIVA and not N.KILL["ativo"] else {}
+            if contas:
+                fez = (not ROTINA.get("em_curso") and not MINUC["ativa"] and not N.tarefa.ocupada()
+                       and time.time() >= CM.fundo_pausado_ate() and queima_diurna(contas))
+                time.sleep(20 if fez else 300)
+                continue
             usar_piloto = AN.piloto.no_piloto("minuciosa")
             aguardando_noite = espera_rotina_ativa(ROTINA.get("espera_ia")) and AN.dentro_da_rotina()
             if (N.ANALISE_ATIVA and not N.KILL["ativo"] and not ROTINA.get("em_curso") and not aguardando_noite

@@ -747,7 +747,8 @@ def instrucao_resposta():
             + ("Modelos da unidade: " + "; ".join(mods) + "." if mods else "A unidade não tem modelos: use só tipo_sei."))
 
 
-def instrucao_de(arquivo_comando, argumento, pasta=None, *, recorte=False, decisao_piloto=None, por_etapas=False):
+def instrucao_de(arquivo_comando, argumento, pasta=None, *, recorte=False, decisao_piloto=None, por_etapas=False,
+                 so_local=False):
     arq = N.BASE / ".claude" / "commands" / arquivo_comando
     if not arq.exists():
         raise FileNotFoundError(f"falta {arq}: reinstale o pacote (instalar.sh)")
@@ -788,7 +789,7 @@ def instrucao_de(arquivo_comando, argumento, pasta=None, *, recorte=False, decis
             onde += ("\nCandidatos a processos relacionados achados por regras (confira-os primeiro no passo 3b; "
                      "só entram em \"relacionados\" os que se confirmarem): "
                      + "; ".join(f"{c['processo']} ({c['motivo'][:120]})" for c in cands[:5]) + ".")
-        onde += preparar_cad(pasta, argumento)            # 2026-10-25.1: DWG/DXF lidos só na profunda
+        onde += preparar_cad(pasta, argumento, **({"so_local": True} if so_local else {}))
         try:                                             # 2026-11-13: análise anterior sem os campos novos: completar
             ant = json.loads((pasta / "analise.json").read_text(encoding="utf-8")) if (pasta / "analise.json").exists() else {}
             faltam = [c for c, ok in (("\"justificativas\" (uma por pendência 📐 ou de documento)", ant.get("justificativas")),
@@ -817,7 +818,8 @@ def instrucao_de(arquivo_comando, argumento, pasta=None, *, recorte=False, decis
             r_img = subprocess.run(cmd_img, cwd=N.BASE, env=N.env_unidade(),
                                    capture_output=True, text=True, timeout=600)
             cortadas = re.findall(r"^CORTADAS: (.+)$", r_img.stdout or "", re.M)
-            if cortadas and not N.KILL["ativo"]:           # 2026-11-14: prévia antiga só com 8 folhas: baixa o desenho de novo
+            # 13/12/2026 (dono): a queima usa as imagens locais e registra as folhas que não foram coletadas.
+            if cortadas and not so_local and not N.KILL["ativo"]:
                 ids = cortadas[0].split()
                 print(f"(desenhos: baixando de novo {len(ids)} com prévia incompleta de {argumento})", flush=True)
                 try:
@@ -885,7 +887,7 @@ def instrucao_de(arquivo_comando, argumento, pasta=None, *, recorte=False, decis
     return instrucao
 
 
-def preparar_cad(pasta, numero):
+def preparar_cad(pasta, numero, *, so_local=False):
     """Análise profunda: lê os DWG/DXF do processo (sei_dwg: resumo + imagem em documentos/NNN_dwg*, índice em
     documentos/_cad.txt). Os que não têm o arquivo guardado são baixados antes pelo sei_caixa --guardar-desenhos
     (se o Chrome estiver ocupado, ele sai com OCUPADO e o DWG fica para a próxima profunda). Devolve a frase
@@ -906,7 +908,7 @@ def preparar_cad(pasta, numero):
             except subprocess.TimeoutExpired:
                 print("(DWG: download passou de 20 min)", flush=True)
 
-        r = sei_dwg.preparar(pasta, baixar=baixar)
+        r = sei_dwg.preparar(pasta, baixar=None if so_local else baixar)
         # 2026-12-06.8 (dono): guarda a separação por formato para o relatório do sistema.
         formatos = {campo: r[campo] for campo in ("dwg_lidos", "dxf_lidos") if campo in r}
         N.evento("cad", processo=numero, total=r["total"], lidos=len(r["lidos"]), sem_arquivo=len(r["sem_arquivo"]),
@@ -934,7 +936,7 @@ def pasta_do_processo(numero):
         return None
 
 
-def preparar_contexto_relacionados(pasta, painel=None, *, manual=False, item=None):
+def preparar_contexto_relacionados(pasta, painel=None, *, manual=False, item=None, restricoes=None):
     dados = pasta / "dados.json"
     reg = ler_json(dados)
     relacionados = reg.get("relacionados_sei") if isinstance(reg, dict) else None
@@ -959,6 +961,10 @@ def preparar_contexto_relacionados(pasta, painel=None, *, manual=False, item=Non
             return
         anterior = destino.stat().st_mtime_ns if destino.is_file() else 0
         if not anterior or anterior < max(fonte.stat().st_mtime_ns for _, fonte in fontes):
+            # 13/12/2026 (dono): sem contexto no piloto, a queima segue só com o material local.
+            usar_piloto = piloto.no_piloto("contexto")
+            if not usar_piloto and (restricoes or {}).get("queima_diurna"):
+                return
             roteiro = (N.BASE / ".claude/commands/contexto-relacionados.md").read_text(encoding="utf-8")
             # 2026-12-06.9 (dono): mantém as permissões de leitura entre caixas do Claude.
             blocos = []
@@ -966,8 +972,9 @@ def preparar_contexto_relacionados(pasta, painel=None, *, manual=False, item=Non
                 with fonte.open(encoding="utf-8", errors="replace") as arquivo:
                     blocos.append({"processo": numero, "fonte": fonte.name, "trecho": arquivo.read(6000)})
             # 2026-12-08 (dono): publica só o candidato avulso que menciona todos os relacionados.
-            if piloto.no_piloto("contexto"):
-                with piloto.chamada("contexto", interativo=manual) as d:
+            if usar_piloto:
+                with piloto.chamada("contexto", interativo=manual,
+                                    **({"restricoes": restricoes} if restricoes is not None else {})) as d:
                     if not d["ok"]:
                         # 2026-12-09 (dono): a recusa do contexto também suspende o item do piloto.
                         if item is not None:
@@ -2062,18 +2069,19 @@ def _rodar_etapas_minuciosa(trabalho, instrucao, painel, decisao, *, manual):
         TETO_DA_INSTRUCAO.pop(prompt, None)
 
 
-def _minuciosa_por_etapas(numero, pasta, painel, pedido, dados, *, manual, interativo, decisao=None):
+def _minuciosa_por_etapas(numero, pasta, painel, pedido, dados, *, manual, interativo, decisao=None, restricoes=None):
     # 2026-12-09 (dono): cada rodada usa uma reserva e a vaga pesada só durante o CLI.
     tarefa = RT.TAREFA_MINUCIOSA
-    restricoes = None
-    if pedido:
+    if pedido and restricoes is None:
         restricoes = pedido.get("restricoes") or {"contas": [pedido["slot"]], "modelos": [pedido["modelo"]],
                                                  "esforco": pedido["esforco"]}
     if not acesso_processo_avulso(numero):
         return False, US.NEGADO_RESTRITO
+    queima_diurna = bool((restricoes or {}).get("queima_diurna"))
     # A preparação local pode recuperar imagens e mudar o inventário de folhas.
     try:
-        instrucao = instrucao_de("analisar-minucioso.md", numero, pasta, recorte=True, por_etapas=True)
+        instrucao = instrucao_de("analisar-minucioso.md", numero, pasta, recorte=True, por_etapas=True,
+                                 **({"so_local": True} if queima_diurna else {}))
         trabalho = RT.EtapasMinuciosa(numero, pasta)
     except (OSError, ValueError) as erro:
         return False, "Não consegui preparar a análise." + CM.detalhe_erro(type(erro).__name__)
@@ -2105,7 +2113,8 @@ def _minuciosa_por_etapas(numero, pasta, painel, pedido, dados, *, manual, inter
     manifesto = trabalho.manifesto()
     if manifesto.get("sem_avanco", 0) >= RT.CONTINUACOES_SEM_AVANCO and not manual:
         return False, "parcial"
-    if not interativo and manifesto.get("espera_ate"):
+    # 13/12/2026 (dono): a espera da cota de fundo e o pedido manual salvo pertencem a outra admissão.
+    if not queima_diurna and not interativo and manifesto.get("espera_ate"):
         previsao = manifesto.get("previsao_virada", manifesto["espera_ate"])
         proxima = RT._hora_local(manifesto["espera_ate"])
         if "previsao_virada" not in manifesto and (ultima := RT._hora_local(manifesto.get("ultima_tentativa"))):
@@ -2113,9 +2122,12 @@ def _minuciosa_por_etapas(numero, pasta, painel, pedido, dados, *, manual, inter
         if proxima and proxima > datetime.now():
             raise EsperaIA({"motivo": manifesto.get("motivo") or "Cota em espera.",
                             "espera_ate": previsao, "proxima_tentativa": proxima}, item=numero)
-    interativo, restricoes = trabalho.pedido(interativo=interativo, restricoes=restricoes)
+    if not queima_diurna:
+        interativo, restricoes = trabalho.pedido(interativo=interativo, restricoes=restricoes)
 
     def guardar_espera(espera):
+        if queima_diurna:
+            return
         agora = datetime.now()
         previsao = RT._hora_local(espera.espera_ate)
         ate = RT.prazo_da_espera(previsao or RT.proxima_leitura_uso(agora), agora)
@@ -2124,7 +2136,8 @@ def _minuciosa_por_etapas(numero, pasta, painel, pedido, dados, *, manual, inter
 
     if not decisao:
         try:
-            preparar_contexto_relacionados(pasta, painel, manual=interativo, item=numero)
+            preparar_contexto_relacionados(pasta, painel, manual=interativo, item=numero,
+                                           **({"restricoes": restricoes} if queima_diurna else {}))
         except EsperaIA as espera:
             guardar_espera(espera)
             raise
@@ -2187,7 +2200,8 @@ def _minuciosa_por_etapas(numero, pasta, painel, pedido, dados, *, manual, inter
 
 
 def analisar_processo_agora(numero, painel=None, comando="analisar-processo.md", manual=False, *,
-                            processo_travado=False, pedido_ia=None, so_gemini=False, decisao_piloto=None, interativo=None):
+                            processo_travado=False, pedido_ia=None, so_gemini=False, decisao_piloto=None, interativo=None,
+                            restricoes=None):
     """2026-12-08.5 (dono): a profunda pedida à mão continua sozinha até cobrir o processo inteiro, sem novo clique.
     Para quando cobre tudo, quando a tarefa é interrompida ou quando CONTINUACOES_SEM_AVANCO rodadas seguidas não
     baixam o menor número de pendências já alcançado (pendências que vão e voltam não prendem a tarefa).
@@ -2196,6 +2210,7 @@ def analisar_processo_agora(numero, painel=None, comando="analisar-processo.md",
     while True:
         ok, erro = _analisar_e_registrar(numero, painel, comando, manual, processo_travado=processo_travado,
                                          pedido_ia=pedido_ia, so_gemini=so_gemini,
+                                         **({"restricoes": restricoes} if restricoes is not None else {}),
                                          **({"decisao_piloto": decisao_piloto} if decisao_piloto else {}),
                                          **({"interativo": interativo} if interativo is not None else {}))
         if (erro != "parcial" or not manual or comando != "analisar-minucioso.md" or decisao_piloto
@@ -2222,7 +2237,8 @@ def analisar_processo_agora(numero, painel=None, comando="analisar-processo.md",
                              forcar=True)
 
 
-def _analisar_e_registrar(numero, painel, comando, manual, *, processo_travado, pedido_ia, so_gemini, decisao_piloto=None, interativo=None):
+def _analisar_e_registrar(numero, painel, comando, manual, *, processo_travado, pedido_ia, so_gemini,
+                         decisao_piloto=None, interativo=None, restricoes=None):
     # 2026-12-06.7 (dono): distingue saída gravada de uma chamada que apenas terminou com código zero.
     evento_resultado = "analise_noite" if RT.ROTINA.get("em_curso") else "analise_processo"
     triagem = comando == "triar-processo.md"
@@ -2233,6 +2249,7 @@ def _analisar_e_registrar(numero, painel, comando, manual, *, processo_travado, 
     try:
         ok, erro = _analisar_processo_agora(numero, painel, comando, manual, processo_travado, pedido_ia, dados,
                                            so_gemini=so_gemini,
+                                           **({"restricoes": restricoes} if restricoes is not None else {}),
                                            **({"decisao_piloto": decisao_piloto} if decisao_piloto else {}),
                                            **({"interativo": interativo} if interativo is not None else {}))
         return ok, erro
@@ -2264,7 +2281,8 @@ def aviso_processo_nao_lido(numero):
     return PROCESSO_NAO_LIDO + CM.detalhe_erro(f"Processo {numero} ainda não foi coletado (sem dados locais).")
 
 
-def _analisar_processo_agora(numero, painel, comando, manual, processo_travado, pedido_ia, dados, *, so_gemini=False, decisao_piloto=None, interativo=None):
+def _analisar_processo_agora(numero, painel, comando, manual, processo_travado, pedido_ia, dados, *,
+                            so_gemini=False, decisao_piloto=None, interativo=None, restricoes=None):
     """Roda a análise de um processo dentro da tarefa atual (bloqueia até terminar)."""
     triagem = comando == "triar-processo.md"
     tipo = "triagem" if triagem else "minuciosa" if comando == "analisar-minucioso.md" else "analise"
@@ -2274,12 +2292,17 @@ def _analisar_processo_agora(numero, painel, comando, manual, processo_travado, 
     pasta = pasta_do_processo(numero)
     if not pasta:
         return False, aviso_processo_nao_lido(numero)
+    tarefa_ia = tarefa_da_analise(comando, pasta)
+    # 13/12/2026 (dono): a queima depende do seletor para respeitar a lista de contas permitidas.
+    if (restricoes or {}).get("queima_diurna") and not piloto.no_piloto(tarefa_ia):
+        raise EsperaIA({"motivo": f"Tarefa {tarefa_ia} fora do piloto.", "espera_ate": None}, item=numero)
     if minuciosa and (decisao_piloto or piloto.no_piloto("minuciosa")):
         interativo = manual if interativo is None else interativo
         with nullcontext() if processo_travado else RT.trava_processo(numero):
             pasta = pasta_do_processo(numero) or pasta
             return _minuciosa_por_etapas(numero, pasta, painel, pedido_ia, dados, manual=manual,
-                                         interativo=interativo, decisao=decisao_piloto)
+                                         interativo=interativo, decisao=decisao_piloto,
+                                         **({"restricoes": restricoes} if restricoes is not None else {}))
     estado, ids = "", []
     if minuciosa:
         _, ids = RT._documentos_da_pasta(pasta)
@@ -2291,7 +2314,6 @@ def _analisar_processo_agora(numero, painel, comando, manual, processo_travado, 
     chave = (sei_unidades.ativa(), N.modulo_resumo().formatar_numero(so_digitos(numero))) if minuciosa else None
     automatica = (getattr(PROFUNDA_AUTO, "ativa", False) or getattr(N.ATUAL, "rotina", False)
                   or getattr(N.ATUAL, "fila_da_noite", False))
-    tarefa_ia = tarefa_da_analise(comando, pasta)
     usar_piloto = decisao_piloto is not None or piloto.no_piloto(tarefa_ia)
     tem_contexto = comando in ("analisar-processo.md", "analisar-minucioso.md") and not decisao_piloto
     interativo = manual if interativo is None else interativo
@@ -2302,10 +2324,12 @@ def _analisar_processo_agora(numero, painel, comando, manual, processo_travado, 
         if usar_piloto and triagem and tem_analise(pasta):
             return False, "O processo já tem análise."
         if usar_piloto and tem_contexto:
-            preparar_contexto_relacionados(pasta, painel, manual=interativo, item=numero)
+            preparar_contexto_relacionados(pasta, painel, manual=interativo, item=numero,
+                                           **({"restricoes": restricoes} if restricoes is not None else {}))
         if usar_piloto and decisao_piloto is None:
-            restricoes = ({"contas": [pedido_ia["slot"]], "modelos": [pedido_ia["modelo"]],
-                           "esforco": pedido_ia["esforco"]} if pedido_ia else None)
+            if restricoes is None and pedido_ia:
+                restricoes = {"contas": [pedido_ia["slot"]], "modelos": [pedido_ia["modelo"]],
+                              "esforco": pedido_ia["esforco"]}
             decisao_piloto = escopo.enter_context(admitir_ia(
                 tarefa_ia, interativo=interativo, pasta=pasta, restricoes=restricoes, item=numero))
         if decisao_piloto:
@@ -3887,12 +3911,8 @@ def analise_economica_proxima():
             return
         manter = False
         try:
-            pasta = pasta_do_processo(numero)
-            if not pasta:
-                return
-            resumo = N.modulo_resumo()
-            if (resumo.estado_do_processo(numero).get("em_caixa") is False
-                    or resumo.ler_json(pasta / "dados.json").get("em_caixa") is False or not so_triagem(numero)):
+            pasta = pasta_em_caixa(numero)
+            if not pasta or not so_triagem(numero):
                 return
             if piloto.no_piloto("analise_economica"):
                 try:
@@ -3965,7 +3985,9 @@ def guardar_para_a_noite(numeros):
     with FILA_NOITE_TRAVA:
         fila = ler_fila_da_noite()
         for n in numeros:
-            fila.setdefault(n, datetime.now().isoformat(timespec="seconds"))
+            # 13/12/2026 (dono): uma nova movimentação reabre a entrada já atendida.
+            if n not in fila or _fila_noite_validada(n, fila[n]):
+                fila[n] = datetime.now().isoformat()
         N._gravar_json_atomico(arq_fila_noite(), {"processos": fila})
     return fila
 
@@ -4012,15 +4034,19 @@ def _estoque_triagens():
     return f" · estoque: {N.plural(n, 'triagem antiga', 'triagens antigas')} fora da fila" if n else ""
 
 
-def inscrever_triagens_antigas(limite=TRIAGENS_POR_NOITE):
+def inscrever_triagens_antigas(limite=TRIAGENS_POR_NOITE, *, queima_diurna=False):
     """04/12/2026: triagem antiga parada (sem movimento) nunca ganhava a leitura completa. Completa a fila da noite até
     `limite` com as triagens da caixa, por prioridade, prazo e tempo na unidade; a cota e a janela da rotina
     continuam valendo no laço. Não visualizado fica de fora (abrir registra o recebimento)."""
     resumo = N.modulo_resumo()
-    vagas = limite - len(pendentes_da_noite())        # não acumula de uma noite para outra quando falta cota
+    pendentes = pendentes_da_noite()
+    # 13/12/2026 (dono): saídas da caixa não ocupam vagas da queima diurna.
+    vagas = limite - (sum(bool(pasta_em_caixa(n)) for n in pendentes) if queima_diurna else len(pendentes))
     if vagas <= 0:
         return []
     candidatas = triagens_antigas_fora_da_fila()
+    if queima_diurna:
+        candidatas = [v for v in candidatas if pasta_em_caixa(v["Processo"])]
     candidatas.sort(key=lambda v: (resumo.ORDEM_PRIORIDADE.get(v["_prio"], 3),
                                    not resumo.prazo_urgente(v.get("_prazo")), -v["_dias"]))
     inscritas = [v["Processo"] for v in candidatas[:vagas]]          # número formatado, como o resto da fila
@@ -4045,6 +4071,30 @@ def pendentes_da_noite():
         return {n: q for n, q in fila.items() if pasta_do_processo(n) and not _fila_noite_validada(n, q)}
     return {n: q for n, q in fila.items() if pasta_do_processo(n) and (
             not analise_desde(n, q) or so_triagem(n) or _ler_analise_do_processo(n).get("economica"))}
+
+
+def retirar_resolvidos_da_fila(entradas):
+    # 13/12/2026 (dono): retira as análises já gravadas, preservando a movimentação inscrita no meio da rodada.
+    resolvidos = {n: q for n, q in entradas.items() if _fila_noite_validada(n, q)}
+    if not resolvidos:
+        return set()
+    with FILA_NOITE_TRAVA:
+        atual = ler_fila_da_noite()
+        retirados = {n for n, q in resolvidos.items() if n in atual and atual[n] == q}
+        if retirados:
+            N._gravar_json_atomico(arq_fila_noite(), {"processos": {n: q for n, q in atual.items() if n not in retirados}})
+        return retirados
+
+
+def pasta_em_caixa(numero):
+    # 13/12/2026 (dono): confere o estado mais recente e a coleta antes da análise local.
+    pasta = pasta_do_processo(numero)
+    if not pasta:
+        return None
+    resumo = N.modulo_resumo()
+    if (resumo.estado_do_processo(numero).get("em_caixa") is not False
+            and resumo.ler_json(pasta / "dados.json").get("em_caixa") is not False):
+        return pasta
 
 
 CARTOES_DA_LEVE_MAX = 6         # cartões no índice da verificação de movimentações

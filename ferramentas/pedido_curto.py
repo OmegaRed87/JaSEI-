@@ -73,12 +73,15 @@ def _executar_lote(pastas, instrucao, saida, insumos, manual, decisao):
     return resposta
 
 
-def preencher_pedidos_curtos(sigla, *, manual=False, parar=lambda: False):
+def preencher_pedidos_curtos(sigla, *, manual=False, parar=lambda: False, numero_alvo=None, restricoes=None):
     """Retorna quantas análises da caixa vigente receberam o campo."""
     preenchidos = 0
     with sei_unidades.usar(sigla):
         pendentes = {}
-        for pasta in pastas_da_caixa():
+        # 13/12/2026 (dono): a queima completa o pedido curto só do processo que acabou de analisar.
+        pasta_alvo = pasta_vigente_da_caixa(numero_alvo) if numero_alvo is not None else None
+        pastas = pastas_da_caixa() if numero_alvo is None else ([pasta_alvo] if pasta_alvo else [])
+        for pasta in pastas:
             dados = ler_json(pasta / "dados.json")
             if not isinstance(dados, dict) or not dados.get("em_caixa", True):
                 continue
@@ -98,7 +101,8 @@ def preencher_pedidos_curtos(sigla, *, manual=False, parar=lambda: False):
                 continue
             insumos = [{"numero": numero, "pedido": pendentes[numero][1],
                         "classificacao": pendentes[numero][2]} for numero in lote]
-            with AN.piloto.chamada("pedido_curto", interativo=manual) as decisao:
+            with AN.piloto.chamada("pedido_curto", interativo=manual,
+                                   **({"restricoes": restricoes} if restricoes is not None else {})) as decisao:
                 if not decisao["ok"]:
                     N.evento("pedido_curto", unidade=sigla, resultado="ia_indisponivel")
                     if manual:
