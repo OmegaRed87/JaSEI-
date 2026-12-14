@@ -3356,7 +3356,6 @@ def _migrar_triagens_antigas(estado, antigas):
     fila = estado.get("processos", {})
     if not fila or estado.get("triagens_separadas"):
         return fila
-    limite = datetime.now().timestamp() - timedelta(hours=12).total_seconds()
     inscricoes = {}
     for numero, quando in fila.items():
         try:
@@ -3366,7 +3365,7 @@ def _migrar_triagens_antigas(estado, antigas):
     contagem = Counter(quando.replace(microsecond=0) for quando in inscricoes.values())
     movidas = {}
     for numero, quando in inscricoes.items():
-        if contagem[quando.replace(microsecond=0)] < 20 or quando.timestamp() > limite:
+        if contagem[quando.replace(microsecond=0)] < 20:
             continue
         pasta = pasta_do_processo(numero)
         analise = _ler_analise_da_pasta(pasta)

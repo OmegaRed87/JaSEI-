@@ -186,7 +186,8 @@ def gravar_rotina(**campos):
         ROTINA.update(campos)
         campos = ("ultima", "em_curso", "etapa", "inicio", "parou_em", "recuperada", "recuperacao_em_curso",
                   "espera_ia", "espera_fundo_ia", "espera_continua_ia", "saidas_feitas", "caixas_feitas",
-                  "revisoes_por_caixa", "revisoes_validas", "revisoes_alertas", "ultima_caixa_triagem_antiga")
+                  "revisoes_por_caixa", "revisoes_validas", "revisoes_alertas", "progresso_profundas",
+                  "ultima_caixa_triagem_antiga")
         _gravar_estado_rotina({k: ROTINA.get(k, "") for k in campos})
 
 
@@ -2271,6 +2272,7 @@ def _rotina_noturna():
     agora_r = datetime.now()
     gravar_rotina(em_curso=True, etapa="varredura", recuperacao_em_curso="", espera_ia=None, repescar=[],
                   caixas_feitas=[], revisoes_por_caixa={}, revisoes_validas=0, revisoes_alertas=0,
+                  progresso_profundas=None,
                   ultima=f"noite {AN.data_da_noite(agora_r).isoformat()}",
                   inicio=agora_r.isoformat(timespec="seconds"))
     ler_uso_de_todas()  # 2026-12-06.8 (dono): as medições já ficam nos eventos.
@@ -2630,7 +2632,7 @@ def rotina_continuar(pular_saidas=False, *, da_fila=False, pular_profundas=False
         return
     rev = ROTINA.get("revisoes_validas") or 0
     problemas = ROTINA.get("revisoes_alertas") or 0
-    minuc, total = 0, 0
+    minuc, total = (ROTINA.get("progresso_profundas") or (0, 0)) if pular_profundas else (0, 0)
     noite = ROTINA.get("ultima", "")
     pular_saidas = pular_saidas or ROTINA.get("saidas_feitas") == noite
     prazo_anterior = N.tarefa.prazo_claude
@@ -2662,6 +2664,7 @@ def rotina_continuar(pular_saidas=False, *, da_fila=False, pular_profundas=False
                 painel.concluir(f"{N.plural(minuc, 'análise aprofundada feita', 'análises aprofundadas feitas')}; "
                                 f"{max(total - minuc, 0)} na fila para as próximas noites.{aviso}")
             _repescar_sem_ia()
+            gravar_rotina(progresso_profundas=[minuc, total])
         if not pular_triagens_antigas and not N.tarefa_interrompida() and ROTINA.get("em_curso"):
             gravar_rotina(etapa="triagens_antigas")
             analisar_triagens_antigas()
@@ -2871,8 +2874,18 @@ def _conferencia_leve_unidade(sigla, hm, tentativa=1):
         # 2026-10-30.1: o que precisa de análise vai para a rotina da noite.
         analisar = [n for n in novos + subiram if AN.precisa_analisar(n)] if N.ANALISE_ATIVA else []
         triagem, triados = [], []
+        inscritos = faltam = 0
         if analisar:
-            AN.guardar_para_a_noite(analisar)
+            erro_inscricao = "Inscrição não confirmada pela fila da noite"
+            try:
+                fila = AN.guardar_para_a_noite(analisar) or {}
+                inscritos = sum(n in fila for n in analisar)
+            except (OSError, ValueError) as erro:
+                erro_inscricao = repr(erro)[:300]
+            faltam = len(analisar) - inscritos
+            if faltam:
+                N.evento("erro", onde="guardar_para_a_noite", unidade=sigla,
+                         pendentes=faltam, erro=erro_inscricao)
             if N.TRIAGEM_NA_LEVE and not N.tarefa.parar:                    # 2026-11-12.4: quem chegou sem análise ganha a triagem inicial já
                 painel.atualizar(0.7, etapa="🧠 Triagem inicial do que chegou", forcar=True,
                                  detalhe="primeira leitura, sem decidir · usa o limite das contas de IA")
@@ -2894,19 +2907,22 @@ def _conferencia_leve_unidade(sigla, hm, tentativa=1):
             linhas.append("<i>Triagem pronta.</i>")
         elif triagem:
             linhas.extend(triagem)
-        if analisar:
-            linhas.append(f"🌙 {N.plural(len(analisar), 'processo vai', 'processos vão')} para a análise da rotina da noite.")
+        if inscritos:
+            linhas.append(f"🌙 {N.plural(inscritos, 'processo vai', 'processos vão')} para a análise da rotina da noite.")
+        if faltam:
+            processos = N.plural(faltam, 'processo')
+            linhas.append(f"⚠️ A inscrição de {processos} na fila da noite ficou sem confirmação.")
         if N.tarefa_interrompida():
             painel.concluir("Verificação interrompida. A leitura já feita ficou salva.", "🛑")
             return
-        fechar("\n\n".join(linhas), "✅")
+        fechar("\n\n".join(linhas), "⚠️" if faltam else "✅")
         try:
             if not N.tarefa_interrompida():
                 AN.cartoes_da_leve(novos, triados)        # 2026-11-12.5: o cartão de quem chegou, logo depois do resumo
         except Exception as e:
             N.evento("erro", onde="cartoes_da_leve", erro=repr(e)[:300])
         N.evento("conferencia_leve", unidade=sigla, codigo=0, novos=len(novos), subiram=len(subiram), sairam=len(sairam),
-               para_a_noite=len(analisar), triagem=len(triados))
+               para_a_noite=inscritos, triagem=len(triados))
         if not N.tarefa_interrompida():
             CM.gerar_planilha_silenciosa()
 
@@ -2915,15 +2931,25 @@ def _conferencia_leve_unidade(sigla, hm, tentativa=1):
     return info.get("codigo")
 
 
+def _espera_triagens_no_corte(espera, agora):
+    if espera.get("etapa_rotina") != "triagens_antigas":
+        return False
+    noite = date.fromisoformat(espera["noite"].removeprefix("noite "))
+    inicio = datetime.combine(noite, N._hm(N.ROTINA_HORA))
+    return agora >= AN.fim_da_noite(inicio)
+
+
 def retomar_espera_relogio(agora):
     espera = ROTINA.get("espera_ia")
     if not espera_rotina_ativa(espera) or ROTINA.get("em_curso") or N.KILL["ativo"] or not N.ROTINA_ATIVA:
         return
     if N.tarefa.ocupada() or CM.varredura_rodando() or FP.tem_preferencia():
         return
-    if espera["noite"] != f"noite {AN.data_da_noite(agora).isoformat()}" or not AN.dentro_da_rotina(agora=agora):
+    fechar = _espera_triagens_no_corte(espera, agora)
+    if not fechar and (espera["noite"] != f"noite {AN.data_da_noite(agora).isoformat()}"
+                       or not AN.dentro_da_rotina(agora=agora) or agora < _hora_espera(espera)):
         return
-    if agora >= _hora_espera(espera) and RETOMANDO_IA.acquire(blocking=False):
+    if RETOMANDO_IA.acquire(blocking=False):
         try:
             N.em_thread(_retomar_espera_ia, espera)
         except BaseException:
@@ -2933,9 +2959,12 @@ def retomar_espera_relogio(agora):
 
 def _retomar_espera_ia(espera):
     try:
-        ler_uso_de_todas(frescas=True)
-        if (ROTINA.get("espera_ia") != espera or not espera_rotina_ativa(espera)
-                or N.KILL["ativo"] or not AN.dentro_da_rotina()
+        if not _espera_triagens_no_corte(espera, datetime.now()):
+            ler_uso_de_todas(frescas=True)
+        agora = datetime.now()
+        fechar = _espera_triagens_no_corte(espera, agora)
+        if (ROTINA.get("espera_ia") != espera or not espera_rotina_ativa(espera) or ROTINA.get("em_curso")
+                or N.KILL["ativo"] or (not fechar and not AN.dentro_da_rotina(agora=agora))
                 or not N.tarefa.ocupar("retomada da rotina da noite")):
             return
         N.ATUAL.chat, N.ATUAL.rotina = N.CHAT_ID, True
@@ -2949,7 +2978,7 @@ def _retomar_espera_ia(espera):
         else:
             rotina_continuar(pular_saidas=etapa in ("profundas", "triagens_antigas", "pontos"),
                              pular_profundas=etapa in ("triagens_antigas", "pontos"),
-                             **({"pular_triagens_antigas": True} if etapa == "pontos" else {}))
+                             **({"pular_triagens_antigas": True} if fechar or etapa == "pontos" else {}))
     except Exception as erro:
         N.evento("erro", onde="retomada da rotina", erro=repr(erro)[:300])
         if ROTINA.get("em_curso"):
@@ -2969,7 +2998,8 @@ def noturna_relogio(agora):
     marca = f"noite {noite.isoformat()}"
     if (not N.KILL["ativo"] and N.ROTINA_ATIVA and noite.weekday() in N.ROTINA_DIAS
             and N.noite_de_expediente(noite) and AN.dentro_da_rotina(margem_min=30)
-            and ROTINA["ultima"] != marca and not ROTINA.get("em_curso") and not N.tarefa.ocupada()):
+            and ROTINA["ultima"] != marca and not ROTINA.get("em_curso") and not RETOMANDO_IA.locked()
+            and not N.tarefa.ocupada()):
         gravar_rotina(ultima=marca)
         N.em_thread(rotina_noturna)
 
@@ -3047,7 +3077,10 @@ def uso_noite_relogio(agora):
     hora = N._hm(N.ROTINA_HORA)
     noite = (fim.date() - timedelta(days=hora > corte)).isoformat()
     with USO_NOITE_TRAVA:
-        if ROTINA.get("em_curso") and ROTINA.get("ultima") == f"noite {noite}":
+        espera = ROTINA.get("espera_ia") or {}
+        fechando_triagens = (espera.get("noite") == f"noite {noite}" and espera.get("etapa_rotina") == "triagens_antigas"
+                             and N.ROTINA_ATIVA and not N.KILL["ativo"])
+        if ROTINA.get("ultima") == f"noite {noite}" and (ROTINA.get("em_curso") or fechando_triagens):
             return
         if not _fechar_uso(fim, noite_rotina=noite):
             return
@@ -3334,7 +3367,7 @@ def _restaurar_esperas_ia(rot):
             return
         ROTINA["esperas_carregadas"] = True
         for campo in ("saidas_feitas", "caixas_feitas", "revisoes_por_caixa", "revisoes_validas", "revisoes_alertas",
-                      "ultima_caixa_triagem_antiga",
+                      "ultima_caixa_triagem_antiga", "progresso_profundas",
                       "espera_fundo_ia", "espera_continua_ia"):
             if campo in rot:
                 ROTINA[campo] = rot[campo]

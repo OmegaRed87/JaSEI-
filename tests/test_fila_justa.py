@@ -1,4 +1,5 @@
 """Ordem das etapas e persistência do estoque de triagens antigas."""
+import json
 import os
 from datetime import datetime, timedelta
 from pathlib import Path
@@ -136,28 +137,26 @@ class FilaJustaTests(BaseF4):
             self.assertFalse(RT._candidato_profunda_ainda_pendente(estoque))
             self.assertFalse(RT._candidato_profunda_ainda_pendente(solta))
 
-    def test_migracao_exige_20_no_segundo_e_12_horas(self):
-        hoje = datetime.fromisoformat(INICIO)
+    def test_migracao_exige_20_no_segundo_sem_idade_minima(self):
+        hoje = datetime.fromisoformat(INICIO) + timedelta(hours=10)
         self.mock(AN, "datetime", wraps=datetime).now.return_value = hoje
-        numeros = [self.processo("DIRPPO", n) for n in range(60)]
-        segundo = hoje - timedelta(hours=12)
-        lote = {n: (segundo - timedelta(microseconds=i)).isoformat()
-                for i, n in enumerate(numeros[:20], 1)}
-        limite = {numeros[20]: segundo.isoformat(),
-                  **{n: (segundo + timedelta(microseconds=i)).isoformat()
-                     for i, n in enumerate(numeros[21:41], 1)}}
-        leve = {n: (segundo - timedelta(hours=1) + timedelta(microseconds=i)).isoformat()
-                for i, n in enumerate(numeros[41:])}
+        numeros = [self.processo("DIRPPO", n) for n in range(41)]
+        segundo = datetime.fromisoformat(INICIO)
+        lote = {n: (segundo + timedelta(microseconds=i)).isoformat()
+                for i, n in enumerate(numeros[:20])}
+        abaixo_do_limite = {n: (segundo - timedelta(seconds=1, microseconds=i)).isoformat()
+                            for i, n in enumerate(numeros[20:39], 1)}
+        leve = dict.fromkeys(numeros[39:], hoje.isoformat())
         outro = self.processo("GERCON", 1)
         with U.usar("GERCON"):
             N._gravar_json_atomico(AN.arq_fila_noite(), {"processos": {outro: INICIO}})
         with U.usar("DIRPPO"):
-            N._gravar_json_atomico(AN.arq_fila_noite(), {"processos": {**lote, **limite, **leve}})
+            normais = {**abaixo_do_limite, **leve}
+            N._gravar_json_atomico(AN.arq_fila_noite(), {"processos": {**lote, **normais}})
             AN.migrar_triagens_antigas()
-            self.assertEqual(AN.ler_triagens_antigas(), {**lote, numeros[20]: limite[numeros[20]]})
-            self.assertEqual(AN.ler_fila_da_noite(), {n: q for n, q in {**limite, **leve}.items()
-                                                     if n != numeros[20]})
-            self.assertEqual(RS._maquina(self.base)["fila"], 61)
+            self.assertEqual(AN.ler_triagens_antigas(), lote)
+            self.assertEqual(AN.ler_fila_da_noite(), normais)
+            self.assertEqual(RS._maquina(self.base)["fila"], 42)
             AN.guardar_para_a_noite(numeros[:1])
             self.assertIn(numeros[0], AN.ler_fila_da_noite())
             self.assertNotIn(numeros[0], AN.ler_triagens_antigas())
@@ -227,6 +226,44 @@ class FilaJustaTests(BaseF4):
                             evento, = N.evento.call_args_list
                             self.assertEqual((evento.args[0], evento.kwargs["arquivo"]), ("erro", arquivo.name))
 
+    def test_leve_so_confirma_inscricao_gravada_na_fila_da_noite(self):
+        numero = self.processo("DIRPPO", 1, profundidade=None)
+
+        def coletar(_nome, _cmd, fim, *, ao_ler, **_):
+            ao_ler("LEVE: " + json.dumps({"novos": [numero]}))
+            fim(0, [])
+
+        self.mock(N, "rodar_em_segundo_plano", side_effect=coletar)
+        self.mock(AN, "precisa_analisar", return_value=True)
+        self.mock(AN, "cartoes_da_leve")
+        self.mock(N, "TRIAGEM_NA_LEVE", new=False)
+        with U.usar("DIRPPO"):
+            arquivo = AN.arq_fila_noite()
+            arquivo.parent.mkdir(parents=True, exist_ok=True)
+            arquivo.write_text("{", encoding="utf-8")
+            painel = N.Painel.return_value
+            self.assertEqual(RT._conferencia_leve_unidade("DIRPPO", "09:00"), 0)
+            texto, icone = painel.concluir.call_args.args
+            self.assertIn("inscrição de 1 processo na fila da noite ficou sem confirmação", texto)
+            self.assertNotIn("vai para a análise da rotina da noite", texto)
+            self.assertEqual(icone, "⚠️")
+            self.assertEqual(arquivo.read_text(encoding="utf-8"), "{")
+            N.evento.assert_any_call("erro", onde="guardar_para_a_noite", unidade="DIRPPO", pendentes=1,
+                                     erro="Inscrição não confirmada pela fila da noite")
+            N.evento.assert_any_call("conferencia_leve", unidade="DIRPPO", codigo=0, novos=1,
+                                     subiram=0, sairam=0, para_a_noite=0, triagem=0)
+
+            arquivo.unlink()
+            with patch.object(AN, "_gravar_fila_noite", side_effect=OSError("disco cheio")):
+                self.assertEqual(RT._conferencia_leve_unidade("DIRPPO", "09:00"), 0)
+            self.assertIn("ficou sem confirmação", painel.concluir.call_args.args[0])
+            N.evento.assert_any_call("erro", onde="guardar_para_a_noite", unidade="DIRPPO", pendentes=1,
+                                     erro="OSError('disco cheio')")
+
+            self.assertEqual(RT._conferencia_leve_unidade("DIRPPO", "09:00"), 0)
+            self.assertIn("1 processo vai para a análise da rotina da noite", painel.concluir.call_args.args[0])
+            self.assertIn(numero, AN.ler_fila_da_noite())
+
     def test_retomada_apos_espera_de_ia_entra_nas_antigas_e_restaura_rodizio(self):
         primeira = self.processo("DIRPPO", 1)
         segunda = self.processo("GERCON", 2)
@@ -245,16 +282,17 @@ class FilaJustaTests(BaseF4):
         self.mock(N, "em_thread", side_effect=lambda funcao, *args: funcao(*args))
         volta = agora + timedelta(minutes=10)
         self.cota.side_effect = [{"ok": False, "motivo": "Cota em espera", "espera_ate": volta}, {"ok": True}]
-        RT.rotina_continuar(pular_saidas=True, pular_profundas=True)
+        profundas = self.mock(RT, "aprofundar_ate_o_fim", return_value=(2, 7))
+        RT.rotina_continuar(pular_saidas=True)
         self.assertEqual(self.passos, [])
         self.assertFalse(RT.ROTINA["em_curso"])
         salvo = AN.ler_json(self.base / "estado" / "_rotina.json")
         self.assertEqual(salvo["espera_ia"]["etapa_rotina"], "triagens_antigas")
+        self.assertEqual(salvo["progresso_profundas"], [2, 7])
         RT.ROTINA.clear()
         RT._restaurar_esperas_ia(salvo)
         self.assertEqual(RT._hora_espera(RT.ROTINA["espera_ia"]), volta)
         self.assertFalse(N.tarefa.ocupada())
-        profundas = self.mock(RT, "aprofundar_ate_o_fim")
         RT.retomar_espera_relogio(agora)
         self.assertEqual(self.passos, [])
         relogio.now.return_value = volta
@@ -262,10 +300,51 @@ class FilaJustaTests(BaseF4):
 
         self.assertEqual(self.passos, [("GERCON", segunda), ("DIRPPO", primeira), "pontos"],
                          (RT.ROTINA, N.evento.call_args_list))
-        profundas.assert_not_called()
+        profundas.assert_called_once()
         RT._revisar_saidas_da_noite.assert_not_called()
         self.assertEqual(RT.ROTINA["etapa"], "fim")
         self.assertIsNone(RT.ROTINA["espera_ia"])
+        self.assertEqual(RT._ler_estado_uso_noite("resumo")["resumo"]["fila"], 5)
+
+    def test_espera_das_antigas_apos_o_corte_fecha_rotina_e_libera_resumo(self):
+        self.processo("DIRPPO", 1)
+        with U.usar("DIRPPO"):
+            AN.inscrever_triagens_antigas()
+        self.mock(N, "ROTINA_HORA", new="22:00")
+        self.mock(N, "ROTINA_FIM", new="06:00")
+        self.mock(N, "ROTINA_ATIVA", new=True)
+        self.mock(CM, "varredura_rodando", return_value=False)
+        self.mock(RT.FP, "tem_preferencia", return_value=False)
+        self.mock(N, "em_thread", side_effect=lambda funcao, *args: funcao(*args))
+        envio = self.mock(RT, "_fechar_uso", return_value=True)
+        relogio = self.mock(RT, "datetime", wraps=datetime)
+        corte = datetime(2026, 12, 14, 6)
+        relogio.now.return_value = corte - timedelta(minutes=10)
+        volta = corte + timedelta(minutes=10)
+        self.cota.return_value = {"ok": False, "motivo": "Cota em espera", "espera_ate": volta}
+        profundas = self.mock(RT, "aprofundar_ate_o_fim", return_value=(2, 7))
+        RT.gravar_rotina(em_curso=True, ultima=NOITE, inicio=INICIO)
+        RT.rotina_continuar(pular_saidas=True)
+        self.assertEqual(RT._hora_espera(RT.ROTINA["espera_ia"]), volta)
+
+        relogio.now.return_value = corte
+        AN.dentro_da_rotina.return_value = False
+        RT.uso_noite_relogio(corte)
+        envio.assert_not_called()
+        RT.retomar_espera_relogio(corte)
+        RT.uso_noite_relogio(corte)
+
+        self.assertEqual(self.passos, ["pontos"])
+        profundas.assert_called_once()
+        RT._revisar_saidas_da_noite.assert_not_called()
+        RT.ler_uso_de_todas.assert_not_called()
+        self.cota.assert_called_once()
+        self.assertFalse(N.tarefa.ocupada())
+        self.assertFalse(RT.ROTINA["em_curso"])
+        self.assertEqual(RT.ROTINA["etapa"], "fim")
+        self.assertIsNone(RT.ROTINA["espera_ia"])
+        self.assertEqual(RT._ler_estado_uso_noite("resumo")["resumo"]["fila"], 6)
+        envio.assert_called_once_with(corte, noite_rotina="2026-12-13")
 
     def test_resumo_ao_retomar_nas_antigas_conta_o_estoque_apos_o_corte(self):
         for unidade in UNIDADES:
