@@ -7,7 +7,7 @@ import hashlib
 from copy import deepcopy
 from inspect import signature
 import sei_unidades
-from sei_resumo import ler_json_objeto, preservar_distribuicao, somente_registros_distribuicao, tem_analise
+from sei_resumo import eh_judicial, ler_json_objeto, preservar_distribuicao, somente_registros_distribuicao, tem_analise
 from sei_texto import documento_editavel, so_digitos  # noqa: E402
 from sei_arquivo import gravar_atomico
 from sei_resumo import (REFERENCIA_CONTEXTO_RELACIONADOS, RE_LEITURA_FALTOU, achar_pasta_relacionada,
@@ -373,6 +373,7 @@ def carimbar_arquivo(arq, modelo_se_faltar=False, profunda=None, *, pedido_ia=No
     a = json.loads(arq.read_text(encoding="utf-8"))
     if somente_registros_distribuicao(a):
         RT.invalidar_fila_profundas()
+        RT.atualizar_estoque_da_queima(arq.parent.name, triagem=False)
         return
     # Uma análise nova substitui a marca econômica dos arquivos antigos.
     a.pop("economica", None)
@@ -404,6 +405,7 @@ def carimbar_arquivo(arq, modelo_se_faltar=False, profunda=None, *, pedido_ia=No
     travada = travar_confianca(a)
     N._gravar_json_atomico(arq, a, indent=2)
     RT.invalidar_fila_profundas()
+    RT.atualizar_estoque_da_queima(arq.parent.name, triagem=N.modulo_resumo().profundidade_de(a) == "triagem")
     try:
         # 04/12/2026: guarda o nível efetivamente gravado para calibração.
         historico = sei_unidades.raiz() / "estado" / "_confianca_historico.jsonl"
@@ -1411,10 +1413,10 @@ def porte_ia(pasta):
     return tamanho
 
 
-def judicial_ou_controle(analise):
+def judicial_ou_controle(analise, dados=None):
     return (analise.get("classificacao") == "Diligência de órgão de controle"
-            or analise.get("prioridade_motivo") in (
-                "mp_prazo", "multa_diaria", "decisao_prazo", "controle_prazo", "externo_sem_prazo"))
+            or analise.get("prioridade_motivo") in ("controle_prazo", "externo_sem_prazo")
+            or eh_judicial(dados or {}, analise))
 
 
 def camada_por_processo(tarefa, pasta):
@@ -1423,7 +1425,7 @@ def camada_por_processo(tarefa, pasta):
         return None
     analise = _ler_analise_da_pasta(pasta)
     classe = analise.get("classificacao")
-    if (judicial_ou_controle(analise) or classe == "Medição: análise e aferição"
+    if (judicial_ou_controle(analise, _ler_dados_da_pasta(pasta)) or classe == "Medição: análise e aferição"
             or (tarefa == "analise" and classe == "Análise/aprovação de projeto")):
         return "ponta"
     return None
@@ -3316,9 +3318,13 @@ def arq_triagens_antigas():
 def _ler_estado_fila(arquivo):
     try:
         estado = ler_json_objeto(arquivo, opcional=True)
-    except (OSError, ValueError):
-        estado = {}
-    return estado
+        if not isinstance(estado.get("processos", {}), dict):
+            raise ValueError("esperado um objeto no campo processos")
+        return estado
+    except (OSError, ValueError) as erro:
+        N.evento("erro", onde="ler_fila_noite", unidade=sei_unidades.ativa(),
+                 arquivo=arquivo.name, erro=str(erro))
+        raise
 
 
 def ler_fila_da_noite():
@@ -3339,37 +3345,52 @@ def _gravar_fila_noite(fila):
 def migrar_triagens_antigas():
     """Separa a inscrição em massa legada uma vez por unidade."""
     with FILA_NOITE_TRAVA:
-        estado = _ler_estado_fila(arq_fila_noite())
-        fila = estado.get("processos", {})
-        if not fila or estado.get("triagens_separadas"):
+        try:
+            estado, antigas = _ler_estado_fila(arq_fila_noite()), ler_triagens_antigas()
+        except (OSError, ValueError):
             return
-        segundos = {}
-        for numero, quando in fila.items():
-            try:
-                segundos[numero] = datetime.fromisoformat(quando).replace(microsecond=0)
-            except (TypeError, ValueError):
-                continue
-        contagem = Counter(segundos.values())
-        movidas = {}
-        for numero, segundo in segundos.items():
-            if contagem[segundo] < 2:
-                continue
-            analise = _ler_analise_do_processo(numero)
-            if N.modulo_resumo().profundidade_de(analise) == "triagem" and not judicial_ou_controle(analise):
-                movidas[numero] = fila[numero]
-        if movidas:
-            # Grava o destino primeiro. Se houver reinício, a fila normal ainda tem precedência.
-            N._gravar_json_atomico(arq_triagens_antigas(), {"processos": {**ler_triagens_antigas(), **movidas}})
-        _gravar_fila_noite({n: q for n, q in fila.items() if n not in movidas})
+        _migrar_triagens_antigas(estado, antigas)
+
+
+def _migrar_triagens_antigas(estado, antigas):
+    fila = estado.get("processos", {})
+    if not fila or estado.get("triagens_separadas"):
+        return fila
+    limite = datetime.now().timestamp() - timedelta(hours=12).total_seconds()
+    inscricoes = {}
+    for numero, quando in fila.items():
+        try:
+            inscricoes[numero] = datetime.fromisoformat(quando)
+        except (TypeError, ValueError):
+            continue
+    contagem = Counter(quando.replace(microsecond=0) for quando in inscricoes.values())
+    movidas = {}
+    for numero, quando in inscricoes.items():
+        if contagem[quando.replace(microsecond=0)] < 20 or quando.timestamp() > limite:
+            continue
+        pasta = pasta_do_processo(numero)
+        analise = _ler_analise_da_pasta(pasta)
+        if (N.modulo_resumo().profundidade_de(analise) == "triagem"
+                and not judicial_ou_controle(analise, _ler_dados_da_pasta(pasta))):
+            movidas[numero] = fila[numero]
+    if movidas:
+        # Grava o destino primeiro. Se houver reinício, a fila normal ainda tem precedência.
+        antigas.update(movidas)
+        N._gravar_json_atomico(arq_triagens_antigas(), {"processos": antigas})
+    restantes = {n: q for n, q in fila.items() if n not in movidas}
+    _gravar_fila_noite(restantes)
+    return restantes
 
 
 def guardar_para_a_noite(numeros):
     """{número: quando entrou na fila}. A varredura da noite reaproveita a coleta da conferência leve (o processo não
     se mexe de novo na ordem) e zera o "houve_andamento": por isso vale a hora em que entrou, não o precisa_analisar."""
-    migrar_triagens_antigas()
     with FILA_NOITE_TRAVA:
-        fila = ler_fila_da_noite()
-        antigas = ler_triagens_antigas()
+        try:
+            estado, antigas = _ler_estado_fila(arq_fila_noite()), ler_triagens_antigas()
+        except (OSError, ValueError):
+            return {}
+        fila = _migrar_triagens_antigas(estado, antigas)
         for n in numeros:
             # 13/12/2026 (dono): uma nova movimentação reabre a entrada já atendida.
             if n not in fila or _fila_noite_validada(n, fila[n]):
@@ -3407,15 +3428,20 @@ def _ler_analise_do_processo(numero):
     return _ler_analise_da_pasta(pasta_do_processo(numero))
 
 
+def _ler_dados_da_pasta(pasta):
+    dados = ler_json(pasta / "dados.json") if pasta else {}
+    return dados if isinstance(dados, dict) else {}
+
+
 def so_triagem(numero):
     """A análise gravada do processo é só a triagem (a leitura completa ainda não foi feita)."""
     a = _ler_analise_do_processo(numero)
     return bool(a) and N.modulo_resumo().profundidade_de(a) == "triagem"
 
 
-def _triagens_antigas_fora_da_fila():
+def _triagens_antigas_fora_da_fila(fila):
     """Devolve a prioridade e o número formatado de cada triagem elegível."""
-    na_fila = {so_digitos(n) for n in ler_fila_da_noite()}
+    na_fila = {so_digitos(n) for n in fila}
     resumo = N.modulo_resumo()
     for pasta in resumo.pastas_da_caixa(ao_erro=lambda n, e: RT.evento_falha_item_noite("fila", n, e)):
         if so_digitos(pasta.name) in na_fila:
@@ -3450,7 +3476,7 @@ def chave_fila(analise, dados):
             campos.append(secao.get("prazo"))
     prazo = min((data for valor in campos if (data := _parse_data_ext(valor))), default=None)
     urgente = motivo in ("prazo_proximo", "licitacao_prazo") or _prazo_eh_urgente(prazo, date.today())
-    grupo = 0 if judicial_ou_controle(analise) else 1 if motivo == "cobranca" else 2 if urgente else 3
+    grupo = 0 if judicial_ou_controle(analise, dados) else 1 if motivo == "cobranca" else 2 if urgente else 3
     dias = _extrair_dias(dados)
     return grupo, prazo or date.max, -(dias if dias is not None else -1)
 
@@ -3476,18 +3502,18 @@ def chave_fila_processo(numero):
 
 def inscrever_triagens_antigas(*, com_chave=False, ordenar=True):
     """Atualiza o estoque e encaminha as triagens judiciais e de controle à fila prioritária."""
-    migrar_triagens_antigas()
-    candidatas = list(_triagens_antigas_fora_da_fila())
-    if ordenar:
-        candidatas.sort(key=lambda item: item[0])
     inscritas = []
     with FILA_NOITE_TRAVA:
-        fila, antigas = ler_fila_da_noite(), ler_triagens_antigas()
-        normal = {so_digitos(n) for n in fila}
+        try:
+            estado, antigas = _ler_estado_fila(arq_fila_noite()), ler_triagens_antigas()
+        except (OSError, ValueError):
+            return []
+        fila = _migrar_triagens_antigas(estado, antigas)
+        candidatas = list(_triagens_antigas_fora_da_fila(fila))
+        if ordenar:
+            candidatas.sort(key=lambda item: item[0])
         judiciais, estoque = {}, {}
         for chave, numero in candidatas:
-            if so_digitos(numero) in normal:
-                continue
             if chave[0] == 0:
                 judiciais[numero] = antigas.get(numero) or datetime.now().isoformat()
             elif numero not in antigas:
@@ -3790,9 +3816,10 @@ def checar_cota_fila(etapa):
 
 def analisar_fila_da_noite(*, tarefa_ocupada=False, recuperacao_diurna=False, progresso=None):
     """Rotina: analisa os processos que a conferência leve coletou de dia e deixou para a noite."""
-    migrar_triagens_antigas()
     novas = {}
-    if not recuperacao_diurna:
+    if recuperacao_diurna:
+        migrar_triagens_antigas()
+    else:
         try:
             novas = {n: chave for chave, n in inscrever_triagens_antigas(com_chave=True, ordenar=False)
                      if chave[0] == 0}

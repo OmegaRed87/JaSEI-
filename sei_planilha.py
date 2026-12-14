@@ -41,7 +41,7 @@ from openpyxl.worksheet.datavalidation import DataValidation
 from openpyxl.worksheet.hyperlink import Hyperlink
 import sei_unidades
 from sei_resumo import (
-    _parse_data_ext, curto, data_flex, estado_do_processo, ler_json, listagem_mais_nova,
+    _parse_data_ext, curto, data_flex, estado_do_processo, eh_judicial, ler_json, listagem_mais_nova,
     nome_curto, somente_registros_distribuicao, tem_analise,
 )
 from sei_visibilidade import CAMPO_SERVIDORES_DONO, limpar_dados
@@ -251,13 +251,6 @@ def ultimo_andamento(dados, matricula, unidade):
 
 
 # 11/12/2026 (dono): aba com os processos judiciais (Judiciário, Ministério Público e defesa judicial pela PGM).
-JUDICIAL = re.compile(r"judici|tribunal de justi|\bvara\b|ju[ií]z(a|o)?\b|minist[ée]rio p[úu]blico|promotor|\bMP-?GO\b|"
-                      r"\bPJUD\b|mandado de seguran|a[çc][ãa]o civil p[úu]blica", re.I)
-MOTIVOS_JUDICIAIS = {"decisao_prazo", "multa_diaria", "mp_prazo"}
-
-
-INTERESSADO_JUDICIAL = re.compile(r"Interessado:\s*(?:o |a |os |as )?(?:\d+ª )?(?:Minist[ée]rio P[úu]blico|MP|Promotoria|Tribunal|"
-                                  r"Ju[ií]z|PGM/PJUD|Procuradoria|Defensoria|Poder Judici)", re.I)
 ORGAOS_JUDICIAIS = [  # (padrão, rótulo; None = usa o trecho achado)
     (r"\d+ª Promotoria de Justiça(?: de [A-ZÀ-Ú][\wÀ-ú]+)?", None),
     (r"\d+ª Vara [^,.;()]{3,50}", None),
@@ -280,13 +273,13 @@ def orgao_judicial(*textos):
 
 def info_judicial(r, a):
     """Órgão e prazo quando o processo é judicial (Judiciário, MP ou defesa judicial); None quando não é."""
+    if not eh_judicial(r, a):
+        return None
     pe = a.get("prazo_externo") if isinstance(a.get("prazo_externo"), dict) else {}
     pistas = " ".join(str(x or "") for x in (pe.get("orgao"), r.get("tipo"), r.get("especificacao"),
                                              " ".join(r.get("marcadores") or []), a.get("documento_pedido")))
     pedido = str(a.get("pedido") or "")
     interessado = pedido.split("Chefia", 1)[0]
-    if not (a.get("prioridade_motivo") in MOTIVOS_JUDICIAIS or JUDICIAL.search(pistas) or INTERESSADO_JUDICIAL.search(pedido)):
-        return None
     return {"orgao": pe.get("orgao") or orgao_judicial(interessado, pistas, pedido),
             "prazo": _parse_data_ext(pe.get("prazo")), "multa": pe.get("multa_diaria")}
 

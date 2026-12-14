@@ -1218,7 +1218,7 @@ def _minuciosa_de_fundo_com_vaga(numero, origem):
     with FUNDO_TRAVA, trava_processo(numero):
         r = N.modulo_resumo()
         pasta = AN.pasta_do_processo(numero)
-        if not pasta:
+        if not pasta or _no_estoque_de_triagens(numero):
             return "pulado"
         try:
             atual = json.loads((pasta / "analise.json").read_text(encoding="utf-8"))
@@ -1226,9 +1226,13 @@ def _minuciosa_de_fundo_com_vaga(numero, origem):
             atual = {}
         reg, ids = _documentos_da_pasta(pasta)
         estado = estado_minuciosa(numero, pasta, ids)
-        reapresentado = reg and bool(projeto_novo(reg, ler_profundas())) if r.profundidade_de(atual) == "minuciosa" else False
+        profundidade = r.profundidade_de(atual)
+        reapresentado = (reg and projeto_novo(reg, ler_profundas())
+                         if profundidade in ("triagem", "minuciosa") else False)
         if (estado == "esgotada" or not atual
-                or (r.profundidade_de(atual) == "minuciosa" and not (estado or reapresentado))):
+                or (profundidade == "triagem" and not (
+                    estado or reapresentado or so_digitos(numero) in correcoes_pendentes()))
+                or (profundidade == "minuciosa" and not (estado or reapresentado))):
             return "pulado"                       # já feita (por outra via) ou sem análise base
         FUNDO["chave"] = _chave_processo(numero)
         try:
@@ -1329,6 +1333,31 @@ def contas_da_queima_diurna(agora):
 
 RECUSAS_QUEIMA_DIURNA = {}
 ULTIMA_CAIXA_TRIAGEM_DIURNA = None
+_ESTOQUE_QUEIMA_TRAVA = threading.Lock()
+_ESTOQUE_QUEIMA = {}
+_VALIDADE_ESTOQUE_QUEIMA = 5 * 60
+
+
+def _estoque_da_queima():
+    raiz = sei_unidades.raiz()
+    with _ESTOQUE_QUEIMA_TRAVA:
+        agora = time.monotonic()
+        em, fila = _ESTOQUE_QUEIMA.get(raiz, (0, None))
+        if fila is None or agora - em >= _VALIDADE_ESTOQUE_QUEIMA:
+            AN.inscrever_triagens_antigas(ordenar=False)
+            fila = dict(AN.triagens_antigas_pendentes())
+            _ESTOQUE_QUEIMA[raiz] = time.monotonic(), fila
+        return tuple(fila)
+
+
+def atualizar_estoque_da_queima(numero, *, triagem):
+    raiz = sei_unidades.raiz()
+    with _ESTOQUE_QUEIMA_TRAVA:
+        if triagem:
+            _ESTOQUE_QUEIMA.pop(raiz, None)
+        elif raiz in _ESTOQUE_QUEIMA:
+            _, fila = _ESTOQUE_QUEIMA[raiz]
+            fila.pop(N.modulo_resumo().formatar_numero(so_digitos(numero)) or numero, None)
 
 
 def _ordem_triagens_antigas(unidades, ultima):
@@ -1348,22 +1377,35 @@ def _alvo_da_queima_diurna():
         return (unidade, numero, comando) not in RECUSAS_QUEIMA_DIURNA and AN.pasta_em_caixa(numero)
 
     unidades = CM.unidades_coletadas()
-    resolvidos = set()
+    resolvidos, normais, estoques = set(), {}, {}
     comando = "analisar-processo.md"
     candidatos = []
     for unidade in unidades:
         with sei_unidades.usar(unidade):
-            AN.inscrever_triagens_antigas(ordenar=False)
-            retirados = AN.retirar_resolvidos_da_fila(AN.ler_fila_da_noite())
-            resolvidos.update((unidade, so_digitos(n)) for n in retirados)
-            candidatos.extend((AN.chave_fila_processo(n), unidade, n, comando)
-                              for n in AN.pendentes_da_noite() if disponivel(unidade, n, comando))
+            try:
+                estoques[unidade] = _estoque_da_queima()
+                fila = AN.ler_fila_da_noite()
+                retirados = AN.retirar_resolvidos_da_fila(fila)
+                resolvidos.update((unidade, so_digitos(n)) for n in retirados)
+                pendentes = AN.pendentes_da_noite()
+                normais[unidade] = {so_digitos(n) for n in pendentes}
+                candidatos.extend((AN.chave_fila_processo(n), unidade, n, comando)
+                                  for n in pendentes if disponivel(unidade, n, comando))
+            except (OSError, ValueError):
+                estoques.pop(unidade, None)
     if candidatos:
         return min(candidatos, key=lambda item: item[0])[1:]
     for unidade in _ordem_triagens_antigas(unidades, ULTIMA_CAIXA_TRIAGEM_DIURNA):
         with sei_unidades.usar(unidade):
-            for numero, _ in AN.triagens_antigas_pendentes():
-                if (unidade, numero, comando) not in RECUSAS_QUEIMA_DIURNA:
+            if not estoques.get(unidade):
+                continue
+            try:
+                inscritas = AN.ler_triagens_antigas()
+            except (OSError, ValueError):
+                continue
+            for numero in estoques.get(unidade, ()):
+                if (numero in inscritas and so_digitos(numero) not in normais[unidade]
+                        and disponivel(unidade, numero, comando) and AN.so_triagem(numero)):
                     return unidade, numero, comando
     comando = "analisar-minucioso.md"
     for unidade, numero in candidatos_minuciosa():
@@ -1397,6 +1439,9 @@ def _analisar_na_queima(unidade, numero, comando, restricoes):
                 return False
             if antiga:
                 ULTIMA_CAIXA_TRIAGEM_DIURNA = unidade
+        elif (_no_estoque_de_triagens(numero)
+              or AN.so_triagem(numero) and not _candidato_profunda_ainda_pendente(numero)):
+            return False
         ok, erro = AN.analisar_processo_agora(numero, comando=comando, processo_travado=True, restricoes=restricoes)
         avancou = erro == "parcial"     # 13/12/2026 (Astra): lote da profunda com progresso volta em 20 s, não em 5 min
         if isinstance(erro, AN.EsperaIA):
@@ -1407,6 +1452,7 @@ def _analisar_na_queima(unidade, numero, comando, restricoes):
         if ok and quando is not None:
             if antiga:
                 AN.retirar_triagem_antiga(numero, quando)
+                atualizar_estoque_da_queima(numero, triagem=False)
             else:
                 AN.retirar_resolvidos_da_fila({numero: quando})
     finally:
@@ -1925,11 +1971,18 @@ def _erro_item_profunda(numero, erro):
     evento_falha_item_noite("profundas", numero, erro)
 
 
-def _chave_candidato_profunda(pasta, recente, corrigidos, profundas, interrompidas, resumo):
+def _no_estoque_de_triagens(numero):
+    digitos = so_digitos(numero)
+    return any(so_digitos(n) == digitos for n in AN.ler_triagens_antigas())
+
+
+def _chave_candidato_profunda(pasta, recente, corrigidos, profundas, interrompidas, resumo, estoque):
     a = ler_json_objeto(pasta / "analise.json", opcional=True)
     reg = ler_json_objeto(pasta / "dados.json")
     numero = reg.get("numero", "")
     digitos = so_digitos(numero)
+    if digitos in estoque:
+        return None
     if recente and recente != pasta:
         reg_recente = ler_json_objeto(recente / "dados.json") or reg
         a = ler_json_objeto(recente / "analise.json", opcional=True) or a
@@ -1942,11 +1995,11 @@ def _chave_candidato_profunda(pasta, recente, corrigidos, profundas, interrompid
         return None
     profundidade = resumo.profundidade_de(a)
     profunda = profundidade == "minuciosa"
-    volta = digitos in corrigidos or bool(estado) or (profunda and bool(projeto_novo(reg_recente, profundas)))
+    volta = digitos in corrigidos or bool(estado) or (
+        profundidade in ("triagem", "minuciosa") and bool(projeto_novo(reg_recente, profundas)))
     if (profunda or digitos in interrompidas) and not volta:
         return None
-    # 13/12/2026 (dono): "aprofundar todos quando possível": qualquer profundidade abaixo da minuciosa entra (como antes)
-    if not volta and (a.get("economica") or AN.somente_registros_distribuicao(a)):
+    if not volta and (profundidade == "triagem" or a.get("economica") or AN.somente_registros_distribuicao(a)):
         return None
     grupo, prazo, dias = AN.chave_fila(a, reg_recente)
     tecnica = a.get("classificacao") in N.CLASSES_PROFUNDA_AUTO
@@ -1957,6 +2010,10 @@ def _candidatos_da_unidade(*, com_chave=False, em_andamento=None, incluir_em_cur
     """Processos da caixa com análise que ainda pode melhorar, por prioridade da fila."""
     r = N.modulo_resumo()
     lista = []
+    try:
+        estoque = {so_digitos(n) for n in AN.ler_triagens_antigas()}
+    except (OSError, ValueError):
+        return lista
     corrigidos = correcoes_pendentes()
     profundas = ler_profundas()
     interrompidas = AN.ler_interrompidas()
@@ -1964,7 +2021,7 @@ def _candidatos_da_unidade(*, com_chave=False, em_andamento=None, incluir_em_cur
     for pasta in r.pastas_da_caixa(ao_erro=_erro_item_profunda):
         try:
             recente = recentes.get(so_digitos(pasta.name))
-            item = _chave_candidato_profunda(pasta, recente, corrigidos, profundas, interrompidas, r)
+            item = _chave_candidato_profunda(pasta, recente, corrigidos, profundas, interrompidas, r, estoque)
             if item:
                 lista.append(item)
         except Exception as falha:
@@ -2015,7 +2072,9 @@ def _candidato_profunda_ainda_pendente(numero):
     corrigidos = {so_digitos(numero)} if correcao and (
         not a.exists() or correcao.stat().st_mtime > a.stat().st_mtime) else set()
     profundas = ler_json_objeto(arq_profundas(), opcional=True)
-    return bool(_chave_candidato_profunda(pasta, recente, corrigidos, profundas, AN.ler_interrompidas(), resumo))
+    estoque = {so_digitos(n) for n in AN.ler_triagens_antigas()}
+    return bool(_chave_candidato_profunda(pasta, recente, corrigidos, profundas, AN.ler_interrompidas(), resumo,
+                                        estoque))
 
 
 def evento_falha_item_noite(etapa, numero, erro, **dados):
@@ -2105,11 +2164,15 @@ def analisar_triagens_antigas():
     filas = deque()
     for unidade in unidades:
         with sei_unidades.usar(unidade):
-            if pendentes := AN.triagens_antigas_pendentes():
-                filas.append((unidade, deque(pendentes)))
+            try:
+                if pendentes := AN.triagens_antigas_pendentes():
+                    filas.append((unidade, deque(pendentes)))
+            except (OSError, ValueError):
+                continue
     if not filas or N.tarefa_interrompida() or not AN.dentro_da_rotina(margem_min=5):
         return
-    if AN.checar_cota_fila("triagens_antigas"):
+    if espera := AN.checar_cota_fila("triagens_antigas"):
+        pausar_rotina_ia(espera)
         return
     painel = N.Painel("Rotina da noite · triagens antigas", "🌙")
     N.tarefa.painel = painel
@@ -2618,7 +2681,14 @@ def rotina_continuar(pular_saidas=False, *, da_fila=False, pular_profundas=False
         manutencao = manutencao_da_rotina()
         if N.tarefa_interrompida() or not ROTINA.get("em_curso"):
             return
-        resumo = dict(saidas=rev, problemas=problemas, fila=max(total - minuc, 0),
+        antigas = 0
+        for unidade in CM.unidades_coletadas():
+            with sei_unidades.usar(unidade):
+                try:
+                    antigas += len(AN.ler_triagens_antigas())
+                except (OSError, ValueError):
+                    continue
+        resumo = dict(saidas=rev, problemas=problemas, fila=max(total - minuc, 0) + antigas,
                       calibrar=calibrar, manutencao=manutencao)
         # 2026-12-06.7 (dono): aguarda o corte para reunir a rotina e o trabalho posterior de fundo.
         noite = ROTINA.get("ultima", "").removeprefix("noite ")

@@ -1,7 +1,10 @@
 """Ordem das etapas e persistência do estoque de triagens antigas."""
-from datetime import datetime
-from unittest.mock import Mock
+import os
+from datetime import datetime, timedelta
+from pathlib import Path
+from unittest.mock import Mock, patch
 
+import sei_planilha as SP
 import sei_unidades as U
 from jasei import analise as AN, comandos as CM, nucleo as N, rotinas as RT
 from jasei import relatorio_sistema as RS
@@ -28,7 +31,6 @@ class FilaJustaTests(BaseF4):
         self.mock(RT, "_revisar_saidas_da_noite", return_value=(0, 0))
         self.mock(RT, "ler_uso_de_todas")
         self.mock(RT.FP, "ceder", return_value=True)
-        self.mock(RT, "candidatos_minuciosa", return_value=[])
         self.pastas = {}
         self.passos = []
         self.mock(AN, "pasta_do_processo", side_effect=lambda n: self.pastas.get((U.ativa(), n)))
@@ -40,18 +42,25 @@ class FilaJustaTests(BaseF4):
 
     def processo(self, unidade, n, *, motivo="normal", dias=10, profundidade="triagem"):
         numero = f"26.18.{n:09d}-1"
-        pasta = self.base / "coletas" / unidade / numero
+        pasta = U.raiz(unidade) / "caixa" / "2026-12-13" / numero
         self.pastas[unidade, numero] = pasta
         N._gravar_json_atomico(pasta / "dados.json", {"numero": numero, "dias_na_unidade": dias, "em_caixa": True})
         if profundidade:
             N._gravar_json_atomico(pasta / "analise.json", {"profundidade": profundidade, "pedido": "Projeto",
                                                             "prioridade_motivo": motivo})
+        with U.usar(unidade):
+            N._gravar_json_atomico(N.modulo_resumo()._arquivo_estado_processo(numero),
+                                  {"numero": numero, "em_caixa": True, "pasta": str(pasta)})
         return numero
 
-    def analisar(self, numero, *_a, **_kw):
-        self.passos.append((U.ativa(), numero))
+    def analisar(self, numero, *_a, comando=None, **_kw):
+        profunda = comando == "analisar-minucioso.md"
+        passo = (U.ativa(), numero)
+        self.passos.append((*passo, "profunda") if profunda else passo)
         pasta = self.pastas[U.ativa(), numero]
-        N._gravar_json_atomico(pasta / "analise.json", {"profundidade": "completa", "pedido": "Projeto"})
+        N._gravar_json_atomico(pasta / "analise.json", {
+            "profundidade": "minuciosa" if profunda else "completa", "pedido": "Projeto",
+        })
         return True, ""
 
     def test_caixas_e_judicial_depois_profundas_e_rodizio_por_prioridade(self):
@@ -73,11 +82,11 @@ class FilaJustaTests(BaseF4):
             return True
 
         self.mock(CM, "rotina_outras_unidades", side_effect=analisar_caixas)
-        self.mock(RT, "aprofundar_ate_o_fim", side_effect=lambda _: (self.passos.append("profundas"), (0, 0))[1])
         RT.analisar_caixas_na_rotina()
 
         self.assertEqual(self.passos, [
-            ("DIRPPO", nova_a), ("GERCON", judicial), ("GERCON", nova_b), "profundas",
+            ("DIRPPO", nova_a), ("GERCON", judicial), ("GERCON", nova_b),
+            ("DIRPPO", nova_a, "profunda"), ("GERCON", judicial, "profunda"), ("GERCON", nova_b, "profunda"),
             ("DIRPPO", cobranca_a), ("GERCON", antiga_b), ("DIRPPO", antiga_a), ("GERCON", outra_b), "pontos",
         ])
         self.assertEqual(self.cota.call_count, 3)
@@ -90,32 +99,133 @@ class FilaJustaTests(BaseF4):
                 self.assertFalse(AN.ler_fila_da_noite())
                 self.assertFalse(AN.ler_triagens_antigas())
 
-    def test_migracao_por_unidade_preserva_judicial_completa_e_inscricao_isolada(self):
-        primeira = self.processo("DIRPPO", 1)
-        segunda = self.processo("DIRPPO", 2)
-        controle = self.processo("DIRPPO", 3, motivo="mp_prazo")
-        completa = self.processo("DIRPPO", 4, profundidade="completa")
-        isolada = self.processo("DIRPPO", 5)
-        outro = self.processo("GERCON", 1)
-        em = f"{INICIO}.000001"
-        junto = {primeira: em, segunda: f"{INICIO}.000002", controle: em, completa: em,
-                 isolada: "2026-12-13T18:50:30"}
-        with U.usar("GERCON"):
-            N._gravar_json_atomico(AN.arq_fila_noite(), {"processos": {outro: em}})
+    def test_profundas_reais_ignoram_estoque_e_triagem_sem_motivo_para_voltar(self):
+        estoque = self.processo("DIRPPO", 1)
+        solta = self.processo("DIRPPO", 2)
+        corrigida = self.processo("DIRPPO", 3)
+        retomada = self.processo("DIRPPO", 4)
+        reapresentada = self.processo("DIRPPO", 5)
+        completa = self.processo("DIRPPO", 6, profundidade="completa")
+        completa_no_estoque = self.processo("DIRPPO", 7, profundidade="completa")
         with U.usar("DIRPPO"):
-            N._gravar_json_atomico(AN.arq_fila_noite(), {"processos": junto})
+            N._gravar_json_atomico(AN.arq_triagens_antigas(), {
+                "processos": {estoque: INICIO, completa_no_estoque: INICIO},
+            })
+            for numero in (estoque, corrigida):
+                pasta = self.pastas["DIRPPO", numero]
+                correcao = pasta / "correcao.json"
+                N._gravar_json_atomico(correcao, {"pedido": "Corrigir"})
+                anterior = (pasta / "analise.json").stat().st_mtime
+                os.utime(correcao, (anterior + 1, anterior + 1))
+            pasta = self.pastas["DIRPPO", reapresentada]
+            N._gravar_json_atomico(pasta / "dados.json", {
+                "numero": reapresentada,
+                "documentos": [{"id": "novo", "nome": "Projeto geométrico", "categoria": "desenho", "tipo": "pdf"}],
+            })
+            N._gravar_json_atomico(RT.arq_profundas(), {RT.so_digitos(reapresentada): {"ids": ["velho"]}})
+        self.mock(AN.etapas, "ler", side_effect=lambda n, _: {"versao": 1} if n == retomada else {})
+        esperadas = {corrigida, retomada, reapresentada, completa}
+        RT.invalidar_fila_profundas()
+        self.addCleanup(RT.invalidar_fila_profundas)
+        self.assertEqual({n for _, n in RT.candidatos_minuciosa()}, esperadas)
+        self.assertEqual(RT.aprofundar_ate_o_fim(Mock()), (4, 4))
+        self.assertEqual({n for _, n, _ in self.passos}, esperadas)
+        self.assertTrue(all(c.kwargs["comando"] == "analisar-minucioso.md"
+                            for c in AN.analisar_processo_agora.call_args_list))
+        with U.usar("DIRPPO"):
+            self.assertFalse(RT._candidato_profunda_ainda_pendente(estoque))
+            self.assertFalse(RT._candidato_profunda_ainda_pendente(solta))
+
+    def test_migracao_exige_20_no_segundo_e_12_horas(self):
+        hoje = datetime.fromisoformat(INICIO)
+        self.mock(AN, "datetime", wraps=datetime).now.return_value = hoje
+        numeros = [self.processo("DIRPPO", n) for n in range(60)]
+        segundo = hoje - timedelta(hours=12)
+        lote = {n: (segundo - timedelta(microseconds=i)).isoformat()
+                for i, n in enumerate(numeros[:20], 1)}
+        limite = {numeros[20]: segundo.isoformat(),
+                  **{n: (segundo + timedelta(microseconds=i)).isoformat()
+                     for i, n in enumerate(numeros[21:41], 1)}}
+        leve = {n: (segundo - timedelta(hours=1) + timedelta(microseconds=i)).isoformat()
+                for i, n in enumerate(numeros[41:])}
+        outro = self.processo("GERCON", 1)
+        with U.usar("GERCON"):
+            N._gravar_json_atomico(AN.arq_fila_noite(), {"processos": {outro: INICIO}})
+        with U.usar("DIRPPO"):
+            N._gravar_json_atomico(AN.arq_fila_noite(), {"processos": {**lote, **limite, **leve}})
             AN.migrar_triagens_antigas()
-            self.assertEqual(AN.ler_triagens_antigas(), {n: junto[n] for n in (primeira, segunda)})
-            self.assertEqual(AN.ler_fila_da_noite(), {n: junto[n] for n in (controle, completa, isolada)})
-            self.assertEqual(RS._maquina(self.base)["fila"], 6)
-            AN.guardar_para_a_noite([primeira, segunda])
-            AN.migrar_triagens_antigas()
-            self.assertTrue({primeira, segunda} <= AN.ler_fila_da_noite().keys())
-            self.assertFalse(AN.ler_triagens_antigas())
+            self.assertEqual(AN.ler_triagens_antigas(), {**lote, numeros[20]: limite[numeros[20]]})
+            self.assertEqual(AN.ler_fila_da_noite(), {n: q for n, q in {**limite, **leve}.items()
+                                                     if n != numeros[20]})
+            self.assertEqual(RS._maquina(self.base)["fila"], 61)
+            AN.guardar_para_a_noite(numeros[:1])
+            self.assertIn(numeros[0], AN.ler_fila_da_noite())
+            self.assertNotIn(numeros[0], AN.ler_triagens_antigas())
         with U.usar("GERCON"):
             AN.migrar_triagens_antigas()
-            self.assertEqual(AN.ler_fila_da_noite(), {outro: em})
+            self.assertEqual(AN.ler_fila_da_noite(), {outro: INICIO})
             self.assertFalse(AN.ler_triagens_antigas())
+
+    def test_judicial_legado_e_controle_sobem_na_migracao_e_na_inscricao(self):
+        numeros = [self.processo("DIRPPO", n) for n in range(21)]
+        judicial, controle, completa, pela_coleta = numeros[:4]
+        self.mock(AN, "datetime", wraps=datetime).now.return_value = datetime.fromisoformat(INICIO)
+        legado = {"profundidade": "triagem", "classificacao": "Outros", "pedido": "Informar",
+                  "prazo_externo": {"orgao": "Tribunal de Justiça"}}
+        N._gravar_json_atomico(self.pastas["DIRPPO", judicial] / "analise.json", legado)
+        N._gravar_json_atomico(self.pastas["DIRPPO", controle] / "analise.json", {
+            "profundidade": "triagem", "classificacao": "Diligência de órgão de controle",
+        })
+        N._gravar_json_atomico(self.pastas["DIRPPO", completa] / "analise.json", {"profundidade": "completa"})
+        N._gravar_json_atomico(self.pastas["DIRPPO", pela_coleta] / "dados.json", {
+            "numero": pela_coleta, "tipo": "Cumprimento de Decisão Judicial",
+        })
+        em = "2026-12-13T08:00:00"
+        with U.usar("DIRPPO"):
+            self.assertTrue(SP.info_judicial({}, legado))
+            self.assertEqual(AN.camada_por_processo("analise", self.pastas["DIRPPO", judicial]), "ponta")
+            N._gravar_json_atomico(AN.arq_fila_noite(), {
+                "processos": {n: em for n in numeros[:3] + numeros[4:]},
+            })
+            AN.migrar_triagens_antigas()
+            self.assertEqual(set(AN.ler_fila_da_noite()), {judicial, controle, completa})
+            self.assertEqual(set(AN.ler_triagens_antigas()), set(numeros[4:]))
+            AN.arq_fila_noite().unlink()
+            self.assertEqual(set(AN.inscrever_triagens_antigas()), {judicial, controle, pela_coleta})
+            self.assertEqual(set(AN.ler_fila_da_noite()), {judicial, controle, pela_coleta})
+            self.assertTrue({judicial, controle, pela_coleta}.isdisjoint(AN.ler_triagens_antigas()))
+
+    def test_falha_de_leitura_em_qualquer_fila_aborta_sem_gravar(self):
+        numero = self.processo("DIRPPO", 1)
+        lote = [self.processo("DIRPPO", n) for n in range(2, 22)]
+        ler = Path.read_text
+        with U.usar("DIRPPO"):
+            origem, destino = AN.arq_fila_noite(), AN.arq_triagens_antigas()
+            dados = dict.fromkeys(lote, "2020-12-01T22:00:00")
+            for operacao in (AN.migrar_triagens_antigas, AN.inscrever_triagens_antigas,
+                             lambda: AN.guardar_para_a_noite([numero])):
+                for arquivo in (origem, destino):
+                    for erro in (OSError("falha transitória"), None):
+                        with self.subTest(operacao=operacao, arquivo=arquivo.name, erro=erro):
+                            N._gravar_json_atomico(origem, {"processos": dados})
+                            N._gravar_json_atomico(destino, {"processos": {numero: INICIO}})
+                            if erro is None:
+                                arquivo.write_text("{", encoding="utf-8")
+                            antes = origem.read_bytes(), destino.read_bytes()
+
+                            def ler_com_falha(caminho, *args, **kw):
+                                if caminho == arquivo and erro is not None:
+                                    raise erro
+                                return ler(caminho, *args, **kw)
+
+                            N.evento.reset_mock()
+                            with (patch.object(Path, "read_text", ler_com_falha),
+                                  patch.object(N, "_gravar_json_atomico") as gravar):
+                                operacao()
+                            gravar.assert_not_called()
+                            self.assertEqual((origem.read_bytes(), destino.read_bytes()), antes)
+                            evento, = N.evento.call_args_list
+                            self.assertEqual((evento.args[0], evento.kwargs["arquivo"]), ("erro", arquivo.name))
 
     def test_retomada_apos_espera_de_ia_entra_nas_antigas_e_restaura_rodizio(self):
         primeira = self.processo("DIRPPO", 1)
@@ -125,19 +235,51 @@ class FilaJustaTests(BaseF4):
                 AN.inscrever_triagens_antigas()
         RT.gravar_rotina(em_curso=True, etapa="triagens_antigas", ultima=NOITE, inicio=INICIO,
                          ultima_caixa_triagem_antiga="DIRPPO")
-        RT.pausar_rotina_ia(AN.EsperaIA({"motivo": "Cota em espera"}, etapa="triagens_antigas"))
+        agora = datetime.fromisoformat(INICIO) + timedelta(hours=2)
+        relogio = self.mock(RT, "datetime", wraps=datetime)
+        relogio.now.return_value = agora
+        self.mock(AN, "data_da_noite", return_value=datetime.fromisoformat(INICIO).date())
+        self.mock(N, "ROTINA_ATIVA", new=True)
+        self.mock(CM, "varredura_rodando", return_value=False)
+        self.mock(RT.FP, "tem_preferencia", return_value=False)
+        self.mock(N, "em_thread", side_effect=lambda funcao, *args: funcao(*args))
+        volta = agora + timedelta(minutes=10)
+        self.cota.side_effect = [{"ok": False, "motivo": "Cota em espera", "espera_ate": volta}, {"ok": True}]
+        RT.rotina_continuar(pular_saidas=True, pular_profundas=True)
+        self.assertEqual(self.passos, [])
+        self.assertFalse(RT.ROTINA["em_curso"])
         salvo = AN.ler_json(self.base / "estado" / "_rotina.json")
+        self.assertEqual(salvo["espera_ia"]["etapa_rotina"], "triagens_antigas")
         RT.ROTINA.clear()
         RT._restaurar_esperas_ia(salvo)
+        self.assertEqual(RT._hora_espera(RT.ROTINA["espera_ia"]), volta)
+        self.assertFalse(N.tarefa.ocupada())
         profundas = self.mock(RT, "aprofundar_ate_o_fim")
-        self.assertTrue(RT.RETOMANDO_IA.acquire(blocking=False))
-        RT._retomar_espera_ia(RT.ROTINA["espera_ia"])
+        RT.retomar_espera_relogio(agora)
+        self.assertEqual(self.passos, [])
+        relogio.now.return_value = volta
+        RT.retomar_espera_relogio(volta)
 
-        self.assertEqual(self.passos, [("GERCON", segunda), ("DIRPPO", primeira), "pontos"])
+        self.assertEqual(self.passos, [("GERCON", segunda), ("DIRPPO", primeira), "pontos"],
+                         (RT.ROTINA, N.evento.call_args_list))
         profundas.assert_not_called()
         RT._revisar_saidas_da_noite.assert_not_called()
         self.assertEqual(RT.ROTINA["etapa"], "fim")
         self.assertIsNone(RT.ROTINA["espera_ia"])
+
+    def test_resumo_ao_retomar_nas_antigas_conta_o_estoque_apos_o_corte(self):
+        for unidade in UNIDADES:
+            self.processo(unidade, 1)
+            self.processo(unidade, 2)
+            with U.usar(unidade):
+                AN.inscrever_triagens_antigas()
+        RT.gravar_rotina(em_curso=True, etapa="triagens_antigas", ultima=NOITE, inicio=INICIO)
+        RT.FP.ceder.side_effect = [True, False]
+        RT.rotina_continuar(pular_saidas=True, pular_profundas=True)
+        estado = RT._ler_estado_uso_noite("resumo")
+        self.assertEqual(estado["resumo"]["fila"], 3)
+        partes = RT.montar_resumo_noite(INICIO, datetime.now(), [], {}, {}, **estado["resumo"])
+        self.assertIn("Na fila para as próximas noites: 3", "\n".join(partes))
 
     def test_sem_conta_uma_consulta_preserva_as_duas_filas(self):
         numeros = [self.processo(unidade, i) for i, unidade in enumerate(UNIDADES, 1)]

@@ -45,6 +45,7 @@ class QueimaDiurnaTests(unittest.TestCase):
         self.trocar(RT, "ROTINA", {})
         self.trocar(RT, "MINUC", {"ativa": False})
         self.trocar(RT, "RECUSAS_QUEIMA_DIURNA", {})
+        self.trocar(RT, "_ESTOQUE_QUEIMA", {})
         self.trocar(RT, "ULTIMA_CAIXA_TRIAGEM_DIURNA", None)
         self.trocar(RT.CM, "unidades_coletadas", return_value=["GEREST"])
         self.trocar(RT.CM, "fundo_pausado_ate", return_value=0)
@@ -469,13 +470,42 @@ class QueimaDiurnaTests(unittest.TestCase):
         def analisar(numero, **_):
             unidade = sei_unidades.ativa()
             execucoes.append((unidade, numero))
-            self.publicar(self.pastas[unidade, numero])
+            pasta = self.pastas[unidade, numero]
+            self.publicar(pasta)
+            AN.carimbar_arquivo(pasta / "analise.json")
             return True, ""
 
         self.trocar(AN, "analisar_processo_agora", side_effect=analisar)
         self.trocar(RT, "candidatos_minuciosa", return_value=[])
         self.trocar(pedido_curto, "preencher_pedidos_curtos")
+        inscrever = self.trocar(AN, "inscrever_triagens_antigas", wraps=AN.inscrever_triagens_antigas)
+        listar = self.trocar(AN, "triagens_antigas_pendentes", wraps=AN.triagens_antigas_pendentes)
         for _ in range(4):
             self.assertTrue(RT.queima_diurna(CONTAS))
         self.assertEqual(execucoes, [("GEREST", OUTRO), ("GERCON", OUTRO),
                                      ("GEREST", NUMERO), ("GERCON", NUMERO)])
+        self.assertEqual(inscrever.call_count, 2)
+        self.assertEqual(listar.call_count, 2)
+
+    def test_nova_triagem_invalida_so_a_caixa_da_queima(self):
+        self.trocar(RT.CM, "unidades_coletadas", return_value=["GEREST", "GERCON"])
+        self.trocar(RT, "candidatos_minuciosa", return_value=[])
+        with sei_unidades.usar("GERCON"):
+            pasta = self.coletado(NUMERO)
+            N._gravar_json_atomico(N.modulo_resumo()._arquivo_estado_processo(NUMERO),
+                                   {"numero": NUMERO, "em_caixa": True, "pasta": str(pasta)})
+        self.assertIsNone(RT._alvo_da_queima_diurna())
+
+        with sei_unidades.usar("GERCON"):
+            self.publicar(pasta, "triagem")
+            AN.carimbar_arquivo(pasta / "analise.json")
+        caixas = []
+        inscrever = AN.inscrever_triagens_antigas
+
+        def inscrever_na_caixa(**kw):
+            caixas.append(sei_unidades.ativa())
+            return inscrever(**kw)
+
+        self.trocar(AN, "inscrever_triagens_antigas", side_effect=inscrever_na_caixa)
+        self.assertEqual(RT._alvo_da_queima_diurna(), ("GERCON", NUMERO, "analisar-processo.md"))
+        self.assertEqual(caixas, ["GERCON"])

@@ -1990,6 +1990,27 @@ def tipo_leitura_inicial(a):
     return ""
 
 
+_PISTAS_JUDICIAIS = re.compile(
+    r"judici|tribunal de justi|\bvara\b|ju[ií]z(a|o)?\b|minist[ée]rio p[úu]blico|promotor|\bMP-?GO\b|"
+    r"\bPJUD\b|mandado de seguran|a[çc][ãa]o civil p[úu]blica", re.I)
+_INTERESSADO_JUDICIAL = re.compile(
+    r"Interessado:\s*(?:o |a |os |as )?(?:\d+ª )?(?:Minist[ée]rio P[úu]blico|MP|Promotoria|Tribunal|"
+    r"Ju[ií]z|PGM/PJUD|Procuradoria|Defensoria|Poder Judici)", re.I)
+
+
+def eh_judicial(dados, analise):
+    prazo = analise.get("prazo_externo")
+    orgao = prazo.get("orgao") if isinstance(prazo, dict) else None
+    marcadores = dados.get("marcadores") or []
+    if not isinstance(marcadores, (list, tuple, dict)):
+        marcadores = (marcadores,)
+    pistas = " ".join(str(campo or "") for campo in (
+        orgao, dados.get("tipo"), dados.get("especificacao"), *marcadores, analise.get("documento_pedido")))
+    return (analise.get("prioridade_motivo") in ("decisao_prazo", "multa_diaria", "mp_prazo")
+            or bool(_PISTAS_JUDICIAIS.search(pistas)
+                    or _INTERESSADO_JUDICIAL.search(str(analise.get("pedido") or ""))))
+
+
 def profundidade_de(a):
     """'triagem', 'completa' ou 'minuciosa' (análises antigas: pela confiança)."""
     if not a:
