@@ -731,18 +731,7 @@ def nome_demandas(unidade, gerada):
     return f"Demandas por servidor {unidade} {gerada:%d-%m-%y}.xlsx"
 
 
-def planilha_demandas(linhas, equipe, nomes, unidade, gerada, destino):
-    """14/12/2026 (dono): uma aba, uma coluna por servidor, o serviço de cada processo em poucas palavras."""
-    grupos = defaultdict(list)
-    for linha in linhas:
-        grupos[linha["_matricula"]].append(linha)
-    servidores = sorted((m for m in grupos if m), key=lambda m: (-len(grupos[m]), nome_servidor(m, nomes).casefold()))
-    servidores += [m for m in sorted(equipe, key=lambda m: nomes.get(m, m).casefold())
-                   if m not in grupos and equipe[m].get("usa_sei") is not False]
-    colunas = servidores + ([""] if grupos.get("") else [])
-    wb = Workbook()
-    ws = wb.active
-    ws.title = "Demandas"
+def _aba_demandas(ws, colunas, grupos, equipe, nomes, rodape):
     cab = PatternFill("solid", fgColor="DDE5F0")
     for c, matricula in enumerate(colunas, 1):
         nome = nomes.get(matricula) or matricula if matricula else "Sem responsável"
@@ -760,11 +749,34 @@ def planilha_demandas(linhas, equipe, nomes, unidade, gerada, destino):
             celula = ws.cell(i, c, f"{l['Processo']} · {servico}" if servico else l["Processo"])
             celula.font = Font(name="Arial", size=10)
             celula.alignment = Alignment(wrap_text=True, vertical="top")
-    ws.cell(3 + max((len(v) for v in grupos.values()), default=0) + 1, 1,
-            f"Caixa {unidade} · atribuições da última leitura do SEI · gerada em {gerada:%d/%m/%Y %H:%M}. "
-            "Cada coluna em ordem de prioridade.").font = Font(name="Arial", size=9, italic=True)
+    ws.cell(3 + max((len(grupos.get(m, [])) for m in colunas), default=0) + 1, 1, rodape).font = \
+        Font(name="Arial", size=9, italic=True)
     ws.row_dimensions[2].height = 30
     ws.freeze_panes = "A3"
+
+
+def planilha_demandas(linhas, equipe, nomes, unidade, gerada, destino):
+    """14/12/2026 (dono): uma coluna por servidor, o serviço de cada processo em poucas palavras; com a equipe
+    dividida por área, uma aba Infraestrutura e uma Civil (os demais e os sem responsável no fim da primeira)."""
+    grupos = defaultdict(list)
+    for linha in linhas:
+        grupos[linha["_matricula"]].append(linha)
+    servidores = sorted((m for m in grupos if m), key=lambda m: (-len(grupos[m]), nome_servidor(m, nomes).casefold()))
+    servidores += [m for m in sorted(equipe, key=lambda m: nomes.get(m, m).casefold())
+                   if m not in grupos and equipe[m].get("usa_sei") is not False]
+    sem = [""] if grupos.get("") else []
+    area = lambda m: (equipe.get(m) or {}).get("area")
+    civil = [m for m in servidores if area(m) == "Civil"]
+    infra = [m for m in servidores if area(m) == "Infraestrutura"]
+    outros = [m for m in servidores if area(m) not in ("Civil", "Infraestrutura")]   # gerência, administrativo, de fora
+    abas = ([("Infraestrutura", infra + outros + sem), ("Civil", civil)]
+            if civil else [("Demandas", servidores + sem)])
+    rodape = (f"Caixa {unidade} · atribuições da última leitura do SEI · gerada em {gerada:%d/%m/%Y %H:%M}. "
+              "Cada coluna em ordem de prioridade.")
+    wb = Workbook()
+    wb.remove(wb.active)
+    for titulo, colunas in abas:
+        _aba_demandas(wb.create_sheet(titulo), colunas, grupos, equipe, nomes, rodape)
     with caminho_atomico(destino) as temporario:
         wb.save(temporario)
     print(f"Planilha salva em: {destino}")

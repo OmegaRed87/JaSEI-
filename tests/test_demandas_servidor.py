@@ -30,6 +30,18 @@ class DemandasTests(unittest.TestCase):
             self.assertEqual(ws["A4"].value, "1 · Drenagem da Rua 1")
             self.assertEqual(ws["D3"].value, "4 · Sem dono")
 
+    def test_abas_infraestrutura_e_civil(self):
+        linhas = [linha("1", "m1", "Drenagem"), linha("2", "m2", "Escola"), linha("3", "", "Sem dono")]
+        equipe = {"m1": {"area": "Infraestrutura"}, "m2": {"area": "Civil"}, "m9": {"area": "Gerência"}}
+        with TemporaryDirectory() as tmp:
+            destino = Path(tmp) / "d.xlsx"
+            SP.planilha_demandas(linhas, equipe, {}, "GEREST", datetime(2026, 12, 14), destino)
+            wb = load_workbook(destino)
+            self.assertEqual(wb.sheetnames, ["Infraestrutura", "Civil"])
+            self.assertEqual([c.value for c in wb["Infraestrutura"][1]], ["m1", "m9", "Sem responsável"])
+            self.assertEqual([c.value for c in wb["Civil"][1]], ["m2"])
+            self.assertEqual(wb["Civil"]["A3"].value, "2 · Escola")
+
     def test_so_chefia_da_caixa_ve(self):
         cadastro = {"usuarios": {"5": {"nivel": "servidor"}, "6": {"nivel": "gerente"}}}
         with patch.object(US, "ler_usuarios", return_value=cadastro), \
