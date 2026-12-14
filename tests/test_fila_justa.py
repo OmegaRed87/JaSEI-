@@ -100,7 +100,7 @@ class FilaJustaTests(BaseF4):
                 self.assertFalse(AN.ler_fila_da_noite())
                 self.assertFalse(AN.ler_triagens_antigas())
 
-    def test_profundas_reais_ignoram_estoque_e_triagem_sem_motivo_para_voltar(self):
+    def test_profundas_reais_ignoram_so_o_estoque(self):
         estoque = self.processo("DIRPPO", 1)
         solta = self.processo("DIRPPO", 2)
         corrigida = self.processo("DIRPPO", 3)
@@ -125,17 +125,17 @@ class FilaJustaTests(BaseF4):
             })
             N._gravar_json_atomico(RT.arq_profundas(), {RT.so_digitos(reapresentada): {"ids": ["velho"]}})
         self.mock(AN.etapas, "ler", side_effect=lambda n, _: {"versao": 1} if n == retomada else {})
-        esperadas = {corrigida, retomada, reapresentada, completa}
+        esperadas = {solta, corrigida, retomada, reapresentada, completa}   # 13/12 dono: triagem comum aprofunda
         RT.invalidar_fila_profundas()
         self.addCleanup(RT.invalidar_fila_profundas)
         self.assertEqual({n for _, n in RT.candidatos_minuciosa()}, esperadas)
-        self.assertEqual(RT.aprofundar_ate_o_fim(Mock()), (4, 4))
+        self.assertEqual(RT.aprofundar_ate_o_fim(Mock()), (5, 5))
         self.assertEqual({n for _, n, _ in self.passos}, esperadas)
         self.assertTrue(all(c.kwargs["comando"] == "analisar-minucioso.md"
                             for c in AN.analisar_processo_agora.call_args_list))
         with U.usar("DIRPPO"):
             self.assertFalse(RT._candidato_profunda_ainda_pendente(estoque))
-            self.assertFalse(RT._candidato_profunda_ainda_pendente(solta))
+            self.assertFalse(RT._candidato_profunda_ainda_pendente(solta))   # já aprofundada acima
 
     def test_migracao_exige_20_no_segundo_sem_idade_minima(self):
         hoje = datetime.fromisoformat(INICIO) + timedelta(hours=10)

@@ -1231,8 +1231,6 @@ def _minuciosa_de_fundo_com_vaga(numero, origem):
         reapresentado = (reg and projeto_novo(reg, ler_profundas())
                          if profundidade in ("triagem", "minuciosa") else False)
         if (estado == "esgotada" or not atual
-                or (profundidade == "triagem" and not (
-                    estado or reapresentado or so_digitos(numero) in correcoes_pendentes()))
                 or (profundidade == "minuciosa" and not (estado or reapresentado))):
             return "pulado"                       # já feita (por outra via) ou sem análise base
         FUNDO["chave"] = _chave_processo(numero)
@@ -2000,7 +1998,8 @@ def _chave_candidato_profunda(pasta, recente, corrigidos, profundas, interrompid
         profundidade in ("triagem", "minuciosa") and bool(projeto_novo(reg_recente, profundas)))
     if (profunda or digitos in interrompidas) and not volta:
         return None
-    if not volta and (profundidade == "triagem" or a.get("economica") or AN.somente_registros_distribuicao(a)):
+    # 13/12/2026 (dono): "aprofundar todos quando possível": só o estoque de antigas fica fora (acima)
+    if not volta and (a.get("economica") or AN.somente_registros_distribuicao(a)):
         return None
     grupo, prazo, dias = AN.chave_fila(a, reg_recente)
     tecnica = a.get("classificacao") in N.CLASSES_PROFUNDA_AUTO
