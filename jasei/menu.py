@@ -156,7 +156,7 @@ MENUS = {
     # 2026-12-06.1 (dono): mesmos nomes nas duas telas de desempenho.
     "estatisticas": ("📊 <b>Estatísticas</b> · caixa {CAIXA}\n\nConsulte a movimentação no SEI.",
                      [[N.b("📊 Meu desempenho", "go:meudes"), N.b("📍 Da caixa (equipe)", "du:30")],
-                      [N.b("📊 Planilha", "go:planilha")],
+                      [N.b("📊 Planilha da caixa", "go:planilha_ja")],
                       [N.b("🏠 Início", "aj:inicio")]]),
     # 2026-12-06.6 (dono): distingue Recém-chegados de Novidades e reúne Meus processos na Caixa.
     "caixa": ("📥 <b>Caixa</b>\n\n"
@@ -177,7 +177,7 @@ MENUS = {
                     [N.b("◀️ Voltar", "aj:caixa"), N.b("🏠 Início", "aj:inicio")]]),
     "desempenho": ("📊 <b>Desempenho</b>\n\nConsulte a movimentação no SEI e os relatórios da caixa {CAIXA}.",
                    [[N.b("📊 Meu desempenho", "go:meudes"), N.b("📍 Da caixa (equipe)", "go:desempenho")],
-                    [N.b("📊 Planilha", "go:planilha")],
+                    [N.b("📊 Planilha da caixa", "go:planilha_ja")],
                     [N.b("◀️ Admin", "aj:admin"), N.b("🏠 Início", "aj:inicio")]]),
     # 2026-12-06.1 (dono): manutenção no Sistema e parada geral em linha isolada.
     "admin": ("🔒 <b>Administração</b>\n\nGerencie o acesso e acompanhe o trabalho.",
@@ -438,6 +438,8 @@ def mostrar_menu(nome="inicio", msg_id=None):
                      else botao for botao in acoes]
         if nome == "caixa" and US.multiunidade(chat):
             acoes.append(BOTAO_CAIXAS)
+        if nome in ("estatisticas", "desempenho") and US.pode_ver_demandas(chat, sei_unidades.ativa()):
+            acoes.append(N.b("👥 Demandas por servidor", "dsv:planilha"))   # 14/12 (dono): só gerência e diretoria
         if nome == "caixa" and US.pode_distribuir(chat, sei_unidades.ativa()):
             acoes.insert(0, N.b("🗂️ Distribuir processos", "dca:abrir"))
         if nivel == "admin" and nome == "acompanhar":

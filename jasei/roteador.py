@@ -438,6 +438,9 @@ def tratar_botao(cq):
     if acao == "dca":
         DIST.tratar_botao(resto, msg_id)
         return
+    if acao == "dsv":
+        N.em_thread(CM.gerar_e_enviar_demandas)
+        return
     if dado == "aj:inicio" or acao == "go":
         PJ.sair(chat)
     if acao == "pjv":

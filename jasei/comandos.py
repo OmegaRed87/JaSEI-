@@ -574,6 +574,30 @@ def perguntar_planilha():
                                                    [N.b("🔄 Atualizar a caixa antes", "go:planilha_atualizar")]]})
 
 
+def gerar_e_enviar_demandas():
+    """14/12/2026 (dono): planilha de uma aba com as demandas de cada servidor (gerência e diretoria da caixa)."""
+    import sei_planilha
+
+    chat, sigla = N.chat_atual(), sei_unidades.ativa()
+    if not US.pode_ver_demandas(chat, sigla):
+        US.avisar_bloqueio("dsv:planilha")
+        return
+    quando = ultima_leitura_caixa()
+    with tempfile.TemporaryDirectory(prefix="jasei-demandas-") as pasta:
+        diretorio = Path(pasta)
+        try:
+            ok = sei_planilha.main(pode_ver=US.filtro_exportacao(chat), diretorio=diretorio, argv=[], demandas=True) == 0
+        except Exception as e:
+            ok = False
+            print(f"planilha de demandas: {e}")
+        planilha = next(diretorio.glob("Demandas por servidor *.xlsx"), None)
+        if not ok or planilha is None:
+            N.enviar("⚠️ Não consegui gerar a planilha de demandas por servidor. Tente de novo em alguns minutos.")
+            return
+        N.enviar_arquivo(planilha, f"👥 Demandas por servidor · caixa {sigla} · atribuições da leitura de "
+                                   f"{quando_texto(quando) if quando else 'data desconhecida'}")
+
+
 def gerar_e_enviar_planilha(legenda_extra=""):
     import sei_planilha
 

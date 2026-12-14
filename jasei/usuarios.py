@@ -74,6 +74,14 @@ def recebe_relatorios(u, *, caixa=None):
             and (caixa or u.get("lotacao")) in caixas_da_lotacao(u))
 
 
+def pode_ver_demandas(chat, sigla):
+    """14/12/2026 (dono): a planilha de demandas por servidor é só da gerência e da diretoria da caixa."""
+    if chat == N.CHAT_ID:
+        return True
+    cadastro = ler_usuarios()
+    return not cadastro.get("_ilegivel") and recebe_relatorios(cadastro["usuarios"].get(str(chat), {}), caixa=sigla)
+
+
 def pode_distribuir(chat, sigla):
     equipe, _ = sei_unidades.equipe(sigla)
     if not equipe or not sei_unidades.marcadores(sigla):
@@ -351,6 +359,8 @@ def ferramenta_bloqueada(botao):
 
 
 def permitido(nivel, comando="", texto="", botao=""):
+    if botao.startswith("dsv:"):
+        return pode_ver_demandas(N.chat_atual(), sei_unidades.ativa())
     if comando == "/distribuir" or botao.startswith("dca:"):
         return pode_distribuir(N.chat_atual(), sei_unidades.ativa())
     if ferramenta_bloqueada(botao):             # vale também para o admin: a função não existe nesta caixa

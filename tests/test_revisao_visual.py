@@ -71,6 +71,7 @@ class MenusVisuaisTests(unittest.TestCase):
               patch.object(US, "multiunidade", return_value=False) as multiunidade,
               patch.object(US, "unidades_do_chat", return_value=[]),
               patch.object(US, "pode_distribuir", return_value=False),   # 🗂️ só para a chefia; desenho base
+              patch.object(US, "pode_ver_demandas", return_value=False),   # 👥 só gerência/diretoria; desenho base
               patch.object(US, "nivel_de") as nivel,
               patch.object(MN.R, "ler_acomp", return_value={"processos": {}}),
               patch.object(MN.R, "linhas_afastamentos_inicio", return_value=""),

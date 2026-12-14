@@ -727,7 +727,51 @@ def aba_leia_me(ws):
     estilizar_tabela(ws, 2, len(notas) + 1, "9E9E9E")
 
 
-def main(*, pode_ver=None, diretorio=None, argv=None):
+def nome_demandas(unidade, gerada):
+    return f"Demandas por servidor {unidade} {gerada:%d-%m-%y}.xlsx"
+
+
+def planilha_demandas(linhas, equipe, nomes, unidade, gerada, destino):
+    """14/12/2026 (dono): uma aba, uma coluna por servidor, o serviço de cada processo em poucas palavras."""
+    grupos = defaultdict(list)
+    for linha in linhas:
+        grupos[linha["_matricula"]].append(linha)
+    servidores = sorted((m for m in grupos if m), key=lambda m: (-len(grupos[m]), nome_servidor(m, nomes).casefold()))
+    servidores += [m for m in sorted(equipe, key=lambda m: nomes.get(m, m).casefold())
+                   if m not in grupos and equipe[m].get("usa_sei") is not False]
+    colunas = servidores + ([""] if grupos.get("") else [])
+    wb = Workbook()
+    ws = wb.active
+    ws.title = "Demandas"
+    cab = PatternFill("solid", fgColor="DDE5F0")
+    for c, matricula in enumerate(colunas, 1):
+        nome = nomes.get(matricula) or matricula if matricula else "Sem responsável"
+        info = (equipe.get(matricula) or {}).get("especialidade", "") if matricula else ""
+        qtd = len(grupos.get(matricula, []))
+        for linha, valor, fonte in ((1, nome, Font(name="Arial", size=10, bold=True)),
+                                    (2, f"{info} · {qtd}" if info else str(qtd), Font(name="Arial", size=9, italic=True))):
+            celula = ws.cell(linha, c, valor)
+            celula.font, celula.fill = fonte, cab
+            celula.alignment = Alignment(wrap_text=True, vertical="top")
+        ws.column_dimensions[get_column_letter(c)].width = 34
+        for i, l in enumerate(sorted(grupos.get(matricula, []), key=lambda l: (ordem_prioridade(l), -l["_dias"])), 3):
+            servico = curto(l["Pedido (em poucas palavras)"] or l.get("_assunto") or l["_pedido"]
+                            or l["Classificação"], 60)
+            celula = ws.cell(i, c, f"{l['Processo']} · {servico}" if servico else l["Processo"])
+            celula.font = Font(name="Arial", size=10)
+            celula.alignment = Alignment(wrap_text=True, vertical="top")
+    ws.cell(3 + max((len(v) for v in grupos.values()), default=0) + 1, 1,
+            f"Caixa {unidade} · atribuições da última leitura do SEI · gerada em {gerada:%d/%m/%Y %H:%M}. "
+            "Cada coluna em ordem de prioridade.").font = Font(name="Arial", size=9, italic=True)
+    ws.row_dimensions[2].height = 30
+    ws.freeze_panes = "A3"
+    with caminho_atomico(destino) as temporario:
+        wb.save(temporario)
+    print(f"Planilha salva em: {destino}")
+    return 0
+
+
+def main(*, pode_ver=None, diretorio=None, argv=None, demandas=False):
     caixa = sei_unidades.raiz() / "caixa"
     dias = sorted(p.name for p in caixa.iterdir() if p.is_dir() and data(p.name, "%Y-%m-%d")
                   and len(p.name) == 10) if caixa.exists() else []
@@ -850,6 +894,11 @@ def main(*, pode_ver=None, diretorio=None, argv=None):
             "_dias": dias_na_unidade,
             "_pasta": str(arq.parent), "_sem_dados": not r.get("andamentos")})
     linhas.sort(key=lambda l: (bool(l["_matricula"]), ordem_prioridade(l), -l["_dias"]))
+    if demandas:      # chefia vê os nomes: é a distribuição da própria equipe
+        for l in linhas:
+            l["Pedido (em poucas palavras)"] = l["Pedido (em poucas palavras)"] or l["_assunto"]
+        return planilha_demandas(linhas, equipe, nomes, unidade, gerada,
+                                 (diretorio or pasta_dia) / nome_demandas(unidade, gerada))
 
     arq_sairam = pasta_dia / "_sairam.json"
     try:
