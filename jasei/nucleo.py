@@ -466,6 +466,30 @@ def _arq_adiadas():
     return BASE / "estado" / "_adiadas_bom_dia.json"
 
 
+def arq_chats_sem_envio():
+    return BASE / "estado" / "_chats_sem_envio.json"
+
+
+def _sem_envio(metodo, dados):
+    """14/12/2026 (dono): chat que o Telegram não acha mais fica sem receber nada até a pessoa escrever de novo."""
+    if not metodo.startswith("send"):
+        return False
+    try:
+        return str((dados or {}).get("chat_id")) in json.loads(arq_chats_sem_envio().read_text(encoding="utf-8"))
+    except (OSError, ValueError, TypeError):
+        return False
+
+
+def liberar_envio(chat):
+    """A pessoa escreveu ao robô: volta a receber."""
+    try:
+        chats = json.loads(arq_chats_sem_envio().read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return
+    if str(chat) in chats:
+        _gravar_json_atomico(arq_chats_sem_envio(), [c for c in chats if c != str(chat)])
+
+
 def _adiar_ate_o_bom_dia(metodo, dados):
     if not metodo.startswith("send") or metodo == "sendChatAction" or getattr(ATUAL, "sem_adiar", False):
         return False
@@ -535,6 +559,8 @@ def api(metodo, dados=None, arquivo=None, timeout=70, campo="document"):
                        if Path(q.filename).name.startswith("test_")), "?")
         print(f"TELEGRAM_BLOQUEADO_EM_TESTE {metodo} {origem}", file=sys.stderr)
         raise OSError("Telegram bloqueado nos testes")
+    if _sem_envio(metodo, dados):
+        return {"ok": True, "result": {}}         # descartado: nada fica guardado para depois
     if _adiar_ate_o_bom_dia(metodo, dados):
         return _guardar_adiada(metodo, dados, arquivo, timeout, campo)
     caminho = f"/bot{TOKEN}/{metodo}"

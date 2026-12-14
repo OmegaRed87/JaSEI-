@@ -69,6 +69,7 @@ def tratar(msg):
         return
     if msg.get("chat", {}).get("type", "private") != "private":
         return                                   # só conversas individuais (nada de grupos)
+    N.liberar_envio(chat)
     texto_digitado = msg.get("text") or ""
     etapa = (N.ESPERAS.get(chat) or {}).get("acao")
     secreta = etapa in ETAPAS_SECRETAS
