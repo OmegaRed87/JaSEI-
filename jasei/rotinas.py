@@ -1352,7 +1352,7 @@ def _alvo_da_queima_diurna():
                               for n in AN.pendentes_da_noite() if disponivel(unidade, n, comando))
     if candidatos:
         return min(candidatos, key=lambda item: item[0])[1:]
-    for unidade in unidades:
+    for unidade in ([] if (N.BASE / "estado" / "_pausar_triagens_antigas").exists() else unidades):   # 14/12 pausa
         with sei_unidades.usar(unidade):
             inscritas = AN.inscrever_triagens_antigas(com_chave=True)
             candidatos.extend((chave, unidade, n, comando) for chave, n in inscritas

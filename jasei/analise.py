@@ -3662,7 +3662,8 @@ def cartoes_da_leve(novos, triados):
 def analisar_fila_da_noite(*, tarefa_ocupada=False, recuperacao_diurna=False, progresso=None):
     """Rotina: analisa os processos que a conferência leve coletou de dia e deixou para a noite."""
     novas = {}
-    if not recuperacao_diurna:
+    # 14/12/2026 (dono, madrugada): estado/_pausar_triagens_antigas suspende a inscrição em massa até a fila justa
+    if not recuperacao_diurna and not (N.BASE / "estado" / "_pausar_triagens_antigas").exists():
         try:
             novas = {n: chave for chave, n in inscrever_triagens_antigas(com_chave=True, ordenar=False)}
         except Exception as e:
