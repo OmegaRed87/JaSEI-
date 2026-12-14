@@ -45,6 +45,7 @@ class QueimaDiurnaTests(unittest.TestCase):
         self.trocar(RT, "ROTINA", {})
         self.trocar(RT, "MINUC", {"ativa": False})
         self.trocar(RT, "RECUSAS_QUEIMA_DIURNA", {})
+        self.trocar(RT, "ULTIMA_CAIXA_TRIAGEM_DIURNA", None)
         self.trocar(RT.CM, "unidades_coletadas", return_value=["GEREST"])
         self.trocar(RT.CM, "fundo_pausado_ate", return_value=0)
         self.trocar(AN, "rotina_estendida", return_value=None)
@@ -452,3 +453,29 @@ class QueimaDiurnaTests(unittest.TestCase):
         finally:
             N.tarefa.liberar()
         executar.assert_not_called()
+
+    def test_rodizio_diurno_retorna_ao_estoque_ja_inscrito(self):
+        self.trocar(RT.CM, "unidades_coletadas", return_value=["GEREST", "GERCON"])
+        execucoes = []
+        for unidade, dias in (("GEREST", 100), ("GERCON", 1)):
+            with sei_unidades.usar(unidade):
+                for numero, idade in ((NUMERO, dias), (OUTRO, dias + 1)):
+                    pasta = self.coletado(numero, dias_na_unidade=idade)
+                    self.publicar(pasta, "triagem")
+                    estado = N.modulo_resumo()._arquivo_estado_processo(numero)
+                    N._gravar_json_atomico(estado, {"numero": numero, "em_caixa": True, "pasta": str(pasta)})
+                self.assertEqual(AN.inscrever_triagens_antigas(), [OUTRO, NUMERO])
+
+        def analisar(numero, **_):
+            unidade = sei_unidades.ativa()
+            execucoes.append((unidade, numero))
+            self.publicar(self.pastas[unidade, numero])
+            return True, ""
+
+        self.trocar(AN, "analisar_processo_agora", side_effect=analisar)
+        self.trocar(RT, "candidatos_minuciosa", return_value=[])
+        self.trocar(pedido_curto, "preencher_pedidos_curtos")
+        for _ in range(4):
+            self.assertTrue(RT.queima_diurna(CONTAS))
+        self.assertEqual(execucoes, [("GEREST", OUTRO), ("GERCON", OUTRO),
+                                     ("GEREST", NUMERO), ("GERCON", NUMERO)])

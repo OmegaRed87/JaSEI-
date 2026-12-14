@@ -295,7 +295,7 @@ class NoiteF4(BaseF4):
 
     def test_pre_checa_fila_uma_vez_sem_abrir_painel_quando_nenhuma_conta_cabe(self):
         entradas = {NUMERO: "2026-12-09T22:00:00", PRIMEIRA: "2026-12-09T22:00:00"}
-        fila = self.gravar("fila.json", {"processos": entradas})
+        fila = self.gravar("fila.json", {"processos": entradas, "triagens_separadas": True})
         self.mock(AN, "arq_fila_noite", return_value=fila)
         self.mock(AN, "inscrever_triagens_antigas", return_value=[])
         self.gravar("dados.json", {"numero": NUMERO})
@@ -332,8 +332,11 @@ class NoiteF4(BaseF4):
         (pastas[NUMERO] / "analise.json").write_text(json.dumps({"profundidade": "triagem", "pedido": "Pedido"}))
         self.assertEqual(AN.inscrever_triagens_antigas(), [NUMERO])
         self.assertEqual(set(self.falhas_dos_itens("fila")), set(entradas))
+        self.assertIn(NUMERO, AN.ler_triagens_antigas())
 
-        N._gravar_json_atomico(AN.arq_fila_noite(), {"processos": {**AN.ler_fila_da_noite(), **entradas}})
+        AN.guardar_para_a_noite([NUMERO])
+        N._gravar_json_atomico(AN.arq_fila_noite(), {"triagens_separadas": True,
+                                                  "processos": {**AN.ler_fila_da_noite(), **entradas}})
         self.mock(AN, "pasta_do_processo", side_effect=pastas.get)
         analisar = self.mock(AN, "analisar_processo_agora", return_value=(True, ""))
         AN.analisar_fila_da_noite(tarefa_ocupada=True)

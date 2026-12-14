@@ -124,7 +124,8 @@ def _maquina(base):
     if temperaturas:
         amostra["temperatura"] = max(temperaturas)
     filas = [base / "estado", *(p / "estado" for p in (base / "unidades").glob("*") if p.is_dir())]
-    amostra["fila"] = sum(len(_ler_json(p / "_analisar_a_noite.json").get("processos") or {}) for p in filas)
+    amostra["fila"] = sum(len((_ler_json(p / "_analisar_a_noite.json").get("processos") or {}).keys()
+                              | (_ler_json(p / "_triagens_antigas.json").get("processos") or {}).keys()) for p in filas)
     return amostra
 
 

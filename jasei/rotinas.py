@@ -21,7 +21,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 import uuid
-from collections import Counter
+from collections import Counter, deque
 from datetime import date, datetime, timedelta
 from itertools import islice
 from pathlib import Path
@@ -155,7 +155,7 @@ ROTINA_TRAVA = threading.RLock()
 RETOMANDO_IA = threading.Lock()
 ETAPAS_ROTINA = {"varredura": "1. varredura completa das caixas", "analise": "2. análise dos processos novos e alterados",
                  "saidas": "3. conferência das saídas", "profundas": "4. análises aprofundadas",
-                 "pontos": "5. conferência dos pontos"}
+                 "triagens_antigas": "5. triagens antigas", "pontos": "6. conferência dos pontos"}
 RETOMADA = {"id": 0, "msg": None, "escolhido": False}
 
 
@@ -186,7 +186,7 @@ def gravar_rotina(**campos):
         ROTINA.update(campos)
         campos = ("ultima", "em_curso", "etapa", "inicio", "parou_em", "recuperada", "recuperacao_em_curso",
                   "espera_ia", "espera_fundo_ia", "espera_continua_ia", "saidas_feitas", "caixas_feitas",
-                  "revisoes_por_caixa", "revisoes_validas", "revisoes_alertas")
+                  "revisoes_por_caixa", "revisoes_validas", "revisoes_alertas", "ultima_caixa_triagem_antiga")
         _gravar_estado_rotina({k: ROTINA.get(k, "") for k in campos})
 
 
@@ -215,7 +215,7 @@ def espera_rotina_ativa(espera):
     if not espera:
         return False
     etapa = espera.get("etapa")
-    if etapa in ("varredura", "analise", "novidades", "fila"):
+    if etapa in ("varredura", "analise", "novidades", "fila", "triagens_antigas"):
         return True
     tarefa = {"triagem": "triagem", "saidas": "revisao", "profundas": "minuciosa", "pontos": "conferencia"}.get(etapa)
     return bool(tarefa and AN.piloto.no_piloto(tarefa))
@@ -263,7 +263,7 @@ def adiar_fila_sem_ia(espera, etapa):
     # 13/12/2026 (dono): uma fila chamada de dia fora da rotina não abre uma nova noite de recusa.
     with ROTINA_TRAVA:
         noite = ROTINA.get("ultima") if ROTINA.get("em_curso") else None
-        if noite:
+        if noite and etapa != "triagens_antigas":
             grupo = "profundas" if etapa == "profundas" else "caixas"
             repescar = set(ROTINA.get("repescar") or [])
             if grupo not in repescar:
@@ -1328,10 +1328,17 @@ def contas_da_queima_diurna(agora):
 
 
 RECUSAS_QUEIMA_DIURNA = {}
+ULTIMA_CAIXA_TRIAGEM_DIURNA = None
+
+
+def _ordem_triagens_antigas(unidades, ultima):
+    if ultima not in unidades:
+        return unidades
+    inicio = unidades.index(ultima) + 1
+    return unidades[inicio:] + unidades[:inicio]
 
 
 def _alvo_da_queima_diurna():
-    # 13/12/2026 (dono): termina a fila guardada de todas as caixas antes de inscrever triagens antigas.
     agora = datetime.now()
     for alvo, ate in list(RECUSAS_QUEIMA_DIURNA.items()):
         if ate <= agora:
@@ -1346,19 +1353,18 @@ def _alvo_da_queima_diurna():
     candidatos = []
     for unidade in unidades:
         with sei_unidades.usar(unidade):
+            AN.inscrever_triagens_antigas(ordenar=False)
             retirados = AN.retirar_resolvidos_da_fila(AN.ler_fila_da_noite())
             resolvidos.update((unidade, so_digitos(n)) for n in retirados)
             candidatos.extend((AN.chave_fila_processo(n), unidade, n, comando)
                               for n in AN.pendentes_da_noite() if disponivel(unidade, n, comando))
     if candidatos:
         return min(candidatos, key=lambda item: item[0])[1:]
-    for unidade in unidades:
+    for unidade in _ordem_triagens_antigas(unidades, ULTIMA_CAIXA_TRIAGEM_DIURNA):
         with sei_unidades.usar(unidade):
-            inscritas = AN.inscrever_triagens_antigas(com_chave=True)
-            candidatos.extend((chave, unidade, n, comando) for chave, n in inscritas
-                              if (unidade, n, comando) not in RECUSAS_QUEIMA_DIURNA)
-    if candidatos:
-        return min(candidatos, key=lambda item: item[0])[1:]
+            for numero, _ in AN.triagens_antigas_pendentes():
+                if (unidade, numero, comando) not in RECUSAS_QUEIMA_DIURNA:
+                    return unidade, numero, comando
     comando = "analisar-minucioso.md"
     for unidade, numero in candidatos_minuciosa():
         # 13/12/2026 (dono): retirar um processo já analisado da fila dispensa IA nessa passagem.
@@ -1371,17 +1377,26 @@ def _alvo_da_queima_diurna():
 
 
 def _analisar_na_queima(unidade, numero, comando, restricoes):
+    global ULTIMA_CAIXA_TRIAGEM_DIURNA
     trava = trava_processo(numero)
     if not trava.acquire(blocking=False):
         return False
     quando = None
+    antiga = False
     try:
         if not AN.pasta_em_caixa(numero):
             return False
         if comando == "analisar-processo.md":
             quando = AN.ler_fila_da_noite().get(numero)
+            if quando is None:
+                quando = AN.ler_triagens_antigas().get(numero)
+                antiga = quando is not None
+                if antiga and not AN.so_triagem(numero):
+                    return False
             if quando is None or AN._fila_noite_validada(numero, quando):
                 return False
+            if antiga:
+                ULTIMA_CAIXA_TRIAGEM_DIURNA = unidade
         ok, erro = AN.analisar_processo_agora(numero, comando=comando, processo_travado=True, restricoes=restricoes)
         avancou = erro == "parcial"     # 13/12/2026 (Astra): lote da profunda com progresso volta em 20 s, não em 5 min
         if isinstance(erro, AN.EsperaIA):
@@ -1390,7 +1405,10 @@ def _analisar_na_queima(unidade, numero, comando, restricoes):
             RECUSAS_QUEIMA_DIURNA[unidade, numero, comando] = next(
                 (ate for ate in prazos if ate is not None and ate > agora), agora + timedelta(minutes=30))
         if ok and quando is not None:
-            AN.retirar_resolvidos_da_fila({numero: quando})
+            if antiga:
+                AN.retirar_triagem_antiga(numero, quando)
+            else:
+                AN.retirar_resolvidos_da_fila({numero: quando})
     finally:
         trava.release()
     if (ok and AN.pasta_em_caixa(numero)):
@@ -2079,6 +2097,68 @@ def aprofundar_ate_o_fim(painel):
     return feitos, total
 
 
+def analisar_triagens_antigas():
+    """Usa uma vaga por unidade em cada volta do rodízio."""
+    if not N.ANALISE_ATIVA or not AN.dentro_da_rotina(margem_min=5):
+        return
+    unidades = _ordem_triagens_antigas(CM.unidades_coletadas(), ROTINA.get("ultima_caixa_triagem_antiga"))
+    filas = deque()
+    for unidade in unidades:
+        with sei_unidades.usar(unidade):
+            if pendentes := AN.triagens_antigas_pendentes():
+                filas.append((unidade, deque(pendentes)))
+    if not filas or N.tarefa_interrompida() or not AN.dentro_da_rotina(margem_min=5):
+        return
+    if AN.checar_cota_fila("triagens_antigas"):
+        return
+    painel = N.Painel("Rotina da noite · triagens antigas", "🌙")
+    N.tarefa.painel = painel
+    feitos = 0
+
+    def parar():
+        return (N.tarefa_interrompida() or not ROTINA.get("em_curso")
+                or not AN.dentro_da_rotina(margem_min=5))
+
+    while filas and not parar() and FP.ceder(N.tarefa, parar):
+        unidade, fila = filas.popleft()
+        numero, inscricao = fila.popleft()
+        if fila:
+            filas.append((unidade, fila))
+        with sei_unidades.usar(unidade):
+            try:
+                with trava_processo(numero):
+                    if parar():
+                        break
+                    if (AN.ler_triagens_antigas().get(numero) != inscricao
+                            or not AN.pasta_em_caixa(numero) or not AN.so_triagem(numero)):
+                        continue
+                    gravar_rotina(ultima_caixa_triagem_antiga=unidade)
+                    painel.atualizar(None, etapa="Analisando triagens antigas", detalhe=f"{unidade} · {numero}",
+                                     forcar=True)
+                    fila_anterior = getattr(N.ATUAL, "fila_da_noite", False)
+                    N.ATUAL.fila_da_noite = True
+                    try:
+                        ok, detalhe = AN.analisar_processo_agora(numero, painel, processo_travado=True)
+                    except AN.EsperaIA as espera:
+                        ok, detalhe = False, espera
+                    finally:
+                        N.ATUAL.fila_da_noite = fila_anterior
+                if isinstance(detalhe, AN.EsperaIA):
+                    detalhe.etapa = "triagens_antigas"
+                    adiar_fila_sem_ia(detalhe, detalhe.etapa)
+                elif ok:
+                    AN.retirar_triagem_antiga(numero, inscricao)
+                    feitos += 1
+                    N.evento("rotina", etapa="triagem_antiga_concluida", unidade=unidade, processo=numero)
+                else:
+                    evento_falha_item_noite("triagens_antigas", numero, detalhe)
+            except Exception as falha:
+                evento_falha_item_noite("triagens_antigas", numero, falha)
+            finally:
+                N.tarefa.consumir_parada_local()
+    painel.concluir(f"Análises de triagens antigas concluídas: {feitos}.")
+
+
 def ocupar_na_rotina(nome):
     """Rotina da noite: espera a vaga ficar livre e a ocupa de verdade. Antes escrevia tarefa.nome por cima de quem
     estivesse: a rotina e o pedido de um usuário rodavam juntos e o fim de um soltava a vaga do outro.
@@ -2148,8 +2228,9 @@ def _rotina_noturna():
            "2. Enquanto a próxima caixa é lida, análise da caixa já varrida, uma por vez. Inclui novidades, pendentes do dia e processos sem análise.\n"
            "3. Conferência dos processos que saíram da caixa\n"
            "4. Análises aprofundadas\n"
-           "5. Conferência dos pontos levantados no Pensar junto\n"
-           "6. Autodiagnóstico e limpeza de arquivos (resultado no resumo final)\n\n"
+           "5. Análise das triagens antigas em rodízio entre as caixas\n"
+           "6. Conferência dos pontos levantados no Pensar junto\n"
+           "7. Autodiagnóstico e limpeza de arquivos (resultado no resumo final)\n\n"
            + texto_limites, html=True)
     varrer_na_rotina()
 
@@ -2407,6 +2488,11 @@ def montar_resumo_noite(inicio, fim, eventos, registro, uso_inicio, *, saidas, p
     if analises:
         cab += [f"• Concluídas: {resultados['ok']}", f"• Parciais: {resultados['parcial']}",
                 f"• Com erro: {resultados['erro']}"]
+    antigas = Counter(e["unidade"] for e in eventos_rotina if e.get("tipo") == "rotina"
+                      and e.get("etapa") == "triagem_antiga_concluida" and e.get("unidade"))
+    if antigas:
+        cab += ["", "Triagens antigas concluídas por unidade",
+                *(f"• {N.esc(unidade)}: {qtd}" for unidade, qtd in sorted(antigas.items()))]
     cab += ["", f"📤 Saídas conferidas: {saidas}", f"⚠️ Com ponto de atenção: {problemas}",
             f"⏳ Na fila para as próximas noites: {fila}"]
     ultima_espera = next((e for e in reversed(eventos_rotina) if e.get("tipo") == "uso_noite_parada"
@@ -2468,10 +2554,8 @@ def _revisar_saidas_da_noite(noite, *, retomar):
     return rev, problemas
 
 
-def rotina_continuar(pular_saidas=False, *, da_fila=False, pular_profundas=False):
-    """Depois da varredura e da análise da caixa: verifica as saídas e faz análises profundas até ROTINA_FIM.
-    Se o limite do plano do Claude acabar, rodar_claude espera e tenta de novo de 10 em 10 minutos.
-    pular_saidas: retomada depois de reiniciar já na etapa das profundas."""
+def rotina_continuar(pular_saidas=False, *, da_fila=False, pular_profundas=False, pular_triagens_antigas=False):
+    """Depois das caixas, confere as saídas, roda as profundas e usa a sobra nas triagens antigas."""
     if not ROTINA["em_curso"] or (ROTINA.get("analisando_caixas") and not da_fila):
         return
     N.ATUAL.chat = N.CHAT_ID
@@ -2514,10 +2598,13 @@ def rotina_continuar(pular_saidas=False, *, da_fila=False, pular_profundas=False
             else:
                 painel.concluir(f"{N.plural(minuc, 'análise aprofundada feita', 'análises aprofundadas feitas')}; "
                                 f"{max(total - minuc, 0)} na fila para as próximas noites.{aviso}")
+            _repescar_sem_ia()
+        if not pular_triagens_antigas and not N.tarefa_interrompida() and ROTINA.get("em_curso"):
+            gravar_rotina(etapa="triagens_antigas")
+            analisar_triagens_antigas()
         if not N.tarefa_interrompida() and ROTINA.get("em_curso"):   # revisor: não pula o fim da rotina
             gravar_rotina(etapa="pontos")
             PZ.conferir_pontos_da_noite()
-        _repescar_sem_ia()
         rev = ROTINA.get("revisoes_validas") or rev
         problemas = ROTINA.get("revisoes_alertas") or problemas
         if N.tarefa_interrompida() or not ROTINA.get("em_curso"):
@@ -2790,7 +2877,9 @@ def _retomar_espera_ia(espera):
             analisar_caixas_na_rotina(noite_completa=noite if etapa == "varredura" else None,
                                       preparar=preparar_sei_da_noite if etapa == "varredura" else None)
         else:
-            rotina_continuar(pular_saidas=etapa in ("profundas", "pontos"), pular_profundas=etapa == "pontos")
+            rotina_continuar(pular_saidas=etapa in ("profundas", "triagens_antigas", "pontos"),
+                             pular_profundas=etapa in ("triagens_antigas", "pontos"),
+                             **({"pular_triagens_antigas": True} if etapa == "pontos" else {}))
     except Exception as erro:
         N.evento("erro", onde="retomada da rotina", erro=repr(erro)[:300])
         if ROTINA.get("em_curso"):
@@ -3026,7 +3115,8 @@ def noite_pendente(agora=None):
         return noite if RECUPERACAO.get("noite") != noite else None
     if rot.get("recuperada") == marca or (rot.get("ultima") == marca and rot.get("etapa") == "fim"):
         return None
-    if rot.get("ultima") == marca and (rot.get("parou_em") or rot.get("etapa")) in ("saidas", "profundas", "pontos"):
+    if (rot.get("ultima") == marca
+            and (rot.get("parou_em") or rot.get("etapa")) in ("saidas", "profundas", "triagens_antigas", "pontos")):
         return None                              # varredura e análise feitas; as profundas seguem de dia, pela cota
     return noite
 
@@ -3174,6 +3264,7 @@ def _restaurar_esperas_ia(rot):
             return
         ROTINA["esperas_carregadas"] = True
         for campo in ("saidas_feitas", "caixas_feitas", "revisoes_por_caixa", "revisoes_validas", "revisoes_alertas",
+                      "ultima_caixa_triagem_antiga",
                       "espera_fundo_ia", "espera_continua_ia"):
             if campo in rot:
                 ROTINA[campo] = rot[campo]
@@ -3282,7 +3373,8 @@ def retomar_depois_de_reiniciar(ex, rot):
 
 def botoes_retomada(etapa):
     ordem = list(ETAPAS_ROTINA)
-    curto = {"varredura": "varredura", "analise": "análise", "saidas": "saídas", "profundas": "aprofund.", "pontos": "pontos"}
+    curto = {"varredura": "varredura", "analise": "análise", "saidas": "saídas", "profundas": "aprofund.",
+             "triagens_antigas": "triagens antigas", "pontos": "pontos"}
     linhas = [[N.b("▶️ Continuar", f"rz:{etapa}"), N.b("🔄 Recomeçar", "rz:inicio")]]
     depois = [e for e in ordem[ordem.index(etapa) + 1:]]
     if depois:
@@ -3358,8 +3450,12 @@ def escolher_retomada(opcao, automatico=False):
     elif opcao == "analise":
         N.em_thread(analisar_caixas_na_rotina)
     else:
-        opcoes = {"pular_profundas": True} if opcao == "pontos" else {}
-        N.em_thread(rotina_continuar, pular_saidas=opcao in ("profundas", "pontos"), **opcoes)
+        opcoes = {}
+        if opcao in ("triagens_antigas", "pontos"):
+            opcoes["pular_profundas"] = True
+        if opcao == "pontos":
+            opcoes["pular_triagens_antigas"] = True
+        N.em_thread(rotina_continuar, pular_saidas=opcao in ("profundas", "triagens_antigas", "pontos"), **opcoes)
 
 
 def depois_da_tarefa(funcao, *args):

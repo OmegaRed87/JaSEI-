@@ -42,9 +42,9 @@ class ConfiancaAnalisesTests(unittest.TestCase):
               patch.object(AN, "ler_json_objeto", wraps=AN.ler_json_objeto) as ler):
             self.assertEqual(AN.inscrever_triagens_antigas(), esperadas)
             self.assertEqual(sum(c.args[0].name == "analise.json" for c in ler.call_args_list), 26)
-            self.assertEqual(list(AN.ler_fila_da_noite()), [ja_inscrita, *esperadas])
+            self.assertEqual(list(AN.ler_fila_da_noite()), [ja_inscrita, esperadas[0]])
+            self.assertEqual(list(AN.ler_triagens_antigas()), esperadas[1:])
             self.assertEqual(AN.inscrever_triagens_antigas(), [])
-            self.assertEqual(sum(c.args[0].name == "analise.json" for c in ler.call_args_list), 27)
 
     def test_inscricao_so_na_rotina_noturna_e_falha_nao_interrompe(self):
         with (patch.object(AN, "inscrever_triagens_antigas", side_effect=OSError("teste")) as inscrever,

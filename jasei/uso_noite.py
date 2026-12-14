@@ -140,7 +140,7 @@ def relevante(e):
     if e.get("resultado") == "espera":
         return False
     return (e.get("tipo") in CHAMADAS | FUNDOS | RESULTADOS_PROCESSO | {"cota", "conta_claude", "pergunta", "claude_reservado", "dom", "uso_noite_parada", "ia_pausa"}
-            or e.get("tipo") == "rotina" and e.get("etapa") in ("inicio", "minuciosa"))
+            or e.get("tipo") == "rotina" and e.get("etapa") in ("inicio", "minuciosa", "triagem_antiga_concluida"))
 
 
 def _tipo_consumo(e):

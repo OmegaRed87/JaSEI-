@@ -351,7 +351,8 @@ class PropagacaoPrioridadeTests(unittest.TestCase):
         # 13/12/2026 (dono): uma instalação antiga ainda pode ter a fila desativada no estado da caixa.
         _gravar(self.base / "estado" / "fila_economica.json", [{"numero": self.p_alta}])
         self.assertEqual(RT.AN.inscrever_triagens_antigas(), [self.p_alta, self.p_media, self.p_baixa])
-        self.assertEqual(list(RT.AN.ler_fila_da_noite()), [self.p_alta, self.p_media, self.p_baixa])
+        self.assertEqual(list(RT.AN.ler_fila_da_noite()), [self.p_alta])
+        self.assertEqual(list(RT.AN.ler_triagens_antigas()), [self.p_media, self.p_baixa])
 
     def test_caixa_filtros_planilha_painel_rotinas_relatorios(self):
         todas = R.processos_na_caixa()
