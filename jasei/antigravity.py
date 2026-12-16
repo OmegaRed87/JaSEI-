@@ -450,6 +450,7 @@ def comando(conta, area, pedido, prazo_s, *, modelo_pedido=None, esforco=None):
                                   ".python_history", ".netrc", ".git-credentials", ".config/gh",
                                   ".local/share/keyrings")]
     ocultos += [N.BASE, N.PRIVADO, AREAS.parent]
+    ocultos += sorted(HOME.glob(".claude-conta*"))  # 15/12: perfis 4 a 10 do Claude (e os que vierem)
     for padrao in ("gmail*", "*chrom*", "*google-chrome*"):
         ocultos.extend(sorted((HOME / ".config").glob(padrao)))
     ocultos += [p["estado_cli"] if p["home"] == HOME else p["home"]
