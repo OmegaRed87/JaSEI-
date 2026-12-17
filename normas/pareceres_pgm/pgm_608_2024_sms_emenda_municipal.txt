@@ -1,0 +1,1673 @@
+Parecer Jurídico nº 608/2024 – PGM/PEAA (Procuradoria-Geral do Município de Goiânia, Procuradoria Especializada de Assuntos Administrativos) — parecer referencial
+Assunto: Termo de compromisso da SMS com entidade do SUS, recurso de emenda parlamentar municipal
+Hierarquia: orientação jurídica da PGM (não é lei nem decreto). Dispensa a análise jurídica individual quando a autoridade competente declara que o caso concreto se enquadra nos parâmetros do parecer e que serão observadas as suas orientações (art. 6º, parágrafo único, inciso II, da Portaria nº 31/2022-PGM).
+Vigência: conforme o próprio parecer; confira se a PGM não publicou parecer mais novo sobre o tema.
+Fonte: https://www.goiania.go.gov.br/procuradoria/wp-content/uploads/sites/11/2025/07/Parecer_Referencial_n._608_2024._Termo_de_compromisso._SMS._Emenda_parlamentar_Municipal.pdf (página https://www.goiania.go.gov.br/procuradoria/pareceres-referenciais/, baixado em 17/12/2026)
+Ementa: Consulta jurídica. Administrativo. Licitação e contratos. Padronização administrativa. Parecer Referencial. Transferência de recursos financeiros provenientes de Emenda Parlamentar individual de natureza impositiva à Lei Orçamentária Anual do Fundo Municipal de Saúde da Secretaria de Saúde de Goiânia para entidades filantrópicas e sem fins lucrativos que complementam o Sistema Único de Saúde - SUS. Lei Orgânica do Município de Goiânia. Nova lei de licitações e contratos. (Art. 184 da Lei Federal nº 14.133/2021; Decreto Federal nº 11.531/2023; Portaria Conjunta MGI/MF/CGU nº 33, de 30 de agosto de 2023). Ausência de complexidade a demandar análise específica. Minuta contratual e checklist.
+======================================================================
+                                                                                Prefeitura de Goiânia
+                                                                          Procuradoria Geral do Município
+                                                                Procuradoria Especializada de Assuntos Administrativos
+
+
+
+                                                                        PARECER Nº 608/2024 – PGM/PEAA
+
+Processo : 24.6.000002713-8
+Nome : Procuradoria Especializada de Assuntos Administrativos
+Assunto : Consulta
+
+
+
+
+                                                                                                                             Ementa: Consulta jurídica. Administrativo.
+                                                                                                                             Licitação e contratos. Padronização administrativa.
+                                                                                                                             Parecer Referencial. Transferência de recursos
+                                                                                                                             financeiros provenientes de Emenda Parlamentar
+                                                                                                                             individual de natureza impositiva à Lei
+                                                                                                                             Orçamentária Anual do Fundo Municipal de Saúde
+                                                                                                                             da Secretaria de Saúde de Goiânia para entidades
+                                                                                                                             filantrópicas e sem fins lucrativos que
+                                                                                                                             complementam o Sistema Único de Saúde - SUS.
+                                                                                                                             Lei Orgânica do Município de Goiânia. Nova lei de
+                                                                                                                             licitações e contratos. (Art. 184 da Lei Federal nº
+                                                                                                                             14.133/2021; Decreto Federal nº 11.531/2023;
+                                                                                                                             Portaria Conjunta MGI/MF/CGU nº 33, de 30 de
+                                                                                                                             agosto de 2023). Ausência de complexidade a
+                                                                                                                             demandar análise específica. Minuta contratual e
+                                                                                                                             checklist.
+
+
+
+1. Relatório
+
+        Trata-se de pedido de análise jurídica (consulta) requerida através do Despacho nº 37/2024 da Procuradoria Especializada de Assuntos Administrativos (andamento nº
+3517566) sobre a sobre a possibilidade de emissão de Parecer Referencial que se refere à análise repetitiva de pedidos/requerimentos protocolados por instituições filantrópicas
+e sem fins lucrativos que atuam em complementação ao Sistema Único de Saúde – SUS à celebração de termo de compromisso com a Secretaria Municipal de Saúde de
+Goiânia para repasse/transferência de recursos financeiros do Fundo Municipal de Saúde provenientes de emendas parlamentares individuais de natureza impositiva à Lei
+Orçamentária Anual - LOA, à luz da nova Lei de Licitações e Contratos Administrativos (art. 184 da Lei nº 14.133, de 1º de abril de 2021).
+
+         Foi indicado como caso paradigma para estudo, o SEI nº 23.29.000023603-2 que solicita consulta à Procuradoria Geral do Município/PEAA acerca da possibilidade de
+emissão de Parecer Referencial para análise de Termo de Compromisso visando o repasse de verbas decorrentes de emenda parlamentar municipal impositiva a entidades
+filantrópicas e sem finalidade lucrativa que complementam o Sistema Único de Saúde – SUS para custeio da saúde no âmbito do município de Goiânia.
+
+        Frise-se que o paradigma apontado se refere ao repasse de recursos advindos de Emenda Parlamentar Individual impositiva nº 392 à Lei Orçamentária Anual (Lei
+                                             [1]                                           [2]
+Municipal nº 10.892, de 05 de janeiro de 2023 - emendas impositivas detalhadas nos anexos ), vinculada à área de custeio à Santa Casa de Misericórdia de Goiânia (CNES
+nº 2338351, inscrita no CNPJ nº 01.619.790.0001-50, associação civil de direito privado, sem fins lucrativos, fundada em 1º de novembro de 1936, instituição de natureza
+filantrópica, beneficente de assistência social no campo da saúde, segundo expresso no artigo 2º de seu Estatuto - doc. 2654707, que oferta serviços ambulatoriais, de
+internação, UTI, SADT, hospital e outros), que tem como objetivo a aquisição de equipamentos médicos hospitalares (material permanente) no valor total de R$ 238.000,00
+(duzentos e trinta e oito mil reais) para a melhoria do atendimento dos usuários do Sistema Único de Saúde – SUS, conforme detalhamento contido no plano de trabalho
+aprovado pelo secretário municipal de saúde de Goiânia (doc. 3208479).
+
+        É o breve relatório.
+
+2. Fundamentação
+2.1. Do cabimento de parecer referencial no caso presente
+
+
+        O Parecer Referencial foi instituído como uma forma de conferir celeridade aos serviços administrativos das Assessorias Jurídico-Legislativas, bem como desta
+Procuradoria, que, por vezes, encontra-se sobrecarregada de consultas repetitivas versando sobre assuntos semelhantes.
+
+
+        Tal novidade vem ao encontro do princípio da eficiência, constitucionalizado no art. 37 da CF/88 pela EC 19/98, e reflete a mudança paradigmática do modelo de
+administração do Estado brasileiro, consequência da necessidade de se encontrar formas de prestação de serviços públicos mais satisfatórias e eficazes.
+
+
+        Nesse sentido, vale notar a regra estatuída no art. 25, §1º, da nova Lei de Licitações e Contratos Administrativos que positivou uma prática já estabelecida há algum
+tempo pelas administrações públicas, verbis: “sempre que o objeto permitir, a Administração adotará minutas padronizadas de edital e de contrato com cláusulas uniformes”.
+
+
+        Especificamente sobre o controle prévio de legalidade da contratação a ser efetivado pelo órgão de assessoramento jurídico, reza o art. 53, § 5º, da novel legislação:
+
+
+                       “É dispensável a análise jurídica nas hipóteses previamente definidas em ato da autoridade jurídica máxima competente, que deverá considerar o baixo
+                       valor, a baixa complexidade da contratação, a entrega imediata do bem ou a utilização de minutas de editais e instrumentos de contrato, convênio ou
+
+
+                                       Parecer Jurídico 608 (3619389)                         SEI 24.6.000002713-8 / pg. 1
+                        outros ajustes previamente padronizados pelo órgão de assessoramento jurídico”.
+
+
+         No âmbito local, a matéria é disciplinada pela Portaria nº 31, de 14 de setembro de 2022 da Procuradoria Geral do Município de Goiânia (publicada na edição do DOM
+                                              [3]
+eletrônico nº 7890, de 22/09/2022, fls. 55/82 ), segundo a qual a elaboração do parecer referencial é admitida para os processos e expedientes administrativos recorrentes ou
+com caráter repetitivo em que sejam veiculadas consultas sobre questões com os mesmos pressupostos de fato e de direito, para os quais seja possível estabelecer orientação
+jurídica uniforme e que permita a verificação do atendimento das exigências legais mediante a simples conferência de atos administrativos, dados ou documentos constantes dos
+autos e/ou quando, em virtude de alteração ou inovação normativa, o caráter repetitivo ou multiplicador da matéria puder impactar a atuação do órgão consultivo ou a celeridade
+dos serviços administrativos, embora ainda não esteja presente a repetição de processos e expedientes administrativos. (art. 3º, inciso IV, letras “a” e “b”).
+
+
+        In casu, trata-se de análise jurídica para a celebração de termos de compromisso entre a Secretaria Municipal de Saúde - SMS e instituições filantrópicas e sem fins
+lucrativos que atuam em complementação ao Sistema Único de Saúde – SUS para viabilizar a transferência de recursos financeiros do Fundo Municipal de Saúde advindos
+das Emendas parlamentares individuais de natureza impositiva à Lei Orçamentária Anual (LOA) do Município de Goiânia com destinação à área da saúde, tema que é
+recorrente no âmbito da referida Secretaria.
+
+
+        Destarte, vale destacar o número reduzido de procuradores lotados na Procuradoria Especializa em Assuntos Administrativos - PEAA para analisar todos os ajustes
+promovidos pela SMS, situação que leva a medidas gerenciais de modo a equilibrar segurança jurídica e eficiência. Assim, a manifestação jurídica referencial se apresenta
+como importante mecanismo apto a reduzir o tempo de tramitação dos processos administrativos e viabilizar de forma célere a liberação dos recursos financeiros destinados às
+entidades filantrópicas e sem fins lucrativos para custeio e manutenção da área da saúde.
+
+
+        Em outras palavras, a adoção da manifestação jurídica referencial possibilitará aos Procuradores Municipais lotados na Procuradoria Especializada de Assuntos
+Administrativos – PEAA maior foco e priorização de temas jurídicos estratégicos e de maior complexidade, em benefício dos órgãos e autoridades assessorados. A ideia é que a
+Especializada possa dedicar seu tempo para análise e manifestação em assuntos que exijam reflexão e desenvolvimento de teses jurídicas, desonerando-se da elaboração de
+pareceres repetitivos, cujas orientações são amplamente conhecidas pelo gestor.
+
+
+        De outro lado, conforme podemos inferir dos dispositivos anteriormente referidos, a margem de que a Administração Pública dispõe para alargamento do âmbito de
+aplicação de um Parecer Referencial é, em regra, restrita.
+
+
+        Não é outra a conclusão a que se pode chegar da leitura de outros dispositivos extraídos do Capítulo III da citada Portaria n. 31/2022. Além disso, a utilização de um
+Parecer Referencial demanda que a autoridade competente emita uma declaração de que a situação concreta se enquadra nos parâmetros e pressupostos do parecer referencial, e
+que serão observadas suas orientações (art. 6º, parágrafo único, inciso II, da Portaria nº 31/2022-PGM).
+
+
+        A adoção de um parecer referencial, assim, demanda que o caso concreto seja, senão idêntico, bastante semelhante ao nele disciplinado.
+
+
+                                            [4]
+        Ainda, mais recentemente o TCU            referendou o entendimento, em análise também sob o regime da Lei nº 8.666/1993. Na oportunidade destacou a importância da
+efetiva abrangência do parecer referencial, abarcando todas as questões jurídicas pertinentes:
+
+
+                        67. Assim, os pareceres referenciais não devem se constituir em documentos meramente formais, apenas para atendimento da exigência contida no parágrafo
+                        único do art. 38 da Lei 8.666/1993, mas precisam evidenciar uma avaliação efetiva do edital.
+
+
+        Sem embargo, repisa-se que eventuais dúvidas jurídicas suscitadas pelo órgão assessorado, ou mesmo para esclarecer se determinado caso concreto amolda-se ou não
+aos termos da presente manifestação referencial, podem (e devem) ser objeto de consulta e análise específica pela Procuradoria Especializada de Assuntos Administrativos –
+PEAA.
+
+
+        Por essa razão, como condição sine qua non à adoção da presente manifestação jurídica referencial, deve ser atestado, de forma expressa, que o caso concreto se
+amolda aos termos do presente parecer e que todas as suas orientações serão observadas.
+
+
+        Assim, caberá ao gestor comparar o caso concreto com o presente parecer, no intuito de fazer a distinção ou o juízo de correspondência. Aplicar-se-á
+sistemática semelhante a dos precedentes nas decisões judiciais, ou seja:
+
+
+                         [5]
+                        “ se a questão que deve ser resolvida já conta com um precedente - se é a mesma questão ou se é semelhante, o precedente aplica-se ao caso. O
+                        raciocínio é eminentemente analógico. Todavia, se a questão não for idêntica ou não for semelhante, isto é, se existirem particularidades fático-
+                        jurídicas não presentes - e por isso não consideradas – no precedente, então é o caso de distinguir o caso do precedente, recusando-lhe aplicação.”
+
+
+        Destarte, ressalta-se que o exame da matéria posta em debate restringe-se aos seus aspectos exclusivamente jurídicos, excluídos da análise qualquer questão técnica ou
+econômica, notadamente quanto à conveniência e oportunidade inerentes a qualquer acordo/ajuste, devendo a autoridade competente se municiar de todas as cautelas para que
+os atos do processo sejam prestados apenas por quem de direito.
+
+
+        Apresentadas essas considerações iniciais, e presentes os requisitos necessários para fins de elaboração de Parecer Referencial, passa-se à análise do mérito
+propriamente dito.
+
+
+2.2. Da Emenda Parlamentar Individual de natureza impositiva à Lei Orçamentária Anual no âmbito do Município de Goiânia que destina recursos a ações e serviços
+públicos da saúde com indicação do beneficiário pelo autor da emenda
+
+
+                                        Parecer Jurídico 608 (3619389)                           SEI 24.6.000002713-8 / pg. 2
+        A iniciativa legislativa em matéria orçamentária compete privativamente ao Prefeito Municipal (art. 89, inciso I, c/c artigos 135 e 136 da Lei Orgânica do Município de
+       [6]
+Goiânia ), não obstante ao Legislador compete apreciar a peça orçamentária e realizar os destaques pertinentes, portanto as emendas ao Projeto de Lei Orçamentária que
+entender necessárias.
+
+        Destaca-se que as emendas ao orçamento são subordinadas a normas rígidas quanto ao seu conteúdo e objetivos, estabelecidas pela Constituição, pela Lei de
+Responsabilidade Fiscal (LRF - Lei Complementar 101/00) e Lei 4.320/64, que dispõe sobre normas gerais de direito financeiro para elaboração e controle dos orçamentos e
+balanços da União, dos Estados, dos Municípios e do Distrito Federal.
+
+        A Emenda Constitucional nº 86, promulgada em 17 de março de 2015, originária da “PEC do Orçamento Impositivo”, passou a prever as chamadas emendas
+impositivas à Lei Orçamentária Anual (LOA) e representa uma exceção às emendas parlamentares autorizativas, tendo por escopo tornar obrigatória a execução das emendas
+parlamentares individuais (art. 166, § 11, da CF).
+
+         Nesse sentido, tem-se que a Emenda Constitucional (EC) nº 86/2015 (com redação alterada pelas Emendas Constitucionais nº 100/2019 e nº 126/2022) tornou
+obrigatória a execução orçamentária e financeira das emendas individuais inseridas pelos parlamentares na LOA, aprovada a cada ano, que rege o Orçamento Federal,
+assegurando metade do percentual previsto às ações e serviços de saúde. Veja-se:
+
+                       Art. 166. Os projetos de lei relativos ao plano plurianual, às diretrizes orçamentárias, ao orçamento anual e aos créditos adicionais serão apreciados pelas duas Casas do
+                       Congresso Nacional, na forma do regimento comum.
+
+                       (...)
+
+                       § 9º As emendas individuais ao projeto de lei orçamentária serão aprovadas no limite de 2% (dois por cento) da receita corrente líquida do exercício anterior ao do
+                       encaminhamento do projeto, observado que a metade desse percentual será destinada a ações e serviços públicos de saúde .
+
+                       (...)
+
+                       § 10. A execução do montante destinado a ações e serviços públicos de saúde previsto no § 9º, inclusive custeio, será computada para fins do cumprimento do
+                       inciso I do § 2º do art. 198, vedada a destinação para pagamento de pessoal ou encargos sociais.
+
+                       § 11. É obrigatória a execução orçamentária e financeira das programações oriundas de emendas individuais, em montante correspondente ao limite a que se
+                       refere o § 9º deste artigo, conforme os critérios para a execução equitativa da programação definidos na lei complementar prevista no § 9º do art. 165 desta Constituição,
+                       observado o disposto no § 9º-A deste artigo.
+
+
+         Por sua vez, no âmbito do Município de Goiânia, em observância ao princípio da simetria constitucional, a emenda impositiva foi introduzida na Lei Orgânica,
+através da emenda à Lei Orgânica nº 71, de 13/06/2017, que previu inicialmente 1,2%. Inobstante, através da Emenda à Lei Orgânica nº 84, de 18/07/2023, este percentual foi
+                                                                                                                                       [7]
+alterado para 2%. Assim, as emendas parlamentares individuais de natureza impositiva constam na Lei Orgânica do Município de Goiânia (art. 138, § 8º).
+
+
+        Portanto, os vereadores podem indicar que os recursos sejam usados em obras, educação, saúde, serviços e ações de melhorias a serem implementadas pelo Poder
+Executivo. Ressalta-se que o direcionamento das verbas se dá por meio de projetos de emendas específicas dos vereadores, cabendo ao Poder Executivo verificar a viabilidade
+da execução, sendo obrigado a cumprir aquilo que foi determinado pelo parlamentar (Art. 138, § 10º).
+
+
+          Inobstante, caso haja impedimento de ordem técnica ou legal à execução das emendas individuais e, facultado ao parlamentar o remanejamento das verbas nos prazos e
+condições previstas no § 12º, as programações orçamentárias previstas no § 10º não serão de execução obrigatória nos casos dos impedimentos justificados na hipótese prevista
+                                                                                              [8]                                                                        [9]
+n o inciso I do § 12º. Outrossim, o Decreto Municipal nº 1.787, de 06 de outubro de 2020          (com redação alterada pelo Decreto Municipal nº 1.173, de 22/03/2023 )
+regulamentou os procedimentos para a execução das emendas parlamentares individuais impositivas.
+
+
+         Sobre o tema, alerta-se que a execução das emendas individuais impositivas deve acontecer dentro do exercício da Lei Orçamentária Anual do qual derivam
+(princípio da anualidade orçamentária), à exceção das emendas impositivas do exercício anterior que tenham sido empenhadas até o dia 31 de dezembro do ano anterior e
+constem (tenham sido inscritas) em restos a pagar, nos termos do Parecer Consulta nº 229/2023 da Procuradoria Especializada de Assessoramento Jurídico – PEAJ (SEI
+nº 22.18.000001659-9).
+
+                                                                                    [10]
+        Por sua vez, reza a Lei de Diretrizes Orçamentárias para o exercício de 2024     no âmbito do Município de Goiânia, no que se refere às emendas parlamentares
+individuais impositivas:
+
+                       Art. 26. É vedada, na Lei Orçamentária Anual e em seus créditos adicionais, a inclusão de dotações a título de subvenções sociais, ressalvadas aquelas destinadas a
+                       entidades privadas sem fins lucrativos, de atividades de natureza continuada, que atendam diretamente ao público, de forma gratuita, nas áreas de assistência
+                       social, saúde, educação e bem-estar animal.
+                       (...)
+                       Art. 45. As emendas ao Projeto de Lei Orçamentária Anual - LOA 2024 serão admitidas, desde que:
+                       (...)
+                       § 3º O Projeto de Lei Orçamentária Anual para o exercício de 2024 conterá reservas específicas para atendimento de emendas parlamentares individuais
+                       impositivas, de execução obrigatória, com base na Receita Corrente Líquida, nos termos dos §§ 8º a 17 do art. 138 da Lei Orgânica do Município de Goiânia, no limite
+                       de 2% (dois por cento) da receita corrente líquida aprovada no Projeto de Lei Orçamentária Anual, sendo que, no mínimo, 1/5 (um quinto) do valor total
+                       aprovado será destinado a ações e serviços de saúde.
+                       § 4º Para fins de atendimento aos dispositivos relacionados às emendas parlamentares individuais impositivas os órgãos e entidades serão os responsáveis pela análise e
+                       verificação de eventuais impedimentos de viabilidade de execução, nos termos previstos no decreto que regulamenta os procedimentos para a execução das emendas
+                       parlamentares individuais impositivas.
+                       § 5º As programações orçamentárias para emendas individuais impositivas não serão de execução obrigatória nos casos de impedimentos de ordem técnica
+                       insuperáveis.
+
+
+        Portanto, por esta mudança constitucional, que torna impositiva a execução das emendas individuais dos parlamentares ao orçamento Municipal, nos moldes previstos
+na Lei Orgânica, parcela do valor deverá ser aplicada na área da saúde.
+
+
+                                        Parecer Jurídico 608 (3619389)                               SEI 24.6.000002713-8 / pg. 3
+         Fincadas estas premissas, passa-se a analisar o instrumento jurídico adequado a ser utilizado para viabilizar o repasse dos recursos financeiros destinados à entidade
+filantrópica sem fins lucrativos indicada pelo parlamentar na emenda individual impositiva ao orçamento municipal.
+
+
+2.3. Do instrumento jurídico adequado a ser celebrado com a entidade filantrópica e sem fins lucrativos que presta serviços complementares ao SUS para viabilizar o
+repasse dos recursos destinados à área da saúde por meio de Emenda Parlamentar Individual de natureza impositiva à Lei Orçamentária Anual
+
+
+        Uma vez que os normativos acima enumerados não estabelecem, para fins de repasse de recursos oriundos de emendas parlamentares, o instrumento a ser celebrado
+entre o ente federativo e as entidades privadas sem fins lucrativos, para os fins pretendidos, faz-se necessária a definição de qual instrumento jurídico apresenta-se mais
+adequado no caso em apreço.
+
+
+         A princípio, observa-se que, com a edição da Lei de Parcerias junto ao terceiro setor, obrigatória para os municípios desde o dia 1º de janeiro de 2017 (Lei Federal nº
+            [11]
+13.019/2014      , que estabeleceu o regime jurídico das parcerias a serem celebradas entre a administração pública e as organizações da sociedade civil, em regime de mútua
+cooperação, para a consecução de finalidades de interesse público, mediante a execução de atividades ou de projetos previamente estabelecidos em planos de trabalho
+inseridos em termos de colaboração, em termos de fomento ou em acordos de cooperação), foi expressamente prevista a possibilidade de celebração de termo de colaboração
+e/ou termo de fomento sem a necessidade de deflagração de chamamento público quando houver recurso decorrente de emenda parlamentar às leis orçamentárias anuais. Veja-
+se:
+
+
+                       Art. 29. Os termos de colaboração ou de fomento que envolvam recursos decorrentes de emendas parlamentares às leis orçamentárias anuais e os acordos de
+                       cooperação serão celebrados sem chamamento público , exceto, em relação aos acordos de cooperação, quando o objeto envolver a celebração de comodato, doação de
+                       bens ou outra forma de compartilhamento de recurso patrimonial, hipótese em que o respectivo chamamento público observará o disposto nesta Lei.
+
+
+         Inobstante, há ressalva expressa pela não aplicação desta lei aos convênios e contratos celebrados com entidades filantrópicas e sem fins lucrativos nos termos do § 1º
+do art. 199 da Constituição Federal. Observa-se:
+
+
+                       Art. 41. Ressalvado o disposto no art. 3º e no parágrafo único do art. 84, serão celebradas nos termos desta Lei as parcerias entre a administração pública e as
+                       entidades referidas no inciso I do art. 2º.
+
+                       Art. 3º Não se aplicam as exigências desta Lei:
+                       (...)
+                       IV - aos convênios e contratos celebrados com entidades filantrópicas e sem fins lucrativos nos termos do § 1º do art. 199 da Constituição Federal;
+
+                       Art. 84. Não se aplica às parcerias regidas por esta Lei o disposto na Lei nº 8.666, de 21 de junho de 1993. (Redação dada pela Lei nº 13.204, de 2015)
+                       Parágrafo único. São regidos pelo art. 116 da Lei nº 8.666, de 21 de junho de 1993, convênios:
+                       (...)
+                       II - decorrentes da aplicação do disposto no inciso IV do art. 3º.
+
+
+        Por sua vez reza a CF/88:
+
+
+                       Art. 199. A assistência à saúde é livre à iniciativa privada.
+
+                       § 1º - As instituições privadas poderão participar de forma complementar do sistema único de saúde, segundo diretrizes deste, mediante contrato de direito público ou
+                       convênio, tendo preferência as entidades filantrópicas e as sem fins lucrativos.
+
+
+        Comentando sobre o campo de incidência da Lei Federal nº 13.019/14 (em trabalho publicado na obra compilada por Fabrício Motta, Fernando Borges Mânica e
+                                                                           [12]
+Rafael Arruda Oliveira), Josenir Teixeira assim se posicionou sobre o tema     ,
+
+
+                       A inclusão do inciso IV a tal artigo, feito pela Lei nº 13.204/15, resolveu enorme e acalorada discussão travada desde a edição da primeira versão do texto legal.
+                       Defendeu-se, desde o início, o não alcance da Lei nº 13.019/14 às transferências realizadas pelo Sistema Único de Saúde (SUS), regido pela Lei nº 8.080/90 e
+                       regulamentada pelo Decreto nº 7.508/11, dos governos para as entidades com eles contratualizadas, o que acontece a partir do permissivo constante do art. 199,
+                       §1º, da Constituição Federal, que trata das relações de complementariedade, pois tal tema não pode ser enquadrado nos conceitos de “parceria” e nem de
+                       “fomento” previstos pela Lei nº 13.019/14.
+
+                       A relação jurídica existente entre as entidades sem fins lucrativos e os governos, para atendimento das pessoas que se utilizam dos serviços do SUS, possui natureza
+                       contratual, o que não se enquadra no regulamento pretendido pela Lei nº 13.019/14.42
+
+                       Outra análise que se fazia sobre o tema constante do inciso IV do artigo acima transcrito enveredava pela discussão do previsto nas Leis nº. 4.320/64, 12.919/13, LC n.
+                       101/00, nos acórdãos do Tribunal de Contas da União nº 449/98 e nº 506/97, na Portaria GM nº 204/07 e nos Decretos nº 1.232/94 e nº 1.651/95, conforme abordado em
+                       manifestação elaborada por Niwa & Advogados Associados, escritório que assessora a FEMIPA – Federação das Santas Casas de Misericórdia e Hospitais Beneficentes
+                       do Paraná.
+
+                       As opiniões nesse sentido vingaram e foram positivadas pelo legislador no inciso IV do artigo 3º da Lei nº 13.019/14, alterada que foi pela Lei nº 13.204/15, o que
+                       demonstra o acerto das posições defendidas.
+
+
+                                                                                                                                                                  [13]
+        No mesmo sentido, o Tribunal de Contas da União em documento nominado “Convênios e outros repasses” publicado no ano de 2016                                  , assim conceituou o
+convênio no âmbito dos repasses/transferências de recursos financeiros da União:
+
+
+                       É todo e qualquer instrumento formal que discipline a transferência de recursos financeiros dos orçamentos da União para um órgão ou entidade da administração
+                       pública estadual, distrital ou municipal, direta ou indireta, ou ainda entidade filantrópica sem fins lucrativos na área da saúde (§1º do art. 199 da CF/1988). Sua
+                       finalidade é a execução de programa de governo envolvendo a realização de projeto, atividade, serviço, aquisição de bens ou evento de interesse recíproco, em
+                       regime de mútua cooperação.
+
+
+
+
+                                         Parecer Jurídico 608 (3619389)                             SEI 24.6.000002713-8 / pg. 4
+         Nessa linha, a título de exemplo, em âmbito Federal, a Portaria Gabinete do Ministro/Ministério da Saúde GM/MS nº 449, de 05 de abril de 2023 regulamentou a
+                                                                                                                              [14]
+aplicação dos recursos oriundos de emendas parlamentares que destinarem recursos ao Sistema Único de Saúde no ano de 2023          tendo sido previsto que as orientações
+gerais sobre o programa e diretrizes para a destinação das emendas parlamentares constarão na cartilha para apresentação de propostas do Ministério da Saúde 2023 a ser
+disponibilizada, bem como há previsão de utilização de convênio ou instrumentos congêneres. Veja-se:
+
+
+                       Art. 4º As orientações gerais sobre programas e diretrizes do Ministério da Saúde para a destinação de emendas parlamentares no exercício de 2023 constarão na
+                       Cartilha para Apresentação de Propostas do Ministério da Saúde 2023, a ser disponibilizada no portalfns.saude.gov.br.
+
+                       (...)
+
+                       Art. 8º Cabe ao gestor proponente definir o valor a ser alocado à entidade sem fins lucrativos e ao Consórcio Público de Saúde, observando a necessidade de
+                       celebração de contrato, convênio, aditivos ou instrumentos congêneres.
+
+
+         Corroborando essa afirmativa (inaplicabilidade da Lei Federal nº 13.019/2014 às entidades privadas filantrópicas sem fins lucrativos que complementam o Sistema
+Único de Saúde – SUS), observa-se que, em âmbito Federal, o Ministério da Saúde editou para o ano de 2024 a Cartilha de Emendas Parlamentares ao Projeto de Lei
+                           [15]
+Orçamentária Anual-2024         com regras claras para auxiliar os parlamentares na compreensão das políticas públicas para a destinação adequada de recursos por meio de
+emendas parlamentares para garantir o financiamento necessário para as políticas públicas da saúde. Referido documento apresenta orientações sobre como evitar impedimentos
+técnicos, além das modalidades de aplicações permitidas em cada ação e programa, com detalhamento dos objetos financiáveis, valores de obras, equipamentos e materiais
+permanentes. Também há informações sobre os instrumentos de repasse a serem utilizados e a base legal aplicável a cada programa .
+
+
+        Desse modo, a exemplo do que acontece na regulamentação das emendas parlamentares ao PLOA no âmbito da União, a aplicação das emendas parlamentares
+                                                                                                                                                [16]
+poderá destinar-se, como no caso paradigma, a entidades privadas sem fins lucrativos já contratualizadas com o MUNICÍPIO DE GOIÂNIA                 , por meio de contrato,
+convênio ou com instrumento congênere a ser firmado com o ente federativo, para o cumprimento de metas quantitativas e/ou qualitativas a serem definidas entre os pactuantes.
+
+
+        Assim, tem-se que as parcerias a serem celebradas com instituições privadas filantrópicas e sem fins lucrativos que participem de forma complementar do
+Sistema Único de Saúde – SUS continuam a ser regidas pela lei 14.133/2021.
+
+
+                                                                                                                                              [17]
+        Em âmbito local, o Tribunal de Contas dos Municípios do Estado de Goiás – TCM/GO, editou a Instrução Normativa nº 05/2020                  (que dispõe sobre as
+Organizações da Sociedade Civil, orienta sobre a prestação de contas dessas entidades ao Poder Público e regulamenta a prestação de contas do município ao Tribunal de
+Contas dos Municípios do Estado de Goiás) e afastou a Lei Federal nº 13.019/2014 às parcerias que tenham por objeto ações de complementação ao Sistema Único de Saúde
+(SUS) – art. 199, § 1º da CF/88. Observa-se:
+
+
+                       Art. 3º A aplicação da Lei Federal nº 13.019/2014 é afastada nos seguintes casos:
+                       (...)
+                       II - parcerias que tenham por objeto ações de complementação ao Sistema Único de Saúde (SUS) – art. 199, § 1º da CF/88 ;
+
+
+                                                                        [18]
+         Destaca-se ainda, o que preceitua a Lei Federal nº 8.080/1990       especificamente, no ponto em que autoriza que a iniciativa privada participe de forma
+complementar do SUS e atribui competência à direção nacional do Sistema Único de Saúde para elaborar normas para regular as relações entre o SUS e os serviços privados
+contratados de assistência à saúde:
+
+
+                       Art. 4º O conjunto de ações e serviços de saúde, prestados por órgãos e instituições públicas federais, estaduais e municipais, da Administração direta e indireta e das
+                       fundações mantidas pelo Poder Público, constitui o Sistema Único de Saúde (SUS).
+                       (,,,)
+                       § 2º A iniciativa privada poderá participar do Sistema Único de Saúde (SUS), em caráter complementar .
+
+                       Art. 16. À direção nacional do SUS compete :
+                       (...)
+                       XIV - elaborar normas para regular as relações entre o Sistema Único de Saúde (SUS) e os serviços privados contratados de assistência à saúde ;
+
+                       Art. 18. À direção municipal do SUS compete:
+
+                       (...)
+                       X - observado o disposto no art. 26 desta Lei, celebrar contratos e convênios com entidades prestadoras de serviços privados de saúde , bem como controlar e avaliar
+                       sua execução;
+                       (...)
+
+                       Art. 24. Quando as suas disponibilidades forem insuficientes para garantir a cobertura assistencial à população de uma determinada área, o Sistema Único de Saúde (SUS)
+                       poderá recorrer aos serviços ofertados pela iniciativa privada.
+
+                       Parágrafo único. A participação complementar dos serviços privados será formalizada mediante contrato ou convênio, observadas, a respeito, as normas de direito
+                       público.
+
+                       Art. 25. Na hipótese do artigo anterior, as entidades filantrópicas e as sem fins lucrativos terão preferência para participar do Sistema Único de Saúde (SUS).
+
+                       Art. 26. Os critérios e valores para a remuneração de serviços e os parâmetros de cobertura assistencial serão estabelecidos pela direção nacional do Sistema Único de
+                       Saúde (SUS), aprovados no Conselho Nacional de Saúde.
+
+
+                                                                                                                                            [19]
+         Assim, nos termos do art. 16, inciso XIV, da Lei Federal nº 8.080/1990, foi editada a Portaria nº 2.567, de 25 de novembro de 2016      (que dispõe sobre a
+participação complementar da iniciativa privada na execução de ações e serviços de saúde e o credenciamento de prestadores de serviços de saúde no Sistema Único de
+                                                                 [20]                                           [21]
+Saúde) compilada na Portaria de Consolidação GM/MS nº 1/2017          disponível no sítio do Ministério da Saúde    :
+
+
+
+
+                                        Parecer Jurídico 608 (3619389)                              SEI 24.6.000002713-8 / pg. 5
+                       Art. 130. Nas hipóteses em que a oferta de ações e serviços de saúde públicos próprios forem insuficientes e comprovada a impossibilidade de ampliação para garantir a
+                       cobertura assistencial à população de um determinado território, o gestor competente poderá recorrer aos serviços de saúde ofertados pela iniciativa privada. (Origem:
+                       PRT MS/GM 2567/2016, Art. 3º)
+
+                       § 1º Na complementação dos serviços de saúde deverão ser observados os princípios e as diretrizes do SUS e as normas técnicas e administrativas aplicáveis .
+                       (Origem: PRT MS/GM 2567/2016, Art. 3º, § 1º)
+
+                       § 2º Assegurada a preferência às entidades filantrópicas e sem fins lucrativos e ainda persistindo a necessidade quantitativa dos serviços demandados, o ente público
+                       recorrerá às entidades com fins lucrativos. (Origem: PRT MS/GM 2567/2016, Art. 3º, § 2º)
+
+                       § 3º A participação complementar das instituições privadas de assistência à saúde no SUS será formalizada mediante a celebração de contrato ou convênio com
+                       o ente público, observando-se os termos da Lei nº 8.666, de 1993, e da Lei nº 8.080, de 19 de setembro de 1990 , de acordo com os seguintes critérios: (Origem: PRT
+                       MS/GM 2567/2016, Art. 3º, § 3º)
+
+                       I - convênio: firmado entre ente público e a instituição privada sem fins lucrativos , quando houver interesse comum em firmar parceria em prol da prestação de
+                       serviços assistenciais à saúde; e (Origem: PRT MS/GM 2567/2016, Art. 3º, § 3º, I)
+
+                       II - contrato administrativo: firmado entre ente público e instituições privadas com ou sem fins lucrativos, quando o objeto do contrato for a compra de serviços de
+                       saúde. (Origem: PRT MS/GM 2567/2016, Art. 3º, § 3º, II)
+
+                       (...)
+
+                       § 5º As entidades filantrópicas e sem fins lucrativos deverão satisfazer, para a celebração de instrumento com a esfera de governo interessada, os requisitos
+                       básicos contidos na Lei nº 8.666, de 1993, e no art. 3º da Lei nº 12.101, independentemente das condições técnicas, operacionais e outros requisitos ou exigências
+                       fixadas pelos gestores do SUS. (Origem: PRT MS/GM 2567/2016, Art. 3º, § 5º)
+
+
+        Ora, a leitura do ato normativo do Ministério da Saúde sobre o tema revela que o convênio é utilizado quando a parceria a ser firmada com a entidade sem fins
+lucrativos se dá em prol, ou seja, reverte em benefício à prestação de serviços assistências à saúde. Por sua vez, utiliza-se o contrato de direito público quando o objeto for
+apenas a compra de serviços de saúde pelos valores tabelados pelo SUS.
+
+
+         Se o objeto do repasse dos recursos financeiros for a “compra de serviços de saúde”, o instrumento adequado será o contrato de direito público (Portaria de
+Consolidação GM/GM nº 01/2017, art. 130, § 3º, inciso II), devendo para tanto serem observadas as regras estabelecidas pela Lei Federal nº 14.133/2021, para a formalização
+de contratos administrativos, além dos Decretos Municipais e demais regulamentos editados pela SEMAD aplicáveis às contratações públicas.
+
+
+         Inobstante, se o objeto do repasse for atender o “interesse comum em firmar parceria em prol da cobertura assistencial à população de uma determinada área
+visando à prestação de serviços assistenciais à saúde, por meio de incentivos, custeio, investimentos na rede física, incluindo a execução de obras de recuperação, reforma,
+ampliação e construção de estabelecimentos de saúde e aparelhamento com equipamentos” , o instrumento mais adequado será o convênio, devendo ser igualmente
+observadas as determinações do Ministério da Saúde relativas ao objeto pretendido, da Lei Federal nº 14.133/2021, além do Decreto aplicável aos convênios e instrumentos
+                                                             [22]
+congêneres Decreto Federal nº 11.531, de 16 de maio de 2023      , aplicável aos municípios, conforme autorização contida no artigo 187 da Lei 14.133/2021. Nesse sentido, o
+                                                                     [23]
+Parecer nº 023/2020-PGE da Procuradoria Geral do Estado do Paraná.
+
+
+        Portanto, em tese, não há óbice à celebração do referido instrumento convenial congênere (termo de compromisso) com entidade filantrópica e sem fins lucrativos já
+conveniada que atua em complementação ao Sistema Único de Saúde – SUS, com o escopo de destinar os recursos provenientes das emendas impositivas dos parlamentares
+municipais para ações e serviços de saúde, desde que sejam observadas todas as ponderações registradas neste parecer e a destinação apontada pelo parlamentar.
+
+
+2.4. Da legislação a ser observada à celebração do termo de compromisso
+
+        Preliminarmente, importante aferir o que preceitua a Lei Orgânica do Município de Goiânia acerca da competência do Sistema Único de Saúde, em nível municipal:
+
+
+                       Art. 215. As ações e serviços de saúde são de relevância pública, cabendo ao Poder Público sua normatização, regulamentação, fiscalização e controle, devendo sua
+                       execução ser feita preferencialmente através de serviços públicos e, complementarmente, através de terceiros, quando necessário, segundo definido no inciso V, do
+                       Art. 217.
+                       (...)
+                       Art. 217. São competências do Sistema Único de Saúde, em nível municipal:
+                       (...)
+                       V - a compatibilização e complementação das normas técnicas do Ministério da Saúde e da Secretaria Estadual de Saúde, de acordo com a realidade Municipal;
+                       (...)
+                       XIV - a complementação das normas referentes às relações com o setor privado e a celebração de contratos e convênios com serviços públicos e privados ;
+
+
+        Noutro aspecto, dispõe a Lei Federal nº 14.133/2021 sobre convênios e instrumentos congêneres:
+
+
+                       Art. 184. Aplicam-se as disposições desta Lei, no que couber e na ausência de norma específica, aos convênios, acordos, ajustes e outros instrumentos congêneres
+                       celebrados por órgãos e entidades da Administração Pública, na forma estabelecida em regulamento do Poder Executivo federal.
+
+                       § 1º (VETADO). (Incluído pela Lei nº 14.770, de 2023)
+                       § 2º Quando, verificada qualquer das hipóteses da alínea d do inciso II do caput do art. 124 desta Lei, o valor global inicialmente pactuado demonstrar-se insuficiente
+                       para a execução do objeto, poderão ser: (Incluído pela Lei nº 14.770, de 2023)
+                                    I - utilizados saldos de recursos ou rendimentos de aplicação financeira; (Incluído pela Lei nº 14.770, de 2023)
+                                    II - aportados novos recursos pelo concedente; (Incluído pela Lei nº 14.770, de 2023)
+                                    III - reduzidas as metas e as etapas, desde que isso não comprometa a fruição ou a funcionalidade do objeto pactuado. (Incluído pela Lei nº 14.770, de 2023)
+                       § 3º São permitidos ajustes nos instrumentos celebrados com recursos de transferências voluntárias, para promover alterações em seu objeto, desde que: (Incluído pela Lei
+                       nº 14.770, de 2023)
+                                    I - isso não importe transposição, remanejamento ou transferência de recursos de uma categoria de programação para outra ou de um órgão para outro;
+                                    (Incluído pela Lei nº 14.770, de 2023)
+                                    II - seja apresentada justificativa objetiva pelo convenente; e (Incluído pela Lei nº 14.770, de 2023)
+                                    III - quando se tratar de obra, seja mantido o que foi pactuado quanto a suas características. (Incluído pela Lei nº 14.770, de 2023)
+                       § 4º (VETADO). (Incluído pela Lei nº 14.770, de 2023)
+
+
+
+                                       Parecer Jurídico 608 (3619389)                               SEI 24.6.000002713-8 / pg. 6
+                       Art. 184-A. À celebração, à execução, ao acompanhamento e à prestação de contas dos convênios, contratos de repasse e instrumentos congêneres em que for parte a
+                       União, com valor global de até R$ 1.500.000,00 (um milhão e quinhentos mil reais), aplicar-se-á o seguinte regime simplificado: (Incluído pela Lei nº 14.770, de
+                       2023)
+
+
+         Destaca-se que o regime convenial simplificado previsto no artigo 184-A não se aplica aos municípios por tratar-se de norma específica . Outrossim, observa-se que no
+âmbito do município de Goiânia não foi editado regulamento no que se refere aos convênios e instrumentos congêneres. Ressalta-se que a NLLC previu expressamente a
+possibilidade de os municípios se utilizarem de regulamentos editados pela União (art. 187).
+
+
+                                                                                                      [24]
+        Nesse sentido, em 16 de maio de 2023 foi editado o Decreto Federal nº 11.531/2023                    que regulamentou convênio nos seguintes termos:
+
+
+                       Art. 1º Este Decreto dispõe sobre:
+                       I - convênios e contratos de repasse relativos às transferências de recursos da União; e
+                       II - parcerias sem transferências de recursos, por meio da celebração de acordos de cooperação técnica ou de acordos de adesão.
+                       Parágrafo único. Este Decreto não se aplica aos termos de colaboração, aos termos de fomento e aos acordos de cooperação de que tratam a Lei nº 13.019, de 31 de
+                       julho de 2014, e o Decreto nº 8.726, de 27 de abril de 2016.
+                       Art. 2º Para fins do disposto neste Decreto, considera-se:
+                       I - convênio - instrumento que, na ausência de legislação específica, dispõe sobre a transferência de recursos financeiros provenientes do Orçamento Fiscal e da
+                       Seguridade Social da União para a execução de programas, projetos e atividades de interesse recíproco e em regime de mútua colaboração;
+                       II - contrato de repasse - instrumento de interesse recíproco, por meio do qual a transferência dos recursos financeiros é processada por intermédio de instituição ou de
+                       agente financeiro oficial federal que atue como mandatário da União;
+                       III - convênio de receita - ajuste, sob regime de mútua cooperação, em que:
+                       a) órgão ou entidade da administração pública federal recebe recursos para a execução de programa estadual, distrital ou municipal; ou
+                       b) órgão ou entidade da administração pública federal integrante do Orçamento Fiscal e da Seguridade Social da União recebe recursos para a execução de programa a
+                       cargo de entidade integrante do Orçamento de Investimento da União;
+                       IV - concedente - órgão ou entidade da administração pública federal responsável pela transferência dos recursos financeiros destinados à execução do objeto de
+                       convênio ou de contrato de repasse;
+                       V - convenente - órgão ou entidade da administração pública estadual, distrital ou municipal, consórcio público, entidade privada sem fins lucrativos ou serviço social
+                       autônomo, com o qual a administração pública federal pactua a execução de programa, projeto, atividade, obra ou serviço de engenharia, por meio da celebração de
+                       convênio ou de contrato de repasse;
+                       (...)
+                       Art. 3º Os órgãos e as entidades da administração pública federal poderão celebrar convênios ou contratos de repasse para transferências de recursos com órgãos e
+                       entidades da administração pública estadual, distrital e municipal, consórcios públicos, entidades privadas sem fins lucrativos e serviços sociais autônomos, para a
+                       execução de programas, projetos e atividades de interesse recíproco e em regime de mútua colaboração.
+
+
+
+         Destaca-se que há ressalva expressa viabilizando sua aplicabilidade a entidades privadas sem fins lucrativos cujas transferências sejam efetivadas pelo Ministério da
+Saúde e destinadas a serviços de saúde integrantes do Sistema Único de Saúde- SUS, segundo os critérios previamente definidos pelo Ministério da Saúde (Art. 5º, inciso V,
+letra “b”).
+
+
+        Foram também previstas regras acerca do plano de trabalho a ser elaborado pela entidade beneficiada pelos recursos:
+
+
+                       Art. 7º Após a divulgação do programa, o proponente manifestará o seu interesse em celebrar os convênios ou os contratos de repasse por meio do encaminhamento
+                       da proposta ou do plano de trabalho no Transferegov.br.
+
+                       § 1º A proposta de trabalho de que trata o caput conterá, no mínimo:
+                       I - a descrição do objeto;
+                       II - a justificativa para a sua execução;
+                       III - a estimativa dos recursos financeiros; e
+                       IV - a previsão do prazo para a execução do objeto.
+
+                       § 2º O plano de trabalho de que trata o caput conterá, no mínimo:
+
+                       I - a justificativa para a sua execução;
+                       II - a descrição completa do objeto, das metas e das etapas;
+                       III - a demonstração da compatibilidade de custos;
+                       IV - o cronograma físico e financeiro; e
+                       V - o plano de aplicação detalhado.
+
+                       § 3º A proposta de trabalho e o plano de trabalho serão analisados pelo concedente ou pela mandatária quanto à viabilidade e à adequação aos objetivos do programa.
+
+                       § 4º No caso das entidades privadas sem fins lucrativos , será avaliada a sua capacidade técnica para a execução do objeto do convênio ou do contrato de repasse.
+
+
+          Também foram previstas regras a serem observadas acerca do empenho, contrapartida, celebração do instrumento, termo de referência e/ou anteprojeto e projeto
+básico, licença ambiental, alterações, titularidade dos bens, movimentação financeira, fiscalização, prestação de contas, tomada de contas especial e registro de inadimplência
+(Art. 8º a 23).
+
+
+                                                                                                                                                     [25]
+          Em complemento ao Decreto nº 11.531/2023, foi editada a Portaria Conjunta MGI/MF/CGU nº 33, de 30 de agosto de 2023                            , que trouxe normas
+complementares, entre elas, aquela que prevê que o órgão concedente deve dispor de estrutura física e equipe técnica adequada para analisar as peças técnicas e documentais,
+inclusive os anteprojetos e projetos básicos das obras, acompanhar a execução física do objeto pactuado e realizar a conformidade financeira e a análise da prestação de contas
+final e, em relação à entidade beneficiada (convenente) pelos recursos, esta deve também dispor de condições técnicas e operacionais para executá-los, bem como o objeto deve
+estar relacionado com sua atividade:
+
+                       Art. 4º Para a celebração de convênios, os órgãos e entidades da administração pública federal deverão dispor de estrutura física e equipe técnica adequadas para:
+
+                       I - analisar as peças técnicas e documentais, inclusive os anteprojetos e projetos básicos das obras;
+                       II - acompanhar a execução física do objeto pactuado; e
+                       III - realizar a conformidade financeira e a análise da prestação de contas final.
+
+
+
+
+                                        Parecer Jurídico 608 (3619389)                                SEI 24.6.000002713-8 / pg. 7
+                     (...)
+
+                     Art. 5º Os convênios e contratos de repasse somente poderão ser celebrados com órgãos e entidades públicas ou privadas sem fins lucrativos para execução de objetos
+                     relacionados às suas atividades e que disponham de condições técnicas e operacionais para executá-los.
+
+     Importante ressaltar que o dispositivo ressalva as entidades privadas sem fins lucrativos que complementam os serviços do SUS e estabelece condições a serem
+observadas pelas entidades sem fins lucrativos para celebração do ajuste. Veja-se:
+
+
+                     Art. 13. É vedada a celebração de instrumentos :
+
+                     I - com valores de repasse inferiores aos estabelecidos pelo art. 6º;
+                     II - com órgãos e entidades da administração pública direta e indireta dos estados, do Distrito Federal e dos municípios que sejam cadastrados como filial no CNPJ;
+                     III - para a execução de atividades cujo objeto esteja relacionado ao pagamento de custeio continuado do proponente;
+                     IV - entre órgãos e entidades da administração pública federal integrantes dos OFSS, casos em que deverão ser firmados termos de execução descentralizada;
+                     V - cuja vigência se encerre no último trimestre do mandato do Chefe do Poder Executivo do ente federativo convenente ou no primeiro trimestre do mandato seguinte;
+                     VI - com entidades privadas sem fins lucrativos, exceto aquelas de que trata o art. 199, § 1º, da Constituição Federal;
+                     VII - com entidades privadas sem fins lucrativos :
+                     a) que tenham como dirigente agente político de Poder ou do Ministério Público, dirigente de órgão ou entidade da administração pública de qualquer esfera
+                     governamental, ou respectivo cônjuge ou companheiro, bem como parente em linha reta, colateral ou por afinidade, até o segundo grau;
+                     b) que não comprovem:
+                     1. no mínimo, três anos de existência com cadastro ativo , comprovada por meio de documentação emitida pela Secretaria Especial da Receita Federal do Brasil, com
+                     base no Cadastro Nacional da Pessoa Jurídica –CNPJ; e
+                     2. experiência prévia na realização, com efetividade, do objeto do convênio ou contrato de repasse ou de objeto de mesma natureza;
+                     c) cujo corpo de dirigentes contenha pessoas que tiveram, nos últimos cinco anos, atos julgados irregulares por decisão definitiva do Tribunal de Contas da União –
+                     TCU, em decorrência das situações previstas no art. 16, inciso III, da Lei nº 8.443, de 16 de julho de 1992; e
+                     d) que tenham, em suas relações anteriores com a União, incorrido em pelo menos uma das seguintes condutas :
+                     1. omissão no dever de prestar contas;
+                     2. descumprimento injustificado na execução do objeto dos instrumentos;
+                     3. desvio de finalidade na aplicação dos recursos transferidos;
+                     4. ocorrência de dano ao erário; ou
+                     5. prática de outros atos ilícitos na execução dos instrumentos ;
+                     VIII - com órgão ou entidade, de direito público ou privado, que esteja inadimplente quanto às suas obrigações em outros instrumentos celebrados com a administração
+                     pública federal, ou irregular em qualquer das exigências desta Portaria Conjunta;
+                     IX - com pessoas físicas ou pessoas jurídicas de direito privado com fins lucrativos, ainda que sejam estas últimas integrantes da administração indireta, no caso das
+                     entidades que exploram atividade econômica;
+                     X - visando à realização de serviços ou execução de obras a serem custeadas, ainda que apenas parcialmente, com recursos externos, sem a prévia contratação da operação
+                     de crédito externo ou a efetivação da doação;
+                     XI - com entidades públicas ou privadas sem fins lucrativos, cujo objeto social não se relacione às características do programa ou que não disponham de condições
+                     técnicas para executar o objeto proposto; e
+                     XII - em outras hipóteses previstas na Lei de Diretrizes Orçamentárias Federal e na legislação aplicável à matéria.
+
+                     § 1º O órgão e a entidade concedente ou a mandatária procederão, sob sua exclusiva responsabilidade, às inclusões no Cadastro Informativo de Créditos não Quitados do
+                     Setor Público Federal –CADIN, de pessoas físicas ou jurídicas que se enquadrem na hipótese prevista no inciso VIII do caput, observando-se a Lei n° 10.522, de 19 de
+                     julho de 2002, e as normas emitidas pela Procuradoria-Geral da Fazenda Nacional – PGFN.
+
+                     § 2º Para fins do disposto no inciso IX do caput, compreende-se como entidades da administração indireta que desenvolvem atividade econômica em sentido estrito
+                     aquelas que executam atividades em regime de concorrência ou que tenham como objetivo distribuir lucros aos seus acionistas.
+
+                     § 3º No caso do § 2º, caberá à entidade proponente demonstrar que não possui finalidade lucrativa.
+
+                     § 4º A vedação de que trata o inciso VIII do caput não se aplica à celebração de convênios e contratos de repasse com recursos oriundos de emendas individuais e de
+                     bancada, cujos beneficiários sejam entes da federação.
+
+                     § 5º As vedações dispostas na alínea “d” do inciso VII extinguem-se a partir do momento que a entidade privada sem fins lucrativos comprovar o saneamento da
+                     pendência ou o cumprimento da sanção correspondente.
+
+
+        Também foram expressamente estabelecidos requisitos a serem observados pelo proponente quando este for entidade privada sem fins lucrativos, bem como as
+condições a serem preenchidas para a celebração do instrumento e as cláusulas necessárias que devem estar no instrumento:
+
+
+                     Art. 29. São requisitos para a celebração dos convênios e contratos de repasse a serem cumpridos pelo proponente :
+
+                     I - regularidade quanto a tributos federais, contribuições previdenciárias federais e dívida ativa da União , nos termos do art. 195, § 3º, da Constituição Federal, do
+                     art. 25, § 1º, inciso IV, alínea "a", da Lei Complementar nº 101, de 4 de maio de 2000, comprovada pela Certidão Negativa de Débitos relativos a Créditos Tributários
+                     Federais e à Dívida Ativa da União, com validade conforme a certidão;
+                     II - regularidade no pagamento de precatórios judiciais, nos termos dos arts. 101 e 104 do Ato das Disposições Constitucionais Transitórias, comprovada por certidão
+                     emitida pelos Tribunal de Justiça – TJ, Tribunal Regional do Trabalho – TRT e Tribunal Regional Federal – TRF, bem como extrato emitido pelo Transferegov.br, válido
+                     na data da consulta;
+                     III - regularidade no pagamento de contribuições para o Fundo de Garantia do Tempo de Serviço – FGTS , nos termos dos arts. 68, inciso IV, e 184 da Lei nº
+                     14.133, de 2021; bem como do art. 25, § 1º, inciso IV, alínea "a", da Lei Complementar nº 101, de 2000, comprovada pelo Certificado de Regularidade do FGTS, com
+                     validade conforme o certificado;
+                     IV - adimplência financeira em empréstimos e financiamentos concedidos pela União, nos termos do art. 25, § 1º, inciso IV, alínea "a", da Lei Complementar nº 101, de
+                     2000, comprovada mediante consulta ao Sistema de Acompanhamento de Haveres Financeiros junto a Estados e Municípios – Sahem, válida na data da consulta;
+                     V - regularidade perante o poder público federal , nos termos do art. 6º da Lei nº 10.522, de 19 de julho de 2002, comprovada mediante consulta ao Cadastro
+                     Informativo dos Créditos não Quitados do Setor Público Federal – Cadin, válida na data da consulta;
+                     VI - regularidade na prestação de contas de recursos federais , nos termos do art. 25, § 1º, inciso IV, alínea "a", da Lei Complementar nº 101, de 2000, comprovada
+                     mediante consulta ao subsistema Transferências do Sistema Integrado de Administração Financeira do Governo Federal – SIAFI e ao Transferegov.br, válida na data da
+                     consulta;
+                     (...)
+                     § 5º Aos instrumentos celebrados:
+                     I - com entidades da administração pública indireta, aplicam-se somente os requisitos de que tratam os incisos I, II, III, IV, V e VI do caput;
+                     II - com entidades privadas sem fins lucrativos , aplicam-se os requisitos de que tratam os incisos I, III, V e VI do caput e ainda:
+
+                     a) declaração do representante legal de que não possui impedimento no Cadastro de Entidades Privadas Sem Fins Lucrativos Impedidas – Cepim, no Transferegov.br,
+                     no SIAFI e no Cadin; e
+                     b ) certidão negativa referente ao Cadastro Nacional de Condenações Cíveis por Ato de Improbidade Administrativa e Inelegibilidade , supervisionado pelo
+                     Conselho Nacional de Justiça;
+                     (...)
+
+
+                                      Parecer Jurídico 608 (3619389)                               SEI 24.6.000002713-8 / pg. 8
+Art. 33. São condições para celebração dos instrumentos :
+
+I - cadastro do proponente atualizado no Transferegov.br;
+II - plano de trabalho aprovado ;
+III - apresentação das peças documentais de que trata o art. 24;
+IV - atendimento aos requisitos constitucionais e legais de que trata o art. 29;
+V - comprovação da disponibilidade da contrapartida do convenente, quando couber;
+VI - empenho da despesa pelo concedente , observado o disposto no art. 30;
+VII - parecer jurídico do órgão de assessoria ou consultoria jurídica do concedente ou da mandatária, ou parecer referencial no caso de utilização da minuta-
+padrão de que trata o art. 114 , aprovada nos termos da legislação pertinente ; e
+              (Art. 114. A Secretaria de Gestão e Inovação do Ministério da Gestão e da Inovação em Serviços Públicos disponibilizará, no Portal do Transferegov.br, as
+              minutas-padrão de convênio e de contrato de repasse, que venham a ser aprovadas pela Advocacia-Geral da União).
+VIII - geração do identificador único no Transferegov.br, pelo proponente, nos casos em que o objeto seja voltado para a execução de projetos de investimento em
+infraestrutura, em atenção ao disposto no art. 5º do Decreto 10.496, de 28 de setembro de 2020.
+§ 1º A apresentação das peças, de que trata o inciso III, poderá ser objeto de cláusula suspensiva a ser cumprida pelo convenente após a celebração do instrumento,
+observado o disposto no art. 24.
+§ 2º Enquanto não for cumprida a condição suspensiva de que trata o § 1º, o instrumento celebrado não produzirá efeitos, exceto nos casos de que trata o art. 25.
+(...)
+
+Art. 34. O preâmbulo do instrumento conterá a numeração sequencial do Transferegov.br, a qualificação completa dos partícipes e a finalidade.
+Parágrafo único. Constará também no preâmbulo a qualificação completa do interveniente e da unidade executora, quando houver.
+
+Art. 35. São cláusulas necessárias nos instrumentos regulados por esta Portaria Conjunta as que estabeleçam:
+
+I - o objeto e seus elementos característicos, em consonância com o plano de trabalho , que integrará o termo celebrado independentemente de transcrição;
+II - a forma e a metodologia de comprovação do cumprimento do objeto;
+III - a descrição dos parâmetros objetivos que servirão de referência para a avaliação do cumprimento do objeto;
+IV - as obrigações dos partícipes;
+V - as obrigações e as possibilidades de responsabilização solidária da unidade executora e do interveniente, quando houver;
+VI - a responsabilidade solidária dos entes consorciados, nos instrumentos que envolvam consórcio público;
+VII - a vigência, fixada de acordo com o prazo previsto para a consecução do objeto e em função das metas estabelecidas , limitada a:
+a) 36 (trinta e seis) meses, para os instrumentos dos Níveis I e VI;
+b) 48 (quarenta e oito) meses, para os instrumentos do Níveis II e III;
+c) 60 (sessenta) meses, para os instrumentos do Nível IV; e
+d) 72 (setenta e dois), meses para os instrumentos do Nível V;
+VIII - a classificação orçamentária da despesa , mencionando-se o número e data da nota de empenho e declaração de que, em termos aditivos ou apostilamentos,
+indicar-se-ão os créditos e empenhos para sua cobertura, de cada parcela da despesa a ser transferida em exercício futuro;
+IX - o valor global, os valores de repasse da União e, quando houver, os de contrapartida;
+X - a previsão de extinção obrigatória do instrumento nos casos em que as peças documentais, objeto de cláusula suspensiva, não tiverem sido apresentadas no prazo
+estabelecido no instrumento ou tiverem sido rejeitadas, exceto nos casos de que trata o art. 25;
+XI - a previsão da existência de infraestrutura, utilidades, pessoal e licenças necessários à instalação e disponibilização dos equipamentos adquiridos ;
+XII - no caso de órgão ou entidade pública, a informação de que os recursos para atender às despesas em exercícios futuros, no caso de investimento, estão consignados no
+plano plurianual ou em prévia lei que os autorize;
+XIII - a previsão de que, na ocorrência de cancelamento de restos a pagar, o quantitativo possa ser reduzido, desde que não prejudique a fruição ou funcionalidade do
+objeto pactuado;
+XIV - a obrigação do convenente de incluir regularmente as informações e os documentos exigidos por esta Portaria Conjunta no Transferegov.br, mantendo-o atualizado;
+XV - a sujeição do instrumento e sua execução às normas da Lei nº 8.666, de 21 de junho de 1993, da Lei nº 10.520, de 17 de julho de 2002, da Lei nº 14.133, de 2021,
+da Lei de Diretrizes Orçamentárias Federal, do Decreto nº 93.872, de 23 de dezembro de 1986, do Decreto nº 10.024, de 20 de setembro de 2019, do Decreto nº 11.531,
+de 16 de maio de 2023, desta Portaria Conjunta e das demais leis e normativos vigentes que tratarem da matéria;
+XVI - a obrigação de cumprimento das normas do Decreto nº 7.983, de 2013, nas licitações realizadas por estados, Distrito Federal e municípios, voltadas à execução de
+obras ou serviços de engenharia;
+XVII - a obrigação do convenente em manter e movimentar os recursos na conta bancária específica do instrumento em instituição financeira oficial;
+XVIII - a ciência da não sujeição ao sigilo bancário perante a União e respectivos órgãos de controle;
+XIX - a forma pela qual a execução física do objeto será acompanhada pelo concedente ou mandatária, devendo ser suficiente para garantir o acompanhamento e
+a verificação da execução física do objeto pactuado;
+XX - o livre acesso dos servidores do concedente e dos órgãos de controle interno e externo da União, bem como dos funcionários da mandatária e do apoiador técnico,
+aos processos, documentos e informações referentes aos instrumentos e aos locais de execução do objeto;
+XXI - a obrigação do concedente em notificar o convenente previamente à inscrição como inadimplente no Transferegov.br, quando detectadas impropriedades ou
+irregularidades no acompanhamento da execução do objeto do instrumento, devendo ser incluída no aviso a respectiva Secretaria da Fazenda ou secretaria similar;
+XXII - a vedação de o convenente celebrar parcerias com entidades impedidas de receber recursos federais;
+XXIII - a obrigação de o convenente inserir cláusula nos CTEFs destinados à execução do instrumento, para que a empresa contratada:
+a) permita o livre acesso dos servidores do concedente e dos órgãos de controle interno e externo da União, bem como dos funcionários da mandatária e do apoiador
+técnico, aos documentos e registros contábeis das empresas contratadas; e
+b) insira as informações e os documentos relativos à execução da obra ou serviço de engenharia no Transferegov.br;
+XXIV - a obrigação de o concedente ou mandatária prorrogar "de ofício" a vigência do instrumento antes do seu término, quando der causa a atraso na
+liberação dos recursos, limitada a prorrogação ao exato período do atraso verificado;
+XXV - a prerrogativa do concedente de assumir ou transferir a responsabilidade pela execução do objeto, no caso de paralisação ou da ocorrência de fato relevante, de
+modo a evitar sua descontinuidade;
+XXVI - a indicação da obrigatoriedade de contabilização e guarda dos bens remanescentes pelo convenente e a manifestação de compromisso de utilização dos bens para
+assegurar a continuidade da política pública, devendo estar claras as regras e diretrizes de utilização;
+XXVII - a faculdade de os partícipes denunciarem ou rescindirem o instrumento, a qualquer tempo , nos termos do art. 91;
+XXVIII - a obrigação de prestar contas dos recursos recebidos no Transferegov.br;
+XXIX - a obrigatoriedade de restituição de recursos, nos casos previstos nesta Portaria Conjunta;
+XXX - os prazos para devolução dos saldos remanescentes e para apresentação da prestação de contas;
+XXXI - a obrigação do concedente em dispor de condições e estrutura para acompanhar a execução do objeto e cumprir os prazos de análise da prestação de contas;
+XXXII - a autorização do convenente para que, nos casos em que não houver a devolução dos recursos no prazo previsto nos arts. 91 e 95 desta Portaria Conjunta:
+a) o concedente solicite, à instituição financeira albergante da conta específica do convênio, o resgate dos saldos remanescentes, e providencie a devolução para a conta
+única da União; ou
+b) a mandatária resgate os saldos remanescentes da conta específica do contrato de repasse e providencie a devolução para a conta única da União; e
+XXXIII - a previsão de solução de controvérsias entre as partes, com possibilidade de mediação administrativa pela Câmara de Mediação e de Conciliação da
+Administração Pública Federal da AGU; e
+XXXIV - a indicação do foro para dirimir as dúvidas decorrentes da execução dos instrumentos .
+§ 1º Todas as informações relativas à celebração, à execução, ao acompanhamento, à fiscalização e à prestação de contas, inclusive aquelas referentes à
+movimentação financeira dos instrumentos, serão públicas, exceto nas hipóteses legais de sigilo fiscal e bancário e nas situações classificadas como de acesso restrito,
+consoante o ordenamento jurídico.
+§ 2º A titularidade dos bens remanescentes é do convenente, salvo expressa disposição em contrário no instrumento celebrado .
+§ 3º Os instrumentos referentes a projetos financiados com recursos de origem externa deverão contemplar, no que couber, além do disposto nesta Portaria Conjunta, os
+direitos e obrigações constantes dos respectivos acordos de empréstimos ou contribuições financeiras não reembolsáveis, celebrados pela República Federativa do Brasil
+com organismos internacionais, agências governamentais estrangeiras, organizações multilaterais de crédito ou organizações supranacionais.
+§ 4º Os prazos de vigência de que trata o inciso VII do caput poderão, excepcionalmente, ser prorrogados:
+
+
+                Parecer Jurídico 608 (3619389)                               SEI 24.6.000002713-8 / pg. 9
+                      I - no caso de atraso de liberação de parcelas pelo concedente ou mandatária;
+                      II - em havendo a paralisação ou o atraso da execução por determinação judicial, recomendação ou determinação de órgãos de controle ou em razão de caso fortuito ou
+                      força maior; ou
+                      III - desde que devidamente justificado pelo convenente e aceito pelo concedente ou mandatária, nos casos em que o objeto do instrumento seja voltado para:
+                      a) aquisição de equipamentos ou execução de custeio que exijam adequação ou outro aspecto que venha retardar a entrega do bem; ou
+                      b) execução de obras que não puderam ser iniciadas ou que foram paralisadas por eventos imprevisíveis.
+                      § 5º A prorrogação de que trata o § 4º deverá ser compatível com o período em que houve o atraso e deverá ser viável para conclusão do objeto pactuado.
+
+
+         Destarte, também foram previstas regras específicas para aquisição de bens e contratação de serviços pelas entidades privadas sem fins lucrativos de que trata o
+art. 199, § 1º, da Constituição (como no caso ora em estudo), tendo sido exigida cotação de preços com o escopo de demonstrar a compatibilidade com os preços de mercado
+em observância aos princípios da impessoalidade, moralidade e economicidade. Observa-se:
+
+
+                      Art. 58. Para a aquisição de bens e contratação de serviços, as entidades privadas sem fins lucrativos deverão realizar no Transferegov.br, no mínimo, cotação prévia de
+                      preços, demonstrando a compatibilidade com os preços de mercado, observados os princípios da impessoalidade, moralidade e economicidade.
+                      § 1º A cotação prévia de preços no Transferegov.br será desnecessária quando, em razão da natureza do objeto, não houver pluralidade de opções, devendo ficar
+                      comprovados apenas os preços que o próprio fornecedor já praticou com outros demandantes, com a devida justificativa.
+                      § 2º Para os casos de que trata o § 1º, o registro do processo de compras deverá ser realizado no Transferegov.br no prazo de até 15 (quinze) dias, contados da conclusão
+                      do processo de contratação.
+                      § 3º As cotações prévias deverão ser concluídas em até 90 (noventa) dias, podendo ser prorrogadas, desde que motivadas pelo convenente e aceita pelo concedente.
+                      § 4º O registro, no Transferegov.br, dos contratos celebrados pelo beneficiário para execução do objeto é condição indispensável para sua eficácia e para a liberação das
+                      parcelas subsequentes do instrumento.
+
+                      Art. 59. A entidade privada sem fins lucrativos beneficiária de recursos públicos deverá executar diretamente a integralidade do objeto, permitindo-se a
+                      contratação de serviços de terceiros quando houver previsão no plano ou programa de trabalho ou em razão de fato superveniente e imprevisível, devidamente justificado,
+                      aprovado pelo órgão ou entidade concedente.
+                      § 1º A entidade privada sem fins lucrativos poderá remunerar a equipe encarregada da execução do plano de trabalho, inclusive pessoal próprio da organização da
+                      sociedade civil, durante a vigência do instrumento, devendo dar ampla transparência aos valores pagos, de maneira individualizada, observado o disposto na Lei nº
+                      13.709, de 14 de agosto de 2018.
+                      § 2º Não poderão ser remunerados com recursos do instrumento as pessoas naturais que tenham sido condenadas por crime:
+                      I - contra a administração pública ou o patrimônio público;
+                      II - eleitoral, para o qual a lei comine pena privativa de liberdade; ou
+                      III - de lavagem ou ocultação de bens, direitos e valores.
+                      § 3º A inadimplência da entidade privada sem fins lucrativos em relação aos encargos trabalhistas, fiscais e comerciais não transfere, à administração pública, a
+                      responsabilidade por seu pagamento, nem poderá onerar o objeto do instrumento.
+                      § 4º Quando a despesa com a remuneração da equipe for paga proporcionalmente com recursos do instrumento, a entidade privada sem fins lucrativos deverá inserir no
+                      Transferegov.br a memória de cálculo do rateio da despesa, vedada a duplicidade ou a sobreposição de fontes de recursos no custeio de uma mesma parcela da despesa.
+
+                      Art. 60. A seleção e contratação, pela entidade privada sem fins lucrativos, de equipe adicional para execução do instrumento, observará a realização de processo
+                      seletivo prévio, observados os princípios da publicidade e da impessoalidade.
+                      Parágrafo único. É vedado efetuar pagamentos a dirigentes da entidade convenente pelo exercício exclusivo de suas funções estatutárias , sendo permitido apenas
+                      pela sua atuação na execução do objeto pactuado, conforme previsto no plano de trabalho.
+                      Art. 61. As disposições desta Subseção se aplicam somente aos convênios e contratos de repasse celebrados com as entidades privadas sem fins lucrativos de que
+                      trata o art. 199, § 1º, da Constituição.
+
+
+        Sobre o ponto, colaciona-se o Parecer Consulta exarado pelo tribunal Pleno do Tribunal de Contas do Estado de Minas Gerais – TCM/MG publicado em
+          [26]
+27/10/2023     que corrobora o que determina a Portaria conjunta. Veja-se:
+
+                      EMENTA: CONSULTA. ENTIDADES PRIVADAS SEM FINS LUCRATIVOS. BENEFICIÁRIAS DE RECURSOS PÚBLICOS. AQUISIÇÕES.
+                      COMPRAS. CONTRATAÇÕES DE SERVIÇOS. REALIZAÇÃO DE COTAÇÃO DE PREÇOS. OBSERVÂNCIA DOS PRINCÍPIOS DA
+                      ADMINISTRAÇÃO PÚBLICA. As entidades privadas sem fins lucrativos beneficiárias de recursos públicos, por meio de convênios, acordos, ajustes e
+                      outros instrumentos congêneres não precisam licitar. Devem, porém, em suas aquisições, compras e contratações de serviços com recursos públicos,
+                      realizar, no mínimo, adequada cotação de preços e observar os princípios da Administração Pública, notadamente os da impessoalidade, economicidade
+                      e moralidade.
+
+         Destaca-se que o Tribunal de Contas dos Municípios do Estado de Goiás, quando da edição da Instrução Normativa nº 0009/2023 – TCM/GO autorizou a
+utilização de minutas elaboradas pelo Poder Executivo Federal observadas as adequações necessárias. Veja-se:
+
+                      Art. 1º Esta Instrução Normativa (IN), que orienta os gestores municipais, dispõe sobre a formalização, a instrução e a apresentação dos procedimentos de contratação e de
+                      execução contratual nos municípios goianos.
+
+                      Art. 2º A sigla LLC, utilizada nesta Instrução Normativa (IN), identifica a Lei de Licitações e Contratos e se refere à Lei nº 14.133, de 1º de abril de 2021 .
+                      (...)
+                      Art. 5º Os jurisdicionados deverão atender, entre outras condições, as ações do artigo 19 da LLC , a saber:
+                      (...)
+                      IV - instituir, com auxílio dos órgãos de assessoramento jurídico e de controle interno, modelos de minutas de editais, de termos de referência, de contratos padronizados e
+                      de outros documentos, admitida a adoção das minutas do Poder Executivo Federal por todos os entes federativos , observada a sua adequação no que couber;
+
+                                                                                                                                          [27]
+        Assim, será utilizada para fins de parâmetro para elaboração do termo de compromisso as minutas aprovadas pela União para convênio    , com as adequações
+necessárias.
+
+
+3. Do procedimento e checklist - instrução dos autos para celebração de termo de compromisso
+
+
+         A celebração do instrumento congênere (termo de compromisso) não dispensa a observância de um procedimento formal prévio, com a apuração e comprovação dos
+requisitos e condicionantes necessários à sua formalização. Isto posto, os autos do processo administrativo devidamente autuado, protocolado e numerado para celebração de
+termo de compromisso deve ser instruído com os seguintes documentos:
+
+
+                      a) manifestação da área técnica que certifique que o caso concreto se amolda aos termos do presente parecer;
+
+                      b) juntada do presente parecer referencial em cada um dos autos administrativos que tenha como objeto a celebração de termo de compromisso
+                      para repasse de recursos financeiros provenientes de Emenda Parlamentar individual municipal de natureza impositiva à Lei Orçamentária
+
+
+                                      Parecer Jurídico 608 (3619389)                                SEI 24.6.000002713-8 / pg. 10
+Anual do Fundo Municipal de Saúde de Goiânia para entidades filantrópicas e sem fins lucrativos que complementam o Sistema Único de
+Saúde – SUS;
+
+c) deve ser juntado o Documento referente à viabilidade técnica/legal da execução da emenda impositiva a LOA de Goiânia à instituição;
+
+d ) Deve ser juntado o convênio/contrato que ateste que a entidade está contratualizada para prestação de serviços complementares ao
+SUS/Goiânia (integrada ao SUS);
+
+e) Solicitação/requerimento da instituição filantrópica beneficiada instruída com os seguintes documentos:
+
+           1- para a execução de obras e serviços de engenharia:
+
+           a) juntar a Emenda Impositiva à LOA/Goiânia do vereador que destinou recursos à saúde vinculada à entidade filantrópica;
+           b) anteprojeto (acaso seja adotada a contratação integrada) ou projeto básico;
+           c ) documentação técnica referente ao anteprojeto/projeto básico e demais documentos técnicos deve conter a devida identificação de quem os produziu,
+                inclusive com aposição de assinatura (física e/ou eletrônica) e indicação do número do registro na entidade profissional competente (existência de
+                Anotação de Responsabilidade Técnica – ART e Registro de Responsabilidade Técnica – RRT);
+           d) comprovação do exercício de plenos poderes sobre a propriedade do imóvel;
+           e) a comprovação da instauração de procedimento de licenciamento ambiental ou o comprovante de dispensa do licenciamento ambiental;
+           f) cotação de preços junto a três fornecedores que comprove a compatibilidade com os valores praticados no mercado;
+           g) Plano de trabalho contendo os requisitos mínimos contantes no art. 7º, § 2º, do Decreto Federal nº 11.531/2023;
+           h) Estatuto social atualizado, ata da assembleia que designou os administradores, ata/termo de posse dos atuais dirigentes e documentos pessoais do gestor da
+                entidade (RG; CPF; comprovante de endereço) ;
+           i) Comprovante de registro no Cadastro Nacional de Estabelecimentos de Saúde (CNES);
+           j) Certidão de regularidade jurídica e trabalhista;
+           k) Certidão de regularidade fiscal quanto aos tributos federais, estaduais e municipais, e contribuições previdenciárias federais e dívida ativa da União, nos
+                termos do art. 195, § 3º, da Constituição Federal, comprovada pela Certidão Negativa de Débitos relativos a Créditos Tributários Federais e à Dívida
+                Ativa da União, e certidão negativa de créditos Estaduais e municipais com validade conforme a certidão;
+           l) Certidão que ateste a regularidade no pagamento de contribuições para o Fundo de Garantia do Tempo de Serviço – FGTS, nos termos dos arts. 68, inciso
+                IV, e 184 da Lei nº 14.133, de 2021; comprovada pelo Certificado de Regularidade do FGTS, com validade conforme o certificado;
+           m) verificação, por parte da SMS, acerca de regularidade na prestação de contas de recursos municipais anteriormente recebidos;
+           n ) declaração do representante legal de que não possui impedimento no Cadastro de Entidades Privadas Sem Fins Lucrativos Impedidas – CEPIM, no
+                Transferegov.br, nos cadastros junto ao Município de Goiânia e TCMGO;
+           o) certidão negativa referente ao Cadastro Nacional de Condenações Cíveis por Ato de Improbidade Administrativa e Inelegibilidade, supervisionado pelo
+                Conselho Nacional de Justiça;
+           p) comprovante de abertura de conta bancária específica vinculada ao instrumento, aberta em instituição financeira e registrada com o número de inscrição
+                ativa no CNPJ do convenente;
+           q) declaração de que a entidade não tem como dirigente agente político do Poder Executivo, Legislativo ou Judiciário ou do Ministério Público, dirigente de
+                órgão ou de entidade da administração pública de qualquer esfera de governo; ou cônjuge, companheiro ou parente em linha reta, colateral ou por
+                afinidade, até o segundo grau, daqueles referidos anteriormente;
+           r) declaração que ateste corpo de dirigentes não contém pessoas que tiveram, nos últimos cinco anos, atos julgados irregulares por decisão definitiva do
+                Tribunal de Contas da União e do Tribunal de Contas dos Municípios do Estado de Goiás, em decorrência das hipóteses previstas no inciso III do caput
+                do art. 16 da Lei nº 8.443, de 16 de julho de 1992;
+           s ) declaração de que em suas relações anteriores com o município de Goiânia não incorreu em : omissão no dever de prestar contas, descumprimento
+                injustificado na execução do objeto dos instrumentos, desvio de finalidade na aplicação dos recursos transferidos, ocorrência de dano ao erário e
+                prática de outros atos ilícitos na execução dos instrumentos;
+
+           2 – para os demais objetos:
+
+           a) juntar a Emenda Impositiva à LOA/Goiânia do vereador que destinou recursos à saúde vinculada à entidade filantrópica;
+           b) termo de referência;
+           c) a comprovação da instauração de procedimento de licenciamento ambiental, o comprovante de dispensa do licenciamento ambiental (acaso seja aplicável);
+           d ) o plano de sustentabilidade do equipamento a ser adquirido, salvo nos casos em que ficar comprovada a desnecessidade de apresentação do referido
+                documento;
+           e) cotação de preços efetivada junto a três fornecedores que comprove a compatibilidade com os valores praticados no mercado podendo ser utilizada a
+                Relação Nacional de Equipamentos e Materiais Permanentes financiáveis para o SUS (RENEM);
+           f) Plano de trabalho contendo os requisitos mínimos contantes no art. 7º, § 2º, do Decreto Federal nº 11.531/2023;
+           g) Estatuto social atualizado, ata da assembleia que designou os administradores, ata/termo de posse dos atuais dirigentes e documentos pessoais do gestor da
+                entidade (RG; CPF; comprovante de endereço) ;
+           h) Comprovante de registro no Cadastro Nacional de Estabelecimentos de Saúde (CNES);
+           i) Certidão de regularidade jurídica e trabalhista;
+           j) Certidão de regularidade fiscal quanto aos tributos federais, estaduais e municipais, e contribuições previdenciárias federais e dívida ativa da União, nos
+                termos do art. 195, § 3º, da Constituição Federal, comprovada pela Certidão Negativa de Débitos relativos a Créditos Tributários Federais e à Dívida
+                Ativa da União, e certidão negativa de créditos Estaduais e municipais com validade conforme a certidão;
+           k) Certidão que ateste a regularidade no pagamento de contribuições para o Fundo de Garantia do Tempo de Serviço – FGTS, nos termos dos arts. 68, inciso
+                IV, e 184 da Lei nº 14.133, de 2021; comprovada pelo Certificado de Regularidade do FGTS, com validade conforme o certificado;
+           l) verificação, por parte da SMS, acerca de regularidade na prestação de contas de recursos municipais anteriormente recebidos;
+           m ) declaração do representante legal de que não possui impedimento no Cadastro de Entidades Privadas Sem Fins Lucrativos Impedidas – CEPIM, no
+                Transferegov.br, nos cadastros junto ao Município de Goiânia e TCMGO;
+           n) certidão negativa referente ao Cadastro Nacional de Condenações Cíveis por Ato de Improbidade Administrativa e Inelegibilidade, supervisionado pelo
+                Conselho Nacional de Justiça;
+           o) comprovante de abertura de conta bancária específica vinculada ao instrumento, aberta em instituição financeira e registrada com o número de inscrição
+                ativa no CNPJ do convenente;
+           p) declaração de que a entidade não tem como dirigente agente político do Poder Executivo, Legislativo ou Judiciário ou do Ministério Público, dirigente de
+                órgão ou de entidade da administração pública de qualquer esfera de governo; ou cônjuge, companheiro ou parente em linha reta, colateral ou por
+                afinidade, até o segundo grau, daqueles referidos anteriormente;
+           q) declaração que ateste corpo de dirigentes não contém pessoas que tiveram, nos últimos cinco anos, atos julgados irregulares por decisão definitiva do
+                Tribunal de Contas da União e do Tribunal de Contas dos Municípios do Estado de Goiás, em decorrência das hipóteses previstas no inciso III do caput
+                do art. 16 da Lei nº 8.443, de 16 de julho de 1992;
+           r ) declaração de que em suas relações anteriores com o município de Goiânia não incorreu em : omissão no dever de prestar contas, descumprimento
+                injustificado na execução do objeto dos instrumentos, desvio de finalidade na aplicação dos recursos transferidos, ocorrência de dano ao erário e prática
+                de outros atos ilícitos na execução dos instrumentos;
+
+f) aprovação do termo de referência e/ou anteprojeto/projeto básico pela área técnica competente da Secretaria Municipal de Saúde que deverá
+integrar o plano de trabalho;
+
+g) aprovação do Plano de Trabalho pela área técnica competente da Secretaria Municipal de Saúde , em estrita observância às exigências contidas
+nas Portarias específicas do SUS relacionadas ao objeto pretendido;
+
+h) Juntada de documento expedido pela Diretoria Financeira da SMS que ateste/comprove que o recurso adentrou Fundo Municipal de Saúde;
+
+              Parecer Jurídico 608 (3619389)                               SEI 24.6.000002713-8 / pg. 11
+                      i) Aprovação pelo gestor da SMS (Secretário Municipal de Saúde) ratificando o plano de trabalho apresentado;
+
+                      j) solicitação financeira autorizada e assinada pelo gestor da SMS.
+
+
+        Alerta-se que é responsabilidade da área técnica competente da Secretária Municipal de Saúde conferir toda a documentação acima enumerada que deve ser
+juntada ao processo eletrônico administrativo autuado para viabilizar o repasse do recurso.
+
+
+4. Considerações finais
+
+       Adverte-se que deve ser observado o Parecer nº 229/2023-PEAJ, no que diz respeito a possibilidade de execução das emendas impositivas no exercício
+imediatamente subsequente, desde que o valor tenha sido empenhado e conste em restos a pagar no exercício anterior.
+
+
+      Destarte, acerca das vedações advindas do período eleitoral (Eleições Municipais 2024) devem ser observadas as ponderações lançadas no Parecer Consulta nº
+943/2024 da Procuradoria Especializada de Assuntos Administrativos (SEI nº 24.6.000004939-5, doc. 3860585) que se transcreve abaixo a conclusão:
+
+
+                      a) No caso das emendas impositivas de vereadores, feitas na Lei Orçamentária Anual de 2024 de Goiânia, destinando recursos financeiros municipais a
+                      entidades sem fins lucrativos, para fins de parceria e/ou convênio, há alguma vedação ou limitação legal a sua execução em 2024, ano de eleições municipais,
+                      consideradas as normativas eleitorais em vigor?
+
+                      O que a lei eleitoral veda é o uso promocional de políticas públicas de caráter social, que consiste na distribuição gratuita, diretamente a eleitores, de bens e serviços de
+                      caráter assistencialista.
+
+                      O TSE entende que, para a configuração da proibição indicada no §10 do art. 73 da Lei n. 9.504/1997, é imprescindível que a vantagem concedida pela Administração seja
+                      gratuita (não onerosa). Ou seja, não se pode atribuir vantagens apenas para o donatário e encargos para o doador em ano eleitoral. Como exemplos citados em julgados,
+                      podemos destacar doações de cestas básicas, de combustíveis e outros insumos, sem nenhum tipo de contrapartida por parte do beneficiário.
+
+                      Como regra geral, a celebração de convênios e ajustes similares com entidades sem fins lucrativos envolvem uma contrapartida da outra parte. O recurso de uma parceria
+                      do poder público com entidade sem fins lucrativos apenas é repassado se a entidade atuar, juntamente com o poder público, na consecução de objetivo público comum que
+                      ensejou a celebração da avença.
+
+                      Assim sendo, considerando que os repasses efetivados a entidades sem fins lucrativos, em sua maioria, envolvem contraprestações por parte destas, não estaremos, a piori
+                      diante de vedação de cunho eleitoral, relativamente à execução das emendas parlamentares que destinam recursos a essas entidades.
+
+                      Nada impede, no entanto, que possa ser verificado no caso concreto uma emenda parlamentar de repasse de verba a entidade cujo plano de trabalho não determine
+                      qualquer tipo de contraprestação para a entidade beneficiária (ou seja, uma doação pura, não onerosa, de dinheiro público a entidade). Nesse caso, entendemos que possa
+                      existir vedação de cunho eleitoral. Caso estejamos diante dessa possibilidade, há de ser reconhecida a inviabilidade técnica da execução da emenda parlamentar, decorrente
+                      da falta de amparo normativo de se conceder doação gratuita em ano eleitoral, de modo que o executivo poderá, no caso concreto, opinar por haver impedimento de ordem
+                      técnica na execução da emenda, o que leva a perda da qualidade de imposição, o que pode dar ao parlamentar a oportunidade de remanejar a sua emenda.
+
+                      b) Na situação apresentada no item “a”, a transferência de recursos a entidades sem fins lucrativos decorrentes de emenda impositiva à LOA 2024 incorre
+                      especificamente na vedação do art. 73, §10º, da Lei n. 9.504/1997?
+
+                      Vide resposta do item “a”.
+
+                      Apenas haverá vedação de cunho eleitoral se a parceria a ser firmada com a entidade sem fins lucrativos não envolver qualquer tipo de contraprestação por parte desta.
+                      Considerando que os ajustes do Município com tais entidades geralmente envolvem obrigações de ambas as partes com a finalidade de se atingir a um interesse público em
+                      comum, esta Especializada não vislumbra, ao menos a priori, vedação eleitoral para a celebração dessas parcerias.
+                      No entanto, como já mencionado, caso se verifique no caso concreto que o Plano de Trabalho não prevê nenhuma obrigação por parte da entidade, ou seja, caso se trate de
+                      uma doação pura, sem qualquer contrapartida, tal destinação de recurso não pode ser feita. Assim, considerando que nesse caso há um impedimento de ordem legal, o
+                      executivo poderá opinar pela inviabilidade técnica na execução da emenda parlamentar, podendo o parlamentar decidir pelo remanejamento da emenda.
+
+
+
+       Por fim, ressalta-se que a eficácia dos instrumentos fica condicionada à publicação do respectivo extrato no Diário Oficial do Município, que será providenciada
+pela unidade de referência/concedente, no prazo de até 10 (dez) dias úteis a contar de sua assinatura, bem como deve ser dada ciência da celebração do instrumento ao
+Conselho Municipal de Saúde.
+
+
+        Portanto, tendo em vista a desnecessidade de análise individualizada de cada um dos processos de celebração de termo de compromisso, as considerações
+jurídicas apresentadas e requisitos necessários enumerados na presente manifestação deverão ser adotadas pela SMS nos demais casos análogos. Ressalta-se que
+eventual dúvida sobre algum caso específico ou acerca da interpretação ou aplicação de normas deverá ser objeto de consulta específica e objetiva.
+
+
+5. Conclusão
+
+
+        Por todo exposto, observados os preceitos da legislação vigente, os apontamentos acima enumerados, opina-se pela viabilidade jurídica de celebração de termo de
+compromisso para transferência de recursos financeiros provenientes de Emenda Parlamentar individual de natureza impositiva à LOA de vereadores à Secretaria de Saúde de
+Goiânia para entidades filantrópicas e sem fins lucrativos que complementam o Sistema Único de Saúde - SUS, dispensada a análise individualizada pela Procuradoria-Geral do
+Município de Goiânia, consoante art. 53, § 5º, da Lei n. 14.133/2021, desde que respeitadas as condicionantes jurídicas apresentadas neste Parecer Referencial e:
+
+
+        a) A instrução processual ocorra de acordo com o checklist presente no item 3 deste opinativo;
+
+
+        b) Sejam observadas as considerações finais lançadas no item 4 desta manifestação;
+
+
+        c) deverá ser adotada a minuta de termo de compromisso que consta no Anexo I da presente manifestação.
+
+
+        Saliente-se, nesse ponto, que a análise jurídica individualizada do termo de compromisso será dispensada desde que a Administração ateste, de forma expressa, que o
+
+
+                                      Parecer Jurídico 608 (3619389)                                SEI 24.6.000002713-8 / pg. 12
+caso concreto se amolda aos termos da presente manifestação jurídica referencial e adote, se for o caso, a minuta padronizada do termo de compromisso.
+
+
+        Repisa-se que eventual dúvida sobre algum caso específico ou acerca da interpretação ou aplicação de normas deverá ser objeto de consulta singular e
+objetiva, com a delimitação do(s) ponto(s) a ser(em) elucidado(s).
+
+
+        De todo modo, salienta-se que o presente exame limitou-se aos aspectos jurídicos, não competindo adentrar na análise de aspectos técnicos e da conveniência e
+oportunidade que ficam a cargo dos órgãos competentes deste Município.
+
+
+         Cumpre anotar que o “parecer não é ato administrativo, sendo, quando muito, ato de administração consultiva, que visa a informar, elucidar, sugerir providências
+administrativas a serem estabelecidas nos atos de administração ativa”. (Celso Antônio Bandeira de Mello, “Curso de Direito Administrativo”, Malheiros Ed., 13ª. ed., p.
+377). Ou seja, trata-se de ato meramente opinativo.
+
+
+         É o parecer. Isto posto, submeto a presente manifestação à apreciação superior.
+
+
+         Procuradoria Especializada em Assuntos Administrativos, data da última assinatura.
+
+
+                                                                              ANA PAULA NOÉ
+                                                                           Procuradora do Município
+
+
+Acato:
+
+
+                                                                    ALEXANDRE BORGES RABELO
+                                                               Subprocurador Chefe de Assuntos Administrativos
+
+
+
+
+                                                                            ANEXO I
+                                                                MINUTA DO TERMO DE COMPROMISSO
+
+                                                                                 Observações:
+
+1) os espaços sublinhados devem ser preenchidos pelo órgão/entidade CONCEDENTE;
+
+2) entre parênteses estão as informações que devem ser preenchidas;
+
+
+
+                                      Parecer Jurídico 608 (3619389)                       SEI 24.6.000002713-8 / pg. 13
+ 3) os itens em azul serão preenchidos conforme o caso;
+
+ 4) em alguns casos, foi incluído nota explicativa quanto a determinado ponto que merece atenção do órgão/entidade concedente.
+
+
+
+                                                                 TERMO DE COMPROMISSO N° / 2024.
+
+
+
+                                                    Termo de Compromisso que entre si celebram o MUNICÍPIO DE GOIÂNIA, com interveniência da Secretaria Municipal
+                                                    de Saúde - SMS, e ____________________________________, decorrente de Emenda Parlamentar Individual de natureza
+                                                    impositiva à Lei Orçamentária Anual para entidade filantrópica e sem fins lucrativos que complementa o Sistema Único de
+                                                    Saúde – SUS.
+
+
+O MUNICIPIO DE GOIANIA, com interveniência da SECRETARIA MUNICIPAL DE SAÚDE DE GOIÂNIA/FUNDO MUNICIPAL DE SAÚDE , com sede na Av.
+do Cerrado, nº 999 Park Lozandes - CEP: 74884-900, Goiânia-Go, inscrito no CNPJ/MF sob o n.º 37.623.352/0001-03, neste ato representado por seu titular , (...), com
+poderes constituídos por meio do Decreto n°. (...), doravante denominada simplesmente COMPROMITENTE (UNIDADE REPASSADORA/CONCEDENTE), e do outro
+lado (nome do Entidade), associação civil de direito privado filantrópica e sem fins lucrativos, habilitada a complementar o Sistema Único de Saúde – SUS (Convênio nº
+____/_____), inscrita no CNPJ/MF sob o nº _________________________, com sede na __________________________, em Goiânia/GO, CEP:________, doravante
+denominada COMPROMISSÁRIA (UNIDADE DE REFERÊNCIA/CONVENENTE), neste ato representada pelo(a) (designação do dirigente da entidade), (nome do
+dirigente), brasileiro(a), portador(a) do RG nº _______, inscrito(a) no CPF/MF sob o nº ______, residente e domiciliado(a)_______________________,
+__________________________, em Goiânia/GO, celebram o presente instrumento para repasse de recursos derivados de emenda parlamentar municipal, conforme as
+cláusulas e condições seguintes:
+
+
+
+FUNDAMENTO DO INSTRUMENTO: O presente instrumento decorre do contido no Plano de Trabalho aprovado pelo Secretário Municipal de Saúde no processo
+administrativo eletrônico SEI nº ______(doc. _____), conforme Despacho Autorizativo nº ___/___ (doc. _____), da Emenda Parlamentar Individual nº _____/_____do(a)
+vereador(a) ________, de natureza impositiva à Lei Orçamentária Anual em observância ao § 8º do artigo 138 da Lei Orgânica do Município de Goiânia sobre o repasse
+financeiro destinado as instituições a ações e serviços públicos de saúde. O ajuste tem como fundamento a Lei Complementar nº 101/2000, Lei Federal nº 14.133/2021, no que
+couber, e no Decreto Federal nº 11.531, de 16 de maio de 2023.
+
+ 1. CLÁUSULA PRIMEIRA – DO OBJETO
+
+1.1 Constitui objeto do presente Termo de compromisso o repasse de recursos municipais derivados de emenda parlamentar destinados à entidade, conforme Plano de
+Trabalho aprovado, nos termos autorizados pela Lei nº 11.134, de 10 de janeiro de 2024 (que estima receita e fixa despesa do município de Goiânia para o exercício
+financeiro de 2024).
+
+O presente instrumento tem por objeto _____________________, conforme detalhado no Plano de Trabalho aprovado pelo Secretário Municipal de Saúde.
+
+
+ 2. CLÁUSULA SEGUNDA – DA VINCULAÇAO DAS PEÇAS DOCUMENTAIS
+
+2.1. Integram este Termo de Compromisso, independentemente de transcrição, o Plano de Trabalho e o Termo de Referência propostos pela UNIDADE DE
+REFERÊNCIA/CONVENENTE e aceitos pelo CONCEDENTE, bem como toda documentação técnica que deles resultem, cujos termos os partícipes acatam integralmente.
+
+2.1.1. Eventuais ajustes realizados durante a execução do objeto integrarão o Plano de Trabalho, desde que sejam submetidos e aprovados previamente pela autoridade
+competente da CONCEDENTE e que não haja alteração do objeto.
+
+ Nota Explicativa 1: Caso tratar-se de recurso destinado a obras e serviços de engenharia deve ser incluído também menção ao projeto básico. Exemplo: “Projeto Básico e
+ Termo de Referência”.
+
+2.2. Da condição suspensiva (aplicável quando se tratar de obras e serviços de engenharia)
+2.2.1. A eficácia do presente termo de compromisso fica condicionada à aprovação pelo CONCEDENTE dos seguintes documentos a serem apresentados tempestivamente pelo
+CONVENENTE:
+I - Anteprojeto, nos termos do art.10, XXI, c/c com o art. 24, inc. I, “a”, da Portaria Conjunta MGI/MF/CGU nº 33, de 2023; (OU)
+II - Projeto básico, nos termos do art.10, XXII, c/c com o art. 24, inc. I, “a”, da Portaria Conjunta MGI/MF/CGU nº 33, de 2023;
+III - Comprovação do exercício pleno dos poderes inerentes à propriedade do imóvel;
+IV - Comprovação da manifestação prévia do órgão ambiental competente ou licença prévia, comprovante de dispensa do licenciamento ambiental ou declaração de que a
+responsabilidade pela obtenção do licenciamento ambiental será delegada ao contratado, nos termos do art. 25, § 5º, inc. I, da Lei nº 14.133, de 2021;
+V - ....... (outra(s) condição(ções) porventura indicada(s) no parecer técnico de aprovação do Plano de Trabalho).
+2.2.1.1. O CONVENENTE deverá apresentar o(s) documento(s) referido(s) no caput desta cláusula, antes da liberação da primeira parcela dos recursos, até o dia ..../..../.....
+2.2.1.2. O(s) documento(s) referido(s) no caput será(ão) apreciado(s) pelo CONCEDENTE e, se aceito (s), ensejará(ão) a adequação do Plano de Trabalho, se necessário.
+2.2.1.3. Constatados vícios sanáveis no(s) documento(s) apresentado(s), o CONCEDENTE comunicará o CONVENENTE, que deverá providenciar o seu saneamento no prazo
+determinado pelo CONCEDENTE.
+2.3. Ficam vedadas as reformulações dos projetos básicos e termos de referência aprovados pelo CONCEDENTE, exceto para ampliação do objeto pactuado, redução ou
+exclusão de metas ou etapas, desde que não cause prejuízo da fruição ou funcionalidade do objeto.
+2.4. A análise pelo CONCEDENTE acerca do orçamento estimado no Projeto Básico será realizada por meio da verificação, no mínimo, da seleção das parcelas de custo mais
+relevantes contemplando na análise de no mínimo dez por cento do número de itens da planilha que somados correspondam ao valor mínimo de oitenta por cento do valor
+total orçado, excetuados os custos dos serviços relativos à mobilização e desmobilização, canteiro e acampamento e administração local.
+
+ 3. CLÁUSULA TERCEIRA – DOS DEVERES DOS PARTÍCIPES
+
+Sem prejuízo do constante nas demais Cláusulas deste instrumento, são obrigações dos partícipes:
+
+3.1. Compete à Secretaria Municipal de Saúde de Goiânia – SMS (CONCEDENTE):
+3.1.1. efetuar o repasse à UNIDADE DE REFERÊNCIA dos recursos financeiros constantes do Plano de Trabalho, de acordo com o cronograma de desembolso, a depender da
+liberação dos recursos do Tesouro Municipal pela Secretaria Municipal de Finanças.
+3.1.2. repassar em até 05 (cinco) dias úteis, após a liberação pela Secretaria Municipal de Finanças, os recursos à UNIDADE DE REFERÊNCIA.
+3.1.3. realizar os atos e os procedimentos relativos à formalização, alteração, execução, acompanhamento, análise da prestação de contas e, se for o caso, informações acerca de
+Tomada de Contas Especial;
+3.1.4. verificar a realização da cotação prévia;
+3.1.5. acompanhar, avaliar e aferir, sistematicamente, a execução física e financeira do objeto deste termo de compromisso, bem como verificar a regular aplicação das parcelas
+de recursos;
+3.1.6. analisar e, se for o caso, aceitar as propostas de alteração do instrumento e do seu Plano de Trabalho, observados os regramentos legais e a tempestividade, de forma que
+não haja prejuízo à execução do objeto;
+3.1.7. reorientar ações e decidir quanto à aceitação de justificativas sobre impropriedades identificadas na execução do instrumento;
+
+                                     Parecer Jurídico 608 (3619389)                         SEI 24.6.000002713-8 / pg. 14
+3.1.8. dispor de estrutura física e equipe técnica adequadas para analisar as peças técnicas e documentais, acompanhar a execução física do objeto pactuado, e realizar a
+conformidade financeira e a análise da prestação de contas final;
+3.1.9. divulgar atos normativos e orientar a UNIDADE DE REFERÊNCIA quanto à correta execução dos projetos e atividades;
+3.1.10. adotar as medidas administrativas para apuração dos fatos, identificação dos responsáveis, quantificação do dano e obtenção da regularização e do ressarcimento;
+3.1.11. instaurar a Tomada de Contas, observando os procedimentos e a formalização, de acordo com a legislação específica ao caso;
+3.1.12. analisar a prestação de contas final dos instrumentos com base nos resultados da execução física e financeira, bem como de outros elementos que comprovem o
+cumprimento do objeto pactuado;
+3.1.13. aprovar ou rejeitar a prestação de contas final;
+3.1.14. notificar a UNIDADE DE REFERÊNCIA quando não apresentada a prestação de contas ou se constatada a má aplicação dos recursos públicos transferidos; e
+3.1.15. exigir que a UNIDADE DE REFERÊNCIA disponibilize, em seu sítio oficial na internet ou, na sua falta, em sua sede, em local de fácil visibilidade, o extrato do
+instrumento, contendo, pelo menos, o objeto, a finalidade, os valores e as datas de liberação, o detalhamento da aplicação dos recursos e as contratações realizadas para a
+execução do objeto pactuado.
+3.1.16. verificar a existência de Anotação de Responsabilidade Técnica – ART e Registro de Responsabilidade Técnica – RRT (caso aplicável);
+3.1.17. garantir disponibilidade de equipe técnica para que seja realizado, de forma regular, o acompanhamento das obras e serviços de engenharia, inclusive com visitas de
+campo preliminar (se for o caso);
+3.1.18. dispor de estrutura física e equipe técnica adequadas para analisar as peças técnicas e documentais, acompanhar a execução física do objeto pactuado, e realizar a
+conformidade financeira e a análise da prestação de contas final;
+
+3.1.19. É prerrogativa da UNIDADE REPASSADORA assumir ou transferir a responsabilidade pela execução do objeto do termo, no caso de paralisação ou ocorrência de fato
+relevante, de modo a evitar sua descontinuidade.
+
+3.2. Compete à UNIDADE DE REFERÊNCIA/CONVENENTE:
+3.2.1. executar e fiscalizar o objeto pactuado, de acordo com o Plano de Trabalho e o Termo de Referência ( ou projeto básico) aceitos e aprovados pela CONCEDENTE,
+adotando todas as medidas necessárias à correta execução deste instrumento, aplicando os recursos financeiros exclusivamente em prol dos serviços de assistência à saúde;
+3.2.2. manter atualizada a escrituração contábil específica dos atos e fatos relativos à execução deste Termo, para fins de fiscalização, de acompanhamento e de avaliação dos
+resultados obtidos;
+3.2.3. aplicar os recursos recebidos por intermédio do termo exclusivamente para pagamento de despesas constantes do plano de trabalho ou para aplicação financeira;
+3.2.4. definir, por metas e etapas, a forma de execução do objeto;
+3.2.5. assegurar, na sua integralidade, a qualidade técnica dos projetos e da execução dos produtos e serviços estabelecidos nos instrumentos, em conformidade com as normas
+brasileiras e os normativos dos programas, ações e atividades;
+3.2.6. garantir a existência de infraestrutura, utilidades, pessoal e licenças necessários à instalação e disponibilização dos equipamentos adquiridos;
+3.2.7. apresentar documentos de titularidade dominial da área de intervenção, licenças e aprovações de projetos emitidos pelo órgão ambiental competente, órgão ou entidade da
+esfera municipal, estadual, distrital ou federal, bem como concessionárias de serviços públicos, quando couber, nos termos da legislação aplicável;
+3.2.8. submeter previamente a CONCEDENTE qualquer proposta de alteração do Plano de Trabalho aceito, na forma definida neste instrumento, observadas as vedações
+relativas à execução das despesas;
+3.2.9. manter e movimentar os recursos financeiros de que trata este instrumento em conta bancária específica, aberta em instituição financeira, inclusive os resultantes de
+eventual aplicação financeira, bem assim aqueles oferecidos como contrapartida, aplicando-os, na conformidade do Plano de Trabalho e, exclusivamente, no cumprimento do
+seu objeto, observadas as vedações constantes neste instrumento relativas à execução das despesas;
+3.2.10. realizar o procedimento de compras e contratações, sob sua inteira responsabilidade, observada a legislação vigente e assegurando:
+
+      i) a correção dos procedimentos legais;
+      ii) a suficiência do projeto básico ou do termo de referência;
+      iii) a suficiência da planilha orçamentária discriminativa do percentual de Encargos Sociais e de Bonificação e Despesas Indiretas – BDI utilizados, cada qual com o
+      respectivo detalhamento de sua composição, por item de orçamento ou conjunto deles;
+
+3.2.11. prever que a responsabilidade pela qualidade dos materiais e serviços executados ou fornecidos é da empresa contratada para esta finalidade, inclusive a promoção de
+readequações, sempre que detectadas impropriedades que possam comprometer a consecução do objeto ajustado;
+3.2.12. inserir cláusula no contrato destinado à execução do instrumento, para que a empresa contratada permita o livre acesso dos servidores da CONCEDENTE e dos órgãos
+de controle interno e externo do Município, bem como dos funcionários da SMS aos documentos e registros contábeis das empresas contratadas;
+3.2.13. executar e fiscalizar os trabalhos necessários à consecução do objeto, observando prazos e custos;
+3.2.14. determinar a correção de vícios detectados que possam comprometer a fruição do objeto;
+3.2.15. manter os documentos relacionados ao instrumento pelo prazo de 5 (cinco) anos, contados da data de aprovação da prestação de contas final;
+3.2.16. manter atualizada a escrituração contábil específica dos atos e fatos relativos à execução deste termo, para fins de fiscalização, acompanhamento e avaliação dos
+resultados obtidos;
+3.2.17. facilitar o monitoramento e o acompanhamento da UNIDADE REPASSADORA, permitindo-lhe efetuar visitas in loco e fornecendo, sempre que solicitado, as
+informações e os documentos relacionados com a execução do objeto deste termo, especialmente no que se refere ao exame dos contratos celebrados;
+3.2.18. permitir o livre acesso de servidores da UNIDADE REPASSADORA e dos órgãos de controle interno e externo do Município, a qualquer tempo e lugar, aos processos,
+documentos e informações referentes a este termo, bem como aos locais de execução do respectivo objeto;
+3.2.19. apresentar a prestação de contas dos recursos recebidos por meio deste termo de compromisso, no prazo e forma estabelecidos neste instrumento;
+3.2.20. apresentar todo e qualquer documento comprobatório de despesa efetuada à conta dos recursos deste termo, a qualquer tempo e a critério da UNIDADE
+REPASSADORA, sujeitando-se, no caso da não apresentação no prazo estipulado na respectiva notificação, ao mesmo tratamento dispensado às despesas comprovadas com
+documentos inidôneos ou impugnados, nos termos estipulados neste Termo de Compromisso;
+3.2.21. operar, manter e conservar adequadamente o patrimônio público gerado pelos investimentos decorrentes do termo de compromisso, de modo a assegurar a
+sustentabilidade do projeto e atender as finalidades sociais às quais se destina;
+3.2.22. instaurar processo apuratório de responsabilidade, quando constatado o desvio ou malversação de recursos públicos, irregularidade na execução do contrato ou gestão
+financeira do termo de compromisso, comunicando tal fato imediatamente à CONCEDENTE;
+3.2.23. disponibilizar, em seu sítio oficial na internet ou, na sua falta, em sua sede, em local de fácil visibilidade, consulta ao extrato do instrumento ou outro instrumento
+utilizado, contendo, pelo menos, o objeto, a finalidade, os valores e as datas de liberação e o detalhamento da aplicação dos recursos, bem como as contratações realizadas para
+a execução do objeto pactuado;
+3.2.24. exercer, na qualidade de contratante, a fiscalização sobre o contrato de execução ou fornecimento; e
+3.2.25. obedecer às regras e diretrizes de acessibilidade na execução do objeto do instrumento, em conformidade com as leis, normativos e orientações técnicas que tratam da
+matéria e adotar todas as medidas necessárias à correta execução deste Termo de compromisso.
+3.2.26. compromete-se a submeter-se à regulação instituída pelo gestor e a avaliações sistemáticas pela gestão do SUS e ao Sistema Nacional de Auditoria (SNA) e seus
+componentes, no âmbito do SUS, apresentando toda documentação necessária, quando solicitado
+
+4. CLÁUSULA QUARTA – DO PRAZO DE VIGÊNCIA
+
+4.1. Este Termo de compromisso terá vigência de ....... (......) dias/meses/, contados a partir da ................... (assinatura do instrumento ou publicação do respectivo extrato no
+Diário Oficial do Município de Goiânia ou outro termo inicial especialmente indicado), podendo ser prorrogado, por solicitação do UNIDADE DE
+REFERÊNCIA/CONVENENTE devidamente fundamentada, formulada, no mínimo, 60 (sessenta) dias antes do seu término.
+
+4.2. A CONCEDENTE prorrogará “de ofício” a vigência deste Termo de Compromisso, antes de seu término, quando der causa ao atraso na liberação dos recursos, limitada a
+prorrogação ao exato período do atraso verificado.
+
+Nota Explicativa 1: A opção pelo início da contagem da vigência, se da assinatura do instrumento, da publicação do respectivo extrato no Diário Oficial do Município ou por
+outro termo inicial especialmente indicado, é discricionária do gestor. Contudo, recomendamos, em regra, a escolha da assinatura do instrumento como marco inicial de
+contagem do prazo.
+
+5. CLÁUSULA QUINTA – DO VALOR, DA DOTAÇÃO ORÇAMENTÁRIA, DO REPASSE E DA UTILIZAÇÃO DOS RECURSOS
+
+
+
+                                       Parecer Jurídico 608 (3619389)                            SEI 24.6.000002713-8 / pg. 15
+5.1. Após o valor pactuado ser repassado pela Secretaria Municipal de Finanças ao Fundo Municipal de Saúde, este efetuará o repasse à UNIDADE DE REFERÊNCIA, a
+depender da transferência dos recursos pela Secretaria Municipal de Finanças.
+5.2. Os recursos financeiros para a execução do objeto deste termo de compromisso, neste ato fixados em R$ …….. (………..), serão alocados de acordo com o cronograma de
+desembolso constante no Plano de Trabalho, conforme a seguinte classificação orçamentária:
+
+           I - R$ ……. (.……), relativos ao presente exercício, correrão à conta da dotação alocada no orçamento da UNIDADE REPASSADORA, autorizado pela Lei nº…….,
+           de …. de ……… de …...., UG ….., assegurado pela Nota de Empenho nº ................, vinculada ao Programa de Trabalho nº ............., à conta de recursos oriundos do
+           Tesouro Municipal, Fonte de Recursos ..........., Natureza da Despesa ..............;
+
+5.3. Não havendo o repasse dos recursos financeiros por parte da Secretaria Municipal de Finanças para o Fundo Municipal de Saúde, poderá esta, após prévia comunicação a
+Secretaria Municipal de Finanças, rescindir o presente Termo de Compromisso, não sendo neste caso responsável por qualquer valor eventualmente devido à Unidade de
+Referência pelo período de vigência do presente Termo de Compromisso, cabendo à Secretaria Municipal de Finanças o referido ônus.
+5.4. A conta bancária específica aberta para gerir os recursos do termo de compromisso será preferencialmente isenta da cobrança de tarifas bancárias.
+5.5. Os recursos, enquanto não empregados em sua finalidade, serão aplicados em caderneta de poupança de instituição financeira oficial, fundo de aplicação financeira de curto
+prazo ou em operação de mercado aberto lastreada em títulos da dívida pública federal (art. 75, §2º, da Portaria Conjunta MGI/MF/CGU n. 33/2023)
+5.6. Ao final da vigência deste Termo ou em caso de rescisão, denúncia ou extinção do instrumento, o saldo dos recursos repassados e seus rendimentos deverão ser restituídos
+ao Fundo Municipal de Saúde.
+5.7. Os recursos de que trata o item 5.6 serão acrescidos de juros legais e atualização monetária pelo índice IPCA/IBGE, ou qualquer outro índice que vier a substituí-lo,
+calculados sobre o valor da liberação financeira realizada ou sobre saldos porventura existentes, acumulada mensalmente, até o último dia do mês anterior ao da devolução dos
+recursos, acrescido esse montante de 1% (um por cento) no mês de efetivação da devolução dos recursos à Conta Única do Tesouro Municipal.
+5.8. Os rendimentos apurados em aplicações no mercado financeiro serão, obrigatoriamente, computados a crédito do Termo, durante sua vigência, e aplicados, com a prévia
+autorização do Fundo Municipal de Saúde, exclusivamente no objeto de sua finalidade, devendo constar de demonstrativo específico que integrará as prestações de contas.
+5.9. Os recursos deverão ser mantidos na conta corrente específica do instrumento e somente poderão ser utilizados para pagamento de despesas constantes do Plano de
+Trabalho ou para aplicação financeira, nas hipóteses previstas em lei e no Decreto nº 11.531, de 2023.
+5.9.1. Em caso de ocorrência de cancelamento de Restos a Pagar, o quantitativo das metas constante no Plano de Trabalho poderá ser reduzido até a etapa que não prejudique a
+funcionalidade do objeto pactuado, mediante aceitação da UNIDADE REPASSADORA.
+5.9.2. A UNIDADE REPASSADORA deverá cancelar os empenhos das propostas que não tiveram os instrumentos celebrados até o final do exercício financeiro,
+independentemente do indicador de resultado primário a que se refere a nota de empenho.
+5.9.3. Após o cancelamento dos documentos orçamentários, as propostas serão rejeitadas, devendo constar justificativa expressa acerca dos motivos da rejeição.
+5.9.4. A indicação dos créditos e empenhos referentes aos recursos a serem transferidos pela UNIDADE REPASSADORA nos exercícios subsequentes, no valor total de R$
+.................... (........................), será realizada mediante registro contábil e poderá ser formalizada por meio de apostila.
+5.10. A UNIDADE DE REFERÊNCIA autoriza desde já a UNIDADE REPASSADORA para que solicite junto à instituição financeira albergante da conta corrente
+específica:
+                   I - a transferência dos recursos financeiros por ele repassados, bem como os seus rendimentos, para a conta única do Município de Goiânia, caso os recursos não
+                   sejam utilizados no objeto da transferência pelo prazo determinado no instrumento e não haja motivada suspensão ou prorrogação deste prazo;
+                   II - o resgate dos saldos remanescentes, nos casos em que não houver a devolução dos recursos, no prazo previsto no §1º do art. 95 da Portaria Conjunta
+                   MGI/MF/CGU nº 33, de 2023.
+
+Nota Explicativa 1: A existência de dotação orçamentária específica é condição para a celebração do instrumento pela UNIDADE REPASSADORA, a qual deverá empenhar
+o valor previsto para desembolso no exercício da assinatura do instrumento.
+Nota Explicativa 2: Excluir Subcláusula Quinta se não se tratar de convênio com vigência plurianual.
+Nota Explicativa 3: Recomenda-se verificar a Cartilha “Normativas para as eleições 2024” e a Nota Técnica 01/2024-PGM/PEAJ disponibilizada pela Procuradoria-Geral do
+Município de Goiânia.
+
+6. CLÁUSULA SEXTA – DA FORMA DE EXECUÇÃO
+
+6.1. O presente termo de compromisso deverá ser executado fielmente pelos partícipes, de acordo com as cláusulas pactuadas, legislação aplicável, conforme descrito no Plano
+de Trabalho apresentado pela UNIDADE DE REFERÊNCIA/CONVENENTE, sendo este, parte integrante do presente Termo.
+6.2. É vedado a UNIDADE DE REFERÊNCIA/CONVENENTE, sob pena de rescisão do ajuste:
+            I - utilizar, ainda que em caráter emergencial, os recursos em finalidade diversa da estabelecida neste instrumento;
+            II - realizar despesas em data anterior à vigência do termo;
+            III - alterar o objeto do termo de compromisso, exceto para ampliação do objeto pactuado ou para redução ou exclusão de meta ou etapa, sem prejuízo da fruição ou
+            funcionalidade do objeto, desde que as alterações tenham sido previamente aprovadas pela UNIDADE REPASSADORA;
+            IV - efetuar pagamento em data posterior à vigência do termo, salvo se o fato gerador da despesa tenha ocorrido durante a vigência deste instrumento;
+            V - efetuar pagamento, a qualquer título, a servidor ou empregado público integrante de quadro de pessoal de órgão ou entidade pública da administração direta ou
+            indireta, inclusive por serviços de consultoria ou assistência técnica;
+            VI - realizar despesas com taxas bancárias, multas, juros ou correção monetária, inclusive referentes a pagamentos ou recolhimentos fora do prazo;
+            VII - realizar despesas a título de taxa de administração, de gerência ou similar;
+            VIII - realizar despesas com publicidade, salvo a de caráter educativo, informativo ou de orientação social, da qual não constem nomes, símbolos ou imagens que
+            caracterizem promoção pessoal e desde que previstas no Plano de Trabalho.
+            IX - transferir recursos para clubes e associações de servidores ou quaisquer outras entidades congêneres, exceto para creches e escolas para o atendimento pré-
+            escolar;
+            X - transferir recursos liberados pela UNIDADE REPASSADORA, no todo ou em parte, a conta que não a vinculada ao presente termo;
+            XI - celebrar contrato, convênio ou outro tipo de parceria com entidades impedidas de receber recursos municipais;
+            XII - pagar, a qualquer título, a empresas privadas que tenham em seu quadro societário servidor público da ativa, ou empregado de empresa pública ou de
+            sociedade de economia mista, do órgão celebrante, por serviços prestados, inclusive consultoria, assistência técnica ou assemelhados, salvo nas eventuais hipóteses
+            previstas em leis específicas e na Lei de Diretrizes Orçamentárias;
+            XIII - subdelegar as obrigações assumidas por meio do presente termo, salvo quando houver previsão expressa no plano de trabalho aprovado e não configurar
+            descentralização total da execução; e
+            XIV - realizar o aproveitamento de rendimentos para ampliação ou acréscimo de metas ao plano de trabalho pactuado, sem justificativa do convenente e autorização
+            do CONCEDENTE.
+
+7. CLÁUSULA SÉTIMA – DAS ALTERAÇÕES
+
+7.1. Este Convênio poderá ser alterado por termo aditivo mediante proposta de qualquer das partes.
+7.1.1. A proposta, devidamente formalizada e justificada, deve ser apresentada ao CONCEDENTE em, no mínimo, 60 (sessenta) dias antes do término de sua vigência.
+7.1.2. Excepcionalmente, poderão ser solicitadas alterações em prazo inferior, desde que sejam motivadas e em benefício da execução do objeto.
+7.1.3. A análise da solicitação de alteração deverá ser realizada pela UNIDADE REPASSADORA/CONCEDENTE observados os regramentos legais e a tempestividade, de
+forma que não haja prejuízo à execução do objeto.
+7.1.4. Nos eventuais ajustes realizados durante a execução do objeto, deverá a UNIDADE DE REFERÊNCIA/CONVENENTE demonstrar a respectiva necessidade e os
+benefícios que se pretende agregar ao projeto, cuja justificativa, uma vez aprovada pela autoridade competente da UNIDADE REPASSADORA, integrará o Plano de Trabalho.
+7.1.5. No caso de aumento de metas, a proposta deverá ser acompanhada dos respectivos ajustes no Plano de Trabalho, de orçamentos detalhados e de relatórios que
+demonstrem a regular execução das metas, etapas e fases já pactuadas.
+
+8. CLÁUSULA OITAVA – DO ACOMPANHAMENTO E DA FISCALIZAÇÃO
+
+8.1. Incumbe à UNIDADE REPASSADORA/CONCEDENTE exercer as atribuições de monitoramento e acompanhamento da conformidade física e financeira durante a
+execução do termo, além da avaliação da execução física e dos resultados, de forma a garantir a regularidade dos atos praticados e a plena execução do objeto.
+8.2. O Gestor e o Fiscal serão instituídos por meio de Portaria emanada pelo Gestor da Pasta, em atendimento ao disposto no artigo 117 da Lei 14.133/2021, devendo ser
+observadas as exigências contidas no art. 13, incisos I e II, da Instrução Normativa nº 0009/2023 do Tribunal de Contas dos Municípios do Estado de Goiás – TCM/GO.
+
+                                      Parecer Jurídico 608 (3619389)                         SEI 24.6.000002713-8 / pg. 16
+8.3. É prerrogativa da UNIDADE REPASSADORA/CONCEDENTE assumir ou transferir a responsabilidade pela execução do objeto, no caso de paralisação ou da ocorrência
+de fato relevante, de modo a evitar sua descontinuidade, respondendo a UNIDADE DE REFERÊNCIA, em todo caso, pelos danos causados a terceiros, decorrentes de culpa ou
+dolo na execução do instrumento.
+8.4. No prazo máximo de 10 (dez) dias contados da assinatura do presente instrumento, a UNIDADE REPASSADORA/CONCEDENTE deverá designar formalmente o
+servidor responsável pelo seu acompanhamento.
+8.4.1. O servidor(es) designado(s) deve(m) exercer a fiscalização do termo de compromisso em estrita observância do Decreto Municipal nº 963/2022.
+8.4.2. Os processos, documentos ou informações referentes à execução deste instrumento não poderão ser sonegados aos servidores da UNIDADE REPASSADORA/
+CONCEDENTE e dos órgãos de controle interno e externo do Município de Goiânia.
+8.5. Aquele que, por ação ou omissão, causar embaraço, constrangimento ou obstáculo à atuação da UNIDADE REPASSADORA/ CONCEDENTE e dos órgãos de controle
+interno e externo do Poder Executivo Municipal, no desempenho de suas funções institucionais relativas ao acompanhamento e fiscalização dos recursos municipais
+transferidos, ficará sujeito à responsabilização administrativa, civil e penal.
+8.6. Os agentes que fizerem parte do ciclo de transferência de recursos são responsáveis, para todos os efeitos, pelos atos que praticarem no acompanhamento e fiscalização da
+execução deste instrumento, não cabendo a responsabilização do CONCEDENTE por inconformidades ou irregularidades praticadas pelo CONVENENTE, salvo nos casos em
+que as falhas decorrerem de omissão de responsabilidade atribuída ao CONCEDENTE. O CONVENENTE responde pelos danos causados a terceiros, decorrentes de culpa ou
+dolo na execução do termo de compromisso.
+
+9. CLÁUSULA NONA – DA PRESTAÇÃO DE CONTAS
+
+9.1. A UNIDADE DE REFERÊNCIA/ CONVENENTE deverá prestar contas da boa e regular aplicação dos recursos, por meio do seu representante legal em exercício, nos
+prazos estabelecidos por este Convênio.
+ 9.2. A Prestação de Contas Final visa certificar a boa e regular aplicação dos recursos transferidos e será composta pelos seguintes documentos e informações apresentados
+ pela UNIDADE DE REFERÊNCIA/CONVENENTE:
+              I - Ofício de encaminhamento da prestação de contas;
+              II - Relatório de Cumprimento do Objeto;
+              III - Cópia do ato (decreto/portaria) de destinação dos recursos e sua publicação;
+              IV - Relatório de execução Físico-Financeiro;
+              V - Relatório do Cumprimento de Metas (se for o caso);
+              VI - Notas Fiscais/Faturas (se for o caso).
+ 9.3. A Prestação de Contas, parcial ou final, na modalidade emenda parlamentar, é obrigatória, conforme disposto em legislação específica e suas alterações.
+ 9.4. A prestação de Contas Final, referentes ao total recebido de uma só vez, é aquela apresentada pelo CONVENENTE, em até 60 (sessenta) dias contados:
+              I - do encerramento da vigência ou da conclusão da execução do objeto, o que ocorrer primeiro;
+              II - da denúncia; ou
+              III - da rescisão.
+ 9.4.1. A prestação de contas será analisada pela Secretaria Municipal de Saúde, que terá prazo de 60 (sessenta) dias para apreciar, prorrogável por igual período mediante
+ justificativa da autoridade competente.
+ 9.4.2. Após a análise da prestação de contas parcial ou final, deverá encaminhar para o gabinete do secretário para ratificação da decisão do parecer.
+ 9.5. Após análise da prestação de contas parcial ou final, deverá encaminhar ao convenente e ao Controle Interno Municipal, a manifestação formal sobre sua aprovação ou
+ não.
+ 9.6. Quando a UNIDADE DE REFERÊNCIA/CONVENENTE não enviar a prestação de contas no prazo de que trata o item 9.4., o CONCEDENTE o notificará,
+ estabelecendo prazo máximo de 45 (quarenta e cinco) dias para sua apresentação.
+9.7. Nos casos de descumprimento do prazo de que trata o item 9.6, o CONCEDENTE deverá:
+              I - registrar a inadimplência do CONVENENTE, por omissão no dever de prestar contas dos recursos recebidos; e
+              II - comunicar o CONVENENTE para que, no prazo improrrogável de até 30 (trinta) dias, contados do recebimento da notificação, proceda a devolução dos
+              recursos repassados pelo Município, incluídos os provenientes de aplicações financeiras, devidamente corrigidos.
+9.8. Constatadas impropriedades ou indícios de irregularidade, o CONCEDENTE estabelecerá o prazo de até 45 (quarenta e cinco) dias para que o CONVENENTE saneie as
+impropriedades ou apresente justificativas.
+
+10. CLÁUSULA DÉCIMA – DA DEVOLUÇÃO DOS RECURSOS.
+
+10.1. Os saldos remanescentes, incluídos os provenientes dos rendimentos de aplicações financeiras, serão restituídos ao Município, observada a proporcionalidade dos recursos
+aportados pelas partes, independentemente da época em que foram depositados.
+10.1.1. Caberá ao CONVENENTE, no prazo improrrogável de até 30 (trinta) dias, contados da denúncia, da rescisão, da conclusão da execução do objeto ou do término da
+vigência, o que ocorrer primeiro:
+             I - devolver os saldos remanescentes proporcionais aos repasses do Município, para a Conta Única do Tesouro Municipal (incluir a conta única do tesouro
+             municipal);
+10.1.2. Nos casos de descumprimento do disposto no item 10.1.1., a UNIDADE REPASSADORA/CONCEDENTE solicitará, à instituição financeira albergante da conta
+específica do instrumento, a imediata devolução dos saldos para a Conta Única do Tesouro Municipal, na forma autorizada no item 5.10 da cláusula quinta.
+10.1.3. Caso não tenha havido qualquer execução física ou financeira, deverão ser recolhidos à Conta Única do Tesouro Municipal, na forma indicada no inciso I do item 10.1.1
+os recursos recebidos e os respectivos rendimentos de aplicação financeira.
+10.1.4. Quando houver a rejeição total ou parcial da prestação de contas final, o CONCEDENTE deverá notificar o CONVENENTE para que, no prazo improrrogável de até 30
+(trinta) dias, contados do recebimento da notificação, proceda à devolução dos recursos correspondentes ao valor rejeitado, corrigidos na forma do item 5.7.
+10.1.5. A não devolução dos recursos de que trata o item 10.1.4. ensejará o registro de impugnação das contas do termo de compromisso e instauração da Tomada de Contas.
+10.1.6. O CONCEDENTE efetuará o registro do CONVENENTE, em cadastros de inadimplência, nas seguintes hipóteses:
+             I - após o julgamento da tomada de contas ou de procedimento análogo, nas hipóteses de rejeição total ou parcial da prestação de contas; ou
+             II - após a notificação do CONVENENTE e o decurso do prazo previsto na Subcláusula oitava da cláusula nona, nas hipóteses de omissão na apresentação da
+             prestação de contas, independentemente de instauração ou de julgamento da tomada de contas especial.
+10.1.7. Após a rejeição total ou parcial das contas, o saldo referente à rejeição constará como impugnado e o CONVENENTE será cadastrado como inadimplente somente após
+o julgamento final.
+
+11. CLÁUSULA DÉCIMA PRIMEIRA – DA DENÚNCIA, RESCISÃO E EXTINÇÃO.
+
+11.1. O presente Convênio poderá ser:
+I - denunciado a qualquer tempo, ficando os partícipes responsáveis somente pelas obrigações e auferindo as vantagens do tempo em que participaram voluntariamente da
+avença;
+II - rescindido, independente de prévia notificação ou interpelação judicial ou extrajudicial, nas seguintes hipóteses:
+              a) inadimplemento de quaisquer das cláusulas pactuadas;
+              b) constatação, a qualquer tempo, de falsidade ou incorreção em qualquer documento apresentado; e
+              c) verificação da ocorrência de qualquer circunstância que enseje a instauração de Tomada de Contas Especial;
+III - extinto, quando não tiver ocorrido repasse de recursos e houver descumprimento das condições suspensivas, nos prazos estabelecidos no instrumento.
+11.1.1. A UNIDADE REPASSADORA/CONCEDENTE publicará no Diário Oficial do Município a denúncia, rescisão ou extinção.
+11.1.2. Quando da denúncia ou rescisão do instrumento, o CONVENENTE deverá:
+              I - devolver os saldos remanescentes, inclusive aqueles oriundos de rendimentos de aplicações financeiras, em até 30 (trinta) dias; e
+              II - apresentar a prestação de contas final em até 60 (sessenta) dias.
+11.1.3. No prazo máximo de 60 (sessenta) dias, a contar da data da publicação da denúncia ou rescisão do instrumento, o CONCEDENTE providenciará o cancelamento dos
+saldos de empenho.
+11.2. A rescisão do termo de compromisso decorrente de dano ao erário provocado por ato ilegal, ilegítimo ou antieconômico, enseja a instauração de Tomada de Contas
+Especial, de acordo com a legislação específica, exceto se houver a devolução dos recursos devidamente corrigidos, sem prejuízo, no último caso, da continuidade da apuração,
+por medidas administrativas próprias, quando identificadas outras irregularidades decorrentes do ato praticado.
+
+12. CLÁUSULA DÉCIMA SEGUNDA – DA PUBLICIDADE.
+
+
+                                     Parecer Jurídico 608 (3619389)                        SEI 24.6.000002713-8 / pg. 17
+12.1. Caberá à UNIDADE REPASSADORA /CONCEDENTE providenciar, por sua conta, a publicação do termo de compromisso no Diário Oficial do Município de Goiânia e
+divulgá-lo em seu sítio eletrônico oficial.
+12.2. A divulgação do termo de compromisso deverá observar o prazo máximo de 10 (dez) dias úteis, a contar da assinatura do instrumento, como condição de eficácia do
+negócio jurídico, bem como deve ser dada ciência da celebração do instrumento ao Conselho Municipal de Saúde.
+12.3. A UNIDADE DE REFERÊNCIA/CONVENENTE. Disponibilizar, em seu sítio oficial na internet ou, na sua falta, em sua sede, em local de fácil visibilidade, o extrato do
+instrumento, contendo, pelo menos, o objeto, a finalidade, os valores e as datas de liberação, o detalhamento da aplicação dos recursos e as contratações realizadas para a
+execução do objeto pactuado.
+
+ 13. CLÁUSULA DÉCIMA TERCEIRA – DOS CASOS OMISSOS
+
+13.1 - Os casos omissos serão resolvidos conjuntamente pelas partes convenentes, por meio de seus representantes legais: Coordenação da COMPROMISSÁRIA e a SMS do
+Município de Goiânia e aplicar-se-ão as disposições da Lei Federal n° 14.133/2021 e do Decreto Federal nº 11.531, de 16 de maio de 2023.
+
+ 14. CLÁUSULA DÉCIMA QUARTA – DO CADASTRO NO TCM
+
+14.1. O presente instrumento deverá ser cadastrado no site do TRIBUNAL DE CONTAS DOS MUNICÍPIOS DO ESTADO DE GOIÁS – TCM/GO, em até (3) dias úteis a
+contar da publicação, com respectivo upload do arquivo correspondente.
+
+ 15. CLÁUSULA DÉCIMA QUINTA – DA CONCILIAÇÃO E DO FORO
+
+15.1. Os partícipes comprometem-se a submeter eventuais controvérsias, decorrentes do presente ajuste, à tentativa de conciliação e mediação administrativa perante a Câmara
+de Resolução de Conflitos do Município de Goiânia - RESOLVE, vinculada à Procuradoria-Geral do Município e instituída pela Lei Municipal nº 10.963, de 13 de junho de
+2023.
+15.2. Não logrando êxito a conciliação, será competente para dirimir as questões decorrentes deste termo de compromisso o foro da Comarca de Goiânia, com renúncia
+expressa a qualquer outro, por mais privilegiado que seja ou venha a se tornar.
+
+E, por assim estarem plenamente de acordo, os partícipes obrigam-se ao total e irrenunciável cumprimento dos termos do presente instrumento, o qual lido e achado conforme,
+foi lavrado em 3 (três) vias de igual teor e forma, que vão assinadas pelos partícipes, para que produza seus jurídicos efeitos, em juízo ou fora dele, na presença das testemunhas
+abaixo nominadas.
+
+Goiânia, data da última assinatura lançada no sistema.
+
+Pela UNIDADE REPASSADORA/CONCEDENTE:
+
+Pela UNIDADE DE REFERÊNCIA/CONVENENTE:
+
+Testemunhas:
+1ª _____________________________________________ CPF:________________
+                                  2ª_____________________________________________ CPF:________________
+
+
+
+[1]
+    Disponível em:
+https://www.goiania.go.gov.br/html/gabinete_civil/sileg/dados/legis/2023/lo_20230105_000010892.html#:~:text=%EF%BB%BFLEI%20N%C2%BA%2010.892%2C%20DE,o%20exerc%C3%ADcio%20financeiro%20d
+Acesso em: 20/02/2024.
+[2]
+    Disponível em: https://www.goiania.go.gov.br/html/gabinete_civil/sileg/dados/legis/2023/lo_20230105_000010892_ane_000000001.pdf Acesso em: 20/02/2024.
+[3]
+    Disponível em: https://www.goiania.go.gov.br/Download/legislacao/diariooficial/2022/do_20220922_000007890.pdf Acesso em: 26/02/2024.
+[4][4]
+       Acórdão 903/2019-Plenário. R. Augusto Nardes, s. 16/04/2019.
+[5]
+    MARINONI, Luiz Guilherme. Novo Código de Processo Civil Comentado. 1. ed. São Paulo: RT, 2015.
+[6]
+    Disponível em: https://transparencia.camaragyn.go.gov.br/files/Legislacao-compilada/Lei-Organica-do-Municipio-de-Goiania.htm Acesso em: 20/02/2024.
+[7]
+    Disponível em: https://transparencia.camaragyn.go.gov.br/files/Legislacao-compilada/Lei-Organica-do-Municipio-de-Goiania.htm Acesso em: 26/02/2024.
+[8]
+    Disponível em: https://www.goiania.go.gov.br/html/gabinete_civil/sileg/dados/legis/2020/dc_20201006_000001787.html Acesso em: 20/02/2024.
+[9]
+    Disponível em: https://www.goiania.go.gov.br/html/gabinete_civil/sileg/dados/legis/2023/dc_20230322_000001173.html#ART000001 Acesso em: 20/02/2024.
+[10]
+     Disponível em:
+https://www.goiania.go.gov.br/html/gabinete_civil/sileg/dados/legis/2023/lo_20230815_000011026.html#:~:text=%EF%BB%BFLEI%20N%C2%BA%2011.026%2C%20DE%2015%20DE%20AGOSTO%20DE%20202
+Acesso em: 20/02/2024.
+[11]
+     Disponível em: http://www.planalto.gov.br/ccivil_03/_ato2011-2014/2014/lei/l13019compilado.htm Acesso em: 20/02/2024.
+[12]
+     Parcerias Com O Terceiro Setor. 2. ED.. Belo Horizonte: Fórum, 2018. Disponível em: https://www.forumconhecimento.com.br/livro/L1515. Acesso em: 27 jan. 2024.
+[13]
+     Disponível em: https://portal.tcu.gov.br/data/files/13/80/53/07/3F03071076A7C107E18818A8/Convenios_outros_repasses_6_edicao_inclui_errata.pdf Brasil. Tribunal de Contas da União. Convênios e
+outros repasses / Tribunal de Contas da União. – 6ª .ed. – Brasília : Secretaria-Geral de Controle Externo, 2016. Acesso em: 27/02/2024.
+[14]
+     Disponível em: https://bvsms.saude.gov.br/bvs/saudelegis/gm/2023/prt0449_05_04_2023.html#:~:text=Disp%C3%B5e%20sobre%20as%20regras%20para,(SUS)%2C%20em%202023. Acesso em:
+20/02/2024.
+[15]
+     Disponível em: https://portalfns.saude.gov.br/wp-content/uploads/2023/10/FNS_Cartilha-PLOA-2024-11102023.pdf Acesso em: 26/02/2024.
+[16]
+     Ou seja, tais entidades já prestam serviços ambulatoriais e/ou hospitalares aos usuários do SUS de determinada Regional de Saúde, via contrato ou convênio celebrado com o Município de Goiânia por
+intermédio da Secretaria Municipal de Saúde.
+[17]
+     Disponível em: https://www.tcmgo.tc.br/site/wp-content/uploads/2020/12/IN-005-20.pdf Acesso em: 27/02/2024.
+[18]
+     Disponível em: https://www.planalto.gov.br/ccivil_03/leis/l8080.htm Acesso em: 27/02/2024.
+[19]
+     Disponível em: https://bvsms.saude.gov.br/bvs/saudelegis/gm/2016/prt2567_25_11_2016.html Acesso em: 27/02/2024.
+[20]
+     Disponível em: https://bvsms.saude.gov.br/bvs/saudelegis/gm/2017/prc0001_03_10_2017.html Acesso em: 26/02/2024.
+[21]
+     Disponível em: www.gov.br/saude/pt-br/acesso-a-informacao/institucional/legislacao/como-consultar/normas-consolidadas Acesso em: 26/02/2024.
+[22]
+     Disponível em: https://www.planalto.gov.br/ccivil_03/_ato2023-2026/2023/decreto/d11531.htm Acesso em: 26/02/2024.
+[23]
+     Disponível em: https://www.pge.pr.gov.br/sites/default/arquivos_restritos/files/documento/2020-10/parecer023de2020.pdf Acesso em: 27/02/2024.
+[24]
+     Disponível em: https://www.planalto.gov.br/ccivil_03/_ato2023-2026/2023/decreto/d11531.htm Acesso em: 26/02/2024.
+[25]
+     Disponível em: https://www.gov.br/transferegov/pt-br/legislacao/portarias/portaria-conjunta-mgi-mf-cgu-no-33-de-30-de-agosto-de-2023 Acesso em: 28/02/2024.
+[26]
+     Disponível em: https://mapjuris.tce.mg.gov.br/TextualDadosProcesso/DetalhesExcerto/1127733#! Acesso em: 28/02/2024.
+[27]
+     Disponível em: https://www.gov.br/agu/pt-br/composicao/cgu/cgu/modelos/conveniosecongeneres/Modelos%20de%20Convenios%20-%20Decreto%20n%2011.531%2C%20de%202023 Acesso em:
+29/02/2024.
+
+
+
+                                        Parecer Jurídico 608 (3619389)                             SEI 24.6.000002713-8 / pg. 18
+                            Documento assinado eletronicamente por Alexandre Borges Rabelo, SubProcurador Chefe de Assuntos Administrativos, em 12/04/2024, às 16:00,
+                            conforme art. 1º, III, "b", da Lei 11.419/2006.
+
+
+                            Documento assinado eletronicamente por Ana Paula Noé, Procuradora do Município, em 12/04/2024, às 16:12, conforme art. 1º, III, "b", da Lei
+                            11.419/2006.
+
+
+
+                           A autenticidade do documento pode ser conferida no site https://www.goiania.go.gov.br/sei informando o código verificador 3619389 e o código
+                           CRC 77C07A9F.
+
+
+
+
+                                                                   Avenida do Cerrado, 999, APM-09, Bloco F, 1º andar -
+                                                  Palácio das Campinas Venerando de Freitas Borges (Paço Municipal) - Bairro Park Lozandes
+                                                                               CEP 74884-900 Goiânia-GO
+
+Referência: Processo Nº 24.6.000002713-8                                                                                                                    SEI Nº 3619389v1
+
+
+
+
+                                   Parecer Jurídico 608 (3619389)                                  SEI 24.6.000002713-8 / pg. 19
+                                                Prefeitura de Goiânia
+                                           Procuradoria Geral do Município
+                                             Procuradoria Geral Adjunta
+
+
+
+                                              DESPACHO Nº 205/2024
+
+                ACATO integralmente o Parecer 608/2024                                exarado       pela Procuradoria
+ Especializada de Assuntos Administrativos - PEAA (3619389).
+                   Retornem-se os autos à PEAA para ciência e providências.
+
+
+
+
+                                                                                      Goiânia, 15 de abril de 2024.
+
+
+
+                            Documento assinado eletronicamente por Jorge Henrique Marques
+                            Dominguito de Castro, Procurador Geral Adjunto, em 17/04/2024, às
+                            12:09, conforme art. 1º, III, "b", da Lei 11.419/2006.
+
+                            Documento assinado eletronicamente por José Carlos Ribeiro Issy,
+                            Procurador Geral do Município, em 08/05/2024, às 15:08, conforme art.
+                            1º, III, "b", da Lei 11.419/2006.
+
+
+                           A autenticidade do documento pode ser conferida no site
+                           https://www.goiania.go.gov.br/sei informando o código verificador
+                           3949104 e o código CRC 00CA982C.
+
+
+
+
+                              Avenida do Cerrado, 999, APM-09, Bloco F, 1º andar -
+             Palácio das Campinas Venerando de Freitas Borges (Paço Municipal) - Bairro Park Lozandes
+                                          CEP 74884-900 Goiânia-GO
+
+Referência: Processo Nº 24.6.000002713-8                                                         SEI Nº 3949104v1
+
+
+
+
+                    Despacho 205 (3949104)              SEI 24.6.000002713-8 / pg. 20
+

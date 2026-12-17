@@ -1,0 +1,1822 @@
+Parecer Jurídico nº 1614/2023 – PGM/PEAA (Procuradoria-Geral do Município de Goiânia, Procuradoria Especializada de Assuntos Administrativos) — parecer referencial
+Assunto: Inexigibilidade para contratação de profissional do setor artístico (art. 74, II, da Lei 14.133/2021)
+Hierarquia: orientação jurídica da PGM (não é lei nem decreto). Dispensa a análise jurídica individual quando a autoridade competente declara que o caso concreto se enquadra nos parâmetros do parecer e que serão observadas as suas orientações (art. 6º, parágrafo único, inciso II, da Portaria nº 31/2022-PGM).
+Vigência: conforme o próprio parecer; confira se a PGM não publicou parecer mais novo sobre o tema.
+Fonte: https://www.goiania.go.gov.br/procuradoria/wp-content/uploads/sites/11/2025/07/Parecer_n._1614_2023._Contratacao_de_profiss_do_setor_artistico.pdf (página https://www.goiania.go.gov.br/procuradoria/pareceres-referenciais/, baixado em 17/12/2026)
+Ementa: Consulta jurídica. Administrativo. Licitação e contratos. Padronização administrativa. Parecer Referencial. Contratação direta por inexigibilidade. Nova lei de licitações e contratos. Contratação de profissional do setor artístico, diretamente ou por meio de empresário exclusivo, desde que consagrado pela crítica especializada ou pela opinião pública (Art. 74, inciso II, da Lei Federal nº 14.133/2021). Questão reiteradamente submetida à PGM. Ausência de complexidade a demandar análise específica. Minuta contratual e checklist. Aplicação restrita ao limite do dobro do valor previsto no art. 75, I, da Lei n. 14.133/2021
+======================================================================
+                                                                                  Prefeitura de Goiânia
+                                                                            Procuradoria Geral do Município
+                                                                  Procuradoria Especializada de Assuntos Administrativos
+
+
+
+                                                                      PARECER JURÍDICO Nº 1614/2023-PGM/PEAA
+
+Processo : 23.6.000009798-9
+Nome : PROCURADORIA ESPECIALIZADA DE ASSUNTOS ADM
+Assunto : CONSULTA
+
+
+
+
+                                                                                         Ementa: Consulta jurídica. Administrativo. Licitação e contratos. Padronização
+                                                                                         administrativa. Parecer Referencial. Contratação direta por inexigibilidade. Nova lei de
+                                                                                         licitações e contratos. Contratação de profissional do setor artístico, diretamente ou por
+                                                                                         meio de empresário exclusivo, desde que consagrado pela crítica especializada ou pela
+                                                                                         opinião pública (Art. 74, inciso II, da Lei Federal nº 14.133/2021). Questão
+                                                                                         reiteradamente submetida à PGM. Ausência de complexidade a demandar análise
+                                                                                         específica. Minuta contratual e checklist. Aplicação restrita ao limite do dobro do valor
+                                                                                         previsto no art. 75, I, da Lei n. 14.133/2021
+
+
+
+1. Relatório
+
+         Trata-se de pedido de análise jurídica (consulta) requerida através do Despacho nº 189/2023 da Procuradoria Especializada de Assuntos Administrativos (andamento nº
+2039315) a sobre a possibilidade de emissão de Parecer Referencial que se refere à análise repetitiva de pedidos de contratação direta, por meio de inexigibilidade de licitação,
+de profissional do setor artístico, diretamente ou por meio de empresário exclusivo, desde que consagrado pela crítica especializada ou pela opinião pública, à luz da nova Lei
+de Licitações e Contratos Administrativos (art. 74, inciso II, da Lei nº 14.133, de 1º de abril de 2021).
+         Considerando que a maioria dos casos envolvem valores mais baixos, o presente parecer se restringirá a contratações cujos valores se encontrem dentro do dobro do
+valor previsto no art. 75, I, da Lei n. 14.133/2021. Para valores superiores ao referido limite, será necessária a análise individualizada do caso por parte da PGM de forma prévia
+à celebração do negócio jurídico.
+         Destarte, ressalta-se que o exame da matéria posta em debate restringe-se aos seus aspectos exclusivamente jurídicos, excluídos da análise qualquer questão técnica ou
+econômica, notadamente quanto à conveniência e oportunidade inerentes a qualquer acordo/ajuste, devendo a autoridade competente se municiar de todas as cautelas para que
+os atos do processo sejam prestados apenas por quem de direito.
+
+        É o breve relatório.
+
+2. Fundamentação
+2.1. Do cabimento de parecer referencial no caso presente
+
+
+        O Parecer Referencial foi instituído como uma forma de conferir celeridade aos serviços administrativos das Assessorias Jurídico-Legislativas, bem como desta
+Procuradoria, que, por vezes, encontram-se sobrecarregadas de consultas repetitivas versando sobre assuntos semelhantes.
+
+
+        Tal novidade vem ao encontro do princípio da eficiência, constitucionalizado no art. 37 da CF/88 pela EC 19/98, e reflete a mudança paradigmática do modelo de
+administração do Estado brasileiro, consequência da necessidade de se encontrar formas de prestação de serviços públicos mais satisfatórias e eficazes.
+
+
+        Nesse sentido, vale notar a regra estatuída no art. 25, §1º, da nova Lei de Licitações e Contratos Administrativos que positivou uma prática já estabelecida há algum
+tempo pelas administrações públicas, verbis: “sempre que o objeto permitir, a Administração adotará minutas padronizadas de edital e de contrato com cláusulas uniformes”.
+
+
+        Especificamente sobre o controle prévio de legalidade da contratação a ser efetivado pelo órgão de assessoramento jurídico, reza o art. 53, § 5º, da novel legislação: “É
+dispensável a análise jurídica nas hipóteses previamente definidas em ato da autoridade jurídica máxima competente, que deverá considerar o baixo valor, a baixa
+complexidade da contratação, a entrega imediata do bem ou a utilização de minutas de editais e instrumentos de contrato, convênio ou outros ajustes previamente
+padronizados pelo órgão de assessoramento jurídico”.
+
+
+        No âmbito local, a matéria é disciplinada pela Portaria nº 31, de 14 de setembro de 2022, da Procuradoria Geral do Município de Goiânia (publicada na edição do
+D.O.M. eletrônico nº 7890, de 22/09/2022), segundo a qual a elaboração do parecer referencial é admitida para os processos e expedientes administrativos recorrentes ou com
+caráter repetitivo em que sejam veiculadas consultas sobre questões com os mesmos pressupostos de fato e de direito, para os quais seja possível estabelecer orientação jurídica
+uniforme e que permita a verificação do atendimento das exigências legais mediante a simples conferência de atos administrativos, dados ou documentos constantes dos autos
+e/ou quando, em virtude de alteração ou inovação normativa, o caráter repetitivo ou multiplicador da matéria puder impactar a atuação do órgão consultivo ou a celeridade dos
+serviços administrativos, embora ainda não esteja presente a repetição de processos e expedientes administrativos. (art. 3º, inciso IV, letras “a” e “b”).
+
+
+        In casu, trata-se de contratação de shows e apresentações artísticas (profissional do setor artístico, diretamente ou por meio de empresário exclusivo, desde que
+consagrado pela crítica especializada ou pela opinião pública), tema que é recorrentemente submetido à apreciação desta Casa Jurídica, bastando uma rápida consulta à base de
+pareceres da PGM-Goiânia para confirmar tal fato.
+
+
+
+                                       Parecer Jurídico 1614 (2084055)                           SEI 23.6.000009798-9 / pg. 1
+        Em outras palavras, a adoção da manifestação jurídica referencial possibilitará aos Procuradores Municipais maior foco e priorização de temas jurídicos estratégicos e
+de maior complexidade, em benefício dos órgãos e autoridades assessorados. A ideia é que a Especializada possa dedicar seu tempo para análise e manifestação em assuntos
+que exijam reflexão e desenvolvimento de teses jurídicas, desonerando-se da elaboração de pareceres repetitivos, cujas orientações são amplamente conhecidas pelo gestor.
+
+
+        De outro lado, conforme podemos inferir dos dispositivos anteriormente referidos, a margem de que a Administração Pública dispõe para alargamento do âmbito de
+aplicação de um Parecer Referencial é, em regra, restrita.
+
+
+        Não é outra a conclusão a que se pode chegar da leitura de outros dispositivos extraídos do Capítulo III da citada Portaria n. 31/2022.
+
+
+        Além disso, a utilização de um Parecer Referencial demanda que a autoridade competente emita uma declaração de que a situação concreta se enquadra nos parâmetros
+e pressupostos do parecer referencial, e que serão observadas suas orientações (art. 6º, parágrafo único, inciso II, da Portaria nº 31/2022-PGM).
+
+
+        A adoção de um parecer referencial, assim, demanda que o caso concreto seja, senão idêntico, bastante semelhante ao nele disciplinado.
+
+
+        A Advocacia-Geral da União desde 2014, com a fixação da Orientação Normativa n° 55, faz uso desta prerrogativa, in verbis:
+
+
+                       I - Os processos que sejam objeto de manifestação jurídica referencial, isto é, aquela que analisa todas as questões jurídicas que envolvam matérias
+                       idênticas e recorrentes, estão dispensados de análise individualizada pelos órgãos consultivos, desde que a área técnica ateste, de forma expressa, que o
+                       caso concreto se amolda aos termos da citada manifestação. II - Para a elaboração de manifestação jurídica referencial devem ser observados os
+                       seguintes requisitos: a) o volume de processos em matérias idênticas e recorrentes impactar, justificadamente, a atuação do órgão consultivo ou a
+                       celeridade dos serviços administrativos; e b) a atividade jurídica exercida se restringir à verificação do atendimento das exigências legais a partir da
+                       simples conferência de documentos.
+
+
+                                                                                                       [1]
+        Ressalta-se que o Tribunal de Contas da União (TCU), por meio do Acórdão nº 2.674/2014-Plenário , a seguir transcrito, referendou a viabilidade de tais
+manifestações:
+
+
+                       7. Bem se sabe que a orientação do TCU a respeito da emissão dos pareceres jurídicos emitidos quanto à adequabilidade das minutas dos editais licitatórios previstos no
+                       art. 38, parágrafo único, da Lei nº 8.666, de 21 de junho de 1993, tem sido no sentido da impossibilidade de os referidos pareceres serem incompletos, com conteúdos
+                       genéricos, sem evidenciação da análise integral dos aspectos legais pertinentes.
+
+                       8. A dúvida levantada pela AGU, pressupondo uma suposta obscuridade no acórdão embargado, diz respeito à adequabilidade e à legalidade do conteúdo veiculado na
+                       Orientação Normativa AGU nº 55, de 2014, que autoriza a emissão de “manifestação jurídica referencial”, a qual, diante do comando do item 9.4.4, poderia não ser
+                       admitida.
+                       (...)
+                       11. Desse modo, a despeito de não pairar obscuridade sobre o acórdão ora embargado, pode-se esclarecer à AGU que o entendimento do TCU referenciado nos
+                       Acórdãos 748/2011 e 1.944/2014, ambos prolatados por este Plenário, não impede a utilização, pelos órgãos e entidades da administração pública federal, de um
+                       mesmo parecer jurídico em procedimentos licitatórios diversos, desde que envolvam matéria comprovadamente idêntica e sejam completos, amplos e abranjam
+                       todas as questões jurídicas pertinentes.
+
+
+                                            [2]
+        Ainda, mais recentemente o TCU            referendou o entendimento, em análise também sob o regime da Lei nº 8.666/1993. Na oportunidade destacou a importância da
+efetiva abrangência do parecer referencial, abarcando todas as questões jurídicas pertinentes:
+
+
+                       67. Assim, os pareceres referenciais não devem se constituir em documentos meramente formais, apenas para atendimento da exigência contida no parágrafo
+                       único do art. 38 da Lei 8.666/1993, mas precisam evidenciar uma avaliação efetiva do edital.
+
+
+        Sem embargo, repisa-se que eventuais dúvidas jurídicas suscitadas pelo órgão assessorado, ou mesmo para esclarecer se determinado caso concreto amolda-se ou não
+aos termos da presente manifestação referencial, podem (e devem) ser objeto de consulta e análise específica pela Procuradoria-Geral do Município.
+
+
+        Por essa razão, como condição sine qua non à adoção da presente manifestação jurídica referencial, deve ser atestado, de forma expressa, que o caso concreto se
+amolda aos termos do presente parecer e que todas as suas orientações serão observadas.
+
+
+        Assim, caberá ao gestor comparar o caso concreto com o presente parecer, no intuito de fazer a distinção ou o juízo de correspondência. Aplicar-se-á
+                                                                           [3]
+sistemática semelhante a dos precedentes nas decisões judiciais, ou seja, “ se a questão que deve ser resolvida já conta com um precedente - se é a mesma questão ou se é
+semelhante, o precedente aplica-se ao caso. O raciocínio é eminentemente analógico. Todavia, se a questão não for idêntica ou não for semelhante, isto é, se existirem
+particularidades fático-jurídicas não presentes - e por isso não consideradas – no precedente, então é o caso de distinguir o caso do precedente, recusando-lhe aplicação.”
+
+
+        Destarte, ressalta-se que o exame da matéria posta em debate restringe-se aos seus aspectos exclusivamente jurídicos, excluídos da análise qualquer questão técnica ou
+econômica, notadamente quanto à conveniência e oportunidade inerentes a qualquer acordo/ajuste, devendo a autoridade competente se municiar de todas as cautelas para que
+os atos do processo sejam prestados apenas por quem de direito.
+
+
+        Apresentadas essas considerações iniciais, e presentes os requisitos necessários para fins de elaboração de Parecer Referencial, passa-se à análise do mérito
+propriamente dito.
+
+
+2.2. Da caracterização da hipótese de contratação direta por inexigibilidade de licitação prevista no art. 74, inciso II, da Lei Federal n. 14.133/2021
+
+        Sobre a obrigatoriedade de licitação, o art. 37, XXI da CF/88 estabelece:
+
+                                      Parecer Jurídico 1614 (2084055)                                SEI 23.6.000009798-9 / pg. 2
+                       “Art. 37. A administração pública direta e indireta de qualquer dos Poderes da União, dos Estados, do Distrito Federal e dos Municípios obedecerá aos princípios de
+                       legalidade, impessoalidade, moralidade, publicidade e eficiência e, também, ao seguinte:
+                       (...)
+                       XXI - ressalvados os casos especificados na legislação, as obras, serviços, compras e alienações serão contratados mediante processo de licitação pública que assegure
+                       igualdade de condições a todos os concorrentes, com cláusulas que estabeleçam obrigações de pagamento, mantidas as condições efetivas da proposta, nos termos da
+                       lei, o qual somente permitirá as exigências de qualificação técnica e econômica indispensáveis à garantia do cumprimento das obrigações”.
+
+        Como se vê, a exigência de prévia licitação é requisito essencial, de índole constitucional, para a realização de contratos com a Administração. Com efeito, tal
+exigência se faz necessária para a efetiva concretização dos princípios basilares que regem a Administração pública, elencados no art. 37, caput, da CF/88.
+
+        No entanto, o próprio dispositivo constitucional admite a ocorrência de casos específicos, expressamente previstos pela legislação, em que se permitem exceções à
+regra geral da prévia licitação como requisito à celebração de contratos com a Administração. Tais exceções encontram-se previstas atualmente nos arts. 74 e 75 da Lei n.
+14.133/2021, que tratam, respectivamente, de inexigibilidade e de dispensa de licitação.
+
+         A leitura dos dispositivos constitucionais e legais sobre o tema permite concluir que a validade da contratação direta está igualmente condicionada à observância dos
+princípios fundamentais norteadores da licitação – legalidade, impessoalidade, moralidade, igualdade, publicidade, probidade administrativa e julgamento objetivo.
+
+         Especificamente acerca das hipóteses de inexigibilidade, a contratação direta será possível quando houver inviabilidade de competição, que decorre da falta de um
+pressuposto lógico da licitação: a própria concorrência. Ou seja, não se mostra razoável exigir da Administração Pública a realização de um procedimento licitatório se desde já
+é sabido a quem será direcionada a contratação.
+
+
+                                               [4]
+        Nos dizeres de Lucas Rocha Furtado        :
+
+
+                       sabe-se que a competição é um dos fundamentos básicos da licitação. Realiza-se esta a fim de que se possa obter a proposta que, nos termos da lei, seja considerada mais
+                       vantajosa para a Administração. A licitação não pode ser realizada quando não houver competitividade em relação ao objeto licitado.
+
+
+         No que interessa por ora, objetiva-se a elaboração de Parecer Referencial que abarque a inexigibilidade de licitação prevista no art. 74, inciso II, da Lei n. 14.133/2021,
+in verbis:
+
+
+                       Art. 74. É inexigível a licitação quando inviável a competição, em especial nos casos de:
+                       (...)
+                       II - contratação de profissional do setor artístico, diretamente ou por meio de empresário exclusivo, desde que consagrado pela crítica especializada ou pela
+                       opinião pública;
+
+
+                                                                                      [5]
+          Sobre esta hipótese de contratação direta, ensina Joel de Menezes Niebuhr , que a competição entre os profissionais do setor artístico torna-se inviável, uma vez que
+o critério de comparação entre eles é artístico e inerentemente subjetivo. Destarte, observa que:
+
+
+                       […] a inexigibilidade para a contratação de serviços artísticos não depende da inexistência de outros artistas que também possam prestar o serviço. Aliás, pode e costuma
+                       haver vários artistas capazes e habilitados, mas, mesmo assim, inexigível é a licitação pública, em tributo à singularidade da expressão artística.
+
+
+         Essa situação de inviabilidade de competição se fundamenta na essencialidade das características do profissional que será contratado, ou seja, na sua individualidade,
+para fins de atendimento do interesse público em uma dada situação. É que, embora haja diferentes alternativas para atender o interesse público, a natureza personalíssima da
+atuação do particular almejada impede que se realize um julgamento objetivo – diferentemente do que sucede nos casos de licitação na modalidade concurso, por exemplo.
+
+
+                              [6]
+        Marçal Justen Filho         ensina:
+
+
+                       A atividade artística consiste em uma emanação direta da personalidade e da criatividade humanas. Nessa medida, é impossível verificar-se identidade de atuações. Isso
+                       não impede, porém, eventual comparação entre as performances artísticas. O concurso consiste, muitas vezes, em competição entre artistas para seleção do melhor
+                       desempenho. Quando houver interesse de premiação da melhor performance em determinada área das artes, a Administração Pública deverá valer-se do concurso
+                       disciplinado na Lei 8.666/1993. Assim, por exemplo, a escolha de uma composição musical para símbolo de instituições públicas poderá ser produzida através de
+                       um concurso com premiação para a melhor obra. (nosso grifo)
+
+
+                                      [7]
+         Por sua vez, Ronny Charles faz alerta importante sobre esta hipótese de contratação direta e explica que inviabilidade de competição não deve ser reflexo da espécie
+de profissional envolvido (artista), mas de uma impossibilidade de que se possa realizar uma aferição objetiva, para seleção dentro dessa espécie de contratação:
+
+
+                       A inexigibilidade deve ser concebida através de um sentido, o da inviabilidade do procedimento de competição, sob pena de se quebrar o parâmetro interpretativo capaz
+                       de permitir, ao aplicador do direito, a correta compreensão do que intentou o legislador. Essa conclusão o levará a constatar, diante do caso concreto, a viabilidade de
+                       caracterizar, como inexigível ou não, situações não previstas no elenco do artigo 74, que sabemos não é exaustivo.
+
+                       Nesta feita, o pressuposto para que profissional do setor artístico seja contratado, através da inexigibilidade licitatória, é a inviabilidade de se realizar uma escolha
+                       minimamente objetiva do serviço almejado, bem como o fato de ser pouco provável que um artista, consagrado pela opinião pública, submeta-se a um certame para sua
+                       contratação. Pensando desta forma, passaremos a ter uma adequada leitura deste inciso, não restando dúvida de que tal inviabilidade não deve ser reflexo da espécie de
+                       profissional envolvido (artista), mas de uma impossibilidade de que se possa realizar uma aferição objetiva, para seleção dentro dessa espécie de contratação, dada a
+                       subjetividade natural ao gosto pelas artes. Some-se a isso a necessidade de consagração pela crítica especializada ou pela opinião pública e, então, poderemos ter uma ideia
+                       correta acerca da aplicação dessa hipótese de contratação direta.
+
+                       O que não se pode é admitir que sejam feitas contratações de artistas sem consagração relevante, sob o falso pálio de permissão dada pelo inciso II, do caput, do
+                       artigo 74, pelo simples fato de serem profissionais do setor artístico. Com base nesse raciocínio equivocado, favorecido pela omissão de alguns órgãos de controle, são
+                       diariamente contratados artistas e bandas musicais de todos os tipos e gostos, por valores que variam de acordo com o interesse do gestor ou de espúrios “acordos
+                       empresariais”. São comuns as denúncias de contratações de um mesmo grupo musical, com valores totalmente destoantes, fato aberrante sobre o qual se omitem algumas
+                       autoridades.
+
+
+
+
+                                         Parecer Jurídico 1614 (2084055)                              SEI 23.6.000009798-9 / pg. 3
+                      Sobre o valor da contratação, basta lembrar que, mesmo quando inexigível a contratação, é necessária a apresentação de justificativa do preço .
+
+
+                                   [8]
+        Leciona Marçal Justen Filho :
+
+
+                      Não se tratará de selecionar o melhor para atribuir-lhe um destaque, mas de obter os préstimos de um artista para atender certa necessidade pública. Nesses casos, torna-
+                      se inviável a seleção através de licitação, eis que não haverá critério objetivo de julgamento. Será impossível identificar um ângulo único e determinado para
+                      diferenciar performances artísticas. Daí a caracterização de inviabilidade de competição. (grifo nosso)
+
+
+         Sobre o tema, alerta-se, que ainda sob a égide da Lei nº 8.666/93, o Tribunal de Contas da União asseverou sobre a possibilidade de deflagrar pregão para fins de
+                       [9]
+contratação de artistas :
+
+
+                      Licitação. Pregão. Possibilidade. Artista. Música. É possível a realização de pregão com vistas à contratação de artistas e bandas de renome local ou regional, pois o
+                      objeto é passível de atendimento por qualquer pessoa jurídica que consiga mobilizar os profissionais que atuam no setor nas referidas bases geográficas e não há
+                      incompatibilidade entre apresentações musicais e o conceito de serviço comum. Acórdão 5902/2021 Segunda Câmara (Tomada de Contas Especial, Relator
+                      Ministro Bruno Dantas).
+
+
+         Diante da compreensão de que a discricionariedade na escolha pelo gestor não representa mera liberalidade, é oportuno reiterar que os atos da Administração Pública
+devem ser devidamente motivados, apontados os fundamentos que justificam a opção daquele profissional, em específico, inclusive em detrimento de alternativas disponíveis e
+à luz da compatibilidade entre a espécie de trabalho artístico a ser contratado e a finalidade cultural específica do evento
+
+
+        Outrossim, nota-se, ainda, que a nova lei de contratações públicas incorporou jurisprudência reiterada do Tribunal de Contas da União, acerca do significado da
+expressão “empresário exclusivo”. Veja-se o § 2º do referido art. 74:
+
+
+                      § 2º Para fins do disposto no inciso II do caput deste artigo, considera-se empresário exclusivo a pessoa física ou jurídica que possua contrato, declaração, carta
+                      ou outro documento que ateste a exclusividade permanente e contínua de representação, no País ou em Estado específico, do profissional do setor artístico, afastada
+                      a possibilidade de contratação direta por inexigibilidade por meio de empresário com representação restrita a evento ou local específico.
+
+
+                                                       [10]
+        Sobre o tema, leciona Márcio Cammarosano           :
+
+
+                      A redação do § 2º do artigo 74, acima transcrito, na sua parte final afasta a possibilidade de contratação direta por inexigibilidade por meio de empresário com
+                      representação restrita a evento ou local específico, o que estava se tornando prática costumeira.
+
+                      Trata-se, portanto, de expressa restrição ao que implicava dar foros de legitimidade a uma prática considerada por muitos integrantes de órgão de controle como burla à
+                      obrigatoriedade de licitação. Tratar-se-ia de uma exclusividade “fabricada”. Entretanto, ficou fora da restrição, quando menos na sua letra, a representação restrita a certas
+                      datas de calendário, o que poderá ensejar divergências de opinião quanto à validade de reconhecimento de inexigibilidade nessa hipótese especificamente considerada.
+
+
+         Portanto, não poderá o gestor realizar contratações arbitrárias impondo suas preferências. Assim, assevera-se que para a legalidade da contratação fundada nesta
+hipótese de contratação direta por inexigibilidade devem ser devidamente observados e preenchidos todos os requisitos e formalidades legais.
+
+
+        Imperioso também que a contratação não extrapole os valores de mercado.
+
+
+2.2.1. Dos pressupostos/requisitos específicos a serem observados à contratação direta de profissional do setor artístico por meio de inexigibilidade
+
+        Para que se efetive contração de profissional artista por meio da inexigibilidade, há de se demonstrar de maneira robusta e inequívoca o preenchimento de todos os
+pressupostos estabelecidos pelo inciso II do artigo 74 de Lei de Licitações c/c as exigências contidas em seu §2º.
+
+
+        Sobre o tema, o Tribunal de Contas dos Municípios do Estado da Bahia – TCM/BA, por meio da Diretoria de Assistência aos Municípios (DAM), publicou
+                                                                                 [11]
+recentemente (2023) artigo do projeto nominado Pílulas Temáticas de Conhecimento      sobre a contratação de profissionais do setor artístico e enumerou os requisitos que
+devem ser observados pelos gestores à regular contratação. Veja-se:
+
+
+                      O primeiro requisito é a profissionalização do artista a ser contratado; a redação do inciso II do artigo 74 menciona somente a contratação de “profissional do setor
+                      artístico”, silenciando sobre artistas amadores. Nesta esteira, a doutrina tece diversos comentários a respeito dos artistas não-profissionais, de modo que explanamos a
+                      seguir alguns entendimentos de grandes autores.
+
+                      Jorge Ulisses Jacoby Fernandes define o “profissional artista” como aquele “ inscrito na Delegacia Regional do Trabalho”, exigindo o mesmo registro para os
+                      agenciadores desses profissionais, “constituindo esse registro elemento indispensável à regularidade da contratação”, conforme disciplina a Lei nº 6.533/1978 – que
+                      regulamenta as profissões de artista e técnico em espetáculos de diversões . No entanto, o autor ressalta que, após a publicação da Lei nº 13.874/2019 – Declaração de
+                      Direitos de Liberdade Econômica –, a inscrição no órgão oficial competente não deveria mais ser exigida, uma vez que o artigo 3º da mencionada legislação versa da
+                      seguinte forma:
+
+                                   “Art. 3º São direitos de toda pessoa , natural ou jurídica, essenciais para o desenvolvimento e o crescimento econômicos do País, observado o disposto no
+                                   parágrafo único do art. 170 da Constituição Federal:
+
+                                   I – desenvolver atividade econômica de baixo risco, para a qual se valha exclusivamente de propriedade privada própria ou de terceiros
+                                   consensuais, sem a necessidade de quaisquer atos públicos de liberação da atividade econômica ; […].” (grifos nossos)
+
+                      Já Niebuhr faz uma reflexão a respeito do silêncio do legislador, que acaba ensejando uma interpretação pela contratação por meio de processo licitatório, “ o que não faz
+                      muito sentido se analisada a questão […], porque os serviços artísticos, prestados por profissionais ou amadores, são por natureza singulares, cuja comparação é
+                      subjetiva”. O autor considera que a inexigibilidade se impõe tanto para os artistas amadores, quanto para os profissionais, de forma que a contratação daqueles se basearia
+                      no caput do artigo 74, enquanto estes seriam contratados com fundamento no inciso II.
+
+                      Este Tribunal de Contas dos Municípios do Estado da Bahia, no Parecer nº 01019-18, emitido por sua Assessoria Jurídica (AJU), referendou entendimento de Jacoby
+
+
+                                      Parecer Jurídico 1614 (2084055)                                  SEI 23.6.000009798-9 / pg. 4
+                       quanto à inexistência de proibição, por parte do legislador, da contratação direta de artistas amadores, senão veja-se:
+
+                                    “No que concerne ao conceito de ‘profissional de qualquer setor artístico’, Joel de Menezes Niebuhr, em sua obra “Dispensa e Inexigibilidade de Licitação
+                                    Pública, Editora Fórum, Belo Horizonte, 2011, assevera que:
+                                    ‘Outrossim, advirta-se que o referido inciso III do artigo 25 não proíbe a contratação de artistas amadores. Ele simplesmente preceitua que a contratação deles
+                                    não é feita por inexigibilidade, obrando em contradição, já que para os artistas profissionais reconhece a inviabilidade de competição e, por conseguinte, a
+                                    inexigibilidade. Mas, para admitir tal distinção, a natureza do contrato de artista amador deve ser diversa da natureza do contrato de artista profissional, o
+                                    que, evidentemente, não é verdadeiro.
+
+                                    Num e noutro caso, a escolha do artista depende de critério subjetivo, calcado na criatividade, o que torna inviável a competição e, por efeito, autoriza a
+                                    inexigibilidade. Ademais, é possível que artista amador seja consagrado pela crítica e pelo público, seja mais renomado do que uma plêiade de artistas
+                                    profissionais. A arte repousa no espírito, não nos registros da Delegacia do Trabalho.’”
+
+                       Apesar da obra doutrinária mencionada pela AJU ter sido publicada em 2011, sob a égide da Lei nº 8.666/1993, o dispositivo referente à contratação de profissionais do
+                       setor artístico manteve-se similar na Lei nº 14.133/2021, de forma que o posicionamento não se altera.
+
+                       O segundo requisito é a contratação por meio de empresário exclusivo ou diretamente com o artista profissional . Neste sentido, a própria Lei nº 14.133/2021, no
+                       §2º do artigo 74, estabelece o conceito de “empresário exclusivo”:
+                       (...)
+                       Assim, é possível que a Administração Pública busque a contratação pessoal do próprio artista profissional ou entre em contato e negocie com empresário exclusivo do
+                       profissional do setor artístico, sendo esta a situação mais comum. Neste segundo caso, para que seja celebrada a contratação com o empresário do artista, a legislação
+                       exige o atendimento de três condições.
+
+                       A primeira é a existência de “contrato, declaração, carta ou outro documento” que demonstre a permanência e continuidade da relação de exclusividade entre o empresário
+                       e o profissional, ou seja, a exclusividade deverá ser comprovadamente não eventual, a fim de diminuir o risco de uma intermediação irregular por parte do dito
+                       empresário.
+
+                       A segunda condição é a de que a exclusividade, permanente e contínua, poderá limitar-se ao território nacional – um único empresário exclusivo no Brasil, com quem a
+                       Administração Pública contratará – ou a um território estadual específico – o empresário específico do estado em que se localiza o ente público contratante–, nunca a um
+                       território municipal ou a um conjunto de municípios.
+
+                       A terceira e última é a de que o documento que demonstre a exclusividade permanente e contínua não se restrinja a um evento ou a um local específico, o que inclui ainda
+                       datas específicas, caracterizando a eventualidade irregular da relação entre o empresário e o artista.
+                       (...)
+
+                       O último requisito exigido pela Lei nº 14.133/2021 é a consagração pela crítica especializada ou pela opinião pública. Destaca-se que a consagração é alternativa: o
+                       profissional do setor artístico – para ser contratado diretamente por meio do inciso II, do artigo 74 – poderá ser consagrado pela crítica especializada ou pela opinião
+                       pública, não sendo obrigatório que apresente as duas aprovações sociais simultaneamente.
+
+                       Niebuhr observa que a consagração não é um critério para a escolha do artista a ser contratado, e sim um prerrequisito que possibilita sua escolha,
+                       devendo estar plenamente demonstrada nos autos do processo de contratação direta. Sobre a comprovação da consagração, transcreve-se o seguinte
+                       trecho de obra de Jacoby Fernandes:
+
+                                    “É óbvio que não se pretende que o agente faça juntar centenas de recortes de jornal, por exemplo, sobre o artista, mas que indique sucintamente por que se
+                                    convenceu do atendimento desse requisito para promover a contratação direta, como citar o número de discos gravados, de obras de arte importantes,
+                                    referência a dois ou três famosos eventos. No mundo com predominância da divulgação por meios de comunicação à distância e virtual, a comprovação ficou
+                                    bastante simplificada.”
+
+                       Quanto à contratação de artistas que não possuem consagração pela opinião pública ou pela crítica especializada, a doutrina possui diferentes vertentes, destacando-se
+                       neste trabalho os posicionamentos de Joel de Menezes Niebuhr e Jorge Ulisses Jacoby Fernandes.
+
+                       Niebuhr considera que, assim como os artistas consagrados, aqueles que não possuem consagração popular ou especializada também prestam seus serviços com estilo
+                       pessoal e singular. Nestes casos, é necessário analisar a intenção administrativa da escolha: se a Administração Pública utilizar como critério de escolha a melhor qualidade
+                       técnica, deverá realizar um concurso – modalidade de licitação para escolha de trabalho técnico, científico ou artístico, definida pelo artigo 6º, inciso XXXIX, da Lei nº
+                       14.133/2021 –; se o Poder Público tiver a intenção de contratar objeto artístico que agrade o público e não necessariamente o de melhor qualidade técnica, deverá utilizar a
+                       inexigibilidade.
+
+                       Jacoby defende posicionamento aproximado ao de Niebuhr, ainda que não idêntico. De acordo com o doutrinador, “só a fama e a notoriedade do artista permitem a
+                       contratação direta”, de forma que artistas não consagrados podem ser contratados apenas por meio de concurso, outra modalidade licitatória ou por dispensa, na
+                       forma do artigo 75, inciso II. Seu pensamento difere do de Niebuhr quanto à possibilidade da realização de contratação direta por meio de inexigibilidade, que não é aceita
+                       por Jacoby.
+
+
+       Nesse aspecto, tem-se que os pontos mais sensíveis e que geram maior insegurança ao gestor público, são o preço e o significado das expressões “artista consagrado” e
+“empresário exclusivo”, este último, já bem delimitado pela novel legislação.
+
+
+                                                                                                                                                              [12]
+       O primeiro pressuposto a ser demonstrado é que se trata de um artista profissional. Sobre o tema, Jorge Ulysses Jacoby Fernandes                              aduz sobre a necessidade de
+comprovação de tratar-se de um profissional artista. Veja-se:
+
+
+                       A lei refere-se à contratação do profissional artista, excluindo da possibilidade da contratação direta os artistas amadores; só os profissionais, definidos pelos parâmetros
+                       existentes em cada atividade, podem ser contratados com fulcro nesse dispositivo. (...) O profissional artista, deve estar inscrito na Delegacia Regional do Trabalho, o
+                       mesmo ocorrendo com os agenciadores dessa mão de obra, constituindo esse registro elemento indispensável à regularidade da contratação.
+
+
+         Em outras palavras, não poderá ser contratado qualquer pessoa ou alguém que esporadicamente exerce atividade no campo das artes. O Poder Público não pode
+contratar um amador. Assim, tem-se que a Lei exige que a contratação direta se efetive junto a um profissional.
+
+
+                                                           [13]
+          Inobstante, a IN nº 00003/2016 do TCM/GO             , que estabelece regras a serem observadas por órgãos da administração direta, fundos especiais, autarquias,
+fundações, empresas públicas, sociedades de economia mista e demais entidades controladas direta ou indiretamente pelos Municípios do Estado de Goiás nos procedimentos
+de contratação direta por inexigibilidade de licitação de músicos ou grupos musicais com vistas à realização de apresentações artísticas (shows), editada para regular o art. 25,
+inciso III, da Lei Federal 8.666/93, e que pode ser usada como norte/farol à esta manifestação referencial, preleciona acerca deste requisito no tocante aos músicos:
+
+
+                       Art. 3º A contratação sem licitação de músico ou grupo musical para a realização de show é admitida por dispensa de licitação apenas em razão do valor, prevista no
+                       art. 24, II, da Lei nº 8.666/93, ou por inexigibilidade de licitação em decorrência de inviabilidade de competição, fundada no art. 25, III, da Lei nº 8.666/93.
+
+
+                                       Parecer Jurídico 1614 (2084055)                                  SEI 23.6.000009798-9 / pg. 5
+                        Art. 4º Para caracterização da hipótese de inexigibilidade referida no artigo anterior exige-se profissionalismo do músico ou grupo musical contratado , bem como a sua
+                        consagração pela crítica especializada ou pela opinião pública.
+
+                        § 1º O registro profissional previsto no art. 16 da Lei Federal nº 3.857/1960 não é imprescindível à comprovação do exercício profissional da atividade, sendo,
+                        porém, indicativo de profissionalismo do músico ou grupo musical.
+
+
+          Nessa linha, recomenda-se que seja verificada a comprovação do registro junto à Delegacia Regional do Trabalho ou mediante a apresentação de documento hábil que
+comprove a inscrição em órgão de classe de artistas, ou ainda, que seja comprovado o profissionalismo por meio da juntada de outros documentos, que atestem a notoriedade do
+artista, sua relevância em publicações especializadas etc. Vê-se que se trata de um requisito objetivo e de fácil aferição e demonstração.
+
+
+        Portanto, embora seja requisito legal objetivo a ser preenchido o profissionalismo do profissional do setor artístico, a comprovação do registro no órgão competente do
+Ministério da Educação e Cultura e no Conselho Regional dos Músicos sob cuja jurisdição estiver compreendido o local de sua atividade dos músicos, não é imprescindível no
+âmbito dos municípios goianos.
+
+
+         Ainda, nos termos do artigo 8º do normativo, suas regras aplicam-se à contratação de profissional ou grupo de profissionais de demais setores artísticos, tais como
+dança, teatro e humoristas, diretamente ou mediante empresário exclusivo, para a realização de apresentações artísticas públicas.
+
+
+        Por sua vez, também deve ser preenchido o requisito de a contratação ser celebrada diretamente com o artista e/ou por meio de empresário exclusivo.
+
+
+                                                           [14]
+          Destaca-se, conforme ensina Marçal Justen Filho       que “é juridicamente viável a contratação pessoal do próprio artista, sem a intermediação de qualquer outro
+sujeito. Em tal hipótese, a contratação por inexigibilidade fundar-se-á na exclusiva consideração da inviabilidade de competição por impossibilidade de seleção mediante um
+critério de julgamento objetivo”.
+
+
+         Importante compreender que este requisito busca proteger o erário público e impedir que intermediadores onerem ainda mais a contratação direta. Nessa linha,
+o seguinte julgado:
+
+
+                        “O contrato não firmado diretamente com o artista ou ajustado mediante empresário não exclusivo desatende o dispositivo precipitado, porquanto permite que
+                        intermediários tornem a contratação mais onerosa ao erário”. (Acórdão nº 4.714/2018 – 2ª Câmara., Relator Min. Marcos Bemquerer).
+
+
+        No mesmo sentido, o julgado abaixo:
+
+
+                        AGRAVO DE INSTRUMENTO. AÇÃO CIVIL PÚBLICA DE IMPROBIDADE ADMINISTRATIVA. INDISPONIBILIDADE DE BENS. DECISÃO QUE
+                        POSTERGOU A ANÁLISE DA LIMINAR EM RAZÃO DA AUSÊNCIA DE INDÍCIOS DA PRÁTICA DE ATO ÍMPROBO. CONTRATAÇÃO DE ARTISTAS
+                        PARA FESTIVAL CULTURAL POR MEIO DE EMPRESA INTERMEDIÁRIA. NÃO PREENCHIMENTO DOS REQUISITOS DE INEXIGIBILIDADE PREVISTOS
+                        NO ARTIGO 25, III, DA LEI DE LICITAÇÃO. RECURSO PROVIDO. 1. A Prefeitura Municipal de Paranapuã firmou o convênio com o Ministério do Turismo
+                        objetivando recursos públicos para realizar o "1º Festival Cultural de Paranapuã". Ocorre que a contratação de artistas junto à empresa "M. Sampaio Promoções Artísticas
+                        Ltda" foi celebrado mediante Processo de Inexigibilidade de Licitação. 2. Para configurar a hipótese de inexigibilidade de licitação prevista no inciso III, do art. 25,
+                        da Lei de Licitações, a contratação dos artistas deve se dar diretamente com o artista ou através do seu empresário exclusivo, que é aquele que gerencia o artista
+                        de forma permanente. A figura do empresário exclusivo não se confunde com o mero intermediário na medida em que este detém a exclusividade limitada a
+                        apenas determinados dias ou eventos. 3. No caso, os atestados firmados pelos representantes legais dos artistas declaravam que a exclusividade se limitava aos shows do
+                        dia 03 ou 04 de maio no 1º Festival Cultural de Paranapuã. 4. Assim, não foram preenchidos os requisitos do inciso III do art. 25 da Lei nº 8.666/93 uma vez que a
+                        contratação não foi diretamente com os artistas ou através de empresário exclusivo, mas sim por meio de pessoa interposta. 5. Quanto ao periculum in mora, decorre da
+                        simples presença do requisito inaugural (fumus boni iuris), já que a jurisprudência do STJ localiza no § 4º do art. 37 da Constituição a base irretorquível dessa
+                        providência, tão logo seja visível a verossimilhança das práticas ímprobas. 6. Agravo de instrumento provido para decretar a indisponibilidade de bens dos agravados.
+                        (TRF-3, AI - AGRAVO DE INSTRUMENTO – 485377, Data da Publicação: 02/08/2013)
+
+
+        Destaca-se, especificamente sobre a necessidade/imprescindibilidade de apresentação de contrato de exclusividade entre artista e empresário, acórdão recente do
+Tribunal de Contas da União (TCU) que asseverou caracterizar grave infração à norma legal, ensejando, ainda que não configurado o dano ao erário, aplicação de multa e
+julgamento pela irregularidade das contas a apresentação de declarações de exclusividade restritas a temporadas, datas ou localidades específicas:
+
+
+                        “Na contratação de profissional do setor artístico por inexigibilidade de licitação, a apresentação de atestado de exclusividade restrito ao dia e à localidade do evento,
+                        em vez do contrato de exclusividade entre o artista e o empresário contratado, caracteriza grave infração à norma legal, ensejando, ainda que não configurado
+                        dano ao erário, aplicação de multa e julgamento pela irregularidade das contas, haja vista que o contrato de exclusividade é imprescindível para caracterizar a
+                        inviabilidade de competição de que trata o art. 25, inciso III, da Lei 8.666/1993.” Acórdão TCU nº 1.341/2022 – Segunda Câmara. Rel. Min. Augusto Nardes. Data da
+                        sessão: 29/03/2022.
+
+
+                                                                        [15]
+         Ainda, o TCU no Acórdão nº 3991/2023 da Segunda Câmara             , fincou expressamente que na contratação direta, por inexigibilidade de licitação, de profissional
+do setor artístico por meio de empresário exclusivo, a apresentação de autorização, atesto ou carta de exclusividade restrita aos dias e à localidade do evento não atende aos
+pressupostos do art. 25, inciso III, da Lei 8.666/93, sendo imprescindível a apresentação do contrato de representação exclusiva do artista consagrado com o empresário
+contratado, devidamente REGISTRADO EM CARTÓRIO. Veja-se:
+
+
+                        Licitação. Inexigibilidade de licitação. Artista consagrado. Contratação direta. Exclusividade. Contrato. Cartório. Na contratação direta, por inexigibilidade de
+                        licitação, de profissional do setor artístico por meio de empresário exclusivo, a apresentação de autorização, atesto ou carta de exclusividade restrita aos dias e à localidade
+                        do evento não atende aos pressupostos do art. 25, inciso III, da Lei 8.666/1993. Para tanto, é necessária a apresentação do contrato de representação exclusiva do artista
+                        consagrado com o empresário contratado, registrado em cartório. Acórdão 3991/2023 Segunda Câmara (Tomada de Contas Especial, Relator Ministro Vital do Rêgo)
+
+
+                                       [16]
+        Excertos da referida decisão          deixam claro as premissas fincadas:
+
+
+                        TOMADA DE CONTAS ESPECIAL. IRREGULARIDADE NA EXECUÇÃO DE CONVÊNIO PARA REALIZAÇÃO DE EVENTO FESTIVO. DEFESA
+
+
+                                          Parecer Jurídico 1614 (2084055)                                 SEI 23.6.000009798-9 / pg. 6
+                       INSUFICIENTE PARA ELIDIR A TOTALIDADE DAS IRREGULARIDADES. CONTAS IRREGULARES. DÉBITO. MULTA.
+
+                       (...)
+
+                       Conforme assentado no Acórdão 1435/2017-TCU-Plenário, a apresentação apenas de autorização/declaração/atesto/carta de exclusividade que confere
+                       exclusividade ao empresário do artista somente para o dia correspondente à apresentação deste, sendo ainda restrita à localidade do evento, não atende aos
+                       pressupostos do art. 25, inciso III, da Lei 8.666/1993, assim como o contrato de exclusividade, entre o artista/banda e o empresário, sem registro em cartório.
+
+                       O órgão instrutivo bem asseverou que se a inexigibilidade foi a modalidade escolhida por se tratar da contratação de profissionais do setor artístico consagrados, deve
+                       haver a comprovação de que os intermediários eram empresários exclusivos, o que não aconteceu nos autos. Registro, desde já, que acolho a análise feita pela unidade
+                       técnica quanto a esse item, que se encontra transcrita no relatório antecedente.
+
+                       A respeito do argumento de que a empresa Ferrolho apresentou o instrumento de exclusividade, a unidade técnica bem aduziu que o contrato que consta à peça 33, p. 7/9
+                       não contém os requisitos necessários para demonstrar exclusividade , ou seja, não está registrado em cartório, é restrito à data, evento e local específicos e não foi
+                       publicado no Diário Oficial. Além do que é o contrato firmado entre o ente municipal e a empresa Ferrolho e não entre essa e o artista que supostamente representaria
+                       exclusivamente.
+
+                       Dessa forma, cabe a aplicação da multa do art. 58, inciso II, da Lei 8.443/1992, à Sra. Emília Maria Salvador Silva pela contratação, por inexigibilidade de licitação, de
+                       empresas que não detinham direitos de exclusividade dos artistas que se apresentaram no evento.
+
+
+         Observa-se que, apesar de o entendimento do TCU basear-se nas normas licitatórias da Lei nº 8.666/1993, aplica-se, do mesmo modo, aos dispositivos constantes na
+Lei nº 14.133/2021.
+
+
+       Assim, tem-se que a exclusividade deverá ser demostrada por meio de exibição do contrato mantido entre o artista e o agente, que contenha cláusula de exclusividade,
+devendo este ser registrado em cartório.
+
+
+                                       [17]
+        Por fim, Marçal Justen Filho          assevera acerca de outro requisito imprescindível no contrato de exclusividade:
+
+
+                       É indispensável a previsão de exclusividade por prazo específico, com delimitação no território nacional ou país.
+
+
+        Assim, tem-se que o requisito nominado Contrato de Exclusividade, para conferir tal qualificação deve conter as seguintes características e atender todos os requisitos
+abaixo enumerados:
+
+
+                       · Existência de um contrato de exclusividade que demostre permanência e continuidade da representação (não pode ser restrito a temporadas, datas ou localidades
+                       específicas);
+
+
+                       · Ter abrangência no território de um Estado ou em todo Brasil (Estadual e/ou Nacional, não pode ser restrito a um município);
+
+
+                       · Ser registrado em cartório;
+
+
+                       · Ter prazo especificado, não podendo ser restrito à data, evento ou local específico.
+
+
+        Alerta-se que a jurisprudência do TCU tem se inclinado no sentido de que, caso não seja demonstrado o vínculo de exclusividade entre empresário e artista, os
+ministros têm aplicado multa aos responsáveis pela contratação, bem como recomendado a rejeição da prestação de contas do gestor. Nesse sentido, colaciona-se os julgados
+abaixo:
+
+
+                       Trata-se da reprovação da prestação de contas encaminhada pelo ex-prefeito de cidade pernambucana, por irregularidades na contratação de empresa para realização da
+                       festa municipal do trabalhador, devido à ausência de documentos de exclusividade registrados em cartório, bem como a incapacidade de comprovação da
+                       realização do evento (ausência de notas fiscais com pagamentos efetuados à contratada, fotografias, filmagens, etc.), acarretando assim na aplicação de multa legal aos
+                       responsáveis, bem como ao pagamento do débito apontado. (Acórdão 429/2018 – Segunda Câmara. Relator Ministro-substituto André de Carvalho. 06/02/2018).
+
+                       Trata-se de tomada de contas especial em desfavor do ex-prefeito de cidade mineira, em razão de irregularidades na prestação de contas do convênio firmado com o
+                       Ministério do Turismo, que tinha por objeto a realização da “XIX Corrida de Cavalos”. Entre as inconformidades aprontadas no processo, destaca-se a ausência de
+                       contratos de exclusividade entre a empresa contratada e os artistas, que não se confunde com autorização que confere exclusividade para o dia da apresentação
+                       do artista e que é restrita à localidade do evento. Culminando na condenação dos responsáveis ao pagamento do débito, bem como aplicação de multa. (Acórdão
+                       2730/2017 – Plenário. Relator Ministro Walton Alencar Rodrigues. 06/12/2017).
+
+
+         Por fim, em relação à expressão “artista consagrado”, nota-se a presença da conjunção “ou” no art. 74, II, da Lei n. 14.133/2021 (pela crítica especializada ou pela
+opinião pública), a qual demonstra a prescindibilidade da presença de ambas as formas de consagração do artista, bastando apenas uma.
+
+
+        Ocorre que as expressões “crítica especializada” e “opinião pública” são conceitos indeterminados e subjetivos, o que certamente provoca controvérsias ainda
+                                                                                                                     [18]
+maiores na análise de cada caso concreto. Sobre o tema, traz-se importante ponderação do professor Guilherme Carvalho    :
+
+
+                       Dentre tantas hipóteses (não exaustivas) encontráveis no corpo normativo regente da matéria, o artigo 74, II, da Lei nº 14.133/2021 vem ocasionando os mais acalorados
+                       debates, notadamente em face das contundentes indeterminações dos termos propositalmente utilizados pelo legislador.
+                       (...)
+                       Primeiramente, não há como negar que persiste uma dúvida sobre alguns conceitos — manifestamente indeterminados — previstos no mencionado dispositivo legal. Isso
+                       porque, face à dimensão territorial do país, a diversidade cultural é espaçosa e dilatada, não sendo incomum um profissional do setor artístico ser, por exemplo, consagrado
+                       no Nordeste e, ao mesmo tempo, completamente desconhecido no Sul do Brasil. Tratam-se de culturas, gostos, peculiaridades e idiossincrasias próprios de cada região.
+                       (...)
+                       Como se tratam de conceitos imprecisos e inconstantes, inteiramente mutáveis ao sabor do tempo e do espaço (Brasil), é quase impossível asseverar que um artista é mais
+                       ou menos consagrado, porque a opinião pública varia e, com ela, alteram-se os gostos e preferências, o que é correlativo à natureza humana.
+                       (....)
+
+
+                                       Parecer Jurídico 1614 (2084055)                                SEI 23.6.000009798-9 / pg. 7
+                       Atualmente, a questão ainda é mais embaraçada, em decorrência, principalmente, dos avanços e dispersão artísticos proporcionados pelas redes sociais.
+
+
+         Nesse sentido, o Tribunal de Contas do Estado do Paraná – TCE/PR, em consulta respondida no ano de 2020 (Acórdão nº 761/2020 – Tribunal Pleno
+                                                             [19]
+disponibilizada no Diário Eletrônico 2303/2020 de 22/05/2020     ), ainda sob a égide da Lei 8.666/93, respondeu o que deveria o gestor observar a regularidade de contratação
+direta de artistas:
+
+
+                       CONSULTA. CONTRATAÇÃO DE PROFISSIONAL DO SETOR ARTÍSTICO. INEXIGIBILIDADE DE LICITAÇÃO. Art. 25, III, da Lei de Licitações. Decisões não
+                       vinculantes desta Corte. Necessidade de demonstração da consagração do artista pela crítica especializada ou pela opinião pública, mediante justificativa escrita,
+                       baseada em informações documentadas. Verificação da viabilidade fiscal do gasto. Justificativa do valor e comprovação da regularidade fiscal do contratado.
+
+                       1. Trata-se de consulta formulada pelo Município de Leópolis, subscrita por se Prefeito Municipal, Sr. Alessandro Ribeiro, na qual questiona:
+                       1 – É possível a contratação por inexigibilidade de licitação de Dupla Sertaneja local para animação de Festa de Rodeio Municipal, levando em consideração o gosto local
+                       e o interesse no incentivo a artista locais?
+                       2 – O que esse E. Tribunal entende por profissional artístico consagrado pela crítica especializada ou opinião pública? Existem critérios objetivos a serem
+                       seguidos?
+
+                       (...)
+
+                       No que tange ao entendimento do que seria “profissional artístico consagrado pela crítica especializada ou opinião pública” e os critérios objetivos a serem seguidos,
+                       entendemos ser consagrado pela crítica especializada ou opinião pública o profissional artista que seja reconhecido por exemplo em recortes de jornal, fotos, mídia,
+                       comprovando sua atuação no mercado, bem como na rede mundial de computadores e entre outros elementos, requisito que possui certa margem de subjetividade.
+
+                       (...)
+
+                       2. Em conformidade com o entendimento esposado no parecer ministerial, as decisões desta Corte afetas à matéria[1], em que pese não sejam dotadas de força normativa,
+                       balizam e oferecem parâmetros para a resposta ao questionamento objeto da presente consulta.
+                       O quesito formulado versa sobre dúvida na aplicação do art. 25, III, da Lei nº 8.666/93, que dispõe ser inexigível a licitação “para contratação de profissional de qualquer
+                       setor artístico, diretamente ou através de empresário exclusivo, desde que consagrado pela crítica especializada”. Sobre essa questão, tive oportunidade de me manifestar
+                       por ocasião do julgamento da Tomada de Contas Extraordinária nº 581616/15 (Acórdão nº 1526/16-S1C), em que, além de tratar de aspectos relativos ao “empresário
+                       exclusivo”, a que se refere o citado dispositivo legal, abordaram-se critérios para a escolha dos artistas – consagração pela crítica ou pela opinião pública – e a
+                       necessidade de justificação do preço pago.
+                       Relativamente ao primeiro aspecto – critérios para escolha da banda – consignou-se na mencionada decisão que “ a consagração dos artistas tem estreita vinculação com
+                       as peculiaridades do interesse que se busca satisfazer, em especial, quando se trata de festa popular de pequena comunidade do interior, hipótese em que, mesmo sem
+                       renome nacional, seria perfeitamente razoável considerar as bandas que tenham aceitação na região como apropriadas para a escolha”. De acordo com a doutrina do
+                       professor Marçal Justen Filho[2], citada naquela decisão, o requisito legal busca evitar contratações arbitrárias, “em que uma autoridade pública pretenda impor
+                       preferências totalmente pessoais na contratação de pessoa destituída de qualquer virtude”. Nesse contexto, imperioso concluir que a exigência legal para contratação de
+                       profissional de setor artístico de que este possua consagração perante a crítica especializada ou pela opinião pública tem o intuito de afastar as escolhas
+                       arbitrárias e pessoais do gestor, devendo ser demonstrado, mediante justificativa escrita e documentos comprobatórios, que a escolha do artista se coaduna com
+                       o porte e o tipo de evento em que ocorrerá a apresentação. No que tange aos critérios para aferição de consagração perante a crítica especializada ou opinião popular,
+                       corroboro com o opinativo ministerial que diverge, em parte, da manifestação da unidade técnica, nos seguintes termos: Assim, embora de fato exista certa margem de
+                       discricionariedade, a contratação deverá ser justificada, com a demonstração de que os artistas contratados possuem alguma forma de respaldo, seja perante a
+                       crítica especializada ou perante a opinião popular. Para tanto, poderão ser adotados os critérios ventilados pela CGM, como número de shows já realizados,
+                       existência de perfil profissional em redes sociais e quantidade de seguidores etc. No entanto, não há fundamento legal para a exigência de demonstração de um número
+                       mínimo de elementos, como proposto pela unidade técnica, cabendo ao gestor, diante das peculiaridades concretas, exercitar adequadamente sua competência
+                       discricionária, de acordo com seu juízo de razoabilidade, frisando-se, no entanto, que a justificação é passível de controle pelas esferas cabíveis, inclusive por este
+                       Tribunal de Contas. Da mesma forma, inexiste fundamento legal a exigir que o artista contratado seja profissional que não dependa de outra fonte de renda. Ora, como já
+                       delineado acima, eventos locais, de pequena abrangência, podem demandar a contratação de artistas de expressão meramente regional, que ainda não ostentem situação
+                       profissional consolidada que lhes permita sobreviver exclusivamente da arte. Portanto, esta sugestão da CGM não pode ser adotada como premissa abstrata a orientar a
+                       resposta à consulta.
+                       Previamente à análise dos demais requisitos indicados pelo douto Ministério Público de Contas, importante acrescentar que todas as contratações dessa natureza, por não
+                       se relacionarem, via de regra, às áreas de atuação prioritária do Poder Público, como saúde, educação e assistência social, devem ser sempre precedidas de uma
+                       criteriosa análise fiscal quanto à viabilidade da realização das respectivas despesas, sob o crivo da razoabilidade e da ponderação de valores, evitando-se, a todo
+                       custo, o dispêndio de recursos públicos quando insuficientes para os gastos de natureza obrigatória e em programas e ações nas referidas áreas prioritárias.
+                       Superada essa análise, não se pode olvidar, que o procedimento de inexigibilidade de licitação deve estar instruído, de acordo com o disposto no art. 26, parágrafo único,
+                       inciso III, da Lei de Licitações[3], com a justificativa do preço, de modo a demonstrar que o valor pago guarda consonância com os valores de mercado , a fim de
+                       evitar possível superfaturamento. Sobre a necessidade de justificação do preço contratado, ensina Marçal Justen Filho[4]: A razoabilidade do preço deverá ser
+                       verificada em função da atividade anterior e futura do próprio particular. O contrato com a Administração Pública deverá ser praticado em condições
+                       econômicas similares com as adotadas pelo particular para o restante de sua atividade profissional. Não é admissível que o particular, prevalecendo-se da
+                       necessidade pública e da ausência de outros competidores, eleve os valores contratuais. Por derradeiro, conforme bem pontuado pelo Ministério Público de Contas,
+                       no Acórdão nº 3348/19 – Tribunal Pleno, proferido na Tomada de Contas Extraordinária nº 518706/19, relatado pelo Conselheiro Artagão de Mattos Leão, consignou-se
+                       que as contratações de artistas por inexigibilidade exigem a comprovação da regularidade fiscal dos contratados , nos termos do art. 27, IV, e art. 29, ambos da Lei
+                       nº 8.666/93[5]
+
+                       3. Em face do exposto, VOTO no sentido de que este Tribunal Pleno conheça parcialmente a presente consulta e responda-a nos seguintes termos: A contratação de
+                       profissional do setor artístico, com base no art. 25, III, da Lei nº 8.666/93, por inexigibilidade de licitação, exige a demonstração da consagração perante a crítica
+                       especializada ou pela opinião pública por meio de justificativa escrita e documentos comprobatórios, com o intuito de afastar as escolhas arbitrárias e pessoais do
+                       gestor, devendo, depois de verificada, de forma criteriosa, sua viabilidade sob o ponto de vista fiscal, coadunar-se com o porte e o tipo do evento em que ocorrerá a
+                       apresentação, inclusive, com a justificativa de preço , de que trata o art. 26, parágrafo único, inciso III, da mesma lei e a comprovação da regularidade fiscal dos
+                       contratados, nos termos do art. 27, IV, e art. 29, também da Lei de Licitações.
+
+
+                                            [20]
+         Na mesma linha do julgado, Niebuhr      observa que a consagração não é um critério para a escolha do artista a ser contratado, e sim um pré-requisito que
+possibilita sua escolha, devendo estar plenamente demonstrada nos autos do processo de contratação direta. Sobre a comprovação da consagração, leciona Jacoby
+           [21]
+Fernandes      :
+
+
+                       É óbvio que não se pretende que o agente faça juntar centenas de recortes de jornal, por exemplo, sobre o artista, mas que indique sucintamente por que se convenceu do
+                       atendimento desse requisito para promover a contratação direta, como citar o número de discos gravados, de obras de arte importantes, referência a dois ou três famosos
+                       eventos. No mundo com predominância da divulgação por meios de comunicação à distância e virtual, a comprovação ficou bastante simplificada.
+
+
+        Assim, para fins de comprovação da consagração perante a crítica especializada e/ou opinião pública, faz-se necessário juntar ao processo administrativo que antecede
+a contratação documentos probatórios e justificativa escrita pelo gestor de que a escolha do artista se coaduna com o porte e o tipo de evento em que ocorrerá a
+apresentação.
+
+
+
+                                       Parecer Jurídico 1614 (2084055)                                SEI 23.6.000009798-9 / pg. 8
+         Também deve restar comprovado no processo que o artista a ser contratado possui alguma forma de respaldo, seja perante a crítica especializada ou perante a opinião
+popular, por meio de número de shows e eventos de grande porte já realizados, existência de perfil profissional em redes sociais e quantidade de seguidores etc. Além
+desses, notas fiscais e contratos de shows anteriores, portfólios de trabalho, banners, flyers, CD´s também devem ser juntados ao processo.
+
+
+          Para comprovação do cumprimento deste requisito, é recomendável que se junte aos autos do processo de contratação, documentos que demonstrem se tratar de um
+artista que realiza shows com regularidade e que possui reconhecimento público ou da crítica.
+
+
+        Abaixo, excertos de decisões dos Tribunais de Contas dos Estados do Tocantins e do Paraná, respectivamente sobre o tema:
+
+
+                       “RESOLVEM os Conselheiros do Tribunal de Contas do Estado, reunidos em Sessão Plenária, ante as razões expostas pelo Relator e com fundamento no artigo 150 do
+                       Regimento Interno deste Tribunal em: (...) 9.2. Responder ao primeiro questionamento da consulta formulada, no sentido de que a contratação de artistas regionais ou
+                       locais, pode ser efetuada por inexigibilidade de licitação com base no artigo 25, III da Lei Federal 8.666/93, desde que seja consagrado pela crítica regional ou local ou
+                       ainda pela opinião pública, devendo ser utilizado como comprovação, desempenhos anteriores, matérias jornalistas, fotos de shows, vídeos, informativos, etc., não
+                       sendo suficiente para inexigibilidade de licitação admitir a substituição destes por realese e justificativa fundamentada. A justificativa para contratação direta já é
+                       necessária e consta do artigo 26 da Lei nº 8.666/93, portanto, exigível nas hipóteses ali previstas.” (TCE-TO, Processo n.º 4009/2012, Consulta, Rel. Cons. José Wagner
+                       Praxedes, Tribunal Pleno, pub. em ago. 2013 – grifo nosso)
+
+
+                       “Assim, embora de fato exista certa margem de discricionariedade, a contratação deverá ser justificada, com a demonstração de que os artistas contratados possuem
+                       alguma forma de respaldo, seja perante a crítica especializada ou perante a opinião popular. Para tanto, poderão ser adotados os critérios ventilados pela CGM, como
+                       número de shows já realizados, existência de perfil profissional em redes sociais e quantidade de seguidores etc.” (TCE-PR, Processo n.º 548710/10, Consulta,
+                       Acórdão n.º 761/2020, Rel. Cons. Ivens Zchoerper Linhares, Tribunal Pleno, pub. em 22.05.2020 – grifo nosso)
+
+
+        Destaca-se sob esse ponto, que a IN nº 00003/2016 do TCM/GO estabelece critérios objetivos acerca da comprovação da consagração pela crítica especializada ou pela
+opinião pública. Destaca-se que referido normativo, veda a contratação direta por inexigibilidade de licitação de músico ou grupo musical amador que não possua a
+consagração em âmbito nacional, regional ou local. Veja-se:
+
+
+                       Art. 4º Para caracterização da hipótese de inexigibilidade referida no artigo anterior exige-se profissionalismo do músico ou grupo musical contratado, bem como a sua
+                       consagração pela crítica especializada ou pela opinião pública.
+
+                       (...)
+
+                       § 2º Nos casos de contratações cujo valor esteja compreendido nos limites previstos em lei para as modalidades de licitação tomada de preços e convite , admite-se a
+                       consagração apenas em âmbito regional ou local, respectivamente.
+
+                       § 3º O músico ou grupo musical amador que não possua a consagração em âmbito nacional, regional ou local pode ser contratado mediante concurso ou outra
+                       modalidade de licitação, bem como diretamente, por dispensa de licitação em razão do valor, na forma do inciso II do art. 24 da Lei nº 8.666/93, observadas as demais
+                       disposições legais referentes à disciplina dos contratos administrativos.
+
+
+        Especificamente sobre a justificativa do preço (pesquisa de preços), para esse tipo de contratação, cite-se o que dispõe o art. 23 da Lei n. 14.133/2021 no tocante às
+contrações diretas por inexigibilidade de licitação:
+
+
+                       Art. 23. O valor previamente estimado da contratação deverá ser compatível com os valores praticados pelo mercado, considerados os preços constantes de bancos de
+                       dados públicos e as quantidades a serem contratadas, observadas a potencial economia de escala e as peculiaridades do local de execução do objeto.
+
+                       (...)
+
+                       § 4º Nas contratações diretas por inexigibilidade ou por dispensa, quando não for possível estimar o valor do objeto na forma estabelecida nos §§ 1º, 2º e 3º deste
+                       artigo, o contratado deverá comprovar previamente que os preços estão em conformidade com os praticados em contratações semelhantes de objetos de mesma natureza,
+                       por meio da apresentação de notas fiscais emitidas para outros contratantes no período de até 1 (um) ano anterior à data da contratação pela Administração, ou por outro
+                       meio idôneo.
+
+
+        Destaca-se que o parâmetro de preço a ser utilizado deve ser o praticado pelo próprio prestador do serviço a ser contratado, haja vista que são as características
+individuais do artista que justificam sua contratação por meio de inexigibilidade de licitação, sendo inadequado o comparativo de preços com outros profissionais, ainda que do
+mesmo ramo artístico.
+
+
+                                                                                                                          [22]
+        Esta posição é amparada pela doutrina, conforme se extrai das lições de Jorge Ulysses Jacoby Fernandes                :
+
+
+                       É comum que determinadas contratações que recaem sobre objetos singulares encontrem nessa justificativa declarações evasivas. Mesmo os objetos de natureza singular
+                       têm um preço estimado no âmbito da razoabilidade, e, para ilustrar, basta lembrar que os leilões para objetos de arte iniciam-se com uma avaliação prévia e fixação de um
+                       lance mínimo. Todos os bens e atividades humanas possuem um valor que pode ser traduzido em moeda, pois, se não tiverem valor econômico, não podem ser objeto de
+                       contrato. Um possível parâmetro é verificar o preço que o notório especialista cobra de outros órgãos para realizar idêntico ou assemelhado. Essa verificação pode
+                       ser feita pelas publicações no Diário Oficial de inexigibilidade ou pelas cópias de recibo fornecidas pelo agente a ser contratado. (nosso grifo)
+
+
+        Por sua vez, a Instrução Normativa nº 001/2022/SEMAD, preleciona acerca das contratações diretas por inexigibilidade:
+
+
+                       Art. 12 Nas contratações diretas, que compreendem os casos de inexigibilidade ou dispensa de licitação, se aplica o disposto nos arts. 7º e 8º desta instrução
+                       normativa, devendo ser elaborada justificativa de preço , nos termos dos incisos II e VII do art. 72 da Lei nº 14.133, de 2021.
+
+                       §1º Quando não for possível ao agente responsável aferir a adequação do valor da proposta na forma estabelecida nos arts. 7º e 8º desta instrução normativa, após a
+                       necessária justificativa nos autos, caberá ao proponente fazer prova de que os preços estão em conformidade com os praticados em contratações de objetos
+                       idênticos, por meio da apresentação de notas fiscais emitidas para outros contratantes, públicos ou privados, no período de até 1 (um) ano anterior à data da contratação
+                       pela Administração, ou por outro meio idôneo.
+
+                       §2º Excepcionalmente, caso o proponente não tenha comercializado o objeto anteriormente, a justificativa de preço de que trata o § 1º do caput deste artigo poderá ser
+                       realizada com base em preços de contratações de objetos da mesma natureza.
+
+
+                                       Parecer Jurídico 1614 (2084055)                                SEI 23.6.000009798-9 / pg. 9
+       Nessa linha, no que tange aos valores da contratação, destaca-se que, em atenção à Orientação Normativa da Advocacia Geral da União nº 17, de 1º de abril de 2009,
+também replicada em diversos julgados do TCU, “é obrigatória a justificativa de preço na inexigibilidade de licitação, que deverá ser realizada mediante a comparação
+da proposta apresentada com preços praticados pela futura contratada junto a outros órgãos públicos ou pessoas privadas”.
+
+
+        Em 2015, analisando os requisitos constantes na Lei 8.666/93, o Tribunal foi ainda mais específico em apontar diferenças entre o procedimento de justificação de
+preços na inexigibilidade e na dispensa de licitação:
+
+
+                      “Quanto ao preço, é certo que, mesmo nos casos de contratações diretas, deve ser justificado, a teor do art. 26, III, da Lei 8.666/93. Ressalte-se que este Tribunal tem
+                      entendido que a apresentação de cotações junto ao mercado é a forma preferencial de se justificar o preço em contratações sem licitação (dispensa de licitação), devendo
+                      ser cotadas, no mínimo, 3 propostas válidas de empresas do ramo; ou, caso não seja viável obter esse número de cotações, deve-se apresentar justificativa circunstanciada
+                      (Informativo TCU 188/2014). E, nos casos de inviabilidade de licitação, este Plenário se manifestou, conforme subitem 9.1.3 do Acórdão 819/2005, no sentido de
+                      que, para atender o disposto no inciso III do art. 26 da Lei de Licitações, poder-se-ia fazer uma comparação entre os preços praticados pelo fornecedor exclusivo
+                      junto a outras instituições públicas ou privadas.”(grifei)
+
+
+        Corroborando o julgado acima, a IN nº 00003/2016 do TCM/GO:
+
+
+                      Art. 5º Na etapa prévia à contratação fundada no art. 25, III, da Lei nº 8.666/93, as razões para a escolha do músico ou grupo musical e a justificativa do preço devem ser
+                      expressas de modo circunstanciado, demonstrando a correlação entre a manifestação artística singular e a necessidade concreta da Administração Pública, como
+                      também a economicidade da contratação pretendida, tudo documentado em procedimento administrativo formalizado e conduzido pela contratante.
+
+                      Parágrafo único. A justificativa de preços deve considerar os preços praticados pelo músico ou grupo musical com outros órgãos e entidades da Administração
+                      Pública.
+
+
+        Portanto, a justificativa do preço (pesquisa de preços), é efetivada através da juntada no processo interno que precede a contratação de cópia de outros contratos
+públicos e privados com o mesmo artista, demonstrando que os valores contratados estão dentro dos parâmetros do mercado de shows.
+
+
+                                                                                                                                     [23]
+2.2.2. Da Instrução Normativa nº 00003/2016 do Tribunal de Contas dos Municípios do Estado de Goiás – TCM/GO
+
+
+          A IN nº 00003/2016 do TCM/GO dispõe sobre os procedimentos de contratação direta por inexigibilidade de licitação de músico ou grupo musical para apresentações
+artísticas no âmbito dos municípios do Estado de Goiás.
+
+
+        Referido normativo deixa claro que na etapa prévia à contratação, deve restar comprovadas as razões para a escolha do músico ou grupo musical e a justificativa do
+preço devem ser expressas de modo circunstanciado, demonstrando a correlação entre a manifestação artística singular e a necessidade concreta da Administração Pública,
+como também a economicidade da contratação pretendida, tudo documentado em procedimento administrativo formalizado e conduzido pela contratante.
+
+
+        Seus artigos são os seguintes:
+
+
+                      Art. 1º Esta norma estabelece regras a serem observadas por órgãos da administração direta , fundos especiais, autarquias, fundações, empresas públicas,
+                      sociedades de economia mista e demais entidades controladas direta ou indiretamente pelos Municípios do Estado de Goiás nos procedimentos de contratação
+                      direta por inexigibilidade de licitação de músicos ou grupos musicais com vistas à realização de apresentações artísticas (shows).
+
+                      Art. 2º A contratação de show de músico ou grupo musical somente se justifica por interesse público relevante, especialmente relacionado à promoção da cultura,
+                      do lazer e do turismo, cuja demonstração é essencial à motivação do ajuste.
+                      Art. 3º A contratação sem licitação de músico ou grupo musical para a realização de show é admitida por dispensa de licitação apenas em razão do valor, prevista no
+                      art. 24, II, da Lei nº 8.666/93, ou por inexigibilidade de licitação em decorrência de inviabilidade de competição, fundada no art. 25, III, da Lei nº 8.666/93.
+
+                      Art. 4º Para caracterização da hipótese de inexigibilidade referida no artigo anterior exige-se profissionalismo do músico ou grupo musical contratado, bem
+                      como a sua consagração pela crítica especializada ou pela opinião pública.
+
+                      § 1º O registro profissional previsto no art. 16 da Lei Federal nº 3.857/1960 não é imprescindível à comprovação do exercício profissional da atividade, sendo,
+                      porém, indicativo de profissionalismo do músico ou grupo musical.
+
+                      § 2º Nos casos de contratações cujo valor esteja compreendido nos limites previstos em lei para as modalidades de licitação tomada de preços e convite, admite-se a
+                      consagração apenas em âmbito regional ou local, respectivamente.
+
+                      § 3º O músico ou grupo musical amador que não possua a consagração em âmbito nacional, regional ou local pode ser contratado mediante concurso ou outra
+                      modalidade de licitação, bem como diretamente, por dispensa de licitação em razão do valor, na forma do inciso II do art. 24 da Lei nº 8.666/93, observadas as
+                      demais disposições legais referentes à disciplina dos contratos administrativos.
+
+                      Art. 5º Na etapa prévia à contratação fundada no art. 25, III, da Lei nº 8.666/93, as razões para a escolha do músico ou grupo musical e a justificativa do preço devem ser
+                      expressas de modo circunstanciado, demonstrando a correlação entre a manifestação artística singular e a necessidade concreta da Administração Pública, como também a
+                      economicidade da contratação pretendida, tudo documentado em procedimento administrativo formalizado e conduzido pela contratante.
+
+                      Parágrafo único. A justificativa de preços deve considerar os preços praticados pelo músico ou grupo musical com outros órgãos e entidades da Administração
+                      Pública.
+
+                      Art. 6º Quando não incluídos na contratação do artista, os serviços acessórios e os elementos estruturais necessários à realização da apresentação, tais como apoio, palco,
+                      energia, segurança, iluminação e sonorização, devem ser objeto de contratações específicas, realizadas, em regra, mediante procedimento de licitação, observadas as
+                      disposições legais referentes a licitações e contratos administrativos.
+
+                      Parágrafo único. Excepcionalmente, os serviços acessórios e os elementos estruturais poderão ser objeto de contratação em conjunto com o show, desde que
+                      demonstrado, de modo documentado no procedimento de contratação, que o músico ou grupo musical não realiza shows sem os seus serviços acessórios e elementos
+                      estruturais específicos, ocasião em que tais serviços e elementos deverão ser necessariamente contemplados na justificativa de preço referida no artigo anterior .
+
+                      Art. 7º A contratação sem licitação de músico ou grupo musical fora das hipóteses autorizadas pela lei enseja a aplicação de multas ao responsável em razão de
+                      infrações previstas no art. 47-A da Lei Estadual nº 15.958/07 (Lei Orgânica do TCM - LOTCM), ficando sujeito, ainda, a incorrer em ato de improbidade
+                      administrativa, irregularidade de contas e obrigação de ressarcimento de débitos decorrentes de dano ao erário.
+
+
+
+                                     Parecer Jurídico 1614 (2084055)                                SEI 23.6.000009798-9 / pg. 10
+                       Art. 8º Aplicam-se os dispositivos desta norma também à contratação de profissional ou grupo de profissionais de demais setores artísticos, tais como dança, teatro e
+                       humoristas, diretamente ou mediante empresário exclusivo, na forma do art. 25, III, da Lei nº 8.666/93, para a realização de apresentações artísticas públicas.
+
+                       Parágrafo único. Nos casos de contratação de artistas cujas profissões sejam regulamentadas pela Lei Federal nº 6.533/1978 e pelo Decreto Federal nº 82.385/78, o
+                       registro do artista e do empresário em Delegacia Regional do Trabalho, ou em outro órgão competente na forma da lei, é indicativo de profissionalismo, porém
+                       não é imprescindível à comprovação do exercício profissional da atividade.
+
+
+        Por fim, nos termos do artigo 9º, que alterou a redação das alíneas do inciso VI, do § 1º, do art. 4º da Instrução Normativa nº 10/2015, devem ainda ser observados os
+seguintes requisitos:
+
+
+                       “a) motivação expressa para a escolha do artista , em caso de contratação direta por inexigibilidade de licitação, demonstrando a correlação entre a manifestação
+                       artística singular e a necessidade concreta da Administração Pública; (NR)
+
+                       b) justificativa acerca da atuação profissional do artista , em caso de contratação direta por inexigibilidade de licitação, dispensando prova documental nos casos de
+                       notoriedade; (NR)
+
+                       c) justificativa do preço, acompanhada de cópia de outros contratos públicos e privados com o mesmo artista , demonstrando que os valores contratados estão
+                       dentro dos parâmetros do mercado de shows; (NR)
+
+                       d) documentos que demonstrem a consagração do artista pela opinião pública ou pela crítica especializada , em caso de contratação direta por inexigibilidade de
+                       licitação, na extensão territorial compatível com o valor do contrato, conforme disposto no §2° do artigo 4° desta IN; (NR)
+
+                       e) demonstrativo detalhado dos custos unitários dos itens que compõem o preço contratual , inclusive serviços acessórios e elementos estruturais, como apoio, palco,
+                       energia, segurança, hospedagem, iluminação e sonorização, quando houver;
+
+                       f) justificativa detalhada e comprovação documental da necessidade, em caso de contratação conjunta do show e serviços acessórios ou elementos estruturais ;
+                       (AC)
+
+                       g) documentos que demonstrem que a contratação foi realizada diretamente com o artista ou por meio de empresário exclusivo ;
+
+                       h) nota fiscal relativa aos valores pagos como contraprestação pelos serviços realizados.” (AC)
+
+
+         Por último, nos termos regulamentados pelo artigo 6º de referida IN, não se pode deixar de mencionar que, diante da distinção entre os serviços prestados pelo artista
+profissional e os demais bens e serviços acessórios a serem adquiridos, é recomendado que o gestor conceda tratamento jurídico diferenciado à cada espécie de contratação.
+
+
+         Alerta-se que o agrupamento da contração do profissional e dos serviços acessórios à realização do evento artístico por meio de inexigibilidade de licitação vem sendo
+apontado como irregular pelo Tribunal de Contas da União, conforme se extrai da ementa do acórdão abaixo transcrito e do excerto extraído da resposta à consulta formulada
+perante a Corte de Contas da União. Veja-se:
+
+
+                       CONTRATAÇÃO PÚBLICA – PREGÃO – FORNECIMENTO DE INFRAESTRUTURA DE SHOWS – SERVIÇO COMUM – POSSIBILIDADE – TCU O TCU, em
+                       sede de tomada de contas especial, julgou que “os serviços de fornecimento de infraestrutura para a realização de shows devem ser contratados mediante licitação
+                       na modalidade pregão, preferencialmente em sua forma eletrônica, pois são serviços de natureza comum, passíveis de serem prestados por diversas e diferentes
+                       empresas, uma vez que se baseiam em especificações e padrões conhecidos e usuais de mercado”. Ainda, entendeu pela possibilidade de pregão para a “contratação de
+                       empresa intermediária de artistas e bandas de renome local ou regional, pois o objeto é passível de atendimento por qualquer pessoa jurídica que consiga mobilizar os
+                       profissionais do setor artístico atuantes nas referidas bases geográficas e não há incompatibilidade entre apresentações musicais e o conceito de serviço comum (ex vi do
+                       Acórdão 3322/2019-Segunda Câmara)”. (TCU, Acórdão nº 5.902/2021, da 2ª Câmara, Rel. Min. Bruno Dantas, j. em 13.04.2021 - nosso grifo)
+
+                       (...)
+
+                       Por derradeiro, embora não tenha feito parte da consulta ora apreciada, é importante deixar assente que a contratação da infraestrutura do evento (fornecimento de
+                       palco, sanitários químicos portáteis, som, gerador, arquibancada, serviços de vigilância, entre outros) difere substancialmente da contratação das
+                       bandas/artistas consagrados que se apresentarão no evento. Somente esta tem amparo no art. 25, inciso III, da Lei 8.666/1993 , devendo aquela ser feita mediante
+                       licitação, como regra na modalidade de pregão em sua forma eletrônica, em conformidade com o art. 1º, §§ 1º e 2º, do Decreto Federal 5.504/2005 (...) (Plenário. TC
+                       022.552/2016-2. Natureza: Consulta. ACÓRDÃO Nº 1435/2017 – TCU – Plenário. Relator: Ministro VITAL DO RÊGO - nosso grifo)
+
+
+         Portanto, a contratação de artista profissional enquadra-se expressamente na exceção legal que autoriza a contratação direta pela Administração Pública, por meio da
+inexigibilidade de licitação. Noutro aspecto, os serviços de apoio (palco, iluminação, sonorização, segurança patrimonial, hospedagem etc.), que exprimem condição de
+competitividade, deverão seguir a regra geral, ou seja, com a realização de procedimento licitatório, salvo se aplicar-se a exceção prevista no parágrafo único do art.
+6º da IN ora discutida.
+
+
+       Embora tenha sido editada ainda na vigência da Lei Federal 8.666/93 esta IN serve de farol à contratação pela novel legislação até que outro ato normativo seja editado
+pelo TCM/GO.
+
+
+
+
+2.2.3. Da Instrução Normativa nº 0009/2023 do Tribunal de Contas dos Municípios do Estado de Goiás – TCM/GO
+
+
+         A IN nº 0009/2023 do TCM/GO, publicada em 06/06/2023, orienta gestores municipais sobre a formalização, a instrução e a apresentação dos procedimentos de
+contratação e de execução contratual nos municípios goianos, quando embasadas na nova Lei de Licitações e Contratos (Lei nº 14.133, de 1º de abril de 2021).
+
+
+        Assim, alerta-se que referida instrução normativa deve ser rigorosamente observada para viabilizar a contratualização direta a que se refere este parecer referencial.
+
+
+3. Do procedimento e checklist
+
+
+        Os casos de contratação direta não dispensam a observância de um procedimento formal prévio, com a apuração e comprovação da hipótese de dispensa ou
+
+                                      Parecer Jurídico 1614 (2084055)                                SEI 23.6.000009798-9 / pg. 11
+inexigibilidade de licitação, mediante procedimento administrativo que atenda o art. 72 da Lei n. 14.133/21:
+
+
+                       Art. 72. O processo de contratação direta , que compreende os casos de inexigibilidade e de dispensa de licitação, deverá ser instruído com os seguintes documentos:
+
+                       I - documento de formalização de demanda e, se for o caso, estudo técnico preliminar, análise de riscos, termo de referência, projeto básico ou projeto executivo;
+                       II - estimativa de despesa, que deverá ser calculada na forma estabelecida no art. 23 desta Lei;
+                       III - parecer jurídico e pareceres técnicos, se for o caso, que demonstrem o atendimento dos requisitos exigidos;
+                       IV - demonstração da compatibilidade da previsão de recursos orçamentários com o compromisso a ser assumido;
+                       V - comprovação de que o contratado preenche os requisitos de habilitação e qualificação mínima necessária;
+                       VI - razão da escolha do contratado;
+                       VII - justificativa de preço;
+                       VIII - autorização da autoridade competente.
+                       Parágrafo único. O ato que autoriza a contratação direta ou o extrato decorrente do contrato deverá ser divulgado e mantido à disposição do público em sítio eletrônico
+                       oficial.
+
+
+         Para tanto, é elaborado por este órgão de assessoramento jurídico checklist, que já detalha, com o respectivo fundamento legal, os documentos necessários à
+regularidade formal do procedimento a ser adotado (vide Anexo I).
+
+
+4. Considerações finais
+
+        No que concerne à formalização do instrumento jurídico contratual, deve ser analisado se o valor da contratação não extrapola os limites da dispensa de licitação em
+razão do valor ou se o prazo de execução/duração é de até 30 dias, de maneira a se admitir a utilização de outros instrumentos hábeis para a formação do contrato. Veja-se:
+
+                       Art. 95. O instrumento de contrato é obrigatório, salvo nas seguintes hipóteses, em que a Administração poderá substituí-lo por outro instrumento hábil, como carta-
+                       contrato, nota de empenho de despesa, autorização de compra ou ordem de execução de serviço:
+                       I - dispensa de licitação em razão de valor;
+                       II - compras com entrega imediata e integral dos bens adquiridos e dos quais não resultem obrigações futuras, inclusive quanto a assistência técnica, independentemente de
+                       seu valor.
+                       § 1º Às hipóteses de substituição do instrumento de contrato, aplica-se, no que couber, o disposto no art. 92 desta Lei.
+                       § 2º É nulo e de nenhum efeito o contrato verbal com a Administração, salvo o de pequenas compras ou o de prestação de serviços de pronto pagamento, assim entendidos
+                       aqueles de valor não superior a R$ 10.000,00 (dez mil reais).
+
+
+       Embora o inciso II do dispositivo supracitado se refira apenas à compra de bens, a doutrina indica que o texto legal admite interpretação ampliativa, com a possibilidade
+de substituição do instrumento de contrato por outros instrumentos hábeis também nas hipóteses de contratação de serviços de execução imediata. Nesse sentido, colaciona-se o
+                                                   [24]
+posicionamento de Ronny Charles Lopes de Torres        :
+
+
+                       94.1 HIPÓTESES DE FACULTATIVIDADE DE USO DO INSTRUMENTO E INTERPRETAÇÃO AMPLIATIVA Como já dito, segundo o texto legal, a regra é
+                       adotar-se o instrumento contratual tradicional, excetuadas, apenas, as hipóteses de dispensa de licitação em razão de valor e as compras com entrega imediata e integral
+                       dos bens adquiridos, dos quais não resultem obrigações futuras (independentemente de seu valor). Com a devida venia, o texto parece não compreender o que é um
+                       contrato. A facultatividade de uso do instrumento contratual precisa ser compreendida em uma perspectiva mais funcional do que formal. A função do instrumento
+                       contratual é regular obrigações, alocar riscos e criar incentivos para facilitar as trocas (contratações). Em trocas (contratações) simples, o instrumento contratual não se
+                       justifica, pois sua exigência, per se, já amplia custos transacionais que podem superar os benefícios da contratação. Por isso, não exigimos um instrumento contratual,
+                       confeccionado por especialista, repleto de cláusulas e compromissado pelas partes, para comprar um refrigerante em uma lanchonete, mas dificilmente aceitaríamos
+                       comprar um imóvel a um estranho, sem instrumento desta espécie. Atualmente, adquirimos diversos serviços, sem exigir instrumento contratual, pois diante da
+                       padronização e dos baixos riscos envolvidos, os custos transacionais de instrumentalização da contratação através de um instrumento tradicional (contrato assinado pelas
+                       partes) simplesmente foram expurgados da praxe dessas contratações. Assim também ocorre em diversas contratações pela internet, assim ocorre em pequenas prestações.
+                       Nesta feita, as hipóteses de facultatividade no uso do instrumento devem ser interpretadas de forma ampliativa, admitindo não apenas para compras que não
+                       resultem obrigações futuras, como também para serviços com características similares. Outrossim, é possível que as execuções decorrentes do procedimento auxiliar
+                       credenciamento, quando compatíveis com essas hipóteses, sejam prestadas mesmo sem elaboração de um instrumento contratual para cada execução, conforme, inclusive,
+                       já foi suscitado pela Advocacia Geral da União, no Parecer 003/2017/CNU/CGU/ AGU, ainda sob a égide da Lei no 8.666/93, ao se ponderar que as contratações, neste
+                       auxiliar, poderiam, em tese, ocorrer autonomamente a cada demanda pela seguindo a regra própria e, quando pertinente, adotando instrumentos aptos à substituição do
+                       contrato.
+
+
+       Percebe-se que a interpretação ampliativa proposta pelo citado autor está fundamentada na ideia de que a exigência de instrumento tradicional de contrato deve ocorrer
+apenas nas situações em que a complexidade do objeto e os riscos envolvidos na contratação assim recomendarem. Isso porque nas contratações simples, assim entendidas
+aquelas de baixo risco e complexidade, os custos adicionais com a formalização de instrumento contratual, via de regra, superam os benefícios a serem alcançados.
+
+
+       Ademais, em relação aos riscos da contratação, estes podem ser mitigados com a inserção de medidas preventivas e corretivas no próprio termo de referência da
+contratação, que deverá ser encaminhado ao futuro contratado para ciência e concordância.
+
+
+        Assim sendo, acaso não se enquadre na hipótese acima delimitada, deverá ser a contratualização ser formalizada mediante instrumento jurídico contratual. Para tanto, já
+se junta em anexo minuta analisada juridicamente pela PGM (Anexo II).
+
+
+       Deverá o órgão se atentar às disposições do Decreto n. 965, de 14 de março de 2022.
+
+
+       Vale destacar que, no Termo de Referência, deverá haver disposições quanto à necessidade de cumprimento à Lei n. 13.079/2018.
+
+
+       Em arremate, cumpre advertir que é estritamente proibida a combinação de conteúdo da nova lei de licitações, Lei n. 14.133/21, com os dispositivos da Lei n. 8.666/93.
+
+
+       Portanto, tendo em vista a desnecessidade de análise individualizada de cada um dos processos de contratação direta, por meio de inexigibilidade de licitação,
+de profissional do setor artístico, diretamente ou por meio de empresário exclusivo, desde que consagrado pela crítica especializada ou pela opinião pública, as
+considerações jurídicas apresentadas e requisitos necessários enumerados na presente manifestação deverão ser adotadas pelos órgãos da Administração Pública
+Municipal nos demais casos análogos.
+
+
+
+                                      Parecer Jurídico 1614 (2084055)                                 SEI 23.6.000009798-9 / pg. 12
+5. Conclusão
+
+
+         Por todo exposto, observados os preceitos da legislação vigente, os apontamentos acima enumerados, opina-se pela viabilidade jurídica de contratação direta de
+profissional do setor artístico, com fundamento no art. 74, II, da Lei n. 14.133/2021, dispensada a análise individualizada pela Procuradoria-Geral do Município de Goiânia,
+consoante art. 53, § 5º, da Lei n. 14.133/2021, caso o valor total do contrato não ultrapasse o dobro do valor previsto no art. 75, I, da Lei n. 14.133/2021, desde que
+respeitadas as condicionantes jurídicas apresentadas neste Parecer Referencial e:
+
+
+             a) a instrução processual ocorra de acordo com o checklist presente no anexo I desta manifestação;
+
+
+             b) não sendo o caso de substituição do instrumento contratual por outro instrumento hábil, na forma do art. 95 da Lei n. 14.133/2021, ou caso se opte por celebração
+                 de instrumento contratual, poderá ser adotada a minuta de contrato que consta no Anexo II da presente manifestação. Sendo necessárias modificações na minuta
+                 contratual diante do negócio jurídico a ser celebrado, deverão ser especificadas as mudanças pretendidas, a fim de que haja a análise por parte da PGM.
+
+
+        Caso o valor total do contrato seja superior ao dobro do previsto no art. 75, I, da Lei n. 14.133/2021, deverá o órgão/entidade seguir o presente parecer
+referencial e checklist, contudo os autos deverão ser encaminhados, após a regular instrução e de forma prévia à celebração do negócio jurídico, à análise jurídica da
+Procuradoria-Geral do Município para fins de análise individualizada.
+
+
+         Saliente-se, nesse ponto, que a análise jurídica individualizada da inexigibilidade de licitação será dispensada desde que a Administração ateste, de forma expressa, que
+o caso concreto se amolda aos termos da presente manifestação jurídica referencial e adote, se for o caso, a minuta padronizada de contrato.
+
+
+        Repisa-se que eventual dúvida sobre algum caso específico ou acerca da interpretação ou aplicação de normas deverá ser objeto de consulta singular e
+objetiva, com a delimitação do(s) ponto(s) a ser(em) elucidado(s).
+
+
+         De todo modo, salienta-se que o presente exame limitou-se aos aspectos jurídicos, tomando por base exclusivamente, os elementos constantes dos autos até a presente
+data, não competindo adentrar na análise de aspectos técnicos e da conveniência e oportunidade que ficam a cargo dos órgãos competentes deste Município.
+
+
+         Cumpre anotar que o “parecer não é ato administrativo, sendo, quando muito, ato de administração consultiva, que visa a informar, elucidar, sugerir providências
+administrativas a serem estabelecidas nos atos de administração ativa”. (Celso Antônio Bandeira de Mello, “Curso de Direito Administrativo”, Malheiros Ed., 13ª. ed., p.
+377). Ou seja, trata-se de ato meramente opinativo.
+
+
+         É o parecer. Isto posto, submeto a presente manifestação à apreciação superior.
+
+
+         Procuradoria Especializada em Assuntos Administrativos, aos 31 (trinta e um) dias do mês de julho de 2023.
+
+
+                                                                                 ANA PAULA NOÉ
+                                                                              Procuradora do Município
+                                                                                 Matrícula 1416898
+De acordo:
+
+                                                                       ALEXANDRE BORGES RABELO
+                                                                  Subprocurador-Chefe de Assuntos Administrativos
+
+
+
+                                                                           MAIUME SUZUE COELHO
+                                                                   Procuradora-Chefe de Assuntos Administrativos
+
+Acato:
+
+                                                                           MARCOS AURÉLIO EGÍDIO
+                                                                           Procurador-Geral do Município
+
+
+
+
+                                                                                      ANEXO I
+
+CHECKLIST PARA CONTRATAÇÃO DIRETA DE PROFISSIONAL DO SETOR ARTÍSTICO, DIRETAMENTE OU POR MEIO DE EMPRESÁRIO
+EXCLUSIVO, DESDE QUE CONSAGRADO PELA CRÍTICA ESPECIALIZADA OU PELA OPINIÃO PÚBLICA
+
+                                                     (Contratação Direta – fundamento no inciso II do Art. 74 da Lei 14.133/2021)
+
+  LEGENDA: S – Sim; N – Não; OBS- Observação.
+   ITEM              DESCRIÇÃO                                  DISPOSITIVO             S/N        OBS
+                                                                   LEGAL
+
+         1        Solicitação foi formalizada por meio        Art. 19 da        Lei
+                  de processo administrativo devidamente      Complementar       n.
+                  autuado.                                    335/21.
+
+                  Obs. : Segundo o art. 19 da Lei
+                  Complementar n. 335/2021: “Fica
+
+
+                                         Parecer Jurídico 1614 (2084055)                         SEI 23.6.000009798-9 / pg. 13
+    proibida a autuação e a consequente
+    tramitação de processo em meio físico de
+    qualquer processo automatizado, sendo
+    declarados nulos os atos assim
+    praticados, salvo autorização expressa do
+    Chefe do Poder Executivo Municipal”
+2   Existência          de documento        de   Art. 72, inciso I, da
+    formalização de demanda elaborado            Lei n. 14.133/21;
+    pelo chefe do órgão interessado, cujo        Art. 4º da IN nº
+    objeto a ser contratado deve ser             004/2022/SEMAD e
+    compatível com o plano de contratações       Art. 7º, inciso I, da
+    anual de que trata o inciso VII do art. 12   IN nº 009/2023 do
+    da LLC, quando existir, e com as leis        TCM/GO.
+    orçamentárias, e conterá:
+
+    a) justificativa da necessidade da
+    contratação;
+    b) descrição sucinta do objeto;
+    c) quantidade a ser contratada, quando
+    couber, considerada a expectativa de
+    consumo anual;
+    d) estimativa preliminar do valor da
+    contratação;
+    e) prazo da contratação;
+    f) grau de prioridade da compra ou da
+    contratação; e
+    g) indicação de vinculação ou
+    dependência com o objeto de outra
+    contratação.
+
+    Existência          de estudo      técnico
+    preliminar, análise de riscos, termo de
+    referência (assinado e aprovado pela
+    autoridade competente e, além dos
+    elementos descritos no inciso XXIII do
+    caput do art. 6º da Lei Federal nº 14.133,
+    de 2021, e de outros que se fizerem
+    necessários, acaso a contratação resulte
+    em um contrato o TR deve conter os
+    requisitos enumerados no artigo 4º da IN
+    nº 004/2022/SEMAD para fins de gestão
+    do contrato), projeto básico ou projeto
+    executivo.
+
+    Obs. 1: Deve conter autorização para
+    abertura do processo de contratação
+    assinada pela autoridade máxima do
+    órgão/entidade competente ou por quem
+    investido na qualidade de ordenador de
+    despesa, contemplando a justificativa da
+    necessidade da contratação.
+
+    Obs. 2: O estudo técnico preliminar é Art. 8º da Portaria
+    obrigatório em todas contratações SEMAD nº 1816, de
+    públicas.                                09 de maio de 2023,
+                                             que      autoriza   a
+                                             utilização         da
+                                             regulamentação
+                                             federal; IN Federal
+    Obs. 3: Termo de Referência, contendo nº 58/2022 que fixa a
+    todos os elementos previstos no art. 6º, obrigatoriedade de
+    XXIII, da Lei n. 14.133/21, devidamente elaboração de ETP;
+    assinado, pela equipe de planejamento e Art. 7º, inciso II, da
+    aprovado pela autoridade competente IN nº 009/2023 do
+    (ordenador de despesas).                 TCM/GO.
+
+
+    Obs. 4: O Mapa de Riscos Art. 4º, inciso IV, da
+    (gerenciamento de riscos) é necessário IN                nº
+    para as contratações de serviços que não 005/2022/SEMAD.
+    sejam de engenharia e aquisições, cujo
+    valor seja igual ou superior a 200
+    (duzentas) vezes o previsto no inciso II
+    d o caput do art. 75 da Lei Federal nº
+    14.133, de 2021.
+3   Estimativa de despesa, que deverá ser        Art. 72, inciso II, e
+    calculada e estabelecida a partir do         art. 23 da Lei n.
+    procedimento de pesquisa de preços,          14.133/21 e art. 12
+    conforme art. 23 da Nova Lei de              da       IN        nº
+    Licitações e Contratos Administrativos, e    001/2022/SEMAD.
+    IN nº 001/2022/SEMAD.
+
+    Obs. 1: Deve ser juntado demonstrativo
+    detalhado dos custos unitários dos itens
+    que compõem o preço contratual e cópia
+    de outros contratos públicos e privados
+    com o mesmo artista, demonstrando que
+    os valores contratados estão dentro dos
+    parâmetros do mercado de shows.
+4   Análise prévia da Controladoria-Geral Art. 2º, inciso II, do
+
+
+                          Parecer Jurídico 1614 (2084055)                SEI 23.6.000009798-9 / pg. 14
+     do Município (o processo deve ser Decreto Municipal nº
+     encaminhado pela autoridade competente 3.182, de 28 de
+     à CGM, por meio do Sistema Eletrônico junho de 2023.
+     de Informações – SEI, acompanhado de
+     toda a documentação necessária à
+     contratação).
+5    Parecer jurídico e Pareceres técnico, se      Art. 72, inciso III, da
+     for o caso, que demonstre o atendimento       Lei n. 14.133/21.
+     dos requisitos exigidos.
+6    Indicação do recurso próprio para a           Arts. 72, inciso IV, e
+     despesa e comprovação da existência de        150 da Lei n.
+     previsão de recursos orçamentários, de        14.133/21.
+     acordo com o respectivo cronograma.
+
+     Obs.: Para tanto, juntar a Solicitação
+     Financeira devidamente autorizada,            Art. 16 da         Lei
+     com a Declaração de Adequação                 Complementar        n.
+     Financeira e compatibilidade com as leis      101/2000.
+     orçamentárias, dada pelo ordenador de
+     despesas.
+7    Documentos de habilitação jurídica,           Arts. 72, inciso V,
+     qualificação técnica/econômica, se for o      67, 68 e 69 da Lei n.
+     caso, e de regularidade fiscal, trabalhista   14.133/21.
+     e em relação ao FGTS
+
+     Deve ser juntada declaração, por parte Art. 116 da Lei n.
+     da contratada, quanto ao cumprimento do 14.133/2021.
+     art. 7º, XXXIII, da CF/88 e art. 92, XVII,
+     da Lei n. 14.133/2021
+
+     Antes de formalizar o contrato, a
+     Administração         deverá      também
+     verificar a regularidade fiscal do            Art. 91, §4º, da Lei
+     contratado, consultar o Cadastro              n. 14.133/21.
+     Nacional de Empresas Inidôneas e
+     Suspensas (Ceis) e o Cadastro Nacional
+     de Empresas Punidas (Cnep), emitir as
+     certidões negativas de inidoneidade, de
+     impedimento e de débitos trabalhistas e
+     juntá-las ao respectivo processo.
+8    A razão da escolha do contratado              Art. 72, inciso VI, da
+     contendo:                                     Lei 14.133/21 c/c
+                                                   arts. 4º e 5º da IN nº
+     a) motivação expressa para a escolha do       00003/2016          do
+     artista, demonstrando-se a correlação         TCM/GO.
+     entre a manifestação artística singular e
+     a       necessidade     concreta      da
+     Administração Pública;
+
+     b) justificativa acerca da atuação
+     profissional do artista, com a juntada de
+     documentos          probatórios        da
+     profissionalização, nos termos do art. 4º
+     e 8º da IN nº 00003/2016 do Tribunal
+     de Contas dos Municípios do Estado de
+     Goiás;
+
+     c)    documentos      probatórios   da
+     consagração do artista pela crítica
+     especializada e/ou opinião pública;
+
+     d) documentos que demonstrem que a
+     contratação foi realizada diretamente
+     com o artista ou por meio de
+     empresário     exclusivo.    Acaso   a
+     contratação seja celebrada por meio de
+     empresário exclusivo, deve ser juntado
+     o     contrato      comprovando      a
+     exclusividade de representação, que
+     deve conter os seguintes requisitos:
+
+     d.1) demonstração da permanência e
+     continuidade da representação (não pode
+     ser restrito a temporadas, datas ou
+     localidades específicas);
+     d.2) ter abrangência no território de um
+     Estado ou em todo Brasil (Estadual e/ou
+     Nacional, não pode ser restrito a um
+     Município);
+     d.3) ser registrado em cartório;
+     d.4) ter prazo especificado, não podendo
+     ser restrito à data, evento ou local
+     específico.
+9     Proposta       vigente,      original    e   Art. 72, inciso V, e
+      documentos que a instruírem, devendo         art. 59 da Lei n.
+      ser    aferido     que     não     contém    14.133/2021
+      características do art. 59 da mesma lei.
+10    Justificativa de preço, mediante             Art. 72, inciso VII,
+      pesquisa de preços realizada de acordo       da Lei 14.133/21 e
+
+
+                            Parecer Jurídico 1614 (2084055)                  SEI 23.6.000009798-9 / pg. 15
+               com o art. 23 da Lei n. 14.133/21 c/c           art. 12 da IN nº
+               artigo 12 da Instrução Normativa n.             001/2022/SEMAD
+               001/2022-SEMAD e atendimento ao art.            c/c art. 5º da IN nº
+               5º da IN nº 00003/2016 do TCM/GO.               00003/2016        do
+                                                               TCM/GO.
+               Destaca-se que é essencial que se busque
+               parametrizar também os valores da
+               eventual contratação com base em cesta
+               de preços, incluindo, preferencialmente,
+               os preços praticados no âmbito da
+               Administração Pública, oriundos de
+               outros procedimentos de modo que deve-
+               se priorizar/dar preferência à consulta
+                                               [25]
+     11        utilizando-se  preços públicos
+               Autorização motivada                .
+                                          da contratação   a   Art. 72, inciso VIII,
+               s e r emitida               pela autoridade     da Lei 14.133/21 c/c
+                             [26]
+               competente         que ateste as razões para
+               a escolha do profissional do setor              Art. 74, §3º, da Lei
+               artístico, a consagração do profissional        n. 14.133/2021 c/c
+               do      setor    artístico    pela    crítica   art. 5º da IN nº
+               especializada e/ou opinião pública, bem         00003/2016       do
+               como que a contratação será efetivada           TCM/GO.
+               diretamente com o artista e ou por meio
+               de empresário exclusivo e a justificativa
+               do preço, que devem ser expressas de
+               modo circunstanciado, demonstrando
+               a correlação entre a manifestação
+               artística singular e a necessidade
+               concreta da Administração Pública,
+               como também a economicidade da
+               contratação pretendida.
+     12        Minuta do contrato ou substituição do           Art. 95, inciso I, da
+               instrumento        contratual,     mediante     Lei 14.133/21
+               especificação acerca de tal substituição
+               no Termo de Referência.
+     13        Documentos de execução orçamentária e           Art. 16 da L.C. n.
+               financeira, conforme Decreto Municipal          101/2000;
+               vigente, devendo ser observado os               Art. 72, IV, da Lei n
+               incisos IV e V do artigo 4º da IN nº            Art. 4º, incisos IV e
+               001/2022/SEMAD.                                 V     da     IN    nº
+                                                               001/2022/SEMAD.
+     14        A publicação/divulgação do ato que              Arts. 72, paragráfo
+               autoriza a contratação direta e do extrato      único, 94 e 174 da
+               decorrente do contrato que deverá ser           Lei n. 14.133/21 e
+               divulgado e mantido à disposição do             art. 4º, §2º, da IN nº
+               público no sítio eletrônico oficial do          002/2022/SEMAD.
+               Município e no Portal Nacional de
+               Contratações Públicas - PNCP.
+
+               A divulgação deverá iden ﬁcar os Art. 94, §2º, da Lei
+               custos do cachê do artista, dos músicos n. 14.133/2021
+               ou da banda, quando houver, do
+               transporte,     da    hospedagem,     da
+               infraestrutura, da logística do evento e
+               das demais despesas específicas.
+
+
+
+               Obs. 1: Destaca-se que o PNCP já se Art. 23 da IN nº
+               encontra em atividade, estando, pois, os 004/2022/SEMAD.
+               órgãos e entidades da Administração
+               Pública obrigados a conferir publicidade
+               a seus atos no mencionado sistema, nos
+               estritos termos da Lei n.º 14.133/21.
+
+               Obs. 2: O prazo a ser atendido é de 10
+               (dez) dias úteis, contados de sua
+               assinatura, conforme art. 23, inciso II, da
+               IN nº 0004/2022/SEMAD.
+     15        Cópia integral do parecer referencial       Art. 53, § 5º, da Lei
+                                                           n. 14.133/21 c/c art.
+                                                           6º, parágrafo único,
+                                                           inciso I, da Portaria
+                                                           n.     31/2022     da
+                                                           Procuradoria Geral
+                                                           do Município.
+     16        Declaração da autoridade competente Art. 6º, parágrafo
+               que o caso concreto se amolda, único, inciso II, da
+               perfeitamente,     aos      termos       da Portaria n. 31/2022
+               manifestação referencial adotada e que da            Procuradoria
+               serão observadas suas orientações.          Geral do Município.
+     17        Registros/encaminhamentos                   IN                nº
+               eventualmente       necessários      no(s) 009/2023/TCMGO
+               sistema(s) interno(s) do Município e em e            respectivas
+               relação ao TCMGO.                           alterações.
+
+
+Observações:
+
+
+
+                                       Parecer Jurídico 1614 (2084055)                  SEI 23.6.000009798-9 / pg. 16
+a) os atos serão preferencialmente digitais, de forma a permitir que sejam produzidos, comunicados, armazenados e validados por meio eletrônico, podendo a assinatura do ato
+ser feita por certificado digital, emitido por Autoridade Certificadora credenciada na Infraestrutura de Chaves Públicas Brasileira (ICP-Brasil), nos termos do art. 12, §2º, da Lei
+n. 14.133/21;
+
+b) "As pesquisas de preços para aquisição de bens e contratação de serviços em geral devem ser baseadas em uma "cesta de preços", devendo-se dar preferência para preços
+praticados no âmbito da Administração Pública, oriundos de outros certames. A pesquisa de preços feita exclusivamente junto a fornecedores deve ser utilizada em último
+caso, na ausência de preços obtidos em contratações publicas anteriores ou cestas de preços referenciais (Instrução Normativa Seges-ME 73/2020)." - TCU, Acordão
+1875/2021-Plenário.
+
+c) Autoridade Competente: Chefe do Poder Executivo, Secretário(a) Municipal ou Presidente de Autarquia, ou seus delegatários, conforme o caso.
+
+
+
+                                                                                ANEXO II
+                                                                           MINUTA CONTRATUAL
+
+                                                                                  Observações:
+
+1) os espaços sublinhados devem ser preenchidos pelo órgão/entidade CONTRATANTE;
+
+2) entre parênteses estão as informações que devem ser preenchidas;
+
+3) em alguns casos, foi incluído nota explicativa quanto a determinado ponto que merece atenção do órgão/entidade contratante.
+
+
+
+                                                                             CONTRATO N° / 20__.
+
+
+
+                                                      Contrato de _________________, que entre si estabelecem o MUNICÍPIO DE GOIÂNIA, por intermédio da
+                                                      ____________, e ____________________________________, consoante as cláusulas e condições ora dispostas.
+
+
+CONTRATANTES: O Município de Goiânia/GO, doravante denominado MUNICÍPIO, por intermédio do(a) (Nome do órgão/entidade), com sede na
+________________________, inscrito(a) no CNPJ nº ___________________, representado(a) neste ato por seu titular, (nome da autoridade), nomeado(a) pelo Decreto n. ____,
+doravante designado(a) simplesmente CONTRATANTE, e no outro polo da avença ____________________, pessoa jurídica de direito privado, inscrita no CNPJ sob o
+n._____________________, neste ato representada, na forma de seu ato constitutivo, pelo(a) sócio(a) Sr.(a)__________________, Identidade nº___________, CPF
+nº_____________, doravante denominada CONTRATADA, celebram o presente contrato de ________________, mediante as seguintes cláusulas e condições.
+
+FUNDAMENTO DO CONTRATO: esta contratação direta decorre do Processo n° ________________, fundamentado em inexigibilidade de licitação na forma do disposto
+no artigo 74, inciso II, da Lei n° 14.133/21.
+
+1. CLÁUSULA PRIMEIRA – DO OBJETO
+
+1.1. Constitui objeto do presente contrato _________________________________, conforme especificações e quantitativos previstos no Termo de Referência e na proposta da
+CONTRATADA.
+
+Nota 1: Caso o objeto e seus elementos característicos já estejam adequadamente previstos no Termo de Referência e/ou na proposta da CONTRATADA, desnecessário
+reproduzir integralmente todo o objeto.
+
+
+2. CLÁUSULA SEGUNDA – DAS OBRIGAÇÕES DAS PARTES
+
+2.1. A CONTRATADA obriga-se a:
+2.1.1. Não transferir a outrem ou subcontratar, no todo ou em parte, o presente contrato.
+2.1.2. Executar fielmente o contrato avençado, de acordo com as condições previstas, no Termo de Referência, sua proposta e demais atos anexos ao processo de contratação
+direta, que são parte integrante deste instrumento independente de transcrição.
+2.1.3. Manter preposto, aceito pela CONTRATANTE, para representá-la na execução do contrato.
+2.1.4. Reparar, corrigir, remover, reconstituir ou substituir, às suas expensas, no todo ou em parte, o objeto do contrato em que se verificarem vícios, defeitos ou incorreções
+resultantes da execução ou de materiais empregados.
+2.1.5. Responder pelos danos causados diretamente à Administração ou a terceiros, em razão de ação ou omissão, decorrentes de culpa ou dolo na execução do contrato, sua ou
+de seus prepostos, independentemente de outras cominações contratuais ou legais, a que estiver sujeita, não excluindo ou reduzindo essa responsabilidade a fiscalização ou
+acompanhamento realizado pela CONTRATANTE.
+2.1.6. Responsabilizar-se pelos salários, transportes, encargos sociais, fiscais, trabalhistas, previdenciários, comerciais, indenizações e quaisquer outras que forem devidas no
+desempenho do objeto do contrato, ficando a CONTRATANTE isenta de qualquer vínculo da CONTRATADA com seus fornecedores, prestadores de serviços e empregados.
+2.1.7. Manter, durante toda a execução do contrato, em compatibilidade com as obrigações assumidas, todas as condições de habilitação e qualificação exigidas, em
+consonância com o disposto no artigo 92, XVI, da Lei n° 14.133/21.
+2.1.8. Prestar esclarecimentos que lhe forem solicitados, atendendo prontamente às eventuais reclamações/ notificações relacionadas com o objeto fornecido.
+2.1.9. Disponibilizar o objeto negocial de forma parcelada, caso requeira a Administração e de acordo com as necessidades do Município.
+2.1.10.A CONTRATADA se responsabilizará pela qualidade, quantidade e segurança do objeto negocial ofertado, não podendo apresentar deficiências técnicas, assim como
+pela adequação desse às exigências do Termo de Referência.
+2.1.11. A CONTRATADA deve cumprir as exigências de reserva de cargos prevista em lei, bem como em outras normas específicas, para pessoa com deficiência, para
+reabilitado da Previdência Social e para aprendiz.
+2.1.12. Quanto aos postos de trabalho não especializados, caso existentes, a CONTRATADA se obriga a contratar pessoas em situação de rua no percentual de 5% (cinco por
+cento) das vagas para mão de obra a ser utilizada no cumprimento do respectivo objeto, nos termos expressos no artigo 1º, § 2º da Lei Municipal nº 10.462/2020.
+2.1.13. O prazo de garantia mínima do objeto é aquele definido no termo de referência, respeitados os prazos mínimos definidos na Lei n. 14.133/21, normas legais ou normas
+técnicas existentes.
+2.1.14. Não subcontratar empresas ou a atuação de profissionais distintos daqueles que tenham justificado a inexigibilidade.
+
+2.2. - A CONTRATANTE se compromete a:
+2.2.1. Acompanhar e fiscalizar a execução do contrato por intermédio de servidor(es) especialmente designado(s) conforme determina o artigo 117 da Lei n. 14.133/21.
+2.2.2. Os representantes da administração anotarão em registro próprio todas as ocorrências relacionadas à execução do contrato, determinando o que for necessário à
+regularização das faltas ou defeitos observados, nos termos do artigo 117, § 1°, da Lei 14.133/21.
+2.2.3. As decisões que ultrapassarem a competência do(s) representante(s) serão encaminhadas ao gestor da pasta para as devidas providências, conforme dispõe o artigo 117, §
+2°, da Lei 14.133/21.
+2.2.4. Verificar e fiscalizar as condições técnicas da CONTRATADA, visando estabelecer controle de qualidade do objeto a ser entregue.
+2.2.5. Efetuar o pagamento à CONTRATADA no valor e época estabelecidos na Cláusula Quarta.
+
+
+
+                                     Parecer Jurídico 1614 (2084055)                            SEI 23.6.000009798-9 / pg. 17
+3. CLÁUSULA TERCEIRA – DO PRAZO DE VIGÊNCIA
+
+3.1. A vigência deste Contrato é de _______________, conforme Termo de Referência, contados a partir da (assinatura, publicação no PNCP, emissão da ordem de serviço,
+entre outros), com início em ___/___/____ e encerramento em __/__/____.
+
+Nota 2: Os contratos deverão observar como prazo máximo a disponibilidade de créditos orçamentários, necessitando estar prevista a despesa no plano plurianual para que
+tenha vigência superior a 1 (um) exercício financeiro, nos termos do art. 105 da Lei n. 14.133/21. Em caso de serviços e fornecimentos contínuos, é possível ultrapassar o
+exercício financeiro, desde que se ateste a vantagem econômica da contratação plurianual e, no início da contratação e em cada exercício, certifique-se da existência de
+créditos orçamentários e da manutenção da vantagem em sua manutenção.
+
+4. CLÁUSULA QUARTA – DO PREÇO E DA FORMA DE PAGAMENTO
+
+4.1. DO PREÇO: O valor total do contrato é de R$ _________ (valor por extenso).
+4.1.1. No valor acima estão incluídas todas as despesas ordinárias diretas e indiretas decorrentes da execução contratual, inclusive tributos e/ou impostos, encargos sociais,
+trabalhistas, previdenciários, fiscais e comerciais incidentes, taxa de administração, frete, seguro e outros necessários ao cumprimento integral do objeto da contratação.
+4.2. DA FORMA DE PAGAMENTO: Os pagamentos serão realizados conforme especificado no Termo de Referência.
+4.2.1. Nenhum pagamento será efetuado à CONTRATADA enquanto pendente de liquidação qualquer obrigação que lhe for imposta, em virtude de penalidade contratual
+(multa) ou em razão de inadimplência referente à execução do objeto contratual, sem que isso gere direito ao pleito de reajustamento de preços ou à correção monetária.
+4.2.2. No caso de controvérsia sobre a execução do objeto, quanto à dimensão, qualidade e quantidade, a parcela incontroversa deverá ser liberada no prazo previsto para
+pagamento.
+4.2.2. Considera-se ocorrido o recebimento da nota fiscal ou fatura no momento em que o órgão contratante atestar a execução do objeto do contrato.
+4.3. ATRASO DE PAGAMENTO: Quando da ocorrência de eventuais atrasos de pagamento provocados exclusivamente pelo Município de Goiânia, o valor devido deverá ser
+acrescido de atualização monetária, a contar da data máxima prevista para o pagamento até a data do efetivo pagamento, nos termos regulamentados pelo artigo 17 da IN nº
+004/2022/SEMAD.
+4.4. DO REAJUSTE: Os preços praticados serão fixos e irreajustáveis pelo período de 12 (doze) meses, contados a partir da data do orçamento estimado, nos termos da Lei
+10.192/01 c/c art. 92, §3º, da Lei n. 14.133/21. O valor contratado será reajustado, caso necessário, utilizando-se do seguinte índice
+______________________________________________.
+4.5 Aplica-se ao reajustamento em sentido estrito a subseção I do IN nº 004/2022/SEMAD.
+
+Nota 3: Deve ser adotado preferencialmente índice específico ao objeto. Caso não exista, admite-se juridicamente a adoção de índice geral, sendo recomendável, nesse caso, a
+adoção do Índice Nacional de Preços ao Consumidor Amplo Especial – IPCA-E, divulgado pelo Instituto Brasileiro de Geografia e Estatística - IBGE.
+
+5. CLÁUSULA QUINTA – DOS RECURSOS ORÇAMENTÁRIOS
+
+5.1. As despesas decorrentes desta contratação estão programadas em dotação orçamentária própria, prevista no orçamento do Município de Goiânia, para o exercício de 20___,
+na classificação a seguir:
+
+
+6. CLÁUSULA SEXTA – DAS SANÇÕES
+
+6.1. O fornecedor/contratado estará sujeito às sanções administrativas previstas na Lei Federal nº 14.133, de 2021, nos termos regulamentados pelo Decreto Municipal nº
+966/2022.
+6.2. A inobservância da reserva de vagas prevista no caput do art. 1º da Lei Municipal nº 10.462/2020 (5% dos postos de trabalho não especializados para pessoas em situação
+de rua, caso existam tais postos) durante a execução do contrato constituirá falta contratual, passível de rescisão por iniciativa da Administração Pública Municipal Direta e
+Indireta.
+
+7. CLÁUSULA SÉTIMA – DA EXECUÇÃO DO OBJETO
+
+7.1. A CONTRATADA deverá executar o objeto contratado conforme solicitação da CONTRATANTE, nos termos prescritos no Termo de Referência, obedecendo-se ainda
+os seguintes preceitos:
+7.1.1. O responsável pelo recebimento do objeto deverá atestar a qualidade e quantidade dos produtos, devendo rejeitar qualquer objeto que esteja em desacordo com o
+especificado no Termo de Referência.
+7.2. Em conformidade com o artigo 140 da Lei n. 14.133/21 c/c art. 18 da IN nº 04/2022/SEMAD, o objeto deste contrato será recebido: I - em se tratando de obras e serviços:
+a) provisoriamente, pelo responsável por seu acompanhamento e fiscalização, ou comissão nomeada pela autoridade competente, mediante termo detalhado, quando verificado
+o cumprimento das exigências de caráter técnico; b) definitivamente, por comissão designada pela autoridade competente, mediante termo detalhado que comprove o
+atendimento das exigências contratuais. II - em se tratando de compras: a) provisoriamente, de forma sumária, pelo responsável por seu acompanhamento e fiscalização, com
+verificação posterior da conformidade do material com as exigências contratuais; b) definitivamente, por servidor ou comissão designada pela autoridade competente, mediante
+termo detalhado que comprove o atendimento das exigências contratuais.
+7.2.1. O responsável pelo recebimento provisório é proibido de receber definitivamente e/ou participar de comissão designada para o recebimento definitivo do objeto
+contratado;
+7.2.2. O objeto do contrato poderá ser rejeitado, no todo ou em parte, quando estiver em desacordo com o contrato.
+7.3.1. Se, após o recebimento provisório, constatar-se que os produtos foram entregues em desacordo com a proposta, com defeito/má qualidade, fora de especificação ou
+incompletos, após a notificação por escrito à CONTRATADA, serão interrompidos os prazos de recebimento e suspenso o pagamento, até que sanada a situação.
+7.3.2. O recebimento provisório ou definitivo não excluirá a responsabilidade civil pela solidez e pela segurança da obra ou serviço nem a responsabilidade ético-profissional
+pela perfeita execução do contrato, nos limites estabelecidos pela lei ou pelo contrato.
+7.4. Os ensaios, os testes e as demais provas para aferição da boa execução do objeto do contrato exigidos por normas técnicas oficiais correrão por conta do contratado.
+
+
+8. CLÁUSULA OITAVA – DA EXTINÇÃO
+
+8.1. A extinção do contrato poderá ser:
+8.1.1. Determinada por ato unilateral e escrito da Administração, exceto no caso de descumprimento decorrente de sua própria conduta;
+8.1.2. Consensual, por acordo entre as partes, por conciliação, por mediação ou por comitê de resolução de disputas, desde que haja interesse da Administração;
+8.2. A extinção determinada por ato unilateral da Administração e a extinção consensual deverão ser precedidas de autorização escrita e fundamentada da autoridade
+competente e reduzidas a termo no respectivo processo.
+8.3. Quando a extinção decorrer de culpa exclusiva da Administração, o contratado será ressarcido pelos prejuízos regularmente comprovados que houver sofrido e terá direito
+a aos pagamentos devidos pela execução do contrato até a data de extinção.
+8.4. Os casos de rescisão serão formalmente motivados nos autos do processo, assegurado o contraditório e a ampla defesa.
+8.5. A rescisão administrativa ou amigável deverá ser precedida de autorização escrita e fundamentada da autoridade competente.
+8.6. Aplica-se à extinção do contrato a seção VI da IN nº 04/2022/SEMAD.
+
+9. CLÁUSULA NONA – DA PUBLICAÇÃO.
+
+9.1. Caberá a CONTRATANTE providenciar, por sua conta, a publicação do contrato no Portal Nacional de Contratações Públicas – PNCP e divulgá-lo em seu sítio eletrônico
+oficial.
+9.2. A divulgação do contrato no PNCP deverá observar o prazo máximo de 10 (dez) dias úteis, a contar da assinatura do contrato, como condição de eficácia do negócio
+jurídico.
+
+10. CLÁUSULA DÉCIMA – DO CADASTRO NO TCM
+
+
+                                    Parecer Jurídico 1614 (2084055)                         SEI 23.6.000009798-9 / pg. 18
+10.1. O presente instrumento deverá ser cadastrado no site/plataforma do TRIBUNAL DE CONTAS DOS MUNICÍPIOS DO ESTADO DE GOIÁS - TCM, em até (3) dias
+úteis a contar da publicação, com respectivo upload do arquivo correspondente, conforme ato normativo do referido órgão controlador que estiver em vigência.
+
+ 11. CLÁUSULA DÉCIMA PRIMEIRA – DA VINCULAÇÃO
+
+11.1. Em casos de omissão, aplica-se ao presente contrato a Lei n. 14.133/21.
+11.2. Consideram-se integrantes do presente instrumento contratual, o ato que autorizou a contratação direta, a respectiva proposta e o termo de referência, independentemente
+de transcrição.
+
+ 12. CLÁUSULA DÉCIMA SEGUNDA – DA PROTEÇÃO DE DADOS
+
+12.1. As partes se comprometem a proteger os direitos fundamentais de liberdade e de privacidade e o livre desenvolvimento da personalidade da pessoa natural, relativos ao
+tratamento de dados pessoais, inclusive nos meios digitais, nos termos da Lei Geral de Proteção de Dados - LGPD (Lei n. 13.709, de 14 de agosto de 2018).
+12.1.1. O tratamento de dados pessoais dar-se-á de acordo com as bases legais previstas nas hipóteses dos artigos 7º, 11 e/ou 14 da Lei 13.709/2018 às quais se submeterão os
+serviços, e para propósitos legítimos, específicos, explícitos e informados ao titular.
+12.2. A CONTRATADA obriga-se ao dever de proteção, confidencialidade, sigilo de toda informação, dados pessoais e base de dados a que tiver acesso, nos termos da LGPD,
+suas alterações e regulamentações posteriores, durante o cumprimento do objeto descrito no instrumento contratual.
+12.2.1. A CONTRATADA não poderá se utilizar de informação, dados pessoais ou base de dados a que tenham acesso, para fins distintos da execução dos serviços
+especificados no instrumento contratual.
+12.2.2. Em caso de necessidade de coleta de dados pessoais dos titulares mediante consentimento, indispensáveis à própria prestação do serviço, esta será realizada após prévia
+aprovação do MUNICÍPIO DE GOIÂNIA, responsabilizando-se a CONTRATADA pela obtenção e gestão.
+12.2.3. Os sistemas que servirão de base para armazenamento dos dados pessoais coletados, seguem um conjunto de premissas, políticas, especificações técnicas, devendo estar
+alinhados com a legislação vigente e as melhores práticas de mercado.
+12.2.4. Os dados obtidos em razão deste contrato serão armazenados em um banco de dados seguro, com garantia de registro das transações realizadas na aplicação de acesso
+(log), adequado controle baseado em função (role based access control ) e com transparente identificação do perfil dos credenciados, tudo estabelecido como forma de garantir
+inclusive a rastreabilidade de cada transação e a franca apuração, a qualquer momento, de desvios e falhas, vedado o compartilhamento desses dados com terceiros;
+12.3. A CONTRATADA obriga-se a implementar medidas técnicas e administrativas aptas a promover a segurança, a proteção, a confidencialidade e o sigilo de toda
+informação, dados pessoais e/ou base de dados que tenha acesso, a fim de evitar acessos não autorizados, acidentes, vazamentos acidentais ou ilícitos que causem destruição,
+perda, alteração, comunicação ou qualquer outra forma de tratamento inadequado ou ilícito; tudo isso de forma a reduzir o risco ao qual o objeto do contrato ou o MUNICÍPIO
+DE GOIÂNIA está exposto.
+12.3.1. A critério do MUNICÍPIO DE GOIÂNIA, a CONTRATADA poderá ser provocada a colaborar na elaboração do relatório de impacto, conforme a sensibilidade e o
+risco inerente dos serviços objeto deste contrato, no tocante a dados pessoais.
+12.4. A CONTRATADA deverá manter os registros de tratamento de dados pessoais que realizar, assim como aqueles compartilhados, com condições de rastreabilidade e de
+prova eletrônica a qualquer tempo.
+12.4.1. A CONTRATADA deverá permitir a realização de auditorias do MUNICÍPIO DE GOIÂNIA e disponibilizar toda a informação necessária para demonstrar o
+cumprimento das obrigações relacionadas à sistemática de proteção de dados.
+12.4.2. A CONTRATADA deverá apresentar ao MUNICÍPIO DE GOIÂNIA, sempre que solicitado, toda e qualquer informação e documentação que comprovem a
+implementação dos requisitos de segurança especificados na contratação, de forma a assegurar a auditabilidade do objeto contratado, bem como os demais dispositivos legais
+aplicáveis.
+12.5. A CONTRATADA se responsabilizará por assegurar que todos os seus colaboradores, consultores, e/ou prestadores de serviços que, no exercício das suas atividades,
+tenham acesso e/ou conhecimento da informação e/ou dos dados pessoais, respeitem o dever de proteção, confidencialidade e sigilo, devendo estes assumir compromisso formal
+de preservar a confidencialidade e segurança de tais dados, documento que estar disponível em caráter permanente para exibição ao MUNICÍPIO DE GOIÂNIA, mediante
+solicitação.
+12.5.1. A CONTRATADA deverá promover a revogação de todos os privilégios de acesso aos sistemas, informações e recursos do MUNICÍPIO DE GOIÂNIA, em caso de
+desligamento de funcionário das atividades inerentes à execução do presente Contrato.
+12.6. A CONTRATADA não poderá disponibilizar ou transmitir a terceiros, sem prévia autorização por escrito, informação, dados pessoais ou base de dados a que tenha
+acesso em razão do cumprimento do objeto deste instrumento contratual.
+12.6.1. Caso autorizada transmissão de dados pela CONTRATADA a terceiros, as informações fornecidas/compartilhadas devem se limitar ao estritamente necessário para o
+fiel desempenho da execução do instrumento contratual.
+12.7. A CONTRATADA deverá adotar planos de resposta a incidentes de segurança eventualmente ocorridos durante o tratamento dos dados coletados para a execução das
+finalidades deste contrato, bem como dispor de mecanismos que possibilitem a sua remediação, de modo a evitar ou minimizar eventuais danos aos titulares dos dados.
+12.8. A CONTRATADA deverá comunicar formalmente e de imediato ao MUNICÍPIO DE GOIÂNIA a ocorrência de qualquer risco, ameaça ou incidente de segurança que
+possa acarretar comprometimento ou dano potencial ou efetivo a Titular de dados pessoais, evitando atrasos por conta de verificações ou inspeções.
+12.8.1. A comunicação acima mencionada não eximirá a CONTRATADA das obrigações, e/ou sanções que possam incidir em razão da perda de informação, dados pessoais
+e/ou base de dados.
+12.9. Encerrada a vigência do contrato ou após a satisfação da finalidade pretendida, a CONTRATADA interromperá o tratamento dos dados pessoais disponibilizados pelo
+MUNICÍPIO DE GOIÂNIA e, em no máximo trinta dias, sob instruções e na medida do determinado por este, eliminará completamente os Dados Pessoais e todas as cópias
+porventura existentes (seja em formato digital ou físico), salvo quando a CONTRATADA tenha que manter os dados para cumprimento de obrigação legal.
+12.10. A CONTRATADA ficará obrigada a assumir total responsabilidade e ressarcimento por todo e qualquer dano e/ou prejuízo sofrido incluindo sanções aplicadas pela
+autoridade nacional decorrentes de tratamento inadequado dos dados pessoais compartilhados pelo MUNICÍPIO DE GOIÂNIA para as finalidades pretendidas neste contrato.
+12.11. A CONTRATADA ficará obrigada a assumir total responsabilidade pelos danos patrimoniais, morais, individuais ou coletivos que venham a ser causados em razão do
+descumprimento de suas obrigações legais no processo de tratamento dos dados compartilhados pelo MUNICÍPIO DE GOIÂNIA.
+12.11.1. Eventuais responsabilidades serão apuradas de acordo com o que dispõe a Seção III, Capítulo VI, da LGPD.
+
+ Nota 4: Se o contrato não envolver nenhum uso ou compartilhamento de dados pessoais entre as partes, desnecessária a Cláusula Décima Segunda.
+
+ 13. CLÁUSULA DÉCIMA TERCEIRA – DO FORO
+
+13.1. Para os conflitos jurídicos oriundos do presente instrumento, fica eleito o foro da Comarca de Goiânia, com renúncia expressa a qualquer outro, por mais privilegiado que
+seja ou venha a se tornar.
+
+Assim, justas e acordadas, as partes assinam o presente instrumento, em 03 (três) vias de igual teor e forma, para um só efeito legal, na presença das testemunhas abaixo
+nominadas.
+Goiânia, __ de _______de 20__.
+
+Pela CONTRATANTE:
+
+Pela CONTRATADA:
+
+Testemunhas:
+1ª _____________________________________________ CPF:________________                                2ª_____________________________________________ CPF:________________
+
+
+
+[1]
+    Acórdão 2674/2014-Plenário, TC 004.757/2014-9, relator MinistroSubstituto André Luís de Carvalho, 8/10/2014.
+[2][2]
+       Acórdão 903/2019-Plenário. R. Augusto Nardes, s. 16/04/2019.
+[3]
+    MARINONI, Luiz Guilherme. Novo Código de Processo Civil Comentado. 1. ed. São Paulo: RT, 2015.
+
+
+
+                                         Parecer Jurídico 1614 (2084055)                                 SEI 23.6.000009798-9 / pg. 19
+[4]
+      Curso de licitações e contratos administrativos. 6. ed. Belo Horizonte: Fórum, 2015, p. 161.
+[5]
+      NIEBUHR, Joel de Menezes. Licitação Pública e Contrato Administrativo. 5ª ed. Belo Horizonte: Fórum. 2022. p. 177.
+[6]
+      JUSTEN FILHO, Marçal. Comentários à lei de licitações e contratos administrativos: Lei 8.666/1993 - 18.ª ed., rev., atual. e ampl. – São Paulo: Thomson Reuters Brasil, 2019, p. 634.
+[7]
+      TORRES, Ronny Charles Lopes de. Leis de Licitações públicas comentadas. 12ª ed. revisada, ampliada e atualizada – São Paulo: Ed. Juspodivm, 2021. Pág. 393.
+[8]
+      JUSTEN FILHO, Marçal. Comentários à Lei de Licitações e Contratações Administrativas: Lei 14.133/2021/Marçal Justen Filho. São Paulo: Thomson Reuters Brasil, 2021. Pág. 972.
+[9]
+   Boletim de Jurisprudência nº 352 do TCU - sessões de 13 e 14 de abril de 2021. Disponível em: https://portal.tcu.gov.br/jurisprudencia/boletins-e-informativos/ Acesso em: 10/07/2022.
+[10]
+     Temas Controversos da Nova Lei de Licitações e Contratos. Coordenadores Matheus Carvalho, Bruno Belém e Ronny Charles – São Paulo: Editora JusPodivm, 2021. “A Lei 14.133, de 1º de abril de
+2021. O que muda em relação ´`a inexigibilidade de licitação. Fls. 289/290.
+[11]
+     Disponível em: https://www.tcm.ba.gov.br/wp-content/uploads/2023/04/elaboracao-pilulas-art-74-inciso-ii-lei-14-133-2021.pdf Acesso em 05/07/2023.
+[12]
+     FERNANDES Jorge Ulysses Jacoby. Contratação Direta sem licitação. 9ª ed. Belo Horizonte: Fórum, 2014. Pág. 615.
+[13]
+     Disponível em: https://www.tcmgo.tc.br/site/wp-content/uploads/2017/08/IN003-2016.pdf Acesso em: 10/07/2023.
+[14]
+     JUSTEN FILHO, Marçal. Comentários à Lei de Licitações e Contratações Administrativas: Lei 14.133/2021/Marçal Justen Filho. São Paulo: Thomson Reuters Brasil, 2021. Pág. 974.
+[15]
+     Boletim de Jurisprudência nº 451 do Tribunal de Contas da União (Sessões de 6 e 7 de junho de 2023). Disponível em: https://portal.tcu.gov.br/jurisprudencia/boletins-e-informativos/ Acesso em:
+07/07/2023.
+[16]
+     Disponível em: https://pesquisa.apps.tcu.gov.br/documento/acordao-
+completo/*/NUMACORDAO%253A3991%2520ANOACORDAO%253A2023%2520COLEGIADO%253A%2522Segunda%2520C%25C3%25A2mara%2522/DTRELEVANCIA%2520desc%252C%2520NUMACORD
+Acesso em: 10/07/2023.
+[17]
+     JUSTEN FILHO, Marçal. Comentários à Lei de Licitações e Contratações Administrativas: Lei 14.133/2021/Marçal Justen Filho. São Paulo: Thomson Reuters Brasil, 2021. Pág. 972.
+[18]
+     Disponível em Revista Consultor Jurídico, 27 de maio de 2022: https://www.conjur.com.br/2022-mai-27/licitacoes-contratos-inexigibilidade-licitacao Acesso em 05/07/2023.
+[19]
+     Disponível em: https://www1.tce.pr.gov.br/conteudo/diario-eletronico-2303-2020-de-22-05-2020/328207/area/10 Acesso em 10/07/2023.
+[20]
+     NIEBUHR, Joel de Menezes. Licitação Pública e Contrato Administrativo. 5ª ed. Belo Horizonte: Fórum. 2022. p. 180.
+[21]
+     FERNANDES, Ana Luíza Jacoby. FERNANDES, Murilo Jacoby. FERNANDES, Jorge Ulisses Jacoby. Contratação Direta Sem Licitação. 11ª ed. Belo Horizonte: Fórum, 2021. p. 130.
+[22]
+     FERNANDES, Jorge Ulisses Jacoby. Contratação Direta Sem Licitação. 10.ED. Belo Horizonte: Fórum, 2016. Disponível em: https://www.forumconhecimento.com.br/livro/1640. Acesso em:
+11/07/2023.
+[23]
+     Disponível em: https://www.tcmgo.tc.br/site/wp-content/uploads/2017/08/IN003-2016.pdf Acesso em 10/07/2023.
+[24]
+     Leis de licitações públicas comentadas. 12 ed. rev., ampl. e atual., São Paulo: Ed. Juspodivm, p. 546-547.
+[25]
+     "As pesquisas de preços para aquisição de bens e contratação de serviços em geral devem ser baseadas em uma "cesta de preços", devendo-se dar preferência para preços praticados no âmbito da
+Administração Pública, oriundos de outros certames. A pesquisa de preços feita exclusivamente junto a fornecedores deve ser utilizada em último caso, na ausência de preços obtidos em contratações publicas
+anteriores ou cestas de preços referenciais (Instrução Normativa Seges-ME 73/2020)." - TCU, Acordão 1875/2021-Plenário.
+[26]
+     Autoridade Competente: Chefe do Poder Executivo, Secretário(a) Municipal ou Presidente de Autarquia, ou seus delegatários, conforme o caso.
+
+
+
+
+                                         Documento assinado eletronicamente por Marcos Aurélio Egídio da Silva, Procurador Geral do Município, em 02/08/2023, às 12:47, conforme art.
+                                         1º, III, "b", da Lei 11.419/2006.
+
+
+                                         Documento assinado eletronicamente por Maiume Suzue Coelho, Procuradora Chefe de Assuntos Administrativos, em 02/08/2023, às 15:30,
+                                         conforme art. 1º, III, "b", da Lei 11.419/2006.
+
+
+                                         Documento assinado eletronicamente por Alexandre Borges Rabelo, SubProcurador Chefe de Assuntos Administrativos, em 02/08/2023, às 15:34,
+                                         conforme art. 1º, III, "b", da Lei 11.419/2006.
+
+
+                                         Documento assinado eletronicamente por Ana Paula Noé, Procuradora do Município, em 02/08/2023, às 15:45, conforme art. 1º, III, "b", da Lei
+                                         11.419/2006.
+
+
+
+                                        A autenticidade do documento pode ser conferida no site https://www.goiania.go.gov.br/sei informando o código verificador 2084055 e o código
+                                        CRC A2968960.
+
+
+
+
+                                                                                   Avenida do Cerrado, 999, APM-09, Bloco F, 1º andar
+                                                                 Palácio das Campinas Venerando de Freitas Borges (Paço Municipal) - Bairro Park Lozandes
+                                                                                              CEP 74884-900 Goiânia-GO
+
+             Referência: Processo Nº 23.6.000009798-9                                                                                                                                SEI Nº 2084055v1
+
+
+
+
+                                               Parecer Jurídico 1614 (2084055)                                      SEI 23.6.000009798-9 / pg. 20
+

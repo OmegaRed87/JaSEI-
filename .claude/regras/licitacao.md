@@ -35,6 +35,7 @@ A norma se aplica às pesquisas realizadas após a entrada em vigor em 04/12/202
 - Unidade “verba” vedada em regra. Conferir composição dos custos ou orçamento estimado na hipótese excepcional (art. 19, §§ 1º e 2º).
 - BDI e encargos compatíveis e detalhados. Conferir se o BDI não foi reduzido apenas pela variação do ISS (art. 19, §§ 3º a 5º).
 - Aditivo sem preço unitário no contrato: aplicar a relação geral proposta/orçamento-base ao preço referencial ou de mercado vigente no aditamento e demonstrar que o desconto global não foi reduzido em favor do contratado (art. 23, §§ 3º e 4º).
+- Prorrogação, aditivo de reequilíbrio (inclusive por materiais betuminosos), pagamento por indenização sem contrato, adesão a ata de registro de preços ou contratação direta: veja antes se há parecer referencial da PGM em `normas/pareceres_pgm/_indice.txt` (regra em `.claude/regras/biblioteca_normas.md`). Se o caso couber, o checklist do parecer guia a conferência dos documentos e a sugestão inclui a declaração de enquadramento da autoridade.
 - Cotações subsidiárias apenas para itens sem referência adequada, com composição e justificativa técnica, documentos de origem e solicitação a pelo menos 3 fornecedores. Conferir o prazo de até 6 meses antes do edital ou da autorização da contratação direta (IN 004/2026-SEMAD, art. 17, I a III e §§ 1º a 3º).
 
 ## Palavras-chave

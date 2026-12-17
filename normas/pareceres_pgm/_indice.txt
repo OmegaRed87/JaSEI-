@@ -1,0 +1,25 @@
+# Pareceres referenciais da Procuradoria-Geral do Município (PGM/PEAA)
+
+Fonte: https://www.goiania.go.gov.br/procuradoria/pareceres-referenciais/ (14 pareceres, baixados em 17/12/2026; PDFs em pdf/).
+
+Como usar (Portaria nº 31/2022-PGM, art. 6º, parágrafo único, II): o parecer referencial vale para casos idênticos ou
+muito semelhantes ao que ele trata. Para aproveitá-lo, a autoridade competente declara nos autos que o caso se
+enquadra nos seus parâmetros e que serão seguidas as orientações e o checklist dele; com isso, dispensa-se
+a consulta individual à PGM. Caso fora dos parâmetros (outra lei, valor acima do limite, mão de obra exclusiva,
+alteração contratual junto) volta à análise jurídica comum. Confira sempre a lei do contrato: Lei 8.666/1993
+ou Lei 14.133/2021 têm pareceres diferentes.
+
+- pgm_125_2022_estagio_ensino_superior.txt — Parecer 125/2022 — Estágio com instituição de ensino superior: acordo de cooperação (convênio)
+- pgm_233_2022_locacao_imovel.txt — Parecer 233/2022 — Locação de imóvel por inexigibilidade (art. 74, V, da Lei 14.133/2021), checklist e minutas [Lei 14.133]
+- pgm_301_2022_indenizacao_sem_contrato_lei_8666.txt — Parecer 301/2022 — Pagamento por indenização de serviço prestado sem cobertura contratual (Lei 8.666/1993) [Lei 8.666]
+- pgm_362_2022_indenizacao_sem_contrato_lei_14133.txt — Parecer 362/2022 — Pagamento por indenização de serviço ou fornecimento sem cobertura contratual (Lei 14.133/2021) [Lei 14.133]
+- pgm_904_2023_inexigibilidade_treinamento.txt — Parecer 904/2023 — Inexigibilidade para treinamento e aperfeiçoamento de pessoal (art. 74, III, f, da Lei 14.133/2021) [Lei 14.133]
+- pgm_1154_2023_reequilibrio_betuminosos.txt — Parecer 1154/2023 — Termo aditivo de reequilíbrio econômico-financeiro por alteração do custo dos materiais betuminosos (Lei 8.666/1993, art. 65, II, d) [Lei 8.666]
+- pgm_1263_2023_prorrogacao_servicos_continuos_lei_8666.txt — Parecer 1263/2023 — Prorrogação de contratos de serviços contínuos (art. 57, II, da Lei 8.666/1993) [Lei 8.666]
+- pgm_1614_2023_inexigibilidade_artistico.txt — Parecer 1614/2023 — Inexigibilidade para contratação de profissional do setor artístico (art. 74, II, da Lei 14.133/2021) [Lei 14.133]
+- pgm_2263_2023_fomento_colaboracao_emendas.txt — Parecer 2263/2023 — Termo de fomento ou de colaboração com recursos de emenda parlamentar (Lei 13.019/2014)
+- pgm_608_2024_sms_emenda_municipal.txt — Parecer 608/2024 — Termo de compromisso da SMS com entidade do SUS, recurso de emenda parlamentar municipal [Lei 14.133]
+- pgm_672_2024_sms_emenda_estadual.txt — Parecer 672/2024 — Termo de compromisso da SMS com entidade do SUS, recurso de emenda parlamentar estadual [Lei 14.133]
+- pgm_850_2024_sms_emenda_federal.txt — Parecer 850/2024 — Termo de compromisso da SMS com entidade do SUS, recurso de emenda parlamentar federal [Lei 14.133]
+- pgm_2091_2026_prorrogacao_continuos_lei_14133.txt — Parecer 2091/2026 — Prorrogação de contratos de serviços e fornecimentos contínuos, sem mão de obra exclusiva (art. 107 da Lei 14.133/2021) [Lei 14.133]
+- pgm_2224_2026_adesao_ata_registro_precos.txt — Parecer 2224/2026 — Adesão a ata de registro de preços como não participante, "carona" (art. 86, § 2º, da Lei 14.133/2021) [Lei 14.133]

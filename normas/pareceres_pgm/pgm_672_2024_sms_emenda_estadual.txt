@@ -1,0 +1,1728 @@
+Parecer Jurídico nº 672/2024 – PGM/PEAA (Procuradoria-Geral do Município de Goiânia, Procuradoria Especializada de Assuntos Administrativos) — parecer referencial
+Assunto: Termo de compromisso da SMS com entidade do SUS, recurso de emenda parlamentar estadual
+Hierarquia: orientação jurídica da PGM (não é lei nem decreto). Dispensa a análise jurídica individual quando a autoridade competente declara que o caso concreto se enquadra nos parâmetros do parecer e que serão observadas as suas orientações (art. 6º, parágrafo único, inciso II, da Portaria nº 31/2022-PGM).
+Vigência: conforme o próprio parecer; confira se a PGM não publicou parecer mais novo sobre o tema.
+Fonte: https://www.goiania.go.gov.br/procuradoria/wp-content/uploads/sites/11/2025/07/Parecer_Referencial_n._672_2024._Termo_de_compromisso._SMS._Emenda_parlamentar_Estadual.pdf (página https://www.goiania.go.gov.br/procuradoria/pareceres-referenciais/, baixado em 17/12/2026)
+Ementa: r o Sistema único de Saúde – SUS. Fundamentação legal: Nova lei de licitações e contratos. Art. 184 da Lei Federal nº 14.133/2021. Lei Estadual nº 17.797/2012; Decreto Estadual nº 7.824/2013; Portaria nº 2912, de 14 de dezembro de 2023 da Secretaria de Saúde do Estado de Goiás e Decreto Estadual nº 10.410, 08/02/2024. Ausência de complexidade a demandar análise específica. Minuta contratual e checklist.
+======================================================================
+                                                                          Prefeitura de Goiânia
+                                                                    Procuradoria Geral do Município
+                                                          Procuradoria Especializada de Assuntos Administrativos
+
+
+
+
+                                                                 PARECER Nº 672/2024 – PGM/PEAA
+
+Processo: 24.29.000004545-3
+Interessado: Secretaria Municipal de Saúde – SMS – Chefia da Advocacia Setorial
+Assunto: Atualização do Parecer Referencial nº 1870/2021 – PGM/PEAA
+
+
+
+
+                                                                                                                                        Ementa: Consulta jurídica.
+                                                                                                                                        Administrativo. Licitação e
+                                                                                                                                        contratos.         Padronização
+                                                                                                                                        administrativa. Atualização de
+                                                                                                                                        Parecer             Referencial.
+                                                                                                                                        Celebração de termo de
+                                                                                                                                        compromisso                  para
+                                                                                                                                        transferência de recursos
+                                                                                                                                        recebidos do Fundo de Saúde
+                                                                                                                                        do Estado de Goiás - FES
+                                                                                                                                        advindos de transferência
+                                                                                                                                        derivada        de      Emenda
+                                                                                                                                        Parlamentar Impositiva à Lei
+                                                                                                                                        Orçamentária Anual – LOA ao
+                                                                                                                                        Fundo Municipal de Saúde –
+                                                                                                                                        FMS        para      instituições
+                                                                                                                                        filantrópicas e sem fins
+                                                                                                                                        lucrativos      contratualizadas
+                                                                                                                                        para complementar o Sistema
+                                                                                                                                        único de Saúde – SUS.
+                                                                                                                                        Fundamentação legal: Nova
+                                                                                                                                        lei de licitações e contratos.
+                                                                                                                                        Art. 184 da Lei Federal nº
+                                                                                                                                        14.133/2021. Lei Estadual nº
+                                                                                                                                        17.797/2012;             Decreto
+                                                                                                                                        Estadual     nº     7.824/2013;
+                                                                                                                                        Portaria nº 2912, de 14 de
+                                                                                                                                        dezembro      de     2023      da
+                                                                                                                                        Secretaria de Saúde do Estado
+                                                                                                                                        de Goiás e Decreto Estadual nº
+                                                                                                                                        10.410, 08/02/2024. Ausência
+                                                                                                                                        de complexidade a demandar
+                                                                                                                                        análise específica. Minuta
+                                                                                                                                        contratual e checklist.
+
+
+
+
+1. Relatório:
+
+         Trata-se de pedido de análise jurídica (consulta) requerida através do Memorando nº 9/2024 da Chefia da Advocacia Setorial da Secretaria Municipal de
+Saúde (doc. 3439900) para atualização do Parecer Referencial nº 1870/2021 (doc. 3439949) referente à análise de minuta de termo de compromisso para
+transferência de recursos recebidos do Fundo de Saúde do Estado de Goiás- FES advindos de transferência derivada de Emenda Parlamentar Impositiva à Lei
+Orçamentária Anual – LOA com finalidade definida, nos termos do artigo 111-A, inciso II, da Constituição do Estado de Goiás, do Fundo Municipal de Saúde –
+FMS para instituições filantrópicas e sem fins lucrativos contratualizadas para complementar o Sistema único de Saúde, considerando a entrada em vigor da Lei nº
+14.133, de 1º de abril de 2021.
+
+       É o breve relatório.
+2. Fundamentação
+
+
+2.1. Do cabimento de parecer referencial no caso presente
+
+
+        O Parecer Referencial foi instituído como uma forma de conferir celeridade aos serviços administrativos das Assessorias Jurídico-Legislativas, bem como
+desta Procuradoria, que, por vezes, encontra-se sobrecarregada de consultas repetitivas versando sobre assuntos semelhantes.
+
+
+        Tal novidade vem ao encontro do princípio da eficiência, constitucionalizado no art. 37 da CF/88 pela EC 19/98, e reflete a mudança paradigmática do
+modelo de administração do Estado brasileiro, consequência da necessidade de se encontrar formas de prestação de serviços públicos mais satisfatórias e eficazes.
+
+
+
+                                   Parecer Jurídico 672 (3671169)                     SEI 24.29.000004545-3 / pg. 1
+         Nesse sentido, vale notar a regra estatuída no art. 25, §1º, da nova Lei de Licitações e Contratos Administrativos que positivou uma prática já estabelecida
+há algum tempo pelas administrações públicas, verbis: “sempre que o objeto permitir, a Administração adotará minutas padronizadas de edital e de contrato com
+cláusulas uniformes”.
+
+
+         Especificamente sobre o controle prévio de legalidade da contratualização a ser efetivado pelo órgão de assessoramento jurídico, reza o art. 53, § 5º, da
+novel legislação: “É dispensável a análise jurídica nas hipóteses previamente definidas em ato da autoridade jurídica máxima competente, que deverá considerar o
+baixo valor, a baixa complexidade da contratação, a entrega imediata do bem ou a utilização de minutas de editais e instrumentos de contrato, convênio ou outros
+ajustes previamente padronizados pelo órgão de assessoramento jurídico”.
+
+
+         Em âmbito local, a matéria foi disciplinada pela Portaria nº 31, de 14 de setembro de 2022 da Procuradoria Geral do Município de Goiânia (publicada na
+                                                           [1]
+edição do DOM eletrônico nº 7890, de 22/09/2022, fls. 55/82 ), segundo a qual a elaboração do parecer referencial é admitida para os processos e expedientes
+administrativos recorrentes ou com caráter repetitivo em que sejam veiculadas consultas sobre questões com os mesmos pressupostos de fato e de direito, para os
+quais seja possível estabelecer orientação jurídica uniforme e que permita a verificação do atendimento das exigências legais mediante a simples conferência de atos
+administrativos, dados ou documentos constantes dos autos e/ou quando, em virtude de alteração ou inovação normativa, o caráter repetitivo ou multiplicador da
+matéria puder impactar a atuação do órgão consultivo ou a celeridade dos serviços administrativos, embora ainda não esteja presente a repetição de processos e
+expedientes administrativos. (art. 3º, inciso IV, letras “a” e “b”).
+
+
+         In casu, trata-se de análise jurídica para a celebração de termos de compromisso entre a Secretaria Municipal de Saúde - SMS e instituições filantrópicas e
+sem fins lucrativos que atuam em complementação ao Sistema Único de Saúde – SUS para transferência de recursos do Fundo Municipal de Saúde – FMS
+recebidos do Fundo de Saúde do Estado de Goiás- FES advindos de transferência derivada de Emenda Parlamentar Impositiva à Lei Orçamentária Anual – LOA
+com finalidade definida, nos termos do artigo 111-A, inciso II, da Constituição do Estado de Goiás, tema que é recorrente no âmbito da referida Secretaria.
+
+
+         Destarte, vale destacar o número reduzido de procuradores lotados na Procuradoria Especializa em Assuntos Administrativos - PEAA para analisar todos os
+ajustes promovidos pela SMS, situação que leva a medidas gerenciais de modo a equilibrar segurança jurídica e eficiência. Assim, a manifestação jurídica
+referencial se apresenta como importante mecanismo apto a reduzir o tempo de tramitação dos processos administrativos e viabilizar de forma célere a liberação dos
+recursos financeiros destinados às entidades filantrópicas e sem fins lucrativos para cofinanciamento, custeio e investimento na área da saúde.
+
+
+         Em outras palavras, a adoção da manifestação jurídica referencial possibilitará aos Procuradores Municipais lotados na Procuradoria Especializada de
+Assuntos Administrativos – PEAA maior foco e priorização de temas jurídicos estratégicos e de maior complexidade, em benefício dos órgãos e autoridades
+assessorados. A ideia é que a Especializada possa dedicar seu tempo para análise e manifestação em assuntos que exijam reflexão e desenvolvimento de teses
+jurídicas, desonerando-se da elaboração de pareceres repetitivos, cujas orientações são amplamente conhecidas pelo gestor.
+
+
+         De outro lado, conforme podemos inferir dos dispositivos anteriormente referenciados, a margem de que a Administração Pública dispõe para alargamento
+do âmbito de aplicação de um Parecer Referencial é, em regra, restrita.
+
+
+         Não é outra a conclusão a que se pode chegar da leitura de outros dispositivos extraídos do Capítulo III da citada Portaria n. 31/2022.
+
+
+         Além disso, a utilização de um Parecer Referencial demanda que a autoridade competente emita uma declaração de que a situação concreta se enquadra nos
+parâmetros e pressupostos do parecer referencial, e que serão observadas suas orientações (art. 6º, parágrafo único, inciso II, da Portaria nº 31/2022-PGM).
+
+
+         A adoção de um parecer referencial, assim, demanda que o caso concreto seja, senão idêntico, bastante semelhante ao nele disciplinado.
+
+
+                                             [2]
+         Ainda, mais recentemente o TCU            referendou o entendimento, em análise também sob o regime da Lei nº 8.666/1993. Na oportunidade destacou a
+importância da efetiva abrangência do parecer referencial, abarcando todas as questões jurídicas pertinentes:
+
+
+                        67. Assim, os pareceres referenciais não devem se constituir em documentos meramente formais, apenas para atendimento da exigência contida no
+                        parágrafo único do art. 38 da Lei 8.666/1993, mas precisam evidenciar uma avaliação efetiva do edital.
+
+
+         Sem embargo, repisa-se que eventuais dúvidas jurídicas suscitadas pelo órgão assessorado, ou mesmo para esclarecer se determinado caso concreto
+amolda-se ou não aos termos da presente manifestação referencial, podem (e devem) ser objeto de consulta e análise específica pela Procuradoria Especializada de
+Assuntos Administrativos – PEAA.
+
+
+         Por essa razão, como condição sine qua non à adoção da presente manifestação jurídica referencial, deve ser atestado, de forma expressa, que o caso
+concreto se amolda aos termos do presente parecer e que todas as suas orientações serão observadas.
+
+
+         Assim, caberá ao gestor comparar o caso concreto com o presente parecer, no intuito de fazer a distinção ou o juízo de correspondência. Aplicar-
+se-á sistemática semelhante à dos precedentes nas decisões judiciais, ou seja:
+
+
+
+                                     Parecer Jurídico 672 (3671169)                     SEI 24.29.000004545-3 / pg. 2
+                       se a questão que deve ser resolvida já conta com um precedente - se é a mesma questão ou se é semelhante, o precedente aplica-se ao caso. O raciocínio é
+                       eminentemente analógico. Todavia, se a questão não for idêntica ou não for semelhante, isto é, se existirem particularidades fático-jurídicas não presentes -
+                                                                                                                                                  [3]
+                       e por isso não consideradas – no precedente, então é o caso de distinguir o caso do precedente, recusando-lhe aplicação.
+
+
+        Destarte, ressalta-se que o exame da matéria posta em debate restringe-se aos seus aspectos exclusivamente jurídicos, excluídos da análise qualquer questão
+técnica ou econômica, notadamente quanto à conveniência e oportunidade inerentes a qualquer acordo/ajuste, devendo a autoridade competente se municiar de todas
+as cautelas para que os atos do processo sejam prestados apenas por quem de direito.
+
+
+        Apresentadas essas considerações iniciais, e presentes os requisitos necessários para fins de elaboração de Parecer Referencial, passa-se à análise do mérito
+propriamente dito.
+
+
+2.2. Da Emenda Parlamentar Individual de natureza impositiva à Lei Orçamentária Anual no âmbito do Estado de Goiás que destina recursos a ações e
+serviços públicos da saúde com finalidade definida
+
+        A iniciativa legislativa em matéria orçamentária no âmbito do Estado de Goiás compete privativamente ao Poder Executivo (artigos 110 e 110-A da
+                      [4]
+Constituição do Estado ), não obstante ao Poder Legislativo compete apreciar a peça orçamentária e realizar os destaques pertinentes, portanto as emendas ao
+Projeto de Lei Orçamentária que entender necessárias.
+
+        Destaca-se, ainda, que as emendas ao orçamento são subordinadas a normas rígidas quanto ao seu conteúdo e objetivos, estabelecidas pela Constituição,
+pela Lei de Responsabilidade Fiscal (LRF - Lei Complementar 101/00) e Lei 4.320/64, que dispõe sobre normas gerais de direito financeiro para elaboração e
+controle dos orçamentos e balanços da União, dos Estados, dos Municípios e do Distrito Federal.
+
+       A Emenda Constitucional nº 86, promulgada em 17 de março de 2015, originária da “PEC do Orçamento Impositivo”, passou a prever as chamadas
+emendas impositivas à Lei Orçamentária Anual (LOA) e representa uma exceção às emendas parlamentares autorizativas, tendo por escopo tornar obrigatória a
+execução das emendas parlamentares individuais (art. 166, § 11, da CF).
+
+         Nesse sentido, tem-se que a Emenda Constitucional (EC) nº 86/2015 (com redação alterada pelas Emendas Constitucionais nº 100/2019 e nº 126/2022)
+tornou obrigatória a execução orçamentária e financeira das emendas individuais inseridas pelos parlamentares na LOA, aprovada a cada ano, que rege o Orçamento
+Federal, assegurando metade do percentual previsto às ações e serviços de saúde.
+
+
+        Por sua vez, no âmbito do Estado de Goiás, em observância ao princípio da simetria constitucional, a emenda impositiva foi introduzida na Constituição
+do Estado, através da Emenda Constitucional nº 57, promulgada em 02 de outubro de 2018, que previu inicialmente 1,2% vinculando 70% (setenta por cento) a
+ações e serviços públicos referentes às vinculações constitucionais. Inobstante, através da Emenda Constitucional nº 59, de 02 de maio de 2019, foi feito um
+escalonamento deste percentual, atualmente vigente o percentual de 1,2%, sendo 70% (setenta por cento) deste valor destinado à saúde e à educação. Assim,
+                                                                                                      [5]
+as emendas parlamentares individuais de natureza impositiva constam na Constituição do Estado de Goiás nos seguintes termos:
+
+
+                       Art. 111. Os projetos de lei relativos ao plano plurianual, às diretrizes orçamentárias, ao orçamento anual e aos créditos adicionais serão elaborados
+                       pelo Poder Executivo e apreciados pela Assembleia Legislativa, na forma de seu regimento e da lei complementar a que se refere o art. 110, § 9º.
+
+                       § 1º Caberá a uma Comissão permanente da Assembleia Legislativa:
+                       I - examinar e emitir parecer sobre os projetos referidos neste artigo e sobre as contas apresentadas anualmente pelo Governador;
+                       II - examinar e emitir parecer sobre os planos e programas estaduais previstos nesta Constituição e exercer o acompanhamento e a fiscalização orçamentária,
+                       sem prejuízo da atuação das demais comissões da Assembleia.
+                       § 2º As emendas serão apresentadas na Comissão que, sobre elas, emitirá parecer, e serão apreciadas pelo Plenário na forma do seu Regimento Interno e da lei
+                       complementar a que se refere o art. 110, § 9º.
+                       § 3 o As emendas ao projeto de lei do orçamento anual ou aos projetos que o modifiquem somente podem ser aprovadas caso:
+                       I - sejam compatíveis com o plano plurianual e com a lei de diretrizes orçamentárias;
+                       II - indiquem os recursos necessários, admitidos apenas os provenientes de anulação de despesa, excluídas as que incidam sobre:
+                       a) dotações para pessoal e seus encargos;
+                       b) serviços da dívida;
+                       c) transferências tributárias constitucionais para Municípios; ou
+                       III - sejam relacionadas com:
+                       a) a correção de erros ou omissões; ou
+                       b) os dispositivos do texto do projeto de lei.
+                       § 4 o As emendas ao projeto de lei de diretrizes orçamentárias não poderão ser aprovadas quando incompatíveis com o plano plurianual.
+                       § 5 o O Governador poderá enviar mensagem à Assembleia para propor modificações nos projetos a que se refere este artigo, enquanto não iniciada a
+                       votação, na Comissão, da parte cuja alteração é proposta.
+                       § 6 o Aplicam-se aos projetos mencionados neste artigo, no que não contrariar o disposto nesta seção, as demais normas relativas ao processo legislativo.
+                       § 7 o Os recursos que, em decorrência de veto, emenda ou rejeição do projeto de lei orçamentária anual, ficarem sem despesas correspondentes, poderão
+                       ser utilizados, conforme o caso, mediante créditos especiais ou suplementares, com prévia e específica autorização legislativa.
+                       § 8º As emendas individuais ao projeto de lei orçamentária serão aprovadas nos seguintes limites, calculados sobre a receita corrente líquida
+                       prevista no projeto encaminhado pelo Poder Executivo:
+
+                       (...)
+                       IV - para o exercício de 2022 e seguintes, 1,2% (um vírgula dois por cento), sendo 70% (setenta por cento) deste valor destinado à saúde e à
+                       educação.
+                       § 9º A execução do montante destinado a ações e serviços públicos referentes às vinculações constitucionais prevista no § 8°, inclusive custeio, será
+                       computada para fins do cumprimento das vinculações constitucionais a que se referirem, vedada a destinação para pagamento de pessoal ou encargos sociais.
+                       § 10. É obrigatória a execução orçamentária e financeira das programações a que se refere o § 8° deste artigo, em montante correspondente aos
+                       respectivos percentuais, por respectivo exercício, da receita corrente líquida realizada no exercício anterior, conforme os critérios para a execução equitativa
+                       da programação definidos na lei complementar prevista no § 9° do art. 110.
+
+
+                                    Parecer Jurídico 672 (3671169)                            SEI 24.29.000004545-3 / pg. 3
+                        § 11. A execução orçamentária obrigatória de que trata o §10 será realizada durante o respectivo exercício financeiro .
+                        § 12. As programações orçamentárias previstas no § 8º deste artigo serão de execução obrigatória independentemente de análise técnica .
+                        (...)
+                        § 16. Se for verificado que a reestimativa da receita e da despesa poderá resultar no não cumprimento da meta de resultado fiscal estabelecida na lei de
+                        diretrizes orçamentárias, o montante previsto no § 10 deste artigo poderá ser reduzido em até a mesma proporção da limitação incidente sobre o conjunto das
+                        despesas discricionárias.
+                        § 17. Considera-se equitativa a execução das programações de caráter obrigatório que atenda de forma igualitária e impessoal às emendas apresentadas,
+                        independentemente da autoria.
+                        § 18. Quando a transferência obrigatória do Estado para a execução da programação prevista no §10 deste artigo for destinada aos municípios, independerá da
+                        adimplência do ente federativo destinatário.
+                        § 19. A execução orçamentária e financeira das programações a que se refere o § 8° deste artigo será computada para fins de cumprimento dos
+                        percentuais mínimos de vinculações constitucionais.
+                        Art. 111-A. As emendas individuais impositivas apresentadas ao projeto de lei orçamentária anual poderão alocar recursos a Municípios por meio
+                        de:
+                        I – transferência especial; ou
+                        II – transferência com finalidade definida.
+                        § 1º Os recursos transferidos na forma do caput deste artigo não integrarão a receita dos Municípios para o cálculo dos limites da despesa com pessoal ativo e
+                        inativo e de endividamento do ente federado.
+                        § 2º É vedada, em qualquer caso, a aplicação dos recursos a que se refere o caput deste artigo no pagamento de:
+                        I – despesas com pessoal e encargos sociais relativas a ativos e inativos, e com pensionistas; e
+                        II – encargos referentes ao serviço da dívida.
+                        (...)
+                        § 7º Na transferência com finalidade definida a que se refere o inciso II do caput deste artigo, os recursos serão:
+
+                        I – vinculados à programação estabelecida na emenda individual impositiva ; e
+                        II – aplicados nas áreas de competência constitucional do Estado .
+
+
+         Portanto, os deputados estaduais podem indicar que os recursos sejam alocados aos municípios e utilizados em transferência especial e transferência com
+finalidade definida. Ressalta-se que, nos termos delimitados pela Constituição do Estado de Goiás as emendas individuais ao projeto de lei orçamentária serão de
+execução obrigatória independentemente de análise técnica (art. 111, § 12º).
+
+
+         Portanto, por esta mudança constitucional, que torna impositiva a execução das emendas individuais dos parlamentares ao orçamento Estadual, nos moldes
+previstos na Constituição do Estado de Goiás, parcela do valor deverá ser aplicada na área da saúde.
+
+        Fincadas estas premissas, passa-se a analisar o instrumento jurídico adequado a ser utilizado para viabilizar o repasse dos recursos financeiros destinados à
+entidade filantrópica sem fins lucrativos indicada pelo deputado estadual na emenda individual impositiva ao orçamento estadual com finalidade definida.
+
+
+                                                                                                [6]
+2.3. Da regulamentação do Fundo Estadual de Saúde – Lei Estadual nº 17.797/2012
+
+
+        No tocante ao Estado de Goiás, a Lei Estadual nº 17.797/2012, estabeleceu expressamente a autonomia administrativa, orçamentária e financeira para a
+gestão plena das ações e serviços de saúde no âmbito do Governo do Estado em suas inter-relações com pessoas jurídicas de direito público ou privado,
+observada a legislação vigente e desde que estejam voltadas exclusivamente à prestação ou execução de ações e serviços de saúde de interesse e
+competência do Estado de Goiás, com a garantia de acesso universal:
+
+
+                        Art. 1º Fica instituído o Fundo Estadual de Saúde (FES), instrumento de gestão dos recursos destinados ao financiamento das ações e dos serviços de
+                        saúde de competência estadual, vinculado à Secretaria de Estado da Saúde , de natureza contábil, financeira e orçamentária, com autonomia administrativa,
+                        orçamentária, financeira e gestão plena, conforme legislações e normas do Sistema Único de Saúde (SUS).
+
+                        § 1º O Fundo Especial de Saúde (FUNESA), instituído pela Lei estadual nº 9.593, de 10 de dezembro de 1984, e reestruturado por esta Lei, passa a ser
+                        denominado Fundo Estadual de Saúde (FES).
+
+                        § 2º Respeitadas as disposições das Leis federais nº 8.080, de 19 de setembro de 1990, e nº 8.142, de 28 de dezembro de 1990, da Lei estadual nº 16.140, de 2
+                        de outubro de 2007, e das demais normas aplicáveis, a autonomia administrativa, orçamentária e financeira abrange a competência para a gestão plena das
+                        ações e dos serviços públicos de saúde no âmbito do Governo do Estado e nas suas inter-relações:
+
+                        I – com os governos dos municípios goianos para o atendimento da política estadual de saúde ou das pactuações definidas no âmbito do SUS;
+
+                        II – com outros governos estaduais e municipais da Federação, no âmbito do SUS, para o atendimento de pactuações;
+
+                        III – com pessoas jurídicas de direito público ou privado, observada a legislação vigente e desde que estejam voltadas exclusivamente à prestação ou
+                        execução de ações e serviços de saúde de interesse e competência do Estado de Goiás, com a garantia de acesso universal.
+
+                        § 3º A administração das despesas correntes e de capital, necessárias ao atendimento das ações e dos serviços públicos de saúde , obedecerá aos objetivos,
+                        às diretrizes e metas contidas no Plano Estadual de Saúde, à classificação da despesa estabelecida pela Lei federal nº 4.320, de 17 de março de 1964, ao
+                        Plano Plurianual, à Lei de Diretrizes Orçamentárias e Lei Orçamentária Anual, bem como à Emenda Constitucional nº 29, de 13 de setembro de 2000, às Leis
+                        Complementares federais nº 101, de 4 de maio de 2000, e nº 141, de 13 de janeiro de 2012, à Lei federal nº 8.666, de 21 de junho de 1993 , à Lei
+                        Complementar nº 58, de 4 de julho de 2006, à Lei estadual nº 17.257, de 25 de janeiro de 2011, e às demais normas em vigor, e àquilo que for estabelecido
+                        em pactuações, acordos, contratos, convênios ou outros instrumentos congêneres.
+
+                        (...)
+
+                        Art. 4º Os recursos do FES serão destinados ao financiamento exclusivo de ações e serviços públicos de saúde , tendo em vista, especialmente, a
+                        implementação:
+
+                        (...)
+
+                        Art. 5º Para o custeio e o investimento necessários à realização das ações e dos serviços públicos de saúde nos municípios, serão os recursos do FES
+
+                                     Parecer Jurídico 672 (3671169)                           SEI 24.29.000004545-3 / pg. 4
+                      transferidos diretamente aos Fundos Municipais, de forma regular e automática, em conformidade com os critérios de transferência aprovados pelo
+                      respectivo Conselho Estadual de Saúde.
+
+                      § 1º O Plano Estadual de Saúde, aprovado pelo Conselho Estadual de Saúde, deverá explicitar a metodologia de alocação dos recursos estaduais, os critérios
+                      de transferência e a previsão anual de recursos aos municípios, pactuadas pelos gestores estaduais e municipais, em comissão intergestores bipartite, para o
+                      que serão levadas em consideração as necessidades em saúde da população, as dimensões epidemiológica, demográfica, socioeconômica e espacial, bem
+                      como a capacidade de oferta de ações e de serviços de saúde. §
+
+                      2º A criação de programas ou políticas estratégicas pela Secretaria de Estado da Saúde para fomentar o desenvolvimento ou a qualificação das condições de
+                      saúde no Estado deverá ser feita em conformidade com as normas do SUS, condicionada à existência de recursos orçamentários e financeiros.
+
+                      § 3º Para habilitar-se ao recebimento dos recursos segundo o disposto no caput deste artigo, deverá haver a comprovação da existência, no município, de
+                      Conselho de Saúde, Fundo de Saúde, Plano de Saúde e Relatório de Gestão, instituídos na forma da lei.
+
+                      Art. 6º Sem prejuízo das transferências obrigatórias, poderão os recursos do FES, observada a legislação vigente, ser repassados aos Fundos
+                      Municipais por meio de transferências voluntárias, adotados quaisquer dos meios formais previstos no inciso VI do art. 71 da Constituição Federal .
+                      (...)
+                      Art. 9º Compete ao FES gerir e administrar os recursos do SUS destinados à Secretaria Estadual da Saúde , bem como:
+                      (...)
+                      II – aplicá-los em conformidade com a Lei Orçamentária Anual , observadas as prioridades estabelecidas no Plano Estadual de Saúde, na Lei de Diretrizes
+                      Orçamentárias e no Plano Plurianual;
+                      (...)
+                      Art. 16. O Chefe do Executivo regulamentará esta Lei no prazo máximo de 90 (noventa) dias, contado de sua publicação .
+
+
+                                                                                                                   [7]
+         Ato contínuo e, nos termos do artigo 16 da Lei Estadual nº 17.797/2012, através do Decreto nº 7.824/2013 , referida lei foi regulamentada e, em seu
+artigo 8º, foi consignado que os recursos transferidos serão disponibilizados mediante critérios, programas e planos instituídos pela Secretaria de Estado de
+Saúde, através de portaria a ser editada pelo Secretário Estadual de Saúde. Veja-se:
+
+
+                      Art. 4º Os recursos do FES destinar-se-ão ao financiamento exclusivo de ações e serviços públicos de saúde, devendo as despesas respectivas atender ao
+                      disposto no art. 1º, §§ 2º e 3º, e art. 4º da Lei estadual nº 17.797, de 19 de setembro de 2012 , e ao disposto no art. 3º da Lei Complementar federal nº 141,
+                      de 13 de janeiro de 2012.
+                      (...)
+                      Art. 8º Ficam disciplinadas, nos termos dos arts. 19 a 21 da Lei Complementar federal nº 141, de 13 de junho de 2012, e arts. 5º e 6º da Lei estadual nº
+                      17.797, de 19 de setembro de 2012, as transferências de recursos de custeio e/ou de capital, na modalidade fundo a fundo, objetivando viabilizar
+                      repasses, inclusive regulares e automáticos, do FES aos Fundos Municipais de Saúde.
+                      § 1º Os recursos transferidos do FES para os Fundos Municipais serão disponibilizados mediante critérios, valores e parâmetros estabelecidos em
+                      políticas, programas e planos instituídos pela Secretaria de Estado da Saúde , respeitados o seu tempo de duração e a periodicidade dos repasses
+                      financeiros.
+                      § 2º Os recursos do FES serão transferidos direta e automaticamente, quando for o caso, aos Fundos Municipais, de acordo com programação e cronograma
+                      financeiros fixados por Portaria do Secretário de Estado da Saúde , independente de celebração de convênio ou instrumento congênere .
+                      (...)
+                      Art. 9º Os recursos financeiros de transferência fundo a fundo destinar-se-ão, exclusivamente, ao custeio e/ou investimento nas ações e serviços públicos
+                      de saúde, considerando a sua promoção, proteção e recuperação, nos três níveis de atenção, em conformidade com as políticas, os programas e os planos
+                      instituídos pela Secretaria de Estado da Saúde.
+                      § 1º Na aplicação dos recursos oriundos de transferências fundo a fundo, caberá ao Município:
+                      (...)
+                      VII – cumprir as metas e os indicadores definidos nas políticas, nos programas ou nos planos a que se referirem os recursos transferidos;
+                      VIII – prestar contas à Secretaria de Estado da Saúde acerca das políticas, dos programas ou dos planos a que fizer adesão, conforme critérios e
+                      regras a serem veiculados por meio de Portarias do Secretário de Estado da Saúde;
+
+
+        Desse modo, foi publicada no Diário Oficial do Estado de Goiás nº 24.187, de 20 de dezembro de 2023, a Portaria da Secretaria Estadual de Saúde
+GAB/SES-GO nº 2912, de 14 de dezembro de 2023 (que regulamentou o financiamento e a transferência voluntária fundo a fundo de recursos estaduais para as
+ações e os serviços de saúde, fls. 58/63) que, em seu artigo 34, revogou a Portaria nº 526/2019 – GAB/SES-GO (que anteriormente regulava os repasses fundo a
+fundo).
+
+
+2.4. Das exigências contidas na Portaria da Secretaria Estadual de Saúde GAB/SES-GO nº 2912/2023
+
+
+         A Portaria nº 2912/2023 – SES (que regulamentou o financiamento e a transferência voluntária fundo a fundo de recursos estaduais para as ações e os
+serviços de saúde), enumerou expressamente a instrução processual das transferências de recursos na modalidade Fundo a Fundo, bem como onde os recursos
+podem/devem ser investidos:
+
+
+                                                                                        Portaria 2912/2023 – SES
+
+                                                            Regulamenta o financiamento e a transferência voluntária fundo a fundo de recursos estaduais para as ações e os
+                                                            serviços de saúde
+
+                      O SECRETÁRIO DE ESTADO DA SAÚDE , no uso de suas atribuições, e considerando as normas e diretrizes do Sistema Único de Saúde - SUS,
+                      especialmente o disposto nos art. 198 da Constituição Federal; e arts. 17, III e 35, III, da Lei nº 8.080/1990;
+
+                      Considerando o art. 6º, da Lei Complementar nº 141/2012, o qual determina que os Estados devem investir, no mínimo, 12% (doze por cento) da arrecadação
+                      dos impostos a que se refere o art. 155 e dos recursos de que tratam o art. 157, a alínea a do inciso I e o inciso II do caput do art. 159, todos da Constituição
+                      Federal, deduzidas as parcelas que forem transferidas aos respectivos Municípios;
+                      Considerando o art. 19 e 20 da Lei Complementar nº 141/2012, que dispõe sobre transferência de recursos dos Estados para Municípios;
+
+                      Considerando a Lei Estadual nº 17.928/2012, que dispõe sobre normas suplementares de licitações e contratos pertinentes a obras, compras e serviços,
+                      bem como convênios, outros ajustes e demais atos administrativos negociais no âmbito do Estado de Goiás;
+
+
+                                   Parecer Jurídico 672 (3671169)                             SEI 24.29.000004545-3 / pg. 5
+                      Considerando o art. 1°, da Lei Estadual nº 17.797/2012, que institui o Fundo Estadual de Saúde (FES), instrumento de gestão dos recursos destinados
+                      ao financiamento das ações e dos serviços de saúde de competência estadual, vinculado à Secretaria de Estado da Saúde;
+
+                      Considerando o art. 8°, do Decreto nº 7.824/2013, que dispõe sobre as transferências fundo a fundo , mediante Portaria do Secretário de Estado da
+                      Saúde, do Fundo Estadual de Saúde a fundos municipais de saúde;
+
+                      RESOLVE:
+
+                      Art. 1º. Regulamentar o financiamento e a transferência voluntária fundo a fundo dos recursos estaduais para as ações e os serviços de saúde, que tem
+                      como objetivo ampliar e qualificar o acesso dos usuários aos serviços SUS por meio de unidades públicas ou unidades privadas de forma
+                      complementar.
+
+                      Art. 2º. Para os fins desta portaria, adotar-se-ão as definições da legislação estadual pertinente, às quais se acrescentam as seguintes:
+
+                      I - Cofinanciamento: auxílio financeiro destinado à prestação de serviço de média e alta complexidade de forma complementar ;
+
+                      II - Custeio: recursos correntes aplicados nas despesas com contratos de prestação de serviços e aquisição de materiais de consumo;
+
+                      III - Investimento: reforma, adequação e ampliação de unidades para execução de serviços de média e alta complexidade, além de aquisição de
+                      equipamentos e materiais permanentes para o seu funcionamento;
+
+                      Art. 3º. A Secretaria de Estado da Saúde disponibilizará, para execução dos Planos de Trabalho , recursos financeiros no valor de até R$ 2.000.000,00
+                      (dois milhões de reais) mensais, os quais serão apurados a partir de análise das metas de produção aprovadas no plano de trabalho e serão aplicados em:
+
+                      I - Cofinanciamento de serviços de média e alta complexidade;
+                      II - Custeio
+                      III - Investimento
+
+                      §1º. O repasse voluntário dependerá da aprovação do Plano de Trabalho devidamente justificado pela área técnica pertinente e ratificada pelo
+                      titular da pasta.
+
+                      §2º. Nos casos em que for considerada tecnicamente adequada a disponibilização de recursos para os itens não contemplados nos incisos I, II e III, essa só
+                      será possível mediante parecer técnico favorável autorizado pelo titular da pasta.
+
+                      §3º. Os recursos disponibilizados não poderão ser gastos com o estipulado no art. 4º da Lei Complementar nº. 141, de 13 de janeiro de 2012 além de
+                      ser vedado:
+
+                            I - realizar despesas a título de taxa de administração, de gerência ou similar;
+                            II - trespasse ou cessão da execução do objeto do repasse , exceto para as contratações necessárias à execução do plano de trabalho e observados os
+                            princípios da administração pública;
+                            III - pagar, a qualquer título, a servidor ou empregado público, integrante de quadro de pessoal de órgão ou entidade pública da
+                            administração direta ou indireta, por serviços de consultoria ou assistência técnica, salvo nas hipóteses previstas em leis específicas, compatíveis
+                            com a lei de diretrizes orçamentárias vigente;
+                            IV - alterar o objeto do repasse de forma a descaracterizá-lo;
+                            V - utilizar, ainda que em caráter emergencial, os recursos para finalidade diversa da estabelecida no instrumento;
+                            VI - realizar despesa em data anterior à vigência do instrumento ;
+                            VII - realizar despesa em data posterior à vigência do instrumento , salvo os pagamentos cujo fato gerador da despesa tenha ocorrido durante a
+                            vigência do instrumento pactuado;
+                            VIII - realizar despesas com publicidade , salvo a de caráter educativo, informativo ou de orientação social, da qual não constem nomes, símbolos ou
+                            imagens que caracterizem promoção pessoal e desde que previstas no Plano de Trabalho.
+
+                      §4º. Os recursos poderão ser gastos com a remuneração do pessoal próprio das entidades e com terceirizados contratados pelos órgãos das Administrações
+                      Públicas Estaduais e/ou Municipais, durante a vigência da parceria, compreendendo as despesas com pagamentos de impostos, contribuições sociais, Fundo
+                      de Garantia do Tempo de Serviço - FGTS, salários, férias, décimo terceiro salário, salários proporcionais, verbas rescisórias e demais encargos sociais e
+                      trabalhistas.
+
+
+        Outrossim, dita portaria previu que, sendo os beneficiários entidades privadas sem fins lucrativos pertencentes à gestão municipal, deverá ser firmado
+instrumento próprio de ajuste entre a entidade e o município, antes da celebração do Plano de Trabalho, o qual deverá instruir o processo de transferência
+fundo a fundo com o respectivo instrumento do ajuste. Veja-se:
+
+
+                      Art. 4º. Os recursos oriundos do financiamento e das transferências serão repassados do Fundo Estadual de Saúde aos Fundos Municipais de Saúde.
+
+                      §1º. Na hipótese das unidades assistenciais pertencerem à Gestão Estadual, o Estado celebrará a avença necessária para a transferência dos recursos.
+
+                      §2º. Sendo os beneficiários entidades privadas sem fins lucrativos, no caso da unidade assistencial pertencer a gestão municipal, deverá ser firmado
+                      instrumento próprio de ajuste entre a entidade e o município , antes da celebração do Plano de Trabalho , o qual deverá instruir o processo de
+                      transferência fundo a fundo com o respectivo instrumento do ajuste .
+
+
+         Assim, como neste parecer se analisa as entidades privadas sem fins lucrativos (unidades assistenciais) que pertencem à gestão municipal, deverá ser
+firmado instrumento próprio de ajuste entre a entidade e o município, antes da celebração do Plano de Trabalho. Outrossim, a análise da Portaria nº 2912/2023
+revela que foram estabelecidos requisitos de cumprimento obrigatório a serem atendidos pelos beneficiários dos recursos. São eles:
+
+
+                      Art. 6º. Os recursos financeiros, para cada transferência, serão movimentados em conta bancária específica, independente do município ser beneficiário de
+                      mais de um plano de custeio/cofinanciamento, em nome do respectivo Fundo de Saúde Municipal.
+
+                      §1º. O setor privado em caráter complementar , quando beneficiado dos repasses para ações e serviços de saúde de que trata esta portaria, também deverá
+                      apresentar conta bancária específica para o ajuste, em nome da entidade/instituição.
+
+                      §2º. Os recursos transferidos conforme esta Portaria deverão ser aplicados em instituição financeira, em até 30 dias após o recebimento, em fundo de
+
+
+                                   Parecer Jurídico 672 (3671169)                              SEI 24.29.000004545-3 / pg. 6
+              investimento de curto prazo ou operação de mercado aberto com lastro em títulos públicos, enquanto não forem utilizados na finalidade a que se
+              destinam.
+
+              §3º. As receitas financeiras auferidas na forma do caput e §2º deste artigo serão obrigatoriamente computadas a crédito do repasse e aplicadas,
+              exclusivamente, no objeto de sua finalidade.
+
+              §4º. As receitas financeiras oriundas dos rendimentos da aplicação no mercado financeiro não poderão ser computadas como contrapartida devida pelo
+              Fundo de Saúde Municipal e/ou Entidade beneficiada.
+
+              §5º. A contrapartida, quando houver, deverá ser depositada na conta bancária específica do convênio.
+
+              Art. 7º. Na hipótese do custo final dos investimentos serem inferiores ao montante dos recursos financeiros transferidos nos termos desta Portaria, os
+              valores remanescentes deverão retornar ao Fundo Estadual de Saúde.
+
+              Parágrafo único. Caso o custo final seja superior ao montante dos recursos financeiros transferidos, a respectiva diferença no valor deverá ser
+              custeada por conta da própria unidade ou do próprio ente federativo interessado.
+
+              Art. 8º. Fica estabelecido o prazo de até o 10º dia útil, após o Fundo Estadual de Saúde creditar os recursos na conta bancária do Fundo Municipal
+              de Saúde, para que os gestores efetuem o repasse dos incentivos financeiros aos estabelecimentos de saúde que prestarão assistência de forma
+              complementar ao SUS.
+
+              Parágrafo único. Caso o Fundo Municipal de Saúde não realize o repasse à instituição beneficiada no prazo acima determinado, a Administração
+              Estadual poderá promover o bloqueio do fundo municipal no sistema de administração financeira e orçamentária, suspender repasses futuros,
+              responsabilizar solidariamente os envolvidos e adotar medidas necessárias para reparar eventuais danos ao erário.
+
+              Art. 9º. O incentivo financeiro de que trata esta portaria para unidades de interesse observará o plano e os planejamentos estratégicos da SES-GO,
+              apurado a partir da análise das metas de produção aprovadas no plano de trabalho.
+
+              Parágrafo único. Nos casos em que for considerada tecnicamente adequada a disponibilização de recursos com valores superiores ao limite estipulado no
+              caput do artigo 3º, esta só será possível mediante parecer técnico favorável autorizado pelo titular da pasta.
+
+              Art. 10º. Nos casos de cofinanciamento de serviço de saúde as metas de produção serão estabelecidas no Plano de Trabalho homologado pela
+              Portaria, em atenção à complexidade e especificidade do serviço, objeto do respectivo financiamento.
+
+Também foram enumerados requisitos e documentos a serem apresentados pelos municípios e/ou instituições privadas beneficiadas:
+
+
+              Art. 11. Os Municípios de interesse que se enquadrarem no critério de financiamento e de transferências dos recursos estaduais para as ações e os serviços de
+              saúde, deverão apresentar solicitação que conterá, sempre que possível, a identificação dos estabelecimentos ou unidades de saúde a que se destinarão os
+              custos, a descrição do objeto e apresentação da justificativa.
+
+              § 1º A apresentação da solicitação deverá ser encaminhada com a seguinte documentação, no caso de custeio e cofinanciamento:
+
+                           I) Ofício do município e/ou da instituição beneficiada solicitando financiamento de ações de saúde Fundo a Fundo;
+
+                           II) Cópia dos documentos pessoais do Prefeito (RG e CPF), do endereço, da Ata de Posse e do Diploma, nos casos de fundos municipais;
+
+                           III) Cópia dos documentos pessoais do presidente (RG e CPF) ou quem o represente, do seu endereço, instrumento de nomeação, atos
+                           constitutivos da entidade e comprovação de que a pessoa que assinará o plano de trabalho detém competência para este fim específico
+                           (Art. 60, III, Lei 17.928/2012), nos casos de instituição privada;
+
+                           IV) Cópia dos documentos pessoais do Secretário Municipal de Saúde (RG e CPF), do endereço, e Decreto de nomeação ;
+
+                           V) Comprovante bancário de abertura de conta específica , em nome da Secretaria Municipal de saúde / Fundo Municipal de Saúde / da
+                           instituição privada;
+
+                           VI) Comprovação de adesão (Portaria, do Ministério da Saúde, de homologação de Gestão Plena do Sistema Municipal de Saúde) aos
+                           compromissos de gestão municipal estabelecidos nos termos da legislação vigente e/ou de outras políticas de gestão do SUS pactuadas na
+                           Comissão Intergestores Bipartite ou Comissão Intergestores Tripartite;
+
+                           VII) Apresentação do último Relatório Anual de Gestão - RAG publicado pelo município;
+
+                           VIII) Comprovação do cumprimento do conteúdo do art. 7º da Lei Complementar Federal nº 141, de 13 de janeiro de 2012, relativamente à
+                           aplicação do percentual mínimo de gastos em saúde, por meio da alimentação do Sistema de Informação sobre Orçamento Público em Saúde
+                           (SIOPS).
+
+              § 2º No caso de investimento em equipamento ou materiais permanentes , além dos documentos dos parágrafos 1º:
+
+                           I) 03 (três) orçamentos.
+
+              § 3º No caso de investimento em obras , além dos documentos do parágrafo primeiro e, atendendo aos parâmetros técnicos da Resolução Normativa Nº
+                                                                      [8]
+              7/2022 do Tribunal de Contas do Estado de Goiás             (que estabelece os parâmetros técnicos para os estudos preliminares, o termo de referência, o
+              anteprojeto e os projetos básico e executivo, à luz da Lei Federal nº 8.666, de 21 de junho de 1993, Lei Estadual nº 17.928, de 27 de dezembro de 2012, Lei
+              Federal nº 13.303, de 30 de junho 2016 e da Lei Federal nº 14.133, de 1º de abril de 2021 ) no que couber ou outra que vier substituí-la, a seguinte
+              documentação:
+
+                           I) Projeto arquitetônico aprovado pela Vigilância Sanitária do município, ou pela Superintendência de Vigilância em Saúde da SES, quando for
+                           o caso;
+                           II) Projetos complementares das disciplinas de terraplanagem, fundação, estrutura, instalações elétricas e cabeamento estruturado, instalações
+                           hidro sanitárias, bem como projetos de proteção e prevenção e combate a incêndio, proteção contra descargas atmosféricas, acessibilidade,
+                           luminotécnica, pressurização, climatização, drenagem, paisagismo, interiores, entre outros necessários para execução dos serviços.
+                           III) planilha orçamentária;
+                           IV) Memorial Descritivo;
+                           V) Memorial de Cálculo;
+
+
+                           Parecer Jurídico 672 (3671169)                           SEI 24.29.000004545-3 / pg. 7
+                                   VI) ART dos Projetos e da elaboração do Orçamento;
+                                   VII) Cronograma Físico - Financeiro;
+
+                      § 4º No caso de investimento em obras, caberá à Superintendência de Infraestrutura - SUINFRA fazer a análise documental da documentação constante
+                      do parágrafo anterior.
+
+                      § 5º A análise documental não terá por objetivo avaliar a concepção técnica do projeto apresentado, cabendo a responsabilidade técnica pelos projetos e
+                      demais documentos técnicos exclusivamente a seus autores.
+
+                      § 6º No caso de custeio, além dos documentos do parágrafo 1º :
+
+                                   I) Planilha de custos constando os seguintes campos: item, quantidade, valor unitário e valor total.”
+
+
+        Destaca-se que a portaria exige que a solicitação inicial da entidade interessada seja protocolada pelo gestor municipal na SES-GO e encaminhada ao
+gabinete do Secretário de Estado de Saúde. Observa-se:
+
+
+                      Art. 12. A solicitação inicial da entidade interessada deverá ser protocolada pelo gestor municipal na SES-GO e encaminhada ao gabinete do Secretário
+                      de Estado da Saúde, o qual remeterá à Subsecretaria de Vigilância e Atenção à Saúde para avaliação de viabilidade.
+
+                      § 1º A Subsecretaria de Vigilância e Atenção à Saúde encaminhará os autos à Superintendência de Regulação, Controle e Avaliação para avaliar a
+                      demanda da regulação, em seguida remeterá à Gerência de Redes de Atenção para análise quanto ao papel e importância do estabelecimento em questão nas
+                      redes de prioritária e/ou outras e após, à Superintendência de Políticas e Atenção Integral à Saúde - SPAIS para avaliação de políticas de saúde.
+
+                      § 2º Verificada a inviabilidade do plano , a Superintendência de Políticas e Atenção Integral à Saúde devolverá o processo à Subsecretaria de
+                      Vigilância e Atenção à Saúde - SPAIS para formalização de tal inviabilidade e, em sequência, remeterá ao Gabinete do Secretário para notificar o
+                      município solicitante, encerrando assim a demanda.
+
+                      § 3º Após a análise técnica, sendo viável a solicitação, a Superintendência de Políticas e Atenção Integral à Saúde realizará tratativas junto ao município
+                      sobre as ofertas de serviço para instrução do plano de trabalho. Em seguida, os autos serão remetidos à Superintendência de Monitoramento dos
+                      Contratos de Gestão e Convênios para precificação do plano, devolvendo os autos à Superintendência de Políticas e Atenção Integral à Saúde para
+                      validação de tal precificação, emissão da requisição de despesas e posteriormente encaminhado à Superintendência de Planejamento - SUPLAN para
+                      verificar a disponibilidade orçamentária.
+
+                      § 4º Versando o plano de trabalho sobre obras, equipamentos e/ou materiais permanentes, além da manifestação da Superintendência de Políticas e
+                      Atenção Integral à Saúde, deverá ser emitido parecer técnico complementar pela Superintendência de Infraestrutura - SUINFRA quanto à viabilidade
+                      técnica do pleito;
+
+                      § 5º Na indisponibilidade de orçamento a SUPLAN dará ciência à área técnica interessada e solicitará a suplementação orçamentária, se for o caso.
+
+                      § 6º Em caso de orçamento disponível, a Superintendência de Planejamento - SUPLAN indicará a dotação orçamentária que suportará a despesa, em
+                      seguida remeterá o processo para a Superintendência de Gestão Integrada - SGI para inclusão da documentação de execução orçamentária e financeira.
+
+                      § 7º Após a juntada dos documentos, os autos serão encaminhados à Superintendência de Gestão Integrada - SGI que elaborará e publicará a Portaria
+                      homologatória do plano de trabalho e promoverá os repasses dos recursos na modalidade fundo a fundo.
+
+                      § 8º Após a publicação da portaria , o processo será encaminhado à Superintendência de Monitoramento dos Contratos de Gestão e Convênios -
+                      SUPECC para acompanhar as prestações de contas do cumprimento das metas estabelecidas no Plano.
+
+                      § 9º Caberá à Superintendência de Gestão Integrada, através da Gerência de Contratos e Convênios, a instrução processual, elaboração e publicação
+                      no DOE da Portaria que homologará o Plano de Trabalho do ajuste.
+
+                      Art. 13. Cada Superintendência deverá se manifestar no prazo de 15 (quinze) dias úteis, a contar do recebimento do expediente ou processo.
+
+                      Art. 14. O Secretário de Estado da Saúde , por ato discricionário, autorizará a execução ou determinará o sobrestamento por período não superior a 2 (dois)
+                      anos.
+
+                      § 1º. Caso entenda necessário, antes de autorizar a execução do plano de trabalho , o Secretário poderá solicitar a manifestação da Procuradoria
+                      Setorial, que se restringirá aos aspectos da legalidade , recomendando, se for o caso, a realização de diligências necessárias ao saneamento do processo.
+
+                      § 2º. Em havendo o sobrestamento do processo, ao final do prazo assinalado pelo Secretário, os autos serão remetidos às áreas técnicas para reanálise e
+                      manutenção ou modificação das manifestações já emitidas, em peça devidamente fundamentada.
+
+                      § 3º. Em sendo remetido o processo instruído com o plano de trabalho , pela segunda vez, ao Secretário, este autorizará a sua execução caso todas as
+                      manifestações precedentes sejam favoráveis, ou determinará o seu arquivamento, observada a conveniência e oportunidade.
+
+
+        Ressalta-se que a prestação de contas dos recursos recebidos deve ser efetivada pela entidade da sociedade civil em conformidade com os artigos 15 a
+24 da Portaria nº 2912/2023 – SES.
+
+
+         Noutro aspecto, acerca da vigência da Portaria homologatória do plano de trabalho esta deve observar as disposições fincadas no instrumento de
+repasse, e as regras abaixo enumeradas:
+
+
+                      Art. 25. A Portaria que homologa o Plano de Trabalho entrará em vigor conforme determinado no instrumento , a partir do mês de sua publicação no
+                      Diário Oficial do Estado.
+
+                      Parágrafo único. A transferência dos recursos será executada enquanto vigorar a portaria que homologa o plano de trabalho.
+
+                      Art. 26. Sobrevindo indisponibilidade financeira no curso da execução do Plano de Trabalho, devidamente atestada pela unidade administrativa, que ocasione
+                      o atraso na liberação dos recursos, a vigência da portaria homologatória deverá ser prorrogada de ofício pela concedente, limitada a 12 (doze) meses
+                      para o pagamento das parcelas restantes e, após este prazo, persistindo a indisponibilidade financeira, a Portaria será extinta, devendo o Convenente prestar
+
+
+                                   Parecer Jurídico 672 (3671169)                           SEI 24.29.000004545-3 / pg. 8
+                      contas de todo valor recebido.
+
+                      Parágrafo único. Nos casos de extinção da portaria após sua prorrogação e, não sendo realizados todos os repasses, somente será devido o pagamento
+                      remanescente ao Convenente referente aos serviços comprovadamente prestados dentro da vigência da primeira Portaria que homologou o Plano de Trabalho.
+
+                      Art. 27. A vigência da portaria homologatória, em casos de não conclusão do objeto , poderá ser prorrogada por até 2 (dois) períodos, limitados a 24
+                      (vinte e quatro) meses.
+
+                      §1º. A referida prorrogação fica condicionada à solicitação do beneficiário do recurso até 90 (noventa) dias antes de concluída a sua vigência ; ao
+                      parecer técnico favorável e à autorização, por ato discricionário, do Secretário de Estado da Saúde.
+
+                      §2º. No caso de não haver pedido de prorrogação, do parecer técnico ser desfavorável ou de não haver autorização do Secretário de Saúde, deverá o
+                      beneficiado prestar contas do que fora executado ao fim da vigência do instrumento.
+
+                      § 3º. Em caso de decurso do prazo da vigência sem que tenha havido o repasse integral das parcelas, em decorrência de culpa exclusiva do Convenente, a
+                      portaria poderá ser prorrogada por período limitado às parcelas restantes, condicionada à aceitação da justificativa pelo Secretário de Saúde.
+
+                      Art. 28. Versando o plano de trabalho sobre cofinanciamento , poderá o beneficiado requerer renovação da pactuação, devendo apresentar novo plano de
+                      trabalho e planilha detalhada com custos unitários mensais e anuais atualizados.
+
+                      §1º. A referida renovação fica condicionada à solicitação do beneficiário do recurso até 90 (noventa) dias antes de concluída a sua vigência ; ao parecer
+                      técnico favorável quanto ao alcance satisfatório das metas; e à autorização, por ato discricionário, do Secretário de Estado da Saúde.
+
+                      §2º. A Superintendência de Monitoramento de Contratos de Gestão e Convênio emitirá relatório de execução do plano 2 (dois) meses antes do fim da sua
+                      vigência e encaminhará à Superintendência de Regulação, Controle e Avaliação em Saúde para manifestar sobre a possibilidade de renovação, seguindo os
+                      ritos do artigo 12 desta portaria.
+
+                      Art. 29. Decorrendo o prazo de vigência de que versa o artigo 25, não ocorrendo a execução orçamentária e financeira e desde que não se trate da
+                      indisponibilidade prevista no artigo 26, a portaria homologatória será extinta e deverá ser realizada a respectiva prestação de contas pelo beneficiário
+
+
+        Por fim, foram também estabelecidas regras acerca da conclusão, denúncia, rescisão ou extinção do instrumento nos artigos 30 a 33.
+
+
+        Destarte, importante asseverar nos termos do artigo 5º da Portaria nº 2912/2023, na realização dos gastos, o gestor de entidades privadas sem fins
+lucrativos ao utilizar os recursos públicos deverá observar o princípio da economicidade na aquisição do equipamento ou contratação do serviço, sendo
+necessário, como requisito mínimo, a realização de cotação prévia de preços antes da celebração do contrato:
+
+
+                      Art. 5º. Na realização dos gastos, o gestor de entidades privadas sem fins lucrativos com os recursos oriundos desta Portaria deverá observar o
+                      princípio da economicidade na aquisição do equipamento ou contratação do serviço, sendo necessário, como requisito mínimo, a realização de
+                      cotação prévia de preços antes da celebração do contrato.
+
+
+       Sobre o ponto, colaciona-se o Parecer Consulta exarado pelo tribunal Pleno do Tribunal de Contas do Estado de Minas Gerais – TCM/MG publicado
+             [9]
+em 27/10/2023 que corrobora o que determina a Portaria. Veja-se:
+
+                      EMENTA: CONSULTA. ENTIDADES PRIVADAS SEM FINS LUCRATIVOS. BENEFICIÁRIAS DE RECURSOS PÚBLICOS. AQUISIÇÕES.
+                      COMPRAS. CONTRATAÇÕES DE SERVIÇOS. REALIZAÇÃO DE COTAÇÃO DE PREÇOS . OBSERVÂNCIA DOS PRINCÍPIOS DA
+                      ADMINISTRAÇÃO PÚBLICA.
+                      As entidades privadas sem fins lucrativos beneficiárias de recursos públicos, por meio de convênios, acordos, ajustes e outros instrumentos
+                      congêneres não precisam licitar. Devem, porém, em suas aquisições, compras e contratações de serviços com recursos públicos, realizar, no mínimo,
+                      adequada cotação de preços e observar os princípios da Administração Pública, notadamente os da impessoalidade, economicidade e moralidade.
+
+        Portanto, tem-se que o plano de trabalho deve ser minuciosa e criteriosamente elaborado pelas entidades privadas sem fins lucrativos em estrita
+observância aos requisitos e condicionantes enumerados pela Portaria nº 2912/2023 – SES/GO, sendo sua aprovação devidamente justificada pela área técnica
+e ratificada pelo titular da pasta.
+
+
+         Por fim, ressalta-se que a homologação do Plano de Trabalho que dará origem à Portaria homologatória do plano de trabalho que, posteriormente,
+viabilizará o repasse dos recursos na modalidade Fundo a Fundo será efetivada por órgãos vinculados ao Estado de Goiás, conforme dispõe os artigos 9º a 14 da
+Portaria 2912/2023 – SES/GO, cabendo à Secretaria Municipal de Saúde de Goiânia apenas firmar o termo de compromisso (instrumento de ajuste) para
+viabilizar o repasse do recurso do Fundo Estadual de Saúde ao Fundo Municipal de Saúde de forma vinculada à instituição privada sem fins lucrativos (Emenda
+Parlamentar Impositiva de transferência com finalidade definida).
+
+
+2.5. Da legislação a ser observada à elaboração e celebração do termo de compromisso
+
+
+        Preliminarmente, observa-se o que dispõe a Lei Federal nº 14.133/2021 sobre convênios e instrumentos congêneres:
+
+
+                      Art. 184. Aplicam-se as disposições desta Lei, no que couber e na ausência de norma específica , aos convênios, acordos, ajustes e outros instrumentos
+                      congêneres celebrados por órgãos e entidades da Administração Pública, na forma estabelecida em regulamento do Poder Executivo federal .
+
+
+         Como a Secretaria de Saúde do Estado de Goiás editou ato normativo específico que regulamentou como deve ser elaborado o plano de trabalho para fins
+de transferência de recursos recebidos do Fundo de Saúde do Estado de Goiás - FES advindos de transferência derivada de Emenda Parlamentar Impositiva à Lei
+Orçamentária Anual – LOA ao Fundo Municipal de Saúde – FMS para instituições filantrópicas e sem fins lucrativos contratualizadas para complementar o Sistema
+único de Saúde – SUS (Portaria nº 2912, de 14 de dezembro de 2023), este será o normativo legal a ser observado neste parecer.
+
+
+                                   Parecer Jurídico 672 (3671169)                         SEI 24.29.000004545-3 / pg. 9
+         Sobre o tema, importante que seja observado, além das exigências contidas na Portaria nº 2912/2023 acima colacionada, o Decreto Estadual nº 10.410,
+                            [10]
+de 08 de fevereiro de 2024       (que dispõe sobre os procedimentos e os prazos para a operacionalização das emendas parlamentares individuais no exercício de
+2024 e sobre os requisitos de tramitação, adesão, superação de impedimentos técnicos e celebração de convênios e congêneres, em atendimento ao disposto nos §§
+8º a 12 do art. 111 da Constituição estadual) que enumera condições e requisitos. Veja-se:
+
+
+                      Art. 1º Este Decreto dispõe sobre os procedimentos e os prazos para a operacionalização das emendas parlamentares individuais e sobre os requisitos de
+                      tramitação, adesão, superação de impedimentos técnicos e celebração de convênios e congêneres , no que couber, em atendimento aos §§ 8º a 12 do art.
+                      111 da Constituição estadual e às disposições da Lei estadual nº 22.087 (Lei de Diretrizes Orçamentárias – LDO de 2024), de 5 de julho de 2023, e da Lei
+                      estadual nº 22.536 (Lei Orçamentária Anual – LOA de 2024), de 9 de janeiro de 2024.
+
+                                                                                                                                                      [11]
+                      § 1º Este Decreto considera como emendas as alocações orçamentárias constantes do Anexo V da Lei estadual nº 22.536, de 2024           .
+
+                      § 2º Cabe aos órgãos setoriais e aos autores de emendas a estrita observância das diretrizes e dos procedimentos estabelecidos pela Secretaria de Estado de
+                      Relações Institucionais – SERINT quanto à destinação, à indicação, à priorização e à execução das alocações orçamentárias referidas no § 1º deste artigo.
+
+                      Art. 2º Este Decreto considera:
+
+                      I – beneficiário: órgão ou entidade da administração pública direta ou indireta do Estado e dos municípios, consórcio público, organização da sociedade
+                      civil ou serviço social autônomo indicados por autores de emendas para o recebimento de recursos do Orçamento Fiscal e da Seguridade Social do
+                      Estado de Goiás;
+
+                      II – indicação de beneficiários de emendas individuais: procedimento pelo qual o autor determinará, por ofício, os beneficiários de suas emendas, seus
+                      respectivos valores e ordem de prioridade para a execução orçamentária e financeira;
+                      III – requisitos mínimos de adesão, tramitação e celebração : situações ou eventos de ordem fática ou legal que condicionem a execução da programação
+                      orçamentária, preservado o estabelecido no § 12 do art. 111 da Constituição estadual, e possam ser superados com ou sem a necessidade de remanejamento
+                      de programações orçamentárias;
+                      IV – medida saneadora: procedimento pelo qual os autores indicarão medidas para a superação do não atendimento aos requisitos mínimos;
+                      V – alteração orçamentária de emendas individuais : é a alteração da programação orçamentária de emenda, por meio de ofício, em que é manifesta a
+                      concordância ou a solicitação do autor, conforme os procedimentos e os prazos de alterações orçamentárias estabelecidos neste Decreto;
+                      VI – proponente: beneficiário que manifeste interesse em receber recursos oriundos de emendas;
+                      VII – concedente: órgão ou entidade da administração pública estadual direta ou indireta responsável pela transferência de recursos, pela verificação da
+                      conformidade financeira, pelo acompanhamento da execução e pela avaliação do cumprimento do objeto do instrumento;
+                      VIII – proposta de trabalho: peça processual inicial para a manifestação formal dos proponentes com a descrição do objeto, a justificativa, a indicação
+                      do público– alvo, a estimativa dos recursos do concedente e da contrapartida e as informações relativas à capacidade técnica e gerencial do proponente;
+                      IX – plano de trabalho: peça processual integrante dos instrumentos que evidencia o detalhamento do objeto, da justificativa, dos cronogramas
+                      físico e financeiro, do plano de aplicação das despesas, também as informações da conta corrente específica, dos partícipes e dos seus
+                      representantes;
+                      X – cláusula suspensiva: condição suspensiva que é prevista na celebração de convênio ou congêneres e suspende os efeitos do instrumento até que seja
+                      cumprida determinada condição pelo proponente;
+                      XI – ordem de prioridade: delimitação decorrente da ordem de prioridade estabelecida pelo autor das emendas individuais em função dos limites disponíveis
+                      para empenho; e
+                      XII – usuário externo: é a pessoa física autorizada a acessar ou atuar em determinados processos administrativos no Sistema Eletrônico de Informações –
+                      SEI, independentemente de vinculação a determinada pessoa jurídica, para peticionamento e intimação eletrônicos, visualização de processos e assinatura de
+                      contratos, convênios, termos, acordos e outros documentos congêneres.
+
+                      (...)
+
+                      Art. 4º São requisitos de tramitação, adesão e celebração de convênios e congêneres:
+
+                      I – o nome, o endereço da sede, o endereço eletrônico institucional e o número de inscrição no Cadastro Nacional de Pessoas Jurídicas – CNPJ quando se
+                      tratar de instituição pública, bem como o endereço residencial do responsável que assinará o instrumento;
+
+                      II – a razão social, o endereço físico, o endereço eletrônico e o número de inscrição no CNPJ quando se tratar de entidade privada sem fins lucrativos ,
+                      bem como a transcrição do objeto social da entidade atualizado, a relação nominal igualmente atualizada dos dirigentes da entidade com os respectivos
+                      endereços, além do número e do órgão expedidor tanto da carteira de identidade quanto do Cadastro de Pessoas Físicas – CPF;
+
+                      III – a compatibilidade do objeto proposto com o programa do órgão ou da entidade executora ;
+
+                      IV – a pertinência temática entre o objeto proposto e a finalidade institucional da entidade beneficiária;
+
+                      V – a apresentação de proposta ou plano de trabalho ou apresentação dentro dos prazos previstos;
+
+                      VI – a realização de complementação ou ajustes solicitados em proposta ou plano de trabalho, bem como a realização de complementação ou ajustes
+                      dentro dos prazos previstos;
+
+                      VII – o valor priorizado suficiente para a execução orçamentária da proposta ou do plano de trabalho;
+
+                      VIII – a indicação da instituição financeira, acompanhada de extrato bancário, para o recebimento e a movimentação de recursos de transferências
+                      especiais pelo ente beneficiário;
+
+                      IX – o atendimento ao objeto da programação orçamentária com recursos suficientes ao valor da dotação aprovada para o exercício financeiro;
+
+                      X – a declaração de que os recursos orçamentários e financeiros são suficientes à conclusão do empreendimento ou de etapa útil com a funcionalidade
+                      que permita o imediato usufruto dos benefícios pela sociedade;
+
+                      XI – a observância da legislação aplicável ou da compatibilidade das despesas com a política pública setorial e com os critérios técnicos que a
+                      consubstanciam;
+
+                      XII – a compatibilidade e a conformidade das solicitações conforme os modelos de ofícios e planilha de priorização a serem disponibilizados pela
+                      SERINT;
+
+                      XIII – outras informações e documentos complementares a serem disponibilizados pela SERINT; e
+
+                                  Parecer Jurídico 672 (3671169)                           SEI 24.29.000004545-3 / pg. 10
+                      XIV – outros requisitos necessários devidamente justificados.
+
+                      Parágrafo único. É vedada a celebração dos instrumentos de que trata este artigo com entidades privadas, exceto com entidades filantrópicas e sem fins
+                      lucrativos, como estabelece o § 2º do art. 199 da Constituição federal.
+
+
+     Noutro aspecto, destaca-se que o Tribunal de Contas dos Municípios do Estado de Goiás, quando da edição da Instrução Normativa nº 0009/2023 –
+TCM/GO autorizou a utilização de minutas elaboradas pelo Poder Executivo Federal observadas as adequações necessárias. Veja-se:
+
+                      Art. 1º Esta Instrução Normativa (IN), que orienta os gestores municipais, dispõe sobre a formalização, a instrução e a apresentação dos procedimentos de
+                      contratação e de execução contratual nos municípios goianos.
+
+                      Art. 2º A sigla LLC, utilizada nesta Instrução Normativa (IN), identifica a Lei de Licitações e Contratos e se refere à Lei nº 14.133, de 1º de abril de 2021 .
+                      (...)
+                      Art. 5º Os jurisdicionados deverão atender, entre outras condições, as ações do artigo 19 da LLC , a saber:
+                      (...)
+                      IV - instituir, com auxílio dos órgãos de assessoramento jurídico e de controle interno, modelos de minutas de editais, de termos de referência, de contratos
+                      padronizados e de outros documentos, admitida a adoção das minutas do Poder Executivo Federal por todos os entes federativos , observada a sua
+                      adequação no que couber;
+
+
+                                                                                                                                         [12]
+       Assim, será utilizada para fins de parâmetro para elaboração do termo de compromisso as minutas aprovadas pela União para convênio    , com as
+adequações necessárias.
+
+
+3. Do procedimento e checklist - instrução dos autos para celebração de termo de compromisso para repasse de recurso derivado de emenda parlamentar
+impositiva estadual via transferência fundo a fundo (FES ao FMS) às entidades privadas sem fins lucrativos beneficiadas
+
+
+       A celebração do instrumento congênere (termo de compromisso) não dispensa a observância de um procedimento formal prévio, com a apuração e
+comprovação dos requisitos e condicionantes necessários à sua formalização. Isto posto, os autos do processo administrativo devidamente autuado, protocolado e
+numerado para celebração de termo de compromisso deve ser instruído com os seguintes documentos:
+
+
+                      a) manifestação da área técnica que certifique que o caso concreto se amolda aos termos do presente parecer;
+
+                      b ) juntada do presente parecer referencial em cada um dos autos administrativos que tenha como objeto a celebração de termo de
+                      compromisso para transferência de recursos financeiros repassados pelo Fundo Estadual de Saúde de Goiás provenientes de Emenda
+                      Parlamentar individual Estadual de natureza impositiva com finalidade definida à Lei Orçamentária Anual ao Fundo Municipal de Saúde de
+                      Goiânia que tenha como beneficiária entidades filantrópicas e sem fins lucrativos que atuem de forma complementar ao Sistema Único de
+                      Saúde – SUS;
+
+                      c) Deve ser juntado o convênio/contrato que ateste que a entidade está contratualizada para prestação de serviços complementares
+                      ao SUS/Goiânia (integrada ao SUS);
+
+                      d) solicitação/requerimento da instituição filantrópica beneficiada que deve estar acompanhada dos seguintes documentos:
+
+                                   a) ofício do Gabinete do parlamentar estadual em que conste/informe a emenda impositiva a LOA/Goiás, seu respectivo número
+                                       e a finalidade definida;
+                                   b) juntada da Portaria nº 2912/2023 - SES/GO;
+                                   c) plano de trabalho elaborado em estrita observância às exigências e condicionantes contidas na Portaria nº 2912/2023 SES/GO de
+                                       acordo com o objeto (cofinanciamento – custeio – investimento);
+                                   d) manifestação favorável da área técnica competente da SMS/Goiânia acerca do plano de trabalho apresentado pela entidade;
+                                   e ) manifestação favorável do Gestor da SMS/Goiânia (Secretário Municipal de Saúde) ratificando e assinando o plano de trabalho
+                                        apresentado;
+                                   f ) Estatuto social atualizado que contenha cláusula prevendo que, em caso de dissolução ou extinção, o patrimônio remanescente será
+                                        destinado à entidade sem fins lucrativos congêneres ou a entidades públicas; ata da assembleia que designou os administradores,
+                                        ata/termo de posse dos atuais dirigentes e documentos pessoais do gestor da entidade ( comprovação de que a pessoa que assinará
+                                        o termo de compromisso detém competência para este fim, tais como RG; CPF; comprovante de endereço) ;
+                                   g) Comprovante de registro no Cadastro Nacional de Estabelecimentos de Saúde (CNES);
+                                   h) Declaração comprometendo-se a submeter-se à regulação instituída pelo gestor e a avaliações sistemáticas pela gestão do SUS e ao Sistema
+                                        Nacional de Auditoria (SNA) e seus componentes, no âmbito do SUS, apresentando toda documentação necessária, quando solicitado;
+                                   i) Certidão de regularidade jurídica e trabalhista;
+                                   j) Certidão de regularidade fiscal quanto aos tributos federais, estaduais e municipais, e contribuições previdenciárias federais e dívida ativa da
+                                        União, nos termos do art. 195, § 3º, da Constituição Federal, comprovada pela Certidão Negativa de Débitos relativos a Créditos Tributários
+                                        Federais e à Dívida Ativa da União, e certidão negativa de créditos Estaduais e municipais com validade conforme a certidão;
+                                   k) Certidão que ateste a regularidade no pagamento de contribuições para o Fundo de Garantia do Tempo de Serviço – FGTS, nos termos dos
+                                        arts. 68, inciso IV, e 184 da Lei nº 14.133, de 2021, comprovada pelo Certificado de Regularidade do FGTS, com validade conforme o
+                                        certificado;
+                                   l) Declaração do gestor administrativo da entidade de que a prestação de contas de recursos anteriormente recebidos está regular devendo a área
+                                        técnica efetivar consulta para aferir a veracidade da declaração;
+                                   m ) declaração do representante legal de que não possui impedimento no Cadastro de Entidades Privadas Sem Fins Lucrativos Impedidas –
+                                        CEPIM, no Transferegov.br;
+                                   n ) certidão negativa referente ao Cadastro Nacional de Condenações Cíveis por Ato de Improbidade Administrativa e Inelegibilidade,
+                                        supervisionado pelo Conselho Nacional de Justiça;
+                                   o) comprovante de abertura de conta bancária específica vinculada ao instrumento, aberta em instituição financeira oficial e registrada com o
+                                        número de inscrição ativa no CNPJ da unidade de referência/convenente, acompanhada de extrato bancário, para o recebimento e a
+                                        movimentação de recursos de transferências especiais pelo ente beneficiário;
+                                   p) declaração de que a entidade não tem como dirigente agente político do Poder Executivo, Legislativo ou Judiciário ou do Ministério Público,
+                                        dirigente de órgão ou de entidade da administração pública de qualquer esfera de governo; ou cônjuge, companheiro ou parente em linha
+                                        reta, colateral ou por afinidade, até o segundo grau, daqueles referidos anteriormente;
+
+
+
+                                  Parecer Jurídico 672 (3671169)                            SEI 24.29.000004545-3 / pg. 11
+                                   q ) declaração que ateste corpo de dirigentes não contém pessoas que tiveram, nos últimos cinco anos, atos julgados irregulares por decisão
+                                        definitiva do Tribunal de Contas da União e do Tribunal de Contas dos Municípios do Estado de Goiás, em decorrência das hipóteses
+                                        previstas no inciso III do caput do art. 16 da Lei nº 8.443, de 16 de julho de 1992 ;
+                                   r ) declaração de que em suas relações anteriores com o município de Goiânia não incorreu em : omissão no dever de prestar contas,
+                                        descumprimento injustificado na execução do objeto dos instrumentos, desvio de finalidade na aplicação dos recursos transferidos,
+                                        ocorrência de dano ao erário e prática de outros atos ilícitos na execução dos instrumentos.
+
+
+        Após a celebração do termo de compromisso com a SMS/Goiânia, a solicitação inicial da entidade interessada deverá ser protocolada pelo gestor
+municipal na SES-GO devendo a solicitação ser instruída com o termo de compromisso devidamente assinado, publicado e vigente juntamente com o plano
+de trabalho para ser analisado e aprovado pela SES/GO e, ato contínuo a documentação será encaminhada ao gabinete do Secretário de Estado da Saúde, o qual
+remeterá à Subsecretaria de Vigilância e Atenção à Saúde para avaliação de viabilidade (Art. 4º, § 2º, c/c art. 12 da Portaria nº 2912/2023 - SES/GO).
+
+
+        Em sendo aprovado e publicada a Portaria de homologação do plano de trabalho pela SES/GO (transferência do recurso de emenda parlamentar
+impositiva na modalidade Fundo a Fundo) e determinada a transferência do recurso do FES ao FMS este deve ser repassado no máximo até o 10º dia útil
+após o Fundo Estadual de Saúde creditar os recursos na conta bancária do Fundo Municipal de Saúde, sob pena de a Administração Estadual promover o
+bloqueio do fundo municipal no sistema de administração financeira e orçamentária, suspender repasses futuros, responsabilizar solidariamente os envolvidos e
+adotar medidas necessárias para reparar eventuais danos ao erário (Art. 8º e parágrafo único da Portaria nº 2912/2023), devendo o processo eletrônico ser
+instruído ainda com os documentos abaixo enumerados para viabilizar o repasse do recurso:
+
+
+                       a) juntada do plano de trabalho homologado pela SES/GO constando o número do processo na SES;
+
+                       b) Juntada do diário oficial do Estado de Goiás com a publicação da Portaria de homologação do plano de trabalho apresentado pela instituição à
+                           Secretaria Estadual de Saúde do Estado de Goiás SES/GO, nos termos exigidos pela Portaria nº 2912/2023 SES/GO;
+
+                       c) Juntada do comprovante de efetivação do repasse do valor do fundo estadual de saúde ao fundo municipal de saúde;
+
+                       d) Juntada de documento expedido pela Diretoria Financeira da SMS que ateste/comprove que o recurso adentrou Fundo Municipal de Saúde;
+
+                       e) solicitação financeira autorizada e assinada pelo gestor da SMS, nota de movimentação financeira e orçamentaria e extrato com o pré-empenho
+                           do valor;
+
+
+        Alerta-se que cabe a área técnica competente da Secretária Municipal de Saúde conferir toda a documentação acima enumerada que deve ser
+juntada ao processo eletrônico administrativo autuado para viabilizar o repasse do recurso.
+
+
+4. Considerações finais
+
+
+       No que concerne à viabilidade de repasse/transferência de recurso em exercício diverso, alerta-se que, sobre o tema, deve ser observado as orientações e
+apontamentos lançados no Parecer nº 229/2023-PEAJ, no que diz respeito a possibilidade de execução das emendas impositivas no exercício imediatamente
+subsequente, desde que o valor tenha sido empenhado e conste em restos a pagar no exercício anterior.
+
+
+       Por fim, ressalta-se que a eficácia dos instrumentos fica condicionada à publicação do respectivo extrato no Diário Oficial do Município, que será
+providenciada pela unidade de referência/concedente, no prazo de até 10 (dez) dias úteis a contar de sua assinatura, bem como deve ser dada ciência da celebração
+do instrumento ao Conselho Municipal de Saúde de Goiânia.
+
+
+       Finalmente, importante analisar a vedação contida no artigo 73, inciso VI, letra “a”, da Lei Federal nº 9.504/1997 ( que estabelece normas para as eleições),
+Eleições Municipais 2024 que abaixo se transcreve:
+
+
+                       Art. 73. São proibidas aos agentes públicos, servidores ou não, as seguintes condutas tendentes a afetar a igualdade de oportunidades entre candidatos nos
+                       pleitos eleitorais:
+
+                       (...)
+                       VI - nos três meses que antecedem o pleito:
+                       a) realizar transferência voluntária de recursos da União aos Estados e Municípios , e dos Estados aos Municípios, sob pena de nulidade de pleno
+                       direito, ressalvados os recursos destinados a cumprir obrigação formal preexistente para execução de obra ou serviço em andamento e com cronograma
+                       prefixado, e os destinados a atender situações de emergência e de calamidade pública;
+
+
+       Frise-se que a Lei Eleitoral refere-se às transferências voluntárias da União aos Estados e Municípios, e dos Estados aos Municípios, sem fazer referência às
+entidades privadas. O Tribunal de Contas da União, ao enfrentar a temática no Acórdão 287/2016-Plenário (Relator Ministro José Mucio Monteiro - Boletim de
+Jurisprudência 114/TCU), especificamente em relação ao repasse de recursos voluntários advindos de emendas parlamentares individuais na Lei Orçamentária
+Anual da União aos Estados e Municípios, fincou as seguintes premissas:
+
+
+                       RELATÓRIO DE LEVANTAMENTO. ANÁLISE DAS ALTERAÇÕES ORÇAMENTÁRIAS DECORRENTES DA OBRIGATORIEDADE DE
+                       EXECUÇÃO DAS EMENDAS PARLAMENTARES INDIVIDUAIS AO ORÇAMENTO DA UNIÃO. NECESSIDADE DE OBSERVÂNCIA DO
+                       DISPOSTO NO ART. 73, INCISO VI, ALÍNEA "A", DA LEI 9.504/1997 (LEI ELEITORAL). FALTA DE REGULAMENTAÇÃO DE CRITÉRIOS
+                       ESSENCIAIS À EXECUÇÃO ORÇAMENTÁRIA E FINANCEIRA DAS EMENDAS PARLAMENTARES INDIVIDUAIS E DA AUTORIZAÇÃO
+                       CONSTITUCIONAL PARA A TRANSFERÊNCIA DE RECURSOS PELA UNIÃO AOS DEMAIS ENTES FEDERADOS. RECOMENDAÇÕES AO
+                       MINISTÉRIO DO PLANEJAMENTO, ORÇAMENTO E GESTÃO. CIÊNCIA AO MINISTRO-CHEFE DA CASA CIVIL DA PRESIDÊNCIA DA
+                       REPÚBLICA, AO PRESIDENTE DA COMISSÃO MISTA DE PLANOS, ORÇAMENTOS PÚBLICOS E FISCALIZAÇÃO DO CONGRESSO
+
+
+
+                                   Parecer Jurídico 672 (3671169)                          SEI 24.29.000004545-3 / pg. 12
+                        NACIONAL, AO PRESIDENTE DA CÂMARA DOS DEPUTADOS E AO PRESIDENTE DO CONGRESSO NACIONAL. SUBSÍDIO AO EXAME DAS
+                        CONTAS DE GOVERNO DE 2015. ARQUIVAMENTO.
+
+
+        Inobstante, embora o acordão do TCU tenha sido genérico, destaca-se que nas condutas vedadas previstas nos arts. 73 a 78 da Lei das Eleições imperam os
+princípios da tipicidade e da legalidade estrita, devendo a conduta corresponder exatamente ao tipo previsto na lei (REspe nº 626-30/DF, Rel. Min. Maria
+Thereza de Assis Moura, DJe 4.2.2016).
+
+
+        Nesse sentido, o caso analisado neste referencial é de transferência de recursos voluntários do Estado por meio de emenda parlamentar impositiva a
+LOA/Goiás às instituições filantrópicas e sem fins lucrativos sendo que o Município é apenas o intermediário (recebe o recurso do FES no FMS e repassa à
+entidade privada sem fins lucrativos).
+
+
+         Nessa linha de raciocínio, tem-se que a liberação de emendas parlamentares não constituiu, por si, prática ilegal e apta a caracterizar ato abusivo, pois não
+está adstrita à discricionariedade da Chefia do Executivo, uma vez que consiste em ato impositivo (obrigatório) por força de disposição expressa da Constituição do
+Estado de Goiás e da Lei Orçamentária do Estado.
+
+
+        O paradigma que ora se analisa não transfere recursos entre as unidades da federação, mas sim entre a administração pública e entidades
+filantrópicas sem fins lucrativos que complementam o Sistema Único de Saúde – SUS/Goiânia, nos termos autorizados pelo artigo 199, § 1º, da
+Constituição Federal.
+
+
+         A proibição de transferência voluntária de recursos no trimestre anterior ao pleito só ocorre entre os entes federados assinalados. Assim, inexiste óbice legal
+ao repasse de verbas públicas a entidades privadas, como associações e fundações.
+
+
+         Com efeito, a liberação de emendas parlamentares não se enquadra dentro da proibição legal, dado o seu caráter impositivo aliado ao fato de não
+consistirem em transferência direta aos Municípios, o que afasta a incidência da vedação contida no art. 73, VI, a, da Lei nº 9.504, de 1997. Ora, a norma eleitoral
+não pode sofrer alargamento por meio de interpretação extensiva. Nesse sentido, colaciona-se entendimentos do Tribunal Superior Eleitoral. Veja-se:
+
+
+                        “[...] Conduta vedada. Transferência voluntária de recursos dos estados aos municípios. Art. 73, VI, a, da Lei nº 9.504/97. Violação à decisão na
+                        Consulta-TSE nº 1.062. Não-configuração. [...] 1. A transferência de recursos do governo estadual a comunidades carentes de diversos municípios
+                        não caracteriza violação ao art. 73, VI, a, da Lei nº 9.504/97, porquanto os destinatários são associações, pessoas jurídicas de direito privado . 2. A
+                        regra restritiva do art. 73, VI, a , da Lei nº 9.504/97 não pode sofrer alargamento por meio de interpretação extensiva de seu texto [...]” (Ac. de 9.12.2004 no
+                        AgRgRcl nº 266, rel. Min. Carlos Velloso.)
+
+                        (...)
+
+                        “Eleições Suplementares 2018 [...] Governador e vice–governador. Conduta vedada e abuso do poder político. [...] 6. Compra de apoio político por meio de
+                        emendas parlamentares e convênios 6.1. Na linha da jurisprudência firmada nesta Corte Superior, ‘ A assinatura de convênios e o repasse de recursos
+                        financeiros a entidades privadas para a realização de projetos na área da cultura, do esporte e do turismo não se amoldam ao conceito de
+                        distribuição gratuita previsto no art. 73, § 10, da Lei nº 9.504/97, sobretudo quando os instrumentos preveem a adoção de contrapartidas por parte
+                        das instituições’ [...] 6.2. Assim como concluiu o Tribunal a quo , a liberação de emendas parlamentares não se enquadra na proibição legal, dado o
+                        seu caráter impositivo e ao fato de não consistir em transferência direta aos municípios, o que afasta a incidência da vedação contida no art. 73, VI,
+                        a , da Lei nº 9.504/97 . 6.3. Na espécie, conforme ressaltado no voto condutor do acórdão regional, não é possível extrair, apenas dos elementos juntados aos
+                        autos, a demonstração clara e segura de que as declarações de apoio de prefeitos e lideranças regionais estavam condicionadas à liberação ou promessa de
+                        liberação de recursos financeiros. [...]”
+                        (Ac. de 6.5.2021 no RO-El nº 060038425, rel. Min. Tarcisio Vieira de Carvalho Neto.)
+
+
+        Portanto, a transferência de recursos a pessoas jurídicas de direito privado, filantrópicas e sem fins lucrativos, para atividade de apoio ou fomento não
+encontra vedação, porque não se identifica com a vedação de transferência voluntária de recursos, está vedada apenas quando realizada pelo Estado tendo como
+beneficiário os municípios (art. 73, VI, "a", Lei 9.504/1997).
+
+
+        Ademais, importante asseverar que a saúde não espera e, mesmo em período eleitoral, continua sendo o eixo estruturante da Constituição Federal o
+princípio da dignidade da pessoa humana. Nesse sentido, não havendo vedação expressa, bem como por se tratar de recursos destinados à promoção da
+saúde e da vida, eventual interpretação pela limitação se mostra contrária à lógica jurídica sistêmica vigente no ordenamento.
+
+
+        Sobre o tema, traz-se como reforço argumentativo, o Estado de Minas Gerais. Atuando exemplarmente para pacificar o tema, a Assembleia Legislativa do
+                                                                                                                               [13]
+Estado de Minas Gerais – ALMG promulgou as Emendas à Constituição do Estado de Minas Gerais nº 100/2019 e 114/2023                   que permite o repasse de
+emendas parlamentares a hospitais filantrópicos mesmo em anos eleitorais. A mudança evita que o financiamento dessas instituições seja afetado em períodos de
+eleições. Observa-se:
+
+
+                        Art. 160 – Os projetos de lei relativos a plano plurianual, às diretrizes orçamentárias, ao orçamento anual e a crédito adicional serão apreciados pela
+                        Assembleia Legislativa, observado o seguinte:
+                        (...)
+                        § 4º - As emendas individuais apresentadas ao Projeto de Lei do Orçamento Anual serão aprovadas no limite de 2% (dois por cento) da receita corrente líquida
+                        realizada no exercício anterior ao do encaminhamento do projeto, sendo que 50% (cinquenta por cento) desse percentual será destinado a ações e serviços
+                        públicos de saúde, ressalvado o disposto no art. 159 do Ato das Disposições Constitucionais Transitórias.
+                        (...)
+                        § 17 – Nos três meses a que se refere o inciso VI do art. 73 da Lei Federal nº 9.504, de 30 de setembro de 1997 , poderão ser executadas, abrangendo
+                        o empenho, a liquidação e o pagamento, as programações relativas às ações de apoio à manutenção de unidades de saúde, inclusive as decorrentes
+
+
+                                    Parecer Jurídico 672 (3671169)                            SEI 24.29.000004545-3 / pg. 13
+                         de emendas individuais ou de blocos e bancadas, com destinação de recursos correntes para manutenção de entidades públicas e privadas .
+                         • (Parágrafo acrescentado pelo art. 2º da Emenda à Constituição nº 96, de 26/7/2018.)
+                         • (Parágrafo com redação dada pelo art. 1º da Emenda à Constituição nº 100, de 4/9/2019.)
+                         § 20 – É permitido, mesmo em ano eleitoral, desde que a execução de seu objeto não envolva a distribuição gratuita de bens e valores, o repasse de
+                         recursos públicos vinculados à execução de convênios, contratos e demais instrumentos de parceria para:
+                         I - hospitais filantrópicos;
+                         II - Associações de Pais e Amigos dos Excepcionais - Apaes;
+                         III - asilos;
+                         IV - demais organizações da sociedade civil.
+                         • (Parágrafo acrescentado pelo art. 1º da Emenda à Constituição nº 114, de 20/11/2023.)
+
+                         § 21 – É vedada, mesmo em ano eleitoral, a recusa do repasse de recursos na hipótese prevista no § 20 , bem como a recusa da prática dos atos
+                         necessários a sua concretização, uma vez que tal hipótese não envolve distribuição gratuita de bens, valores ou benefícios, não se configurando como
+                         impedimento de ordem técnica que inviabilize a execução orçamentária e financeira de programações orçamentárias originárias de emendas
+                         parlamentares impositivas.
+                         • (Parágrafo acrescentado pelo art. 1º da Emenda à Constituição nº 114, de 20/11/2023.)
+
+
+        Noutro aspecto, há de ressaltar que este tema é controverso, havendo entendimentos em sentido contrário – Parecer exarado por membro da
+                                                        [14]
+Procuradoria Geral do Estado de Santa Catarina              :
+
+
+                         Parecer n. 442/2019. Procurador do Estado Evandro Régis Eckel
+                         EMENTA: Emendas parlamentares impositivas. Natureza de transferência voluntária. Entendimento do Tribunal de Contas da União. Submissão
+                         ao art. 73 da Lei no 9.504/97. Condutas vedadas aos agentes públicos nas campanhas eleitorais. 1. Transferências voluntárias aos Municípios, mediante
+                         convênios ou instrumentos congêneres, nos quais haja previsão de contrapartida. Possibilidade, observadas as restrições constantes do art. 73, VI, “a”.
+                         Ausência de restrição após a realização das eleições. Vedação do inciso VI limitada aos três meses que antecedem o pleito. 2. Transferências voluntárias,
+                         por meio de emendas parlamentares impositivas, a pessoas jurídicas de direito privado sem fins lucrativos, no ano eleitoral, como os hospitais
+                         filantrópicos, os bombeiros voluntários e as APAEs. Possibilidade, exceto nos três meses que antecedem o pleito . Situações não abrangidas pela
+                         alínea “a” do inciso VI e que não se amoldam ao conceito de “distribuição gratuita” contido no § 10 do art. 73.
+
+
+         Assim, tendo em vista que a emenda parlamentar individual impositiva está carimbada com finalidade definida às instituições filantrópicas e sem
+fins lucrativos, atuando o município como mero repassador do recurso, entende-se, a princípio, que não se aplica a vedação contida no artigo 73, inciso VI,
+letra “a”, da Lei Federal nº 9.504/1997 (cf. TSE, ARCL nº 266, Acórdão de 09/12/2004, relator Ministro Carlos Mário da Silva Velloso; e REspe nº 16.040,
+                                                                          [15]
+Acórdão de 11/11/1999, relator Ministro Walter Ramos da Costa Porto           ).Sobre o ponto, a AGU alerta que deve ser efetivada a verificação prévia, caso a caso,
+se a transferência de recursos não afeta a igualdade entre os candidatos ao pleito eleitoral, sob pena de poder ser considerada ilícita, o que sujeitaria o ato
+                                                                                                     [16]
+administrativo e o agente público às sanções prescritas no art. 22 da Lei Complementar nº 64, de 1990     .
+
+
+        De todo modo, foi aberto o sei n. 24.6.000004939-5, com a finalidade de consulta à unidade especializada desta PGM sobre o tema (PEAJ), de modo que
+eventual alteração do entendimento ora exposto será comunicado à SMS.
+
+
+        Portanto, tendo em vista a desnecessidade de análise individualizada de cada um dos processos de celebração de termo de compromisso, as
+considerações jurídicas apresentadas e requisitos necessários enumerados na presente manifestação deverão ser adotadas pela SMS nos demais casos
+análogos. Ressalta-se que eventual dúvida sobre algum caso específico ou acerca da interpretação ou aplicação de normas deverá ser objeto de consulta
+específica e objetiva.
+
+
+5. Conclusão
+
+
+        Por todo exposto, observados os preceitos da legislação vigente, os apontamentos acima enumerados, opina-se pela viabilidade jurídica de celebração de
+termo de compromisso para transferência de recursos financeiros advindos do Fundo Estadual de Saúde provenientes de Emenda Parlamentar individual de natureza
+impositiva com finalidade definida à LOA/Goiás de deputados estaduais do Fundo Municipal de Saúde da Secretaria de Saúde de Goiânia para entidades
+filantrópicas e sem fins lucrativos que complementam o Sistema Único de Saúde - SUS, dispensada a análise individualizada pela Procuradoria-Geral do Município
+de Goiânia, consoante art. 53, § 5º, da Lei n. 14.133/2021, desde que respeitadas todas as condicionantes jurídicas apresentadas neste Parecer Referencial e:
+
+
+        a) A instrução processual ocorra de acordo com o checklist presente no item 3 deste opinativo;
+
+
+        b) Sejam observadas as considerações finais lançadas no item 4 desta manifestação;
+
+
+        c) deverá ser adotada a minuta de termo de compromisso que consta no Anexo I da presente manifestação.
+
+
+        Saliente-se, nesse ponto, que a análise jurídica individualizada do termo de compromisso será dispensada desde que a Administração ateste, de forma
+expressa, que o caso concreto se amolda aos termos da presente manifestação jurídica referencial e adote, se for o caso, a minuta padronizada do termo de
+compromisso.
+
+
+        Repisa-se que eventual dúvida sobre algum caso específico ou acerca da interpretação ou aplicação de normas deverá ser objeto de consulta
+singular e objetiva, com a delimitação do(s) ponto(s) a ser(em) elucidado(s).
+
+
+        De todo modo, salienta-se que o presente exame limitou-se aos aspectos jurídicos, não competindo adentrar na análise de aspectos técnicos e da
+
+                                     Parecer Jurídico 672 (3671169)                         SEI 24.29.000004545-3 / pg. 14
+conveniência e oportunidade que ficam a cargo dos Órgãos competentes deste Município.
+
+
+        Cumpre anotar que o “parecer não é ato administrativo, sendo, quando muito, ato de administração consultiva, que visa a informar, elucidar, sugerir
+providências administrativas a serem estabelecidas nos atos de administração ativa” . (Celso Antônio Bandeira de Mello, “Curso de Direito Administrativo”,
+Malheiros Ed., 13ª. ed., p. 377). Ou seja, trata-se de ato meramente opinativo.
+
+
+        É o parecer. Isto posto, submeto a presente manifestação à apreciação superior.
+
+
+        Procuradoria Especializada em Assuntos Administrativos, data da última assinatura.
+
+
+
+
+                                                                         ANA PAULA NOÉ
+                                                                      Procuradora do Município
+
+
+                                                               ALEXANDRE BORGES RABELO
+                                                          Subprocurador-Chefe de Assuntos Administrativos
+
+
+                                                                 ISADORA DE SOUZA SANTOS
+                                                           Procuradora-Chefe de Assuntos Administrativos
+
+
+
+
+                                                                       ANEXO I
+                                                           MINUTA DO TERMO DE COMPROMISSO
+
+                                                                            Observações:
+
+1) os espaços sublinhados devem ser preenchidos pelo órgão/entidade CONCEDENTE;
+
+2) entre parênteses estão as informações que devem ser preenchidas;
+
+3) em alguns casos, foi incluído nota explicativa quanto a determinado ponto que merece atenção do órgão/entidade concedente.
+
+
+
+                                                             TERMO DE COMPROMISSO N° / 2024.
+
+
+
+                                                      Termo de Compromisso que entre si celebram o MUNICÍPIO DE GOIÂNIA, com interveniência da Secretaria
+                                                      Municipal de Saúde - SMS, e ____________________________________, com a finalidade de transferir
+                                                      recursos financeiros advindos do Fundo Estadual de Saúde (FES) provenientes de Emenda Parlamentar
+                                                      Individual de natureza impositiva à Lei Orçamentária Anual para entidades filantrópicas e sem fins lucrativos
+                                                      que complementam o Sistema Único de Saúde – SUS.
+
+
+O MUNICIPIO DE GOIANIA, com interveniência da SECRETARIA MUNICIPAL DE SAÚDE DE GOIÂNIA/FUNDO MUNICIPAL DE SAÚDE , com
+sede na Av. do Cerrado, nº 999 Park Lozandes - CEP: 74884-900, Goiânia-Go, inscrito no CNPJ/MF sob o n.º 37.623.352/0001-03, neste ato representado por seu
+titular, (...), com poderes constituídos por meio do Decreto n°. xxxxx de xxxx, doravante denominada simplesmente COMPROMITENTE (UNIDADE
+REPASSADORA/CONCEDENTE), e do outro lado (nome do Entidade), associação civil de direito privado filantrópica e sem fins lucrativos, habilitada a
+complementar o Sistema Único de Saúde – SUS (Convênio nº ____/_____), inscrita no CNPJ/MF sob o nº _________________________, com sede na
+__________________________,           em    Goiânia/GO,    CEP:________,       doravante        denominada COMPROMISSÁRIA               (UNIDADE         DE
+REFERÊNCIA/CONVENENTE), neste ato representada pelo(a) (designação do dirigente da entidade), (nome do dirigente), brasileiro(a), portador(a) do RG nº
+_______, inscrito(a) no CPF/MF sob o nº ______, residente e domiciliado(a)_______________________, __________________________, em Goiânia/GO,
+CEP:________, celebram o presente instrumento para repasse de recursos derivados de emenda parlamentar estadual impositiva com finalidade definida, conforme
+as cláusulas e condições seguintes:
+
+
+                                   Parecer Jurídico 672 (3671169)                     SEI 24.29.000004545-3 / pg. 15
+FUNDAMENTO DO INSTRUMENTO: O presente instrumento decorre da Emenda Parlamentar Impositiva nº XXX à Lei Orçamentária Anual do Estado de Goiás (Lei
+ordinária Estadual nº XXX//2024) do(a) Deputado(a) Estadual XXXX com finalidade definida que dispõem sobre o repasse financeiro na modalidade fundo a fundo (FES ao
+FMS), conforme documentos contidos no processo eletrônico administrativo SEI nº xxxx, que contém o Plano de Trabalho assinado/ratificado pelo Secretário
+Municipal de Saúde a ser apresentado à SES/GO para fins de aprovação e homologação por meio de Portaria homologatória da SES/GO (sob condição suspensiva) à
+transferência dos recursos do Fundo Estadual de Saúde ao Fundo Municipal de Saúde e posterior repasse à entidade privadas sem fins lucrativos pertencente à
+gestão municipal. O ajuste tem como fundamento a Lei Estadual nº 17.797/2012, o artigo 8º do Decreto Estadual nº 7.824/2013 c/c a Portaria nº 2912/2023
+GAB/SES-GO (que regulamentou o financiamento e a transferência voluntária fundo a fundo de recursos estaduais para as ações e serviços de saúde).
+
+ 1. CLÁUSULA PRIMEIRA – DO OBJETO
+
+1.1 Constitui objeto do presente Termo de Compromisso a transferência de recursos financeiros do Fundo Municipal de Saúde de Goiânia (FMS) à entidade
+filantrópica sem fins lucrativos que presta serviços assistenciais ao SUS/Goiânia para (cofinanciamento - custeio – investimento) das ações e dos serviços de saúde,
+advindos do Fundo de Saúde do Estado de Goiás (FES) derivados de emenda parlamentar estadual impositiva com finalidade definida.
+
+ Nota Explicativa 1: O preenchimento deve ser efetivado em conformidade com a finalidade (objeto) definida na emenda parlamentar e especificada no plano de
+ trabalho (cofinanciamento - custeio – investimento).
+
+ 2. CLÁUSULA SEGUNDA – DO PLANO DE TRABALHO
+
+2.1. O detalhamento dos objetivos, metas e etapas de execução com os respectivos cronogramas e o plano de aplicação dos recursos financeiros, devidamente
+justificados, para o período de vigência do termo de compromisso, constam no plano de trabalho e respectivos projetos técnicos anexos ao plano de trabalho que
+passam a fazer parte integrante e indissociável deste termo de compromisso independente de transcrição.
+2.2. A eficácia do Termo de Compromisso está condicionada à apresentação, análise favorável e aprovação do Plano de Trabalho pela Secretaria Estadual
+de Saúde de Goiás, que ocorrerá com a publicação da Portaria homologatória da SES/GO no Diário Oficial do Estado de Goiás.
+2.2.1. O prazo para a apresentação do plano de trabalho e seus anexos pelo Município de Goiânia na SES/GO é de 15 (quinze) dias, contados após a assinatura deste
+Termo de Compromisso.
+2.3. A UNIDADE DE REFERÊNCIA/CONVENENTE, desde já, reconhece e dá sua anuência de que a não aprovação do plano de trabalho pela SES/GO,
+implicará a rescisão de pleno direito deste Termo de Compromisso, independentemente de notificação.
+2.4. Eventuais ajustes realizados durante a execução do objeto integrarão o Plano de Trabalho, desde que sejam submetidos e aprovados previamente pela
+autoridade competente (SES/GO) e que não haja alteração do objeto e desde que seja aprovado e homologado pela Secretaria Estadual de Saúde de Goiás
+SES/GO, através de Portaria homologatória de prorrogação do Secretário Estadual de Saúde a ser publicada no Diário Oficial do Estado de Goiás que
+determine a transferência do recurso na modalidade fundo a fundo.
+
+ 3. CLÁUSULA TERCEIRA – DOS DEVERES DOS PARTÍCIPES
+
+Sem prejuízo do constante nas demais Cláusulas deste instrumento, são obrigações dos partícipes:
+
+3.1 – Compete à SECRETARIA MUNICIPAL DE SAÚDE DE GOIÂNIA - SMS:
+a) Efetuar o repasse à UNIDADE DE REFERÊNCIA dos recursos financeiros constantes do Plano de Trabalho, de acordo com o cronograma de desembolso, a
+depender da liberação dos recursos pelo Fundo Estadual de Saúde de Goiás;
+b) Repassar em até 10 (dez) dias úteis, após a liberação do Fundo Estadual de Saúde, os recursos à UNIDADE DE REFERÊNCIA.
+
+3.2 – Compete à UNIDADE DE REFERÊNCIA:
+a) Executar e fiscalizar o objeto pactuado de acordo com o Plano de Trabalho e o Termo de Referência ( ou projeto básico) aceitos, aprovados e homologados pela
+SES/GO, aplicando os recursos financeiros exclusivamente no (cofinanciamento - custeio – investimento) dos serviços de assistência à saúde;
+b) Manter atualizada a escrituração contábil específica dos atos e fatos relativos à execução deste Termo, para fins de fiscalização, de acompanhamento e de
+avaliação dos resultados obtidos;
+c) Aplicar os recursos recebidos por intermédio do termo exclusivamente para pagamento de despesas constantes do plano de trabalho ou para aplicação financeira;
+d) Adotar todas as medidas necessárias à correta execução deste Termo, devendo o regulamento do financiamento e das transferências obrigatórias dos recursos
+estaduais (contrapartidas estaduais) para as ações e os serviços de saúde atender às normas de organização do SUS e normas técnicas pertinentes;
+e) Assegurar, na sua integralidade, a qualidade técnica dos projetos e da execução dos produtos e serviços estabelecidos nos instrumentos, em conformidade com as
+normas brasileiras e os normativos dos programas, ações e atividades;
+f) Garantir a existência de infraestrutura, utilidades, pessoal e licenças necessários à instalação e disponibilização dos equipamentos adquiridos;
+g) Apresentar documentos de titularidade dominial da área de intervenção, licenças e aprovações de projetos emitidos pelo órgão ambiental competente, órgão ou
+entidade da esfera municipal, estadual, distrital ou federal, bem como concessionárias de serviços públicos, quando couber, nos termos da legislação aplicável;
+h) Submeter previamente a SES/GO qualquer proposta de alteração do Plano de Trabalho aceito, na forma definida neste instrumento, observadas as vedações
+relativas à execução das despesas;
+i) Manter e movimentar os recursos financeiros de que trata este instrumento em conta bancária específica, aberta em instituição financeira oficial, inclusive os
+resultantes de eventual aplicação financeira, bem assim aqueles oferecidos como contrapartida, aplicando-os, na conformidade do Plano de Trabalho e,
+exclusivamente, no cumprimento do seu objeto, observadas as vedações constantes neste instrumento relativas à execução das despesas;
+j) Realizar o procedimento de compras e contratações, sob sua inteira responsabilidade, observada a legislação vigente, com observância ao princípio da
+economicidade na aquisição do equipamento ou contratação do serviço, sendo necessário, como requisito mínimo, a realização de cotação prévia de preços antes da
+celebração do contrato;
+k) Prever que a responsabilidade pela qualidade dos materiais e serviços executados ou fornecidos é da empresa contratada para esta finalidade, inclusive a
+promoção de readequações, sempre que detectadas impropriedades que possam comprometer a consecução do objeto ajustado;
+l) Inserir cláusula no contrato destinado à execução do instrumento para que a empresa contratada permita o livre acesso dos servidores da SES/GO, SMS e dos
+órgãos de controle interno e externo do Estado de Goiás e do Município de Goiânia, bem como dos funcionários da mandatária e do apoiador técnico, aos
+documentos e registros contábeis das empresas contratadas;
+l) Executar e fiscalizar os trabalhos necessários à consecução do objeto, observando prazos e custos;
+m) Determinar a correção de vícios detectados que possam comprometer a fruição do objeto;
+n) Manter os documentos relacionados ao instrumento pelo prazo de 5 (cinco) anos, contados da data de aprovação da prestação de contas final;
+o) Facilitar o monitoramento e o acompanhamento da SES/GO e SMS, permitindo-lhe efetuar visitas in loco e fornecendo, sempre que solicitado, as informações e
+os documentos relacionados com a execução do objeto deste termo, especialmente no que se refere ao exame dos contratos celebrados;
+p) Permitir o livre acesso de servidores da SES/GO, SMS e dos órgãos de controle interno e externo do Estado de Goiás e do Município de Goiânia, a qualquer
+tempo e lugar, aos processos, documentos e informações referentes a este termo, bem como aos locais de execução do respectivo objeto;
+q) Apresentar a prestação de contas dos recursos recebidos por meio deste termo de compromisso, no prazo e forma estabelecidos neste instrumento;
+r) Apresentar todo e qualquer documento comprobatório de despesa efetuada à conta dos recursos deste termo, a qualquer tempo e a critério da SES/GO e da SMS
+sujeitando-se, no caso da não apresentação no prazo estipulado na respectiva notificação, ao mesmo tratamento dispensado às despesas comprovadas com
+documentos inidôneos ou impugnados, nos termos estipulados neste Termo de Compromisso;
+s) Operar, manter e conservar adequadamente o patrimônio público gerado pelos investimentos decorrentes do termo de compromisso, de modo a assegurar a
+sustentabilidade do projeto e atender as finalidades sociais às quais se destina;
+t) Instaurar processo administrativo apuratório, inclusive processo administrativo disciplinar, quando constatado o desvio ou malversação de recursos públicos,
+irregularidade na execução do contrato ou gestão financeira do termo de compromisso, comunicando tal fato imediatamente à SES/GO e à SMS;
+u) Disponibilizar, em seu sítio oficial na internet ou, na sua falta, em sua sede, em local de fácil visibilidade, consulta ao extrato do instrumento ou outro
+
+
+                                  Parecer Jurídico 672 (3671169)                     SEI 24.29.000004545-3 / pg. 16
+instrumento utilizado, contendo, pelo menos, o objeto, a finalidade, os valores e as datas de liberação e o detalhamento da aplicação dos recursos, bem como as
+contratações realizadas para a execução do objeto pactuado;
+v) Exercer, na qualidade de contratante, a fiscalização sobre o contrato de execução ou fornecimento; e
+x) Obedecer às regras e diretrizes de acessibilidade na execução do objeto do instrumento, em conformidade com as leis, normativos e orientações técnicas que
+tratam da matéria e adotar todas as medidas necessárias à correta execução deste Termo de compromisso.
+
+4. CLÁUSULA QUARTA – DA UTILIZAÇÃO DOS RECURSOS
+
+4.1. Os recursos transferidos, enquanto não forem utilizados na finalidade a que se destinam, deverão ser aplicados em instituição financeira, em até 30 dias após o
+recebimento, em fundo de investimento de curto prazo ou operação de mercado aberto com lastro em títulos públicos, , enquanto não forem utilizados na finalidade a
+que se destinam;
+4.2. As receitas financeiras auferidas na forma do item 4.1 serão obrigatoriamente computadas a crédito do repasse e aplicadas, exclusivamente, no objeto de sua
+finalidade.
+4.3. As receitas financeiras oriundas dos rendimentos da aplicação no mercado financeiro não poderão ser computadas como contrapartida devida pelo Fundo de
+Saúde Municipal e/ou Entidade beneficiada.
+4.4. Na hipótese do custo final dos investimentos serem inferiores ao montante dos recursos financeiros transferidos nos termos da Portaria, os valores
+remanescentes deverão retornar ao Fundo Estadual de Saúde (FES) e caso o custo final seja superior ao montante dos recursos financeiros transferidos, a respectiva
+diferença no valor deverá ser custeada por conta da própria unidade assistencial.
+4.5. Ao final da vigência deste Termo ou em caso de rescisão ou denúncia, o saldo dos recursos repassados e seus rendimentos deverão ser restituídos ao FES.
+4.6. Os recursos disponibilizados não poderão ser gastos com o estipulado no art. 4º da Lei Complementar nº. 141, de 13 de janeiro de 2012 além de ser
+vedado:
+I – realizar despesas a título de taxa de administração, de gerência ou similar;
+II – trespasse ou cessão da execução do objeto do repasse, exceto para as contratações necessárias à execução do plano de trabalho e observados os princípios da
+administração pública;
+III – pagar, a qualquer título, a servidor ou empregado público, integrante de quadro de pessoal de órgão ou entidade pública da administração direta ou indireta, por
+serviços de consultoria ou assistência técnica, salvo nas hipóteses previstas em leis específicas, compatíveis com a lei de diretrizes orçamentárias vigente;
+IV – alterar o objeto do repasse de forma a descaracterizá-lo;
+V – utilizar, ainda que em caráter emergencial, os recursos para finalidade diversa da estabelecida no instrumento;
+VI – realizar despesa em data anterior à vigência do instrumento;
+VII – realizar despesa em data posterior à vigência do instrumento, salvo os pagamentos cujo fato gerador da despesa tenha ocorrido durante a vigência
+do instrumento pactuado;
+VIII – realizar despesas com publicidade, salvo a de caráter educativo, informativo ou de orientação social, da qual não constem nomes, símbolos ou imagens que
+caracterizem promoção pessoal e desde que previstas no Plano de Trabalho.
+
+5. CLÁUSULA QUINTA – DO PRAZO DE VIGÊNCIA E DA PRORROGAÇÃO
+
+5.1. Este Termo de compromisso entrará em vigor na data de sua publicação no Diário Oficial do Município de Goiânia e sua vigência será de
+dias/meses/anos, contados a partir da publicação da Portaria homologatória do Plano de trabalho pela SES/GO no Diário Oficial do Estado de Goiás, conforme
+descrito no Plano de Trabalho.
+5.2. Este termo de compromisso poderá ser prorrogado mediante celebração de termo aditivo por solicitação do UNIDADE DE REFERÊNCIA/CONVENENTE
+mediante apresentação das respectivas justificativas, devidamente fundamentada, formulada, no mínimo, com 60 (sessenta) dias antes do seu término e desde que
+seja juntado documento que comprove que a Portaria Homologatória do plano de trabalho expedida pela SES/GO tenha sido prorrogada, nos termos
+enumerados pela Portaria nº 2912/2023 SES/GO.
+5.3. A UNIDADE REPASSADORA prorrogará “de ofício” a vigência deste Termo de Compromisso, antes de seu término, quando der causa ao atraso na liberação
+dos recursos, limitada a prorrogação ao exato período do atraso verificado.
+
+6. CLÁUSULA SEXTA – DO REPASSE, DO VALOR E DA DOTAÇÃO ORÇAMENTÁRIA
+
+6.1. O repasse voluntário dependerá da aprovação do Plano de Trabalho devidamente justificado pela área técnica pertinente, ratificada pelo titular da pasta, bem
+como da aprovação do plano de trabalho por meio da Portaria homologatória a ser editada pelo Secretário Estadual de Saúde de Goiás e publicada no
+Diário Oficial do Estado de Goiás.
+6.2. Após o valor pactuado ser repassado pelo Fundo Estadual de Saúde (FES) ao Fundo Municipal de Saúde (FMS), será efetuado o repasse à UNIDADE DE
+REFERÊNCIA.
+6.3. Os recursos financeiros para a execução do objeto deste termo de compromisso, neste ato fixados em R$ …….. (………..), serão alocados de acordo com o
+cronograma de desembolso constante no Plano de Trabalho, conforme a seguinte classificação orçamentária:
+
+           I - R$ ……. (.……), relativos ao presente exercício, correrão à conta da dotação alocada no orçamento da UNIDADE REPASSADORA , UG …..,
+           assegurado pela Nota de Empenho nº ................, vinculada ao Programa de Trabalho nº ............., à conta de recursos oriundos do Tesouro Municipal,
+           Fonte de Recursos ..........., Natureza da Despesa ..............;
+
+6.4. Não havendo o repasse dos recursos financeiros por parte do FES para a Secretaria Municipal de Saúde de Goiânia, poderá esta, após prévia comunicação ao
+FES, rescindir o presente Termo de Compromisso, não sendo neste caso responsável por qualquer valor eventualmente devido à Unidade de Referência pelo período
+de vigência do presente Termo de Compromisso, cabendo à Secretaria Estadual de Saúde o referido ônus.
+6.5. A conta bancária específica aberta para gerir os recursos do termo de compromisso será preferencialmente isenta da cobrança de tarifas bancárias.
+6.6. Os recursos transferidos, enquanto não forem utilizados na finalidade a que se destinam, deverão ser aplicados em instituição financeira, em até 30 dias após o
+recebimento, em fundo de investimento de curto prazo ou operação de mercado aberto com lastro em títulos públicos;
+6.7. Ao final da vigência deste Termo ou em caso de rescisão, denúncia ou extinção do instrumento, o saldo dos recursos repassados e seus rendimentos deverão ser
+restituídos ao Fundo Estadual de Saúde.
+6.8. Os recursos de que trata o item 6.7 serão acrescidos de juros legais e atualização monetária pelo índice IPCA/IBGE, ou qualquer outro índice que vier a
+substituí-lo, calculados sobre o valor da liberação financeira realizada ou sobre saldos porventura existentes.
+6.9. Os rendimentos apurados em aplicações no mercado financeiro serão, obrigatoriamente, computados a crédito do Termo, durante sua vigência, e aplicados, com
+a prévia autorização do Fundo Estadual de Saúde, exclusivamente no objeto de sua finalidade, devendo constar de demonstrativo específico que integrará as
+prestações de contas.
+6.10. Os recursos deverão ser mantidos na conta corrente específica do instrumento e somente poderão ser utilizados para pagamento de despesas constantes do
+Plano de Trabalho ou para aplicação financeira.
+
+7. CLÁUSULA SÉTIMA – DA FORMA DE EXECUÇÃO
+
+7.1. O presente termo de compromisso deverá ser executado fielmente pelos partícipes, de acordo com as cláusulas pactuadas, legislação aplicável, conforme
+descrito no Plano de Trabalho apresentado pela UNIDADE DE REFERÊNCIA/CONVENENTE e homologado pela SES/GO (Portaria Homologatória do plano de
+trabalho publicada no DOE de Goiás), sendo este, parte integrante do presente Termo.
+
+8. CLÁUSULA OITAVA – DAS ALTERAÇÕES
+
+
+
+                                  Parecer Jurídico 672 (3671169)                      SEI 24.29.000004545-3 / pg. 17
+8.1. Sobrevindo indisponibilidade financeira no curso da execução do Plano de Trabalho, devidamente atestada pela unidade administrativa, que ocasione o atraso na
+liberação dos recursos, a vigência da portaria homologatória deverá ser prorrogada de ofício pela concedente, limitada a 12 (doze) meses para o pagamento das
+parcelas restantes e, após este prazo, persistindo a indisponibilidade financeira, a Portaria será extinta, devendo o Convenente prestar contas de todo valor recebido.
+8.2. A vigência da portaria homologatória, em casos de não conclusão do objeto, poderá ser prorrogada por até 2 (dois) períodos, limitados a 24 (vinte e quatro)
+meses.
+§1º. A referida prorrogação fica condicionada à solicitação do beneficiário do recurso até 90 (noventa) dias antes de concluída a sua vigência; ao parecer
+técnico favorável e à autorização, por ato discricionário, do Secretário de Estado da Saúde.
+§2º. No caso de não haver pedido de prorrogação, do parecer técnico ser desfavorável ou de não haver autorização do Secretário de Saúde, deverá o
+beneficiado prestar contas do que fora executado ao fim da vigência do instrumento.
+§ 3º. Em caso de decurso do prazo da vigência sem que tenha havido o repasse integral das parcelas, em decorrência de culpa exclusiva do Convenente, a portaria
+poderá ser prorrogada por período limitado às parcelas restantes, condicionada à aceitação da justificativa pelo Secretário de Saúde.
+8.3. Versando o plano de trabalho sobre cofinanciamento, poderá o beneficiado requerer renovação da pactuação, devendo apresentar novo plano de trabalho e
+planilha detalhada com custos unitários mensais e anuais atualizados.
+§1º. A referida renovação fica condicionada à solicitação do beneficiário do recurso até 90 (noventa) dias antes de concluída a sua vigência; ao parecer técnico
+favorável quanto ao alcance satisfatório das metas; e à autorização, por ato discricionário, do Secretário de Estado da Saúde.
+8.4. É vedada a alteração do objeto previsto no Termo de Compromisso.
+
+9. CLÁUSULA NONA – DO ACOMPANHAMENTO E DA FISCALIZAÇÃO
+
+9.1. O Gestor e o Fiscal serão instituídos por meio de Portaria emanada pelo Gestor da Pasta, em atendimento ao disposto no artigo 117 da Lei 14.133/2021,
+devendo ser observadas as exigências contidas no art. 13, incisos I e II, da Instrução Normativa nº 0009/2023 do Tribunal de Contas dos Municípios do Estado de
+Goiás – TCM/GO.
+9.2. O servidor(es) designado(s) deve(m) exercer a fiscalização do termo de compromisso em estrita observância do Decreto Municipal nº 963/2022.
+
+10. CLÁUSULA DÉCIMA – DA PRESTAÇÃO DE CONTAS
+
+10.1. A UNIDADE DE REFERÊNCIA/CONVENENTE deverá prestar contas da boa e regular aplicação dos recursos aos gestores do Fundo Estadual de Saúde, por
+meio do seu representante legal em exercício, nos prazos e condições estabelecidos por este instrumento e pela Portaria nº 2912, de 14 de dezembro de 2023 da
+Secretaria de Estado da Saúde do Estado de Goiás.
+10.2. Para os planos de trabalho relacionados ao Cofinanciamento de serviços de média e alta complexidade, a prestação de contas exigida estará relacionada ao
+cumprimento das metas e objeto pactuado, sendo avaliada pela Superintendência de Monitoramento dos Contratos de Gestão e Convênios, a quem caberá emitir
+relatórios de avaliação sobre execução do plano, aplicar descontos e suspender os repasses quando necessário.
+10.3. Quando o objeto do plano estiver relacionado a custeio, a prestação de contas do cumprimento do objeto será avaliada pela Superintendência de Gestão
+Integrada – SGI.
+10.4. Quando o objeto do plano estiver relacionado a investimento, a prestação de contas será avaliada pela Superintendência de Infraestrutura - SUINFRA.
+10.5. Caberá às Superintendências responsáveis a emissão de relatórios de avaliação sobre execução do plano, aplicação de descontos e suspensão dos repasses
+quando necessário.
+10.6. As prestações de contas de contas deverão ser encaminhadas com a seguinte documentação:
+             I – Ofício de encaminhamento da prestação de contas;
+             II – Relatório circunstanciado do Cumprimento das metas;
+             III – Cópia do Plano de Trabalho aprovado;
+             IV – Cópia da Portaria de destinação dos recursos, com indicação da data de sua publicação;
+             V – Cópia dos termos de medição, planilha orçamentária e projetos executivos, quando o objeto visar à realização de obra ou serviço de engenharia, bem
+             como do termo de aceitação definitiva da obra, quando for o caso;
+             VI - documentos fiscais ou equivalentes, as faturas, os recibos, as notas fiscais e quaisquer outros documentos comprobatórios, que deverão ser emitidos
+             preferencialmente em nome do beneficiado e com a identificação do número do instrumento;
+             VII – Comprovante, por meio de Registro no Cartório de Registro de Imóveis, de Averbação de Construção ou Ampliação de Imóvel (quando for o
+             caso);
+             VIII – relatório fotográfico dos bens adquiridos e obras realizadas, quando for o caso;
+10.7. Em relação aos repasses cujos planos de trabalho se referem a custeio e investimento, a prestação de contas deverá ser também avaliada pela Gerência de
+Acompanhamento e Controle de Aplicação de Recursos, sendo exigida a apresentação de documentações complementares, além das previstas no item 10.6, que
+consistem em:
+             I - Relatório de Cumprimento do Objeto;
+             II - demonstrativo da execução da receita e da despesa, evidenciando os recursos recebidos em transferência, a contrapartida, os rendimentos auferidos
+             na aplicação dos recursos no mercado financeiro, quando for o caso, e os saldos;
+             III – relação de pagamentos efetuados com os recursos do concedente e convenente, bem como dos provenientes da aplicação financeira;
+             IV – relação de bens permanentes adquiridos com os recursos do concedente e convenente, bem como dos provenientes da aplicação financeira;
+             V – relação de bens de consumo adquiridos com os recursos do concedente e convenente, bem como dos provenientes da aplicação financeira;
+             VI – relação de serviços de terceiros com os recursos do concedente e convenente, bem como dos provenientes da aplicação financeira;
+             VII – extrato da conta bancária específica, do período do recebimento da primeira parcela até o último pagamento, demonstrando a conta zerada, e, se
+             for o caso, a conciliação bancária;
+             VIII – extratos da conta de aplicação financeira, evidenciando todos os rendimentos auferidos no período e demonstrando a conta zerada;
+             IX – comprovante de recolhimento do saldo de recursos ao Tesouro Estadual;
+             X – cópia dos despachos adjudicatório e homologatório das licitações realizadas ou justificativa para a sua dispensa ou a sua inexigibilidade, com o
+             respectivo embasamento legal;
+             XI – cópia das cotações prévias de preços, quando se tratar de recursos transferidos a entidades sem fins lucrativos;
+             XII – cópia dos contratos firmados, com os respectivos aditivos e publicações, quando for o caso;
+             XIII – relação de treinados ou capacitados, quando for o caso;
+10.8. Quando a aquisição ocorrer por meio da Adesão à Ata de Registro de Preços, formulada por outros órgãos do município ou de outros entes federativos,
+deverão ainda ser apresentados os documentos previstos no Parágrafo Único do art. 17 da Portaria n. 2912/2023/SES.
+10.9. Nos casos em que haja mais de uma liberação financeira, o beneficiado deverá apresentar a prestação de contas parcial, conforme periodicidade ajustada no
+instrumento.
+§ 1º A prestação de contas parcial consiste na documentação a ser apresentada para comprovar a execução de uma parcela recebida ou sobre a execução dos recursos
+recebidos ao longo do ano.
+§ 2º Quando a liberação dos recursos ocorrer em 3 (três) ou mais parcelas, a prestação de contas parcial referente à primeira parcela é condição para a liberação da
+terceira, a prestação referente à segunda, para a liberação da quarta, e assim sucessivamente.
+§ 3º Para o caso de paralisação na execução de obras deverá ser apresentado imediatamente documento determinante da paralisação devidamente fundamentado com
+a decisão de interromper temporariamente a execução dos trabalhos, pelo prazo necessário à elisão da causa. 10.10. A prestação de contas parcial, no caso de
+cofinanciamento de serviços de saúde de e média e alta complexidade, consistirá:
+             I – na efetiva realização do serviço de saúde, cuja avaliação e acompanhamento das metas de produção descritas no plano de trabalho ficará a cargo da
+             Superintendência de Monitoramento de Contratos de Gestão e Convênio, com atribuição regulamentar para tanto, a qual apurará o valor a ser pago por
+             meio de relatório circunstanciado, bem como deverá validar o Relatório de Cumprimento de Metas; II – na apresentação à Superintendência de
+             Monitoramento dos Contratos de Gestão e Convênios da documentação constante nos incisos I a IV do item 10.6.
+10.11. Após a análise quanto ao cumprimento do plano de trabalho e ao atingimento das metas e dos objetivos do instrumento firmado, a Superintendência de
+
+
+                                   Parecer Jurídico 672 (3671169)                      SEI 24.29.000004545-3 / pg. 18
+Monitoramento dos Contratos de Gestão e Convênios deverá encaminhar o parecer à Superintendência de Gestão Integrada que realizará os repasses conforme os
+valores constantes no parecer.
+10.12. Sendo verificada alguma irregularidade na documentação apresentada, a qualquer tempo, a Superintendência de Monitoramento dos Contratos de Gestão e
+Convênios indicará a suspensão dos repasses à Superintendência de Gestão Integrada que deverá interromper os pagamentos até a regularidade pela beneficiada.
+10.13. A prestação de contas final, produto da consolidação das prestações de contas parciais ou referentes ao total recebido de uma só vez, deverá ser instruída com
+as documentações relacionadas nos itens 10.6 a 10.10, ressalvados aqueles que já tiverem sido apresentados e apreciados nas prestações de contas parciais.
+10.14. A prestação de contas será apresentada ao órgão ou à entidade concedente nos seguintes prazos:
+            I - Tratando-se de prestação de contas parcial, no mês subsequente ao recebimento da parcela;
+            II - Tratando-se de prestação de contas final, até 60 dias após o término da vigência do instrumento firmado ou consecução do objeto.
+10.15. Os recursos financeiros repassados nos moldes deste instrumento não perdem a natureza de dinheiro público, ficando a sua utilização vinculada aos termos
+previstos no ajuste, devendo o beneficiado, obrigatoriamente, prestar contas parcial e final à SES/GO, conforme disposto em legislação específica e suas alterações,
+para que seja certificado a boa e regular aplicação dos recursos transferidos.
+10.16. Ao dirigente sucessor do órgão ou da entidade pública ou privada beneficiada compete prestar contas dos recursos provenientes dos termos firmados pelos
+seus antecessores e, no caso de omissão deste ou na impossibilidade de prestá-las, deverá aquele solicitar a instauração de tomada de contas especial.
+10.17. Diante da omissão do beneficiário/convenente em prestar contas no prazo determinado no item 10.14 e/ou estando a prestação de contas irregular, a
+Administração poderá promover o bloqueio do beneficiado no sistema de administração financeira e orçamentária, suspender repasses futuros, responsabilizar
+solidariamente os envolvidos, encaminhar os autos à Comissão de Tomada de Conta Especial e adotar medidas necessárias para reparar eventuais danos ao erário.
+10.18. A omissão de prestar contas por parte do convenente que, mesmo tendo sido notificado, perdurar por mais de 90 dias, poderá ensejar o encerramento do plano
+de trabalho com revogação da portaria que o homologou, dependendo a revogação de análise e parecer favorável da área técnica e do Secretário de Saúde.
+
+11. CLÁUSULA DÉCIMA PRIMEIRA – DA DENÚNCIA, RESCISÃO E EXTINÇÃO.
+
+11.1. Quando da conclusão, denúncia, rescisão ou extinção do instrumento, os saldos financeiros remanescentes, inclusive os provenientes de receitas obtidas de
+aplicações financeiras, serão devolvidos à concedente, no prazo improrrogável de 30 (trinta) dias, sob pena da imediata instauração de tomada de contas especial,
+medida esta que deverá ser adotada pela autoridade competente do órgão ou da entidade titular dos recursos.
+11.2. O presente Convênio poderá ser:
+I - denunciado a qualquer tempo, ficando os partícipes responsáveis somente pelas obrigações e auferindo as vantagens do tempo em que participaram
+voluntariamente da avença;
+II - rescindido, independente de prévia notificação ou interpelação judicial ou extrajudicial, nas seguintes hipóteses:
+a) inadimplemento de quaisquer das cláusulas pactuadas;
+b) constatação, a qualquer tempo, de falsidade ou incorreção em qualquer documento apresentado; e
+c) verificação da ocorrência de qualquer circunstância que enseje a instauração de Tomada de Contas Especial.
+III - extinto, quando não tiver ocorrido repasse de recursos e houver descumprimento das condições suspensivas, nos prazos estabelecidos no instrumento.
+11.3. A UNIDADE REPASSADORA/CONCEDENTE publicará no Diário Oficial do Município a denúncia, rescisão ou extinção.
+11.4. Quando da denúncia ou rescisão do instrumento, o CONVENENTE deverá:
+I - devolver os saldos remanescentes, inclusive aqueles oriundos de rendimentos de aplicações financeiras, em até 30 (trinta) dias; e
+II - apresentar a prestação de contas final em até 60 (sessenta) dias.
+11.5. No prazo máximo de 60 (sessenta) dias, a contar da data da publicação da denúncia ou rescisão do instrumento, o CONCEDENTE providenciará o
+cancelamento dos saldos de empenho.
+11.6. A rescisão do termo de compromisso decorrente de dano ao erário provocado por ato ilegal, ilegítimo ou antieconômico, enseja a instauração de Tomada de
+Contas Especial, de acordo com a legislação específica, exceto se houver a devolução dos recursos devidamente corrigidos, sem prejuízo, no último caso, da
+continuidade da apuração, por medidas administrativas próprias, quando identificadas outras irregularidades decorrentes do ato praticado.
+11.7. O Secretário de Estado da Saúde poderá determinar a aplicação do desconto em outro instrumento de repasse voluntário que tenha valores ainda pendentes de
+repasse para evitar prejuízos ao erário.
+
+12. CLÁUSULA DÉCIMA SEGUNDA – DA PUBLICIDADE.
+
+12.1. Caberá à UNIDADE REPASSADORA /CONCEDENTE providenciar, por sua conta, a publicação do termo de compromisso no Diário Oficial do Município
+de Goiânia e divulgá-lo em seu sítio eletrônico oficial.
+12.2. A divulgação do termo de compromisso deverá observar o prazo máximo de 10 (dez) dias úteis, a contar da assinatura do instrumento, como condição de
+eficácia do negócio jurídico, bem como deve ser dada ciência da celebração do instrumento ao Conselho Municipal de Saúde.
+12.3. A UNIDADE DE REFERÊNCIA/CONVENENTE deve dar ciência da celebração do instrumento ao conselho local ou instância de controle social da área
+vinculada ao programa de governo que originou a transferência E disponibilizar, em seu sítio oficial na internet ou, na sua falta, em sua sede, em local de fácil
+visibilidade, o extrato do instrumento, contendo, pelo menos, o objeto, a finalidade, os valores e as datas de liberação, o detalhamento da aplicação dos recursos e as
+contratações realizadas para a execução do objeto pactuado.
+
+13. CLÁUSULA DÉCIMA TERCEIRA – DOS CASOS OMISSOS
+
+13.1 - Os casos omissos serão resolvidos conjuntamente pelas partes convenentes, por meio de seus representantes legais e aplicar-se-ão as disposições da Lei
+Federal n° 14.133/2021; Lei Estadual nº 17.797/2012; Decreto Estadual nº 7.824/2013; Portaria nº 2912, de 14 de dezembro de 2023 da Secretaria de Saúde do
+Estado de Goiás e Decreto Estadual nº 10.410, 08/02/2024.
+
+14. CLÁUSULA DÉCIMA QUARTA – DO CADASTRO NO TCM
+
+14.1. O presente instrumento deverá ser cadastrado no site do TRIBUNAL DE CONTAS DOS MUNICÍPIOS DO ESTADO DE GOIÁS – TCM/GO, em até (3) dias
+úteis a contar da publicação, com respectivo upload do arquivo correspondente.
+
+15. CLÁUSULA DÉCIMA QUINTA – DA CONCILIAÇÃO E DO FORO
+
+15.1. Os partícipes comprometem-se a submeter eventuais controvérsias, decorrentes do presente ajuste, à tentativa de conciliação e mediação administrativa
+perante a Câmara de Resolução de Conflitos do Município de Goiânia - RESOLVE, vinculada à Procuradoria-Geral do Município e instituída pela Lei Municipal nº
+10.963, de 13 de junho de 2023.
+15.2. Não logrando êxito a conciliação, será competente para dirimir as questões decorrentes deste termo de compromisso o foro da Comarca de Goiânia, com
+renúncia expressa a qualquer outro, por mais privilegiado que seja ou venha a se tornar.
+
+E, por assim estarem plenamente de acordo, os partícipes obrigam-se ao total e irrenunciável cumprimento dos termos do presente instrumento, o qual lido e achado
+conforme, foi lavrado em 3 (três) vias de igual teor e forma, que vão assinadas pelos partícipes, para que produza seus jurídicos e legais efeitos, em Juízo ou fora
+dele, na presença das testemunhas abaixo nominadas.
+
+Goiânia, data da última assinatura lançada no sistema.
+
+Pela UNIDADE REPASSADORA/CONCEDENTE:
+
+Pela UNIDADE DE REFERÊNCIA/CONVENENTE:
+
+                                   Parecer Jurídico 672 (3671169)                      SEI 24.29.000004545-3 / pg. 19
+Testemunhas:
+1ª _____________________________________________ CPF:________________
+                             2ª_____________________________________________ CPF:________________
+
+
+
+
+[1]
+    Disponível em: https://www.goiania.go.gov.br/Download/legislacao/diariooficial/2022/do_20220922_000007890.pdf Acesso em: 26/03/2024.
+[2][2]
+       Acórdão 903/2019-Plenário. R. Augusto Nardes, s. 16/04/2019.
+[3]
+    MARINONI, Luiz Guilherme. Novo Código de Processo Civil Comentado. 1. ed. São Paulo: RT, 2015.
+[4]
+    Disponível em: https://legisla.casacivil.go.gov.br/pesquisa_legislacao/103152/constituicao-estadual Acesso em: 04/03/2024.
+[5]
+    Disponível em: https://legisla.casacivil.go.gov.br/pesquisa_legislacao/103152/constituicao-estadual Acesso em: 04/03/2024.
+[6]
+    Disponível em: https://legisla.casacivil.go.gov.br/api/v2/pesquisa/legislacoes/89790/pdf Acesso em 06/03/2024.
+[7]
+    Disponível em: https://legisla.casacivil.go.gov.br/api/v2/pesquisa/legislacoes/66134/pdf Acesso em 06/03/2024.
+[8]
+    Disponível em: https://decisoes.tce.go.gov.br/ConsultaDecisoes/CarregaDocumentoAssinadoPDF?idDocumento=231202742352371&tipoDecisao=751912 Acesso em: 11/03/2024.
+[9]
+    Disponível em: https://mapjuris.tce.mg.gov.br/TextualDadosProcesso/DetalhesExcerto/1127733#! Acesso em: 11/03/2024.
+[10]
+     Disponível em: https://legisla.casacivil.go.gov.br/api/v2/pesquisa/legislacoes/108462/pdf Acesso em: 06/03/2024.
+[11]
+     Disponível em: https://transparencia.go.gov.br/wp-content/uploads/sites/2/2024/01/Orcamento-Geral-do-Estado-de-Goias-Exercicio-2024.pdf Acesso em: 13/03/2024.
+[12]
+     Disponível em: https://www.gov.br/agu/pt-br/composicao/cgu/cgu/modelos/conveniosecongeneres/Modelos%20de%20Convenios%20-%20Decreto%20n%2011.531%2C%20de%202023
+Acesso em: 11/03/2024.
+[13]
+     Disponível em: https://dspace.almg.gov.br/bitstream/11037/52714/1/CE%20Atualizada%202024-02-33%c2%aaed-Fevereiro.pdf Acesso em: 27/03/2023.
+[14]
+     Disponível em:
+https://www.alesc.sc.gov.br/sites/default/files/Manual%20de%20Comportamento%20dos%20Agentes%20P%C3%BAblicos%20da%20Administra%C3%A7%C3%A3o%20Estadual%202022.pdf
+Acesso em: 21/03/2023.
+[15]
+     Disponível em: https://www.gov.br/agu/pt-br/comunicacao/noticias/Eleies2022_verso260122final.pdf Acesso em: 21/03/2024.
+[16]
+     Nesse sentido, a observação contida no Condutas Vedadas aos Agentes Públicos Federais em Eleições: Eleições 2022, elaborado pela Advocacia-Geral da União, p. 37: “OBSERVAÇÃO -
+Transferências para entidades privadas: a autorização de repasse de recursos a Entidades Privadas Sem Fins Lucrativos (EPSFL), aí compreendidas as Organizações Não Governamentais
+(ONGs) e outras entidades do terceiro setor, embora não sejam vedadas (cf. TSE, ARCL nº 266, Acórdão de 09/12/2004, relator Ministro Carlos Mário da Silva Velloso; e REspe nº 16.040,
+Acórdão de 11/11/1999, relator Ministro Walter Ramos da Costa Porto), comporta a verificação prévia, caso a caso, se a transferência de recursos não afeta a igualdade entre os candidatos ao
+pleito eleitoral, sob pena de poder ser considerada ilícita, o que sujeitaria o ato administrativo e o agente público às sanções prescritas no art. 22 da Lei Complementar nº 64, de 1990.”
+
+
+
+
+                                      Documento assinado eletronicamente por Alexandre Borges Rabelo, SubProcurador Chefe de Assuntos Administrativos, em
+                                      27/03/2024, às 16:22, conforme art. 1º, III, "b", da Lei 11.419/2006.
+
+
+                                      Documento assinado eletronicamente por Ana Paula Noé, Procuradora do Município, em 27/03/2024, às 16:53, conforme art. 1º, III,
+                                      "b", da Lei 11.419/2006.
+
+
+                                      Documento assinado eletronicamente por Isadora De Souza Santos, Procuradora Chefe de Assuntos Administrativos, em 27/03/2024,
+                                      às 17:41, conforme art. 1º, III, "b", da Lei 11.419/2006.
+
+
+
+                                     A autenticidade do documento pode ser conferida no site https://www.goiania.go.gov.br/sei informando o código verificador 3671169
+                                     e o código CRC B73DA8C9.
+
+
+
+
+                                                                       Avenida do Cerrado, 999, APM-09, Bloco F, 1º andar -
+                                                      Palácio das Campinas Venerando de Freitas Borges (Paço Municipal) - Bairro Park Lozandes
+                                                                                   CEP 74884-900 Goiânia-GO
+
+          Referência: Processo Nº 24.29.000004545-3                                                                                                              SEI Nº 3671169v1
+
+
+
+
+                                         Parecer Jurídico 672 (3671169)                               SEI 24.29.000004545-3 / pg. 20
+                                              Prefeitura de Goiânia
+                                         Procuradoria Geral do Município
+                                                 Secretaria Geral
+
+
+
+                                                 DESPACHO Nº 317/2024
+
+              Acato integralmente o Parecer Jurídico 672/2024 da Procuradoria Especializada
+ de Assuntos Administrativos (3671169).
+
+
+               Encaminhem-se                os    autos    à Secretaria        Municipal        de      Saúde-SMS para
+ providências subsequentes.
+
+
+
+
+                                             NATASHA PALMA GARCIA
+                                             Procuradora-Geral Adjunta
+
+
+
+
+                                                                                      Goiânia, 01 de abril de 2024.
+
+
+
+                            Documento assinado eletronicamente por Natasha Palma Garcia,
+                            Procuradora Geral Adjunta, em 01/04/2024, às 10:10, conforme art. 1º,
+                            III, "b", da Lei 11.419/2006.
+
+
+                           A autenticidade do documento pode ser conferida no site
+                           https://www.goiania.go.gov.br/sei informando o código verificador
+                           3831219 e o código CRC F66F7F20.
+
+
+
+
+                              Avenida do Cerrado, 999, APM-09, Bloco F, 1º andar -
+             Palácio das Campinas Venerando de Freitas Borges (Paço Municipal) - Bairro Park Lozandes
+                                          CEP 74884-900 Goiânia-GO
+
+Referência: Processo Nº 24.29.000004545-3                                                        SEI Nº 3831219v1
+
+
+
+
+                    Despacho 317 (3831219)              SEI 24.29.000004545-3 / pg. 21
+

@@ -69,3 +69,18 @@ Fonte de cada linha: o cabeçalho do próprio arquivo (normas/…).
 - Regimento Interno da Secretaria Municipal de Governo, aprovado pelo Decreto nº 076, de 8 de janeiro de 2021
 - Regimento Interno da Secretaria Municipal de Inovação e Transformação Digital, aprovado pelo Decreto nº 2.132, de 5 de maio de 2025
 - Regimento Interno da Secretaria Municipal de Planejamento Urbano e Habitação, aprovado pelo Decreto nº 522, de 15 de fevereiro de 2022 (nome atual pela LC 382/2024: Planejamento e Urbanismo Estratégico)
+
+## Pareceres referenciais da PGM (normas/pareceres_pgm/) — orientação jurídica, não norma
+Forma: "Parecer Jurídico nº NNNN/AAAA – PGM/PEAA (Procuradoria-Geral do Município), parecer referencial sobre <assunto>, item X.Y". Base do uso referencial: Portaria nº 31/2022-PGM, art. 6º, parágrafo único, inciso II [CONFERIR a data da portaria].
+- Parecer Jurídico nº 125/2022 – PGM/PEAA (estágio com instituição de ensino superior) [Parecer PGM 125/2022]
+- Parecer Jurídico nº 233/2022 – PGM/PEAA (locação de imóvel por inexigibilidade, Lei 14.133/2021) [Parecer PGM 233/2022]
+- Parecer Jurídico nº 301/2022 – PGM/PEAA (indenização sem cobertura contratual, Lei 8.666/1993) [Parecer PGM 301/2022]
+- Parecer Jurídico nº 362/2022 – PGM/PEAA (indenização sem cobertura contratual, Lei 14.133/2021) [Parecer PGM 362/2022]
+- Parecer Jurídico nº 904/2023 – PGM/PEAA (inexigibilidade para treinamento de pessoal; a página da PGM o lista como 924/2023) [Parecer PGM 904/2023]
+- Parecer Jurídico nº 1154/2023 – PGM/PEAA (reequilíbrio econômico-financeiro por materiais betuminosos, Lei 8.666/1993) [Parecer PGM 1154/2023]
+- Parecer Jurídico nº 1263/2023 – PGM/PEAA (prorrogação de serviços contínuos, art. 57, II, da Lei 8.666/1993) [Parecer PGM 1263/2023]
+- Parecer Jurídico nº 1614/2023 – PGM/PEAA (inexigibilidade para profissional do setor artístico) [Parecer PGM 1614/2023]
+- Parecer Jurídico nº 2263/2023 – PGM/PEAA (termo de fomento ou de colaboração com emenda parlamentar) [Parecer PGM 2263/2023]
+- Parecer nº 608/2024, nº 672/2024 e nº 850/2024 – PGM/PEAA (termos de compromisso da SMS, emendas municipal, estadual e federal) [Parecer PGM 608/2024 | 672/2024 | 850/2024]
+- Parecer Referencial nº 2091/2026 – PGM/PEAA (prorrogação de serviços e fornecimentos contínuos, art. 107 da Lei 14.133/2021) [Parecer PGM 2091/2026]
+- Parecer Referencial nº 2224/2026 – PGM/PEAA (adesão a ata de registro de preços, art. 86, § 2º, da Lei 14.133/2021) [Parecer PGM 2224/2026]
