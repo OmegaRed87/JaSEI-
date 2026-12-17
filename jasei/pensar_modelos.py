@@ -77,7 +77,7 @@ def montar_pacote(numero, ponto, analise: dict, hist: dict, *, ocultos=None) -> 
         ocultos = _ocultos_no_envio(N.chat_atual())
     if PG._cita_oculto(pacote, ocultos):
         return None
-    # O formulário do Neon recebe até 40 mil caracteres.
+    # Teto do pacote: 40 mil caracteres (cabe num argumento do CLI do agy).
     return limpar_dados_pessoais(pacote)[:40000]
 
 
