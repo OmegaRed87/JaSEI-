@@ -44,7 +44,7 @@ Informada pelo dono em 10/12/2026. Use esta lista para dizer quem cuida de cada 
 - Débora de Souza Pires Pimentel (m890669): arquiteta, projetista de acessibilidade. Responde pelos processos de acessibilidade.
 - Marcus Miranda Magalhães (m386138): engenheiro, projetista hidrossanitário.
 - Genésio Osmani Maggi Filho (m908134): engenheiro civil e eletricista, projetista estrutural (fundações e estruturas metálicas).
-- Efraim Soares Bernardes (m1532049): engenheiro civil, projetista estrutural (estruturas metálicas).
+- Efraim Soares Bernardes (m1532049): engenheiro civil, projetista estrutural (qualquer tipo de estrutura) e de fundações.
 - Ricardo Lacerda do Carmo Faria (m861367): engenheiro eletricista, projetista elétrico.
 - Felipe de Sousa Nobre (m1526375): engenheiro eletricista, projetista elétrico.
 - Eduardo Fernandes Kruk de Oliveira (m1651170): engenheiro eletricista, projetista elétrico.
@@ -54,5 +54,5 @@ Informada pelo dono em 10/12/2026. Use esta lista para dizer quem cuida de cada 
 
 **Para as análises**
 - Marcelo, Genésio, Rafael e Felipe estão começando a usar o SEI (11/12/2026) e recebem processos da sua área como os demais. Processo atribuído a eles sem andamento recente ainda não indica abandono: não aponte demora só por isso.
-- Quando indicar o responsável técnico, use a especialidade acima. Exemplos: drenagem fica com Bruno ou Marcelo, acessibilidade com Débora, estrutura com Genésio ou Efraim.
+- Quando indicar o responsável técnico, use a especialidade acima. Exemplos: drenagem fica com Bruno ou Marcelo, acessibilidade com Débora, estrutura e fundações com Genésio ou Efraim.
 - **Regra de distribuição (dono, 11/12/2026).** Os projetistas recebem só processos que pedem projeto: elaboração de estudo, projeto ou termo de referência, na especialidade de cada um. Os demais vão para os analistas (Gustavo de Lemos, Diego e Gabriel Meira), pela menor carga. Isso inclui manifestação técnica, informação, vistoria, laudo, análise de projeto, diligência, ciência e encaminhamento. Assuntos de pessoal ficam com o administrativo (Paulo Everardo).
