@@ -359,6 +359,31 @@ def travar_confianca(a):
     return ""
 
 
+# 17/12/2026 (dono, revisão Astra/Neon): a sugestão não afirma juntada que não foi feita (23.18.000000311-5:
+# "a DIRPPO cumpre o Despacho 6062/2025 e faz a juntada" com a juntada ainda pendente).
+JUNTADA_PENDENTE = re.compile(r"\bjunt(ar|ada)\b", re.I)
+JUNTADA_AFIRMADA = re.compile(
+    r"\b(faz|fez|feita|realizad[ao]|efetuad[ao]|procede[u]?|cumpre|cumpriu|cumprimento|conclu[ií]d[ao]|conclui)\b[^.;]{0,40}\bjuntada\b"
+    r"|\bjuntada\s+(já\s+)?(foi\s+|está\s+)?(feita|realizada|efetuada|conclu[ií]da|cumprida)\b", re.I)
+AVISO_JUNTADA = ("Antes de assinar: a juntada ainda não foi feita (está nas pendências). Faça a juntada e cite "
+                 "os documentos no despacho, ou diga no texto que ela será feita.")
+
+
+def avisar_juntada_nao_feita(a):
+    """Se há pendência de juntada e a sugestão a dá como feita, avisa no topo da sugestão e em alertas."""
+    pend = [p for p in (a.get("pendencias") or []) if isinstance(p, str)]
+    textos = [str(a.get("provavel_resposta") or ""), str((a.get("resposta") or {}).get("motivo") or "")
+              if isinstance(a.get("resposta"), dict) else ""]
+    if not any(JUNTADA_PENDENTE.search(p) for p in pend) or not any(JUNTADA_AFIRMADA.search(t) for t in textos):
+        return False
+    if not str(a.get("provavel_resposta") or "").startswith(AVISO_JUNTADA):
+        a["provavel_resposta"] = f"{AVISO_JUNTADA} {a.get('provavel_resposta') or ''}".strip()
+    alertas = a.get("alertas") if isinstance(a.get("alertas"), list) else []
+    if AVISO_JUNTADA not in alertas:
+        a["alertas"] = alertas + [AVISO_JUNTADA]
+    return True
+
+
 CONFIANCA_HISTORICO_TRAVA = threading.Lock()
 
 
@@ -403,6 +428,7 @@ def carimbar_arquivo(arq, modelo_se_faltar=False, profunda=None, *, pedido_ia=No
         a[CAMPO_SERVIDORES_DONO] = [dict(zip(CAMPOS_SERVIDORES, item)) for item in servidores]
     mover_leituras_para_confianca(a)                  # M-20261107-8
     travada = travar_confianca(a)
+    avisar_juntada_nao_feita(a)
     N._gravar_json_atomico(arq, a, indent=2)
     RT.invalidar_fila_profundas()
     RT.atualizar_estoque_da_queima(arq.parent.name, triagem=N.modulo_resumo().profundidade_de(a) == "triagem")

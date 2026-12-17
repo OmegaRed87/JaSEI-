@@ -156,6 +156,8 @@ A situação vai **só** em `documento_gerest` (o robô a mostra em "Situação 
 
 `provavel_resposta` (mostrado como **"Sugestão de resposta"**) traz só a resposta sugerida (tipo de ato, destino, conteúdo essencial), sem repetir a situação, e responde ao que a chefia mandou fazer à luz do que o interessado pediu. Se já há documento que atende, é o próximo passo (ex.: "Assinar o Despacho 564/2026 e remeter à GERAAM para liquidação"), e `pendencias` registra que falta encaminhar ou concluir; se atende em parte, o que acrescentar; se nada foi produzido, a resposta a elaborar.
 
+Não dê como feito um ato que não está nos autos (juntada, relacionamento, envio, assinatura): se ele ainda falta, fica em `pendencias` e a sugestão diz que será feito. Juntada pedida a outro processo: a forma padrão é relacionar os dois processos e despachar no processo de destino explicando, de forma didática, quais documentos estão no processo de origem, com o número SEI de cada um e do processo, para que fiquem linkados.
+
 `resposta` (obrigatório em toda análise, inclusive na triagem) é o documento da resposta automática do robô, coerente com `provavel_resposta` (na triagem, pelo documento do pedido e pelo que a chefia mandou fazer; a análise completa confirma ou troca): o modelo da unidade que servir (a lista vem no pedido do robô) ou o tipo do SEI, o destinatário e o motivo; sem documento a produzir agora, `modelo_id` e `tipo_sei` vazios e o porquê em `motivo`.
 
 Processos com `"coluna": "Gerados"` foram criados na própria unidade: "pedido" é a demanda que originou o processo (ou a última solicitação registrada), e a sugestão de resposta é o próximo passo da unidade para dar andamento ou concluir.
