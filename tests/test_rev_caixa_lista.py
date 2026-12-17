@@ -93,6 +93,15 @@ class ListaConfiavelTests(unittest.TestCase):
             self.assertFalse(c.lista_confiavel(0, self.conferida(400)))    # lista vazia
             self.assertTrue(c.lista_confiavel(500, self.conferida(400)))
 
+    def test_lista_menor_repetida_vale(self):
+        with patch.dict(os.environ, {}, clear=False):
+            os.environ.pop("SEI_ACEITAR_LISTA_MENOR", None)
+            self.assertTrue(c.lista_confiavel(503, self.conferida(621), recusada=503))   # DIRPPO 17/12
+            self.assertTrue(c.lista_confiavel(500, self.conferida(621), recusada=503))   # ±2 %
+            self.assertFalse(c.lista_confiavel(480, self.conferida(621), recusada=503))  # mudou demais
+            self.assertFalse(c.lista_confiavel(503, self.conferida(621)))                # 1ª vez recusa
+            self.assertFalse(c.lista_confiavel(100, self.conferida(400), recusada=100))  # só a 1ª página, repetida
+
     def test_administrador_forca(self):
         with patch.dict(os.environ, {"SEI_ACEITAR_LISTA_MENOR": "1"}):
             self.assertTrue(c.lista_confiavel(100, self.conferida(400)))

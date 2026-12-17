@@ -799,15 +799,25 @@ async def listar_caixa(page, estado, tabela, *, exigir_tabela=False):
 
 LISTA_MINIMA = 0.9      # lista nova com menos que 90 % da última conferida (de LISTA_PISO processos ou mais) não é confiável
 LISTA_PISO = 10
+LISTA_METADE = 0.5    # a lista menor repetida só vale com pelo menos metade da anterior (não é só a 1ª página)
 
 
-def lista_confiavel(n_nova, conferida):
+def lista_confiavel(n_nova, conferida, recusada=None):
     """A lista da caixa lida agora pode marcar saídas e virar a nova ordem? Lista bem menor que a da última
     conferência quase sempre é leitura pela metade (SEI lento, paginador). Redistribuição real em massa: o
-    administrador roda com SEI_ACEITAR_LISTA_MENOR=1."""
+    administrador roda com SEI_ACEITAR_LISTA_MENOR=1, ou a mesma lista menor se repete (recusada = tamanho da
+    última lista recusada)."""
     n_ant = len((conferida or {}).get("ordem") or [])
+    # 17/12/2026 (dono): a DIRPPO esvaziou (621 → 503) e a leitura travou de vez, porque a ordem só muda quando
+    # a lista é aceita. Duas leituras seguidas do mesmo tamanho (±2 %) e com pelo menos metade da anterior valem.
+    repetida = (recusada is not None and n_nova >= n_ant * LISTA_METADE
+                and abs(n_nova - recusada) <= max(2, recusada * 0.02))
     return (os.environ.get("SEI_ACEITAR_LISTA_MENOR") == "1" or n_ant < LISTA_PISO
-            or n_nova >= n_ant * LISTA_MINIMA)
+            or n_nova >= n_ant * LISTA_MINIMA or repetida)
+
+
+def arq_lista_recusada():
+    return sei_unidades.raiz() / "estado" / "_lista_recusada.json"
 
 
 def registro_basico(it, unidade):
@@ -4860,7 +4870,16 @@ async def main():
                 conferida = json.loads(arq_ordem_conferida().read_text(encoding="utf-8"))
             except Exception:
                 conferida = {}
-            if not sem_trocar and not lista_confiavel(len(itens), conferida):
+            try:
+                recusada = json.loads(arq_lista_recusada().read_text(encoding="utf-8")).get("n")
+            except Exception:
+                recusada = None
+            if not sem_trocar and not lista_confiavel(len(itens), conferida, recusada):
+                try:
+                    gravar_atomico(arq_lista_recusada(), json.dumps(
+                        {"n": len(itens), "em": datetime.now().isoformat(timespec="minutes")}))
+                except OSError:
+                    pass
                 raise ListaIncompleta(f"a caixa veio com {len(itens)} processos e a última conferência tinha "
                                       f"{len(conferida.get('ordem') or [])}")
             na_caixa = {it["numero"] for it in itens}
@@ -5104,6 +5123,7 @@ async def main():
                     "etapas_lentos": {t[1]: etapas_por.get(t[1]) or {} for t in lentos}})
             if leve or not so_estes:                 # todos os processos da caixa foram conferidos agora
                 gravar_ordem_conferida(lista_caixa)
+                arq_lista_recusada().unlink(missing_ok=True)
             concluida = True
             print(f"\nColeta concluída: {pasta_dia}")
         except ListaIncompleta as e:

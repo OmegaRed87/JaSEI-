@@ -85,6 +85,9 @@ def ler(criar=False):
 def _gravar(d):
     with TRAVA:
         caminho = arq()
+        # 17/12/2026: um teste gravou este arquivo em 10/12 e perfis sem "dir" quebraram 6 testes; nos testes nada grava.
+        if caminho.name == "contas_claude.teste-nao-existe.json":
+            return
         # 2026-12-05.7 (dono): o padrão em memória não pode sobrescrever um registro ilegível.
         try:
             _ler_registro(caminho)
