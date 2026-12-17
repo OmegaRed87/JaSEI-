@@ -710,18 +710,49 @@ def legenda_diario(pdf):
             + " (PDF para arquivar ou repassar)")
 
 
-def enviar_gestao_tokens(horas=24):
-    """Envie ao administrador os tokens do Claude neste aparelho e os tetos por conta."""
+def _arq_foto_uso():
+    return N.BASE / "estado" / "_uso_contas_dia.json"
+
+
+def _uso_semana_por_conta():
+    """{pid: {"semana": 0-1, "vira": iso}} das contas ligadas com leitura válida, e {pid: nome}."""
+    import jasei.contas_claude as CC
+    from jasei.ia import catalogo, cotas
+
+    cfg = catalogo.ler_piloto()
+    leituras = cotas.leituras()
+    atuais, nomes = {}, {}
+    for pid in cfg["contas"]:
+        leitura = leituras.get(pid)
+        if (not catalogo.conta_ligada(cfg, pid) or not leitura or not cotas._leitura_valida(leitura)
+                or not isinstance(leitura.get("semana"), (int, float))):
+            continue
+        vira = leitura.get("semana_vira")
+        atuais[pid] = {"semana": float(leitura["semana"]), "vira": vira.isoformat() if vira else None}
+        nomes[pid] = CC.nome(pid)
+    return atuais, nomes
+
+
+def enviar_gestao_tokens(horas=24, *, automatico=False):
+    """Envie ao administrador o uso das IAs: gasto de cada conta desde ontem e os tokens do dia.
+    17/12/2026 (dono): a foto do uso só avança no envio automático, junto com o relatório diário."""
     try:
         import sei_tokens
-        from jasei.ia import cotas
 
         T = N._recarregar(sei_tokens)
+        variacao, desde = None, None
         try:
-            plano = Q.linhas_tetos_por_conta()
-        except Exception:
-            plano = []
-        N.enviar(T.relatorio(horas, plano_linhas=plano, leituras=cotas.leituras()), html=True, chat=N.CHAT_ID)
+            atuais, nomes = _uso_semana_por_conta()
+            arq = _arq_foto_uso()
+            foto = json.loads(arq.read_text(encoding="utf-8")) if arq.is_file() else {}
+            variacao = T.linhas_variacao(atuais, foto.get("contas"), nomes)
+            desde = datetime.fromisoformat(foto["em"]) if foto.get("em") else None
+            if automatico and atuais:
+                N._gravar_json_atomico(_arq_foto_uso(), {"em": datetime.now().isoformat(timespec="minutes"),
+                                                          "contas": atuais})
+        except Exception as e:
+            N.evento("erro", onde="uso_contas_dia", erro=repr(e)[:300])
+        N.enviar(T.relatorio(horas, variacao=variacao, desde_foto=desde), html=True, chat=N.CHAT_ID)
     except Exception as e:
         N.enviar(f"⚠️ Não consegui montar o relatório de tokens. Peça de novo com /tokens.\n<code>{N.h_(repr(e))[:300]}</code>", html=True, chat=N.CHAT_ID)
 
@@ -821,7 +852,7 @@ def gerar_e_enviar_relatorio_diario(chats=None, automatico=False, dia=None):
         if len(chats) > 1:
             N.enviar(f"📅 Relatório diário enviado para {enviados} de {N.plural(len(chats), 'destinatário')}.", chat=N.CHAT_ID)
         if N.CHAT_ID in chats:
-            enviar_gestao_tokens()                 # 2026-10-30.1: só para o administrador
+            enviar_gestao_tokens(automatico=automatico)   # 2026-10-30.1: só para o administrador
         return enviados > 0
 
 

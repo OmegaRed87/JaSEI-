@@ -520,11 +520,18 @@ def suspender_oferta(conta, id_cli, agora):
         N._gravar_json_atomico(_arq_ofertas_temporarias(), dados)
 
 
-def _ofertas_da_camada(cfg, camada, inventario, agora=None):
+# 17/12/2026 (dono): o Haiku rodou 4 revisões no fim da noite de 16/12 e nenhuma gravou o revisao.json.
+MODELOS_FORA_DA_TAREFA = {"revisao": frozenset({"haiku"})}
+
+
+def _ofertas_da_camada(cfg, camada, inventario, agora=None, tarefa=None):
     contas_inventariadas = (inventario or {}).get("contas") or {}
     desligadas = set(cfg.get("ofertas_desligadas") or ())
     suspensas = _ofertas_temporarias(agora or datetime.now())
+    fora = MODELOS_FORA_DA_TAREFA.get(normalizar_tarefa(tarefa), ())
     for modelo in cfg["camadas"][camada]:
+        if modelo in fora:
+            continue
         dados_modelo = cfg["modelos"][modelo]
         if not dados_modelo["ligado"]:
             continue
@@ -569,7 +576,7 @@ def ofertas(cfg, tarefa, inventario, agora=None):
 
     problemas = saude.problemas()
     return [(conta, modelo) for conta, modelo in _ofertas_da_camada(
-        cfg, camada_da_tarefa(cfg, tarefa), inventario, agora=agora) if conta not in problemas]
+        cfg, camada_da_tarefa(cfg, tarefa), inventario, agora=agora, tarefa=tarefa) if conta not in problemas]
 
 
 # nucleo carrega o robô, que consulta o catálogo ao importar o piloto.

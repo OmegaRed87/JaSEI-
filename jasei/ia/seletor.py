@@ -109,7 +109,7 @@ def escolher(tarefa, *, interativo, agora, cfg, leituras, inventario, custo,
     melhor = None
     for camada in catalogo.camadas_da_tarefa(cfg, tarefa):
         aprovadas = []
-        for conta, modelo in catalogo._ofertas_da_camada(cfg, camada, inventario, agora=agora):
+        for conta, modelo in catalogo._ofertas_da_camada(cfg, camada, inventario, agora=agora, tarefa=tarefa):
             dados_modelo = cfg["modelos"][modelo]
             if contas_ok is not None and conta not in contas_ok:
                 continue

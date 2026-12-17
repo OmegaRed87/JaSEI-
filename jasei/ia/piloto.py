@@ -189,7 +189,7 @@ def _ofertas_candidatas(cfg, tarefa, inventario, restricoes, agora, grupo_exigid
     modelos_ok = set(restricoes["modelos"]) if restricoes and restricoes.get("modelos") is not None else None
     candidatas = []
     for camada in catalogo.camadas_da_tarefa(cfg, tarefa):
-        for conta, modelo in catalogo._ofertas_da_camada(cfg, camada, inventario, agora=agora):
+        for conta, modelo in catalogo._ofertas_da_camada(cfg, camada, inventario, agora=agora, tarefa=tarefa):
             if conta not in com_login:
                 continue
             if contas_ok is not None and conta not in contas_ok:

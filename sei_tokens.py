@@ -27,10 +27,8 @@ PASTAS = [
     CASA / "perfis" / "nadyelle" / ".claude" / "projects",
 ]
 DIVISOR = "┈┈┈┈┈┈┈┈┈┈┈┈"
-DIAS_CURTOS = ["seg", "ter", "qua", "qui", "sex", "sab", "dom"]
 PESO_MODELO = {"opus": 5.0, "sonnet": 3.0, "haiku": 1.0}
 PESO_TIPO = {"in": 1.0, "cw": 1.25, "cr": 0.1, "out": 5.0}
-RESET_SEMANAL = "sab 13:00"
 
 
 def conta_da_pasta(pasta):
@@ -146,39 +144,6 @@ def mil(n):
     return (f"{n / 1e6:.2f} mi" if n >= 1e6 else f"{n / 1e3:.0f} mil").replace(".", ",")
 
 
-def linhas_periodo(titulo, tot):
-    if not tot:
-        return [f"<b>{titulo}</b>", "", "• nenhum uso registrado neste Pi"]
-    pesos = {o: sum(peso(m, f) for f, m in v["modelos"].items()) for o, v in tot.items()}
-    total = sum(pesos.values()) or 1.0
-    out = [f"<b>{titulo}</b>", ""]
-    for idx, o in enumerate(sorted(tot, key=lambda x: -pesos[x])):
-        v = tot[o]
-        mods = ", ".join(f"{f.capitalize()} {mil(m['in'] + m['cw'] + m['out'])}"
-                         for f, m in sorted(v["modelos"].items(), key=lambda x: -peso(x[1], x[0])))
-        cache = sum(m["cr"] for m in v["modelos"].values())
-        saida = sum(m["out"] for m in v["modelos"].values())
-        if idx:
-            out.append("")
-        out.append(f"<b>{o}</b>")
-        out.append(f"⚖️ Peso: <b>{pesos[o] / total:.0%}</b>")
-        out.append(f"💬 {v['sessoes']} {'sessão' if v['sessoes'] == 1 else 'sessões'}")
-        out.append(f"🧠 Modelos: {mods}")
-        out.append(f"📤 Saída: {mil(saida)}")
-        out.append(f"📥 Cache lido: {mil(cache)}")
-    return out
-
-
-def inicio_semana(reset=RESET_SEMANAL, agora=None):
-    dias = {"seg": 0, "ter": 1, "qua": 2, "qui": 3, "sex": 4, "sab": 5, "sáb": 5, "dom": 6}
-    agora = agora or datetime.now().astimezone()
-    dia, _, hm = reset.partition(" ")
-    h, m = (int(x) for x in (hm or "09:00").split(":"))
-    alvo = agora.replace(hour=h, minute=m, second=0, microsecond=0)
-    alvo -= timedelta(days=(agora.weekday() - dias.get(dia.lower(), 4)) % 7)
-    return alvo if alvo <= agora else alvo - timedelta(days=7)
-
-
 def _ler_contas_claude():
     """Lê o estado das contas (sem vazar arquivo real quando rodando sob unittest sem mock)."""
     try:
@@ -196,50 +161,6 @@ def _ler_contas_claude():
 
 def _nome_conta(pid):
     return "Conta " + str(pid).removeprefix("conta")
-
-
-def _fmt_virada_semana(iso):
-    try:
-        t = datetime.fromisoformat(iso)
-        return f"{DIAS_CURTOS[t.weekday()]} {t:%H:%M}"
-    except Exception:
-        return ""
-
-
-def _quadro_contas(contas_dados, dia_por_conta, horas):
-    perfis = contas_dados.get("perfis") or []
-    uso = contas_dados.get("uso") or {}
-    ativo = contas_dados.get("ativo") or ""
-    if not perfis and not dia_por_conta:
-        return []
-    out = ["<b>Perfis do Claude neste aparelho</b>"]
-    if perfis:
-        for p in perfis:
-            pid = p["id"]
-            nc = _nome_conta(pid)
-            marca = "✅ " if pid == ativo else ""
-            out.append("")
-            out.append(f"{marca}<b>{_html.escape(nc)}</b>")
-            u = uso.get(pid) or {}
-            s_pct, s_fim = u.get("sessao_pct"), u.get("sessao_reinicia")
-            w_pct, w_fim = u.get("semana_pct"), u.get("semana_reinicia")
-            if s_pct is not None:
-                vira_s = f" (vira {s_fim[11:16]})" if s_fim else ""
-                out.append(f"⏱️ 5 h: {s_pct * 100:.0f} %{vira_s}")
-            if w_pct is not None:
-                vira_w = _fmt_virada_semana(w_fim)
-                out.append(f"📅 Semana: {w_pct * 100:.0f} %" + (f" (vira {vira_w})" if vira_w else ""))
-            if s_pct is None and w_pct is None:
-                out.append("⏳ Uso ainda não lido")
-            # tokens por conta não: as transcrições das 3 contas ficam na mesma pasta (atalho); vale o % lido do plano
-    else:
-        for nc, tc in sorted(dia_por_conta.items()):
-            tot_tk = sum(m["in"] + m["cw"] + m["cr"] + m["out"] for m in tc["modelos"].values())
-            out.append("")
-            out.append(f"<b>{_html.escape(nc)}</b>")
-            out.append(f"🔢 Últimas {horas} h: {mil(tot_tk)} tokens")
-            out.append(f"💬 {tc['sessoes']} {'sessão' if tc['sessoes'] == 1 else 'sessões'}")
-    return out
 
 
 def _linhas_trocas_recentes(contas_dados, desde, horas):
@@ -263,45 +184,54 @@ def _linhas_trocas_recentes(contas_dados, desde, horas):
     return out
 
 
-def relatorio(horas=24, reset=RESET_SEMANAL, plano_linhas=None, contas_dados=None, *, leituras=None):
-    """Texto HTML (Telegram) da gestão de tokens: quadro das contas, trocas, últimas `horas` e a semana do plano."""
+def linhas_variacao(atuais, anterior, nomes):
+    """Quanto cada conta gastou da semana desde a foto anterior. atuais/anterior: {pid: {"semana": 0-1, "vira": str}}.
+    17/12/2026 (dono): a mensagem diária mostra o gasto de um dia para o outro, em pontos da semana."""
+    itens = []
+    for pid, a in atuais.items():
+        nome = _html.escape(nomes.get(pid, pid))
+        antes = (anterior or {}).get(pid)
+        if not antes:
+            itens.append((-1.0, f"• {nome}: semana em {a['semana']:.0%} (sem leitura de ontem)"))
+        elif antes.get("vira") != a.get("vira"):
+            itens.append((a["semana"], f"• {nome}: semana virou · {a['semana']:.0%} desde a virada"))
+        else:
+            gasto = max(a["semana"] - antes["semana"], 0.0)
+            itens.append((gasto, f"• {nome}: <b>+{gasto * 100:.0f}</b> pontos · semana em {a['semana']:.0%}"))
+    return [t for _, t in sorted(itens, key=lambda x: -x[0])]
+
+
+def relatorio(horas=24, contas_dados=None, *, variacao=None, desde_foto=None):
+    """Mensagem diária (Telegram) do uso das IAs: gasto de cada conta desde ontem, tokens das últimas `horas` e trocas.
+    17/12/2026 (dono): simplificada; o peso, as seções semanais e os limites por conta ficam no /ia."""
     agora = datetime.now().astimezone()
     desde_dia = agora - timedelta(hours=horas)
-    semana = inicio_semana(reset, agora)
-    dia, dia_por_conta = _coletar(desde_dia)
-    contas_locais = dict.fromkeys(conta_da_pasta(pasta) for pasta in PASTAS)
-    cortes = {}
-    for conta in contas_locais:
-        pid = "conta" + conta.removeprefix("Conta ")
-        virada = (leituras or {}).get(pid, {}).get("semana_vira")
-        corte = semana
-        if virada is not None:
-            virada = virada.astimezone(agora.tzinfo)
-            periodo = timedelta(days=7)
-            corte = virada + ((agora - virada) // periodo) * periodo
-        cortes[conta] = corte
-    sem, sem_por_conta = _coletar(semana, desde_por_conta=cortes)
-    contas_dados = contas_dados if contas_dados is not None else _ler_contas_claude()
-    secoes = [[f"📊 <b>Tokens do Claude neste aparelho · últimas {horas} h</b>",
-               "Para ver o uso e os limites das demais contas, abra /ia.", "", f"🕒 {agora:%d/%m %H:%M}"]]
-    quadro = _quadro_contas(contas_dados, dia_por_conta, horas)
-    if quadro:
-        secoes.append(quadro)
-    if contas_dados:
-        secoes.append(_linhas_trocas_recentes(contas_dados, desde_dia, horas))
-    secoes.append(linhas_periodo(f"Últimas {horas} h", dia))
-    if len(set(cortes.values())) <= 1:
-        corte = next(iter(cortes.values()), semana)
-        secoes.append(linhas_periodo(f"Limite semanal (desde {corte:%d/%m %H:%M})", sem))
+    dia, _ = _coletar(desde_dia)
+    secoes = [[f"📊 <b>Uso das IAs · {agora:%d/%m %H:%M}</b>", "Limites e detalhes de cada conta: /ia"]]
+    if variacao:
+        titulo = "Gasto das contas desde ontem" + (f" ({desde_foto:%d/%m %H:%M})" if desde_foto else "")
+        secoes.append([f"<b>{titulo}</b>", ""] + list(variacao))
+    tokens = [f"<b>Tokens do Claude nas últimas {horas} h</b>", ""]
+    if not dia:
+        tokens.append("• nenhum uso registrado neste Pi")
     else:
-        for conta, corte in cortes.items():
-            dados = {conta: sem_por_conta[conta]} if conta in sem_por_conta else {}
-            secoes.append(linhas_periodo(f"Limite semanal · {conta} (desde {corte:%d/%m %H:%M})", dados))
-    if plano_linhas:
-        secoes.append(["<b>Limite de uso (lido no claude.ai)</b>", ""] + list(plano_linhas))
-    secoes.append(["<i>Peso: estimativa proporcional ao preço da API (Opus 5 · Sonnet 3 · Haiku 1; saída vale 5× a "
-                   "entrada, cache lido 0,1×). O que foi usado no claude.ai, no celular ou em outro computador não "
-                   "aparece aqui: é a diferença para o uso medido no limite.</i>"])
+        modelos, sessoes = {}, 0
+        for v in dia.values():
+            sessoes += v["sessoes"]
+            for fam, m in v["modelos"].items():
+                soma = modelos.setdefault(fam, dict.fromkeys(m, 0))
+                for k in m:
+                    soma[k] = soma.get(k, 0) + m[k]
+        tokens.append("🧠 " + " · ".join(f"{fam.capitalize()} {mil(m['in'] + m['cw'] + m['out'])}"
+                                         for fam, m in sorted(modelos.items(), key=lambda x: -peso(x[1], x[0]))))
+        tokens.append(f"📤 Saída {mil(sum(m['out'] for m in modelos.values()))} · "
+                      f"📥 Cache lido {mil(sum(m['cr'] for m in modelos.values()))}")
+        tokens.append(f"💬 {sessoes} {'sessão' if sessoes == 1 else 'sessões'}")
+    secoes.append(tokens)
+    contas_dados = contas_dados if contas_dados is not None else _ler_contas_claude()
+    trocas = _linhas_trocas_recentes(contas_dados, desde_dia, horas) if contas_dados else []
+    if any(l.startswith("🔄") for l in trocas):
+        secoes.append(trocas)
     sep = f"\n\n{DIVISOR}\n\n"
     return sep.join("\n".join(s) for s in secoes)
 

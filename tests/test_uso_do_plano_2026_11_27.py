@@ -260,45 +260,6 @@ class Pedido5AvisosERelatorioTokensTests(_BasePlano):
         self.assertEqual(2, N.enviar.call_count)
         self.assertEqual(9, N.editar.call_count)
 
-    def test_tokens_aplica_a_virada_de_cada_conta_e_recua_ao_reset_fixo(self):
-        agora = datetime(2026, 12, 14, 14)
-        raizes = [self.casa / p / "projects" for p in (".claude", ".claude-conta2", ".claude-conta3")]
-        for raiz in raizes:
-            arquivo = raiz / "terminal" / "sessao.jsonl"
-            arquivo.parent.mkdir(parents=True)
-            mensagens = []
-            for i, (t, tokens) in enumerate([
-                (datetime(2026, 12, 12, 14), 400_000),
-                (datetime(2026, 12, 13, 13), 200_000),
-                (datetime(2026, 12, 14, 11), 100_000),
-            ]):
-                mensagens.append(json.dumps({
-                    "type": "assistant", "timestamp": t.astimezone().isoformat(),
-                    "message": {"id": str(i), "model": "sonnet", "usage": {"input_tokens": tokens}},
-                }))
-            arquivo.write_text("\n".join(mensagens))
-            os.utime(arquivo, (agora.timestamp(), agora.timestamp()))
-        leituras = {
-            "conta1": {"semana_vira": datetime(2026, 12, 21, 10)},
-            "conta2": {"semana_vira": datetime(2026, 12, 13, 12)},
-        }
-        with (patch.object(T, "PASTAS", raizes),
-              patch.object(T, "datetime", wraps=datetime) as relogio,
-              patch.object(N, "_recarregar", return_value=T),
-              patch.object(Q, "linhas_tetos_por_conta", return_value=[]),
-              patch.object(cotas, "leituras", return_value=leituras),
-              patch.object(N, "enviar") as enviar):
-            relogio.now.return_value = agora
-            REL.enviar_gestao_tokens()
-        texto = enviar.call_args.args[0]
-        semanas = {s.strip().splitlines()[0]: s for s in texto.split(T.DIVISOR)
-                   if s.strip().startswith("<b>Limite semanal")}
-        for conta, corte, total in [("Conta 1", "14/12 10:00", 100),
-                                    ("Conta 2", "13/12 12:00", 300),
-                                    ("Conta 3", "12/12 13:00", 700)]:
-            secao = semanas[f"<b>Limite semanal · {conta} (desde {corte})</b>"]
-            self.assertIn(f"Sonnet {total} mil\n", secao)
-
     def test_sei_tokens_relatorio_layout_contas_e_trocas(self):
         agora = datetime.now().astimezone()
         raiz = self.casa / ".claude" / "projects"
@@ -324,13 +285,23 @@ class Pedido5AvisosERelatorioTokensTests(_BasePlano):
         }
         with patch.object(T, "PASTAS", [raiz]):
             txt = T.relatorio(horas=24, contas_dados=contas_dados)
-        self.assertIn("📊 <b>Tokens do Claude neste aparelho · últimas 24 h</b>", txt)
+        self.assertIn("📊 <b>Uso das IAs · ", txt)
         self.assertIn(T.DIVISOR, txt)
-        self.assertIn("1,50 mi", txt)
-        self.assertIn("✅ <b>Conta 2</b>", txt)
-        self.assertIn("⏱️ 5 h: 40 % (vira 15:00)", txt)
+        self.assertIn("🧠 Opus 1,50 mi", txt)
         self.assertIn("🔄 ", txt)
         self.assertIn("Conta 1 → Conta 2", txt)
+        self.assertNotIn("Peso", txt)
+
+    def test_variacao_das_contas_de_um_dia_para_o_outro(self):
+        atuais = {"conta1": {"semana": 0.60, "vira": "2026-12-20T20:00"},
+                  "conta2": {"semana": 0.10, "vira": "2026-12-27T17:00"},
+                  "codex": {"semana": 0.30, "vira": "2026-12-23T14:40"}}
+        ontem = {"conta1": {"semana": 0.52, "vira": "2026-12-20T20:00"},
+                 "conta2": {"semana": 0.70, "vira": "2026-12-20T17:00"}}
+        linhas = T.linhas_variacao(atuais, ontem, {"conta1": "Conta 1", "conta2": "Conta 2", "codex": "Codex"})
+        self.assertEqual(linhas, ["• Conta 2: semana virou · 10% desde a virada",
+                                  "• Conta 1: <b>+8</b> pontos · semana em 60%",
+                                  "• Codex: semana em 30% (sem leitura de ontem)"])
 
 
 
