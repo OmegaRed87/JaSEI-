@@ -26,6 +26,7 @@ class RevisaoAgyIguais(unittest.TestCase):
             (N, "tarefa", N.Tarefa()), (N, "analise_da_fila", N.Tarefa()), (N, "analise_de_fundo", N.Tarefa()),
             (N, "enviar", Mock()), (N, "evento", Mock()), (N, "Painel", Mock(side_effect=lambda *_: Mock())),
             (CM, "unidades_coletadas", lambda: ["DIRPPO", "GEREST", "GERCON"]),
+            (CM, "ROTINA_POR_ULTIMO", ()),   # 16/12: estes testes são da parada/reabertura, não da ordem da rotina
             (AN, "dentro_da_rotina", Mock(return_value=True)),
         ):
             self.enterContext(patch.object(obj, nome, valor))

@@ -92,6 +92,7 @@ class ResumoDaNoite(TestCase):
               patch.object(RT, "eventos_da_noite", return_value=[]),
               patch.object(RT, "ler_uso_de_todas") as ler_todas,
               patch.object(RT.CC, "ler", return_value={}),
+              patch.object(RT.AN, "ler_triagens_antigas", return_value=[]),   # 17/12: lia as triagens reais (204)
               patch.object(RT, "manutencao_da_rotina", return_value="Manutenção"),
               patch.object(RT, "montar_resumo_noite", return_value=["Contas", "Análises", "Manutenção"]) as montar,
               patch.object(Q, "ler_cota", return_value={}),

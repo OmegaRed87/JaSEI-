@@ -882,7 +882,7 @@ def listagem_mais_nova(pasta, dados, estado):
     return {**listados, "coletado_em": instante_lista}
 
 
-CAMPOS_DISTRIBUICAO = ("atribuicao_aplicada", "marcador_aplicado", "anotacao_aplicada")
+CAMPOS_DISTRIBUICAO = ("atribuicao_aplicada", "marcador_aplicado", "anotacao_aplicada", "juntada_aplicada")
 
 
 def somente_registros_distribuicao(analise):
@@ -1453,6 +1453,13 @@ def cartao_processo(numero, limite=LIMITE_TELEGRAM, *, pode_ver=None, mostrar_mo
                    or linhas_relacionados_auto(v["Processo"], pode_ver=pode_ver))
             if rel:
                 linhas.append(rel)
+            try:                                    # 17/12/2026 (dono): juntada pedida ou já feita por relacionamento
+                from jasei.juntada import linha_do_cartao
+                juntada = linha_do_cartao(v["Processo"], a)
+            except Exception:
+                juntada = ""
+            if juntada:
+                linhas.append(h(juntada))
             if aviso_no_fim:
                 linhas.append("⚠️ <i>Confiança baixa: confira antes de usar</i>")   # sem o selo, o aviso fica aqui
                 linhas.append(f"📖 Leitura: {leitura_de(a)}")

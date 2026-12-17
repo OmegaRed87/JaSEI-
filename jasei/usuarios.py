@@ -82,6 +82,11 @@ def pode_ver_demandas(chat, sigla):
     return not cadastro.get("_ilegivel") and recebe_relatorios(cadastro["usuarios"].get(str(chat), {}), caixa=sigla)
 
 
+def pode_juntar(chat, sigla):
+    """17/12/2026 (dono, revisão Astra): ✅ da juntada por relacionamento — administrador ou chefia da caixa."""
+    return pode_ver_demandas(chat, sigla)
+
+
 def pode_distribuir(chat, sigla):
     equipe, _ = sei_unidades.equipe(sigla)
     if not equipe or not sei_unidades.marcadores(sigla):
@@ -361,6 +366,8 @@ def ferramenta_bloqueada(botao):
 def permitido(nivel, comando="", texto="", botao=""):
     if botao.startswith("dsv:"):
         return pode_ver_demandas(N.chat_atual(), sei_unidades.ativa())
+    if botao.startswith("jtd:"):                # 🔗 juntada (17/12/2026)
+        return pode_juntar(N.chat_atual(), sei_unidades.ativa())
     if comando == "/distribuir" or botao.startswith("dca:"):
         return pode_distribuir(N.chat_atual(), sei_unidades.ativa())
     if ferramenta_bloqueada(botao):             # vale também para o admin: a função não existe nesta caixa
@@ -398,6 +405,8 @@ def avisar_bloqueio(botao=""):
     nivel = nivel_de(N.chat_atual())
     if botao.startswith("dca:"):
         texto = "🔒 A distribuição está disponível para a chefia das unidades com equipe e marcadores cadastrados."
+    elif botao.startswith("jtd:"):
+        texto = "🔒 A juntada é confirmada pelo administrador ou pela chefia da caixa."
     elif ferramenta_bloqueada(botao):
         texto = "🔒 Esta função é de outra caixa."
     elif sem_caixa(N.chat_atual()):

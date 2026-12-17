@@ -232,13 +232,13 @@ def gravar_minuta(m):
     N._gravar_json_atomico(caminho_minuta(m["id"]), m, indent=1)
 
 
-def nova_minuta(digitos, tipo, modo, texto_usuario=""):
+def nova_minuta(digitos, tipo, modo, texto_usuario="", extra=None):
     pasta_minutas().mkdir(parents=True, exist_ok=True)
     n = 1 + max([int(p.stem.split("_")[1]) for p in pasta_minutas().glob(f"{digitos}_*.json")] or [0])
     m = {"id": f"{digitos}_{n}_{uuid.uuid4().hex[:8]}", "numero": N.modulo_resumo().formatar_numero(digitos), "tipo": tipo, "tipo_sei": tipo,
          "modo": modo, "status": "rascunho", "texto_usuario": texto_usuario, "texto": "", "ajuste": "",
          "pedido_usuario": "", "versoes": [], "criado_em": datetime.now().isoformat(timespec="minutes"),
-         "por": US.nome_de(N.chat_atual())}
+         "por": US.nome_de(N.chat_atual()), **(extra or {})}   # extra já na 1ª gravação (juntada, 17/12)
     gravar_minuta(m)
     return m
 
@@ -1580,6 +1580,10 @@ def menu_produzir(digitos, msg_id=None):
     pasta = AN.pasta_do_processo(digitos)
     if pasta and (pasta / "analise.json").exists():  # 2026-11-14.3: veio do cartão; só o administrador vê (BOTOES_ADMIN)
         bt.append(N.b("🧠 Resposta automática", f"rs:{digitos}"))
+        from jasei import juntada as JT              # 17/12/2026: só aparece com juntada pedida e para quem dá o ✅
+        jt = JT.botao(digitos)
+        if jt:
+            bt.append(jt)
     # 2026-12-06.5 (dono): mantém peça e pacote juntos mesmo quando a quantidade de modelos varia.
     peca = [N.b("📝 Só a peça técnica", f"pp:{digitos}")]
     outro = N.b("📝 Outro doc", f"rd:{digitos}")

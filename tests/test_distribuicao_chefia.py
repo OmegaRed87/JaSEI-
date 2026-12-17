@@ -384,8 +384,9 @@ class DistribuicaoTests(TestCase):
         with patch.object(analise.N, "evento"):
             analise.carimbar_arquivo(arq)
         depois = json.loads(arq.read_text())
-        self.assertEqual({c: depois[c] for c in sei_resumo.CAMPOS_DISTRIBUICAO},
-                         {c: completo[c] for c in sei_resumo.CAMPOS_DISTRIBUICAO})
+        campos = [c for c in sei_resumo.CAMPOS_DISTRIBUICAO if c in completo]
+        self.assertTrue(campos)
+        self.assertEqual({c: depois.get(c) for c in campos}, {c: completo[c] for c in campos})
 
     def test_confirma_somente_primeiro_e_revalida_antes_de_executar(self):
         self.processo()

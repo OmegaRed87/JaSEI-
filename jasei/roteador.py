@@ -438,6 +438,10 @@ def tratar_botao(cq):
     if acao == "dca":
         DIST.tratar_botao(resto, msg_id)
         return
+    if acao == "jtd":                                # 🔗 juntada por relacionamento (17/12/2026)
+        import jasei.juntada as JT
+        JT.tratar_botao(resto, msg_id)
+        return
     if acao == "dsv":
         N.em_thread(CM.gerar_e_enviar_demandas)
         return

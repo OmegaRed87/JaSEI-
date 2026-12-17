@@ -33,6 +33,10 @@ conferir e concluir. ÚNICA parte do projeto que escreve no SEI, e com limites f
                                                      fecha o editor sem salvar. Com TROCAS.json
                                                      ([{"de": "...", "para": "...", "vezes": 1}]) faz as trocas
                                                      exatas e salva; se alguma não bater com o documento, nada muda
+  python sei_preparar.py relacionar ORIGEM DESTINO APROVACAO.json
+                                                     Relacionamentos do Processo: relaciona ORIGEM (processo da caixa)
+                                                     a DESTINO com a aprovação de uso único do robô; só adiciona,
+                                                     confirma na árvore (17/12/2026)
   python sei_preparar.py tipos-doc NUMERO            só lê a lista completa de tipos de documento (processo →
                                                      Incluir Documento → "+" de Escolha o Tipo do Documento) e
                                                      volta, sem escolher nem criar nada (estado/_tipos_documento.json)
@@ -61,7 +65,7 @@ import time
 from datetime import datetime
 from pathlib import Path
 
-from playwright.async_api import async_playwright
+from playwright.async_api import Error as PlaywrightError, async_playwright
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import sei_unidades  # noqa: E402
@@ -1532,7 +1536,9 @@ async def localizar_no_sei(page, estado, numero):
 
 # 2026-12-10 (dono autorizou uma vez): captura SÓ DE LEITURA das telas de marcador, anotação e atribuição.
 # Não clica em Salvar, Adicionar, Excluir nem em nada de formulário: só no ícone da barra do processo.
-TELAS_CAPTURA = {"marcador": "Gerenciar Marcador", "anotacao": "Anotações", "atribuir": "Atribuir Processo"}
+TELAS_CAPTURA = {"marcador": "Gerenciar Marcador", "anotacao": "Anotações", "atribuir": "Atribuir Processo",
+                 "relacionar": "Relacionamentos do Processo"}   # 17/12/2026: tela da juntada por relacionamento
+# CAPTURA_SO=relacionar captura só essa tela (sem reabrir as outras).
 
 
 async def _salvar_tela(page, pasta, nome):
@@ -1547,6 +1553,145 @@ async def _salvar_tela(page, pasta, nome):
             pass
 
 
+async def _relacionados_estrito(arvore):
+    """Relacionamentos da árvore; falha de leitura PARA (não vira "nenhum"), para não repetir o clique."""
+    if arvore is None:
+        raise LeituraDistribuicaoInconclusiva("árvore do processo não carregou")
+    if await sei_caixa.contar_na_tela(arvore.locator("#divRelacionados")) == 0:   # existe mesmo vazio (tela real)
+        raise LeituraDistribuicaoInconclusiva("bloco de relacionados ausente na árvore")
+    itens = await sei_caixa.avaliar(arvore, sei_caixa.JS_RELACIONADOS)
+    lidos = sei_caixa.parse_relacionados_sei(itens)
+    if len(lidos) != len({str((i or {}).get("processo") or "").strip() for i in itens or []}):
+        raise LeituraDistribuicaoInconclusiva("relacionado com número ilegível na árvore")   # não descarta calado
+    if len(lidos) != _total_anunciado(await sei_caixa.avaliar(arvore, JS_GRUPOS_RELACIONADOS)):
+        raise LeituraDistribuicaoInconclusiva("a árvore anuncia mais relacionados do que os lidos")
+    return {r["processo"] for r in lidos}
+
+
+JS_GRUPOS_RELACIONADOS = "() => Array.from(document.querySelectorAll('#divRelacionadosParciais .ancoraRelacionadosParcial'), a => a.textContent)"
+
+
+def _total_anunciado(rotulos):
+    """Soma das quantidades dos grupos ("Regularização Fundiária (1)", tela real de 15/12)."""
+    return sum(int(m.group(1)) for r in rotulos or [] if (m := re.search(r"\((\d+)\)\s*$", str(r).strip())))
+
+
+def _consumir_aprovacao(caminho, origem, destino):
+    """O ✅ do robô (jasei/juntada.py) vira um arquivo de uso único, assinado com a chave privada do robô, na pasta
+    estado/_juntadas da unidade: confere tudo e só então apaga, ANTES de gravar no SEI."""
+    import hmac
+    from jasei.juntada_chave import assinar
+    try:
+        arq = Path(caminho).resolve()
+        if arq.parent != sei_unidades.estado("_juntadas").resolve() or not re.fullmatch(r"aprovacao_[a-f0-9]{32}\.json", arq.name):
+            return "aprovação fora da pasta do robô"
+        aprov = json.loads(arq.read_text(encoding="utf-8"))
+    except (OSError, ValueError, TypeError):
+        return "sem a aprovação do robô (✅ do administrador ou da chefia)"
+    if not hmac.compare_digest(str(aprov.get("assinatura") or ""), assinar(aprov)):
+        return "aprovação sem a assinatura do robô"
+    if arq.name != f"aprovacao_{aprov.get('token')}.json":
+        return "aprovação com token trocado"
+    try:
+        if datetime.fromisoformat(aprov["expira"]) < datetime.now():
+            return "a aprovação expirou"
+    except (KeyError, ValueError, TypeError):
+        return "aprovação sem validade"
+    usados = arq.parent / "consumidos.json"
+    try:
+        lista = json.loads(usados.read_text(encoding="utf-8")) if usados.exists() else {}
+    except ValueError:
+        return "registro de aprovações usadas ilegível: confira estado/_juntadas/consumidos.json"
+    lista = {t: v for t, v in (lista if isinstance(lista, dict) else {}).items() if v >= datetime.now().isoformat()}
+    if aprov["token"] in lista:
+        return "esta aprovação já foi usada"
+    if (so_digitos(aprov.get("origem")) != so_digitos(origem) or so_digitos(aprov.get("destino")) != so_digitos(destino)
+            or aprov.get("unidade") != sei_unidades.ativa()):
+        return "a aprovação não é deste relacionamento"
+    try:
+        temp = usados.with_suffix(".tmp")       # gravação atômica; só sai token já vencido
+        temp.write_text(json.dumps({**lista, aprov["token"]: aprov["expira"]}), encoding="utf-8")
+        os.replace(temp, usados)
+        arq.unlink()
+    except OSError:
+        return "não consegui consumir a aprovação"
+    return ""
+
+
+async def relacionar_processos(page, estado, origem, destino, aprovacao=None):
+    """17/12/2026 (dono): juntada por relacionamento. Na origem (processo da caixa, visualizado), Relacionamentos do
+    Processo → Processo Destino → Pesquisar → Adicionar; tela real em diagnostico/captura_telas_20261217_114440.
+    Só com a aprovação do robô (consumida antes). Só adiciona (nunca remove), não repete o que já existe (leitura
+    estrita), e só clica em Adicionar depois de o SEI devolver ESTA pesquisa. Confirma relendo a árvore."""
+    origem, destino = formatar_numero(origem), formatar_numero(destino)
+    base = {"acao": "relacionar", "origem": origem, "destino": destino}
+    if not re.fullmatch(r"\d{2}\.\d{1,2}\.\d{9}-\d", destino) or so_digitos(origem) == so_digitos(destino):
+        return {**base, "ok": False, "mensagem": f"Número de processo destino inválido: {destino}. Nada foi gravado."}
+    erro = _consumir_aprovacao(aprovacao, origem, destino)
+    if erro:
+        return {**base, "ok": False, "mensagem": f"Não relacionei: {erro}. Nada foi gravado."}
+    estado["alerta_doc"] = None
+    etapa(f"Abrindo {origem} e conferindo os relacionamentos")
+    try:
+        tela = await _abrir_tela(page, estado, origem, "relacionar")
+        ja = await _relacionados_estrito(_quadro(page, "ifrArvore"))
+    except (ProcessoForaDaDistribuicao, LeituraDistribuicaoInconclusiva, PlaywrightError, sei_caixa.TimeoutNavegador) as e:
+        return {**base, "ok": False, "mensagem": f"Não conferi os relacionamentos de {origem}: {e}. Nada foi gravado."}
+    if destino in ja:
+        return {**base, "ok": True, "ja_existia": True,
+                "mensagem": f"{origem} já estava relacionado a {destino}. Nada foi gravado."}
+    try:                                         # o formulário é da origem validada (id_procedimento igual ao da raiz)
+        raiz = await _quadro(page, "ifrArvore").locator(
+            "#topmenu a[id^='anchor'][href*='id_procedimento=']").first.get_attribute("href")   # o 1º anchor é o ícone
+        acao_form = await tela.locator("#frmProcedimentoListarRelacionamentos").get_attribute("action")
+        id_raiz = re.search(r"id_procedimento=(\d+)", raiz or "")
+        id_form = re.search(r"id_procedimento=(\d+)", acao_form or "")
+    except (PlaywrightError, AttributeError):
+        id_raiz = id_form = None
+    if not id_raiz or not id_form or id_raiz.group(1) != id_form.group(1):
+        return {**base, "ok": False, "mensagem": "A tela de relacionamentos não confere com a árvore de "
+                f"{origem}. Nada foi gravado."}
+    etapa(f"Pesquisando o processo destino {destino}")
+    await tela.evaluate("""() => { for (const id of ['hdnIdProtocolo', 'txtIdentificacaoProtocolo'])
+        document.getElementById(id).value = ''; }""")   # resultado de pesquisa anterior não vale
+    await tela.locator("#txtProtocolo").fill(destino)
+    await tela.locator("#btnPesquisar").click(timeout=8000)
+    tipo = ""
+    for _ in range(30):
+        await asyncio.sleep(0.5)
+        if estado.get("alerta_doc"):
+            break
+        devolvido = await tela.evaluate("""() => ({id: document.getElementById('hdnIdProtocolo').value,
+            num: document.getElementById('txtProtocolo').value, tipo: document.getElementById('txtIdentificacaoProtocolo').value,
+            botao: getComputedStyle(document.getElementById('sbmAdicionar')).visibility})""")
+        if (devolvido["id"] and devolvido["tipo"].strip() and devolvido["botao"] == "visible"
+                and so_digitos(devolvido["num"]) == so_digitos(destino)):
+            tipo = devolvido["tipo"].strip()
+            break
+    if not tipo:
+        aviso = estado.get("alerta_doc")
+        return {**base, "ok": False, "mensagem": f"O SEI não confirmou o processo destino {destino}"
+                + (f" ({aviso})" if aviso else " (não existe ou o login não tem acesso)") + ". Nada foi gravado."}
+    etapa(f"Adicionando o relacionamento com {destino} ({tipo})")
+    await tela.locator("#sbmAdicionar").click(timeout=8000)
+    await asyncio.sleep(3)
+    if estado.get("alerta_doc"):
+        return {**base, "ok": False, "tipo_destino": tipo, "incerto": True,
+                "mensagem": f"O SEI avisou ao adicionar: {estado['alerta_doc']}. Confira a árvore de {origem}."}
+    etapa("Conferindo o relacionamento na árvore")
+    try:
+        await voltar_controle(page, estado)
+        confirmado = destino in await _relacionados_estrito(await abrir_processo(page, origem, estado))
+    except (LeituraDistribuicaoInconclusiva, PlaywrightError, sei_caixa.TimeoutNavegador):
+        confirmado = False
+    if not confirmado:
+        return {**base, "ok": False, "tipo_destino": tipo, "incerto": True,
+                "mensagem": f"Cliquei em Adicionar, mas não confirmei {destino} nos relacionados de {origem}. "
+                            "Confira no SEI; se repetir, eu leio a árvore antes e não adiciono de novo."}
+    return {**base, "ok": True, "tipo_destino": tipo,
+            "mensagem": f"{origem} relacionado a {destino} ({tipo}). Confirmado na árvore."}
+
+
 async def capturar_telas(page, estado, numeros):
     pasta = BASE / "diagnostico" / f"captura_telas_{datetime.now():%Y%m%d_%H%M%S}"
     pasta.mkdir(parents=True, exist_ok=True)
@@ -1557,7 +1702,10 @@ async def capturar_telas(page, estado, numeros):
         if await sei_caixa.nao_visualizado_na_caixa(page, estado, numero):
             feito.append(f"{numero}: não visualizado, não abri")
             continue
+        so = os.environ.get("CAPTURA_SO")
         for chave, pedaco in TELAS_CAPTURA.items():
+            if so and chave not in so.split(","):
+                continue
             etapa(f"{numero}: abrindo a tela {chave} (só leitura)")
             await voltar_controle(page, estado)
             await abrir_processo(page, numero, estado)
@@ -1603,8 +1751,10 @@ async def capturar_telas(page, estado, numeros):
 
 # 2026-12-10 (dono): marcador, anotação e atribuição na GERCON, presos às telas reais capturadas em 10/12
 # (diagnostico/captura_telas_20261210_164740). Só grava em campo vazio; confirma relendo.
-ICONE = {"marcador": "Gerenciar Marcador", "anotacao": "Anotações", "atribuir": "Atribuir Processo"}
-FORM = {"marcador": "#frmGerenciarMarcador, #frmAndamentoMarcadorCadastro", "anotacao": "#frmAnotacaoCadastro", "atribuir": "#frmAtividadeAtribuir"}
+ICONE = {"marcador": "Gerenciar Marcador", "anotacao": "Anotações", "atribuir": "Atribuir Processo",
+         "relacionar": "Relacionamentos do Processo"}
+FORM = {"marcador": "#frmGerenciarMarcador, #frmAndamentoMarcadorCadastro", "anotacao": "#frmAnotacaoCadastro", "atribuir": "#frmAtividadeAtribuir",
+        "relacionar": "#frmProcedimentoListarRelacionamentos"}
 
 
 class LeituraDistribuicaoInconclusiva(RuntimeError):
@@ -1976,9 +2126,9 @@ async def aplicar_lote(page, estado, plano, *, relatar=None):
 async def principal(args):
     destino = Path(args[2]) if len(args) == 3 and args[0] == "aplicar-lote" else RESULTADO
     destino.parent.mkdir(parents=True, exist_ok=True)
-    minimo = {"entrar": 1, "tipos": 1, "iniciar": 2, "nome": 4, "localizar": 2, "tipos-doc": 2, "capturar-telas": 2, "ler-estado": 2, "aplicar-lote": 2, "ver-unidades": 2}.get(args[0] if args else "", 3)
+    minimo = {"entrar": 1, "tipos": 1, "iniciar": 2, "nome": 4, "localizar": 2, "tipos-doc": 2, "capturar-telas": 2, "ler-estado": 2, "aplicar-lote": 2, "ver-unidades": 2, "relacionar": 4}.get(args[0] if args else "", 3)
     if not args or args[0] not in ("criar", "enviar", "entrar", "assinar", "iniciar", "externo", "nome", "tipos", "localizar",
-                                   "tipos-doc", "editar", "capturar-telas", "ler-estado", "aplicar-lote", "ver-unidades") \
+                                   "tipos-doc", "editar", "capturar-telas", "ler-estado", "aplicar-lote", "ver-unidades", "relacionar") \
             or len(args) < minimo:
         print(__doc__)
         return 1
@@ -2088,6 +2238,8 @@ async def principal(args):
                                                 relatar=relatar if len(args) == 3 else None)
                 if len(args) == 3:
                     relatar(resultado)
+            elif acao == "relacionar":
+                resultado = await relacionar_processos(page, estado, args[1], args[2], args[3])
             elif acao == "capturar-telas":
                 resultado = await capturar_telas(page, estado, [formatar_numero(x) for x in args[1:]])
             elif acao == "iniciar":
