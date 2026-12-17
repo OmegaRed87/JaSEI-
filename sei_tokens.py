@@ -184,21 +184,76 @@ def _linhas_trocas_recentes(contas_dados, desde, horas):
     return out
 
 
-def linhas_variacao(atuais, anterior, nomes):
-    """Quanto cada conta gastou da semana desde a foto anterior. atuais/anterior: {pid: {"semana": 0-1, "vira": str}}.
-    17/12/2026 (dono): a mensagem diária mostra o gasto de um dia para o outro, em pontos da semana."""
-    itens = []
-    for pid, a in atuais.items():
-        nome = _html.escape(nomes.get(pid, pid))
+_FAMILIAS = (("conta", "Claude"), ("codex", "Codex"), ("agy", "Gemini"))
+
+
+def nome_conta(pid):
+    """conta1 → Claude 1, codex → Codex 1, codex3 → Codex 3, agy2 → Gemini 2 (17/12/2026, dono)."""
+    for prefixo, familia in _FAMILIAS:
+        if pid.startswith(prefixo) and (pid == prefixo or pid[len(prefixo):].isdigit()):
+            return f"{familia} {pid[len(prefixo):] or 1}"
+    return pid
+
+
+def _ordem_conta(pid):
+    for k, (prefixo, _) in enumerate(_FAMILIAS):
+        if pid.startswith(prefixo) and (pid == prefixo or pid[len(prefixo):].isdigit()):
+            return (k, int(pid[len(prefixo):] or 1))
+    return (len(_FAMILIAS), 0)
+
+
+def _pct(v):
+    return "—" if not isinstance(v, (int, float)) else f"{v:.0%}"
+
+
+def _mesma_semana(v1, v2):
+    """A virada do Codex anda alguns segundos a cada leitura: até 1 h de diferença é a mesma semana."""
+    try:
+        return abs((datetime.fromisoformat(v1) - datetime.fromisoformat(v2)).total_seconds()) < 3600
+    except (TypeError, ValueError):
+        return v1 == v2
+
+
+def _virada(vira, agora):
+    try:
+        v = datetime.fromisoformat(vira)
+    except (TypeError, ValueError):
+        return None
+    dias = (v.date() - agora.date()).days
+    quando = "hoje" if dias <= 0 else "amanhã" if dias == 1 else f"em {dias} dias"
+    return f"{quando} ({v:%d/%m %H:%M})"
+
+
+def linhas_variacao(atuais, anterior, agora=None):
+    """Um bloco por conta, Claude 1, 2…, Codex 1, 2…, Gemini 1, 2…: nome, e em linhas próprias o gasto da semana
+    desde a foto anterior, a janela de 5 h e a semana no momento e a virada; separador entre as contas.
+    atuais: {pid: {"semana", "vira", "janela"}} ({"semana": None} = sem leitura).
+    17/12/2026 (dono): nomes Claude N/Codex N, 5 h e semana do momento da mensagem, dias até a virada."""
+    agora = agora or datetime.now()
+    blocos = []
+    for pid in sorted(atuais, key=_ordem_conta):
+        a = atuais[pid]
+        bloco = [f"<b>{_html.escape(nome_conta(pid))}</b>"]
+        if not isinstance(a.get("semana"), (int, float)):
+            blocos.append(bloco + ["Sem leitura recente"])
+            continue
         antes = (anterior or {}).get(pid)
         if not antes:
-            itens.append((-1.0, f"• {nome}: semana em {a['semana']:.0%} (sem leitura de ontem)"))
-        elif antes.get("vira") != a.get("vira"):
-            itens.append((a["semana"], f"• {nome}: semana virou · {a['semana']:.0%} desde a virada"))
+            dia = "sem leitura anterior"
+        elif not _mesma_semana(antes.get("vira"), a.get("vira")):
+            dia = "semana renovou"
         else:
-            gasto = max(a["semana"] - antes["semana"], 0.0)
-            itens.append((gasto, f"• {nome}: <b>+{gasto * 100:.0f}</b> pontos · semana em {a['semana']:.0%}"))
-    return [t for _, t in sorted(itens, key=lambda x: -x[0])]
+            pontos = round(max(a["semana"] - antes["semana"], 0.0) * 100)
+            dia = f"<b>+{pontos} p.p.</b>"
+        bloco += [f"Gasto desde ontem: {dia}", f"Janela de 5h: {_pct(a.get('janela'))}", f"Semana: {_pct(a['semana'])}"]
+        virada = _virada(a.get("vira"), agora)
+        if virada:
+            bloco.append(f"Renova {virada}")
+        blocos.append(bloco)
+    linhas = []
+    for k, bloco in enumerate(blocos):
+        linhas += (["┈┈┈┈┈┈┈┈"] if k else []) + bloco
+    return linhas
 
 
 def relatorio(horas=24, contas_dados=None, *, variacao=None, desde_foto=None):
@@ -209,7 +264,7 @@ def relatorio(horas=24, contas_dados=None, *, variacao=None, desde_foto=None):
     dia, _ = _coletar(desde_dia)
     secoes = [[f"📊 <b>Uso das IAs · {agora:%d/%m %H:%M}</b>", "Limites e detalhes de cada conta: /ia"]]
     if variacao:
-        titulo = "Gasto das contas desde ontem" + (f" ({desde_foto:%d/%m %H:%M})" if desde_foto else "")
+        titulo = "Cota das contas" + (f" (vs. {desde_foto:%d/%m %H:%M})" if desde_foto else "")
         secoes.append([f"<b>{titulo}</b>", ""] + list(variacao))
     tokens = [f"<b>Tokens do Claude nas últimas {horas} h</b>", ""]
     if not dia:

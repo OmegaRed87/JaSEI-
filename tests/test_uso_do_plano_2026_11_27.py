@@ -293,19 +293,30 @@ class Pedido5AvisosERelatorioTokensTests(_BasePlano):
         self.assertNotIn("Peso", txt)
 
     def test_variacao_das_contas_de_um_dia_para_o_outro(self):
-        atuais = {"conta1": {"semana": 0.60, "vira": "2026-12-20T20:00"},
-                  "conta2": {"semana": 0.10, "vira": "2026-12-27T17:00"},
-                  "codex": {"semana": 0.30, "vira": "2026-12-23T14:40"}}
+        atuais = {"codex3": {"semana": 0.05, "vira": "2026-12-22T17:07:53", "janela": 0.0},
+                  "conta2": {"semana": 0.10, "vira": "2026-12-27T17:00", "janela": 0.2},
+                  "conta1": {"semana": 0.60, "vira": "2026-12-20T20:00", "janela": 0.13},
+                  "codex": {"semana": 0.30, "vira": "2026-12-23T14:40", "janela": 0.0},
+                  "agy": {"semana": None}}
         ontem = {"conta1": {"semana": 0.52, "vira": "2026-12-20T20:00"},
-                 "conta2": {"semana": 0.70, "vira": "2026-12-20T17:00"}}
-        linhas = T.linhas_variacao(atuais, ontem, {"conta1": "Conta 1", "conta2": "Conta 2", "codex": "Codex"})
-        self.assertEqual(linhas, ["• Conta 2: semana virou · 10% desde a virada",
-                                  "• Conta 1: <b>+8</b> pontos · semana em 60%",
-                                  "• Codex: semana em 30% (sem leitura de ontem)"])
-
-
-
-
+                 "conta2": {"semana": 0.70, "vira": "2026-12-20T17:00"},
+                 "codex3": {"semana": 0.03, "vira": "2026-12-22T17:07:40"}}   # a virada do Codex anda segundos
+        agora = datetime(2026, 12, 17, 10, 0)
+        self.assertEqual(T.linhas_variacao(atuais, ontem, agora), [
+            "<b>Claude 1</b>", "Gasto desde ontem: <b>+8 p.p.</b>", "Janela de 5h: 13%", "Semana: 60%",
+            "Renova em 3 dias (20/12 20:00)",
+            "┈┈┈┈┈┈┈┈",
+            "<b>Claude 2</b>", "Gasto desde ontem: semana renovou", "Janela de 5h: 20%", "Semana: 10%",
+            "Renova em 10 dias (27/12 17:00)",
+            "┈┈┈┈┈┈┈┈",
+            "<b>Codex 1</b>", "Gasto desde ontem: sem leitura anterior", "Janela de 5h: 0%", "Semana: 30%",
+            "Renova em 6 dias (23/12 14:40)",
+            "┈┈┈┈┈┈┈┈",
+            "<b>Codex 3</b>", "Gasto desde ontem: <b>+2 p.p.</b>", "Janela de 5h: 0%", "Semana: 5%",
+            "Renova em 5 dias (22/12 17:07)",
+            "┈┈┈┈┈┈┈┈",
+            "<b>Gemini 1</b>", "Sem leitura recente",
+        ])
 
 
 class Agrupado2026112709(_BasePlano):

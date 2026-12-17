@@ -715,22 +715,24 @@ def _arq_foto_uso():
 
 
 def _uso_semana_por_conta():
-    """{pid: {"semana": 0-1, "vira": iso}} das contas ligadas com leitura válida, e {pid: nome}."""
-    import jasei.contas_claude as CC
+    """{pid: {"semana", "vira", "janela"}} das contas ligadas; sem leitura válida, {"semana": None}."""
     from jasei.ia import catalogo, cotas
 
     cfg = catalogo.ler_piloto()
     leituras = cotas.leituras()
-    atuais, nomes = {}, {}
+    atuais = {}
     for pid in cfg["contas"]:
+        if not catalogo.conta_ligada(cfg, pid):
+            continue
         leitura = leituras.get(pid)
-        if (not catalogo.conta_ligada(cfg, pid) or not leitura or not cotas._leitura_valida(leitura)
+        if (not leitura or not cotas._leitura_valida(leitura)
                 or not isinstance(leitura.get("semana"), (int, float))):
+            atuais[pid] = {"semana": None}
             continue
         vira = leitura.get("semana_vira")
-        atuais[pid] = {"semana": float(leitura["semana"]), "vira": vira.isoformat() if vira else None}
-        nomes[pid] = CC.nome(pid)
-    return atuais, nomes
+        atuais[pid] = {"semana": float(leitura["semana"]), "vira": vira.isoformat() if vira else None,
+                       "janela": leitura.get("janela")}
+    return atuais
 
 
 def enviar_gestao_tokens(horas=24, *, automatico=False):
@@ -742,14 +744,16 @@ def enviar_gestao_tokens(horas=24, *, automatico=False):
         T = N._recarregar(sei_tokens)
         variacao, desde = None, None
         try:
-            atuais, nomes = _uso_semana_por_conta()
+            atuais = _uso_semana_por_conta()
             arq = _arq_foto_uso()
             foto = json.loads(arq.read_text(encoding="utf-8")) if arq.is_file() else {}
-            variacao = T.linhas_variacao(atuais, foto.get("contas"), nomes)
+            variacao = T.linhas_variacao(atuais, foto.get("contas"))
             desde = datetime.fromisoformat(foto["em"]) if foto.get("em") else None
-            if automatico and atuais:
+            validas = {pid: a for pid, a in atuais.items() if a["semana"] is not None}
+            if automatico and validas:
+                # sem leitura hoje, guarda a de ontem: o gasto de amanhã sai sobre a última leitura boa
                 N._gravar_json_atomico(_arq_foto_uso(), {"em": datetime.now().isoformat(timespec="minutes"),
-                                                          "contas": atuais})
+                                                          "contas": {**(foto.get("contas") or {}), **validas}})
         except Exception as e:
             N.evento("erro", onde="uso_contas_dia", erro=repr(e)[:300])
         N.enviar(T.relatorio(horas, variacao=variacao, desde_foto=desde), html=True, chat=N.CHAT_ID)
