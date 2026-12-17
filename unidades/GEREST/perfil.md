@@ -43,7 +43,7 @@ Informada pelo dono em 10/12/2026. Use esta lista para dizer quem cuida de cada 
 - Thayze Pereira Rodrigues (m641944): arquiteta. Projeta escolas, praças e obras civis em geral.
 - Débora de Souza Pires Pimentel (m890669): arquiteta, projetista de acessibilidade. Responde pelos processos de acessibilidade.
 - Marcus Miranda Magalhães (m386138): engenheiro, projetista hidrossanitário.
-- Genésio Osmani Maggi Filho (m908134): engenheiro civil e eletricista, projetista estrutural (fundações e estruturas metálicas).
+- Genésio Osmani Maggi Filho (m908134): engenheiro civil e eletricista. Função principal: projetista de estruturas e fundações. No elétrico é só reserva: os projetos elétricos ficam com Ricardo, Felipe ou Eduardo.
 - Efraim Soares Bernardes (m1532049): engenheiro civil, projetista estrutural (qualquer tipo de estrutura) e de fundações.
 - Renato Ribeiro de Paiva (m1219197): engenheiro civil, projetista de estruturas e fundações (estacas escavadas).
 - Ricardo Lacerda do Carmo Faria (m861367): engenheiro eletricista, projetista elétrico.

@@ -351,7 +351,10 @@ def _perfil(equipe, matricula):
 
 
 def _por_especialidade(equipe, especialidade):
-    return [m for m in equipe if _perfil(equipe, m) == especialidade]
+    """Quem tem a especialidade; a "reserva" (equipe.json) só entra quando não há ninguém dela (dono, 17/12/2026:
+    Genésio é reserva do elétrico). Na escolha manual a equipe inteira continua nos botões."""
+    titulares = [m for m in equipe if _perfil(equipe, m) == especialidade]
+    return titulares or [m for m, p in equipe.items() if especialidade in (p.get("reserva") or [])]
 
 
 def _destinos_gercon(equipe, processo, pedido, nomes, marcadores, pessoal, aprendida):
