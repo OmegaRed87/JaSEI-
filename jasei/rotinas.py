@@ -2288,7 +2288,7 @@ def _rotina_noturna():
                      "Processos sem análise têm prioridade.")
     N.enviar(f"🌙 <b>Rotina da noite iniciada</b>\n\n🕒 {agora_r:%d/%m} às {agora_r:%H:%M}\n🏁 Término previsto às {N.ROTINA_FIM}\n\n"
            "<b>Etapas</b>\n\n"
-           "1. Varredura completa na ordem DIRPPO → GEREST → GERCON → GERAAM, uma caixa por vez.\n"
+           f"1. Varredura completa na ordem {' → '.join(CM.unidades_da_rotina())}, uma caixa por vez.\n"
            "2. Enquanto a próxima caixa é lida, análise da caixa já varrida, uma por vez. Inclui novidades, pendentes do dia e processos sem análise.\n"
            "3. Conferência dos processos que saíram da caixa\n"
            "4. Análises aprofundadas\n"

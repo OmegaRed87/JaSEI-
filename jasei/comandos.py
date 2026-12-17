@@ -870,6 +870,16 @@ def unidades_coletadas():
     return [s for s in sei_unidades.perfis() if destinatarios_da_unidade(s)]
 
 
+# 16/12/2026 (dono): a DIRPPO está sendo distribuída e esvaziada; a lista muda durante a leitura
+# (2 erros "lista da caixa incompleta" no dia e 442 min na completa da noite). Fica por último na rotina.
+ROTINA_POR_ULTIMO = ("DIRPPO",)
+
+
+def unidades_da_rotina():
+    """unidades_coletadas() na ordem da rotina da noite: as de ROTINA_POR_ULTIMO no fim."""
+    return sorted(unidades_coletadas(), key=lambda s: s in ROTINA_POR_ULTIMO)
+
+
 CODIGOS_REPETIR = (2, 3, 4, 5, 6, 8)
 
 
@@ -1087,7 +1097,7 @@ def rotina_outras_unidades(*, completa=False, noite=None, recuperacao_diurna=Fal
             sucesso = _ler_outras_unidades(fila, noite=noite, recuperacao_diurna=recuperacao_diurna,
                                           seguir_sem_sei=seguir_sem_sei, **opcoes)
         elif not N.tarefa.parar and not N.KILL["ativo"]:
-            for sigla in unidades_coletadas():
+            for sigla in unidades_da_rotina():
                 with sei_unidades.usar(sigla):
                     registro = RT.completa_registrada(noite)
                     if registro != 7:
@@ -1126,7 +1136,7 @@ def _ler_outras_unidades(fila, *, noite, recuperacao_diurna, seguir_sem_sei=Fals
     hoje = date.today()
     sem_acesso = []
     sucesso = True
-    for sigla in unidades_coletadas():
+    for sigla in unidades_da_rotina():
         if not FP.ceder(N.tarefa, lambda: parar() or N.KILL["ativo"] or (
                 seguir_sem_sei and not RT.ROTINA.get("em_curso"))):
             break
