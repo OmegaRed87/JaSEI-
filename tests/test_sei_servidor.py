@@ -97,6 +97,28 @@ class TestBusca(unittest.TestCase):
         primeira = [l for l in s.splitlines() if l.startswith("- ")][0]
         self.assertIn("DESPACHO_25.28.000002111-0.pdf", primeira)
 
+    def test_relevantes_para_o_cartao(self):
+        import json
+        import sei_resumo
+        proc = S.BASE / "proc"
+        proc.mkdir()
+        S.secao({"numero": "", "especificacao": "Rua Tupinambás, Jardim Petrópolis"}, "", pasta=proc)
+        itens = json.loads((proc / "servidor_arquivos.json").read_text(encoding="utf-8"))["itens"]
+        self.assertTrue(all(len(i["termos"]) >= 2 for i in itens))      # só bairro sozinho não entra
+        self.assertIn("Rua Tupinambás JD Petrópolis", itens[0]["caminho"])
+        bloco = sei_resumo.linhas_servidor(proc)
+        self.assertIn("📂 <b>No servidor</b>", bloco)
+        self.assertIn("<code>", bloco)
+        S.secao({"numero": "", "especificacao": "Jardim Petrópolis"}, "", pasta=proc)   # só o bairro: nada relevante
+        self.assertFalse((proc / "servidor_arquivos.json").exists())
+        self.assertEqual(sei_resumo.linhas_servidor(proc), "")
+
+    def test_relevante(self):
+        self.assertTrue(S.relevante({"processo 1"}))
+        self.assertTrue(S.relevante({"contrato 7/2025"}))
+        self.assertTrue(S.relevante({"jardim x", "rua y"}))
+        self.assertFalse(S.relevante({"jardim x"}))
+
     def test_cache_vencido_fica_de_fora(self):
         self.assertIsNotNone(S.arquivo_busca())
         arq = S.BASE / "GEREST" / "pastas.tsv"

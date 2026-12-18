@@ -1271,6 +1271,28 @@ def limitar_itens(titulo, itens, limite=3800, maximo=None, separador="\n"):
     return (f"{titulo}\n\n" if titulo else "") + separador.join(corpo)
 
 
+def linhas_servidor(pasta, maximo=3):
+    """📂 pistas relevantes do servidor de arquivos (servidor_arquivos.json, gravado na coleta por sei_servidor.py).
+    18/12/2026 (dono): só aparece quando há pista relevante ao processo; o caminho em <code> copia com um toque."""
+    try:
+        itens = ler_json(pasta / "servidor_arquivos.json").get("itens") or []
+    except (OSError, ValueError, AttributeError):
+        return ""
+    if not itens:
+        return ""
+    linhas = ["<blockquote expandable>📂 <b>No servidor</b> <i>(pistas pelo nome das pastas; confira antes de usar)</i>"]
+    for it in itens[:maximo]:
+        caminho = str(it.get("caminho", ""))
+        nome = caminho.rstrip("\\").rsplit("\\", 1)[-1]
+        extra = ", ".join(x for x in (str(it.get("modificado", ""))[:4],
+                                      f"{it['arquivos']} arquivos" if it.get("arquivos") else "") if x)
+        linhas.append(f"• <b>{h(it.get('unidade', ''))}</b> · {h(curto(nome, 70))}" + (f" ({h(extra)})" if extra else "")
+                      + f"\n<code>{h(caminho)}</code>")
+    if len(itens) > maximo:
+        linhas.append(f"• … e mais {len(itens) - maximo}")
+    return "\n".join(linhas) + "</blockquote>"
+
+
 def cartao_processo(numero, limite=LIMITE_TELEGRAM, *, pode_ver=None, mostrar_modelo=True):
     """Cartão curto. Devolve dict: texto (HTML), achou, digitos, tem_analise, passou."""
     pasta, reg, a, origem = carregar(numero)
@@ -1460,6 +1482,9 @@ def cartao_processo(numero, limite=LIMITE_TELEGRAM, *, pode_ver=None, mostrar_mo
                 juntada = ""
             if juntada:
                 linhas.append(h(juntada))
+            servidor = linhas_servidor(pasta)
+            if servidor:
+                linhas.append(servidor)
             if aviso_no_fim:
                 linhas.append("⚠️ <i>Confiança baixa: confira antes de usar</i>")   # sem o selo, o aviso fica aqui
                 linhas.append(f"📖 Leitura: {leitura_de(a)}")
@@ -1491,6 +1516,7 @@ def cartao_processo(numero, limite=LIMITE_TELEGRAM, *, pode_ver=None, mostrar_mo
         linhas = [x for x in linhas if not x.startswith(("<blockquote expandable>📋 <b>Pedidos anteriores",
                                                           "<blockquote expandable>🗂️ <b>Processos relacionados",
                                                           "<blockquote expandable>🗂️ <b>Possíveis relacionados",
+                                                          "<blockquote expandable>📂 <b>No servidor",
                                                           "<blockquote expandable>ℹ️"))]   # na ordem: anteriores,
         if len(linhas) < anteriores:
             linhas.append("<i>Parte dos detalhes (como pedidos anteriores) não coube nesta mensagem. "

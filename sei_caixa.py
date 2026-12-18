@@ -2787,7 +2787,9 @@ def gravar_processo(pasta_proc, reg, imagens_integrais=False, maximo_imagens=Non
         import sei_servidor
         busca = sei_servidor.arquivo_busca()     # sem índice válido, nem lê os documentos
         servidor = sei_servidor.secao(reg, sei_servidor.texto_dos_arquivos(
-            pasta_proc / "documentos" / d["arquivo"] for d in docs if d.get("arquivo")), busca) if busca else ""
+            pasta_proc / "documentos" / d["arquivo"] for d in docs if d.get("arquivo")), busca, pasta_proc) if busca else ""
+        if not busca:
+            (pasta_proc / "servidor_arquivos.json").unlink(missing_ok=True)
     except Exception as erro:                  # a busca nunca derruba a coleta
         print(f"      índice do servidor: {type(erro).__name__}: {erro}"[:200], flush=True)
         servidor = ""

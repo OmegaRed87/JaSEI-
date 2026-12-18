@@ -256,9 +256,33 @@ def _casa(rotulo, padroes, norm):
     return any(p in f" {parte} " and RE_EH_CONTRATO.search(parte) for parte in norm.split("|") for p in padroes)
 
 
-def secao(reg, texto, busca=None):
+def relevante(termos_casados):
+    """Pista que vai para o cartão (18/12/2026, dono: "apenas se a informação for relevante ao processo"): a pasta traz
+    o número deste processo ou de um processo citado, o contrato, ou combina dois lugares (bairro + rua)."""
+    return (any(t.startswith(("processo ", "contrato ")) for t in termos_casados)
+            or sum(not t.startswith(("processo ", "contrato ")) for t in termos_casados) >= 2)
+
+
+def gravar_relevantes(pasta, topo):
+    """servidor_arquivos.json na pasta do processo, com as pistas relevantes (lido pelo cartão); sem elas, apaga."""
+    import json
+    arq = Path(pasta) / "servidor_arquivos.json"
+    itens = [{"unidade": u, "caminho": c, "modificado": m, "arquivos": q, "termos": sorted(t)}
+             for c, u, m, q, t in topo if relevante(t)][:MAX_LINHAS]
+    if not itens:
+        arq.unlink(missing_ok=True)
+        return
+    tmp = arq.with_name(f".servidor_arquivos.{os.getpid()}.tmp")
+    tmp.write_text(json.dumps({"itens": itens}, ensure_ascii=False, indent=1), encoding="utf-8")
+    tmp.replace(arq)
+
+
+def secao(reg, texto, busca=None, pasta=None):
+    """Seção do para_analise.txt. Com `pasta`, grava também servidor_arquivos.json (ou o apaga se não há pista)."""
     busca = busca or arquivo_busca()
     if not busca:
+        if pasta:
+            (Path(pasta) / "servidor_arquivos.json").unlink(missing_ok=True)
         return ""
     procurar = termos(reg, texto)
     linhas = []
@@ -285,6 +309,8 @@ def secao(reg, texto, busca=None):
     usados = {r: ps for r, ps in procurar.items() if r in presentes
               and (r.startswith(("processo", "contrato")) or not any(o != r and o.startswith(r + " ") for o in presentes))}
     if not usados:
+        if pasta:
+            gravar_relevantes(pasta, [])
         return ""
     itens = []
     for norm, unidade, caminho, modificado, qtd in linhas:
@@ -304,6 +330,8 @@ def secao(reg, texto, busca=None):
     topo.sort(key=lambda x: (proprio in x[4], any(r.startswith(("processo", "contrato")) for r in x[4]),
                              len(x[4]), x[2]),
               reverse=True)
+    if pasta:
+        gravar_relevantes(pasta, topo)
     mais = " ou mais" if len(linhas) >= MAX_SAIDA else ""
     saida = ["##### ARQUIVOS NO SERVIDOR (índice do servidor de arquivos, só nomes e datas: o conteúdo não foi lido)",
              "Pistas automáticas pelo nome das pastas. Confira antes de usar e siga .claude/regras/servidor_arquivos.md.",
