@@ -14,6 +14,8 @@
    - o número SEI deste processo e dos processos relacionados, sem o dígito (ex.: `25.28.000002111`). Teste também só os dígitos, porque o nome da pasta às vezes não tem os pontos;
    - o número do contrato;
    - o nome do empreendimento, do bairro, da rua ou da obra. Procure com e sem acento (`petr.polis`) e com abreviações (`JD`, `RES`, `AV`).
+   Bairro grande dá milhares de linhas (Jardim Petrópolis: mais de 2 mil pastas). Nesse caso, estreite com um segundo grep pela rua, pela obra ou pelo tipo (`grep -i 'petr.polis' … | grep -i 'tupinamb'`, `| grep -i 'drenagem\|pavimenta'`). Prefira as pastas mais recentes (coluna 11) e as que têm número SEI. Use também as variações do nome do bairro: `JD`/`Jardim`, `RES`/`Residencial`, `ST`/`Setor`.
+   Não achar nada não prova que o material não existe: o nome da pasta pode ser outro. Diga "não localizado no índice com os termos X e Y".
 3. Para ver os arquivos de uma pasta achada: `grep -F 'caminho da pasta' normas/servidor_arquivos/<U>/arquivos.tsv | cut -f3,5,6,9 | head -60`.
 
 Colunas:
