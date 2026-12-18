@@ -44,3 +44,4 @@ __pycache__/
 # 2026-12-02 (auditoria de segurança): cópias de processos e índices de busca nunca vão para o GitHub
 /unidades/*/consulta/
 /unidades/*/indice_busca/
+/normas/servidor_arquivos/
