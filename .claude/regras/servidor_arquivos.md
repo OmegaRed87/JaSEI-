@@ -2,6 +2,9 @@
 
 18/12/2026 (dono): o índice das pastas e arquivos do servidor `\\10.52.1.39\seinfra$` está em `normas/servidor_arquivos/<UNIDADE>/`. Use-o na resposta dos processos quando ajudar a achar onde está um projeto, levantamento, orçamento, medição ou documento antigo que não veio no SEI.
 
+## Seção automática no para_analise.txt
+A coleta já procura no índice os números SEI (deste processo e os citados), os contratos, os bairros e as ruas, e põe o resultado na seção `##### ARQUIVOS NO SERVIDOR` do `para_analise.txt`, inclusive na triagem. A seção lista no máximo 15 pastas: primeiro as que trazem o número do processo ou do contrato, depois as que combinam mais termos. As pistas são automáticas e podem trazer homônimos, por exemplo outro bairro com o mesmo nome de rua. Use as que tiverem relação clara com o pedido. Quando a seção não existir ou não bastar, procure você mesmo como abaixo (fora da triagem).
+
 ## Quando consultar
 - Quando o processo pede ou cita um projeto, levantamento topográfico, as built, orçamento, medição ou estudo que não está nos autos.
 - Quando a resposta depende de trabalho anterior da unidade sobre o mesmo lugar, a mesma obra ou o mesmo contrato, por exemplo uma cobrança do MP, do TCM ou da Câmara sobre uma obra antiga.

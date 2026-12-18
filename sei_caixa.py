@@ -2783,6 +2783,16 @@ def gravar_processo(pasta_proc, reg, imagens_integrais=False, maximo_imagens=Non
     relacionados = secao_relacionados_sei(reg, pasta_proc)
     if relacionados:
         analise.insert(2, relacionados)
+    try:                                       # 18/12/2026 (dono): pistas no índice do servidor de arquivos
+        import sei_servidor
+        busca = sei_servidor.arquivo_busca()     # sem índice válido, nem lê os documentos
+        servidor = sei_servidor.secao(reg, sei_servidor.texto_dos_arquivos(
+            pasta_proc / "documentos" / d["arquivo"] for d in docs if d.get("arquivo")), busca) if busca else ""
+    except Exception as erro:                  # a busca nunca derruba a coleta
+        print(f"      índice do servidor: {type(erro).__name__}: {erro}"[:200], flush=True)
+        servidor = ""
+    if servidor:
+        analise.append(servidor)
     # Documentos curtos (despacho, ofício, memorando) primeiro, relatórios longos por último: o pedido aparece cedo
     # (nada no roteiro depende da ordem cronológica). Índice com a linha inicial de cada um; sort estável.
     secoes = []
