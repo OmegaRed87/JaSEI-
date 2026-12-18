@@ -1511,12 +1511,16 @@ def cartao_processo(numero, limite=LIMITE_TELEGRAM, *, pode_ver=None, mostrar_mo
     def montar(ls):
         return re.sub(r"\n{3,}", "\n\n", "\n".join(ls))
 
+    if len(texto_final) > limite:      # 18/12/2026 (dono): o 📂 encolhe para 1 pista em vez de sumir
+        k = next((n for n, x in enumerate(linhas) if x.startswith("<blockquote expandable>📂 <b>No servidor")), None)
+        if k is not None:
+            linhas[k] = linhas_servidor(pasta, maximo=1)
+            texto_final = re.sub(r"\n{3,}", "\n\n", "\n".join(linhas))
     if len(texto_final) > limite:      # acima disso o envio perde a formatação: recolhe o que é menos urgente,
         anteriores = len(linhas)
         linhas = [x for x in linhas if not x.startswith(("<blockquote expandable>📋 <b>Pedidos anteriores",
                                                           "<blockquote expandable>🗂️ <b>Processos relacionados",
                                                           "<blockquote expandable>🗂️ <b>Possíveis relacionados",
-                                                          "<blockquote expandable>📂 <b>No servidor",
                                                           "<blockquote expandable>ℹ️"))]   # na ordem: anteriores,
         if len(linhas) < anteriores:
             linhas.append("<i>Parte dos detalhes (como pedidos anteriores) não coube nesta mensagem. "
