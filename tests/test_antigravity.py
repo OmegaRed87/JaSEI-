@@ -272,10 +272,10 @@ class AreaTests(unittest.TestCase):
         estado = self.raiz / ".gemini"
         with patch.multiple(AG, HOME=self.raiz, AREAS=self.areas,
                             CONTAS={"agy": {"home": self.raiz, "bin": self.raiz / "agy", "estado_cli": estado,
-                                             "modelo": "Gemini 4 Hydrogen (XHigh)"},
+                                             "modelo": "Gemini Hydrogen (XHigh)"},
                                     "agy2": {"home": self.raiz / ".agy-conta2",
                                              "bin": self.raiz / "agy",
-                                             "modelo": "Gemini 4 Hydrogen (XHigh)",
+                                             "modelo": "Gemini Hydrogen (XHigh)",
                                              "estado_cli": self.raiz / ".agy-conta2/.gemini"}}), \
                 patch.multiple(N, BASE=self.raiz / "sei_coleta", PRIVADO=self.raiz / ".config/sei_coleta",
                                AGY_COMANDOS=("grep", "cat")):
@@ -288,7 +288,7 @@ class AreaTests(unittest.TestCase):
         self.assertIn("123s", cmd)
         self.assertIn("-p=pedido", cmd)
         for argv in (cmd, cmd2):
-            self.assertEqual(argv[argv.index("--model") + 1], "Gemini 4 Hydrogen (XHigh)")
+            self.assertEqual(argv[argv.index("--model") + 1], "Gemini Hydrogen (XHigh)")
             # 2026-12-04.4: nenhuma conta alcança o D-Bus da sessão (por ele se chega ao systemd, fora do isolamento)
             self.assertFalse(any(x.endswith("/bus") for x in argv))
             self.assertEqual(argv[argv.index("DBUS_SESSION_BUS_ADDRESS") + 1], "disabled:")
@@ -296,7 +296,7 @@ class AreaTests(unittest.TestCase):
         self.assertEqual(allow, ["read_file(*)", "command(grep)", "command(cat)"])
         self.assertNotIn("command(*)", allow)
         self.assertEqual(json.loads(sem_terminal[sem_terminal.index("--settings") + 1]),
-                         {"model": "Gemini 4 Hydrogen (XHigh)", "permissions": {"allow": ["read_file(*)"]}})
+                         {"model": "Gemini Hydrogen (XHigh)", "permissions": {"allow": ["read_file(*)"]}})
         for rel in privados:
             pos = cmd.index(str(self.raiz / rel))
             self.assertEqual(cmd[pos - 1], "--tmpfs")
@@ -408,7 +408,7 @@ class AreaTests(unittest.TestCase):
         self.assertTrue(AG.importar(area, NUMERO, self.pasta, conta="agy"))
         analise = json.loads(anterior.read_text())
         self.assertEqual((analise["pedido"], analise["motor"], analise["modelo"]),
-                         ("novo", "agy", "Gemini 4 Hydrogen (XHigh)"))
+                         ("novo", "agy", "Gemini Hydrogen (XHigh)"))
         self.assertEqual(json.loads((self.pasta / calc.name).read_text()), {"secoes": []})
 
     def test_prancha_sem_imagem_nao_conta(self):
@@ -688,8 +688,8 @@ class IntegracaoTests(unittest.TestCase):
     def test_cartao_mostra_o_motor(self):
         reg = {"numero": NUMERO, "em_caixa": True, "documentos": []}
         for motor, modelo, rotulo in (("agy", None, "Gemini 1 · Hydrogen"), ("agy2", None, "Gemini 2 · Orchestrator"),
-                                      ("agy2", "Gemini 4 Hydrogen (XHigh)", "Gemini 2 · Hydrogen"),
-                                      ("agy2", "Gemini 4 Neon (High)", "Gemini 2 · Neon"),
+                                      ("agy2", "Gemini Hydrogen (XHigh)", "Gemini 2 · Hydrogen"),
+                                      ("agy2", "Gemini Neon (High)", "Gemini 2 · Neon"),
                                       ("codex", "gpt-6.2-sol", "Codex 1 · GPT-6.2-Sol"),
                                       (None, "opus", "Claude · Opus"), (None, "sonnet", "Claude · Sonnet")):
             a = {"pedido": "x", "profundidade": "minuciosa", "motor": motor, "modelo": modelo,

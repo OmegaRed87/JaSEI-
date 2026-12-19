@@ -17,10 +17,10 @@ from jasei.ia import descoberta, historico
 
 
 SAIDA_AGY_MODELS = """Fetching available models...
-gemini-4-hydrogen-high\tGemini 4 Hydrogen (High)
-gemini-4-hydrogen-xhigh\tGemini 4 Hydrogen (XHigh)
-gemini-4-hydrogen-medium\tGemini 4 Hydrogen (Medium)
-gemini-4-hydrogen-low\tGemini 4 Hydrogen (Low)
+gemini-4-hydrogen-high\tGemini Hydrogen (High)
+gemini-4-hydrogen-xhigh\tGemini Hydrogen (XHigh)
+gemini-4-hydrogen-medium\tGemini Hydrogen (Medium)
+gemini-4-hydrogen-low\tGemini Hydrogen (Low)
 """
 
 
@@ -58,9 +58,9 @@ class TestDescoberta(unittest.TestCase):
                     "opus": {"fabricante": "claude", "id_cli": "opus", "ligado": True},
                     "sonnet": {"fabricante": "claude", "id_cli": "sonnet", "ligado": True},
                     "haiku": {"fabricante": "claude", "id_cli": "haiku", "ligado": True},
-                    "carbon": {"fabricante": "gemini", "id_cli": "Gemini 4 Carbon (Medium)", "ligado": True},
-                    "neon": {"fabricante": "gemini", "id_cli": "Gemini 4 Neon (High)", "ligado": True},
-                    "hydrogen": {"fabricante": "gemini", "id_cli": "Gemini 4 Hydrogen (High)", "ligado": True},
+                    "carbon": {"fabricante": "gemini", "id_cli": "Gemini Carbon (Medium)", "ligado": True},
+                    "neon": {"fabricante": "gemini", "id_cli": "Gemini Neon (High)", "ligado": True},
+                    "hydrogen": {"fabricante": "gemini", "id_cli": "Gemini Hydrogen (High)", "ligado": True},
                     "astra": {"fabricante": "codex", "id_cli": "gpt-6.2-astra", "ligado": True},
                 },
             }
@@ -71,10 +71,10 @@ class TestDescoberta(unittest.TestCase):
             self.assertEqual(
                 modelos_agy,
                 [
-                    "Gemini 4 Hydrogen (High)",
-                    "Gemini 4 Hydrogen (XHigh)",
-                    "Gemini 4 Hydrogen (Medium)",
-                    "Gemini 4 Hydrogen (Low)",
+                    "Gemini Hydrogen (High)",
+                    "Gemini Hydrogen (XHigh)",
+                    "Gemini Hydrogen (Medium)",
+                    "Gemini Hydrogen (Low)",
                 ],
             )
 
@@ -103,9 +103,9 @@ class TestDescoberta(unittest.TestCase):
             self.assertEqual(
                 res1["novos"],
                 [
-                    "Gemini 4 Hydrogen (XHigh)",
-                    "Gemini 4 Hydrogen (Medium)",
-                    "Gemini 4 Hydrogen (Low)",
+                    "Gemini Hydrogen (XHigh)",
+                    "Gemini Hydrogen (Medium)",
+                    "Gemini Hydrogen (Low)",
                     "gpt-7-experimental",
                 ],
             )
@@ -310,9 +310,9 @@ class ModeloForaDoModelTests(unittest.TestCase):
     def test_slot_e_ponta_caem_no_que_a_conta_lista(self):
         # 2026-12-08 (dono): agy2 configurado em Neon, mas o /model só lista Hydrogen
         from jasei import antigravity as AG
-        inv = ["Gemini 4 Hydrogen (High)", "Gemini 4 Hydrogen (XHigh)"]
+        inv = ["Gemini Hydrogen (High)", "Gemini Hydrogen (XHigh)"]
         with patch.object(AG, "_inventario_da_conta", return_value=inv):
-            self.assertEqual(AG._disponivel_ou_padrao("agy2", "Gemini 4 Neon (High)"), "Gemini 4 Hydrogen (High)")
-            self.assertEqual(AG._disponivel_ou_padrao("agy2", "Gemini 4 Hydrogen (XHigh)"), "Gemini 4 Hydrogen (XHigh)")
+            self.assertEqual(AG._disponivel_ou_padrao("agy2", "Gemini Neon (High)"), "Gemini Hydrogen (High)")
+            self.assertEqual(AG._disponivel_ou_padrao("agy2", "Gemini Hydrogen (XHigh)"), "Gemini Hydrogen (XHigh)")
         with patch.object(AG, "_inventario_da_conta", return_value=[]):
-            self.assertEqual(AG._disponivel_ou_padrao("agy2", "Gemini 4 Neon (High)"), "Gemini 4 Neon (High)")
+            self.assertEqual(AG._disponivel_ou_padrao("agy2", "Gemini Neon (High)"), "Gemini Neon (High)")

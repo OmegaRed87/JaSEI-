@@ -13,7 +13,7 @@ from jasei import comandos as CM, nucleo as N, roteador as RO, usuarios as US
 NUMERO = "26.18.000000001-1"
 DIGITOS = "26180000000011"
 ROTEIRO = "analisar-minucioso.md"
-GEMINI = "Gemini 4 Neon (High)"
+GEMINI = "Gemini Neon (High)"
 
 
 class AprofundarIATests(unittest.TestCase):
@@ -22,7 +22,7 @@ class AprofundarIATests(unittest.TestCase):
         arq = self.raiz / "contas_claude.json"
         self.registro = {
             "perfis": [{"id": f"conta{i}"} for i in range(1, 4)], "ativo": "conta1",
-            "gemini_desligadas": ["conta2"], "modelos": {"agy": "Gemini 4 Hydrogen (XHigh)"},
+            "gemini_desligadas": ["conta2"], "modelos": {"agy": "Gemini Hydrogen (XHigh)"},
             "modelos_disp": {"agy": [GEMINI]}, "uso": {},
         }
         arq.write_text(json.dumps(self.registro), encoding="utf-8")

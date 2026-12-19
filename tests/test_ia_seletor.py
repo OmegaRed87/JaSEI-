@@ -150,7 +150,7 @@ class SeletorTests(unittest.TestCase):
 
     def test_ordem_dos_modelos_em_cada_camada(self):
         self.assertEqual(self.cfg["camadas"], {
-            "padrao": ["terra", "neon_medium", "sonnet", "hydrogen"],
+            "padrao": ["terra", "neon_medium", "sonnet", "helium", "hydrogen"],
             "ponta": ["astra63", "opus", "neon"],
         })
 

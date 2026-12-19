@@ -356,7 +356,7 @@ class MedicaoTests(unittest.TestCase):
     def test_leitura_nova_grava_modelo_da_oferta_e_adapta_o_transporte(self):
         _, dia, _, leitura = self.preparar_medicao()
         self.mock(D.piloto, "no_piloto", return_value=True)
-        oferta = {"ok": True, "fabricante": "google", "conta": "agy", "id_cli": "Gemini 4 Neon (High)"}
+        oferta = {"ok": True, "fabricante": "google", "conta": "agy", "id_cli": "Gemini Neon (High)"}
         self.mock(D.piloto, "chamada", return_value=nullcontext(oferta))
         executar = self.mock(D.AG, "executar_tarefa", side_effect=[
             ("A01 | ★ | Anotação nova\nFIM DA PARTE 1/1", {}), ("Resumo novo", {}),

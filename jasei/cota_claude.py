@@ -484,8 +484,9 @@ def _pct_gasto(frac):
 
 
 def _chave_preco(modelo):
-    """'Gemini 4 Neon (High)' → 'gemini-4-neon'; 'gpt-6.2-sol' fica igual (nome usado pelo tokscale)."""
-    return "-".join(re.sub(r"\(.*?\)", "", str(modelo or "")).lower().split())
+    """'Gemini Neon (High)' → 'gemini-4-neon'; 'gpt-6.2-sol' fica igual (nome usado pelo tokscale)."""
+    chave = "-".join(re.sub(r"\(.*?\)", "", str(modelo or "")).lower().split())
+    return re.sub(r"^gemini-(?!\d)", "gemini-4-", chave)  # 18/12: o agy tirou o "4"; o tokscale segue com ele
 
 
 def _usd_por_token(modelo):
@@ -561,7 +562,7 @@ def _rotulo_negrito(rotulo):
 
 
 def _bloco_ias(itens):
-    """2026-12-10 (dono, modelo do cartão; visual revisto com o Gemini 4 Neon): duas linhas por IA usada,
+    """2026-12-10 (dono, modelo do cartão; visual revisto com o Gemini Neon): duas linhas por IA usada,
     o gasto (5 h e semana) e depois chamadas, tokens, valor estimado e duração."""
     por_ia = {}
     for it in itens:

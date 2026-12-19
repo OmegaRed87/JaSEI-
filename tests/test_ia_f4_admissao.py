@@ -79,7 +79,7 @@ class MigracaoECatalogoTests(BaseF4Tests):
             self.assertEqual(sum(c.args[0] == arq for c in gravar.call_args_list), 1)
         salvo = json.loads(arq.read_text())
         self.assertEqual(salvo["versao"], 3)
-        self.assertEqual(salvo["camadas"], {"padrao": ["terra", "neon_medium", "sonnet", "hydrogen", "extra"],
+        self.assertEqual(salvo["camadas"], {"padrao": ["terra", "neon_medium", "sonnet", "helium", "hydrogen", "extra"],
                                            "ponta": ["astra63", "opus", "neon", "extra"]})
         self.assertEqual(salvo["tarefas"], {**catalogo.PADRAO["tarefas"], "triagem": "ponta", "minuciosa": "padrao",
                                            "customizada": "ponta", "customizada_antiga": "padrao"})
@@ -93,7 +93,7 @@ class MigracaoECatalogoTests(BaseF4Tests):
             "agy3": {"fabricante": "gemini", "ligada": True, "capacidade": 1, "modelos": ["hydrogen"]},
             "codex": {"modelos": ["terra"]},
         }}))
-        medium = "Gemini 4 Neon (Medium)"
+        medium = "Gemini Neon (Medium)"
         inventario = {"contas": {c: {"modelos": [medium]} for c in ("agy", "agy3", "codex")}}
         (self.base / "estado" / "gestao_ia_inventario.json").write_text(json.dumps(inventario))
         cfg = catalogo.ler()
@@ -236,8 +236,8 @@ class GrupoCotaTests(BaseF4Tests):
         # inventário: agy tem só hydrogen; agy2 tem só neon -> ambas ofertam na camada dia (neon e hydrogen).
         self.mock(descoberta, "ler_inventario", return_value={
             "contas": {
-                "agy": {"modelos": ["Gemini 4 Hydrogen (High)"]},
-                "agy2": {"modelos": ["Gemini 4 Neon (Medium)"]},
+                "agy": {"modelos": ["Gemini Hydrogen (High)"]},
+                "agy2": {"modelos": ["Gemini Neon (Medium)"]},
             }
         })
         self.mock(historico, "custo_previsto", side_effect=lambda modelo, *a, **k: (
@@ -629,7 +629,7 @@ class RepeticaoComandoNegadoTests(BaseF4Tests):
         self.mock(AG, "pedido", return_value="prompt")
         self.mock(AG, "comando", return_value=["agy-falso"])
         self.mock(AG, "disponivel", return_value=True)
-        self.mock(AG, "modelo", return_value="Gemini 4 Hydrogen (High)")
+        self.mock(AG, "modelo", return_value="Gemini Hydrogen (High)")
         self.mock(AG, "_avisar_chamada")
         self.mock(N, "chat_de_ia", return_value=0)
         self.mock(AG.sei_unidades, "ativa", return_value="GEREST")

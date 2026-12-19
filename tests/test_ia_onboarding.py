@@ -41,9 +41,9 @@ class OnboardingTests(unittest.TestCase):
 
         ag_base = {
             "agy": dict(tipo="agy", nome="Gemini 1", bin=self.casa / ".local/bin/agy", home=self.casa,
-                        estado_cli=self.casa / ".gemini", modelo="Gemini 4 Hydrogen (High)", ligada=True),
+                        estado_cli=self.casa / ".gemini", modelo="Gemini Hydrogen (High)", ligada=True),
             "agy2": dict(tipo="agy", nome="Gemini 2", bin=self.casa / ".local/bin/agy", home=self.casa / ".agy-conta2",
-                         estado_cli=self.casa / ".agy-conta2/.gemini", modelo="Gemini 4 Neon (High)", ligada=True),
+                         estado_cli=self.casa / ".agy-conta2/.gemini", modelo="Gemini Neon (High)", ligada=True),
             "codex": dict(tipo="codex", nome="Codex", bin=self.casa / ".local/bin/codex", home=self.casa,
                           estado_cli=self.casa / ".codex", modelo="gpt-6.2-sol", ligada=True),
             "codex2": dict(tipo="codex", nome="Codex 2", bin=self.casa / ".local/bin/codex", home=self.casa,
@@ -157,7 +157,7 @@ class OnboardingTests(unittest.TestCase):
         }
         with (
             patch.object(onboarding, "_sondar_cota", return_value=cota_fake),
-            patch.object(descoberta, "descobrir_perfil", return_value=["Gemini 4 Hydrogen (High)"]),
+            patch.object(descoberta, "descobrir_perfil", return_value=["Gemini Hydrogen (High)"]),
         ):
             onboarding.iniciar(77)
             onboarding.tratar_botao("esc:0", 77)  # seleciona agy3
@@ -190,7 +190,7 @@ class OnboardingTests(unittest.TestCase):
         cfg = catalogo.ler()
         cfg["contas"]["agy2"]["modelos"] = ["neon"]
         catalogo.gravar(cfg)
-        high, medium = "Gemini 4 Neon (High)", "Gemini 4 Neon (Medium)"
+        high, medium = "Gemini Neon (High)", "Gemini Neon (Medium)"
         sessao = {"candidato": {"fabricante": "gemini", "home": home, "estado_cli": home / ".gemini",
                                 "bin": AG.CONTAS["agy"]["bin"]},
                   "conta": "agy3", "cota": {"lido_em": AGORA.isoformat()},
@@ -289,7 +289,7 @@ class OnboardingTests(unittest.TestCase):
                 "estado_cli": str(self.casa / ".agy-conta3/.gemini"),
                 "bin": str(self.casa / ".local/bin/agy"),
                 "nome": "Gemini 3",
-                "modelo": "Gemini 4 Neon (High)",
+                "modelo": "Gemini Neon (High)",
                 "ligada": True,
             },
         )

@@ -181,7 +181,7 @@ def _listar_modelos(candidato: dict, cfg: dict) -> list[str]:
         return ["opus", "sonnet", "haiku"]
     if fab == "gemini":
         encontrados = descoberta.descobrir_perfil("gemini", candidato["home"], candidato["estado_cli"], candidato["bin"])
-        extras = ["Gemini 4 Neon (High)", "Gemini 4 Carbon (Medium)"]
+        extras = ["Gemini Neon (High)", "Gemini Carbon (Medium)"]
         saida = list(encontrados)
         for item in extras:
             if item not in saida:

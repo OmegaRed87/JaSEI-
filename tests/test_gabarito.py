@@ -492,7 +492,7 @@ class AvaliarTests(unittest.TestCase):
             json.dumps(
                 {
                     "motor": "agy",
-                    "modelo": "Gemini 4 Hydrogen (XHigh)",
+                    "modelo": "Gemini Hydrogen (XHigh)",
                     "classificacao": "Análise/aprovação de projeto",
                     "prioridade": "baixa",
                     "pedido": "Analisar drenagem",

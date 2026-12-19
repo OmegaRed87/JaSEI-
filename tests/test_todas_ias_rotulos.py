@@ -13,7 +13,7 @@ NUMERO = "26.18.000000001-1"
 class TodasIAsRotulos(unittest.TestCase):
     def test_rotulo_identifica_conta_e_modelo(self):
         with patch.object(AG, "_modelos_codex", return_value=[]):
-            self.assertEqual(CC.rotulo_ia("agy", "Gemini 4 Hydrogen (XHigh)"), "Gemini 1 · Hydrogen")
+            self.assertEqual(CC.rotulo_ia("agy", "Gemini Hydrogen (XHigh)"), "Gemini 1 · Hydrogen")
             self.assertEqual(CC.rotulo_ia("codex2", "gpt-6.2-astra"), "Codex 2 · gpt-6.2-astra")
             self.assertEqual(CC.rotulo_ia("conta3", "opus"), "Claude 3 · Opus")
 
@@ -49,8 +49,8 @@ class TodasIAsRotulos(unittest.TestCase):
             patch.object(Q, "AVISO_CLAUDE", {"msg": None}),
         ):
             codigo, _, _ = AG.rodar(NUMERO, Path(tmp), "analisar-minucioso.md", painel=painel,
-                                    conta="agy", modelo_pedido="Gemini 4 Hydrogen (XHigh)",
-                                    decisao_piloto=dict(conta='agy', id_cli='Gemini 4 Hydrogen (XHigh)', _simulada=True))
+                                    conta="agy", modelo_pedido="Gemini Hydrogen (XHigh)",
+                                    decisao_piloto=dict(conta='agy', id_cli='Gemini Hydrogen (XHigh)', _simulada=True))
         self.assertEqual(codigo, 0)
         painel.atualizar.assert_called_once_with(
             etapa="🧠 Gemini 1 · Hydrogen está lendo os documentos e as normas", forcar=True,
@@ -80,7 +80,7 @@ class TodasIAsRotulos(unittest.TestCase):
         cartao = enviar.call_args.args[0]
         self.assertIn("🧠 <b>Codex 2</b> · gpt-6.2-astra · 5 h <b>2,0 %</b> · semana <b>1,1 %</b>\n"
                       "🔢 1 chamada · 1,91 mi tokens ≈ US$ 1,91 · 6 min", cartao)
-        self.assertEqual("gemini-4-neon", Q._chave_preco("Gemini 4 Neon (High)"))
+        self.assertEqual("gemini-4-neon", Q._chave_preco("Gemini Neon (High)"))
 
     def test_painel_claude_usa_perfil_e_modelo_da_oferta(self):
         proc = Mock(returncode=0)

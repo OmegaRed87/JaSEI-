@@ -132,7 +132,7 @@ def rotulo_ia(pid, modelo, *, exibicao=None):
             modelo = {"agy": "Hydrogen", "agy2": "Orchestrator"}.get(pid) or AG.CONTAS[pid]["modelo"]
         modelo = exibicao or AG.nome_modelo(pid, modelo)
         if AG.CONTAS[pid]["tipo"] == "agy":
-            modelo = re.sub(r"^Gemini \d+ | \(.*\)$", "", modelo) if modelo.startswith("Gemini ") else modelo
+            modelo = re.sub(r"^Gemini (?:\d+ )?| \(.*\)$", "", modelo) if modelo.startswith("Gemini ") else modelo
     else:
         familia = re.search(r"opus|sonnet|haiku|fable", (modelo or "").lower())
         modelo = familia[0].capitalize() if familia else modelo

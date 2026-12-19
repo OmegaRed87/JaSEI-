@@ -60,7 +60,7 @@ def remover(conta: str) -> bool:
 
 def _modelo_padrao(fabricante: str) -> str:
     return {
-        "gemini": "Gemini 4 Neon (High)",
+        "gemini": "Gemini Neon (High)",
         "codex": "gpt-6.2-sol",
         "claude": "sonnet",
     }.get(fabricante, "")

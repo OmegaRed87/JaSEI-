@@ -27,9 +27,9 @@ HOME = Path.home()
 AREAS = HOME / "sei_coleta_arquivo" / "agy_areas"
 CONTAS = {
     "agy": dict(tipo="agy", nome="Gemini 1", bin=HOME / ".local/bin/agy", home=HOME, estado_cli=HOME / ".gemini",
-                modelo="Gemini 4 Hydrogen (XHigh)", ligada=True),
+                modelo="Gemini Hydrogen (XHigh)", ligada=True),
     "agy2": dict(tipo="agy", nome="Gemini 2", bin=HOME / ".local/bin/agy", home=HOME / ".agy-conta2",
-                 estado_cli=HOME / ".agy-conta2/.gemini", modelo="Gemini 4 Hydrogen (High)", ligada=True),   # 2026-12-08 (dono): o /model da conta só lista Hydrogen
+                 estado_cli=HOME / ".agy-conta2/.gemini", modelo="Gemini Hydrogen (High)", ligada=True),   # 2026-12-08 (dono): o /model da conta só lista Hydrogen
     "codex": dict(tipo="codex", nome="Codex", bin=HOME / ".local/bin/codex", home=HOME,
                   estado_cli=HOME / ".codex", modelo="gpt-6.2-sol", ligada=True),
     # 2026-12-07 (dono): segunda conta do Codex, modelo padrão GPT-6.2-Astra

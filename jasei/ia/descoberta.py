@@ -126,7 +126,7 @@ def descobrir(conta: str, *, listar=None, cfg=None) -> list[str]:
     """Retorna os IDs de modelo do CLI para a conta; [] em caso de falha ou conta desconhecida.
 
     Formato assumido para Gemini (``agy models`` via ``AG.modelos_disponiveis``):
-    linhas ``slug\\tNome Exibido``; retorna o nome exibido (ex.: ``"Gemini 4 Hydrogen (High)"``).
+    linhas ``slug\\tNome Exibido``; retorna o nome exibido (ex.: ``"Gemini Hydrogen (High)"``).
     Para Codex, ``AG.modelos_disponiveis`` lê ``models_cache.json`` do perfil e retorna os slugs.
     Para Claude, retorna a lista fixa ``["opus", "sonnet", "haiku"]``.
     """

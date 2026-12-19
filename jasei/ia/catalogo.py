@@ -24,11 +24,13 @@ PADRAO = {
         "opus": {"fabricante": "claude", "id_cli": "opus", "ligado": True},
         "sonnet": {"fabricante": "claude", "id_cli": "sonnet", "ligado": True},
         "haiku": {"fabricante": "claude", "id_cli": "haiku", "ligado": True},
-        "carbon": {"fabricante": "gemini", "id_cli": "Gemini 4 Carbon (Medium)", "grupo": "Gemini Models", "ligado": True},
-        "neon": {"fabricante": "gemini", "id_cli": "Gemini 4 Neon (High)", "grupo": "Gemini Models", "ligado": True},
+        "carbon": {"fabricante": "gemini", "id_cli": "Gemini Carbon (Medium)", "grupo": "Gemini Models", "ligado": True},
+        "neon": {"fabricante": "gemini", "id_cli": "Gemini Neon (High)", "grupo": "Gemini Models", "ligado": True},
         # 13/12/2026 (dono): Neon Medium na camada padrão; o High fica para a ponta
-        "neon_medium": {"fabricante": "gemini", "id_cli": "Gemini 4 Neon (Medium)", "grupo": "Gemini Models", "ligado": True},
-        "hydrogen": {"fabricante": "gemini", "id_cli": "Gemini 4 Hydrogen (High)", "grupo": "Gemini Models", "ligado": True},
+        "neon_medium": {"fabricante": "gemini", "id_cli": "Gemini Neon (Medium)", "grupo": "Gemini Models", "ligado": True},
+        "hydrogen": {"fabricante": "gemini", "id_cli": "Gemini Hydrogen (High)", "grupo": "Gemini Models", "ligado": True},
+        # 18/12/2026 (dono): Helium fica entre o Hydrogen e o Neon; entra na camada padrão antes do Hydrogen
+        "helium": {"fabricante": "gemini", "id_cli": "Gemini Helium (High)", "grupo": "Gemini Models", "ligado": True},
         "astra63": {"fabricante": "codex", "id_cli": "gpt-6.3-astra", "ligado": True},
         "astra": {"fabricante": "codex", "id_cli": "gpt-6.2-astra", "ligado": True},
         "sol": {"fabricante": "codex", "id_cli": "gpt-6.2-sol", "ligado": True},
@@ -37,7 +39,7 @@ PADRAO = {
     },
     # 13/12/2026 (dono): duas camadas para as tarefas do robô.
     "camadas": {
-        "padrao": ["terra", "neon_medium", "sonnet", "hydrogen"],
+        "padrao": ["terra", "neon_medium", "sonnet", "helium", "hydrogen"],
         "ponta": ["astra63", "opus", "neon"],
     },
     "tarefas": {
