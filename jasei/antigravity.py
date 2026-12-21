@@ -96,6 +96,9 @@ def interpretar_uso(saida, agora, grupo="Gemini Models"):
         campo = campos[janela]
         uso[f"{campo}_pct"] = round((100 - pct) / 100, 4)
         uso[f"{campo}_reinicia"] = fim.astimezone(FUSO).replace(tzinfo=None).isoformat(timespec="seconds")
+    # 21/12/2026: sem janela de 5 h aberta o `agy usage` omite a linha; sem isso a conta ficou 6 dias fora do carrossel.
+    if "semana_pct" in uso and "sessao_pct" not in uso:
+        uso.update(sessao_pct=0.0, sessao_reinicia=agora.isoformat(timespec="seconds"))
     if len(uso) != 4:
         return None
     return {**uso, "lido_em": agora.isoformat(timespec="seconds")}

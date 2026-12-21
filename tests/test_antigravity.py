@@ -172,7 +172,9 @@ class RodizioTests(unittest.TestCase):
         self.assertEqual(uso, dict(semana_pct=0.58, sessao_pct=0.08, semana_reinicia="2026-12-08T13:55:02",
                                    sessao_reinicia="2026-12-04T11:12:06", lido_em=self.agora.isoformat()))
         self.assertIsNone(AG.interpretar_uso(saida.replace("92%", "102%"), self.agora))
-        self.assertIsNone(AG.interpretar_uso(saida.splitlines()[0], self.agora))
+        so_semana = AG.interpretar_uso(saida.splitlines()[0], self.agora)   # sem janela de 5 h aberta
+        self.assertEqual((so_semana["semana_pct"], so_semana["sessao_pct"]), (0.58, 0.0))
+        self.assertIsNone(AG.interpretar_uso(saida.splitlines()[1], self.agora))
         with patch.object(AG.subprocess, "run", return_value=Mock(returncode=0, stdout=saida)) as run:
             self.assertEqual(AG.ler_uso("agy2")["semana_pct"], 0.58)
         self.assertEqual(run.call_args.args[0], [str(AG.CONTAS["agy2"]["bin"]), "usage"])
