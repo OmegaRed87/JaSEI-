@@ -57,6 +57,7 @@ import sei_tabelas as tabelas
 import sei_unidades
 from jasei import analise, nucleo
 from sei_arquivo import caminho_atomico, gravar_atomico
+from sei_escopo_civil import modalidade_documentada as _modalidade_bdi
 from sei_catalogo_edificacao import _descricao, unidade_civil, preparar_catalogo
 from sei_composicao_edificacao import resolver_grupo
 from sei_levantamento_edificacao import _paginas_texto, transcrever_remanescentes
@@ -518,45 +519,6 @@ def _ambiente(destino, processo=None):
         yield
 
 
-_REGIME_EXECUCAO = re.compile(
-    r"^(?:\d+(?:\.\d+)*[.)]?\s+)?"
-    r"(?:(?:o\s+)?(?:regime|modalidade) (?:de execucao|da empreitada)"
-    r"(?: (?:da obra|do contrato))?(?:\s*[:=-]\s*| (?:e|sera) )"
-    r"|(?:a obra|o objeto) sera executad[ao] (?:sob (?:o )?|no )regime de (?=empreitada\b)"
-    r"|(?:a )?contratacao sera (?:realizada )?(?:por |sob (?:o )?regime de )"
-    r"(?=empreitada\b|preco\b|global\b|unitario\b|p\.?\s*u\b)"
-    r"|(?=empreitada\b))"
-)
-_TIPO_EMPREITADA = re.compile(
-    r"(?:empreitada (?:por |a )?)?(?:preco )?(?:(?P<global>global)|unitario|p\.?\s*u\.?)"
-)
-
-
-def _modalidade_bdi(textos):
-    evidencias, consultados = [], []
-    for documento, texto in textos:
-        cabecalho, separador, corpo = texto.partition("=" * 70)
-        linhas = [linha.strip() for linha in (corpo if separador else cabecalho).splitlines() if linha.strip()]
-        consultados.append(f"{documento} — {linhas[0][:250] if linhas else 'sem trecho legível'}")
-        for linha in linhas:
-            normal = _descricao(linha)
-            rotulo = _REGIME_EXECUCAO.match(normal)
-            if rotulo:
-                tipo = _TIPO_EMPREITADA.fullmatch(normal[rotulo.end():])
-                modalidade = ("GLOBAL" if tipo["global"] else "P.U.") if tipo else None
-                evidencias.append((modalidade, f"{documento} — {linha}"))
-    modalidades = {modalidade for modalidade, _ in evidencias}
-    if len(modalidades) == 1 and None not in modalidades:
-        return modalidades.pop(), [trecho for _, trecho in evidencias], None
-    trechos = [trecho for _, trecho in evidencias] or consultados
-    pergunta = "BDI a confirmar. Qual é o regime de execução da obra (preço unitário ou global)?"
-    if trechos:
-        pergunta += " Documentos do recorte — " + " / ".join(trechos)
-    else:
-        pergunta += " O recorte não tem texto admitido para confirmar a modalidade."
-    return None, trechos, pergunta
-
-
 def _insumos(destino, info):
     import sei_composicoes
     import sei_goinfra_comp
@@ -615,7 +577,7 @@ def _resolver(numero, levantamento, info, catalogo, pasta, assinatura_catalogo):
     grupos = []
     comando = (RAIZ / ".claude" / "commands" / COMANDOS[1]).read_text(encoding="utf-8")
     for servicos in blocos.values():
-        chave = assinatura([servicos, assinatura_catalogo, comando, info["origem_recurso"]])
+        chave = assinatura([4, servicos, assinatura_catalogo, comando, info["origem_recurso"]])
         parcial = pasta / "_grupos" / f"{chave}.json"
         dados = _ler(parcial) if parcial.is_file() else {}
         grupo = dados.get("grupo")

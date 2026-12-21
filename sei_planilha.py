@@ -41,10 +41,10 @@ from openpyxl.worksheet.datavalidation import DataValidation
 from openpyxl.worksheet.hyperlink import Hyperlink
 import sei_unidades
 from sei_resumo import (
-    _parse_data_ext, curto, data_flex, estado_do_processo, eh_judicial, ler_json, listagem_mais_nova,
-    nome_curto, somente_registros_distribuicao, tem_analise,
+    _parse_data_ext, analise_de as analise_do_resumo, com_distribuicao, curto, data_flex,
+    eh_judicial, ler_json, nome_curto, registros_da_caixa,
 )
-from sei_visibilidade import CAMPO_SERVIDORES_DONO, limpar_dados
+from sei_visibilidade import limpar_dados
 
 BASE = Path.home() / "sei_coleta"
 DIAS_NOVO = 7      # autuado há até N dias  -> "Novo"
@@ -97,40 +97,12 @@ def texto(v):
     return "" if v is None else str(v)
 
 
-def _ler_analise(arq):
-    analise = json.loads(arq.read_text(encoding="utf-8"))
-    analise.pop(CAMPO_SERVIDORES_DONO, None)
-    return analise
-
-
 def analise_de(pasta_proc, dia, novidade):
-    arq = pasta_proc / "analise.json"
-    if arq.exists():
-        try:
-            atual = _ler_analise(arq)
-            if not somente_registros_distribuicao(atual):
-                return atual, ""
-        except Exception:                          # arquivo truncado/ilegível = sem análise (como sei_resumo.ler_json)
-            return {}, "sem análise"
-    anterior_arq = pasta_proc / "analise_anterior.json"     # 10/12/2026: novidade ainda não incorporada (como sei_resumo)
-    if anterior_arq.exists():
-        try:
-            antiga = _ler_analise(anterior_arq)
-            if antiga and not somente_registros_distribuicao(antiga):
-                return antiga, "análise anterior (há novidades a analisar)"
-        except Exception:
-            pass
-    if novidade in ("sem mudança", "sem andamento"):
-        for anterior in sorted((p for p in (sei_unidades.raiz() / "caixa").iterdir() if p.is_dir() and p.name < dia), reverse=True):
-            arq = anterior / pasta_proc.name / "analise.json"
-            if tem_analise(arq.parent):
-                try:
-                    antiga = _ler_analise(arq)
-                    if not somente_registros_distribuicao(antiga):
-                        return antiga, f"análise de {anterior.name}"
-                except Exception:
-                    continue
-    return {}, "sem análise"
+    dados = ler_json(pasta_proc / "dados.json")
+    if not isinstance(dados, dict):
+        dados = {}
+    dados.setdefault("houve_andamento", novidade not in ("sem mudança", "sem andamento"))
+    return analise_do_resumo(pasta_proc, dados)
 
 
 def estilizar_tabela(ws, ncol, nlin, cor_aba=None, *, linha_cab=1):
@@ -208,23 +180,6 @@ def fora_do_trabalho(linha):
 def nome_servidor(matricula, nomes):
     nome = nomes.get(matricula)
     return f"{nome} ({matricula})" if nome and matricula else nome or matricula
-
-
-def com_distribuicao(dados):
-    """Responsável e marcador gravados pelo robô no SEI depois da coleta valem até a próxima coleta (10/12/2026)."""
-    from sei_resumo import arquivo_distribuicao, ler_json
-    numero, coletado = dados.get("numero"), dados.get("coletado_em") or ""
-    registros = ler_json(arquivo_distribuicao(numero)) if numero else {}
-    if not isinstance(registros, dict) or not registros:
-        return dados
-    novo = dict(dados)
-    atrib, marc = registros.get("atribuicao_aplicada") or {}, registros.get("marcador_aplicado") or {}
-    # 11/12/2026: gravação do robô conferida no SEI depois da coleta vale mesmo sobre valor antigo (troca autorizada).
-    if atrib.get("valor") and atrib.get("em", "") >= coletado:
-        novo["atribuido_a"] = atrib["valor"]
-    if not novo.get("marcadores") and marc.get("valor") and marc.get("em", "") >= coletado:
-        novo["marcadores"] = [marc["valor"]]
-    return novo
 
 
 def campos_do_processo(dados, analise, nomes, catalogo):
@@ -835,17 +790,26 @@ def main(*, pode_ver=None, diretorio=None, argv=None, demandas=False):
         nomes.update(cadastrados)
     catalogo = sei_unidades.marcadores(unidade)
     linhas = []
-    for arq in arquivos:
-        try:
-            r = json.loads(arq.read_text(encoding="utf-8"))
-        except Exception as e:
-            print(f"Aviso: {arq} ilegível ({e}); pulado.")
-            continue
+
+    def registros():
+        if not historico_dia:
+            yield from registros_da_caixa([arq.parent for arq in arquivos])
+            return
+        for arq in arquivos:
+            r = ler_json(arq)
+            if not isinstance(r, dict) or not r.get("numero"):
+                print(f"Aviso: {arq} ilegível; pulado.")
+                continue
+            if not r.get("em_caixa", True) or saiu_depois(r["numero"]):
+                continue
+            r.setdefault("houve_andamento", novidade_de(arq.parent, r["numero"]) not in ("sem mudança", "sem andamento"))
+            a, origem = analise_do_resumo(arq.parent, r)
+            yield arq.parent, r, a, origem
+
+    for pasta, r, a, origem in registros():
+        arq = pasta / "dados.json"
         if pode_ver is not None and not pode_ver(r.get("numero")):
             continue
-        if not r.get("em_caixa", True) or saiu_depois(r.get("numero", "")):
-            continue                      # vai para a aba "Saíram da unidade"
-        a, origem = analise_de(arq.parent, arq.parent.parent.name, novidade_de(arq.parent, r["numero"]))
         docs = r.get("documentos", [])
         ref, pedido = texto(a.get("documento_pedido")), texto(a.get("pedido"))
         if sei_busca:
@@ -856,10 +820,6 @@ def main(*, pode_ver=None, diretorio=None, argv=None, demandas=False):
             chaves = sei_busca.juntar_chaves(a, item)
         else:
             chaves = list(a.get("palavras_chave", []) or [])
-        if not historico_dia:
-            lista = listagem_mais_nova(arq.parent, r, estado_do_processo(r["numero"]))
-            r.update({k: lista[k] for k in ("atribuido_a", "marcadores", "coletado_em") if k in lista})
-        r = com_distribuicao(r)
         chegada = data_flex(r.get("data_chegada"))
         dias_na_unidade = max(0, (referencia - chegada.date()).days) if chegada else -1
         dados_prioridade = {**r, "dias_na_unidade": dias_na_unidade} if chegada else r

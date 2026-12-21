@@ -15,7 +15,6 @@ Terminal: python sei_orcamento.py <planilha.xls[x]> [--json]
 """
 import json
 import re
-import shutil
 import subprocess
 import sys
 import tempfile
@@ -62,13 +61,8 @@ def para_xlsx(arq, pasta):
     arq = Path(arq)
     if arq.suffix.lower() == ".xlsx":
         return arq
-    perfil = Path(pasta) / ".lo_perfil"              # perfil próprio: outro soffice (rotina) não trava este
-    rodar_em_grupo(["soffice", f"-env:UserInstallation=file://{perfil}", "--headless", "--convert-to", "xlsx",
-                    "--outdir", str(pasta), str(arq)], capture_output=True, timeout=600)
-    novo = Path(pasta) / (arq.stem + ".xlsx")
-    if not novo.exists():
-        raise RuntimeError(f"o LibreOffice não converteu {arq.name}")
-    return novo
+    from sei_conversao_orcamento import converter_xlsx
+    return converter_xlsx(arq, pasta, executar=rodar_em_grupo)
 
 
 def recalcular_se_preciso(xlsx, wf, wv, pasta):
@@ -86,14 +80,10 @@ def recalcular_se_preciso(xlsx, wf, wv, pasta):
     import openpyxl
     saida = Path(pasta) / "recalculada"
     saida.mkdir(exist_ok=True)
-    perfil = Path(pasta) / ".lo_perfil"
+    from sei_conversao_orcamento import converter_xlsx
     try:
-        rodar_em_grupo(["soffice", f"-env:UserInstallation=file://{perfil}", "--headless", "--convert-to", "xlsx",
-                        "--outdir", str(saida), str(xlsx)], capture_output=True, timeout=600)
-    except (OSError, subprocess.TimeoutExpired):
-        pass
-    novo = saida / (Path(xlsx).stem + ".xlsx")
-    if not novo.exists():
+        novo = converter_xlsx(xlsx, saida, executar=rodar_em_grupo)
+    except (OSError, RuntimeError, subprocess.TimeoutExpired):
         return wv, ("há fórmulas sem resultado válido gravado e o LibreOffice não recalculou a planilha. "
                     "Itens e totais podem faltar. Abra e salve no Excel ou no LibreOffice e envie de novo.")
     valores = openpyxl.load_workbook(novo, data_only=True)
@@ -999,14 +989,5 @@ if __name__ == "__main__":
 
 def exportar_pdf(xlsx, saida):
     """Pasta de trabalho → PDF (todas as abas com área de impressão) pelo LibreOffice, perfil próprio, nice 19."""
-    xlsx, saida = Path(xlsx), Path(saida)
-    with tempfile.TemporaryDirectory() as tmp:
-        perfil = Path(tmp) / ".lo_perfil"
-        rodar_em_grupo(["nice", "-n", "19", "soffice", f"-env:UserInstallation=file://{perfil}", "--headless",
-                        "--convert-to", "pdf", "--outdir", tmp, str(xlsx)], capture_output=True, timeout=1800)
-        gerado = Path(tmp) / (xlsx.stem + ".pdf")
-        if not gerado.exists():
-            raise RuntimeError(f"o LibreOffice não gerou o PDF de {xlsx.name}")
-        saida.parent.mkdir(parents=True, exist_ok=True)
-        shutil.move(str(gerado), saida)
-    return saida
+    from sei_conversao_orcamento import exportar_pdf as converter
+    return converter(xlsx, saida, executar=rodar_em_grupo)

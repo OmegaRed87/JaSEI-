@@ -69,6 +69,11 @@ class SegundoRascunho(Base):
         m = {"id": "26180000011112_1", "numero": "26.18.000001111-2", "tipo": "Despacho", "tipo_sei": "Despacho",
              "modo": "redigir", "status": status, "texto": "texto A", "nivel_acesso": "Público", "versoes": [],
              "documento_sei": "Despacho 123 (9999)", "numero_sei": "9999"}
+        if status == "aprovada":
+            m.pop("numero_sei")
+            m.pop("documento_sei")
+            B.RD.MI.aprovar(m)
+            B.RD.MI.preparar_confirmacao(m, B.N.chat_atual())
         B.RD.gravar_minuta(m)
         return m
 
@@ -82,13 +87,13 @@ class SegundoRascunho(Base):
         self.assertTrue(any("já foi criado no SEI" in t for t in self.enviadas))
 
     def test_minuta_aprovada_continua_criando(self):
-        self._minuta("aprovada")
+        m = self._minuta("aprovada")
         chamou = []
         with patch.object(B.N, "rodar_em_segundo_plano", lambda *a, **k: chamou.append(a[1])), \
                 patch.object(B.SC, "modo_chrome", lambda: "visivel"), \
                 patch.object(B.N, "modulo_resumo", lambda: type("R", (), {
                     "formatar_numero": staticmethod(lambda d: "26.18.000001111-2")})):
-            B.RD.preparar_no_sei("criar", "26180000011112", "26180000011112_1")
+            B.RD.preparar_no_sei("criar", "26180000011112", "26180000011112_1", m["confirmacao_criar"]["token"])
         self.assertEqual(len(chamou), 1)
         self.assertIn("criar", chamou[0])
 
@@ -139,8 +144,14 @@ class PortalIniciando(Base):
 
         def rodar(args, *a, **k):
             estados.append("<iniciar>")
-            return {"ok": False, "mensagem": "tipo de processo não encontrado"}
-        with patch.object(sei_portal, "ler_pedido", return_value={"requerimento": {"empreendimento": "Res. X"}}), \
+            return {"ok": False, "sem_gravacao": True, "mensagem": "tipo de processo não encontrado"}
+        pedido = {"estado": "recebido", "requerimento": {"empreendimento": "Res. X"}}
+
+        def reservar(p):
+            anotar(p, estado="iniciando")
+            return pedido
+        with patch.object(sei_portal, "ler_pedido", return_value=pedido), \
+                patch.object(sei_portal, "reservar_abertura", reservar), \
                 patch.object(sei_portal, "anotar", anotar), patch.object(sei_portal, "preparar_abertura", return_value=arq), \
                 patch.object(B.SC, "sessao_para_tarefa", return_value=0), patch.object(B.PN, "rodar_preparar", rodar), \
                 patch.object(B.SC, "avisar_erro_admin", lambda *a: None):

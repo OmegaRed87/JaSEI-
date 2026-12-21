@@ -24,7 +24,7 @@ from openpyxl.formula.translate import Translator
 from sei_levantamento import achar_colunas, diverge, norm_rotulo, numero
 from sei_levantamento import revisao_do_desenho as L_revisao_do_desenho
 from sei_normas_edificacao import (
-    AVISO_UNIAO, DECISAO_REFERENCIA_MAPA, PARAMETROS, avaliar_cotacao, aviso_bdi, classificar_grupo_infra,
+    MODALIDADES_TABULARES, AVISO_UNIAO, DECISAO_REFERENCIA_MAPA, PARAMETROS, avaliar_cotacao, aviso_bdi, classificar_grupo_infra,
     divergencia_normativa,
     ORIGENS_INFORMADAS, VERSAO_REGRAS_MONTAGEM, confirmar_recurso, escrever_mapa, normalizar_fonte_infra,
     documentos_matriz, ordem, preco_tabela, rascunho_jpr, reais_br, selecionar_edicoes, titulos_mapa, verba,
@@ -37,7 +37,7 @@ N_TUBOS = {"simples": 1, "dupla": 2, "tripla": 3}
 VALA_DIRETRIZ = ("Diretrizes de Projeto de Microdrenagem (SEINFRA/GEREST, dez/2023), item 5.3, e Diretrizes de "
                  "Execução 2010, itens 9.1 e 17.3-I: fundo da vala = 1,5 × diâmetro externo (Dext = 1,2 × Ø), talude "
                  "3:1 (V:H); seção St = 1,5·Dext·h + h²/3")
-TITULOS_EXTRAS = ("ORIGEM", "DIVERGÊNCIAS", "AVISOS", "DECISÕES")       # abas do robô: não vão para o PDF
+TITULOS_EXTRAS = ("ORIGEM", "DIVERGÊNCIAS", "AVISOS", "DECISÕES", "NOTAS PAV")  # abas do robô: não vão para o PDF
 PREMISSA = "premissa declarada — "
 
 
@@ -424,12 +424,28 @@ def _executado_para_decidir(ws, r, t, cols, cols_pv, res, lev):
 def _preencher_gap(wb, lev, res, anterior=None, info=None):
     ws = aba(wb, "L. GAP")
     trechos = (lev.get("gap") or {}).get("trechos") or []
-    if not ws or not trechos:
+    if not ws:
         if trechos:
             res["nao_coube"].append("Quadro da GAP sem aba 'L. GAP' na planilha-modelo")
         return
     linha, cols = achar_colunas(ws, ENTRADAS_GAP)
     blocos = blocos_gap(ws, linha)
+    if not trechos:
+        # Sem quadro hidráulico, os trechos inteiros de uma obra anterior não são medições do novo projeto.
+        for bloco in blocos:
+            for r in bloco["linhas"]:
+                campo = ws.cell(r, cols["comp"])
+                if campo.value in (None, "", 0):
+                    continue
+                if (info or {}).get("_previa_automatica"):
+                    from sei_levantamento import LevantamentoInfraIncompleto
+                    raise LevantamentoInfraIncompleto(
+                        "O modelo tem rede de drenagem sem medição neste projeto. Envie o quadro de drenagem "
+                        "ou, para orçar só pavimentação, o quadro consolidado de serviços.")
+                item = f"L. GAP:rede_sem_quadro_{r}"
+                _item(res, item, f"{bloco['titulo']} · {campo.coordinate} · comprimento sem quadro de drenagem", "m")
+                _mantido(ws, r, cols["comp"], HERDADO, res, item=item)
+        return
     grupos = _grupos(trechos)
     casa = _casar_blocos(grupos, blocos, ws, cols["comp"])
     for i, g in enumerate(grupos):
@@ -1139,6 +1155,27 @@ def _abas_novas(wb, lev, res):
     for t in TITULOS_EXTRAS:
         if t in wb.sheetnames:
             del wb[t]
+    notas = (lev.get("pav") or {}).get("trechos") or []
+    if notas:
+        pav = wb.create_sheet("NOTAS PAV")
+        pav.append(["Serviço", "Local", "Início", "Fim", "Comprimento (m)", "Largura (m)",
+                    "Área informada (m²)", "Compr. × largura (m²)", "Diferença (m²)", "Origem"])
+        for n, nota in enumerate(notas, 2):
+            pav.append(["Recomposição" if nota.get("recomposicao") else "Pista",
+                        *(nota.get(k) for k in ("local", "inicio", "fim", "comp")),
+                        nota.get("largura_corte" if nota.get("recomposicao") else "largura"), nota.get("area"),
+                        f'=IF(COUNT(E{n}:F{n})=2,ROUND(E{n}*F{n},2),"")',
+                        f'=IF(COUNT(G{n}:H{n})=2,ROUND(H{n}-G{n},2),"")', nota.get("origem")])
+            for c in (1, 2, 3, 4, 10):
+                if isinstance(pav.cell(n, c).value, str):
+                    pav.cell(n, c).data_type = "s"
+        pav.freeze_panes = "C2"
+        pav.auto_filter.ref = pav.dimensions
+        for col, largura in zip("ABCDEFGHIJ", (19, 36, 22, 22, 22, 18, 24, 26, 21, 74)):
+            pav.column_dimensions[col].width = largura
+        for celula in pav[1]:
+            celula.font = openpyxl.styles.Font(bold=True, color="FFFFFF")
+            celula.fill = openpyxl.styles.PatternFill("solid", fgColor="145462")
     o = wb.create_sheet("ORIGEM")
     o.append(["Aba", "Célula", "Valor", "Origem"])
     for e in res["escritas"]:
@@ -1242,7 +1279,7 @@ def _normalizar_modalidade_bdi(valor):
     return None
 
 
-def ler_info(texto, *, civil=False):
+def ler_info(texto, *, civil=False, quadro_infra=False):
     """Linhas "chave: valor" da resposta do formulário → ({chave: valor}, [erros]). Valor vazio = usar o modelo."""
     from sei_levantamento import numero
     info, erros = ler_dados_civis(str(texto or "")) if civil else ({}, [])
@@ -1252,6 +1289,43 @@ def ler_info(texto, *, civil=False):
         k, v = (x.strip() for x in linha.split(":", 1))
         chave = INFO_CHAVES.get(norm_rotulo(k))
         if civil and norm_rotulo(k) in ("equipe", "canteiro"):
+            continue
+        if (civil or quadro_infra) and norm_rotulo(k) == "levantamento":
+            if not v or v in ("-", "—"):
+                info["levantamento"] = None
+            elif norm_rotulo(v) == "quadro":
+                info["levantamento"] = "quadro"
+            else:
+                erros.append("Informe quadro apenas para a medição consolidada ou deixe o levantamento em branco")
+            continue
+        if quadro_infra and norm_rotulo(k) in ("bdi onerado", "bdi desonerado", "fonte bdi", "data bdi"):
+            campo = norm_rotulo(k).replace(" ", "_")
+            if not v or v in ("-", "—"):
+                info[campo] = None
+            elif campo == "fonte_bdi":
+                info[campo] = v
+            elif campo == "data_bdi":
+                if re.fullmatch(r"20\d{2}-(?:0[1-9]|1[0-2])", v):
+                    info[campo] = v
+                else:
+                    erros.append("Informe a data do BDI como AAAA-MM")
+            else:
+                valores = [x.strip().removesuffix("%").strip() for x in v.split("|")]
+                if (len(valores) == 2 and all(re.fullmatch(r"\d{1,2}(?:[.,]\d{1,4})?", x) for x in valores)
+                        and float(valores[1].replace(",", ".")) <= float(valores[0].replace(",", "."))):
+                    info[campo] = [x.replace(",", ".") for x in valores]
+                else:
+                    erros.append(f"{k} exige os percentuais normal | reduzido, nessa ordem")
+            continue
+        if civil and norm_rotulo(k) == "intervencao":
+            from sei_escopo_civil import TIPOS
+            tipos = {norm_rotulo(tipo): tipo for tipo in TIPOS}
+            if not v or v in ("-", "—"):
+                info["intervencao"] = None
+            elif norm_rotulo(v) in tipos:
+                info["intervencao"] = tipos[norm_rotulo(v)]
+            else:
+                erros.append("Intervenção inválida. Use " + ", ".join(TIPOS))
             continue
         if civil and norm_rotulo(k) in ("modalidade bdi", "modalidade_bdi", "bdi modalidade", "modalidade"):
             if not v or v in ("-", "—"):
@@ -1494,7 +1568,7 @@ def preencher(modelo, lev, saida, obra, regime, anterior=None, info=None, deciso
     notas = [t for t in (lev.get("pav") or {}).get("trechos") or []
              if not (t.get("recomposicao") and t.get("largura_corte"))]   # com a largura do corte: já usada
     for rec, nome, onde in ((True, "recomposição de valas", "conferir com o item de recomposição do orçamento"),
-                            (False, "pavimentação (pista)", "lançar na L. PAV (formato que o Já SEI! ainda não lê)")):
+                            (False, "pavimentação (pista)", "conferir a aba NOTAS PAV antes de lançar na L. PAV")):
         ns = list({t["origem"].split(", ", 1)[-1]: t for t in notas    # mesma aba/linha em 2 arquivos: 1 vez
                    if bool(t.get("recomposicao")) == rec}.values())
         if ns:   # shortcut: notas só listadas; lançar quando houver um 2º modelo de nota para generalizar
@@ -1841,6 +1915,13 @@ def _aplicar_normas_infra(wb, modelo, serv, res, info, decisoes, *, devolvidas=N
         res["decididos"].append(decisao)
         res["alertas"].append(alerta)
 
+    from sei_catalogo_edificacao import localizar_servico
+    from sei_normas_edificacao import bases_de_servico
+
+    indices_pesquisa = {}
+    competencias = {**ultimas, **solicitadas}
+    if competencias.get("GOINFRA"):
+        competencias.setdefault("GOINFRA_INFRA", competencias["GOINFRA"])
     classificacao_grupos = {t.strip(): classificar_grupo_infra(t) for t in serv}
     grupos_obra = {classificacao_grupos[t.strip()] for t in serv
                    if not re.search(r"\b(?:prel\w*|administrac\w*|canteiro)\b", norm_rotulo(t))}
@@ -1952,6 +2033,19 @@ def _aplicar_normas_infra(wb, modelo, serv, res, info, decisoes, *, devolvidas=N
             if motivo_cotacao:
                 cot = {"tipo": "servico", "especificacao": desc_txt, "un": un or "un", "regimes": [res["regime"]],
                        "servicos": [rotulo], "ramo": ramo_c, "origem": motivo_cotacao}
+                if not verba({"un": un, "descricao": desc_txt}):
+                    ref, consultas = localizar_servico(
+                        {"descricao": desc_txt, "un": un}, bases_de_servico(ramo, origem),
+                        competencias, indices_pesquisa)
+                    consultas_locais.extend(consultas)
+                    if ref:
+                        valor = ref["precos"].get(res["regime"])
+                        cot["referencia_candidata"] = ref
+                        preco = f"R$ {valor:.4f}".replace(".", ",") if valor else "sem preço no regime"
+                        aviso = (f"{rotulo_decisao} · conferir {ref['fonte']} {ref['codigo']} "
+                                 f"({ref['mes']}, {preco}) antes de cotar. Não incluído no total automaticamente.")
+                        consultas_locais.append(aviso)
+                        res["alertas"].append(aviso)
                 if consultas_locais:
                     cot["consultas_locais"] = consultas_locais
             cot_id = f"cot-{grupo_nome}-{item_num or r}"
@@ -2512,13 +2606,8 @@ def recalcular(xlsx):
     valores calculados, numa pasta temporária ao lado."""
     xlsx = Path(xlsx)
     saida = Path(tempfile.mkdtemp(prefix="recalc_", dir=xlsx.parent))
-    perfil = saida / ".lo_perfil"
-    rodar_em_grupo(["nice", "-n", "19", "soffice", f"-env:UserInstallation=file://{perfil}", "--headless",
-                    "--convert-to", "xlsx", "--outdir", str(saida), str(xlsx)], capture_output=True, timeout=1800)
-    novo = saida / xlsx.name
-    if not novo.exists():
-        raise RuntimeError(f"o LibreOffice não recalculou {xlsx.name}")
-    return novo
+    from sei_conversao_orcamento import converter_xlsx
+    return converter_xlsx(xlsx, saida, executar=rodar_em_grupo, timeout=1800)
 
 
 def total_geral(xlsx):
@@ -2558,6 +2647,49 @@ def hashes_planilhas(planilhas):
 def assinatura_dados_infra(info, decisoes):
     dados = json.dumps([info or {}, decisoes or []], sort_keys=True)
     return hashlib.sha256(dados.encode()).hexdigest()
+
+
+def resumo_medicao(lev, decisoes):
+    rede = lev.get("rede") or {}
+    ramais = (lev.get("ramais") or {}).get("executada") or {}
+    excluidos = [t for t in (rede.get("fora_do_orcamento") or {}).get("trechos") or []
+                 if t.get("classe") == "executada"]
+    herdadas = sum(d.get("decisao") == "a decidir" and str(d.get("origem")).startswith(HERDADO)
+                   for d in decisoes)
+    return {"trechos_executados": len(excluidos),
+            "metros_executados": round(sum(t.get("comp") or 0 for t in excluidos), 2),
+            "ramais_executados": ramais.get("n", 0), "metros_ramais": ramais.get("m", 0),
+            "bocas_executadas": (rede.get("bocas_de_lobo") or {}).get("executada") or 0,
+            "herdadas_a_confirmar": herdadas, "erros_leitura": len(lev.get("erros") or [])}
+
+
+def impedimentos_juntada(r):
+    """Condições verificáveis antes de gerar a confirmação. Os três arquivos passam ainda pela conferência final."""
+    motivos = []
+    if r.get("modalidade") and "itens" in r:
+        from sei_planilha_edificacao import decisao_impede_juntada
+        ids = {item["id"] for item in r["itens"]}
+        pendentes = sum(decisao_impede_juntada(d, ids) for d in r.get("decididos") or [])
+    else:
+        pendentes = sum(d.get("decisao") == "a decidir" for d in r.get("decididos") or [])
+    if pendentes:
+        motivos.append(f"{pendentes} item(ns) em Decisões")
+    if r.get("cotacoes_abertas"):
+        motivos.append(f"{r['cotacoes_abertas']} cotação(ões) sem preço")
+    if r.get("comparaveis") is False:
+        motivos.append("valores parciais ou sem base para comparar os regimes")
+    if not r.get("coerentes", True) or any(c.get("erros") for c in (r.get("conferencia") or {}).values()):
+        motivos.append("inconsistência na conferência das planilhas")
+    if r.get("escopo_infra") in ("parcial", "a confirmar"):
+        motivos.append("recorte da infraestrutura ainda não aplicado ao levantamento")
+    if r.get("medicao"):
+        if r["medicao"].get("erros_leitura"):
+            motivos.append("arquivo de projeto com erro de leitura")
+        if r.get("nao_coube"):
+            motivos.append("quantitativos fora da capacidade do modelo")
+        if any(not (r.get(f"total_{papel}") or 0) > 0 for papel in ("onerado", "desonerado")):
+            motivos.append("total não apurado nos dois regimes")
+    return motivos
 
 
 def _resultado(dig, rev, obra, lev, res, saidas, base_dir, extra=None):
@@ -2615,6 +2747,7 @@ def _resultado(dig, rev, obra, lev, res, saidas, base_dir, extra=None):
             anteriores = set(res["onerado"]["alertas"]) if papel == "desonerado" else set()
             out["alertas"] += [f"[{papel}] {a}" for a in dados["alertas"] if a not in anteriores]
     out["decididos"] = list(decisoes_resultado.values())
+    out["medicao"] = resumo_medicao(lev, out["decididos"])
     out.update(extra or {})
     r_one = res.get("onerado") or {}
     origem = r_one.get("origem_recurso") or confirmar_recurso(None, {})
@@ -2773,15 +2906,18 @@ def _converter_modelos(modelos, diretorio):
 
 
 def montar_orcamento(numero, arquivos, modelos, obra, rev, lev=None, decisoes=None, escopo=None, o_que_entra=None,
-                     origem_recurso=None):
+                     origem_recurso=None, *, publicar_estado=True):
     """escopo/o_que_entra: demanda.escopo da análise do processo ou do formulário (sei_levantamento.levantamento)."""
     import sei_levantamento
     dig = re.sub(r"\D", "", numero)
     base_dir = pasta_obra(dig) / f"R{rev}"
-    base_dir.mkdir(parents=True, exist_ok=True)
     lev = lev or sei_levantamento.levantamento(arquivos, escopo=escopo, o_que_entra=o_que_entra)
+    sei_levantamento.validar_escopo_infra(lev, escopo)
+    base_dir.mkdir(parents=True, exist_ok=True)
     est0 = estado_obra(dig)
     info, aprovada0 = dict(est0.get("info") or {}), est0.get("aprovada")   # info: formulário "Informações da obra" do bot
+    if not publicar_estado:
+        info["_previa_automatica"] = True
     # Os três arquivos precisam refletir os mesmos dados e decisões.
     decisoes = est0.get("decisoes") if decisoes is None else decisoes
     infra_aplicado = assinatura_dados_infra(info, decisoes)
@@ -2802,12 +2938,14 @@ def montar_orcamento(numero, arquivos, modelos, obra, rev, lev=None, decisoes=No
                                    decisoes=decisoes)
     out = _resultado(dig, rev, obra, lev, res, saidas, base_dir,
                      {"numero": numero, "modelos": {p: str(m) for p, m in modelos.items()},
-                      "data_edital": info.get("data_edital"), "infra_aplicado": infra_aplicado})
+                      "data_edital": info.get("data_edital"), "infra_aplicado": infra_aplicado,
+                      "escopo_infra": escopo, "o_que_entra": o_que_entra})
     est = estado_obra(dig)
     est.update(rev=rev, obra=obra, numero=numero, ultima={p: str(s) for p, s in saidas.items()})
     if est.get("aprovada") == aprovada0:                  # a base aprovada já foi consumida por esta rodada;
         est.pop("aprovada", None)                         # a aprovada durante a montagem fica
-    gravar_estado_obra(dig, est)
+    if publicar_estado:
+        gravar_estado_obra(dig, est)
     return out
 
 
@@ -2822,7 +2960,8 @@ def _fill_de(d):
 def pdfs(dir_rev, planilhas=None):
     """PDFs dos Anexos V (onerado, desonerado) e VIII (memória) das planilhas indicadas (padrão: as da revisão)."""
     import sei_orcamento
-    from sei_planilha_edificacao import IDENTIFICACAO
+    from sei_planilha_edificacao import IDENTIFICACAO, _ler_identificacao, MODALIDADES_TABULARES
+    from sei_impressao_orcamento import formatar
 
     dir_rev = Path(dir_rev)
     planilhas = planilhas or {p: dir_rev / f"{p}.xlsx" for p in PAPEIS}
@@ -2833,12 +2972,25 @@ def pdfs(dir_rev, planilhas=None):
     saida = []
     with tempfile.TemporaryDirectory(dir=dir_rev) as tmp:
         for p in PAPEIS:            # o anexo oficial sai sem as abas do robô e sem o amarelo da revisão
-            wb = openpyxl.load_workbook(_para_xlsx_modelo(planilhas[p], tmp), keep_links=True)
+            origem = _para_xlsx_modelo(planilhas[p], tmp)
+            wb = openpyxl.load_workbook(origem, keep_links=True)
+            meta = _ler_identificacao(wb)
+            if meta and meta["modalidade"] in MODALIDADES_TABULARES and meta["papel"] == p:
+                descricoes = {}
+                if "ABC" in wb.sheetnames:
+                    valores = openpyxl.load_workbook(origem, read_only=True, data_only=True, keep_links=False)
+                    try:
+                        descricoes = {i: valor for i, (valor,) in enumerate(valores["ABC"].iter_rows(
+                            min_row=2, min_col=2, max_col=2, values_only=True), 2)}
+                    finally:
+                        valores.close()
+                formatar(wb, meta, copia_pdf=True, descricoes_abc=descricoes)
             if IDENTIFICACAO not in wb.sheetnames:
                 for nome in list(wb.sheetnames):
                     if nome.startswith("Mapa") and _mapa_do_robo(wb[nome]):
                         del wb[nome]
-            for nome in TITULOS_EXTRAS + ("COMPARATIVO", IDENTIFICACAO, "Histórico de cotações"):
+            for nome in TITULOS_EXTRAS + ("COMPARATIVO", IDENTIFICACAO, "Histórico de cotações",
+                                         "Triagem SINAPI", "Escopo"):
                 if nome in wb.sheetnames:
                     del wb[nome]
             for aba_, cel, *f0 in pintadas.get(p, []):
@@ -2889,7 +3041,7 @@ def marcar_aprovada(dig, arquivo, papel, origem):
     if papel not in PAPEIS:
         raise ValueError(papel)
     est = estado_obra(dig)
-    if est.get("modalidade") == "retomada_edificacao":
+    if est.get("modalidade") in MODALIDADES_TABULARES:
         from sei_planilha_edificacao import ler_devolucao_civil
 
         r = json.loads((pasta_obra(dig) / f"R{est['rev']}" / "resultado.json").read_text(encoding="utf-8"))
@@ -2968,7 +3120,7 @@ def _comparativo(arq, comp, base_valores, escritas):
 
 
 def revisar(numero, arquivos, obra=None, lev=None, decisoes=None, escopo=None, o_que_entra=None,
-            origem_recurso=None):
+            origem_recurso=None, *, publicar_estado=True):
     """Revisão nova do projeto: novo levantamento sobre a versão aprovada (ou a última do robô). As decisões do
     orçamentista (padrão: estado_obra[dig]["decisoes"]) valem de novo pelo id do item."""
     import sei_levantamento
@@ -2981,6 +3133,7 @@ def revisar(numero, arquivos, obra=None, lev=None, decisoes=None, escopo=None, o
     if not all(base.values()):
         raise RuntimeError("revisão sem planilha anterior: rode o orçamento inicial")
     lev = lev or sei_levantamento.levantamento(arquivos, escopo=escopo, o_que_entra=o_que_entra)
+    sei_levantamento.validar_escopo_infra(lev, escopo)
     try:
         lev_ant = json.loads((pasta_obra(dig) / f"R{rev - 1}" / "levantamento.json").read_text(encoding="utf-8"))
     except (OSError, ValueError):
@@ -3015,13 +3168,15 @@ def revisar(numero, arquivos, obra=None, lev=None, decisoes=None, escopo=None, o
             pintadas[papel] = _comparativo(saidas[papel], comp, valores, res[papel]["escritas"])
     out = _resultado(dig, rev, obra, lev, res, saidas, base_dir,
                      {"numero": numero, "comparativo": comp, "base": base, "pintadas": pintadas,
-                      "data_edital": info.get("data_edital"), "infra_aplicado": infra_aplicado})
+                      "data_edital": info.get("data_edital"), "infra_aplicado": infra_aplicado,
+                      "escopo_infra": escopo, "o_que_entra": o_que_entra})
     aprovada0 = est.get("aprovada")
     est = estado_obra(dig)                                # relida: info/decisões/aprovada gravadas durante a revisão
     est.update(rev=rev, obra=obra, numero=numero, ultima={p: str(s) for p, s in saidas.items()})
     if est.get("aprovada") == aprovada0:                  # a base aprovada já foi consumida: _versao_final usa a última
         est.pop("aprovada", None)
-    gravar_estado_obra(dig, est)
+    if publicar_estado:
+        gravar_estado_obra(dig, est)
     return out
 
 
@@ -3084,12 +3239,17 @@ def validar_sugestoes(sug, data_base, *, modalidade=None, origem_recurso=None, g
     """Código sugerido só fica se existir no índice da data-base; senão vira "sem código — cotação ou composição
     própria". Acrescenta o preço e a descrição da tabela para conferência."""
     import sei_tabelas
-    if modalidade == "retomada_edificacao":
-        from sei_catalogo_edificacao import referencia_sugerida
+    from sei_catalogo_edificacao import localizar_servico, referencia_sugerida
+    from sei_normas_edificacao import bases_de_servico
 
+    civil = modalidade == "retomada_edificacao"
     meses = {nome: mes for f, mes in data_base.items() for nome in FONTES_INDICE.get(f.upper(), (f.upper(),))}
     indices_civis = {}
     for it in sug.get("itens_sugeridos") or []:
+        if it.pop("codigo_por_equivalencia", False):
+            it.update(cod=None, tabela="")
+            it.pop("categoria", None)
+        it.pop("consultas_bases", None)
         tabela = norm_rotulo(it.get("tabela")).upper()
         tab = tabela.split(" ")[0]
         it.pop("aviso_normativo", None)
@@ -3104,7 +3264,33 @@ def validar_sugestoes(sug, data_base, *, modalidade=None, origem_recurso=None, g
                       "un_tabela", "preco_onerado", "preco_desonerado", "bloqueio_normativo", "verba_proibida"):
             it.pop(campo, None)
         cod = str(it.get("cod") or it.get("cod_sugerido") or "").strip()
-        if modalidade == "retomada_edificacao":
+        if civil:
+            ramo = "edificacao"
+        if verba(it):
+            it.update(cod=None, verba_proibida=True,
+                      situacao="verba vedada (IN 004, art. 19, §§ 1º e 2º) — especifique unidade mensurável ou composição")
+            continue
+        if not cod and not tabela and not it.get("fonte") and not it.get("categoria"):
+            bases = bases_de_servico(ramo, origem_recurso)
+            ref, consultas = localizar_servico(it, bases, meses, indices_civis, civil=civil)
+            if consultas:
+                it["consultas_bases"] = consultas
+            if not ref:
+                motivo = consultas[-1] if consultas else "confira o grupo e a unidade do serviço"
+                it.update(cod=None, situacao=f"sem código — {motivo}")
+                continue
+            it.update(cod=ref["codigo"], tabela=ref["fonte"], codigo_por_equivalencia=True,
+                      categoria=ref["categoria"], fonte_validada=ref["fonte"], mes_validado=ref["mes"],
+                      categoria_validada=ref["categoria"], descricao_tabela=ref["descricao"],
+                      un_tabela=ref["un"], preco_tabela=next(p for p in ref["precos"].values() if p),
+                      situacao=consultas[-1])
+            if ref["fonte"].startswith("GOINFRA"):
+                it["aviso_normativo"] = "Registre a adequação da GOINFRA ao objeto (IN 004, art. 16)."
+            continue
+        if civil:
+            if origem_recurso and divergencia_normativa({"fonte": it.get("fonte") or tabela}, origem_recurso):
+                it.update(cod=None, cod_sugerido=cod or None, bloqueio_normativo=True, situacao=AVISO_UNIAO)
+                continue
             if not cod:
                 situacao = it.get("situacao")
                 it.update(cod=None, situacao=situacao if isinstance(situacao, str) and situacao else "sem código")
@@ -3119,10 +3305,6 @@ def validar_sugestoes(sug, data_base, *, modalidade=None, origem_recurso=None, g
             else:
                 it.update(cod=None, situacao=f"{motivo} (sugerido {cod})")
             continue
-        if verba(it):
-            it.update(cod=None, verba_proibida=True,
-                      situacao="verba vedada (IN 004, art. 19, §§ 1º e 2º) — especifique unidade mensurável ou composição")
-            continue
         if origem_recurso and tab and divergencia_normativa({"fonte": tab, "tabela": tabela, "codigo": cod}, origem_recurso):
             it.update(cod=None, cod_sugerido=cod or None, bloqueio_normativo=True, situacao=AVISO_UNIAO)
             continue
@@ -3132,7 +3314,9 @@ def validar_sugestoes(sug, data_base, *, modalidade=None, origem_recurso=None, g
         nomes = [n for n in FONTES_INDICE.get(tab, FONTES_INDICE.get(fonte_busca, tuple(meses))) if n in meses]
         achados = []
         for fonte in nomes if cod else ():
-            idx = sei_tabelas.indice(fonte, meses[fonte]) or {}
+            if (fonte, meses[fonte]) not in indices_civis:
+                indices_civis[fonte, meses[fonte]] = sei_tabelas.indice(fonte, meses[fonte]) or {}
+            idx = indices_civis[fonte, meses[fonte]]
             categoria = None
             if fonte == "SINAPI" and fonte_busca == "SINAPI":
                 if "INS" in tabela or tab == "I-S":

@@ -113,6 +113,37 @@ class TestBusca(unittest.TestCase):
         self.assertFalse((proc / "servidor_arquivos.json").exists())
         self.assertEqual(sei_resumo.linhas_servidor(proc), "")
 
+    def test_termos_do_mesmo_bairro_nao_contam_duas_vezes(self):
+        import json
+        import sei_resumo
+        proc = S.BASE / "proc"
+        proc.mkdir()
+        termos = ["setor jardim america", "jardim america"]
+        self.assertFalse(S.relevante(termos))
+        self.assertTrue(S.relevante(termos + ["rua america"]))
+        self.assertTrue(S.relevante(termos + ["contrato 7/2025"]))
+        gravado = proc / "servidor_arquivos.json"
+        gravado.write_text(json.dumps({"itens": [{"termos": termos}]}), encoding="utf-8")
+        self.assertEqual(sei_resumo.linhas_servidor(proc), "")
+        indice = proc / "busca.tsv"
+        indice.write_text(" setor jardim america \tGEREST\tSetor Jardim América\t2026\t3\n", encoding="utf-8")
+        texto = S.secao({}, "Setor Jardim América", busca=indice, pasta=proc)
+        self.assertIn("Setor Jardim América", texto)
+        self.assertNotIn("; jardim america", texto)
+        self.assertFalse(gravado.exists())
+
+    def test_mesmo_endereco_contrato_diferente(self):
+        import json
+        indice = S.BASE / "busca.tsv"
+        indice.write_text("".join(
+            f" ct 00{n} 2025 | rua tupinambas jardim petropolis \tGEREST\tCT {n}\t2026\t3\n"
+            for n in (7, 8)), encoding="utf-8")
+        texto = S.secao({}, "Rua Tupinambás, Jardim Petrópolis. Contrato 7/2025", busca=indice, pasta=S.BASE)
+        self.assertIn("CT 7", texto)
+        self.assertNotIn("CT 8", texto)
+        item, = json.loads((S.BASE / "servidor_arquivos.json").read_text())["itens"]
+        self.assertEqual(item["caminho"], "CT 7")
+
     def test_relevante(self):
         self.assertTrue(S.relevante({"processo 1"}))
         self.assertTrue(S.relevante({"contrato 7/2025"}))

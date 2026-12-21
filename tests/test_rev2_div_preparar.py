@@ -71,7 +71,7 @@ class OrdemTests(unittest.TestCase):
             return None
 
         async def docs(arvore, numero):
-            return None, [{"id": "55", "texto": "Despacho 1/2026 (12345678)"}]
+            return "123", [{"id": "55", "texto": "Despacho 1/2026 (12345678)"}]
 
         class Arvore:
             def locator(self, sel):
@@ -81,7 +81,8 @@ class OrdemTests(unittest.TestCase):
 
         async def abrir(*a, **k):
             return self.arvore
-        self.patches = [patch.object(P, "clicar", clicar), patch.object(sei_caixa, "esperar_troca", esperar),
+        self.patches = [patch.object(P, "_conferir_raiz", vazio), patch.object(P, "clicar", clicar),
+                        patch.object(sei_caixa, "esperar_troca", esperar),
                         patch.object(sei_caixa, "urls_vis", lambda p: ["a", "b"]),
                         patch.object(P, "voltar_controle", vazio), patch.object(P, "abrir_processo", abrir),
                         patch.object(sei_caixa, "listar_documentos", docs), patch.object(P, "etapa", lambda t: None)]

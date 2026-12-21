@@ -12,6 +12,7 @@ import sei_afastamentos
 import sei_painel_dados as PD
 import sei_resumo
 import sei_unidades as U
+from tests.dados_analise import cartao
 
 AGORA = datetime(2026, 11, 16, 12, 0)
 # 6 processos: 1 de prioridade alta, 1 com prazo vencido, 1 atribuído, 1 em etapa interna (assinatura), 2 comuns
@@ -55,7 +56,9 @@ class PainelDadosTests(unittest.TestCase):
                 reg["atribuido_a"] = "Bruno Araújo (m1526723)"
                 reg["atribuicao"] = {"atribuido_a": "Bruno Araújo (m1526723)"}
             gravar(ultimo / num / "dados.json", reg)
-            gravar(ultimo / num / "analise.json", {"prioridade": "alta" if i == 0 else "baixa", "prioridade_motivo": "cobranca" if i == 0 else "normal", "classificacao": "x"})
+            gravar(ultimo / num / "analise.json",
+                   cartao(classificacao="x", prioridade="alta" if i == 0 else "baixa",
+                          prioridade_motivo="cobranca" if i == 0 else "normal"))
         gravar(raiz / "estado" / "_prazos.json", {digitos(PROCS[1]): {"data": "2026-11-10", "motivo": "ofício"}})
         gravar(raiz / "estado" / "_gestao.json", {
             digitos(PROCS[3]): {"etapa": "assinatura", "etapa_desde": "2026-11-10T12:00:00", "responsavel": "Carla Dias",
@@ -318,6 +321,23 @@ class ComparativoGeralTests(PainelDadosTests):
         self.assertEqual(g["desde"], {"GEREST": "2026-11-13", "GERCON": "2026-11-14"})
         self.assertEqual(g["lido_em"], max(PD.unidade(s, False, AGORA)["lido_em"] for s in ("GEREST", "GERCON")))
         self.assertIn("dias_medianos_na_unidade", g)
+
+    def test_analises_sem_pedido_ou_de_outra_unidade_nao_entram_no_total(self):
+        raiz = self.base / "caixa" / "2026-11-14"
+        gravar(raiz / PROCS[0] / "analise.json", cartao(pedido="  "))
+        gravar(raiz / PROCS[1] / "analise.json", cartao(unidade="GERCON"))
+        self.assertEqual(PD.geral(AGORA)["analises_feitas"], 4)
+
+    def test_minutas_preservam_o_filtro_e_descontam_recibos_e_travas(self):
+        raiz = self.base / "minutas"
+        for nome in ("101_a.json", "202_b.docx", "licitacao/101_preparecer.json", "orcamento/202/anexo.pdf",
+                     ".criacao/101_a.lock", ".criacao/101_a.json", ".101_a.tmp", "101_a.lock"):
+            arq = raiz / nome
+            arq.parent.mkdir(parents=True, exist_ok=True)
+            arq.write_text("x")
+        self.assertEqual(PD.geral(AGORA)["minutas_preparadas"], 4)
+        self.assertEqual(PD._total_minutas(raiz, lambda n: n == "101"), 2)
+        self.assertEqual(PD._total_minutas(raiz, lambda n: n == "202"), 2)
 
     def test_geral_le_a_coluna_lidos_do_indice(self):
         (self.base / "caixa" / "2026-11-14" / "_indice.tsv").write_text(

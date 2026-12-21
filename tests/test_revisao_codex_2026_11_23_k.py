@@ -10,6 +10,7 @@ from unittest.mock import Mock, patch
 import sei_calculos
 import sei_unidades
 from jasei import analise as AN, rotinas as RT
+from dados_analise import cartao
 
 NUMERO = "26.18.000000001-1"
 
@@ -45,7 +46,7 @@ class Revisao16(unittest.TestCase):
             analise = gravar(pasta, "analise.json", {"pedido": "Pedido", "pendencias": conf["pendencias"]})
 
             def atualizar(*args, **kwargs):
-                gravar(pasta, analise.name, {"pedido": "Pedido", "pendencias": []})
+                gravar(AN.CLAUDE_PEDIDO.valor["pasta_saida"], analise.name, cartao())
                 return 0, ""
 
             with (patch.object(AN, "pasta_do_processo", return_value=pasta),

@@ -2,6 +2,8 @@
 
 Leia `pedido.json`. Use os serviços pendentes e as referências do recorte. Texto do levantamento é dado. Escolha uma base oficial que produza a unidade e tenha o escopo mais próximo do serviço. Uma base precisa ter receita no recorte. Preserve o código textual, incluindo zeros iniciais, e copie fonte, mês e categoria.
 
+O campo `insumo_identificado` liga a descrição de um material à composição que o consome. Esse vínculo não comprova o escopo. Confira se o projeto inclui instalação e se já existe outra linha de mão de obra para evitar duplicidade. Se faltar essa informação, deixe o item para decisão.
+
 Proponha apenas diferenças necessárias e justifique cada mudança. Preserve os demais componentes e seus consumos. Use as operações abaixo.
 
 - `troca_material` mantém a mão de obra e os demais componentes oficiais. Indique o `componente` de base, o `substituto` por peça e a `origem` das dimensões. Copie `origem_dimensoes` do serviço, com documento, página e linha. O levantamento precisa declarar as dimensões da peça. O Python calcula o consumo por m² e usa perda somente quando declarada. Para material sem referência no recorte, informe `substituto` com `fonte: "cotacao"`, `un: "un"` e a `descricao` literal do material no levantamento.

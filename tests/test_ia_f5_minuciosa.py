@@ -14,6 +14,7 @@ import sei_bot  # noqa: F401
 from jasei import analise as AN, nucleo as N, rotinas as RT
 from jasei import ia
 from jasei.ia import piloto
+from dados_analise import cartao
 
 NUMERO = "26.18.000000001-1"
 COMANDO = "analisar-minucioso.md"
@@ -179,7 +180,7 @@ class MinuciosaF5(unittest.TestCase):
         return AN.analisar_processo_agora(NUMERO, comando=COMANDO, **opcoes)
 
     def publicar(self, area):
-        N._gravar_json_atomico(area / "analise.json", {"pedido": "Resultado novo", "profundidade": "minuciosa"})
+        N._gravar_json_atomico(area / "analise.json", cartao(pedido="Resultado novo", profundidade="minuciosa"))
 
     def test_troca_nas_duas_ordens_preserva_folhas_e_reduz_porte(self):
         for ordem in ((CLAUDE, GEMINI, CODEX), (CODEX, GEMINI, CLAUDE)):

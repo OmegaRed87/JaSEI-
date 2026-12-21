@@ -1228,6 +1228,161 @@ class RevisaoF4Tests(BaseF4Tests):
         self.assertFalse(d["ok"], d)
         self.assertEqual(d["espera_ate"], AGORA + timedelta(hours=2))
 
+    def test_observacao_mantem_consulta_e_detecta_retificacao(self):
+        self.configurar("conta1", "conta2")
+        cache = {"conta1": self.uso(AGORA - timedelta(seconds=10), sessao=1.0), "conta2": self.uso()}
+        self.mock(CC, "ler", return_value={"uso": cache})
+        def retificar(conta):
+            cache[conta] = self.uso()
+        sonda = self.mock(CC, "ler_uso", side_effect=retificar)
+        self.assertEqual(piloto.consultas.modo(), "observar")
+        self.assertTrue(piloto.consultar("triagem", interativo=False, agora=AGORA)["ok"])
+        sonda.assert_called_once_with("conta1")
+        N.evento.assert_any_call("consultas_ia", etapa="previa", tarefa="triagem", modo="observar",
+                                 candidatas=1, poupadas=0, novas=1, liberadas=1, reconsultas=0)
+        self.assertFalse(piloto._RESERVAS)
+
+    def test_reversao_volta_a_sondar_sem_reservar(self):
+        self.configurar("conta1", "conta2")
+        self.mock(CC, "ler", return_value={"uso": {"conta1": self.uso(sessao=1.0), "conta2": self.uso()}})
+        sonda = self.mock(CC, "ler_uso", return_value=None)
+        for modo, chamadas in (("economizar", 0), ("normal", 1), ("observar", 1)):
+            piloto.marcar_reinicio()
+            sonda.reset_mock()
+            piloto.consultas.definir(modo)
+            self.assertTrue(piloto.consultar("analise", interativo=False, agora=AGORA)["ok"])
+            self.assertEqual(sonda.call_count, chamadas)
+            self.assertFalse(piloto._RESERVAS)
+
+    def test_uso_esgotado_recente_com_alternativa_poupa_sonda_sem_reservar(self):
+        piloto.consultas.definir("economizar")
+        self.configurar("conta1", "conta2")
+        leituras = self.mock(CC, "ler")
+        sonda = self.mock(CC, "ler_uso", return_value=None)
+        for periodo in ("sessao", "semana"):
+            with self.subTest(periodo=periodo):
+                piloto.marcar_reinicio()
+                sonda.reset_mock()
+                leituras.return_value = {"uso": {"conta1": self.uso(**{periodo: 1.0}), "conta2": self.uso()}}
+                for segundos in (0, 6, 15, 299):
+                    resposta = piloto.consultar("triagem", interativo=False, agora=AGORA + timedelta(seconds=segundos))
+                    self.assertTrue(resposta["ok"], resposta)
+                    self.assertNotIn("ident", resposta)
+                sonda.assert_not_called()
+                resposta = piloto.consultar("triagem", interativo=False, agora=AGORA + timedelta(minutes=5))
+                self.assertTrue(resposta["ok"], resposta)
+                sonda.assert_called_once_with("conta1")
+
+    def test_uso_esgotado_nao_silencia_o_pedido_interativo(self):
+        piloto.consultas.definir("economizar")
+        self.configurar("conta1", "conta2")
+        self.mock(CC, "ler", return_value={"uso": {"conta1": self.uso(semana=1.0), "conta2": self.uso()}})
+        sonda = self.mock(CC, "ler_uso", return_value=None)
+        self.assertTrue(piloto.consultar("analise", interativo=False, agora=AGORA)["ok"])
+        sonda.assert_not_called()
+        resposta = piloto.decidir("analise", interativo=True, agora=AGORA)
+        self.assertTrue(resposta["ok"], resposta)
+        self.addCleanup(piloto.liberar, resposta["ident"])
+        sonda.assert_called_once_with("conta1")
+
+    def test_uso_esgotado_exige_virada_conhecida_e_futura(self):
+        self.configurar("conta1", "conta2")
+        leituras = self.mock(CC, "ler")
+        sonda = self.mock(CC, "ler_uso", return_value=None)
+        for virada in ("", (AGORA - timedelta(seconds=1)).isoformat()):
+            with self.subTest(virada=virada):
+                piloto.marcar_reinicio()
+                sonda.reset_mock()
+                uso = dict(self.uso(semana=1.0), semana_reinicia=virada)
+                leituras.return_value = {"uso": {"conta1": uso, "conta2": self.uso()}}
+                self.assertTrue(piloto.consultar("triagem", interativo=False, agora=AGORA)["ok"])
+                sonda.assert_called_once_with("conta1")
+
+    def test_preconsulta_reconfere_quando_so_ha_um_grupo(self):
+        self.configurar("conta1")
+        uso = {"conta1": self.uso(sessao=0.41)}
+        self.mock(CC, "ler", return_value={"uso": uso})
+        self.mock(historico, "custo_previsto", return_value={"janela": 0.01, "semana": 0.01})
+        sonda = self.mock(CC, "ler_uso", side_effect=lambda c: uso.update({c: self.uso(sessao=0.38)}))
+        resposta = piloto.consultar("triagem", interativo=False, agora=AGORA)
+        self.assertTrue(resposta["ok"], resposta)
+        self.assertNotIn("ident", resposta)
+        sonda.assert_called_once_with("conta1")
+
+    def test_preconsulta_reconfere_antes_de_adiar_a_fila_inteira(self):
+        piloto.consultas.definir("economizar")
+        self.configurar("conta1", "conta2")
+        uso = {"conta1": self.uso(sessao=0.58), "conta2": self.uso(semana=1.0)}
+        self.mock(CC, "ler", return_value={"uso": uso})
+
+        def corrigir(conta):
+            if conta == "conta1":
+                uso[conta] = self.uso()
+
+        sonda = self.mock(CC, "ler_uso", side_effect=corrigir)
+        resposta = piloto.consultar("triagem", interativo=False, agora=AGORA)
+        self.assertTrue(resposta["ok"], resposta)
+        self.assertEqual(resposta["conta"], "conta1")
+        self.assertNotIn("ident", resposta)
+        self.assertCountEqual([c.args[0] for c in sonda.call_args_list], ["conta1", "conta2"])
+
+    def test_preconsulta_fora_do_teto_diurno_poupa_sonda_mas_reserva_revalida(self):
+        piloto.consultas.definir("economizar")
+        self.configurar("conta1", "conta2")
+        self.mock(CC, "ler", return_value={"uso": {"conta1": self.uso(sessao=0.58), "conta2": self.uso()}})
+        sonda = self.mock(CC, "ler_uso", return_value=None)
+        for segundos in range(0, 60, 6):
+            resposta = piloto.consultar("triagem", interativo=False, agora=AGORA + timedelta(seconds=segundos))
+            self.assertTrue(resposta["ok"], resposta)
+        sonda.assert_not_called()
+        resposta = piloto.decidir("triagem", interativo=False, agora=AGORA + timedelta(minutes=1))
+        self.assertTrue(resposta["ok"], resposta)
+        self.addCleanup(piloto.liberar, resposta["ident"])
+        sonda.assert_called_once_with("conta1")
+
+    def test_preconsulta_ainda_sonda_se_folga_for_pequena_mas_suficiente(self):
+        self.configurar("conta1", "conta2")
+        self.mock(CC, "ler", return_value={"uso": {"conta1": self.uso(sessao=0.35), "conta2": self.uso()}})
+        self.mock(historico, "custo_previsto", return_value={"janela": 0.04, "semana": 0.01})
+        sonda = self.mock(CC, "ler_uso", return_value=None)
+        self.assertTrue(piloto.consultar("triagem", interativo=False, agora=AGORA)["ok"])
+        sonda.assert_called_once_with("conta1")
+
+    def test_preconsulta_com_leitura_futura_ou_incompleta_nao_dispensa_sonda(self):
+        self.configurar("conta1", "conta2")
+        leituras = self.mock(CC, "ler")
+        sonda = self.mock(CC, "ler_uso", return_value=None)
+        for uso in (self.uso(AGORA + timedelta(hours=1), semana=1.0), self.uso(sessao=None, semana=1.0)):
+            with self.subTest(uso=uso):
+                piloto.marcar_reinicio()
+                sonda.reset_mock()
+                leituras.return_value = {"uso": {"conta1": uso, "conta2": self.uso()}}
+                self.assertTrue(piloto.consultar("triagem", interativo=False, agora=AGORA)["ok"])
+                sonda.assert_called_once_with("conta1")
+
+    def test_preconsulta_preserva_medicao_de_debito_e_reta_diurna(self):
+        cfg = self.configurar("conta1", "conta2")
+        leitura = dict(janela=0.98, semana=0.98, janela_vira=AGORA + timedelta(hours=1),
+                       semana_vira=AGORA + timedelta(hours=4), valida=True, lido_em=AGORA)
+        previsto = {"janela": 0.04, "semana": 0.03}
+        for debito, reta in ((0.03, False), (0.0, True)):
+            with self.subTest(debito=debito, reta=reta):
+                self.assertTrue(piloto._precisa_renovar(
+                    ("claude", "conta1", ""), leitura, {"janela": debito, "semana": 0.0}, {},
+                    previsto, cfg, "conta1", AGORA, False, queima_diurna=reta, adiadas=set()))
+
+    def test_preconsulta_sem_oferta_reconfere_uma_vez_e_preserva_o_intervalo(self):
+        piloto.consultas.definir("economizar")
+        self.configurar("conta1", "conta2")
+        uso = {"conta1": self.uso(sessao=0.58), "conta2": self.uso(semana=1.0)}
+        self.mock(CC, "ler", return_value={"uso": uso})
+        sonda = self.mock(CC, "ler_uso", return_value=None)
+        for segundos in (0, 1):
+            d = piloto.consultar("triagem", interativo=False, agora=AGORA + timedelta(seconds=segundos))
+            self.assertFalse(d["ok"], d)
+            self.assertNotIn("ident", d)
+        self.assertCountEqual([c.args[0] for c in sonda.call_args_list], ["conta1", "conta2"])
+
     def test_lote_recusado_compartilha_intervalo_entre_sondas(self):
         self.configurar("conta1")
         self.mock(CC, "ler", return_value={"uso": {"conta1": self.uso(sessao=0.98)}})

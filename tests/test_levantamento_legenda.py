@@ -232,8 +232,8 @@ class Escopo(unittest.TestCase):
         self.assertFalse(any("obra nova" in a or "não separa" in a for a in avisos), avisos)
         self.assertTrue(any("ficou fora do orçamento" in a for a in avisos))
         avisos = self.rodar(sem_legenda(), "remanescente")[4]
-        self.assertEqual(avisos[0], "O processo pede só o remanescente, mas o projeto não separa o que já foi "
-                                    "executado: orcei tudo. Peça o levantamento do que foi executado.")
+        self.assertIn("Faltam as medições", avisos[0])
+        self.assertNotIn("orcei tudo", avisos[0])
         leg = [x for x in TRES if "executada em outro" not in x[0]]   # legenda sem "executada": também não separa
         self.assertTrue(self.rodar(desenho(leg), "remanescente")[4][0].startswith("O processo pede só o remanescente"))
 

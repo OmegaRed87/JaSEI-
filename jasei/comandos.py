@@ -1580,18 +1580,25 @@ def cmd_status(_="", msg_id=None):
             SC.SESSAO["ultima"], SC.SESSAO["codigo"], SC.SESSAO["ts"] = datetime.now().strftime("%d/%m %H:%M"), codigo_s, time.time()
         linhas.append(f"• Login no SEI: {DESCR_SESSAO_STATUS.get(codigo_s, 'situação desconhecida')}"
                       + (f" · conferido automaticamente a cada {N.MANTER_SESSAO_MIN} min" if SC.SESSAO["ultima"] else ""))
-    pasta = pasta_mais_recente()
-    if pasta and (pasta / "_indice.tsv").exists():
-        quando = datetime.fromtimestamp((pasta / "_indice.tsv").stat().st_mtime)
-        linhas.append(f"• Última varredura completa: {quando:%d/%m/%Y às %H:%M}")
+    from jasei.varreduras import resumo as resumo_varredura
+    linhas.append(f"• {N.h_(sei_unidades.ativa())} · {resumo_varredura(sei_unidades.raiz() / 'estado')}")
+    if admin and sei_unidades.ativa() == "GERCON" and US.tem_ferramenta("orcamento"):
+        from jasei.orcamento_automatico import resumo_servico
+        linhas.append(f"• {N.h_(resumo_servico(agora))}")
     linhas += [""] + FP.linhas(N.chat_atual(), admin)
     try:
         resumo = N.modulo_resumo()
         caixa = resumo.linhas_visiveis(resumo.processos_na_caixa(), US.filtro_processos(N.chat_atual()))
-        sem = sum(1 for v in caixa if not v["Classificação"] and not v.get("_nao_vis"))
+        leituras = [v.get("_leitura") for v in caixa if not v.get("_nao_vis")]
+        sem = sum(not leitura for leitura in leituras)
+        parciais = leituras.count("parcial")
+        triagens = leituras.count("só a triagem")
+        anteriores = sum(bool(v.get("_anterior")) for v in caixa if not v.get("_nao_vis"))
         nao_vis = sum(1 for v in caixa if v.get("_nao_vis"))
         linhas += ["", f"📥 <b>Caixa {sei_unidades.ativa()}</b>\n", f"• {N.plural(len(caixa), 'processo')}",
-                   f"• {sem} aguardando análise" if sem else "• Todos analisados"]
+                   f"• {sem} sem análise · {triagens} só com triagem · {parciais} com leitura parcial"]
+        if anteriores:
+            linhas.append(f"• {anteriores} com análise anterior, aguardando atualização")
         if nao_vis:
             linhas.append(f"• {N.plural(nao_vis, 'não visualizado')}")
     except Exception:

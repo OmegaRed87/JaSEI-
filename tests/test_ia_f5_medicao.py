@@ -182,8 +182,11 @@ class MedicaoF5(BaseF4):
         self.mock(N, "editar")
         enviar = self.mock(N, "enviar")
         self.mock(N, "Painel")
-        self.mock(AN.RD, "ler_minuta", return_value={"id": mid, "numero": NUMERO, "tipo": "Minuta",
-                                                     "modo": "medicao", "nivel_acesso": "publico"})
+        m = {"id": mid, "numero": NUMERO, "tipo": "Minuta", "texto": "Texto",
+             "modo": "medicao", "nivel_acesso": "Público"}
+        AN.RD.MI.aprovar(m)
+        botao = mid + ":" + AN.RD.MI.preparar_confirmacao(m, N.chat_atual())
+        self.mock(AN.RD, "ler_minuta", return_value=m)
         self.mock(AN.RD.FP, "pedir", side_effect=lambda _, executar, *args, **kw: executar(*args))
         trava = AN.RT.trava_processo(NUMERO)
         preparar = self.mock(N, "rodar_em_segundo_plano")
@@ -191,16 +194,16 @@ class MedicaoF5(BaseF4):
         self.mock(AN, "_ler_medicoes_no_sei", return_value=0)
         self.assertEqual(self.iniciar(), (0, ""))
 
-        AN.RD.tratar_botao_minuta("mk", mid, 42)
+        AN.RD.tratar_botao_minuta("mk", botao, 42)
         preparar.assert_not_called()
         self.assertIn("conferência mais recente", enviar.call_args.args[0])
         self.assertEqual(self.continuar(), "")
-        AN.RD.tratar_botao_minuta("mk", mid, 42)
+        AN.RD.tratar_botao_minuta("mk", botao, 42)
         preparar.assert_not_called()
 
         self.gravar(self.arq.name, anterior)
         preparar.side_effect = lambda *args, **kw: self.assertTrue(trava.locked())
-        AN.RD.tratar_botao_minuta("mk", mid, 42)
+        AN.RD.tratar_botao_minuta("mk", botao, 42)
         preparar.assert_called_once()
 
 

@@ -71,9 +71,15 @@ def _gravar_json_atomico(caminho, dados, modo=0o600, indent=None):
 
 @contextmanager
 def acompanhar_subprocesso(proc):
-    with tarefa.trava:
-        tarefa.proc = proc
+    atual = tarefa_atual()
+    with atual.trava:
+        atual.acompanhados[id(proc)] = proc
+        if atual.proc is None:
+            atual.proc = proc
+        interrompida = (atual.ocupada() and atual.parar) or KILL["ativo"]
     try:
+        if interrompida:
+            raise InterruptedError("O pedido foi interrompido.")
         yield proc
     finally:
         try:
@@ -86,9 +92,10 @@ def acompanhar_subprocesso(proc):
                     proc.wait()
             proc.stdout.close()
         finally:
-            with tarefa.trava:
-                if tarefa.proc is proc:
-                    tarefa.proc = None
+            with atual.trava:
+                atual.acompanhados.pop(id(proc), None)
+                if atual.proc is proc:
+                    atual.proc = next(iter(atual.acompanhados.values()), None)
 
 
 def _gravar_texto_atomico(caminho, texto, modo=0o600):
@@ -990,6 +997,7 @@ class Painel:
 class Tarefa:
     def __init__(self):
         self.proc, self.inicio, self.progresso = None, None, ""
+        self.acompanhados = {}
         self._nome = ""
         self.chave_analise = self._chave_analise_explicita = None
         self.parar = self.parada_local = False   # interrupção durante um trabalho feito em etapas
@@ -1051,9 +1059,12 @@ class Tarefa:
                 return ""
             self.parada_local = local
             self.parar = True
+            ativos = self.acompanhados.copy()
             if self.proc is not None:
+                ativos[id(self.proc)] = self.proc
+            for proc in ativos.values():
                 try:
-                    self.proc.send_signal(sinal)
+                    proc.send_signal(sinal)
                 except ProcessLookupError:
                     pass
             return self.nome
@@ -1140,6 +1151,15 @@ def msg_ocupado():
     return f"⏳ Estou fazendo outra tarefa{detalhe}."
 
 
+def _repetir_apos_corte(cmd):
+    """A memória baixa não prova que uma ação no SEI deixou de ocorrer."""
+    if len(cmd) < 2 or Path(cmd[1]).name != "sei_preparar.py":
+        return True
+    return len(cmd) >= 3 and (cmd[2] in {"localizar", "ler-estado", "ver-unidades", "tipos", "tipos-doc",
+                                          "previa-assinatura", "capturar-telas"}
+                              or cmd[2] == "editar" and len(cmd) == 5)
+
+
 def rodar_em_segundo_plano(nome, cmd, ao_final, env=None, ao_ler=None, painel=None, entrada=None, *, sincrono=False, vaga_reservada=False):
     """Roda um comando como tarefa. ao_ler(linha) atualiza a barra de progresso (painel)."""
     if KILL["ativo"]:
@@ -1196,7 +1216,7 @@ def rodar_em_segundo_plano(nome, cmd, ao_final, env=None, ao_ler=None, painel=No
                     fechar_painel_parado()
                     return
                 corte = AN.corte_de_memoria(inicio_cmd) if codigo != 0 and not tarefa.parar else None
-                if corte and tentativa < AN.TENTATIVAS_MEMORIA and AN.aguardar_memoria(corte, painel, nome):
+                if corte and _repetir_apos_corte(cmd) and tentativa < AN.TENTATIVAS_MEMORIA and AN.aguardar_memoria(corte, painel, nome):
                     continue
                 break
             evento("tarefa", nome=nome, comando=" ".join(str(x) for x in cmd[1:3]), codigo=codigo,
@@ -1321,6 +1341,8 @@ def registrar(acao, detalhe=""):
     # 2026-11-22.5: o saneamento do dossiê trata uma linha por ação.
     detalhe_journal = " ".join(str(detalhe)[:160].splitlines())
     print(f"AÇÃO {US.nome_de(chat)}: {acao} · {detalhe_journal}", flush=True)
+    if "unittest" in sys.modules and not os.environ.get("SEI_EVENTOS_REAIS"):
+        return
     US.alertar_uso(chat, acao, detalhe)
     try:
         linha = json.dumps({"t": datetime.now().isoformat(timespec="seconds"), "chat": chat,

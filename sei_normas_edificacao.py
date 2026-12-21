@@ -10,6 +10,9 @@ from statistics import mean, median, stdev
 from sei_catalogo_edificacao import _descricao, _numero
 
 
+MODALIDADE_CIVIL = "retomada_edificacao"
+MODALIDADE_QUADRO_INFRA = "infraestrutura_quantitativos"
+MODALIDADES_TABULARES = (MODALIDADE_CIVIL, MODALIDADE_QUADRO_INFRA)
 FONTES_LOCAIS = {"GOINFRA_CIVIS", "GOINFRA_INFRA", "GOINFRA_PROJETOS", "GOINFRA", "AGETOP", "ORSE", "SEINFRA"}
 AVISO_UNIAO = "recurso da União: fonte fora da ordem do art. 23, § 2º; justificar ou trocar"
 PARAMETROS = {
@@ -119,7 +122,7 @@ _TRECHO_CUSTEIO = re.compile(rf"\b(?:{_ROTULOS_CUSTEIO}|{_VERBOS_CUSTEIO}|"
                              r"siconv|transferegov|novo pac|fnde)\b", re.IGNORECASE)
 _FONTE_FEDERAL = re.compile(_COD_FONTE + r"(?:220|[12]\.?(?:700|706)(?:\.\d+)?)\b")
 ORIGENS_INFORMADAS = {"municipal": "sem_uniao", "uniao": "uniao", "misto": "misto"}
-VERSAO_REGRAS_MONTAGEM = 7  # 7: revisões antigas são remontadas antes de reenviar ou juntar
+VERSAO_REGRAS_MONTAGEM = 10  # Recorte da medição, referências por grupo e validação das saídas.
 AVISO_ORIGEM_NAO_CONFIRMADA = (
     "Origem do recurso não confirmada: apliquei as regras federais por precaução. "
     "Informe a origem em ✏️ Dados da obra para mudar."
@@ -147,8 +150,20 @@ def documentos_matriz(origem):
 def ordem(origem, *, ramo="edificacao"):
     p1 = _PARAMETROS_I.get(ramo, PARAMETROS["I"])
     p3 = _PARAMETROS_III.get(ramo, PARAMETROS["III"])
-    sufixo = " → GOINFRA → outro sistema oficial com justificativa" if origem.get("tipo") == "sem_uniao" else ""
+    sufixo = (" ou, em substituição ou complemento, GOINFRA ou outro sistema oficial "
+              "formalmente aprovado, com justificativa de adequação ao objeto (art. 16)"
+              if origem.get("tipo") == "sem_uniao" else "")
     return {**PARAMETROS, "I": p1 + sufixo, "III": p3}
+
+
+def bases_de_servico(ramo, origem):
+    """Ordem de busca do robô no parâmetro I. O art. 16 permite alternativas locais."""
+    principal = {"edificacao": "SINAPI", "demais": "SINAPI", "transportes": "SICRO"}.get(ramo)
+    if not principal:
+        return ()
+    if (origem or {}).get("tipo") != "sem_uniao":
+        return (principal,)
+    return (principal, "GOINFRA_CIVIS" if ramo == "edificacao" else "GOINFRA_INFRA")
 
 
 def normalizar_fonte_infra(tabela, codigo=""):

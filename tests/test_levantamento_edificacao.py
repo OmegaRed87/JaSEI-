@@ -416,3 +416,25 @@ class LevantamentoEdificacaoTest(unittest.TestCase):
             ("034", 2, None, "1\tSegunda folha"),
             ("038", 1, "Elétrica", "1\tCaixa de passagem\tRESIDUAL\t24"),
         ])
+
+class TabelaResidualTest(unittest.TestCase):
+    def test_quantidade_e_origem(self):
+        texto = "Bloco;Grupo;Descrição;Localização;Unidade;A concluir\nA;Pisos;Cerâmica;Sala;M2;12,50"
+        pagina = dict(arquivo="obra.csv", documento="obra", pagina=1, texto=L._numerar(texto.splitlines()))
+        resultado = L.conciliar_linhas(L._tabela_residual(pagina))
+        self.assertEqual(len(resultado["servicos"]), 1)
+        self.assertEqual(resultado["servicos"][0]["quant"], Decimal("12.50"))
+        self.assertIn("obra:1:2", resultado["servicos"][0]["linhas"])
+        self.assertIsNone(L._tabela_residual(dict(pagina, texto=pagina["texto"].replace("A concluir", "Executado"))))
+
+    def test_csv_sem_transcricao_externa(self):
+        with TemporaryDirectory() as tmp, \
+             patch.object(L.sei_unidades, "estado", side_effect=lambda nome: Path(tmp) / nome), \
+             patch.object(L.AN, "acesso_processo_avulso", return_value=True), \
+             patch.object(L.AN, "_validar_origem_recorte"), \
+             patch.object(L, "_transcrever_pagina") as transcricao:
+            fonte = Path(tmp) / "CMEI_remanescentes.csv"
+            fonte.write_text("Bloco;Grupo;Descrição;Localização;Unidade;A concluir\nA;Pisos;Cerâmica;Sala;M2;12,50")
+            resultado = L.transcrever_remanescentes(PROCESSO, [fonte], Path(tmp))
+            self.assertEqual(resultado["servicos"][0]["quant"], Decimal("12.50"))
+            transcricao.assert_not_called()

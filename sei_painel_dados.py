@@ -120,12 +120,12 @@ def unidade(sigla, pessoas, agora=None, *, pode_ver=None):
 
 
 def _marca(siglas):
-    """Data de alteração do _indice.tsv mais novo de cada unidade: varredura nova muda a marca."""
+    """Inclui as mudanças do estado entre duas varreduras completas, como as da lista do Telegram."""
     marcas = []
     for sigla in siglas:
         with U.usar(sigla):
             dias = _dias_completos()
-            marcas.append(str((dias[-1] / "_indice.tsv").stat().st_mtime_ns) if dias else "-")
+            marcas.append(str(((dias[-1] / "_indice.tsv").stat().st_mtime_ns, R._assinatura_caixa())) if dias else "-")
     return ",".join(marcas)
 
 
@@ -144,6 +144,21 @@ def em_cache(chave, funcao, validade=300, agora=None, siglas=()):
             del _CACHE[k]
         _CACHE[chave] = (agora, valor, validade)
         return valor
+
+
+def _total_minutas(pasta, pode_ver):
+    """Conta os arquivos de trabalho sem incluir as travas e os recibos de criação."""
+    total = 0
+    for arquivo in pasta.rglob("*"):
+        partes = arquivo.relative_to(pasta).parts
+        if any(p.startswith(".") for p in partes) or arquivo.suffix in {".lock", ".tmp"}:
+            continue
+        if arquivo.is_symlink() or not arquivo.is_file():
+            continue
+        processo = partes[1] if partes[0] == "orcamento" and len(partes) > 2 else arquivo.stem.split("_", 1)[0]
+        if pode_ver is None or pode_ver(processo):
+            total += 1
+    return total
 
 
 def _contas(sigla, agora, pode_ver=None):
@@ -169,8 +184,9 @@ def _contas(sigla, agora, pode_ver=None):
                 "entradas_semana": sem["chegadas"], "saidas_semana": sem["saidas"],
                 "entradas_mes": mes["chegadas"], "saidas_mes": mes["saidas"],
                 "documentos_lidos": lidos, "dias": dd,
-                "analises_feitas": sum(1 for a in dias[-1].glob("*/analise.json") if pode_ver is None or pode_ver(a.parent.name)),
-                "minutas_preparadas": sum(1 for a in (U.raiz() / "minutas").rglob("*") if a.is_file() and (pode_ver is None or pode_ver(a.stem.split("_", 1)[0])))}
+                "analises_feitas": sum(1 for a in dias[-1].glob("*/analise.json")
+                                      if (pode_ver is None or pode_ver(a.parent.name)) and R.tem_analise(a.parent)),
+                "minutas_preparadas": _total_minutas(U.raiz() / "minutas", pode_ver)}
 
 
 def comparativo(siglas, agora=None, *, pode_ver=None):

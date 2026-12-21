@@ -337,6 +337,8 @@ def main():
             RT.retomar_depois_de_reiniciar(interrompido, rotina_antes)
         except Exception as e:
             N.evento("erro", onde="retomar_depois_de_reiniciar", erro=repr(e)[:300])
+    from jasei import orcamento_automatico
+    orcamento_automatico.iniciar()
     threading.Thread(target=SC.laco_sessao, daemon=True).start()
     while True:
         try:

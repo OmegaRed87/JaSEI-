@@ -168,9 +168,10 @@ def cmd_documento(digitos, ordem, msg_id=None, *, pagina=1, filtro=""):
     teclado = [[N.b("📎 Baixar", f"dl:{digitos}:{ordem}"),
                 N.b("🧠 Refazer a análise" if c["tem_analise"] else "🧠 Analisar documento", f"da:{digitos}:{ordem}")],
                [N.b("◀️ Documentos", f"dc:{digitos}:{pagina}:{filtro}"), N.b("◀️ Cartão", f"pc:{digitos}"), N.b("🏠 Início", "aj:inicio")]]
-    if c.get("assinavel") and US.pode_assinar(N.chat_atual()):
+    numsei = RD.AS.numero_documento(c.get("nome"))
+    if numsei and c.get("assinavel") and US.pode_assinar(N.chat_atual()):
         teclado.insert(0, [N.b("✍️ Coassinar" if c.get("coassinatura") else "✍️ Assinar",
-                             f"sg:{digitos}:{ordem}")])
+                             f"sg:{digitos}:{numsei}")])
     nivel = US.nivel_de(N.chat_atual())
     teclado = [[x for x in l if US.permitido(nivel, botao=x["callback_data"])] for l in teclado]
     botoes = {"inline_keyboard": [l for l in teclado if l]}

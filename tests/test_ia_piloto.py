@@ -133,7 +133,8 @@ class PilotoTests(unittest.TestCase):
         chamada = self.mock(AN, "analisar_processo_agora", return_value=(True, ""))
         pronta = self.base / "pronta"
         pronta.mkdir()
-        (pronta / "analise.json").write_text("{}")
+        from tests.dados_analise import cartao
+        (pronta / "analise.json").write_text(json.dumps(cartao(profundidade="triagem")))
         self.assertEqual(AN._executar_lote("triagem", "", [("pronta", pronta), (NUMERO, self.pasta)],
                                           None, lambda: True), (0, ""))
         chamada.assert_called_once()

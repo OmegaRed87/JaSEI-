@@ -74,8 +74,8 @@ class HarnessUnicoTests(unittest.TestCase):
     def gravar_candidata(self):
         cobertura = dict(documentos_total=2, documentos_lidos=1, pranchas_total=1, pranchas_conferidas=1,
                          nao_lidos=[dict(documento="Memorial", motivo="leitura pendente")])
-        analise = dict(pedido="novo", classificacao="A", prioridade="média", provavel_resposta="",
-                       pendencias=[], profundidade="minuciosa", cobertura=cobertura)
+        from dados_analise import cartao
+        analise = cartao(pedido="novo", profundidade="minuciosa", cobertura=cobertura)
         (self.copia / "analise.json").write_text(json.dumps(analise), encoding="utf-8")
         (self.copia / DIARIO).write_text("Folha 1 conferida.\n", encoding="utf-8")
 

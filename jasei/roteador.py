@@ -146,8 +146,18 @@ def tratar(msg):
         texto_permissao = texto if comando == "/varrer" else ""
         FP.entrada.set(lambda atual: (US.permitido(atual, comando, texto_permissao)
                                       and not (nivel == "admin" and US.precisa_aprovacao(atual, comando=comando))))
+    pedido = re.fullmatch(r"or[çc]ar\s+autom[aá]tico\s+([0-9]{2}\.[0-9]{2}\.[0-9]{9}-[0-9]|[0-9]{14})",
+                          texto, re.I)
+    if pedido and not msg.get("document") and not msg.get("photo") and not (espera and espera["ate"] >= time.time()):
+        digitos = so_digitos(pedido[1])
+        if nivel == "observador" or not US.permitido(nivel, botao=f"op:ok:{digitos}"):
+            return US.avisar_bloqueio("op:")
+        N.em_thread(G.abrir_previa, digitos)
+        return
     dig_projeto = G.projeto_para_orcar(msg) if US.tem_ferramenta("orcamento") and nivel != "observador" else None
     if dig_projeto and not G._montagem().papel_do_nome((msg.get("document") or {}).get("file_name", "")):
+        if not US.permitido(nivel, botao=f"op:ok:{dig_projeto}"):
+            return US.avisar_bloqueio("op:")
         N.em_thread(G.receber_projeto, msg, dig_projeto)  # 📐 arquivo de projeto para orçar (orçamento pronto: conferência)
         return
     if G.planilha_para_conferir(msg, nivel):        # 💰 planilha orçamentária → conferência (GERCON ou legenda "conferir")
@@ -573,15 +583,20 @@ def tratar_botao(cq):
     elif acao in ("op", "oj", "od"):
         G.tratar_botao_orcar(acao, resto, msg_id)
     elif acao in ("sg", "sk"):
-        digitos, _, ordem = resto.partition(":")
+        if (cq.get("from") or {}).get("id") != chat or cq["message"]["chat"].get("type", "private") != "private":
+            return
+        digitos, _, referencia = resto.partition(":")
         if acao == "sg":
-            RD.confirmar_assinatura(digitos, ordem, msg_id)
+            RD.confirmar_assinatura(digitos, referencia, msg_id)
         else:
-            # 2026-12-05.10 (dono): avisa antes de enfileirar a confirmação.
-            if not RD.usa_credencial_guardada(chat) and RD.avisar_navegador_ocupado_para_assinar():
-                return
-            N.editar(msg_id, "✍️ Assinatura pedida. Acompanhe na mensagem a seguir.")
-            RD.assinar(digitos, ordem)
+            token, _, pagina = referencia.partition(":")
+            if pagina:
+                RD.pagina_assinatura(digitos, token, msg_id, pagina)
+            elif not re.fullmatch(r"[A-Za-z0-9_-]{24}", token):
+                N.enviar(RD.AVISO_PREVIA)
+            elif RD.usa_credencial_guardada(chat) or not RD.avisar_navegador_ocupado_para_assinar():
+                N.editar(msg_id, "✍️ Pedido de assinatura recebido. Aguarde a conferência.")
+                RD.assinar(digitos, token)
     elif acao == "md":
         CM.cmd_meu_desempenho(int(resto) if resto in ("7", "30", "90") else 30, msg_id)
     elif acao == "du":                          # 🏢 estatísticas da caixa (somadas, sem comparar pessoas)

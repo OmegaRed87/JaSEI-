@@ -1,4 +1,5 @@
 import json
+from tests.dados_analise import cartao
 import unittest
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta
@@ -39,7 +40,7 @@ class Revisao24(unittest.TestCase):
         rd.produzir_analise(PROCESSO, NID)
 
     def publicar(self, texto):
-        (self.pasta / "analise.json").write_text(json.dumps({"pendencias": [texto]}))
+        (self.pasta / "analise.json").write_text(json.dumps(cartao(pendencias=[texto])))
 
     def botao(self, prefixo):
         return next(b["callback_data"] for c in reversed(self.enviar.call_args_list)
@@ -84,7 +85,8 @@ class Revisao24(unittest.TestCase):
                     abertura.result(timeout=5)
                 item, = rd.ler_revisao(PROCESSO)["itens"]
                 self.assertEqual((item["texto"], item["status"]), ("Cálculo B", "pendente"))
-                self.assertNotIn("Cálculo B", (self.pasta / "correcao.json").read_text())
+                # A revalidação no fechamento também impede publicar a exclusão antiga de A.
+                self.assertFalse((self.pasta / "correcao.json").exists())
 
     def test_b2_saneia_as_tres_fontes_de_texto_livre(self):
         contatos = "ficticio@example.invalid, +55 (62) 99999-0000 e 000.000.000-00"

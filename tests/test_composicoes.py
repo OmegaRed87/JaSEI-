@@ -277,6 +277,12 @@ class TestSicro(Base):
         self.assertEqual(t["F"], [["M0001", 0.35, "5914359", "5914374", "5914389"]])
         self.assertEqual(d["_equipamentos"]["desonerado"]["E9667"], [350.6221, 96.8868])
 
+    def test_teste_no_caminho_da_instalacao_preserva_as_fontes(self):
+        pasta = self.tmp / "maquina-teste" / "dados"
+        pasta.mkdir(parents=True)
+        _sicro(pasta)
+        self.assertEqual(C._equipamentos(pasta)["desonerado"]["E9667"], [350.6221, 96.8868])
+
     def test_onerado_recalculado_fecha_com_oficial(self):
         C.indexar_sicro(self.xlsx, "2026-07")
         c = C.abrir("SICRO", "2026-07", "5502135", "onerado")

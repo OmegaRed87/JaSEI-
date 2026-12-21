@@ -41,7 +41,9 @@ class HtmlMinutaTests(unittest.TestCase):
     def test_escolhe_html_e_preserva_atributos_e_matricula(self):
         docs = {"11634397": "123", "11634670": "456"}
         html = '<table data-id="11634397>11634670"><tr><td>11634397 e matr. 1234567</td></tr></table>'
-        saida = P.html_da_minuta({"html": html}, "Texto alternativo", docs)
+        self.assertEqual(P.html_da_minuta({"html": html}, "Texto alternativo", docs),
+                         P.html_do_texto("Texto alternativo", docs=docs))
+        saida = P.html_da_minuta({"html": html}, "11634397 e matr. 1234567", docs)
         self.assertIn('<table data-id="11634397>11634670">', saida)
         self.assertIn('id="lnkSei123"', saida)
         self.assertNotIn('id="lnkSei456"', saida)

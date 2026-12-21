@@ -10,7 +10,7 @@ from jasei import antigravity as AG
 from jasei import contas_claude as CC
 from jasei import cota_claude as Q
 from jasei import nucleo as N
-from jasei.ia import catalogo, cotas, descoberta, historico, saude, seletor
+from jasei.ia import catalogo, consultas, cotas, descoberta, historico, saude, seletor
 
 
 _PERIODOS = ("janela", "semana")
@@ -25,6 +25,7 @@ _BLOQUEIOS = {}
 _SONDAS_ATIVAS = set()
 _PROXIMA_SONDA = {}
 _INTERVALO_SONDA = timedelta(seconds=5)
+_VALIDADE_RECUSA_PREVIA = timedelta(minutes=5)
 _DECIDIR = None
 
 
@@ -222,7 +223,8 @@ def _debito_pendente(chave_g, leitura, agora):
     return total
 
 
-def _precisa_renovar(chave_g, leitura, deb, res, previsto, cfg, conta, agora, interativo, *, queima_diurna=False):
+def _precisa_renovar(chave_g, leitura, deb, res, previsto, cfg, conta, agora, interativo, *,
+                     queima_diurna=False, adiadas=None):
     bloqueado_ate = cotas._dt_valor((leitura or {}).get("bloqueado_ate"))
     if bloqueado_ate is not None and bloqueado_ate > agora:
         return False
@@ -240,6 +242,17 @@ def _precisa_renovar(chave_g, leitura, deb, res, previsto, cfg, conta, agora, in
                         interativo=interativo, queima_diurna=queima_diurna)
     if catalogo.em_teste(cfg["contas"][conta], agora):
         tetos = {**tetos, "janela": min(tetos["janela"], 0.70)}
+    # Na consulta prévia automática, poupa a sonda se o uso medido e o custo
+    # previsto já inviabilizam a oferta, mesmo sem reservas ou débitos.
+    # Se nenhuma alternativa couber, consultar repete a seleção sem adiar sondas.
+    if (adiadas is not None and not interativo and not queima_diurna and lido_em is not None
+            and timedelta(0) <= agora - lido_em < _VALIDADE_RECUSA_PREVIA
+            and cotas._leitura_valida(leitura)):
+        for periodo, folga in seletor._folgas(leitura, tetos, previsto).items():
+            virada = cotas._dt_valor(leitura.get(f"{periodo}_vira"))
+            if folga < 0 and virada is not None and virada > agora:
+                adiadas.add(chave_g)
+                return False
     for periodo in _PERIODOS:
         teto_p = min(tetos[periodo], cotas.LIMITE_REAL)
         usado_p = (leitura.get(periodo) or 0.0) + deb[periodo] + res.get(periodo, 0.0)
@@ -272,12 +285,21 @@ def decidir(tarefa, *, interativo, agora=None, tamanho=None, restricoes=None,
 
 def consultar(tarefa, *, interativo, agora=None, tamanho=None, restricoes=None):
     """13/12/2026 (dono): verifica as ofertas antes do preparo, sem ocupar cota."""
-    return _decidir(tarefa, interativo=interativo, agora=agora, tamanho=tamanho, restricoes=restricoes,
-                    reservar=False)
+    pedido = dict(interativo=interativo, agora=agora, tamanho=tamanho, restricoes=restricoes, reservar=False)
+    if interativo:
+        return _decidir(tarefa, **pedido)
+    medicao = consultas.Medicao(consultas.modo())
+    decisao = _decidir(tarefa, **pedido, _medicao=medicao)
+    repetiu = bool(medicao.modo == "economizar" and medicao.grupos and not decisao["ok"])
+    if repetiu:
+        # Uma recusa com leituras reaproveitadas não pode adiar a fila inteira.
+        decisao = _decidir(tarefa, **pedido)
+    medicao.concluir(tarefa, decisao, agora or datetime.now(), repetiu)
+    return decisao
 
 
 def _decidir(tarefa, *, interativo, agora, tamanho, restricoes, reservar,
-             _grupo_exigido=None, _leitura_minima=None):
+             _grupo_exigido=None, _leitura_minima=None, _medicao=None):
     tarefa = catalogo.normalizar_tarefa(tarefa)
     if callable(_DECIDIR):
         d = _DECIDIR(tarefa, interativo=interativo, agora=agora, tamanho=tamanho, restricoes=restricoes)
@@ -312,7 +334,9 @@ def _decidir(tarefa, *, interativo, agora, tamanho, restricoes, reservar,
                     agora=agora, tamanho=tamanho)
             return custos[chave]
 
-        sondas = {}
+        sondas, opcionais = {}, {}
+        medir = (_medicao is not None and _medicao.modo != "normal"
+                 and len({chave for _, _, chave in candidatas}) >= 2)
         for conta, modelo, chave_g in candidatas:
             # 2026-12-09 (dono): decisões do mesmo grupo compartilham a sonda ativa e o intervalo curto.
             if (_leitura_minima is not None or chave_g in sondas or chave_g in _SONDAS_ATIVAS
@@ -325,9 +349,20 @@ def _decidir(tarefa, *, interativo, agora, tamanho, restricoes, reservar,
                 continue
             deb = _debito_pendente(chave_g, leitura_g, agora)
             previsto = custo(modelo, tarefa, conta)
+            adiada = set() if medir else None
             if _precisa_renovar(chave_g, leitura_g, deb, reservas_g.get(chave_g, {}),
-                                previsto, cfg, conta, agora, interativo, queima_diurna=queima_diurna):
+                                previsto, cfg, conta, agora, interativo, queima_diurna=queima_diurna,
+                                adiadas=adiada):
+                if chave_g in opcionais:  # outro modelo no mesmo grupo exige nova medição
+                    opcionais.pop(chave_g)
+                    _medicao.grupos.pop(chave_g)
                 sondas[chave_g] = (chave_g[0], conta, chave_g[2])
+            elif adiada:
+                tetos = seletor._tetos_da_oferta(leitura_g, agora, False, contas[conta])
+                _medicao.anotar(chave_g, leitura_g, tetos, previsto)
+                opcionais.setdefault(chave_g, (chave_g[0], conta, chave_g[2]))
+        if medir and _medicao.modo == "observar":
+            sondas.update(opcionais)
         _SONDAS_ATIVAS.update(sondas)
 
     # Sonda fora da trava de admissão: uma sonda por grupo de cota.
@@ -362,6 +397,8 @@ def _decidir(tarefa, *, interativo, agora, tamanho, restricoes, reservar,
             if chave_g in reconciliadas:
                 continue
             leitura_g = _leitura_grupo(cfg, leituras_brutas, conta, modelo, chave_g, agora)
+            if medir and _medicao.modo == "observar":
+                _medicao.comparar(chave_g, leitura_g)
             if leitura_g is not None:
                 leitura_g = _com_debito(chave_g, leitura_g, agora)
                 lido_em = cotas._dt_valor(leitura_g.get("lido_em"))
@@ -638,6 +675,8 @@ def concluir(d, *, agora=None):
             "faixa": historico.faixa_de_tamanho(tamanho),
             "custo_previsto": previsto,
             "duracao_s": duracao_s,
+            "viradas_previstas": {p: v.isoformat() for p in _PERIODOS
+                                  if (v := cotas._dt_valor(antes.get(f"{p}_vira")))},
             "concorrente": concorrente,
             "resultado": resultado,
             **medidas,

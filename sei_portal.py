@@ -18,6 +18,7 @@ Onde fica: ~/sei_coleta/portal/recebendo/ID (em andamento; some depois de 24 h) 
 esperando a abertura do processo), cada um com pedido.json e os arquivos; portal/abertos/ID depois de aberto.
 """
 from sei_arquivo import apagar, caminho_atomico
+from jasei import anexos
 import fcntl
 import hmac
 import html
@@ -124,9 +125,9 @@ def nome_de_arquivo(texto):
     return re.sub(r'[\\/:*?"<>|]', "", limpo(texto, 80)).strip(" .") or "empreendimento"
 
 
-def _doc(ident, nome, padrao, ext=("pdf",), varios=False, obrigatorio=True, restrito=False):
+def _doc(ident, nome, padrao, ext=("pdf",), varios=False, obrigatorio=True):
     return {"id": ident, "nome": nome, "padrao": padrao, "ext": list(ext), "varios": varios,
-            "obrigatorio": obrigatorio, "restrito": restrito}
+            "obrigatorio": obrigatorio, "restrito": ident in anexos.CAMPOS_RESTRITOS}
 
 
 def documentos_esperados(p):
@@ -138,12 +139,12 @@ def documentos_esperados(p):
     docs += [
         _doc("licenca", "Licença ambiental",
              "Licença Ambiental Prévia" if p["licenca"] == "previa" else "Licença Ambiental de Instalação"),
-        _doc("identificacao", "Documento de identificação do proponente", "Identificação do Proponente", restrito=True),
-        _doc("terreno", "Comprovante de propriedade ou posse do terreno", "Comprovante de Propriedade", restrito=True),
-        _doc("procuracao", "Procuração", "Procuração", obrigatorio=False, restrito=True)]
+        _doc("identificacao", "Documento de identificação do proponente", "Identificação do Proponente"),
+        _doc("terreno", "Comprovante de propriedade ou posse do terreno", "Comprovante de Propriedade"),
+        _doc("procuracao", "Procuração", "Procuração", obrigatorio=False)]
     if p["servidao"]:
-        docs += [_doc("termo", "Termo de Servidão", "Termo de Servidão", restrito=True),
-                 _doc("area", "Comprovante de propriedade da área de servidão", "Comprovante da Área de Servidão", restrito=True)]
+        docs += [_doc("termo", "Termo de Servidão", "Termo de Servidão"),
+                 _doc("area", "Comprovante de propriedade da área de servidão", "Comprovante da Área de Servidão")]
     if predial:
         docs += [_doc("alvara", "Alvará de construção ou de modificação", "Alvará de Construção"),
                  _doc("urbanistico", "Projeto urbanístico aprovado", "Projeto Urbanístico Aprovado", ("pdf", "dwg"), varios=True)]
@@ -490,22 +491,61 @@ def enviar_pedido(ident, token, ip=None):
 
 
 # ------------------------------------------------------------ da fila ao processo no SEI (usado pelo robô)
-def aprovar(ident, quem):
-    """Libera para abertura um pedido que aguarda a decisão do administrador."""
-    if not isinstance(ident, str) or not RE_ID.fullmatch(ident):
+def _previa_pendente(ident, versao, *, permitir_indefinidos=False):
+    """Valida o cartão do administrador com a trava já adquirida."""
+    if not isinstance(ident, str) or not RE_ID.fullmatch(ident) or not versao:
         return None
     pasta = PASTA / "fila" / ident
-    # 2026-12-05.9 (dono): uma decisão sem fila não precisa criá-la.
-    if not pasta.parent.is_dir():
+    try:
+        pedido = _ler(pasta)
+        novo = json.loads((pasta / "novo.json").read_text(encoding="utf-8"))
+        if (pedido.get("estado") != "aguardando_admin" or pedido.get("processo_sei")
+                or novo.get("numero") or novo.get("anexados") or novo.get("pendente_sei")):
+            return None
+        assinatura = _versao_portal(pedido, novo)
+        if versao != assinatura[:20] or assinatura != novo.get("versao_portal"):
+            return None
+        anexos.validar_pedido(novo, verificar_arquivos=False, permitir_indefinidos=permitir_indefinidos)
+    except (OSError, ValueError, KeyError, TypeError):
+        return None
+    return pasta, pedido, novo
+
+
+def rever_niveis(ident, versao, *, escolha=None):
+    """Mostra ou corrige um item da prévia. A correção invalida os botões do cartão anterior."""
+    if not (PASTA / "fila").is_dir():
         return None
     with _trava:
-        try:
-            pedido = _ler(pasta)
-        except FileNotFoundError:
+        dados = _previa_pendente(ident, versao, permitir_indefinidos=True)
+        if not dados:
             return None
-        if pedido.get("estado") != "aguardando_admin":
+        pasta, pedido, novo = dados
+        if escolha:
+            indice, nivel, quem = escolha
+            if nivel not in anexos.NIVEIS or not 1 <= indice <= len(novo["classificacao"]):
+                return None
+            doc = novo["classificacao"][indice - 1]
+            doc.update(nivel=nivel, nivel_manual=True, nivel_por=quem, motivo_nivel="escolha do servidor")
+            novo["versao_portal"] = _versao_portal(pedido, novo)
+            novo.pop("versao_confirmada", None)
+            anexos.gravar_duravel(pasta / "novo.json", novo)
+            _anotar_sem_trava(pasta, avisado_admin=False)
+        return novo
+
+
+def aprovar(ident, quem, versao=""):
+    """Libera para abertura um pedido que aguarda a decisão do administrador."""
+    if not (PASTA / "fila").is_dir():
+        return None
+    with _trava:
+        dados = _previa_pendente(ident, versao)
+        if not dados:
             return None
-        pedido.update(estado="recebido", aprovado_por=quem, aprovado_em=datetime.now().isoformat(timespec="seconds"))
+        pasta, pedido, novo = dados
+        novo["versao_confirmada"] = anexos.versao_envio(novo)
+        anexos.gravar_duravel(pasta / "novo.json", novo)
+        pedido.update(estado="recebido", aprovado_por=quem, aprovado_em=datetime.now().isoformat(timespec="seconds"),
+                      versao_aprovada=novo["versao_portal"])
         _gravar(pasta, pedido)
         return pedido
 
@@ -664,6 +704,13 @@ def gerar_requerimento(pasta):
     return nome
 
 
+def _versao_portal(pedido, novo):
+    return anexos.versao([pedido["id"], pedido["requerimento"], pedido["arquivos"],
+                          novo.get("id"), novo.get("unidade"), novo.get("so_conferir"),
+                          novo["tipo_processo"], novo["assunto"], novo["especificacao"],
+                          novo["interessado"], novo["classificacao"]])
+
+
 def preparar_abertura(pasta):
     """Gera o requerimento e grava novo.json no formato do sei_preparar.py (iniciar e externo). Chamar de novo não
     perde o que já foi feito (número do processo e documentos incluídos). Devolve o caminho do novo.json."""
@@ -676,22 +723,57 @@ def preparar_abertura(pasta):
         raise RuntimeError(f"O novo.json do pedido {pasta.name} está corrompido; confira no SEI se o processo "
                            "já foi criado antes de tentar de novo.") from None
     if pedido.get("processo_sei"):
-        novo.setdefault("numero", pedido["processo_sei"])
+        if novo.get("numero") and novo["numero"] != pedido["processo_sei"]:
+            raise ValueError("O número do pedido diverge do registro de abertura. Confira no SEI.")
+        novo["numero"] = pedido["processo_sei"]
+    if novo.get("pendente_sei"):
+        raise ValueError("Há uma gravação sem comprovante. Confira o processo no SEI.")
+    if pedido.get("versao_aprovada"):
+        if not novo.get("versao_portal") or _versao_portal(pedido, novo) != pedido["versao_aprovada"]:
+            raise ValueError("O pedido aprovado mudou. Confira os arquivos e os níveis antes de prosseguir.")
+        if novo.get("numero") and novo["numero"] != (novo.get("recibo_abertura") or {}).get("numero"):
+            raise ValueError("Confira a abertura no SEI. O processo está sem comprovante.")
+        anexos.conferir_envio(novo, "GEREST")
+        return arq
+    if novo.get("versao_portal") and novo["versao_portal"] == _versao_portal(pedido, novo):
+        anexos.validar_pedido(novo, permitir_indefinidos=True)
+        return arq
+    if novo.get("anexados"):
+        raise ValueError("Confira no SEI os documentos já incluídos antes de retomar o pedido antigo.")
+    arquivos = pedido.get("arquivos")
+    if not isinstance(arquivos, dict):
+        raise ValueError("A lista de arquivos do portal precisa de conferência.")
+    for chave, a in arquivos.items():
+        if (not isinstance(a, dict) or not isinstance(a.get("documento"), str)
+                or not re.fullmatch(re.escape(a["documento"]) + r"/[0-9]{1,5}", chave)
+                or not isinstance(a.get("arquivo"), str) or not a["arquivo"]
+                or a["arquivo"] != Path(a["arquivo"]).name):
+            raise ValueError("Confira os identificadores e nomes dos arquivos do portal.")
     hoje = datetime.now().strftime("%d/%m/%Y")
     requerimento = gerar_requerimento(pasta)
     docs = [{"arquivo": requerimento, "caminho": str(pasta / requerimento), "tipo_sei": "Requerimento", "nome_arvore": "",
-             "formato": "nato-digital", "nivel": "Restrito", "data": hoje}]
+             "formato": "nato-digital", "data": hoje}]
+    anexos.definir_nivel(docs[0], campo="requerimento")
     varias_art = sum(1 for a in pedido["arquivos"].values() if a["documento"].startswith("art-")) > 1
     ordem = {d["id"]: i for i, d in enumerate(documentos_esperados(p))}
     for chave, a in sorted(pedido["arquivos"].items(), key=lambda x: (ordem.get(x[1]["documento"], 99), int(x[0].split("/")[1]))):
         campo = a["documento"]
+        if campo not in ordem or a.get("restrito") != (campo in anexos.CAMPOS_RESTRITOS):
+            raise ValueError("O nível de acesso diverge da categoria do portal. Confira o pedido.")
         tipo, numero = nome_no_sei(campo, int(chave.split("/")[1]), a["arquivo"], p, varias_art)
-        docs.append({"arquivo": a["arquivo"], "caminho": str(pasta / a["arquivo"]), "tipo_sei": tipo, "nome_arvore": numero,
-                     "formato": "digitalizado" if campo in DIGITALIZADOS else "nato-digital",
-                     "nivel": "Restrito" if a["restrito"] else "Público", "data": hoje})
-    novo.update({"id": pedido["id"], "tipo_processo": TIPO_PROCESSO, "assunto": ASSUNTO, "interessado": p["nome"],
+        docs.append({"arquivo": a["arquivo"], "caminho": str(pasta / a["arquivo"]), "tipo_sei": tipo, "nome_arvore": numero[:50],
+                     "formato": "digitalizado" if campo in DIGITALIZADOS else "nato-digital", "data": hoje})
+        anexos.definir_nivel(docs[-1], campo=campo)
+    for doc in docs:
+        doc["sha256"] = anexos.resumo_arquivo(doc["caminho"])
+    novo.update({"id": pedido["id"], "unidade": "GEREST", "tipo_processo": TIPO_PROCESSO, "assunto": ASSUNTO, "interessado": p["nome"],
                  "especificacao": f"Análise de Empreendimentos - {p['empreendimento']}"[:100], "classificacao": docs})
-    _gravar(pasta, novo, "novo.json")
+    anexos.validar_pedido(novo, verificar_arquivos=False, permitir_indefinidos=True)
+    novo["versao_portal"] = _versao_portal(pedido, novo)
+    with _trava:
+        if _ler(pasta).get("estado") != pedido.get("estado"):
+            raise ValueError("A situação do pedido mudou desde a prévia.")
+        _gravar(pasta, novo, "novo.json")
     return arq
 
 
@@ -706,6 +788,22 @@ def anotar(pasta, **campos):
     """Atualiza pedido.json (estado, tentativas, número do processo…)."""
     with _trava:
         return _anotar_sem_trava(pasta, **campos)
+
+
+def reservar_abertura(pasta):
+    """Só uma execução retira o pedido da fila. Uma queda preserva a exigência de conferência."""
+    with _trava:
+        pedido = _ler(pasta)
+        if pedido.get("estado") != "recebido" or pedido.get("tentativas", 0) >= MAX_TENTATIVAS:
+            return None
+        if not pedido.get("versao_aprovada"):
+            # Aprovações anteriores à prévia por arquivo precisam de uma nova decisão.
+            conferir = pedido.get("processo_sei") or pedido.get("tentativas")
+            _anotar_sem_trava(pasta, estado="conferir" if conferir else "aguardando_admin",
+                              avisado_admin=False)
+            return None
+        return _anotar_sem_trava(pasta, estado="iniciando", tentativas=pedido.get("tentativas", 0) + 1,
+                                  avisado_sessao=False, avisado_iniciando=False)
 
 
 def proximo_da_fila():

@@ -98,6 +98,18 @@ class AdminIATests(unittest.TestCase):
         self.assertIn("leitura velha", texto)
         self.assertIn("cap. 50%", texto)
 
+    def test_administrador_pode_observar_ativar_e_reverter_sem_sondar(self):
+        with patch.object(cotas, "leituras") as ler, patch.object(N, "editar") as editar:
+            self.assertEqual(admin.consultas.modo(), "observar")
+            for modo in ("economizar", "normal", "observar"):
+                admin.tratar_botao("sondas:" + modo, 20)
+                self.assertEqual(admin.consultas.modo(), modo)
+                self.assertIn(admin.consultas.MODOS[modo], editar.call_args.args[1])
+            with patch.object(US, "nivel_de", return_value="servidor"), patch.object(US, "avisar_bloqueio"):
+                admin.tratar_botao("sondas:economizar", 20)
+            self.assertEqual(admin.consultas.modo(), "observar")
+            ler.assert_not_called()
+
     def test_liga_e_desliga_oferta_e_grava(self):
         with (
             patch.object(cotas, "leituras", return_value={}),

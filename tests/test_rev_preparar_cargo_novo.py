@@ -2,13 +2,13 @@
 pela metade."""
 import asyncio
 import json
-import pathlib
 import tempfile
 import unittest
 from pathlib import Path
 from unittest.mock import AsyncMock, patch
 
 import sei_preparar
+from jasei import anexos
 
 
 class CargoTests(unittest.TestCase):
@@ -29,24 +29,37 @@ class CargoTests(unittest.TestCase):
 
 class NovoJsonTests(unittest.TestCase):
     def test_queda_ao_anotar_o_anexado_nao_corrompe_o_novo_json(self):
-        with tempfile.TemporaryDirectory() as d:
-            arq = Path(d) / "novo.json"
-            arq.write_text(json.dumps({"numero": "26.18.000000001-1", "classificacao": [{"arquivo": "a.pdf"}]}),
-                           encoding="utf-8")
-            original = pathlib.Path.write_text
+        pasta = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        arq, pdf = pasta / "novo.json", pasta / "a.pdf"
+        pdf.write_bytes(b"teste")
+        numero = "26.18.000000001-1"
+        doc = dict(arquivo=pdf.name, caminho=str(pdf), sha256=anexos.resumo_arquivo(pdf),
+                   nivel="Restrito", tipo_sei="Projeto")
+        novo = dict(numero=numero, classificacao=[doc], unidade=sei_preparar.sei_unidades.ativa())
+        novo["versao_confirmada"] = anexos.versao_envio(novo)
+        anexos.gravar_duravel(arq, novo)
+        original = json.dump
 
-            def cai_no_meio(self, dados, *a, **k):
-                if self.name == "novo.json":
-                    original(self, dados[:15], *a, **k)
-                    raise OSError("queda")
-                return original(self, dados, *a, **k)
-            novo = json.loads(arq.read_text(encoding="utf-8"))
-            with patch.object(sei_preparar, "voltar_controle", AsyncMock()), \
-                    patch.object(sei_preparar, "abrir_processo", AsyncMock()), \
-                    patch.object(sei_preparar, "incluir_externo", AsyncMock(return_value={"arquivo": "a.pdf", "ok": True})), \
-                    patch.object(pathlib.Path, "write_text", cai_no_meio):
-                asyncio.run(sei_preparar.incluir_externos(None, {}, "26.18.000000001-1", novo, arq))
-            self.assertEqual(json.loads(arq.read_text(encoding="utf-8"))["numero"], "26.18.000000001-1")
+        def cai_no_meio(dados, destino, **kw):
+            if dados.get("anexados"):
+                destino.write('{"numero":')
+                raise OSError("queda")
+            return original(dados, destino, **kw)
+
+        async def salvar(*args, registrar):
+            registrar()
+            return {"arquivo": pdf.name, "ok": True, "numero_sei": "1234567"}
+
+        incluir = AsyncMock(side_effect=salvar)
+        with patch.object(sei_preparar, "incluir_externo", incluir), patch.object(json, "dump", cai_no_meio):
+            for _ in range(2):
+                novo = json.loads(arq.read_text(encoding="utf-8"))
+                r = asyncio.run(sei_preparar.incluir_externos(None, {}, numero, novo, arq))
+                self.assertTrue(r["incerto"])
+        incluir.assert_awaited_once()
+        self.assertEqual(novo["pendente_sei"]["arquivo"], pdf.name)
+        self.assertEqual(novo["numero"], numero)
+        self.assertNotIn("anexados", novo)
 
 
 if __name__ == "__main__":

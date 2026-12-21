@@ -35,7 +35,6 @@ import urllib.parse
 import urllib.request
 import zipfile
 from contextlib import closing
-from tempfile import TemporaryDirectory
 from datetime import date
 
 from sei_arquivo import rodar_em_grupo
@@ -630,23 +629,17 @@ def indexar_sicro(pasta, mes):
 def converter_xlsx(xls, timeout=3600):
     """.xls → .xlsx ao lado (LibreOffice com prioridade baixa e perfil próprio, para não brigar com outro soffice).
     Pula se o .xlsx já existe e é mais novo. Devolve o caminho do .xlsx ou None."""
+    from sei_conversao_orcamento import _validar, converter_xlsx as converter
     xls = Path(xls)
     alvo = xls.with_suffix(".xlsx")
     with alvo.with_suffix(".xlsx.lock").open("a") as trava:
         fcntl.flock(trava, fcntl.LOCK_EX)
-        if alvo.exists() and alvo.stat().st_mtime >= xls.stat().st_mtime:
+        if alvo.exists() and alvo.stat().st_mtime >= xls.stat().st_mtime and _validar(alvo):
             return alvo
-        with TemporaryDirectory(prefix=".sei-lo-", dir=alvo.parent) as tmp:
-            pasta = Path(tmp).resolve()
-            perfil = (pasta / "perfil").as_uri()
-            rodar_em_grupo(["nice", "-n", "19", "soffice", f"-env:UserInstallation={perfil}", "--headless",
-                            "--convert-to", "xlsx", "--outdir", str(pasta), str(xls)],
-                           capture_output=True, timeout=timeout)
-            convertido = pasta / alvo.name
-            if not convertido.is_file():
-                return None
-            convertido.replace(alvo)
-            return alvo
+        try:
+            return converter(xls, alvo.parent, executar=rodar_em_grupo, timeout=timeout)
+        except (OSError, RuntimeError, subprocess.TimeoutExpired):
+            return None
 
 
 ROTULOS_GOINFRA = {"preco": ("PREÇO UNIT", "CUSTO UNIT", "VALOR COM ENCARGOS", "VL.PROD", "VL. PROD", "PRODUT", "TOTAL"),
@@ -874,6 +867,8 @@ def garantir_sinapi(mes):
     """Índice do SINAPI de um mês (baixa e indexa se faltar). Devolve o índice ou None."""
     if indice("SINAPI", mes):
         return indice("SINAPI", mes)
+    if os.getenv("JASEI_ORCAMENTO_LOCAL") == "1":
+        return None
     info = baixar_sinapi(str(DL), mes=mes)
     for a in info["arquivos"]:
         for x in a.get("extraidos", []):

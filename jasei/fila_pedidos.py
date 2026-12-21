@@ -25,6 +25,7 @@ class Pedido:
     nivel: str
     id: str = field(default_factory=lambda: uuid4().hex)
     confirmado: bool = False
+    solicitado: float = field(default_factory=time.monotonic, init=False)
     ao_sair_da_fila: object = None
     ainda_vale: object = None
     admin: bool = False                       # 2026-12-01.5: pedido do administrador (sem as travas do plano)
@@ -143,6 +144,12 @@ def _autorizado(p):
             and all(US.pode_ver_processo(p.chat, n) for n in p.processos))
 
 
+def _medir_espera(pedido, enfileirado):
+    """Espera até a vaga, sem identificar o usuário, o processo ou a operação."""
+    N.evento("inicio_pedido", enfileirado=enfileirado,
+             espera_s=round(max(0, time.monotonic() - pedido.solicitado), 3))
+
+
 def _trabalhar():
     global reserva, worker
     while True:
@@ -167,6 +174,7 @@ def _trabalhar():
                 elif N.KILL["ativo"]:
                     _avisar(pedido.chat, f"🛑 Pedido cancelado ({pedido.rotulo}).")
                 else:
+                    _medir_espera(pedido, True)
                     _avisar(pedido.chat, f"▶️ Começando seu pedido: {pedido.rotulo}.")
                     if not N.KILL["ativo"]:
                         pedido.executar()
@@ -236,6 +244,7 @@ def pedir(rotulo, funcao, *args, processos=(), chave=None, permissao=None, ao_sa
     if aviso is None:
         try:
             if not N.KILL["ativo"]:
+                _medir_espera(pedido, False)
                 return pedido.executar()
         finally:
             _soltar()
@@ -332,11 +341,13 @@ def pesado(rotulo, *, processo=None, identidade=None, comando=None, botao=None, 
     return decorar
 
 
-def rodar_automatico(funcao, *args):
-    """Espera a vez sem ocupar posição na fila de pedidos."""
+def rodar_automatico(funcao, *args, aguardar=True):
+    """Reserva a vaga se livre. Uma rotina periódica pode tentar de novo no ciclo seguinte."""
     global reserva
     with trava:
         while not N.KILL["ativo"] and (pendentes or not _livre()):
+            if not aguardar:
+                return
             trava.wait(timeout=0.2)
         if N.KILL["ativo"]:
             return

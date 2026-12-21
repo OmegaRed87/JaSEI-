@@ -43,7 +43,7 @@ class ModeloTests(unittest.TestCase):
     def test_redigir_em_empreendimento_grava_modelo_na_minuta(self):
         m = {"id": "1", "numero": "26.18.000000001-1"}
         guardada = {}
-        arq = self.p / "m.json"
+        arq = self.p / (m["id"] + ".json")
         arq.write_text(json.dumps({**m, "texto": ""}), encoding="utf-8")
 
         def claude(instr, painel, *, modelo, **_):

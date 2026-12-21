@@ -1,4 +1,5 @@
 import json
+from tests.dados_analise import cartao
 import os
 import unittest
 from contextlib import nullcontext
@@ -52,7 +53,7 @@ class TestRevisaoCodex20261123Q(unittest.TestCase):
             minuto = 1_790_000_040
 
             def publicar(pendencia, segundo):
-                arq.write_text(json.dumps({"pendencias": [pendencia], "profundidade": "minuciosa"}))
+                arq.write_text(json.dumps(cartao(pendencias=[pendencia], profundidade="minuciosa")))
                 os.utime(arq, (minuto + segundo,) * 2)
 
             with (
@@ -91,6 +92,7 @@ class TestRevisaoCodex20261123Q(unittest.TestCase):
 
             with (
                 patch.object(rd, "pasta_minutas", return_value=arq.parent),
+                patch.object(rd.N, "chat_atual", return_value=rd.N.CHAT_ID),
                 patch.object(rd, "_redigir_avulsa", side_effect=falhar),
                 patch.object(rd.N, "editar"),
                 patch.object(rd.N, "Painel"),

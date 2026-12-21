@@ -1,4 +1,5 @@
 import asyncio
+import io
 import json
 import tempfile
 import unittest
@@ -10,6 +11,17 @@ import sei_preparar
 
 
 class PrepararUnidadeTests(unittest.TestCase):
+    def executar(self, numero, arquivo, resultado):
+        from jasei import minutas, usuarios
+        m = {"id": arquivo.stem, "numero": numero, "texto": "Texto aprovado", "nivel_acesso": "Restrito"}
+        minutas.aprovar(m)
+        entrada = {"chat": 1234, "token": minutas.preparar_confirmacao(m, 1234)}
+        arquivo.write_text(json.dumps(m))
+        with (patch.object(usuarios, "nivel_de", return_value="admin"),
+              patch.object(usuarios, "pode_ver_processo", return_value=True),
+              patch("sys.stdin", io.StringIO(json.dumps(entrada)))):
+            return asyncio.run(sei_preparar.principal(["criar", numero, str(arquivo), str(resultado)]))
+
     def verificar_acao_bloqueada(self, falha):
         with tempfile.TemporaryDirectory() as d:
             res = Path(d) / "_preparar.json"
@@ -27,7 +39,7 @@ class PrepararUnidadeTests(unittest.TestCase):
                     patch.object(sei_preparar.sei_caixa, "voltar_para_padrao", voltar), \
                     patch.object(sei_preparar, "criar_documento", criar), \
                     patch.dict("os.environ", {"SEI_UNIDADE": "GERCON"}):
-                codigo = asyncio.run(sei_preparar.principal(["criar", "25.18.000003980-3", str(minuta)]))
+                codigo = self.executar("25.18.000003980-3", minuta, res)
             r = json.loads(res.read_text(encoding="utf-8"))
         self.assertEqual(codigo, falha)
         self.assertFalse(r["ok"])
@@ -59,7 +71,7 @@ class PrepararUnidadeTests(unittest.TestCase):
                     patch.object(sei_preparar.sei_caixa, "voltar_para_padrao", AsyncMock()), \
                     patch.object(sei_preparar, "criar_documento", AsyncMock()), \
                     patch.dict("os.environ", {"SEI_UNIDADE": sei_preparar.sei_unidades.PADRAO}):
-                asyncio.run(sei_preparar.principal(["criar", "26.18.000000196-8", str(minuta)]))
+                self.executar("26.18.000000196-8", minuta, Path(d) / "resultado.json")
         entrar.assert_awaited_once()
         self.assertEqual(entrar.await_args.args[1], sei_preparar.sei_unidades.PADRAO)
 

@@ -189,3 +189,54 @@ class TestOrcamento(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+class TestSemMedicoes(unittest.TestCase):
+    def test_pavimentacao_sem_gap_nao_herda_a_rede_automaticamente(self):
+        from sei_levantamento import LevantamentoInfraIncompleto
+        with tempfile.TemporaryDirectory() as tmp:
+            pasta = Path(tmp)
+            arq = modelo(pasta)
+            dados = lev([])
+            dados["pav"] = {"eixos": [{"nome": "Via A", "inicio": 0, "final": 150, "origem": "projeto"}]}
+            with self.assertRaisesRegex(LevantamentoInfraIncompleto, "rede de drenagem"):
+                M.preencher(arq, dados, pasta / "auto.xlsx", "Rua", "onerado", info={"_previa_automatica": True})
+            self.assertFalse((pasta / "auto.xlsx").exists())
+            resultado = M.preencher(arq, dados, pasta / "manual.xlsx", "Rua", "onerado")
+            herdadas = [d for d in resultado["decididos"] if d["id"].startswith("L. GAP:rede_sem_quadro_")]
+            self.assertEqual(len(herdadas), 3)
+            self.assertTrue(all(d["decisao"] == "a decidir" for d in herdadas))
+            self.assertTrue(M.impedimentos_juntada(resultado))
+
+    def test_nao_publica_quantidades_do_modelo(self):
+        with tempfile.TemporaryDirectory() as pasta, mock.patch.object(M, "pasta_obra", return_value=Path(pasta)):
+            with self.assertRaisesRegex(ValueError, "quantitativos"):
+                M.montar_orcamento("123", [], {}, "Projeto", 1, lev={"gap": {"trechos": []}, "pav": {"trechos": []}})
+            self.assertFalse((Path(pasta) / "R1" / "resultado.json").exists())
+
+class TestNotasAvenida(unittest.TestCase):
+    def test_notas_preservam_area_e_nao_executam_texto(self):
+        wb = openpyxl.Workbook()
+        dados = lev(TRES)
+        dados["pav"] = {"trechos": [dict(local="=1+2", comp=12, largura=9, recomposicao=True, largura_corte=3, area=35, origem="nota, linha 7")]}
+        M._abas_novas(wb, dados, dict(escritas=[], alertas=[], nao_coube=[]))
+        aba = wb["NOTAS PAV"]
+        self.assertEqual(aba["B2"].data_type, "s")
+        self.assertEqual(aba["F2"].value, 3)
+        self.assertEqual(aba["G2"].value, 35)
+        self.assertIn("E2*F2", aba["H2"].value)
+        self.assertEqual(aba["J2"].value, "nota, linha 7")
+
+
+class TestRecalculo(unittest.TestCase):
+    def test_conversao_falha_ou_vazia_nao_publica_arquivo(self):
+        with tempfile.TemporaryDirectory(prefix="teste com espaço ") as pasta:
+            entrada = Path(pasta) / "orcamento.xlsx"
+            entrada.touch()
+            for codigo, conteudo in ((1, b"parcial"), (0, b"")):
+                def converter(cmd, **kw):
+                    self.assertIn("%20", cmd[4])
+                    (Path(cmd[cmd.index("--outdir")+1]) / entrada.name).write_bytes(conteudo)
+                    return mock.Mock(returncode=codigo)
+                with mock.patch.object(M, "rodar_em_grupo", side_effect=converter):
+                    with self.assertRaisesRegex(RuntimeError, f"saída {codigo}"):
+                        M.recalcular(entrada)

@@ -990,6 +990,13 @@ class EtapasMinuciosa:
             return False
         parcial = self.parcial()
         atual = self.consolidar(candidata) if tem_sintese and not faltam else None
+        if atual is not None:
+            try:
+                AN.validar_analise(atual, tarefa="minuciosa", numero=self.numero, unidade=sei_unidades.ativa())
+            except ValueError as erro:
+                # Conserva os achados verificados. A rodada seguinte só precisa corrigir a síntese.
+                N.evento("erro", onde="sintese_minuciosa", processo=self.numero, erro=str(erro))
+                atual = None
         if tem_sintese:
             conta, modelo = registro.get("conta"), registro.get("modelo")
             decisao = registro.get("decisao") or {}
@@ -2171,7 +2178,8 @@ def analisar_triagens_antigas():
                 continue
     if not filas or N.tarefa_interrompida() or not AN.dentro_da_rotina(margem_min=5):
         return
-    if espera := AN.checar_cota_fila("triagens_antigas"):
+    itens = ((unidade, numero) for unidade, fila in filas for numero, _ in fila)
+    if espera := AN.checar_cota_fila("triagens_antigas", itens):
         pausar_rotina_ia(espera)
         return
     painel = N.Painel("Rotina da noite · triagens antigas", "🌙")
@@ -2193,7 +2201,7 @@ def analisar_triagens_antigas():
                     if parar():
                         break
                     if (AN.ler_triagens_antigas().get(numero) != inscricao
-                            or not AN.pasta_em_caixa(numero) or not AN.so_triagem(numero)):
+                            or not AN.pasta_em_caixa(numero) or AN._fila_noite_validada(numero, inscricao)):
                         continue
                     gravar_rotina(ultima_caixa_triagem_antiga=unidade)
                     painel.atualizar(None, etapa="Analisando triagens antigas", detalhe=f"{unidade} · {numero}",
@@ -2210,7 +2218,8 @@ def analisar_triagens_antigas():
                     detalhe.etapa = "triagens_antigas"
                     adiar_fila_sem_ia(detalhe, detalhe.etapa)
                 elif ok:
-                    AN.retirar_triagem_antiga(numero, inscricao)
+                    if not AN.retirar_triagem_antiga(numero, inscricao):
+                        continue
                     feitos += 1
                     N.evento("rotina", etapa="triagem_antiga_concluida", unidade=unidade, processo=numero)
                 else:

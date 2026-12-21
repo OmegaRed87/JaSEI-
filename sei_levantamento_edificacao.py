@@ -3,6 +3,7 @@
 from collections import defaultdict
 from contextlib import nullcontext
 from decimal import Decimal, DecimalException, ROUND_HALF_UP
+import csv
 import fcntl
 from hashlib import file_digest, sha256
 import json
@@ -27,7 +28,10 @@ _IMAGEM_PAGINA = re.compile(r"(.+)_img_p([1-9]\d*)(?:_.*)?$")
 _ORDINAL = re.compile(r"^(\d{3})_")
 _NUMERO_BR = re.compile(r"[+-]?(?:\d+,\d+|\d{1,3}(?:\.\d{3})+(?:,\d+)?)")
 _NUMERO = re.compile(r"[+-]?\d+(?:\.\d+)?")
-_COLUNAS_RESIDUAIS = {"a concluir", "residual", "a executar", "remanescente"}
+_COLUNAS_RESIDUAIS = {"a concluir", "residual", "a executar", "remanescente", "saldo", "saldo a executar",
+                      "quantidade remanescente", "quantidade a concluir"}
+_COLUNAS_PROJETO = {"quantidade", "quantidade de projeto", "quantidade prevista", "quantitativo",
+                    "qtd", "qtd.", "qtde", "qtde.", "quant", "quant.", "projeto", "quantidade a executar", "a executar"}
 _TRACOS = {"-", "–", "—"}
 _UNIDADES = {"und": "un", "unid": "un", "unidade": "un", "pç": "un", "pc": "un",
              "m²": "m2", "m³": "m3"}
@@ -163,7 +167,7 @@ def _medida(linhas, resultado):
                 except ValueError:
                     continue
                 if declarado != _arredondado(parcela["quant"], declarado):
-                    incompleta |= linha.get("remanescente") is True
+                    incompleta |= (linha.get("remanescente") is True or linha.get("_do_projeto"))
                     resultado["divergencias"].append({
                         "linhas": [linha["id"]],
                         "valores": [_valor("parcela_calculada", parcela["quant"], [linha]),
@@ -178,7 +182,7 @@ def _medida(linhas, resultado):
                     raise ValueError("total negativo")
                 total = _valor("total_declarado", quant, [linha])
                 valores.append(total)
-                if linha.get("remanescente") is True:
+                if (linha.get("remanescente") is True or linha.get("_do_projeto")):
                     elegiveis.append(total)
             elif tipo == "residual":
                 quant = _decimal(linha.get("valor"))
@@ -216,7 +220,7 @@ def _medida(linhas, resultado):
         soma["publicados"].extend(totais_compativeis)
         valores = [v for v in valores if v not in totais_compativeis]
         valores.insert(0, soma)
-        if all(linha.get("remanescente") is True for linha in linhas_parcelas):
+        if all((linha.get("remanescente") is True or linha.get("_do_projeto")) for linha in linhas_parcelas):
             elegiveis = [v for v in elegiveis if v not in totais_compativeis]
             elegiveis.insert(0, soma)
     residuais = [v for v in elegiveis if v["tipo"] == "residual"]
@@ -261,16 +265,30 @@ def _conciliar_local(identidade, local, medidas, resultado, bloqueada):
 
     # Usa a descrição e unidade transcritas da fonte escolhida.
     principal = next(linha for linha in linhas if _origem(linha) == escolha["origens"][0])
+    if len({_normal(linha.get("grupo")) for linha in linhas if linha.get("grupo")}) > 1:
+        for linha in linhas:
+            resultado["pendencias"].append(_registro(linha, "grupos divergentes para a mesma medição"))
+        return
     if len(medidas) > 1:
         resultado["avisos"].append({
             "mensagem": "Medições da mesma localização conciliadas em um único serviço.",
             "origens": [_origem(linha) for linha in linhas],
         })
+    indicadas = {(ref["fonte"], ref["codigo"]) for linha in linhas if (ref := linha.get("referencia_informada"))}
+    if len(indicadas) > 1:
+        for linha in linhas:
+            resultado["pendencias"].append(_registro(linha, "referências divergentes para a mesma medição"))
+        return
     chave = [*identidade, local]
+    referencia = {}
+    if indicadas:
+        fonte, codigo = indicadas.pop()
+        referencia = {"referencia_informada": {"fonte": fonte, "codigo": codigo}}
+        chave.extend([fonte, codigo])
     if not local:
         chave.append(ids[0])
     resultado["servicos"].append({
-        "id": _hash(chave)[:20], "linhas": ids, "localizacao": _texto(principal.get("localizacao")),
+        "id": _hash(chave)[:20], "linhas": ids, "localizacao": _texto(principal.get("localizacao")), **referencia,
         **{campo: _texto(principal.get(campo)) for campo in ("bloco", "grupo", "descricao", "un")},
         "quant": max(escolha["quant"], Decimal(0)), "origem_quantidade": escolha,
         "origens": [_origem(linha) for linha in linhas],
@@ -368,12 +386,19 @@ def _paginas_planilha(arq):
     from openpyxl import load_workbook
     from sei_levantamento import _para_xlsx
 
+    def transcrever(valor):
+        if valor is None:
+            return ""
+        if isinstance(valor, float):
+            # O ponto de 1.234 numa célula numérica é decimal. Em texto brasileiro é separador de milhar.
+            return format(Decimal(str(valor)), "f").replace(".", ",")
+        return " ".join(str(valor).replace("\t", " ").splitlines())
+
     with (_para_xlsx(arq) if arq.suffix.lower() == ".xls" else nullcontext(arq)) as xlsx:
         livro = load_workbook(xlsx, read_only=True, data_only=True)
         try:
             for n, aba in enumerate(livro.worksheets, 1):
-                linhas = ("\t".join("" if v is None else " ".join(str(v).splitlines()) for v in row).rstrip("\t")
-                          for row in aba.values)
+                linhas = ("\t".join(map(transcrever, row)).rstrip("\t") for row in aba.values)
                 yield n, aba.title, _numerar(linhas)
         finally:
             livro.close()
@@ -381,6 +406,7 @@ def _paginas_planilha(arq):
 
 def _ler_fontes(fontes, pasta):
     paginas = {}
+    tabelas = set()
     for i, arq in enumerate(sorted(set(map(Path, fontes)))):
         AN._validar_origem_recorte(arq)
         if not arq.is_file():
@@ -389,6 +415,13 @@ def _ler_fontes(fontes, pasta):
         imagem = _IMAGEM_PAGINA.fullmatch(arq.stem)
         documento = ordinal[1] if ordinal else (imagem[1] if imagem else arq.stem)
         extensao = arq.suffix.lower()
+        if extensao in {".csv", ".tsv", ".xls", ".xlsx", ".xlsm"}:
+            # Dois lotes com o mesmo prefixo numérico não representam a mesma página.
+            if documento in tabelas or (documento, 1) in paginas:
+                documento = f"{documento}-{_hash(str(arq))[:12]}"
+            tabelas.add(documento)
+        elif documento in tabelas:
+            documento += "-projeto"
 
         def incluir(n, **dados):
             pagina = paginas.setdefault((documento, n), {"documento": documento, "pagina": n,
@@ -418,6 +451,76 @@ def _ler_fontes(fontes, pasta):
         else:
             incluir(1, erro=f"formato de fonte sem leitor local: {arq.name}")
     return [paginas[chave] for chave in sorted(paginas)]
+
+
+def _tabela_residual(pagina, *, saldo=True):
+    """Reconhece tabelas com medidas separadas de projeto, execução e saldo."""
+    ext = Path(pagina.get("arquivo", "")).suffix.lower()
+    if pagina.get("imagens") or ext not in {".csv", ".tsv", ".xls", ".xlsx", ".xlsm"}:
+        return None
+    separador = ";" if ext == ".csv" else "\t"
+    campos = {"bloco": "bloco", "lote": "bloco", "grupo": "grupo", "disciplina": "grupo",
+              "descricao": "descricao", "servico": "descricao", "descricao do servico": "descricao",
+              "descricao dos servicos": "descricao", "localizacao": "localizacao", "local": "localizacao",
+              "trecho": "localizacao", "unidade": "un", "un": "un", "und": "un", "unid": "un",
+              "item": "item", "cod": "codigo", "codigo": "codigo", "codigo do servico": "codigo",
+              "fonte": "fonte", "tabela": "fonte", "sistema": "fonte",
+              "executado": "executado", "quantidade executada": "executado",
+              **{c.rstrip("."): "projeto" for c in _COLUNAS_PROJETO},
+              **{c: "saldo" for c in _COLUNAS_RESIDUAIS}}
+    medida = "saldo" if saldo else "projeto"
+    chaves = []
+    linhas = []
+    for registro in pagina["texto"].splitlines():
+        numero, _, texto = registro.partition("\t")
+        if not texto.strip():
+            continue
+        if not chaves and ext == ".csv" and ";" not in texto and "," in texto:
+            separador = ","
+        try:
+            valores = (next(csv.reader([texto], delimiter=separador, strict=True))
+                       if ext == ".csv" else texto.split(separador))
+        except csv.Error:
+            return None
+        if not chaves:
+            chaves = [campos.get(_normal(v.lstrip("\ufeff")).rstrip(".")) for v in valores]
+            if not saldo and "projeto" not in chaves and "saldo" in chaves and "executado" not in chaves:
+                if _normal(valores[chaves.index("saldo")]) == "a executar":
+                    chaves[chaves.index("saldo")] = "projeto"
+            if (None in chaves or len(chaves) != len(set(chaves))
+                    or not {"bloco", "grupo", "descricao", "localizacao", "un"} <= set(chaves)
+                    or not {"saldo", "projeto"}.intersection(chaves)):
+                return None
+            coluna = valores[chaves.index(medida)] if medida in chaves else ""
+            continue
+        if len(valores) > len(chaves):
+            return None
+        dados = dict(zip(chaves, (v.strip() for v in valores)))
+        if _normal(dados.get("descricao")) in {"total", "subtotal", "total geral", "descricao", "servico"}:
+            return None
+        origem = {k: pagina[k] for k in ("arquivo", "aba", "documento", "pagina") if k in pagina}
+        tipo = "residual" if saldo else "parcela"
+        dados["valor"] = dados.get(medida, "")
+        dados.pop("saldo", None)
+        dados.pop("item", None)
+        fonte = dados.pop("fonte", "").strip().upper()
+        codigo = dados.pop("codigo", "").strip()
+        if fonte or codigo:
+            dados["referencia_informada"] = {"fonte": fonte, "codigo": codigo}
+        if saldo and coluna and dados.get("projeto") and dados.get("executado") and dados["valor"] not in _TRACOS:
+            try:
+                projeto, executado, restante = map(_decimal, (dados["projeto"], dados["executado"], dados["valor"]))
+                if min(projeto, executado, restante) < 0 or abs(projeto - executado - restante) > Decimal("0.01"):
+                    tipo = "pendente"
+                    dados["motivo"] = "saldo incompatível com a quantidade de projeto e a executada"
+            except ValueError:
+                tipo = "pendente"
+                dados["motivo"] = "não foi possível conferir projeto, executado e saldo"
+        if not coluna:
+            tipo = "pendente"
+            dados["motivo"] = "falta a coluna de saldo" if saldo else "falta a coluna de projeto"
+        linhas.append(dict(origem, **dados, linha=numero, tipo=tipo, coluna=coluna))
+    return linhas or None
 
 
 def _linhas_da_pagina(resposta, pedido):
@@ -504,7 +607,9 @@ def _transcrever_pagina(numero, chave, pagina, instrucao, parcial):
     entradas = [(imagem, imagem.name) for imagem in pagina["imagens"]]
     tamanho = {"paginas": 1, "arquivos": 1 + len(entradas),
                "bytes": len(pedido["texto"].encode()) + sum(arq.stat().st_size for arq, _ in entradas)}
-    with piloto.chamada("orcamento", interativo=True, tamanho=tamanho) as decisao:
+    from jasei.orcamento_automatico import verificar_disponibilidade
+    verificar_disponibilidade(ia=True)
+    with piloto.chamada("orcamento", interativo=not getattr(N.ATUAL, "orcamento_automatico", False), tamanho=tamanho) as decisao:
         if not decisao["ok"]:
             raise AN.EsperaIA(decisao, item=numero, etapa=chave)
         try:
@@ -527,7 +632,30 @@ def _transcrever_pagina(numero, chave, pagina, instrucao, parcial):
     return dados, linhas
 
 
-def transcrever_remanescentes(numero: str, fontes: list[Path], dir_rev: Path) -> dict:
+def _aplicar_escopo(linhas, escopo):
+    """Marca medidas do projeto só com coluna identificada e recorta o grupo solicitado."""
+    grupo = _normal(escopo.get("grupo"))
+    for linha in linhas:
+        if linha.get("tipo") in ("excluir", "subtotal"):
+            continue
+        if grupo and _normal(linha.get("grupo")) != grupo:
+            if linha.get("grupo"):
+                linha.update(tipo="excluir", motivo="grupo fora do pedido")
+            else:
+                linha.update(tipo="pendente", motivo="grupo não identificado no pedido parcial")
+            continue
+        if escopo["saldo"]:
+            continue
+        if linha.get("tipo") in ("parcela", "total", "residual", "projeto"):
+            if (linha["tipo"] in ("parcela", "total") and not linha.get("remanescente")
+                    and _normal(linha.get("coluna")) in _COLUNAS_PROJETO):
+                linha["_do_projeto"] = True
+            else:
+                linha.update(tipo="pendente", motivo="quantidade da intervenção não identificada")
+                linha.pop("memoria", None)
+
+
+def transcrever_remanescentes(numero: str, fontes: list[Path], dir_rev: Path, *, escopo=None) -> dict:
     """Lê exclusivamente os arquivos selecionados pelo chamador e publica levantamento.json."""
     if not AN.acesso_processo_avulso(numero):
         raise ValueError(AN.US.NEGADO_RESTRITO)
@@ -544,17 +672,38 @@ def transcrever_remanescentes(numero: str, fontes: list[Path], dir_rev: Path) ->
             raise ValueError(AN.US.NEGADO_RESTRITO)
         paginas = _ler_fontes(fontes, Path(tmp))
         instrucao = AN.instrucao_de(_COMANDO, "pedido.json transcricao.json", recorte=True)
+        saldo = not escopo or escopo["saldo"]
+        if not saldo:
+            instrucao += """
+Para esta intervenção use as regras de projeto a seguir em lugar das regras de remanescente.
+O campo intervencao de pedido.json informa o tipo. Registre como parcela apenas a quantidade
+expressamente prevista para executar o serviço da intervenção. Copie em coluna o rótulo literal
+da quantidade. Use total só para o total desse serviço e associe a mesma memoria às parcelas.
+Não marque remanescente. Não use estoque existente, executado, saldo, orçamento anterior,
+dimensões isoladas ou totalizações gerais. Marque como pendente toda medida de escopo incerto.
+"""
         recortes = {}
+        linhas = []
         for pagina in paginas:
+            if not saldo:
+                pagina["intervencao"] = escopo["tipo"]
+            if tabela := _tabela_residual(pagina, saldo=saldo):
+                linhas.extend(tabela)
+                continue
+            if escopo and (escopo.get("infraestrutura") or escopo.get("quadro_consolidado")):
+                if pagina["texto"].strip():
+                    from sei_levantamento import LevantamentoInfraIncompleto
+                    raise LevantamentoInfraIncompleto("Uma aba do quadro não foi reconhecida. Confira os cabeçalhos e as quantidades.")
+                continue
             hashes = []
             for imagem in pagina["imagens"]:
                 with imagem.open("rb") as arquivo:
                     hashes.append(file_digest(arquivo, "sha256").hexdigest())
             chave = _hash([1, str(dir_rev), instrucao, _pedido(pagina), hashes])
             recortes[chave] = pagina
-        manifesto = etapas.abrir(numero, _TAREFA, assinatura={"rev": str(dir_rev), "paginas": list(recortes)},
-                                 pendentes=recortes)
-        linhas = []
+        if recortes:
+            manifesto = etapas.abrir(numero, _TAREFA, assinatura={"rev": str(dir_rev), "paginas": list(recortes)},
+                                     pendentes=recortes)
         try:
             for chave, pagina in recortes.items():
                 parcial = dir_rev / "_transcricoes_remanescentes" / f"{chave}.json"
@@ -574,7 +723,13 @@ def transcrever_remanescentes(numero: str, fontes: list[Path], dir_rev: Path) ->
             raise
         if not AN.acesso_processo_avulso(numero) or N.tarefa_interrompida():
             raise ValueError("A tarefa terminou sem publicar o levantamento.")
+        if escopo:
+            _aplicar_escopo(linhas, escopo)
         resultado = conciliar_linhas(linhas)
+        if escopo:
+            resultado["escopo_civil"] = escopo
+            if not saldo and not resultado["servicos"]:
+                resultado["pendencias"] = [x for x in resultado["pendencias"] if x != _FALTA_LEVANTAMENTO]
         N._gravar_texto_atomico(dir_rev / "levantamento.json",
                                json.dumps(resultado, ensure_ascii=False, default=str, indent=2))
         return resultado

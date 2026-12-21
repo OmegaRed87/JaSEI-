@@ -6,6 +6,7 @@ from unittest.mock import patch
 
 import sei_calculos
 from jasei import analise as AN, rotinas as RT
+from dados_analise import cartao
 
 NUMERO = "26.18.000000001-1"
 
@@ -56,9 +57,10 @@ class Revisao15(unittest.TestCase):
                     gravar(pasta, "analise.json", {"pedido": "Pedido", "pendencias": conf["pendencias"]})
 
                     def escritor(*args, **kwargs):
-                        gravar(pasta, "analise.json", {"pedido": "Pedido", "pendencias": []})
+                        destino = AN.CLAUDE_PEDIDO.valor["pasta_saida"]
+                        gravar(destino, "analise.json", cartao())
                         if regravar:
-                            gravar(pasta, entrada.name, dados)
+                            gravar(destino, entrada.name, dados)
                         return 0, ""
 
                     with (patch.object(AN, "pasta_do_processo", return_value=pasta),

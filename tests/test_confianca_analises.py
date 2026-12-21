@@ -100,9 +100,14 @@ class ConfiancaAnalisesTests(unittest.TestCase):
     def test_correcao_registra_analise_anterior_nos_dois_caminhos(self):
         arq = self.pasta / "correcao.json"
         AN._gravar_correcao_do_processo(self.pasta, "Sem análise", "Servidor")
-        self.arq.write_text(json.dumps({"confianca": "alta — pedido lido", "profundidade": "completa"}), encoding="utf-8")
+        from tests.dados_analise import cartao
+        a = cartao(confianca="alta — pedido lido", pendencias=["Exigir documento"])
+        self.arq.write_text(json.dumps(a), encoding="utf-8")
         AN._gravar_correcao_do_processo(self.pasta, "Corrigir destino", "Servidor")
-        revisao = {"itens": [{"status": "descartada", "texto": "Exigir documento"}]}
+        marca = RD.pendencias_da_analise(self.pasta, "26180000000011")[2]
+        revisao = {"itens": [{"status": "descartada", "texto": "Exigir documento"}],
+                   "numero": "26180000000011", "unidade": RD.sei_unidades.ativa(),
+                   "cartao_id": "abc", "pendencias_hash": marca}
         with (patch.object(RD, "ler_revisao", return_value=revisao), patch.object(RD, "gravar_revisao"),
               patch.object(RD, "oferecer_peca"), patch.object(AN, "pasta_do_processo", return_value=self.pasta),
               patch.object(RD.US, "nome_de", return_value="Servidor"), patch.object(RD.N, "enviar"),

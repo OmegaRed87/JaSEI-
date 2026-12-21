@@ -123,10 +123,44 @@ def _maquina(base):
             continue
     if temperaturas:
         amostra["temperatura"] = max(temperaturas)
-    filas = [base / "estado", *(p / "estado" for p in (base / "unidades").glob("*") if p.is_dir())]
-    amostra["fila"] = sum(len((_ler_json(p / "_analisar_a_noite.json").get("processos") or {}).keys()
-                              | (_ler_json(p / "_triagens_antigas.json").get("processos") or {}).keys()) for p in filas)
+    from jasei.varreduras import resumo as resumo_varredura
+    import sei_unidades
+    estados = {sei_unidades.PADRAO: base / "estado"}
+    estados.update({p.parent.name: p for p in (base / "unidades").glob("*/estado") if p.is_dir()})
+    amostra["varreduras"] = {sigla: resumo_varredura(estado) for sigla, estado in estados.items() if estado.is_dir()}
+    amostra["fila_detalhe"] = _medir_filas(base)
+    amostra["fila"] = amostra["fila_detalhe"]["total"]   # compatibilidade com as fotos anteriores
     return amostra
+
+
+def _medir_filas(base):
+    """Soma por unidade e não conta duas vezes uma inscrição também presente nas triagens."""
+    import sei_unidades
+    from jasei import analise
+
+    totais = Counter(total=0, ativos=0, suspensos=0, atendidos=0, incertos=0)
+    unidades = [(sei_unidades.PADRAO, base)]
+    unidades.extend((p.name, p) for p in (base / "unidades").glob("*") if p.is_dir())
+    for sigla, pasta in unidades:
+        arquivos = [pasta / "estado" / nome for nome in ("_analisar_a_noite.json", "_triagens_antigas.json")]
+        if not any(arq.is_file() for arq in arquivos):
+            continue
+        if (base == sei_unidades.BASE and sigla in sei_unidades.perfis()
+                and (sigla != sei_unidades.PADRAO or pasta == base)):
+            with sei_unidades.usar(sigla):
+                try:
+                    totais.update(analise.resumo_fila_da_noite(com_triagens=True))
+                    continue
+                except (ValueError, OSError):
+                    pass
+        # Ao inspecionar um arquivo externo, nunca consultar a caixa da instalação.
+        numeros = set()
+        for arq in arquivos:
+            fila = _ler_json(arq).get("processos")
+            if isinstance(fila, dict):
+                numeros.update(fila)
+        totais.update(total=len(numeros), incertos=len(numeros))
+    return dict(totais)
 
 
 def _eventos_mecanicos(logs, inicio, fim):
@@ -448,6 +482,12 @@ def blocos(inicio, fim, logs, fotos=None):
         resumo.insert(0, "❔ sem varredura no período")
     if "fila" in atual:
         fila = f"🌙 Fila da noite · <b>{_num(atual['fila'])}</b>"
+        if detalhe := atual.get("fila_detalhe"):
+            fila += " no total"
+            for campo, nome in (("ativos", "ativo"), ("suspensos", "suspenso"), ("atendidos", "atendido")):
+                n = detalhe[campo]
+                fila += f" · {_num(n)} {nome}{'' if n == 1 else 's'}"
+            fila += f" · {_num(detalhe['incertos'])} a confirmar"
         if total["analises_ia"]:
             i = next(i for i, linha in enumerate(resumo) if linha.startswith("🧠"))
             resumo[i] += f" · {fila}"
@@ -467,6 +507,8 @@ def blocos(inicio, fim, logs, fotos=None):
         ("ligado", lambda n: f"ligado há {_tempo(n)}")) if chave in atual]
     if maquina:
         resumo.append("Máquina · " + " · ".join(maquina))
+    if atual.get("varreduras"):
+        resumo.extend(f"• {escape(sigla)} · {escape(linha)}" for sigla, linha in atual["varreduras"].items())
     blocos = list(secao(titulo, ["", *resumo]))
     for unidade, cont in sorted(unidades.items()):
         if any(cont.values()):

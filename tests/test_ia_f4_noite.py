@@ -6,6 +6,7 @@ from unittest.mock import Mock
 import sei_unidades
 from jasei import analise as AN, antigravity as AG, comandos as CM, nucleo as N, rotinas as RT
 from test_ia_f4_fluxos import BaseF4, NUMERO, oferta
+from dados_analise import cartao
 
 
 PRIMEIRA = "26.18.000000002-1"
@@ -43,6 +44,17 @@ class NoiteF4(BaseF4):
     def falhas_dos_itens(self, etapa):
         return [c.kwargs["processo"] for c in N.evento.call_args_list
                 if c.kwargs.get("onde") == "rotina_item" and c.kwargs.get("etapa") == etapa]
+
+    def simular_publicacoes(self):
+        # Estes casos usam "1"/"2" como geração da inscrição, não como data.
+        publicados = set()
+        self.mock(AN, "pasta_em_caixa", return_value=self.pasta)
+        self.mock(AN, "_fila_noite_validada", side_effect=lambda n, q: (sei_unidades.ativa(), n, q) in publicados)
+
+        def publicar(numero, *_):
+            publicados.add((sei_unidades.ativa(), numero, AN.ler_fila_da_noite()[numero]))
+            return True, ""
+        return publicar
 
     def test_perder_slot_claude_gemini_ou_codex_na_saida_preserva_a_rotina(self):
         numeros = [NUMERO, PRIMEIRA, TERCEIRA, "26.18.000000004-4", "26.18.000000005-5"]
@@ -88,7 +100,15 @@ class NoiteF4(BaseF4):
         self.mock(AN, "_classificar_fila_da_noite", return_value=({n: i for i, n in enumerate(fila)}, []))
         self.mock(AN, "_chave_fila_da_pasta", return_value=0)
         falhas_e_sucesso = [AG.SlotIndisponivel("perdeu oferta"), RuntimeError("falha"), (True, "")]
-        analisar = self.mock(AN, "analisar_processo_agora", side_effect=falhas_e_sucesso)
+        publicar = self.simular_publicacoes()
+        falhas = iter(falhas_e_sucesso[:2])
+
+        def analisar_item(n, *_):
+            if falha := next(falhas, None):
+                raise falha
+            return publicar(n)
+
+        analisar = self.mock(AN, "analisar_processo_agora", side_effect=analisar_item)
         AN.analisar_fila_da_noite(tarefa_ocupada=True)
         self.assertEqual(json.loads(arq.read_text())["processos"], {NUMERO: "1", PRIMEIRA: "1"})
         self.assertEqual(self.falhas_dos_itens("fila"), [NUMERO, PRIMEIRA])
@@ -255,10 +275,10 @@ class NoiteF4(BaseF4):
         self.mock(AN, "aplicar_calculos")
         self.mock(AN, "carimbar_modelo")
         self.mock(AN.AG, "rodar", return_value=(0, "", self.pasta))
-        self.mock(AN.AG, "ler_analise", return_value={"pedido": "Pedido"})
+        self.mock(AN.AG, "ler_analise", return_value=cartao())
 
         def publicar(area, numero, pasta, **_):
-            (pasta / "analise.json").write_text('{"pedido":"Pedido"}')
+            N._gravar_json_atomico(pasta / "analise.json", cartao())
             return True
 
         self.mock(AN.AG, "importar", side_effect=publicar)
@@ -286,9 +306,9 @@ class NoiteF4(BaseF4):
         self.mock(AN, "arq_fila_noite", return_value=fila)
         self.mock(AN, "_classificar_fila_da_noite", return_value=({PRIMEIRA: 0, NUMERO: 1}, []))
         self.mock(AN, "inscrever_triagens_antigas", return_value=[])
-        executar = self.mock(AN, "analisar_processo_agora", side_effect=[
-            (True, ""), (False, AN.EsperaIA(PAUSA, item=NUMERO)),
-        ])
+        publicar = self.simular_publicacoes()
+        executar = self.mock(AN, "analisar_processo_agora", side_effect=lambda n, _: (
+            publicar(n) if n == PRIMEIRA else (False, AN.EsperaIA(PAUSA, item=NUMERO))))
         self.assertIsNone(AN.analisar_fila_da_noite(tarefa_ocupada=True))
         self.assertEqual(executar.call_count, 2)
         self.assertEqual(json.loads(fila.read_text())["processos"], {NUMERO: "2", TERCEIRA: "3"})
@@ -305,7 +325,8 @@ class NoiteF4(BaseF4):
         espera = AN.analisar_fila_da_noite(tarefa_ocupada=True)
         self.assertEqual((espera.etapa, espera.espera_ate), ("fila", VIRADA))
         self.consultar.assert_called_once_with("analise", interativo=False, tamanho={"arquivos": 0, "bytes": 0})
-        self.assertEqual([c.args[0] for c in localizar.call_args_list], list(entradas))
+        # Uma leitura para classificar e outra para verificar o porte antes de adiar tudo.
+        self.assertEqual([c.args[0] for c in localizar.call_args_list], list(entradas) * 2)
         analisar.assert_not_called()
         N.Painel.assert_not_called()
         self.assertEqual(json.loads(fila.read_text())["processos"], entradas)
@@ -338,7 +359,11 @@ class NoiteF4(BaseF4):
         N._gravar_json_atomico(AN.arq_fila_noite(), {"triagens_separadas": True,
                                                   "processos": {**AN.ler_fila_da_noite(), **entradas}})
         self.mock(AN, "pasta_do_processo", side_effect=pastas.get)
-        analisar = self.mock(AN, "analisar_processo_agora", return_value=(True, ""))
+        def publicar(n, *args, **kwargs):
+            N._gravar_json_atomico(pastas[n] / "analise.json", cartao())
+            return True, ""
+
+        analisar = self.mock(AN, "analisar_processo_agora", side_effect=publicar)
         AN.analisar_fila_da_noite(tarefa_ocupada=True)
         self.assertEqual([c.args[0] for c in analisar.call_args_list], [NUMERO])
         self.assertEqual(AN.ler_fila_da_noite(), entradas)
@@ -354,14 +379,16 @@ class NoiteF4(BaseF4):
         classificar = self.mock(AN, "_classificar_fila_da_noite", return_value=({NUMERO: 0, PRIMEIRA: 1}, []))
         self.mock(AN, "inscrever_triagens_antigas", return_value=[])
         self.mock(AN, "dentro_da_rotina", return_value=True)
-        executar = self.mock(AN, "analisar_processo_agora", side_effect=[
-            (False, AN.EsperaIA(PAUSA, item=NUMERO)), (True, ""),
-        ])
+        publicar = self.simular_publicacoes()
+        executar = self.mock(AN, "analisar_processo_agora", side_effect=lambda n, _: (
+            publicar(n) if n == PRIMEIRA else (False, AN.EsperaIA(PAUSA, item=NUMERO))))
         self.assertIsNone(AN.analisar_fila_da_noite(tarefa_ocupada=True))
         self.assertEqual([c.args[0] for c in executar.call_args_list], [NUMERO, PRIMEIRA])
         self.assertEqual(json.loads(fila.read_text())["processos"], {NUMERO: "2"})
 
         quatro = {NUMERO: "2", PRIMEIRA: "1", TERCEIRA: "3", "26.18.000000004-4": "4"}
+        quatro[PRIMEIRA] = "5"
+        N._gravar_json_atomico(fila, {"processos": quatro})
         classificar.return_value = ({n: i for i, n in enumerate(quatro)}, [])
         executar = self.mock(AN, "analisar_processo_agora",
                              side_effect=[(False, AN.EsperaIA(
@@ -391,8 +418,9 @@ class NoiteF4(BaseF4):
         self.gravar("dados.json", {"numero": NUMERO})
         self.mock(AN, "pasta_do_processo", return_value=self.pasta)
         self.mock(AN, "inscrever_triagens_antigas", return_value=[])
+        publicar = self.simular_publicacoes()
         executar = self.mock(AN, "analisar_processo_agora", side_effect=lambda n, _: (
-            (False, AN.EsperaIA(PAUSA, item=n)) if n == NUMERO else (True, "")))
+            (False, AN.EsperaIA(PAUSA, item=n)) if n == NUMERO else publicar(n)))
         continuar = self.mock(RT, "rotina_continuar")
 
         RT.analisar_caixas_na_rotina()

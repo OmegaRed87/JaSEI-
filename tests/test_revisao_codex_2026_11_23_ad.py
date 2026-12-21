@@ -148,6 +148,7 @@ class TestRevisaoCodex20261123AD(unittest.TestCase):
                 return {}, list(entradas)
 
             with (patch.object(AN, "_classificar_fila_da_noite", side_effect=classificar),
+                  patch.object(AN, "_fila_noite_validada", side_effect=lambda n, _: n == "já analisado"),
                   patch.object(AN, "inscrever_triagens_antigas", return_value=[])):   # 04/12/2026: só a concorrência
                 AN.analisar_fila_da_noite()
             self.assertEqual(set(AN.ler_fila_da_noite()), {"novo"})

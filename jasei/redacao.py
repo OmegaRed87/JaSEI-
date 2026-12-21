@@ -22,6 +22,9 @@ import uuid
 from datetime import date, datetime, timedelta
 from pathlib import Path
 
+import jasei.assinaturas as AS
+import jasei.minutas as MI
+from jasei.validacao_analise import validar_analise
 import jasei.fila_pedidos as FP
 import jasei.nucleo as N  # noqa: E402,F401
 import jasei.dom as D  # noqa: E402,F401
@@ -56,29 +59,132 @@ def avisar_navegador_ocupado_para_assinar():
     return False
 
 
-def confirmar_assinatura(digitos, ordem, msg_id):
-    import html as _html
+AVISO_PREVIA = ("⚠️ A confirmação não está mais disponível ou o documento mudou. "
+                "Abra o documento de novo e confira o texto antes de assinar.")
+
+
+def _documento_assinavel(digitos, numsei):
+    """A ordem só serve para abrir o cartão local. Mesmo nele conferimos o número novamente."""
+    if not re.fullmatch(r"[0-9]{6,}", str(numsei)):
+        return None
+    resumo = N.modulo_resumo()
+    pasta, reg, _, _ = resumo.carregar(digitos)
+    if not pasta or so_digitos(reg.get("numero", "")) != digitos:
+        return None
+    docs = [d for d in reg.get("documentos", []) if AS.numero_documento(d.get("nome")) == numsei]
+    if len(docs) != 1 or not docs[0].get("id"):
+        return None
+    c = resumo.documento_cartao(digitos, docs[0]["ordem"])
+    if not c or not c.get("assinavel") or AS.numero_documento(c.get("nome")) != numsei:
+        return None
+    return dict(c, id_documento=str(docs[0]["id"]), numero=reg["numero"])
+
+
+def _dados_assinante(chat):
+    guardada = usa_credencial_guardada(chat)
+    if guardada:
+        from sei_credencial import ler
+        cadastro = ler() or {}
+    else:
+        cadastro = US.ler_usuarios()["usuarios"].get(str(chat)) or {}
+    return {"usuario": US.matricula_de(chat), "cargo": cadastro.get("cargo") or "",
+            "orgao": cadastro.get("orgao") or "SEINFRA", "guardada": guardada}
+
+
+def _rodar_assinatura(acao, numero, numsei, fim, **opcoes):
+    # Um resultado exclusivo por execução. A prévia nunca vai ao _preparar.json compartilhado.
+    pasta = tempfile.TemporaryDirectory(prefix="jasei-assinatura-")
+    resultado = Path(pasta.name) / "retorno.json"
+
+    def terminou(codigo, ultimas):
+        try:
+            r = json.loads(resultado.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            r = None
+        finally:
+            pasta.cleanup()
+        if codigo == 6:
+            r = {"ok": False, "mensagem": N.MSG_NAVEGADOR_OCUPADO}
+        elif (not isinstance(r, dict) or r.get("acao") != acao or
+              (r.get("ok") and (codigo != 0 or r.get("numsei") != numsei))):
+            r = {"ok": False, "mensagem": "Não consegui confirmar o resultado. Confira o documento no SEI."}
+        fim(r)
+
+    cmd = [N.PY, "sei_preparar.py", acao, numero, numsei, str(resultado)]
+    if not N.rodar_em_segundo_plano("assinatura" if acao == "assinar" else "prévia da assinatura",
+                                     cmd, terminou, **opcoes):
+        pasta.cleanup()
+
+
+@FP.pesado("prévia da assinatura", processo=lambda digitos, numsei, msg_id: digitos)
+def confirmar_assinatura(digitos, numsei, msg_id):
     chat = N.chat_atual()
-    mat = US.matricula_de(chat)
-    if not US.pode_assinar(chat) or not mat:
+    if not US.pode_ver_processo(chat, digitos):
+        N.enviar(US.NEGADO_RESTRITO)
+        return
+    if not US.pode_assinar(chat) or not US.matricula_de(chat):
         _avisar_impedimento_assinatura(chat)
         return
-    c = N.modulo_resumo().documento_cartao(digitos, ordem)
+    c = _documento_assinavel(digitos, numsei)
     if not c:
-        N.enviar("❌ Não encontrei este documento na última leitura. Abra o processo de novo e escolha o documento.")
+        N.enviar(AVISO_PREVIA)
         return
-    orgao_ass = (US.ler_usuarios()["usuarios"].get(str(chat)) or {}).get("orgao") or "SEINFRA"
-    quem = ("você (credencial guardada)" if usa_credencial_guardada(chat)
-            else f"{US.nome_de(chat)} ({mat} · órgão {orgao_ass})")
-    texto = (f"✍️ <b>Assinar {_html.escape(c['nome'])}?</b>\nComo: <b>{_html.escape(quem)}</b>\n"
-             + (f"Já assinado{' por ' + _html.escape(c['assinado_por']) if c.get('assinado_por') else ''}: a sua "
-                "assinatura será <b>acrescentada</b> (coassinatura).\n" if c.get("coassinatura") else "") + "\n"
-             + c["texto"].split("\n\n", 1)[-1][:2500]
-             + "\n\n⚠️ <b>A assinatura no SEI tem validade jurídica em nome de quem assina.</b> Confira o texto "
-               "(o completo está em 📎 Baixar texto) antes de confirmar.")
-    N.editar(msg_id, texto, botoes={"inline_keyboard": [[N.b("📎 Baixar texto", f"dl:{digitos}:{ordem}")],
-                                                     [N.b("✍️ Sim, assinar", f"sk:{digitos}:{ordem}")],
-                                                     [N.b("✖️ Cancelar", f"dk:{digitos}:{ordem}")]]})   # assinar isolado
+    unidade = sei_unidades.ativa()
+    dados = _dados_assinante(chat)
+    N.editar(msg_id, f"🔎 Conferindo o texto do documento {numsei} no SEI…")
+
+    def fim(r):
+        if not US.pode_ver_processo(chat, digitos) or not US.pode_assinar(chat):
+            N.enviar(US.NEGADO_RESTRITO)
+            return
+        if (not r.get("ok") or r.get("id_documento") != c["id_documento"] or not r.get("texto")
+                or r.get("processo") != digitos or r.get("unidade") != unidade
+                or (r.get("coassinatura") and not c.get("da_unidade"))):
+            N.editar(msg_id, (r.get("mensagem") if not r.get("ok") else "") or AVISO_PREVIA, html=False)
+            return
+        p = AS.Previa(chat=chat, unidade=unidade, processo=digitos, numsei=numsei, nome=r["documento"],
+                      id_documento=c["id_documento"], texto=r["texto"], coassinatura=bool(r.get("coassinatura")),
+                      vence=int(time.time()) + AS.VALIDADE, **dados)
+        pagina_assinatura(digitos, AS.guardar(p), msg_id, "1")
+
+    _rodar_assinatura("previa-assinatura", c["numero"], numsei, fim)
+
+
+def pagina_assinatura(digitos, token, msg_id, pagina):
+    chat = N.chat_atual()
+    if not US.pode_ver_processo(chat, digitos) or not US.pode_assinar(chat):
+        N.enviar(US.NEGADO_RESTRITO)
+        return
+    p = AS.obter(token, chat, sei_unidades.ativa(), digitos, acao="cancelar" if pagina == "x" else "ler")
+    if not p:
+        N.enviar(AVISO_PREVIA)
+        return
+    if pagina == "x":
+        N.editar(msg_id, "Assinatura cancelada.", botoes={"inline_keyboard": [[N.b("🗂️ Cartão", f"pc:{digitos}")]]})
+        return
+    partes = list(AS.paginas(p.texto))
+    if not re.fullmatch(r"[1-9][0-9]{0,5}", pagina) or int(pagina) > len(partes):
+        N.enviar(AVISO_PREVIA)
+        return
+    i = int(pagina)
+    titulo = "Coassinar" if p.coassinatura else "Assinar"
+    opcoes = f"sk:{digitos}:{token}"
+    linhas, navegar = [], []
+    if i > 1:
+        navegar.append(N.b("◀️ Anterior", f"{opcoes}:{i-1}"))
+    if i < len(partes):
+        navegar.append(N.b("Próxima ▶️", f"{opcoes}:{i+1}"))
+    if navegar:
+        linhas.append(navegar)
+    if i == len(partes):
+        linhas.append([N.b(f"✍️ {titulo} {p.numsei}", opcoes)])
+    linhas.append([N.b("✖️ Cancelar", f"{opcoes}:x")])
+    texto = (f"✍️ {titulo} {p.nome[:160]}? · {p.unidade} · {digitos}\n"
+             f"Assinante {p.usuario} · {p.orgao} {p.cargo}\n"
+             f"Texto do SEI · {i}/{len(partes)} · confira antes de confirmar.\n\n{partes[i-1]}\n\n"
+             f"⚠️ A assinatura tem validade jurídica. Confirmação válida até {datetime.fromtimestamp(p.vence):%H:%M:%S}.")
+    N.editar(msg_id, texto, html=False, enriquecer=False, so_editar=True, reenviar_se_apagada=False,
+             botoes={"inline_keyboard": linhas})
 
 
 def registrar_assinatura_local(digitos, ordem, numsei, assinante, quando, assinantes=None):
@@ -93,20 +199,17 @@ def registrar_assinatura_local(digitos, ordem, numsei, assinante, quando, assina
         arq = pasta / "dados.json"
         reg = json.loads(arq.read_text(encoding="utf-8"))
         nomes = []
-        for d in reg.get("documentos", []):
-            if str(d.get("ordem")) != str(ordem):
-                continue
+        docs = [d for d in reg.get("documentos", []) if numsei and AS.numero_documento(d.get("nome")) == str(numsei)]
+        for d in docs if len(docs) == 1 else ():
             atuais = [x.strip() for x in (d.get("assinado_por") or "").split(";") if x.strip()]
             for n_ in (assinantes or []) + [assinante]:
                 if n_ and n_ not in atuais:
                     atuais.append(n_)
             d.update(assinado=True, assinado_arvore=True, assinado_em=quando, assinado_por="; ".join(atuais))
             nomes = atuais
-            m_sei = re.search(r"\((\d{6,9})\)\s*$", d.get("nome", "") or "")
-            numsei = numsei or (m_sei.group(1) if m_sei else "")
         prod = reg.get("producao_unidade") if isinstance(reg.get("producao_unidade"), dict) else {}
         for item in prod.get("atual", []) + prod.get("anteriores", []):
-            if str(item.get("ordem")) == str(ordem):
+            if len(docs) == 1 and str(item.get("ordem")) == str(docs[0]["ordem"]):
                 item.update(assinado=True, situacao=f"assinado em {quando} por {'; '.join(nomes) or assinante}")
         N._gravar_json_atomico(arq, reg, indent=1)
     except Exception as e:
@@ -116,7 +219,7 @@ def registrar_assinatura_local(digitos, ordem, numsei, assinante, quando, assina
         if an.exists() and numsei:
             a = json.loads(an.read_text(encoding="utf-8"))
             dg = a.get("documento_gerest") or {}
-            if str(numsei) in str(dg.get("documento", "")) and "constru" in str(dg.get("situacao", "")).lower():
+            if re.search(rf"(?<!\d){re.escape(str(numsei))}(?!\d)", str(dg.get("documento", ""))) and "constru" in str(dg.get("situacao", "")).lower():
                 dg["situacao"] = "pronto e assinado"
                 a["documento_gerest"] = dg
                 a.setdefault("historico", []).append({"em": datetime.now().strftime("%Y-%m-%d"),
@@ -138,36 +241,32 @@ def registrar_assinatura_local(digitos, ordem, numsei, assinante, quando, assina
         N.evento("erro", onde="registrar_assinatura_local", erro=repr(e)[:200])
 
 
-@FP.pesado("assinatura", processo=lambda digitos, ordem, senha=None: digitos)
-def assinar(digitos, ordem, senha=None):
-    """Roda a assinatura (tarefa com barra). Senha só pela entrada padrão; nunca registrada."""
+@FP.pesado("assinatura", processo=lambda digitos, token, senha=None: digitos)
+def assinar(digitos, token, senha=None):
+    """Após a fila e após a senha, valida o mesmo autor, unidade, documento e versão."""
     chat = N.chat_atual()
     if not US.pode_ver_processo(chat, digitos):
         N.enviar(US.NEGADO_RESTRITO)
         return
     if not US.pode_assinar(chat) or not US.matricula_de(chat):
-        N.registrar("assinatura", f"bloqueada (sem permissão) {digitos}:{ordem}")
         _avisar_impedimento_assinatura(chat)
         return
-    c_doc = N.modulo_resumo().documento_cartao(digitos, ordem)
-    if not c_doc or not c_doc.get("assinavel"):
-        N.enviar("❌ Não consigo assinar este documento. Ele pode estar cancelado, ser externo, já ter "
-               "assinatura de outra unidade ou estar fora da caixa. Confira no SEI.")
+    dados = _dados_assinante(chat)
+    acao = "com_senha" if senha is not None else "assinar" if dados["guardada"] else "pedir_senha"
+    p = AS.obter(token, chat, sei_unidades.ativa(), digitos, acao=acao)
+    if not p or any(getattr(p, campo) != valor for campo, valor in dados.items()):
+        N.enviar(AVISO_PREVIA)
         return
-    r = DC.sei_docs("listar", digitos)
-    d = next((x for x in r.get("documentos", []) if str(x["ordem"]) == str(ordem)), None)
-    if not d:
-        N.enviar("❌ Não encontrei este documento na última leitura. Abra o processo de novo e escolha o documento.")
+    d = _documento_assinavel(digitos, p.numsei)
+    if not d or d["id_documento"] != p.id_documento:
+        N.enviar(AVISO_PREVIA)
         return
-    numero = r["numero"]
-    if senha is None and not usa_credencial_guardada(chat):
-        if avisar_navegador_ocupado_para_assinar():
-            return
-        MN.perguntar("senha_assinatura", f"{digitos}:{ordem}")
+    if acao == "pedir_senha":
+        if not avisar_navegador_ocupado_para_assinar():
+            MN.perguntar("senha_assinatura", f"{digitos}:{token}")
         return
-    u_ass = US.ler_usuarios()["usuarios"].get(str(chat)) or {}
-    entrada = "" if senha is None else json.dumps({"usuario": US.matricula_de(chat), "senha": senha,
-                                                   "cargo": u_ass.get("cargo", ""), "orgao": u_ass.get("orgao") or "SEINFRA"})
+    numero = d["numero"]
+    entrada = json.dumps({**dados, "senha": senha, "confirmacao": p.confirmacao(), "chat": chat})
     painel = N.Painel(f"Assinando {d['nome'][:40]}", "✍️")
     painel.atualizar(0.0, etapa="Abrindo o navegador do SEI…", detalhe=f"processo {numero}", forcar=True)
     feitos = {"n": 0}
@@ -177,14 +276,13 @@ def assinar(digitos, ordem, senha=None):
             feitos["n"] += 1
             painel.atualizar(min(feitos["n"] / 7, 0.95), etapa=linha[6:].strip())
 
-    def fim(codigo, ultimas):
-        res = resultado_do_preparar(codigo, ultimas, "assinar")   # ocupado (6) ou sobra de outra ação: não assinou (agy r3 A1)
+    def fim(res):
         if not res.get("ok") and not res.get("mensagem"):
             res["mensagem"] = "Não consegui concluir a assinatura. Abra o documento no SEI e confira se ele foi assinado."
         N.registrar("assinatura", f"{numero} · {d['nome']} · {'ok' if res.get('ok') else 'falhou'}")
         if res.get("ok"):
             quem_assinou = res.get("novo_assinante") or (US.nome_de(chat) if chat != N.CHAT_ID else "") or US.matricula_de(chat)
-            registrar_assinatura_local(digitos, ordem, d.get("numsei"), quem_assinou,
+            registrar_assinatura_local(digitos, d["ordem"], p.numsei, quem_assinou,
                                        res.get("assinado_em") or datetime.now().strftime("%d/%m/%Y %H:%M"),
                                        res.get("assinantes"))
             painel.concluir(res.get("mensagem", "Documento assinado.") + " O cartão já mostra a assinatura.")
@@ -193,16 +291,10 @@ def assinar(digitos, ordem, senha=None):
                        html=True, chat=N.CHAT_ID)
         else:
             painel.concluir(res.get("mensagem", "Não consegui assinar. Abra o documento no SEI e confira."), "⚠️")
-            # 2026-12-05.10 (dono): reabre a confirmação do mesmo documento.
-            N.enviar("Para tentar assinar novamente, toque no botão.",
-                     botoes={"inline_keyboard": [[N.b("🔄 Tentar de novo", f"sg:{digitos}:{ordem}")]]})
-        try:                                     # volta ao cartão do documento (já com a assinatura nova)
-            DC.cmd_documento(digitos, ordem)
-        except Exception as e:
-            N.evento("erro", onde="voltar ao cartão", erro=repr(e)[:200])
+            N.enviar("Confira no SEI se a assinatura ficou registrada antes de pedir uma nova prévia.",
+                     botoes={"inline_keyboard": [[N.b("🗂️ Cartão", f"pc:{digitos}")]]})
 
-    N.rodar_em_segundo_plano("assinatura", [N.PY, "sei_preparar.py", "assinar", numero, d["numsei"] or str(ordem)], fim,
-                           ao_ler=ao_ler, painel=painel, entrada=entrada)
+    _rodar_assinatura("assinar", numero, p.numsei, fim, ao_ler=ao_ler, painel=painel, entrada=entrada)
     del entrada, senha
 
 
@@ -221,15 +313,35 @@ def ler_minuta(mid):
     if chat != N.CHAT_ID and sei_unidades.ativa() not in US.unidades_do_chat(chat):
         return None
     try:
-        m = json.loads(caminho_minuta(mid).read_text(encoding="utf-8"))
-        return m if US.pode_ver_processo(chat, m.get("numero") or mid.split("_", 1)[0]) else None
+        arq = caminho_minuta(mid)
+        m = json.loads(arq.read_text(encoding="utf-8"))
+        if not isinstance(m, dict) or m.get("id", mid) != mid or arq.stem != mid or arq.is_symlink():
+            return None
+        m.setdefault("id", mid)  # As primeiras minutas identificavam a peça apenas no nome do arquivo.
+        if not US.pode_ver_processo(chat, m.get("numero") or mid.split("_", 1)[0]):
+            return None
+        MI.coerencia(m)
+        return MI.recuperar(arq, m)
     except Exception:
         return None
 
 
 def gravar_minuta(m):
     pasta_minutas().mkdir(parents=True, exist_ok=True)
-    N._gravar_json_atomico(caminho_minuta(m["id"]), m, indent=1)
+    arq = caminho_minuta(m["id"])
+    with MI.trava(arq):
+        if arq.is_file():
+            antiga = json.loads(arq.read_text(encoding="utf-8"))
+            for k in ("numero_sei", "documento_sei"):
+                if antiga.get(k):
+                    m[k] = antiga[k]
+            if antiga.get("status") == "no_sei":
+                m["status"] = "no_sei"
+        MI.recuperar(arq, m)
+        if m.get("criacao_incerta"):
+            raise ValueError(MI.INCERTA)
+        MI.coerencia(m)
+        N._gravar_json_atomico(arq, m, indent=1)
 
 
 def nova_minuta(digitos, tipo, modo, texto_usuario="", extra=None):
@@ -253,7 +365,12 @@ def descartar_minuta(mid):
     vigente = _REDACOES_ATIVAS.get(arq)
     if vigente is not None:
         vigente.descartada = True
-    arq.unlink(missing_ok=True)
+    with MI.trava(arq) as recibo:
+        if recibo.exists():
+            N.enviar("Esta minuta tem um registro de criação no SEI e será preservada.")
+            return False
+        arq.unlink(missing_ok=True)
+    return True
 
 
 def redacao_em_andamento(mid):
@@ -324,8 +441,6 @@ def processar_minuta(mid, titulo, depois=None):
                         vigente.restaurar()
                         painel.concluir("A tarefa terminou sem gravar um novo texto válido.", "⚠️")
                         return
-                    if novo.get("html") == anterior.get("html"):
-                        novo.pop("html", None)
                     if antes:
                         novo.setdefault("versoes", []).append({"texto": antes, "em": datetime.now().isoformat(timespec="minutes")})
                     novo["status"] = "rascunho"
@@ -393,9 +508,7 @@ def responder_automatico(digitos, msg_id=None):
     m.update({"escolher_tipo": True, "automatica": True, "tipos_sei": str(ARQ_TIPOS_DOCUMENTO.resolve()),
               "modelos": [{"id": x.get("id"), "nome": x.get("nome"), "tipo_sei": x.get("tipo_sei"),
                            "arquivo": f"modelos/{x.get('arquivo')}"} for x in PN.ler_modelos()]})
-    rv = arq_revisao(digitos)
-    if rv and rv.exists() and (ler_revisao(digitos) or {}).get("concluida_em"):
-        m["revisao_pendencias"] = str(rv)
+    _vincular_revisao(m, digitos)
     gravar_minuta(m)
     aviso = ("📝 <b>Responder</b>\nA IA escolhe o tipo de documento e redige. Se não houver nada a conferir, crio o "
              "rascunho no SEI e mostro para você revisar e assinar.")
@@ -437,9 +550,7 @@ def responder_pela_analise(digitos, resposta, msg_id=None):
             m["nome_arvore"] = mod.get("nome_arvore") or "Técnica {numero}"
     else:
         m["tipo_sei"] = tipo_sei
-    rv = arq_revisao(digitos)
-    if rv and rv.exists() and (ler_revisao(digitos) or {}).get("concluida_em"):
-        m["revisao_pendencias"] = str(rv)
+    _vincular_revisao(m, digitos)
     gravar_minuta(m)
     aviso = (f"📝 <b>Responder</b>\nA análise definiu: <b>{N.esc(m['tipo'])}</b>"
              + (f" para {N.esc(resposta['destinatario'])}" if resposta.get("destinatario") else "")
@@ -466,7 +577,8 @@ def ajustar_minuta_automatica(m):
         lista = json.loads(ARQ_TIPOS_DOCUMENTO.read_text(encoding="utf-8")).get("tipos", [])
     except Exception:
         lista = []
-    if lista:
+    m["tipo_ok"] = False
+    if isinstance(lista, list) and all(isinstance(t, str) for t in lista):
         exato = next((t for t in lista if t == tipo), None) or next((t for t in lista if t.lower() == tipo.lower()), None)
         m["tipo_ok"] = bool(exato)
         tipo = exato or tipo
@@ -475,38 +587,78 @@ def ajustar_minuta_automatica(m):
         m["tipo"] = tipo
 
 
+def _nivel_automatico(m):
+    """Só sugere público com indicação explícita da coleta deste processo."""
+    try:
+        pasta = AN.pasta_do_processo(m["numero"])
+        reg = _evidencias_documentos(pasta) if pasta else {}
+        if (not isinstance(reg.get("numero"), str) or so_digitos(reg["numero"]) != so_digitos(m["numero"])
+                or reg.get("nao_visualizado") or reg.get("sigiloso") or reg.get("em_caixa") is False):
+            return None
+        if reg.get("acesso_restrito") or reg.get("restrito") is True:
+            return "Restrito"
+        if reg.get("restrito") is False:
+            return "Público"
+    except (OSError, TypeError, ValueError):
+        pass
+    return None
+
+
+def _requer_revisao_tecnica(m):
+    if m.get("modelo_id") not in ("at_aprovacao", "termo"):
+        return False
+    digitos = so_digitos(m["numero"])
+    pasta = AN.pasta_do_processo(m["numero"])
+    if not pasta:
+        return True
+    try:
+        _, pend, _ = pendencias_da_analise(pasta, digitos)
+    except (OSError, TypeError, ValueError):
+        return True
+    if not pend:
+        return False
+    r = ler_revisao(digitos)
+    return (not _revisao_valida(pasta, digitos, r, concluida=True)
+            or any(it["status"] == "mantida" for it in r["itens"]))
+
+
 def responder_depois_de_redigir(mid):
     """Texto pronto: mostra para você e, sem pendência (itens a conferir, numeração própria, tipo fora da lista do SEI),
     cria o rascunho no SEI. Depois de criado, o robô oferece assinar (depois_de_criar)."""
     m = ler_minuta(mid)
     if not m:
         return
+    if MI.vinculada(m) or m.get("criacao_incerta"):
+        ja_criada_no_sei(m)
+        return
     ajustar_minuta_automatica(m)
-    if not m.get("nivel_acesso"):
-        try:
-            reg = json.loads((AN.pasta_do_processo(m["numero"]) / "dados.json").read_text(encoding="utf-8"))
-        except Exception:
-            reg = {}
-        m["nivel_acesso"] = "Restrito" if reg.get("acesso_restrito") or reg.get("restrito") else "Público"
+    nivel = _nivel_automatico(m)
+    falta = []
+    if not nivel or m.get("nivel_acesso") not in (None, "", nivel):
+        falta.append("a escolha do nível de acesso após conferir a coleta")
+    else:
+        m["nivel_acesso"] = nivel
+    if _requer_revisao_tecnica(m):
+        falta.append("a revisão das pendências em uma análise completa e atual")
     gravar_minuta(m)
     mostrar_minuta(mid)
-    falta = []
     if marcas_conferir(m.get("texto")):
         falta.append("os itens marcados para conferir (🔎 Conferir)")
     if m.get("numerada") and not m.get("numero_peca"):
         falta.append(f"o número do documento na {sei_unidades.ativa()} (📝 Informar o número)")
-    if m.get("tipo_ok") is False:
+    if not m.get("tipo_ok"):
         falta.append(f"o tipo \"{m.get('tipo_sei')}\", que não está na lista do SEI (em 📝 Revisar o texto, peça outro tipo)")
-    if str((m.get("conformidade_seinfra") or {}).get("situacao", "")).lower() in ("não conforme", "nao conforme"):
-        falta.append("os pontos não conformes com a normativa da SEINFRA (📝 Revisar o texto)")   # agy r3 A15
+    if not MI.conforme(m):
+        falta.append("a avaliação da normativa da SEINFRA para esta versão (📝 Revisar o texto)")
     if falta:
         N.enviar("⚠️ Antes de criar no SEI, resolva " + " e ".join(falta) + ". Depois, toque em 📤 Criar no SEI.")
         return
-    m["status"] = "aprovada"
+    MI.aprovar(m)
+    token = MI.preparar_confirmacao(m, N.chat_atual())
     gravar_minuta(m)
     N.enviar(f"📤 Criando o rascunho de <b>{m.get('tipo_sei')}</b> no SEI (nível de acesso: {m['nivel_acesso']}). Ele fica "
            "pronto para você revisar e assinar: nada é assinado nem enviado sem a sua confirmação.", html=True)
-    N.em_thread(RT.depois_da_tarefa, preparar_no_sei, "criar", mid.split("_")[0], mid)
+    N.em_thread(RT.depois_da_tarefa, preparar_no_sei, "criar", mid.split("_")[0], mid, token)
 
 
 CAMPOS_JUSTIFICATIVA = (("exigencia", "O que se pede"), ("onde", "Onde ver no processo"),
@@ -621,16 +773,19 @@ def linhas_conformidade(m):
     revisão): situação geral e os itens que não estão conformes."""
     import html as _html
     esc_ = lambda t: _html.escape(str(t or ""), quote=False)
-    c = m.get("conformidade_seinfra")
+    c = MI.parecer(m)
     if not m.get("texto"):
         return []
     if not isinstance(c, dict) or not c.get("situacao"):
         return ["", "❔ <b>Normativa da SEINFRA</b>: não conferida nesta versão. Para conferir, toque em 📝 Revisar o texto."]
     sit = str(c["situacao"]).strip().lower()
+    if sit == "conforme" and not MI.conforme(m):
+        sit = "avaliação incompleta"
     linhas = ["", f"{SITUACAO_CONFORMIDADE.get(sit, '❔')} <b>Normativa da SEINFRA</b>: <b>{esc_(sit)}</b>"
               + (f"\n<i>{esc_(str(c.get('resumo'))[:300])}</i>" if c.get("resumo") else "")]
-    itens = [i for i in c.get("itens") or [] if isinstance(i, dict)]
-    ruins = [i for i in itens if str(i.get("situacao", "")).lower() not in ("conforme", "ok", "")]
+    itens = [i for i in c["itens"] if isinstance(i, dict)] if isinstance(c.get("itens"), list) else []
+    ruins = [i for i in itens if not str(i.get("criterio") or "").strip()
+             or str(i.get("situacao", "")).strip().lower() not in ("conforme", "ok")]
     ok = len(itens) - len(ruins)
     if ok:
         linhas.append(f"✅ {N.plural(ok, 'critério')} {'conforme' if ok == 1 else 'conformes'}")
@@ -638,6 +793,62 @@ def linhas_conformidade(m):
         linhas.append(f"{SITUACAO_CONFORMIDADE.get(str(i.get('situacao')).lower(), '⚠️')} {esc_(i.get('criterio'))}"
                       + (f": {esc_(str(i.get('observacao'))[:180])}" if i.get("observacao") else ""))
     return linhas
+
+
+CABECALHO_REVISAO = "Pendências revisadas pelo servidor (não exigir de novo):\n"
+
+
+def _evidencias_documentos(pasta):
+    arq = pasta / "dados.json"
+    if not arq.is_file():
+        return {}
+    dados = json.loads(arq.read_text(encoding="utf-8"))
+    if not isinstance(dados, dict):
+        raise ValueError("Os dados da coleta são inválidos.")
+    return dados
+
+
+def _versao_evidencias(pasta):
+    if not pasta:
+        return ""
+    reg = _evidencias_documentos(pasta)
+    arquivos = {}
+    for nome in ("analise.json", "analise_anterior.json", "correcao.json", "revisao_pendencias.json"):
+        arq = pasta / nome
+        if arq.is_symlink():
+            raise ValueError("Arquivo de revisão fora do recorte do processo.")
+        if arq.is_file():
+            arquivos[nome] = hashlib.sha256(arq.read_bytes()).hexdigest()
+    acesso = {k: reg.get(k) for k in ("restrito", "acesso_restrito", "sigiloso", "nao_visualizado")}
+    return MI.resumo([sei_unidades.ativa(), reg.get("numero"), reg.get("documentos"), acesso, arquivos])
+
+
+def _conferir_evidencias(m):
+    if m.get("versao_evidencias") and _versao_evidencias(AN.pasta_do_processo(m["numero"])) != m["versao_evidencias"]:
+        raise ValueError("Os documentos, a análise ou as correções mudaram. Revise a minuta antes de criar.")
+
+
+def _entradas_redacao(numero, pasta, entradas, insumo):
+    """Só entrega à IA a revisão concluída para esta evidência. Mantém correções avulsas."""
+    entradas = [e for e in entradas if str(e[1]) not in ("processo/revisao_pendencias.json", "processo/correcao.json")]
+    versao = _versao_evidencias(pasta)
+    if not pasta:
+        return entradas, versao, {}
+    digitos = so_digitos(numero)
+    revisao = ler_revisao(digitos)
+    atuais = {}
+    if revisao and _revisao_valida(pasta, digitos, revisao, concluida=True):
+        insumo["revisao_pendencias"] = "processo/revisao_pendencias.json"
+        atuais[insumo["revisao_pendencias"]] = revisao
+    arq = pasta / "correcao.json"
+    if arq.is_file():
+        correcoes = json.loads(arq.read_text(encoding="utf-8"))
+        if not isinstance(correcoes, list) or not all(isinstance(x, dict) for x in correcoes):
+            raise ValueError("Não consegui conferir as correções do servidor.")
+        diretas = [x for x in correcoes if not str(x.get("texto") or "").startswith(CABECALHO_REVISAO)]
+        if diretas:
+            atuais["processo/correcao.json"] = diretas
+    return entradas, versao, atuais
 
 
 def _redigir_avulsa(anterior, painel):
@@ -649,6 +860,9 @@ def _redigir_avulsa(anterior, painel):
     entradas += [(p, Path("modelos") / p.name, modelos) for p in modelos.glob("*")
                  if not p.is_symlink() and (p.is_file() or p.name in ("exemplos", unidade))]
     insumo = dict(anterior)
+    for campo in ("confirmacao_criar", "versao_aprovada", "versao_conformidade", "conformidade_seinfra",
+                  "html", "revisao_pendencias", "versao_evidencias"):
+        insumo.pop(campo, None)
 
     def _modelo_relativo(valor):
         caminho = Path(valor)
@@ -674,8 +888,7 @@ def _redigir_avulsa(anterior, painel):
             ({**m, "arquivo": _modelo_relativo(m["arquivo"])} if isinstance(m, dict) and m.get("arquivo") else m)
             for m in insumo["modelos"]
         ]
-    if anterior.get("revisao_pendencias"):
-        insumo["revisao_pendencias"] = "processo/revisao_pendencias.json"
+    entradas, versao_evidencias, revisoes = _entradas_redacao(numero, pasta, entradas, insumo)
     if anterior.get("tipos_sei"):
         entradas.append((ARQ_TIPOS_DOCUMENTO, "tipos_sei.json"))
         insumo["tipos_sei"] = "tipos_sei.json"
@@ -691,11 +904,13 @@ def _redigir_avulsa(anterior, painel):
         insumo_novo = {k: novo[k] for k in ("resumo", "classificacao", "anexos_sei") if k in novo}
     else:
         insumo_novo = None
-    insumos = {"minuta.json": insumo}
+    insumos = {"minuta.json": insumo, **revisoes}
     if insumo_novo is not None:
         insumos["novo.json"] = insumo_novo
 
     orientacao = "Em resultado.json devolva somente o texto e os campos de redação do item 4."
+    if revisoes:
+        orientacao += " Leia as correções do servidor e a revisão vigente fornecidas em " + ", ".join(revisoes) + "."
     if anterior.get("escolher_tipo"):
         orientacao += " Inclua também tipo, tipo_sei e modelo_id, conforme a escolha do item 1."
     with AN.admitir_ia("redacao", interativo=True, pasta=pasta, item=numero) as d:
@@ -724,7 +939,22 @@ def _redigir_avulsa(anterior, painel):
             if not escolhido:
                 raise ValueError("A tarefa escolheu um modelo fora da lista da unidade.")
         meta = AN.metadados_ia_avulsa()
-        resultado = {**anterior, **{k: dados[k] for k in campos if k in dados}, **meta}
+        if _versao_evidencias(pasta) != versao_evidencias:
+            raise ValueError("Os documentos ou a revisão mudaram durante a redação. Confira a versão atual.")
+        resultado = {k: v for k, v in anterior.items() if k not in (
+            "html", "conformidade_seinfra", "versao_conformidade", "versao_aprovada",
+            "confirmacao_criar", "revisao_pendencias", "alertas", "conferir", "sugestoes", "justificativas")}
+        resultado.update({k: dados[k] for k in campos if k in dados}, **meta)
+        if "revisao_pendencias" in insumo:
+            resultado["revisao_pendencias"] = str(pasta / "revisao_pendencias.json")
+        resultado["versao_evidencias"] = versao_evidencias
+        if not MI.html_compativel(resultado["texto"], resultado.get("html")):
+            resultado.pop("html", None)
+            resultado.setdefault("alertas", []).append("A formatação divergiu do texto. Confira a versão em texto.")
+            resultado.pop("conformidade_seinfra", None)
+        if anterior.get("automatica"):
+            ajustar_minuta_automatica(resultado)
+        MI.avaliar(resultado)
         if anterior.get("escolher_tipo") and dados["texto"].strip():
             resultado.pop("escolher_tipo", None)
             if escolhido and escolhido.get("arquivo"):
@@ -776,13 +1006,16 @@ def mostrar_minuta(mid, msg_id=None):
     if len(t) > 4000:                               # muitas sugestões: corta as listas, não o HTML
         t = "\n".join(x for x in linhas[:6] if x) + "\n<i>(as sugestões e os alertas completos estão no arquivo .txt)</i>"
     teclado = []
-    if m["modo"] == "revisar" and m.get("texto_usuario") and m["status"] == "rascunho":
-        teclado.append([N.b("✅ Usar revisado", f"ma:{mid}"), N.b("✅ Manter o meu", f"mu:{mid}")])
+    ref = f"{mid}:{MI.referencia(m)}"
+    if m.get("criacao_incerta"):
+        t = "⚠️ " + MI.INCERTA + "\n\n" + t
+    elif m["modo"] == "revisar" and m.get("texto_usuario") and m["status"] == "rascunho":
+        teclado.append([N.b("✅ Usar revisado", f"ma:{ref}"), N.b("✅ Manter o meu", f"mu:{ref}")])
     elif marcas and m["status"] != "no_sei":
         teclado.append([N.b(f"🔎 Conferir ({len(marcas)})", f"mc:{mid}"),
                         N.b("✏️ Revisar", f"mj:{mid}")])
     elif m["status"] == "rascunho":
-        teclado.append([N.b("✅ Aprovar", f"ma:{mid}"), N.b("✏️ Revisar", f"mj:{mid}")])
+        teclado.append([N.b("✅ Aprovar", f"ma:{ref}"), N.b("✏️ Revisar", f"mj:{mid}")])
     if m.get("numerada"):
         linha_num = [N.b(f"🔢 Nº {m['numero_peca']}" if m.get("numero_peca") else "🔢 Informar nº", f"pnx:{mid}")]
         if m["status"] == "no_sei" and not m.get("nome_gravado"):
@@ -790,7 +1023,7 @@ def mostrar_minuta(mid, msg_id=None):
         teclado.append(linha_num)
     if m["status"] in ("aprovada", "no_sei") and not marcas:
         if m["status"] == "aprovada":             # já criado: o botão criava um 2º rascunho no mesmo processo
-            teclado.append([N.b("📤 Criar no SEI", f"ms:{mid}"), N.b("✏️ Revisar", f"mj:{mid}")])
+            teclado.append([N.b("📤 Criar no SEI", f"ms:{ref}"), N.b("✏️ Revisar", f"mj:{mid}")])
         elif m.get("justificativas"):
             teclado.append([N.b("✏️ Revisar", f"mj:{mid}"), N.b("⚖️ Justificativas", f"mf:{mid}")])
     if m["status"] == "no_sei" and not marcas and not m.get("justificativas"):
@@ -800,7 +1033,13 @@ def mostrar_minuta(mid, msg_id=None):
         if m.get("justificativas") and not (m["status"] == "no_sei" and not marcas):
             linha_acoes.append(N.b("⚖️ Justificativas", f"mf:{mid}"))
         teclado.append(linha_acoes)
-    teclado.append([N.b("✖️ Descartar", f"mx:{mid}")])     # destrutivo: sozinho na fileira
+    if m.get("criacao_incerta"):
+        teclado = [[N.b("📎 Baixar", f"mt:{mid}")]]
+    elif not MI.vinculada(m):
+        teclado.append([N.b("✖️ Descartar", f"mx:{mid}")])
+    else:
+        teclado = [[b for b in linha if not b["callback_data"].startswith(("ma:", "ms:", "mu:"))]
+                   for linha in teclado]
     teclado.append([N.b("🗂️ Cartão", f"pc:{mid.split('_')[0]}"), N.b("🏠 Início", "aj:inicio")])
     nivel = US.nivel_de(N.chat_atual())
     teclado = [[x for x in l if US.permitido(nivel, botao=x["callback_data"])] for l in teclado]
@@ -834,7 +1073,10 @@ def destinos_sugeridos(digitos):
 
 def ja_criada_no_sei(m):
     """A minuta já virou documento no SEI? Avisa e devolve True: criar de novo deixaria dois rascunhos no processo."""
-    if not m or m.get("status") != "no_sei":
+    if m and m.get("criacao_incerta"):
+        N.enviar("⚠️ " + MI.INCERTA)
+        return True
+    if not m or not MI.vinculada(m):
         return False
     N.enviar("📤 Este documento já foi criado no SEI"
            + (f" ({N.esc(m.get('documento_sei'))})" if m.get("documento_sei") else "")
@@ -856,8 +1098,8 @@ def resultado_do_preparar(codigo, ultimas, acao):
     return r
 
 
-@FP.pesado("preparação no SEI", processo=lambda acao, digitos, alvo: digitos, admin=True)
-def preparar_no_sei(acao, digitos, alvo):
+@FP.pesado("preparação no SEI", processo=lambda acao, digitos, alvo, token=None: digitos, admin=True)
+def preparar_no_sei(acao, digitos, alvo, token=None):
     """Roda o sei_preparar.py (cria rascunho ou prepara envio) com barra. Só o administrador."""
     if acao == "enviar" and SC.modo_chrome() == "oculto":
         # a tela de envio fica para você clicar em Enviar: o Chrome precisa estar visível
@@ -877,11 +1119,21 @@ def preparar_no_sei(acao, digitos, alvo):
     if acao == "criar":
         if ja_criada_no_sei(m):                  # qualquer caminho (ms, mk, mv): um documento só por minuta
             return
-        titulo, args, passos = f"Criando {m['tipo']} no SEI", ["criar", numero, str(caminho_minuta(alvo))], 8
+        try:
+            MI.conferir(m, numero, token, N.chat_atual())
+            _conferir_evidencias(m)
+        except (OSError, ValueError) as erro:
+            return N.enviar("⚠️ " + str(erro))
+        temporaria = tempfile.TemporaryDirectory(prefix="jasei-criacao-")
+        retorno = Path(temporaria.name) / "resultado.json"
+        titulo = f"Criando {m['tipo']} no SEI"
+        args, passos = ["criar", numero, str(caminho_minuta(alvo)), str(retorno)], 8
         if nome_arvore_da_minuta(m):
             passos += 6
     elif acao == "nome":
-        ref = m.get("numero_sei") or f"ultimo:{m.get('tipo_sei') or m['tipo']}"
+        ref = str(m.get("numero_sei") or "")
+        if not re.fullmatch(r"[0-9]{6,}", ref):
+            return N.enviar("⚠️ Não consegui identificar o documento pelo número SEI. Confira a árvore.")
         nome = nome_arvore_da_minuta(m)
         titulo, args, passos = f"Nome na árvore: {nome}", ["nome", numero, ref, nome], 6
     else:
@@ -895,7 +1147,23 @@ def preparar_no_sei(acao, digitos, alvo):
             painel.atualizar(min(feitos["n"] / passos, 0.95), etapa=linha[6:].strip())
 
     def fim(codigo, ultimas):
-        r = resultado_do_preparar(codigo, ultimas, acao)
+        if acao == "criar":
+            try:
+                r = json.loads(retorno.read_text(encoding="utf-8"))
+            except (ValueError, OSError):
+                r = {}
+            finally:
+                temporaria.cleanup()
+            atual = ler_minuta(alvo) or {}
+            if atual.get("criacao_incerta"):
+                return painel.concluir(MI.INCERTA, "⚠️")
+            if (codigo or not isinstance(r, dict) or r.get("acao") != "criar" or not r.get("ok")
+                    or not atual.get("numero_sei") or r.get("numero_sei") != atual["numero_sei"]):
+                aviso = (N.MSG_NAVEGADOR_OCUPADO if codigo == 6 else r.get("mensagem")
+                         if isinstance(r, dict) and not r.get("ok") else "")
+                return painel.concluir(aviso or "Não confirmei o resultado da criação. Confira a árvore no SEI.", "⚠️")
+        else:
+            r = resultado_do_preparar(codigo, ultimas, acao)
         if r.get("ok"):
             if acao in ("criar", "nome"):
                 m = ler_minuta(alvo)
@@ -924,7 +1192,10 @@ def preparar_no_sei(acao, digitos, alvo):
     def iniciar():
         painel.atualizar(0.0, etapa="Abrindo o navegador do SEI…",
                          detalhe="nada é assinado nem enviado sem a sua confirmação", forcar=True)
-        N.rodar_em_segundo_plano(titulo.lower(), [N.PY, "sei_preparar.py", *args], fim, ao_ler=ao_ler, painel=painel)
+        extra = {"entrada": json.dumps({"token": token, "chat": N.chat_atual()})} if acao == "criar" else {}
+        if not N.rodar_em_segundo_plano(titulo.lower(), [N.PY, "sei_preparar.py", *args], fim,
+                                        ao_ler=ao_ler, painel=painel, **extra) and acao == "criar":
+            temporaria.cleanup()
 
     if acao == "criar" and m.get("modo") == "medicao":
         # 2026-12-09 (dono): o "Sim, criar" pode ser antigo; valide até a tarefa assumir a vaga.
@@ -1037,8 +1308,8 @@ def aplicar_conferencia(mid, n, como, valor="", msg_id=None):
             m.pop("html")
         else:
             m["html"] = m["html"].replace(original, escape(valor.strip()) if como == "trocar" else "", 1)
+    MI.invalidar(m, html=not MI.html_compativel(m["texto"], m.get("html")))
     m["conferir"] = marcas_conferir(m["texto"])
-    m["status"] = "rascunho" if m["status"] == "aprovada" else m["status"]
     gravar_minuta(m)
     mostrar_conferencia(mid, msg_id)
 
@@ -1047,11 +1318,16 @@ def perguntar_nivel_acesso(mid, msg_id):
     m = ler_minuta(mid)
     if not m:
         return
+    if ja_criada_no_sei(m):
+        return
+    if m.get("modo") != "medicao" and (m.get("status") != "aprovada" or m.get("versao_aprovada") != MI.versao(m)):
+        return N.enviar(MI.EXPIRADA)
     nome = nome_arvore_da_minuta(m)
+    ref = f"{mid}:{MI.referencia(m)}"
     N.editar(msg_id, f"📤 <b>Criar no SEI: {m['tipo']}</b>" + (f" (na árvore: {m.get('tipo_sei') or m['tipo']} {nome})" if nome else "")
            + "\n🔒 <b>Qual é o nível de acesso do documento?</b>",
-           botoes={"inline_keyboard": [[N.b("Público", f"mv:{mid}:P"), N.b("🔒 Restrito", f"mv:{mid}:R"),
-                                        N.b("🔒 Sigiloso", f"mv:{mid}:S")],
+           botoes={"inline_keyboard": [[N.b("Público", f"mv:{ref}:P"), N.b("🔒 Restrito", f"mv:{ref}:R"),
+                                        N.b("🔒 Sigiloso", f"mv:{ref}:S")],
                                        [N.b("✖️ Cancelar", f"mm:{mid}")]]})
 
 
@@ -1059,15 +1335,21 @@ def confirmar_criar(mid, msg_id):
     m = ler_minuta(mid)
     if not m:
         return
-    nivel = m.get("nivel_acesso") or "Público"
-    acesso = nivel
+    if ja_criada_no_sei(m):
+        return
+    try:
+        token = MI.preparar_confirmacao(m, N.chat_atual())
+        gravar_minuta(m)
+    except ValueError as erro:
+        return N.enviar(str(erro))
+    acesso = m["nivel_acesso"]
     nome = nome_arvore_da_minuta(m)
     N.editar(msg_id, f"📤 <b>Criar no SEI: {m['tipo']}?</b>\n🔒 Nível de acesso: <b>{acesso}</b>"
                    + (f"\n📝 Nome na árvore: <b>{m.get('tipo_sei') or m['tipo']} {nome}</b>" if nome else "")
                    + "\nAbro o processo no navegador do SEI, crio o documento, colo o texto conferido e salvo: ele fica "
                      "<b>pronto para assinar</b>. <b>Não assino e não envio.</b>",
-           botoes={"inline_keyboard": [[N.b("🔒 Trocar nível", f"ms:{mid}")],
-                                       [N.b("✅ Sim, criar", f"mk:{mid}"), N.b("✖️ Cancelar", f"mm:{mid}")]]})
+           botoes={"inline_keyboard": [[N.b("🔒 Trocar nível", f"ms:{mid}:{MI.referencia(m)}")],
+                                       [N.b("✅ Sim, criar", f"mk:{mid}:{token}"), N.b("✖️ Cancelar", f"mm:{mid}:{token}")]]})
 
 
 def tratar_botao_conferir(acao, resto, msg_id):
@@ -1077,17 +1359,33 @@ def tratar_botao_conferir(acao, resto, msg_id):
         mid, _, n = resto.rpartition(":")
         aplicar_conferencia(mid, n, "marca" if acao == "mcx" else "frase", msg_id=msg_id)
     elif acao == "mv":                               # nível de acesso (o SEI de Goiânia não pede hipótese legal)
-        mid, _, qual = resto.rpartition(":")
+        ref, _, qual = resto.rpartition(":")
+        mid, _, versao = ref.rpartition(":")
         m = ler_minuta(mid)
-        if not m:
+        if not m or versao != MI.referencia(m) or qual not in MI.NIVEIS:
+            return N.enviar(MI.EXPIRADA)
+        if ja_criada_no_sei(m):
             return
-        m["nivel_acesso"] = {"P": "Público", "R": "Restrito", "S": "Sigiloso"}.get(qual, "Público")
+        if m.get("modo") == "medicao":
+            MI.aprovar(m)
+        elif m.get("status") != "aprovada" or m.get("versao_aprovada") != MI.versao(m):
+            return N.enviar(MI.EXPIRADA)
+        m["nivel_acesso"] = MI.NIVEIS[qual]
         m.pop("hipotese_legal", None)
         gravar_minuta(m)
         confirmar_criar(mid, msg_id)
 
 
 def tratar_botao_minuta(acao, resto, msg_id):
+    if acao in ("ma", "mu", "ms"):
+        mid, separador, versao = resto.partition(":")
+        m = ler_minuta(mid)
+        if m and ja_criada_no_sei(m):
+            return
+        if not m or (not (acao == "ms" and not separador and m.get("modo") == "medicao")
+                     and versao != MI.referencia(m)):
+            return N.enviar(MI.EXPIRADA)
+        resto = mid
     if acao == "rs":                                 # ✍️ Responder automático (só o administrador)
         responder_automatico(resto, msg_id)
         return
@@ -1141,24 +1439,29 @@ def tratar_botao_minuta(acao, resto, msg_id):
     elif acao == "mj":
         MN.perguntar("ajuste_minuta", resto)
     elif acao == "ma":
-        m = ler_minuta(resto)
         if m and marcas_conferir(m.get("texto")):
             mostrar_conferencia(resto, msg_id)
         elif m:
-            m["status"] = "aprovada"
-            gravar_minuta(m)
+            try:
+                MI.aprovar(m)
+                gravar_minuta(m)
+            except ValueError as erro:
+                return N.enviar(str(erro))
             mostrar_minuta(resto, msg_id)
-            sit = str((m.get("conformidade_seinfra") or {}).get("situacao", "")).lower()
-            if sit in ("não conforme", "nao conforme", "com ressalvas") or not sit:
+            sit = str(MI.parecer(m).get("situacao", "")).lower()
+            if not MI.conforme(m):
+                if sit == "conforme":
+                    sit = "com avaliação incompleta"
                 N.enviar("⚠️ O texto foi aprovado, mas "
                        + (f"está <b>{N.esc(sit)}</b> em relação à normativa da SEINFRA" if sit
                           else "<b>não foi conferido</b> com a normativa da SEINFRA")
                        + ". Veja os itens no cartão acima ou toque em 📝 Revisar o texto antes de criar no SEI.", html=True)
     elif acao == "mu":                               # manter o texto do servidor
-        m = ler_minuta(resto)
-        if m:
-            m["versoes"].append({"texto": m["texto"], "em": datetime.now().isoformat(timespec="minutes")})
-            m["texto"], m["status"] = m["texto_usuario"], "aprovada"
+        if m and m.get("texto_usuario"):
+            m.setdefault("versoes", []).append({"texto": m["texto"], "em": datetime.now().isoformat(timespec="minutes")})
+            m["texto"] = m["texto_usuario"]
+            m["modo"] = "redigir"
+            MI.invalidar(m)
             gravar_minuta(m)
             mostrar_minuta(resto, msg_id)
     elif acao == "mx":                               # confirma antes: o botão fica ao lado de 📎 Baixar (agy r3 U1)
@@ -1173,7 +1476,8 @@ def tratar_botao_minuta(acao, resto, msg_id):
             if not MN.cancelar_espera("orientacao_minuta", resto, sei_unidades.ativa()):
                 MN.etapa_encerrada(msg_id)
                 return
-        descartar_minuta(resto)
+        if descartar_minuta(resto) is False:
+            return
         N.editar(msg_id, "✖️ Minuta cancelada." if cancelar else "✖️ Minuta descartada.")
     elif acao == "mf":
         enviar_justificativas(resto)
@@ -1188,31 +1492,38 @@ def tratar_botao_minuta(acao, resto, msg_id):
             arq.write_text(f"{m['tipo']} — processo {m['numero']}\nAssunto: {m.get('assunto', '')}\n\n{m.get('texto', '')}\n"
                            f"{extras}\n", encoding="utf-8")
             N.enviar_arquivo(arq, f"{m['tipo']} · {m['numero']}")
-    elif acao == "ms":                               # criar no SEI: conferência, nível de acesso, confirmação
-        m = ler_minuta(resto)
-        if m and ja_criada_no_sei(m):                # botão de uma mensagem antiga: não cria o documento de novo
-            pass
-        elif m and marcas_conferir(m.get("texto")):
-            mostrar_conferencia(resto, msg_id)
-        elif m:
-            perguntar_nivel_acesso(resto, msg_id)
+    elif acao == "ms":
+        if marcas_conferir(m.get("texto")):
+            return mostrar_conferencia(resto, msg_id)
+        if m.pop("confirmacao_criar", None):
+            gravar_minuta(m)
+        perguntar_nivel_acesso(resto, msg_id)
     elif acao == "mm":
         if (N.ESPERAS.get(N.chat_atual()) or {}).get("acao") == "conf_minuta":
             N.ESPERAS.pop(N.chat_atual(), None)
-        mostrar_minuta(resto, msg_id)
+        mid, _, token = resto.partition(":")
+        if token:
+            m = ler_minuta(mid)
+            if m and (m.get("confirmacao_criar") or {}).get("token") == token:
+                m.pop("confirmacao_criar")
+                gravar_minuta(m)
+        mostrar_minuta(mid, msg_id)
     elif acao == "mk":
-        m = ler_minuta(resto)
-        if not m:                                    # descartada antes do "Sim, criar" (agy r3 A14)
+        mid, _, token = resto.partition(":")
+        m = ler_minuta(mid)
+        if not m:
             N.editar(msg_id, "✖️ Esta minuta foi descartada. Produza o documento de novo pelo cartão do processo.")
             return
-        if m and marcas_conferir(m.get("texto")):
-            mostrar_conferencia(resto, msg_id)
+        if ja_criada_no_sei(m):
             return
-        if m and not m.get("nivel_acesso"):
-            perguntar_nivel_acesso(resto, msg_id)
-            return
+        if marcas_conferir(m.get("texto")):
+            return mostrar_conferencia(mid, msg_id)
+        try:
+            MI.conferir(m, mid.split("_")[0], token, N.chat_atual())
+        except ValueError as erro:
+            return N.enviar(str(erro))
         N.editar(msg_id, "✅ Pedido recebido. O andamento aparece na próxima mensagem.")
-        preparar_no_sei("criar", resto.split("_")[0], resto)
+        preparar_no_sei("criar", mid.split("_")[0], mid, token)
     elif acao == "pe":                               # preparar envio: escolher destino
         sug = destinos_sugeridos(resto)
         linhas = [[N.b(f"📤 {u}", f"pd:{resto}:{u}") for u in sug[i:i + 3]] for i in range(0, len(sug), 3)]
@@ -1323,9 +1634,7 @@ def _gerar_peca(digitos, i, nid):
         m["nome_arvore"] = mod.get("nome_arvore") or "Técnica {numero}"
     if nid and PN.caminho_novo(nid).exists():
         m["novo"] = str(PN.caminho_novo(nid))
-    rv = arq_revisao(digitos)
-    if rv and rv.exists() and (ler_revisao(digitos) or {}).get("concluida_em"):
-        m["revisao_pendencias"] = str(rv)
+    _vincular_revisao(m, digitos)
     gravar_minuta(m)
     if m["numerada"]:
         pedir_numero_peca(m)
@@ -1521,6 +1830,8 @@ def gravar_numero_peca(mid, texto, depois):
                 N.enviar("❔ Não reconheci o número. Mande só o número (ex.: 87, que vira 87/" + str(datetime.now().year)
                          + ") ou no formato 87/2026.")
             return
+    if numero != m.get("numero_peca"):
+        MI.invalidar(m)
     m["numero_peca"] = numero
     if numero and m.get("texto"):                    # texto já pronto: troca o número do título
         linhas = m["texto"].split("\n")
@@ -1555,18 +1866,43 @@ def arq_revisao(digitos):
     return pasta / "revisao_pendencias.json" if pasta else None
 
 
+def _historico_revisao(pasta, digitos):
+    # O histórico acompanha a unidade no disco. Cópias avulsas e testes mantêm seus próprios registros.
+    raiz = sei_unidades.raiz()
+    base = raiz / "estado" if pasta.is_relative_to(raiz / "caixa") else pasta
+    return base / "_revisoes_pendencias" / sei_unidades.ativa() / so_digitos(digitos)
+
+
 def ler_revisao(digitos):
     arq = arq_revisao(digitos)
-    try:
-        return json.loads(arq.read_text(encoding="utf-8")) if arq and arq.exists() else None
-    except Exception:
+    if not arq or arq.is_symlink():
         return None
+    try:
+        if not arq.exists():
+            _, _, marca = pendencias_da_analise(arq.parent, digitos)
+            arq = _historico_revisao(arq.parent, digitos) / (marca + ".json")
+        r = json.loads(arq.read_text(encoding="utf-8"))
+        return r if isinstance(r, dict) else None
+    except (OSError, ValueError, TypeError):
+        return None
+
+
+def _vincular_revisao(m, digitos):
+    arq = arq_revisao(digitos)
+    if arq and _revisao_valida(arq.parent, digitos, ler_revisao(digitos), concluida=True):
+        m["revisao_pendencias"] = str(arq)
 
 
 def gravar_revisao(digitos, r):
     arq = arq_revisao(digitos)
     if arq:
         N._gravar_json_atomico(arq, r, indent=1)
+        marca = str(r.get("pendencias_hash") or "")
+        if re.fullmatch(r"[0-9a-f]{64}", marca):
+            historico = _historico_revisao(arq.parent, digitos)
+            N._gravar_json_atomico(historico / (marca + ".json"), r, indent=1)
+            if r.get("concluida_em") and re.fullmatch(r"[0-9a-f]{12}", str(r.get("conclusao_id") or "")):
+                N._gravar_json_atomico(historico / f"{marca}_{r['conclusao_id']}.json", r, indent=1)
 
 
 def menu_produzir(digitos, msg_id=None):
@@ -1608,14 +1944,42 @@ def menu_produzir(digitos, msg_id=None):
         N.enviar(texto, html=True, botoes=teclado)
 
 
-def pendencias_da_analise(pasta):
+def pendencias_da_analise(pasta, numero=None):
+    from sei_resumo import leitura_de, tem_analise
+    a = json.loads((pasta / "analise.json").read_text(encoding="utf-8"))
+    dados = _evidencias_documentos(pasta)
+    if numero and dados.get("numero") and so_digitos(dados["numero"]) != so_digitos(numero):
+        raise ValueError("Coleta de outro processo.")
+    validar_analise(a, numero=numero, unidade=sei_unidades.ativa(), legado=True, dados=dados)
+    if not tem_analise(pasta) or leitura_de(a) != "completa":
+        raise ValueError("A análise está parcial ou desatualizada.")
+    pend = [x.strip() for x in a["pendencias"]]
+    base = [sei_unidades.ativa(), so_digitos(numero or dados.get("numero", "")), a, dados.get("documentos")]
+    return a, pend, MI.resumo(base)
+
+
+def _revisao_valida(pasta, digitos, r, *, concluida=False):
     try:
-        a = json.loads((pasta / "analise.json").read_text(encoding="utf-8"))
-    except (OSError, ValueError):
-        a = {}
-    pend = [str(x).strip() for x in (a.get("pendencias") or []) if str(x).strip()]
-    pendencias_hash = hashlib.sha256(json.dumps(pend, ensure_ascii=False).encode("utf-8")).hexdigest()
-    return a, pend, pendencias_hash
+        _, pend, marca = pendencias_da_analise(pasta, digitos)
+    except (ValueError, OSError, TypeError):
+        return False
+    if (not r or r.get("pendencias_hash") != marca or not r.get("cartao_id")
+            or r.get("unidade") != sei_unidades.ativa() or so_digitos(r.get("numero", "")) != so_digitos(digitos)
+            or not isinstance(r.get("itens"), list) or not all(isinstance(x, dict) for x in r["itens"])
+            or [x.get("texto") for x in r["itens"]] != pend):
+        return False
+    situacoes = ("mantida", "justificada", "descartada")
+    if concluida and not (r.get("conclusao_id") and r.get("concluida_em")):
+        return False
+    return all(it.get("status") in situacoes or (not concluida and it.get("status") == "pendente")
+               for it in r["itens"])
+
+
+def _pedir_reanalise(digitos):
+    N.enviar("⚠️ Preciso de uma análise completa e atual, com a lista de pendências, antes de sugerir um modelo. "
+             "Refaça a análise e depois abra a revisão.",
+             botoes={"inline_keyboard": [[N.b("🧠 Analisar", f"anl:{digitos}"),
+                                          N.b("🔬 Aprofundar", f"am:{digitos}")]]})
 
 
 def chave_revisao(r):
@@ -1637,9 +2001,7 @@ def trava_revisao(digitos):
 def conferir_cartao_pend(digitos, chave):
     r = ler_revisao(digitos)
     pasta = AN.pasta_do_processo(digitos)
-    if (pasta and r and r.get("cartao_id") and chave == chave_revisao(r)
-            and (pasta / "analise.json").is_file()
-            and r["pendencias_hash"] == pendencias_da_analise(pasta)[2]):
+    if pasta and _revisao_valida(pasta, digitos, r) and chave == chave_revisao(r):
         return r
     N.enviar("⚠️ Esta revisão venceu. Veja a revisão vigente abaixo.")
     _produzir_analise(digitos, (r or {}).get("nid", ""))
@@ -1672,14 +2034,15 @@ def _produzir_analise(digitos, nid):
                          "anexados": [], "criado_em": datetime.now().isoformat(timespec="minutes"), "por": US.nome_de(N.chat_atual())})
         PN.perguntar_analise_novo(nid)
         return
-    a, pend, pendencias_hash = pendencias_da_analise(pasta)
+    try:
+        a, pend, pendencias_hash = pendencias_da_analise(pasta, digitos)
+    except (OSError, ValueError, TypeError):
+        return _pedir_reanalise(digitos)
     analise_em = datetime.fromtimestamp((pasta / "analise.json").stat().st_mtime).isoformat(timespec="minutes")
     r = ler_revisao(digitos)
-    mesma_revisao = r and (r["pendencias_hash"] == pendencias_hash if "pendencias_hash" in r
-                          else (r.get("analise_em") == analise_em
-                                and [it["texto"] for it in r["itens"]] == pend))
-    if not mesma_revisao:
-        r = {"numero": numero, "analise_em": analise_em, "pendencias_hash": pendencias_hash,
+    if not _revisao_valida(pasta, digitos, r):
+        r = {"numero": numero, "unidade": sei_unidades.ativa(), "analise_em": analise_em,
+             "pendencias_hash": pendencias_hash,
              "profundidade": a.get("profundidade", ""),
              "itens": [{"texto": t, "status": "pendente"} for t in pend], "nid": nid}
     if not r.get("cartao_id"):
@@ -1765,7 +2128,11 @@ def marcar_pendencia(digitos, i, status, msg_id=None, justificativa=""):
 
 def fechar_revisao(digitos):
     """Resumo da revisão, registro das justificativas no processo e escolha do modelo."""
-    r = ler_revisao(digitos) or {"itens": []}
+    r = ler_revisao(digitos)
+    pasta = AN.pasta_do_processo(digitos)
+    if (not pasta or not _revisao_valida(pasta, digitos, r)
+            or any(x["status"] == "pendente" for x in r["itens"])):
+        return _pedir_reanalise(digitos)
     grupos = {s: [x for x in r["itens"] if x["status"] == s] for s in ("mantida", "justificada", "descartada")}
     if not r.get("conclusao_id"):
         r["conclusao_id"] = uuid.uuid4().hex[:12]
@@ -1778,7 +2145,7 @@ def fechar_revisao(digitos):
             lista = json.loads(arq.read_text(encoding="utf-8")) if arq.exists() else []
         except (OSError, ValueError):
             lista = []
-        cabecalho = "Pendências revisadas pelo servidor (não exigir de novo):\n"
+        cabecalho = CABECALHO_REVISAO
         correcoes = [c for c in lista if not str(c.get("texto", "")).startswith(cabecalho)]
         if grupos["justificada"] or grupos["descartada"]:
             texto = cabecalho + "\n".join(

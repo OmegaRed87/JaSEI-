@@ -16,6 +16,7 @@ import sei_unidades
 from jasei import analise as AN, antigravity as AG, comandos as CM
 from jasei import contas_claude as CC, cota_claude as Q, nucleo as N, rotinas as RT
 from jasei.ia import catalogo, cotas, historico, piloto
+from dados_analise import cartao
 
 
 ABERTURA = datetime(2026, 12, 9, 22, 30)
@@ -177,8 +178,13 @@ class AceiteFase4(unittest.TestCase):
         numero, = (n for n, pasta in self.pastas.items() if str(pasta) in cmd[2])
         self.execucoes.append((numero, env.get("CLAUDE_CONFIG_DIR"),
                               cmd[cmd.index("--model") + 1], cmd[cmd.index("--effort") + 1]))
-        arq = self.pastas[numero] / "analise.json"
-        N._gravar_json_atomico(arq, {"pedido": f"Pedido de {numero}", "profundidade": "completa"})
+        arq = AN.CLAUDE_PEDIDO.valor["pasta_saida"] / "analise.json"
+        self.assertNotEqual(arq.parent, self.pastas[numero])
+        self.assertIn(str(arq.parent), cmd[2])
+        self.assertEqual(cmd[cmd.index("--permission-mode") + 1], "dontAsk")
+        self.assertIn(f"Write(./{arq.relative_to(cwd)})", cmd[cmd.index("--allowedTools") + 1])
+        self.assertIn(f"Edit(/{cwd}/caixa/**)", cmd[cmd.index("--disallowedTools") + 1])
+        N._gravar_json_atomico(arq, cartao(pedido=f"Pedido de {numero}"))
         os.utime(arq, (self.agora.timestamp(), self.agora.timestamp()))
         return SimpleNamespace(returncode=0, poll=lambda: 0, communicate=lambda **_: (
             json.dumps({"type": "result", "result": "Análise concluída", "total_cost_usd": 0.1}), None))

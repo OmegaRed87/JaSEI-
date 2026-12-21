@@ -9,6 +9,7 @@ from unittest.mock import MagicMock, patch
 from openpyxl import load_workbook
 
 from jasei import analise as AN
+from dados_analise import cartao
 import sei_calculos
 
 
@@ -43,16 +44,18 @@ class TestRevisao14(unittest.TestCase):
             with self.subTest(codigo=codigo, publica=publica, parar=parar), TemporaryDirectory() as tmp:
                 pasta = Path(tmp)
                 anterior = {"profundidade": "completa", "pedido": "Pedido anterior", "pendencias": []}
-                nova = dict(anterior, pedido="Pedido atualizado")
+                nova = cartao(pedido="Pedido atualizado")
                 analise = gravar(pasta, "analise.json", anterior)
                 entrada = gravar(pasta, "calculos_entrada.json", {"pavimento": []})
                 cache = pasta / "conferencia_calculos.xlsx"
 
                 def executar(*args, **kwargs):
+                    destino = AN.CLAUDE_PEDIDO.valor["pasta_saida"]
                     if publica:
-                        gravar(pasta, "analise.json", nova)
-                    gravar(pasta, entrada.name, {"pavimento": [{"via": "Via sintética", "cbr_subleito": 1}]})
-                    cache.write_bytes(b"cache da tentativa")
+                        gravar(destino, "analise.json", nova)
+                    gravar(destino, entrada.name, {"pavimento": [{"via": "Via sintética", "cbr_subleito": 1}]})
+                    (destino / cache.name).write_bytes(b"cache da tentativa")
+                    self.assertEqual(json.loads(analise.read_text()), anterior)
                     return codigo, "saída simulada"
 
                 with (patch.object(AN, "pasta_do_processo", return_value=pasta),
@@ -65,7 +68,11 @@ class TestRevisao14(unittest.TestCase):
                       patch.object(AN.N, "tarefa", SimpleNamespace(prazo_claude=None, nome="", parar=parar))):
                     ok, _ = AN.analisar_processo_agora(NUMERO)
                 self.assertEqual(ok, aceita)
-                self.assertEqual(json.loads(analise.read_text()), nova if aceita else anterior)
+                atual = json.loads(analise.read_text())
+                if aceita:
+                    self.assertEqual({k: atual[k] for k in nova}, nova)
+                else:
+                    self.assertEqual(atual, anterior)
                 self.assertEqual(aplicar.call_count, int(aceita))
                 if not aceita:
                     self.assertEqual(json.loads(entrada.read_text()), {"pavimento": []})

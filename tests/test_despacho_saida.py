@@ -45,7 +45,7 @@ class TestDespachoSaida(unittest.TestCase):
         self.assertEqual((cartao[0], thread[0]), ("enviar", "em_thread"))
         acoes = [b["callback_data"] for linha in cartao.kwargs["botoes"]["inline_keyboard"] for b in linha]
         self.assertIn(f"dl:{self.digitos}:4", acoes)
-        self.assertIn(f"sg:{self.digitos}:4", acoes)
+        self.assertIn(f"sg:{self.digitos}:12345843", acoes)
 
         RD.abrir_despacho_de_saida(self.digitos, self.mid_origem)
         origem = RD.ler_minuta(self.mid_origem)
@@ -120,6 +120,7 @@ class TestDespachoSaida(unittest.TestCase):
     def test_redacao_pronta_cria_automaticamente_ou_pede_conferencia(self):
         self.criar_origem("termo")
         m = self.abrir_despacho()
+        (self.pasta / "dados.json").write_text('{"numero":"26180000000001","restrito":false}', encoding="utf-8")
         tipos = self.pasta / "tipos.json"
         tipos.write_text('{"tipos": ["Despacho"]}', encoding="utf-8")
         for texto in ("Ao interessado ([CONFERIR: e-mail do interessado]).", "Ao interessado (teste@example.invalid)."):
@@ -127,7 +128,10 @@ class TestDespachoSaida(unittest.TestCase):
                     patch.object(RD.AN, "pasta_do_processo", return_value=self.pasta), \
                     patch.object(RD, "ARQ_TIPOS_DOCUMENTO", tipos):
                 self.chamadas.reset_mock()
-                RD.gravar_minuta({**m, "texto": texto})
+                minuta = {**m, "texto": texto, "conformidade_seinfra": {
+                    "situacao": "conforme", "itens": [{"criterio": "Dados", "situacao": "conforme"}]}}
+                RD.MI.avaliar(minuta)
+                RD.gravar_minuta(minuta)
 
                 RD.responder_depois_de_redigir(m["id"])
 
@@ -137,5 +141,6 @@ class TestDespachoSaida(unittest.TestCase):
                     self.assertIn("itens marcados para conferir", self.chamadas.enviar.call_args.args[0])
                 else:
                     self.chamadas.em_thread.assert_called_once_with(RD.RT.depois_da_tarefa, RD.preparar_no_sei,
-                                                                    "criar", self.digitos, m["id"])
+                                                                    "criar", self.digitos, m["id"],
+                                                                    RD.ler_minuta(m["id"])["confirmacao_criar"]["token"])
                     self.assertEqual(RD.ler_minuta(m["id"])["status"], "aprovada")

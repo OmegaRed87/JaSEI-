@@ -29,6 +29,7 @@ __pycache__/
 /unidades/*/estado/
 /unidades/*/envios/
 /unidades/*/minutas/
+/unidades/*/medicoes/
 /unidades/*/relatorios/
 !/tests/
 !/scripts/

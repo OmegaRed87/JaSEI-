@@ -8,8 +8,6 @@ import openpyxl
 import sei_goinfra_comp as g
 import sei_tabelas
 
-REAL = Path("/tmp/claude-1000/-home-gustavo/8176f1ba-b97d-4d2c-8592-ce058aeeec95/scratchpad/tab-goinfra")
-
 
 def _civil(caminho):
     """Dois serviços civis sintéticos: 20100 (só mão de obra, código numérico) e 180305 (B + C, insumo '0004')."""
@@ -234,9 +232,12 @@ class TestGoinfraComp(unittest.TestCase):
         g._arq("infra", "2024-10").write_text(__import__("json").dumps(d), encoding="utf-8")
         self.assertTrue(any("BDI" in a for a in g.abrir("infra", "2024-10", "41871")["alertas"]))
 
-    @unittest.skipUnless((REAL / "c2/GOINFRA_CIVIL_2026_04_ONE_COM.xlsx").exists(), "sem o relatório real")
     def test_real_civil_020100(self):
-        g.indexar(REAL / "c2/GOINFRA_CIVIL_2026_04_ONE_COM.xlsx", "civil", "2026-04", "onerado")
+        arquivo, motivo = g._localizar("civil", "2026-04", "onerado")
+        if arquivo is None:
+            self.skipTest(motivo)
+        indice, motivo = g.garantir("civil", "2026-04", "onerado")
+        self.assertIsNotNone(indice, motivo)
         c = g.abrir("civil", "2026-04", "020100")
         self.assertEqual((c["total"], c["oficial"], c["alertas"]), (5.34, 5.34, []))
 

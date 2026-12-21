@@ -13,6 +13,7 @@ import sei_unidades
 from ferramentas import pedido_curto
 from jasei import analise as AN, nucleo as N, rotinas as RT
 from jasei.ia import catalogo, cotas, piloto
+from dados_analise import cartao
 
 
 DIA = datetime(2026, 12, 13)
@@ -84,7 +85,7 @@ class QueimaDiurnaTests(unittest.TestCase):
              "semana_vira": vira, "lido_em": self.agora}, **campos)
 
     def coletado(self, numero, *, em_caixa=True, **dados):
-        pasta = self.base / "coletas" / sei_unidades.ativa() / numero
+        pasta = sei_unidades.raiz() / "caixa" / DIA.date().isoformat() / numero
         pasta.mkdir(parents=True, exist_ok=True)
         N._gravar_json_atomico(pasta / "dados.json", {"numero": numero, "em_caixa": em_caixa, **dados})
         (pasta / "para_analise.txt").write_text("Coleta local.", encoding="utf-8")
@@ -93,7 +94,7 @@ class QueimaDiurnaTests(unittest.TestCase):
 
     def publicar(self, pasta, profundidade="completa"):
         arq = pasta / "analise.json"
-        N._gravar_json_atomico(arq, {"pedido": "Analisar o projeto", "profundidade": profundidade})
+        N._gravar_json_atomico(arq, cartao(pedido="Analisar o projeto", profundidade=profundidade))
         os.utime(arq, (self.agora.timestamp(), self.agora.timestamp()))
 
     def passagem(self):
@@ -226,7 +227,7 @@ class QueimaDiurnaTests(unittest.TestCase):
 
         def analisar(*args, **kwargs):
             executados.append(("analise", AN.CLAUDE_PEDIDO.valor["piloto"]["conta"]))
-            self.publicar(pasta)
+            self.publicar(AN.CLAUDE_PEDIDO.valor["pasta_saida"])
             return 0, "ok"
 
         self.trocar(AN, "executar_arquivos_avulsos", side_effect=avulsa)

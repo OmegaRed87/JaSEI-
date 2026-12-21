@@ -23,10 +23,54 @@ from datetime import date, datetime, timedelta
 from pathlib import Path
 
 import jasei.nucleo as N  # noqa: E402,F401
+from jasei import anexos
 import jasei.dom as D  # noqa: E402,F401
 import jasei.unidades.gercon as G  # noqa: E402,F401
 import jasei.relatorios as R  # noqa: E402,F401
 import jasei.pergunte as PG  # noqa: E402,F401
+
+
+def _cartao_portal(pasta, pedido, previa, agora):
+    import sei_portal
+    lembrete = pedido.get("avisado_admin")
+    p = pedido["requerimento"]
+    projetos = p["projetos"] + ([p["outro_projeto"]] if p["outro_projeto"] else [])
+    arquivos = pedido["arquivos"]
+    total_mb = f"{sum(a['tamanho'] for a in arquivos.values()) / 2**20:.2f}".replace(".", ",")
+    doc = "CPF" if p["natureza"] == "fisica" else "CNPJ"
+    linhas = [
+        f"🌐 <b>{'⏰ Lembrete — ' if lembrete else ''}Pedido do portal aguardando sua aprovação</b>",
+        "",
+        f"<b>Empreendimento:</b> {N.esc(p['empreendimento'])}",
+        f"<b>Requerente:</b> {N.esc(p['nome'])} ({doc} {N.esc(p['doc'])}, pessoa {N.esc(p['natureza'])})",
+        f"<b>Representante:</b> {N.esc(p['representante'])} (CPF {N.esc(p['docRep'])})",
+        f"<b>E-mail:</b> {N.esc(p['email'])}",
+        f"<b>Telefone:</b> {N.esc(p['telefone'] or '—')}",
+        f"<b>Tipo / modalidade / licença:</b> {N.esc(p['tipo'])} / {N.esc(p['modalidade'] or '—')} / {N.esc(p['licenca'])}",
+        f"<b>Projetos:</b> {N.esc(', '.join(projetos))}",
+        f"<b>Arquivos:</b> {N.esc(len(arquivos))} ({N.esc(total_mb)} MB)",
+        f"<b>IP:</b> {N.esc(pedido.get('ip'))}",
+        f"<b>Protocolo:</b> {N.esc(pasta.name.upper())}",
+        f"<b>Processo público na GEREST</b> · {N.esc(previa['tipo_processo'])}\n{N.esc(previa['especificacao'])}",
+        *anexos.linhas_previa(previa, N.esc),
+        "Confira cada arquivo e nível de acesso. A aprovação abre o processo e envia o número por e-mail "
+        "após a confirmação de todos os anexos. A recusa arquiva o pedido.",
+    ]
+    chave = f"{pasta.name}:{previa['versao_portal'][:20]}"
+    pendente = next((i for i, d in enumerate(previa["classificacao"], 1)
+                     if d.get("nivel") not in anexos.NIVEIS), None)
+    revisar = N.b("🔒 Rever níveis", f"ptl:nv:{chave}:{pendente or 1}")
+    recusar = N.b("❌ Recusar", f"ptl:no:{pasta.name}")
+    if pendente:
+        linhas.append(f"🔒 Escolha o nível do arquivo {pendente} para liberar a aprovação.")
+        teclado = [[revisar, recusar]]
+    else:
+        teclado = [[N.b("✅ Abrir no SEI", f"ptl:ok:{chave}"), recusar], [revisar]]
+    if PN.enviar_previa(linhas, {"inline_keyboard": teclado}, chat=N.CHAT_ID):
+        try:
+            sei_portal.anotar(pasta, avisado_admin=True, avisado_admin_em=agora.isoformat(timespec="seconds"))
+        except FileNotFoundError:
+            pass  # o administrador pode ter recusado por um cartão anterior
 
 
 def portal_relogio(agora):
@@ -48,33 +92,15 @@ def portal_relogio(agora):
                 ultimo_aviso = pedido.get("avisado_admin_em") or pedido["recebido_em"]
                 if agora - datetime.fromisoformat(ultimo_aviso) <= timedelta(hours=24):
                     continue
-            p = pedido["requerimento"]
-            projetos = p["projetos"] + ([p["outro_projeto"]] if p["outro_projeto"] else [])
-            arquivos = pedido["arquivos"]
-            total_mb = f"{sum(a['tamanho'] for a in arquivos.values()) / 2**20:.2f}".replace(".", ",")
-            doc = "CPF" if p["natureza"] == "fisica" else "CNPJ"
-            linhas = [
-                f"🌐 <b>{'⏰ Lembrete — ' if lembrete else ''}Pedido do portal aguardando sua aprovação</b>",
-                "",
-                f"<b>Empreendimento:</b> {N.esc(p['empreendimento'])}",
-                f"<b>Requerente:</b> {N.esc(p['nome'])} ({doc} {N.esc(p['doc'])}, pessoa {N.esc(p['natureza'])})",
-                f"<b>Representante:</b> {N.esc(p['representante'])} (CPF {N.esc(p['docRep'])})",
-                f"<b>E-mail:</b> {N.esc(p['email'])}",
-                f"<b>Telefone:</b> {N.esc(p['telefone'] or '—')}",
-                f"<b>Tipo / modalidade / licença:</b> {N.esc(p['tipo'])} / {N.esc(p['modalidade'] or '—')} / {N.esc(p['licenca'])}",
-                f"<b>Projetos:</b> {N.esc(', '.join(projetos))}",
-                f"<b>Arquivos:</b> {N.esc(len(arquivos))} ({N.esc(total_mb)} MB)",
-                f"<b>IP:</b> {N.esc(pedido.get('ip'))}",
-                f"<b>Protocolo:</b> {N.esc(pasta.name.upper())}",
-                "Nada foi aberto no SEI. ✅ abre o processo e manda o número por e-mail; ❌ recusa (os arquivos ficam em portal/recusados/).",
-            ]
-            botoes = {"inline_keyboard": [[N.b("✅ Abrir no SEI", f"ptl:ok:{pasta.name}"),
-                                           N.b("❌ Recusar", f"ptl:no:{pasta.name}")]]}
-            N.enviar("\n".join(linhas), html=True, chat=N.CHAT_ID, botoes=botoes, enriquecer=False)
             try:
-                sei_portal.anotar(pasta, avisado_admin=True, avisado_admin_em=agora.isoformat(timespec="seconds"))
-            except FileNotFoundError:  # o administrador pode ter recusado por um cartão anterior
+                arq = sei_portal.preparar_abertura(pasta)
+                previa = json.loads(arq.read_text(encoding="utf-8"))
+            except (OSError, ValueError, KeyError, RuntimeError) as erro:
+                sei_portal.anotar(pasta, estado="conferir")
+                N.enviar(f"⚠️ Confira o pedido do portal {pasta.name}. {N.esc(str(erro))}",
+                         html=True, chat=N.CHAT_ID)
                 continue
+            _cartao_portal(pasta, pedido, previa, agora)
         if pedido.get("estado") == "aguardando_analista" and not pedido.get("avisado"):
             sei_portal.anotar(pasta, avisado=True)
             r = pedido["requerimento"]
@@ -82,13 +108,12 @@ def portal_relogio(agora):
                    f"original nº <code>{N.esc(r['processo'])}</code>, {N.plural(len(pedido['arquivos']), 'arquivo', 'arquivos')}. "
                    "Não juntei nada: confira o processo original. Os arquivos estão em "
                    f"<code>portal/fila/{pasta.name}</code>.", html=True, chat=N.CHAT_ID)
-        if (pedido.get("estado") == "iniciando" and not pedido.get("avisado_iniciando")
+        if (pedido.get("estado") in ("iniciando", "conferir") and not pedido.get("avisado_iniciando")
                 and "portal" not in N.tarefa.nome.lower()):     # ficou "iniciando" e a abertura não está rodando
             sei_portal.anotar(pasta, avisado_iniciando=True)
             r = pedido["requerimento"]
-            N.enviar(f"⚠️ <b>Pedido do portal parado no meio da abertura</b>: {N.esc(r['empreendimento'])}. Parei quando o "
-                   "processo estava sendo criado no SEI, então não sei se ele chegou a existir. Confira no SEI: se foi "
-                   "criado, anote o número; se não foi, o pedido pode voltar para a fila. Os arquivos estão em "
+            N.enviar(f"⚠️ <b>Pedido do portal parado no meio da abertura</b>: {N.esc(r['empreendimento'])}. "
+                   "Confira o número do processo e os anexos no SEI. A retomada automática está suspensa. Os arquivos estão em "
                    f"<code>portal/fila/{pasta.name}</code>.", html=True, chat=N.CHAT_ID)
     if N.tarefa.ocupada() or RT.ROTINA.get("em_curso") or R.varredura_em_curso():
         return
@@ -97,12 +122,51 @@ def portal_relogio(agora):
         N.em_thread(abrir_pedido_do_portal, pasta)
 
 
+def _nivel_portal(ident, dados, msg_id):
+    """Percorre a prévia de um pedido ainda pendente e exige nova aprovação após cada ajuste."""
+    import sei_portal
+    partes = dados.split(":")
+    if len(partes) not in (2, 3) or not re.fullmatch(r"[0-9]{1,4}", partes[1]):
+        return
+    versao, indice = partes[0], int(partes[1])
+    escolha = None
+    if len(partes) == 3:
+        if partes[2] not in ("0", "1", "2"):
+            return
+        escolha = (indice, anexos.NIVEIS[int(partes[2])], N.chat_atual())
+    previa = sei_portal.rever_niveis(ident, versao, escolha=escolha)
+    if not previa:
+        return N.editar(msg_id, "Este cartão venceu. Confira a prévia mais recente.")
+    docs = previa["classificacao"]
+    if escolha or indice == 0:
+        pasta = sei_portal.PASTA / "fila" / ident
+        N.editar(msg_id, "Confira a prévia completa antes de aprovar a abertura.")
+        _cartao_portal(pasta, sei_portal.ler_pedido(pasta), previa, datetime.now())
+        return
+    if not 1 <= indice <= len(docs):
+        return
+    doc = docs[indice - 1]
+    chave = f"ptl:nv:{ident}:{versao}"
+    botoes = [[N.b(nome, f"{chave}:{indice}:{i}") for i, nome in enumerate(anexos.NIVEIS)]]
+    voltar = [N.b("◀️ Anterior", f"{chave}:{indice-1}")] if indice > 1 else []
+    seguir = [N.b("Próximo ▶️", f"{chave}:{indice+1}")] if indice < len(docs) else []
+    botoes.append(voltar + [N.b("Ver prévia", f"{chave}:0")] + seguir)
+    texto = (f"🔒 <b>Arquivo {indice} de {len(docs)}</b> · {N.esc(doc['arquivo'])}\n"
+             f"{N.esc(doc['tipo_sei'])} · {N.esc(doc.get('nome_arvore'))}\n"
+             f"Nível atual · {N.esc(doc.get('nivel') or 'a definir')} · {N.esc(doc.get('motivo_nivel'))}\n"
+             "A escolha atualiza a prévia. A abertura depende da sua aprovação.")
+    N.editar(msg_id, texto, botoes={"inline_keyboard": botoes}, enriquecer=False)
+
+
 def decidir_portal(resto, msg_id):
     """Registra a decisão do administrador e retira os botões do cartão."""
     import sei_portal
-    acao, _, ident = resto.partition(":")
+    acao, _, dados = resto.partition(":")
+    ident, _, versao = dados.partition(":")
+    if acao == "nv":
+        return _nivel_portal(ident, versao, msg_id)
     texto = "Este pedido já foi decidido ou não existe mais."
-    if acao == "ok" and sei_portal.aprovar(ident, N.chat_atual()) is not None:
+    if acao == "ok" and sei_portal.aprovar(ident, N.chat_atual(), versao) is not None:
         texto = "✅ Aprovado. Abro o processo no SEI assim que o robô estiver livre."
     elif acao == "no" and sei_portal.recusar(ident, N.chat_atual()) is not None:
         texto = f"❌ Recusado. Nada foi aberto; os arquivos estão em portal/recusados/{ident}."
@@ -115,6 +179,8 @@ def abrir_pedido_do_portal(pasta):
     import sei_portal
     with sei_unidades.usar(sei_unidades.PADRAO):                # os pedidos do portal são da GEREST
         pedido = sei_portal.ler_pedido(pasta)
+        if pedido.get("estado") != "recebido":
+            return
         nome = pedido["requerimento"]["empreendimento"]
         sessao = SC.sessao_para_tarefa()               # entra sozinho também sem aba logada (código 3)
         if sessao != 0:
@@ -130,39 +196,42 @@ def abrir_pedido_do_portal(pasta):
             painel.concluir("O robô ficou ocupado; abro este pedido em seguida.", "⏳")
             return
         try:
-            sei_portal.anotar(pasta, tentativas=pedido.get("tentativas", 0) + 1, avisado_sessao=False)
+            pedido = sei_portal.reservar_abertura(pasta)
+            if pedido is None:
+                painel.concluir("A abertura precisa de uma aprovação vigente.", "⚠️")
+                return
             arq = sei_portal.preparar_abertura(pasta)
             novo = json.loads(arq.read_text(encoding="utf-8"))
             numero = novo.get("numero", "")
             if not numero:
-                # "iniciando" até o número ficar anotado: se o robô cair entre o Salvar e a anotação, o pedido não
-                # volta sozinho para a fila (só "recebido" volta) e um servidor confere no SEI se o processo existe
-                sei_portal.anotar(pasta, estado="iniciando")
                 r = PN.rodar_preparar(["iniciar", str(arq)], painel, 0.0, 0.1)
-                if not r.get("ok"):
-                    # pode ter sido criado: não repetir sozinho; senão nada foi criado e o pedido volta para a fila
-                    sei_portal.anotar(pasta, estado="conferir" if "número do processo" in r.get("mensagem", "")
-                                      else "recebido")
+                novo = json.loads(arq.read_text(encoding="utf-8"))
+                if (not r.get("ok") or not r.get("numero") or novo.get("numero") != r["numero"]
+                        or (novo.get("recibo_abertura") or {}).get("numero") != r["numero"]):
+                    repetir = (not r.get("ok") and r.get("sem_gravacao") is True and not r.get("incerto")
+                               and not novo.get("pendente_sei") and not novo.get("numero")
+                               and pedido.get("tentativas", 0) < sei_portal.MAX_TENTATIVAS)
+                    sei_portal.anotar(pasta, estado="recebido" if repetir else "conferir")
                     painel.concluir(N.esc(r.get("mensagem") or "A criação não terminou.")
+                                    + ("" if repetir else " Confira no SEI. Suspendi as tentativas.")
                                     + f"\nPedido em <code>portal/fila/{pasta.name}</code>.", "⚠️")
                     SC.avisar_erro_admin(1, [r.get("mensagem", "")])
                     return
                 numero = r["numero"]
-                novo = json.loads(arq.read_text(encoding="utf-8"))
-                novo["numero"] = numero
-                N._gravar_json_atomico(arq, novo, indent=1)
-                sei_portal.anotar(pasta, processo_sei=numero, estado="recebido")   # número anotado: pode seguir e repetir
+                sei_portal.anotar(pasta, processo_sei=numero)
                 N.registrar("processo novo (portal)", numero)
             painel.atualizar(0.1, etapa=f"Processo {numero} criado. Incluindo os documentos…", forcar=True)
             r = PN.rodar_preparar(["externo", numero, str(arq)], painel, 0.1, 0.9)
             novo = json.loads(arq.read_text(encoding="utf-8"))
-            faltam = len(novo["classificacao"]) - len(novo.get("anexados") or [])
-            if faltam:
+            faltam = len(novo["classificacao"]) - len(anexos.comprovados(novo))
+            if faltam or not r.get("ok") or novo.get("pendente_sei") or r.get("incerto"):
+                repetir = (faltam and r.get("seguro_retomar") is True and not r.get("incerto")
+                           and not novo.get("pendente_sei") and pedido["tentativas"] < sei_portal.MAX_TENTATIVAS)
+                sei_portal.anotar(pasta, estado="recebido" if repetir else "conferir")
                 painel.concluir(f"Processo <b>{numero}</b> criado pelo portal ({N.esc(nome)}), mas "
-                                f"{N.plural(faltam, 'documento ficou', 'documentos ficaram')} de fora: {N.esc(r.get('mensagem', ''))} "
-                                + ("Tento de novo em seguida" if pedido.get("tentativas", 0) + 1 < sei_portal.MAX_TENTATIVAS
-                                   else f"Parei de tentar (pedido em <code>portal/fila/{pasta.name}</code>)")
-                                + "; o requerente só recebe o número com tudo incluído.", "⚠️")
+                                f"faltam confirmações de inclusão. {N.esc(r.get('mensagem', ''))} "
+                                + ("Tento de novo em seguida." if repetir else "Confira os anexos no SEI.")
+                                + " O requerente só recebe o número com tudo incluído.", "⚠️")
                 return
             pedido = sei_portal.ler_pedido(pasta)
             try:
@@ -174,15 +243,14 @@ def abrir_pedido_do_portal(pasta):
                 correio = str(e)[:200] or type(e).__name__
             sei_portal.anotar(pasta, email="enviado" if not correio else f"não enviado: {correio}")
             sei_portal.concluir(pasta, numero)
-            trocados = [d["arquivo"] for d in r.get("documentos") or [] if d.get("tipo_trocado")]
             final = [f"Processo <b>{numero}</b> aberto na GEREST pelo portal: {N.esc(nome)}, "
                      f"{N.plural(len(novo['classificacao']), 'documento', 'documentos')}. <b>Nada foi assinado nem tramitado.</b>"]
             final.append("📧 Número enviado ao requerente por e-mail." if not correio else
                          f"⚠️ O e-mail ao requerente ({N.esc(pedido['requerimento']['email'])}) não saiu: {N.esc(correio)}")
-            if trocados:
-                final.append(f"⚠️ {N.plural(len(trocados), 'documento entrou', 'documentos entraram')} com o tipo genérico do SEI.")
             painel.concluir("\n".join(final), "✅" if not correio else "⚠️")
         except Exception as e:
+            if pasta.is_dir() and sei_portal.ler_pedido(pasta).get("estado") == "iniciando":
+                sei_portal.anotar(pasta, estado="conferir")
             N.evento("erro", onde="abrir_pedido_do_portal", erro=repr(e)[:300])
             painel.concluir(f"A abertura do pedido do portal ({N.esc(nome)}) parou: {N.esc(repr(e)[:200])}", "⚠️")
         finally:

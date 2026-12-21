@@ -362,6 +362,43 @@ class TestComposicaoEdificacao(unittest.TestCase):
         self.assertEqual({d["id"] for d in reuso["decisoes_origem"]},
                          {d["id"] for d in resultado["decididos"]})
 
+    def test_insumo_exato_sugere_instalacao_sem_precificar(self):
+        material = self.servico_de("s1", "Placa de cerâmica")
+        r = C.resolver_grupo("202600000000001", [material], self.catalogo, self.rev,
+                             origem_recurso={"tipo": "nao_confirmado"})
+        decisao, = r["decididos"]
+        self.assertTrue(decisao["exige_confirmacao"])
+        ref, = decisao["alternativas_sinapi"]
+        self.assertEqual((ref["insumo_identificado"], ref["codigo"]), ("10", "100"))
+        self.assertIn("instalação", decisao["motivo"])
+        self.assertEqual(r["itens"][0]["custos"], dict.fromkeys(REGIMES))
+        self.assertTrue(r["cotacoes"])
+        self.executor.assert_not_called()
+
+    def test_insumo_nao_sugere_composicao_de_outra_unidade(self):
+        material = self.servico_de("s1", "Placa 0,20 × 0,20 m", "pç")
+        r = C.resolver_grupo("202600000000001", [material], self.catalogo, self.rev)
+        self.assertNotIn("alternativas_sinapi", r["decididos"][0])
+
+    def test_sinapi_sem_preco_busca_goinfra_com_recurso_municipal(self):
+        s = self.servico
+        T._gravar_indice("SINAPI", MES, {
+            r: {"composicao": {"300": [0, s["descricao"], s["un"]]}} for r in REGIMES})
+        T._gravar_indice("GOINFRA_CIVIS", MES, {
+            r: {"servico": {"020001": [20, s["descricao"], s["un"]]}} for r in REGIMES})
+        preparar_catalogo(self.catalogo, [], {"SINAPI": MES, "GOINFRA_CIVIS": MES})
+        for tipo in ("sem_uniao", "misto"):
+            r = C.resolver_grupo("202600000000001", [s], self.catalogo, self.rev, origem_recurso={"tipo": tipo})
+            item, = r["itens"]
+            if tipo == "sem_uniao":
+                self.assertEqual(item["referencia"]["fonte"], "GOINFRA_CIVIS")
+                self.assertEqual(item["referencia"]["consulta_anterior"]["codigo"], "300")
+                self.assertEqual(r["decididos"][0]["tipo_normativo"], "adequacao_fonte")
+                self.assertFalse(r["cotacoes"])
+            else:
+                self.assertEqual(item["referencia"]["fonte"], "SINAPI")
+                self.assertTrue(r["cotacoes"])
+
     def test_fonte_local_so_entra_com_recurso_municipal_e_justificativa(self):
         s = self.servico
         T._gravar_indice("GOINFRA_CIVIS", MES, {

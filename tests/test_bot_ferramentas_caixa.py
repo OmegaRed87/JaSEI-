@@ -18,7 +18,9 @@ class FerramentasCaixaTests(unittest.TestCase):
         arq = Path(self.tmp.name) / "usuarios.json"
         arq.write_text(json.dumps({"usuarios": {}, "recusados": [], "convites": {}}), encoding="utf-8")
         self.patches = [patch.object(U, "BASE", Path(self.tmp.name)), patch.object(US, "ARQ_USUARIOS", arq),
-                        patch.object(sei_bot.N, "CHAT_ID", 999)]
+                        patch.object(sei_bot.N, "CHAT_ID", 999),
+                        patch.object(sei_bot.N, "ATUAL", SimpleNamespace(chat=123)),
+                        patch.object(US, "unidades_do_chat", side_effect=lambda chat: [U.ativa()] if chat == 123 else [])]
         for p in self.patches:
             p.start()
 

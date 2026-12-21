@@ -9,6 +9,10 @@ from unittest import mock
 import sei_montagem as M
 
 
+def levantamento():
+    return {"gap": {"trechos": [{"de": "PV 1", "para": "PV 2", "comp": 10}]}}
+
+
 class Base(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
@@ -76,7 +80,7 @@ class TestRevisaoNaoApaga(Base):
         return M.estado_obra("2")
 
     def test_revisar_preserva_info_e_aprovada_nova(self):
-        est = self._rodar(lambda: M.revisar("2", [], lev={"gap": {}}))
+        est = self._rodar(lambda: M.revisar("2", [], lev=levantamento()))
         self.assertEqual(est["rev"], 2)
         self.assertEqual(est["info"], {"prazo": 12})
         self.assertEqual(est["aprovada"], {"onerado": {"arquivo": "/nova.xlsx"}})
@@ -89,12 +93,12 @@ class TestRevisaoNaoApaga(Base):
                 mock.patch.object(M, "_comparativo", lambda *a, **k: []), \
                 mock.patch.object(M, "_resultado", lambda *a, **k: {}):
             M.gravar_estado_obra("3", {"rev": 1, "ultima": {k: "/x" for k in M.PAPEIS}, "aprovada": usada})
-            M.revisar("3", [], lev={"gap": {}})
+            M.revisar("3", [], lev=levantamento())
         self.assertNotIn("aprovada", M.estado_obra("3"))
 
     def test_montar_preserva_aprovada_nova(self):
         est = self._rodar(lambda: M.montar_orcamento("2", [], {p: "/m" for p in M.PAPEIS}, "X", 1,
-                                                     lev={"gap": {}}))
+                                                     lev=levantamento()))
         self.assertEqual(est["info"], {"prazo": 12})
         self.assertEqual(est["aprovada"], {"onerado": {"arquivo": "/nova.xlsx"}})
 

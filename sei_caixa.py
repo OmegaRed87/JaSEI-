@@ -139,7 +139,8 @@ MAX_DOCS_PARA_ANALISE = 10      # limite de documentos no para_analise.txt
 MAX_CHARS_DOC_ANALISE = 20000   # corpo de cada documento no para_analise.txt (o resto fica em documentos/); o Read lê 2.000 linhas por vez
 DIAS_PARADO = 30                # processo sem andamento há mais que isto é "parado"
 VERIFICAR_PARADOS_A_CADA_DIAS = 3   # parados conferidos há menos que isto não são reabertos na varredura rápida
-COMPLETA_A_CADA_DIAS = 7        # a cada N dias a varredura vira completa (marca de completa; desde 2026-11-26.13 abre só quem se mexeu)
+COMPLETA_A_CADA_DIAS = 7        # a cada N dias a varredura vira completa
+RECONFERIR_ANTIGOS = 3          # teto adicional por completa, só entre os parados há mais de uma semana
 RELER_PENDENTES_HORAS = 168     # processo SEM andamento: documentos que não abriram são tentados de novo 1x por semana
 # (com andamento, são tentados sempre; documento de outra unidade que é assinado gera o andamento "Assinado Documento")
 MAX_PAGINAS_HISTORICO = 40      # páginas do histórico completo (100 andamentos cada)
@@ -830,14 +831,18 @@ def registro_basico(it, unidade):
                 marcadores.append(rotulo)
         if "restrit" in tudo or "sigilos" in tudo:
             restrito = True
-    atrib = re.search(r"\((m\d+)\)\s*$", it.get("linha", ""))
+    linha = it.get("linha") or ""
+    atrib = re.search(r"\((m\d+)\)\s*$", linha, re.I)
+    listado = bool(linha.strip()) and it.get("coluna") != "(informado)"
+    agora = datetime.now()
     return {"numero": it["numero"], "unidade": unidade, "coluna": it.get("coluna", ""),
-            "atribuido_a": atrib.group(1) if atrib else "",
+            **({"atribuido_a": atrib.group(1).lower() if atrib else "",
+                "listado_em": agora.isoformat(timespec="seconds")} if listado else {}),
             "tipo": it.get("tipo", ""), "especificacao": it.get("especificacao", ""),
             "marcadores": marcadores, "restrito": restrito,
             "nao_visualizado": it.get("nao_visualizado", False),
-            "linha_lista": it.get("linha", ""),
-            "coletado_em": datetime.now().isoformat(timespec="minutes"), "observacao": ""}
+            "linha_lista": linha,
+            "coletado_em": agora.isoformat(timespec="minutes"), "observacao": ""}
 
 
 # ------------------------------------------------------------ PROCESSO
@@ -1702,6 +1707,7 @@ def ocr_das_paginas(pdf, indices, segundos=OCR_SEGUNDOS, chave=None):
 
 
 OCR_ADIADO = "[OCR adiado na coleta leve]"
+OCR_SEM_SALDO = "[OCR adiado por limite de tempo]"
 
 
 @medir_etapa("texto_pdf")
@@ -1728,6 +1734,8 @@ def pdf_para_texto(dados, *, leve=False):
                     r = _ocr_com_saldo(pdf, vazias, chave=hashlib.sha1(dados).hexdigest())
                     if r is not None:
                         (ocr, parou), tentou = r, True
+                    else:
+                        avisos.append(OCR_SEM_SALDO)
                 texto = "\n\n".join(f"--- página {i}{' (OCR)' if ocr.get(i - 1) else ''} ---\n{ocr.get(i - 1) or t}"
                                     for i, t in enumerate(paginas, 1))
                 if grandes:
@@ -1920,7 +1928,7 @@ def pdf_com_ocr_pendente(t):
     if not t or t.get("tipo") != "pdf":
         return False
     texto = t.get("texto", "")
-    return texto.startswith(OCR_ADIADO) or ("[ocr parou" in texto[:600].lower() and ocr_disponivel())
+    return texto.startswith((OCR_ADIADO, OCR_SEM_SALDO)) or ("[ocr parou" in texto[:600].lower() and ocr_disponivel())
 
 
 def pdf_local(t):
@@ -1939,7 +1947,7 @@ def cache_valido(t, *, leve=False):
     tipo, texto = t.get("tipo"), t.get("texto", "").lower()
     if t.get("conversao_pendente"):
         return leve
-    if leve and tipo == "pdf" and (t.get("texto", "").startswith(OCR_ADIADO) or "[ocr parou" in texto[:600]):
+    if leve and tipo == "pdf" and (t.get("texto", "").startswith((OCR_ADIADO, OCR_SEM_SALDO)) or "[ocr parou" in texto[:600]):
         return True                         # 2026-11-30: conserva o texto parcial do OCR já feito
     if pdf_com_ocr_pendente(t):
         try:
@@ -2008,9 +2016,25 @@ def completar_ocr_local(docs):
     return falhas
 
 
-def tem_ocr_local_pendente(docs):
+def _ocr_processo_pendente(texto):
+    """Inclui as páginas que ficaram sem tempo antes mesmo de iniciar o OCR."""
+    cabecalho = texto[:600]
+    return ("[OCR parou" in cabecalho or
+            ("[OCR tentado" not in cabecalho and "[Texto das páginas marcadas (OCR)" not in cabecalho
+             and SEM_TEXTO in texto and re.search(r"^--- página \d+ do PDF ---\n" + re.escape(SEM_TEXTO),
+                                                 texto, re.M) is not None))
+
+
+def tem_ocr_local_pendente(docs, numero=None):
     """Verifica se algum PDF da última coleta ainda pode retomar o OCR pelo cache."""
+    pdf_processo = numero and (BASE / "cache_pdf" / f"{slug(numero)}.pdf").is_file()
     for doc in docs:
+        if pdf_processo and doc.get("tipo") in ("pdf_processo", "digitalizado") and doc.get("id"):
+            pendente = doc.get("ocr_pendente")
+            if pendente is None:  # registro antigo, sem o campo calculado na gravação
+                pendente = _ocr_processo_pendente((ler_cache(doc["id"]) or {}).get("texto", ""))
+            if pendente and ocr_disponivel() and not documento_editavel(doc):
+                return True
         if doc.get("tipo") != "pdf" or not (doc.get("original") or doc.get("previa")) or documento_editavel(doc):
             continue
         t = ler_cache(doc["id"])
@@ -2688,7 +2712,7 @@ def gravar_processo(pasta_proc, reg, imagens_integrais=False, maximo_imagens=Non
     atualizar_marcadores(pasta_proc, reg.get("documentos", []))   # antes de montar o para_analise e o processo_completo
     if not leve:
         gerar_imagens(reg, pasta_proc, maximo=maximo_imagens, integral=imagens_integrais)
-        if tem_ocr_local_pendente(reg.get("documentos", [])):
+        if tem_ocr_local_pendente(reg.get("documentos", []), reg.get("numero")):
             reg["leitura_pendente"] = True
     elif any(d.get("tipo") in ("pdf", "pdf_processo", "digitalizado", "imagem_ocr")
              or d.get("conversao_pendente") or d.get("formato") in FORMATOS_IMAGEM
@@ -2736,18 +2760,25 @@ def gravar_processo(pasta_proc, reg, imagens_integrais=False, maximo_imagens=Non
     nov = reg.get("_novidades_analise")
     if nov and (pasta_proc / "analise_anterior.json").exists():
         por_id = {d.get("id"): d for d in docs}
-        novos = [por_id[i] for i in nov.get("ids_novos", []) if i in por_id]
-        agora_lidos = [por_id[i] for i in nov.get("ids_antes_nao_lidos", []) if i in por_id
-                       and por_id[i].get("tipo") in ("pdf_processo", "html", "pdf", "digitalizado")]
+        anterior = _json_de_coleta(pasta_proc / "analise_anterior.json") or {}
+        versoes = anterior.get("versoes_texto")
+        reler = set(nov.get("ids_texto_alterado", []))
+        reler.update(reg.get("documentos_recuperados", []))
+        reler.update(reg.get("documentos_editados", []))
+        if isinstance(versoes, dict):
+            reler.update(i for i, d in por_id.items() if d.get("versao_texto") and
+                         d["versao_texto"] != versoes.get(str(i)) and i not in nov.get("ids_novos", []))
+        novos = [por_id[i] for i in nov.get("ids_novos", []) if i in por_id and i not in reler]
+        agora_lidos = [d for i, d in por_id.items() if d.get("tipo") in LIDOS and
+                       (i in reler or i in nov.get("ids_antes_nao_lidos", []))]
+        # Retome a instrução mesmo quando uma varredura sem andamento ocorrer antes da análise.
+        reg["novidades_analise"] = {**nov, "ids_texto_alterado": [d["id"] for d in agora_lidos]}
         bloco = [f"##### ANÁLISE INCREMENTAL: há uma análise anterior (analise_anterior.json, coleta de {nov.get('desde', '')})",
                  "Na rápida ou completa, complemente a análise anterior conforme a regra incremental. "
                  "Na minuciosa, use a anterior como estrutura e leia o processo inteiro. Só reaproveite a leitura "
                  "se a anterior for minuciosa com cobertura completa em cobertura (todos os documentos e pranchas, "
                  "sem itens indisponíveis). Nesse caso, leia por inteiro tudo o que entrou depois."]
-        try:
-            de = json.loads((pasta_proc / "analise_anterior.json").read_text(encoding="utf-8")).get("de_outra_unidade")
-        except Exception:
-            de = None
+        de = anterior.get("de_outra_unidade")
         if de:
             dd = (de["analisado_em"][8:10] + "/" + de["analisado_em"][5:7]) if len(de.get("analisado_em", "")) >= 10 else "?"
             bloco.insert(2, f"A análise anterior é da {de['unidade']}, de {dd} ({de['profundidade']}). Reaproveite a leitura conforme a regra acima. "
@@ -2758,8 +2789,11 @@ def gravar_processo(pasta_proc, reg, imagens_integrais=False, maximo_imagens=Non
         if novos:
             bloco += ["Documentos novos:"] + [f"- {d['ordem']:03d} {d['nome']} -> documentos/{d['arquivo']}" for d in novos]
         if agora_lidos:
-            bloco += ["Documentos que antes não abriam e agora foram lidos:"] + \
+            bloco += ["Documentos com texto recuperado, ampliado ou alterado. Releia e atualize a cobertura:"] + \
                      [f"- {d['ordem']:03d} {d['nome']} -> documentos/{d['arquivo']}" for d in agora_lidos]
+            for d in agora_lidos:
+                if d not in escolhidos:
+                    escolhidos.append(d)
         if (pasta_proc / "correcao.json").exists():
             bloco.append("Há correção do servidor em correcao.json: ela prevalece.")
         avisos.insert(0, "\n".join(bloco))
@@ -2879,6 +2913,10 @@ def comparar_com_anterior(pasta_dia, regs, sairam=(), total=None, mesclar=False)
             continue
         if r.get("documentos_editados"):
             r["novidade"] = f"{len(r['documentos_editados'])} documento(s) sem assinatura com texto alterado"
+            grupos["mudou"].append(r)
+            continue
+        if r.get("documentos_recuperados"):
+            r["novidade"] = f"{len(r['documentos_recuperados'])} documento(s) com texto recuperado ou ampliado"
             grupos["mudou"].append(r)
             continue
         if r.get("houve_andamento") is False:
@@ -3178,7 +3216,10 @@ def analisar_atribuicao(reg, unidade):
                         "por": a["usuario"], "removida": bool(re.search(r"remo|retir|cancel|desfe|exclu", desc, re.I))})
     eventos.sort(key=lambda e: e["_d"])
     atual, pelo_historico = reg.get("atribuido_a", ""), False
-    if not atual and eventos and not eventos[-1]["removida"]:
+    # A ausência da coluna (ex.: pesquisa direta) permite inferir. A coluna vazia na
+    # listagem atual é uma desatribuição e não pode ser desfeita por um evento antigo.
+    informado = reg.get("atribuido_a") is not None and reg.get("coluna") != "(informado)"
+    if not informado and not atual and eventos and not eventos[-1]["removida"]:
         atual, pelo_historico = eventos[-1]["para"], True
     r = {"atribuido_a": nome_de(atual, mapa), "atribuido_por": "", "atribuido_desde": "", "situacao": "", "historico": ""}
     ultimo = next((e for e in reversed(eventos) if not e["removida"] and (not atual or e["para"] == atual)), None)
@@ -3550,12 +3591,12 @@ def ler_digitalizados(textos, docs, numero):
         if sem_saldo:                             # segue até a gravação: o que já foi refeito acima não se perde
             print(f"      OCR: limite de {OCR_SEGUNDOS_VARREDURA} s desta execução; fica para a próxima coleta")
         inicio = time.time()
-        pdf, fim = None, inicio + min(OCR_SEGUNDOS_PROCESSO, OCR_SEGUNDOS_VARREDURA - _OCR_GASTO[0])
+        pdf, versao_pdf = None, None
+        fim = inicio + min(OCR_SEGUNDOS_PROCESSO - _OCR_PROCESSO[0], OCR_SEGUNDOS_VARREDURA - _OCR_GASTO[0])
         try:
             for d in ([] if sem_saldo else docs):
                 t = textos.get(d["id"])
-                if not t or t.get("tipo") not in ("pdf_processo", "digitalizado") or (
-                        "OCR" in t["texto"][:400] and "[OCR parou" not in t["texto"][:400]):   # 2026-11-30: parou → retoma
+                if not t or t.get("tipo") not in ("pdf_processo", "digitalizado") or not _ocr_processo_pendente(t["texto"]):
                     continue
                 vazias = [int(n) - 1 for n in re.findall(r"^--- página (\d+) do PDF ---\n" + re.escape(SEM_TEXTO), t["texto"], re.M)]
                 if not vazias:
@@ -3565,7 +3606,12 @@ def ler_digitalizados(textos, docs, numero):
                     break
                 try:
                     pdf = pdf or fitz.open(str(arq))
-                    ocr, parou = ocr_das_paginas(pdf, vazias, fim - time.time())
+                    if not versao_pdf:
+                        with arq.open("rb") as fonte:
+                            versao_pdf = hashlib.file_digest(fonte, "sha256").hexdigest()
+                    # As páginas sem texto também precisam ficar marcadas como tentadas.
+                    chave = hashlib.sha256(f"{versao_pdf}:{d['id']}".encode()).hexdigest()
+                    ocr, parou = ocr_das_paginas(pdf, vazias, fim - time.time(), chave=chave)
                 except Exception as e:
                     print(f"      (OCR de {d['texto']}: {e})")
                     continue
@@ -3578,13 +3624,16 @@ def ler_digitalizados(textos, docs, numero):
                 if parou is not None:
                     avisos.append(f"[OCR parou na página {parou + 1} do PDF: limite de {OCR_PAGINAS} páginas ou "
                                   f"{OCR_SEGUNDOS} s por documento ({OCR_SEGUNDOS_PROCESSO} s por processo)]")
-                textos[d["id"]] = {**t, "texto": "\n".join(avisos + [texto])}
+                textos[d["id"]] = {**t, "tipo": "pdf_processo" if ocr or ja_lidas else t["tipo"],
+                                   "texto": "\n".join(avisos + [texto])}
                 mudou.add(d["id"])
                 print(f"      OCR de {d['texto']}: {len(ocr)} de {len(vazias)} página(s) sem texto lidas")
         finally:
             if pdf is not None:
                 pdf.close()
-        _OCR_GASTO[0] += time.time() - inicio
+        gasto = time.time() - inicio
+        _OCR_GASTO[0] += gasto
+        _OCR_PROCESSO[0] += gasto
     for i in mudou:
         gravar_json_atomico((BASE / "cache_docs" / f"{i}.json"), textos[i])
 
@@ -3697,6 +3746,35 @@ async def obter_textos(page, arvore, reg, raiz_id, docs, estado, usar_pdf, ja_co
     return arvore, textos
 
 
+def _versao_texto(tipo, corpo):
+    """Hash do texto legível. Só a mudança de um aviso de progresso do OCR não é evidência nova."""
+    if tipo not in LIDOS and not (tipo == "digitalizado" and "(OCR) ---" in corpo):
+        return ""
+    if tipo in ("pdf", "pdf_processo", "digitalizado"):
+        corpo = re.sub(r"\A(?:\[(?:Texto das páginas marcadas \(OCR\)|OCR tentado|OCR parou|OCR adiado|"
+                       r"PDF de \d+ página\(s\) com pouco ou nenhum texto)[^\n]*\n?)+", "", corpo)
+        if not re.sub(r"^--- página [^\n]* ---$", "", corpo.replace(SEM_TEXTO, ""), flags=re.M).strip():
+            return ""
+    corpo = corpo.strip()
+    return hashlib.sha256(corpo.encode("utf-8")).hexdigest() if corpo else ""
+
+
+def _versoes_anteriores(pasta, documentos, editaveis):
+    """Lê a versão antes de substituir arquivos na própria pasta. Abrange coletas antigas sem hash."""
+    versoes = {}
+    for d in documentos:
+        i = d.get("id")
+        versao = d.get("versao_texto", "")
+        if (not versao or i in editaveis) and d.get("arquivo") and d.get("tipo") in (*LIDOS, "digitalizado"):
+            try:
+                anterior = (pasta / "documentos" / d["arquivo"]).read_text(encoding="utf-8")
+                versao = _versao_texto(d.get("tipo"), anterior.split("\n", 2)[-1])
+            except (OSError, UnicodeError):
+                pass
+        versoes[i] = versao
+    return versoes
+
+
 def gravar_documentos(pasta_proc, docs, textos):
     pasta_docs = pasta_proc / "documentos"
     pasta_docs.mkdir(parents=True, exist_ok=True)
@@ -3704,7 +3782,8 @@ def gravar_documentos(pasta_proc, docs, textos):
     for i, doc in enumerate(docs, 1):
         t = textos.get(doc["id"]) or {"tipo": "nao_lido", "texto": "[sem texto]"}
         nome_arq = f"{i:03d}_{slug(doc['texto'])}.txt"
-        conteudo = f"{doc['texto']}\n{'=' * 70}\n{paginas_do_documento(t['texto'], t.get('paginas'))}\n"
+        corpo = paginas_do_documento(t["texto"], t.get("paginas"))
+        conteudo = f"{doc['texto']}\n{'=' * 70}\n{corpo}\n"
         try:
             igual = (pasta_docs / nome_arq).read_text(encoding="utf-8") == conteudo
         except (OSError, UnicodeDecodeError):
@@ -3716,6 +3795,13 @@ def gravar_documentos(pasta_proc, docs, textos):
         if t["tipo"] in LIDOS and str(t.get("texto", "")).lstrip().startswith("[Erro ao ler PDF"):
             item["tipo"] = "nao_abriu"           # PDF baixado, mas ilegível: não conta como lido e é tentado de novo
             item["motivo_leitura"] = "PDF com erro de leitura"
+        if item["tipo"] in ("pdf_processo", "digitalizado"):
+            item["ocr_pendente"] = _ocr_processo_pendente(t["texto"])
+        versao = _versao_texto(item["tipo"], corpo)
+        if versao:
+            item["versao_texto"] = versao
+            if item["tipo"] == "digitalizado":
+                item["tipo"] = "pdf_processo"
         for k in ("original", "formato", "tamanho", "previa"):
             if t.get(k):
                 item[k] = t[k]
@@ -3801,29 +3887,9 @@ def gravar_ordem_conferida(itens):
         ensure_ascii=False))
 
 
-def maior_sequencia_crescente(seq):
-    """Índices de uma maior subsequência crescente de seq: os processos que mantiveram a ordem relativa."""
-    import bisect
-    fins, idx, ant = [], [], [-1] * len(seq)     # fins[k]: menor final de uma sequência de tamanho k + 1
-    for i, v in enumerate(seq):
-        k = bisect.bisect_left(fins, v)
-        if k == len(fins):
-            fins.append(v)
-            idx.append(i)
-        else:
-            fins[k], idx[k] = v, i
-        ant[i] = idx[k - 1] if k else -1
-    manteve, j = set(), (idx[-1] if idx else -1)
-    while j >= 0:
-        manteve.add(j)
-        j = ant[j]
-    return manteve
-
-
 def mudancas_na_ordem(itens, conferida):
     """(novos, subiram, sairam) entre a lista de agora e a da última conferência ({"ordem": [{numero, coluna}]}).
-    subiram: passaram na frente de alguém na coluna (fora da maior sequência que manteve a ordem) ou trocaram de
-    coluna (Gerados ↔ Recebidos)."""
+    subiram: passaram na frente de alguém na coluna ou trocaram de coluna (Gerados ↔ Recebidos)."""
     antes = conferida.get("ordem") or []
     coluna_antes = {so_digitos(x["numero"]): x.get("coluna", "") for x in antes}
     agora = {so_digitos(it["numero"]) for it in itens}
@@ -3842,8 +3908,14 @@ def mudancas_na_ordem(itens, conferida):
         while igual < len(seq) and seq[-1 - igual][1] == antes_col[-1 - igual]:
             igual += 1
         cabeca = seq[:len(seq) - igual]
-        manteve = maior_sequencia_crescente([p for _, p in cabeca])
-        subiram += [n for k, (n, _) in enumerate(cabeca) if k not in manteve]
+        # Se 3 e depois 2 foram para o topo, [2, 3, 1] mantém [2, 3] em ordem. Ambos
+        # passaram pelo 1. Uma subsequência crescente excluiria justamente os dois.
+        menor, passaram = len(pos), []
+        for numero, posicao in reversed(cabeca):
+            if posicao > menor:
+                passaram.append(numero)
+            menor = min(menor, posicao)
+        subiram.extend(reversed(passaram))
         CORTE_ORDEM[coluna] = {"olhados": len(cabeca), "iguais_ate_o_fim": igual}
     return novos, subiram, sairam
 
@@ -3867,17 +3939,34 @@ def _data_de_coleta(valor):
         return None
 
 
+def antigos_para_conferir(itens, mudaram, lidos, *, agora=None):
+    """Amostra limitada na completa, mesmo sem inversão. Uma leitura bem-sucedida gira a fila."""
+    limite = (agora or datetime.now()) - timedelta(days=COMPLETA_A_CADA_DIAS)
+    candidatos = []
+    for item in itens:
+        numero = item["numero"]
+        if item.get("nao_visualizado") or numero in lidos or so_digitos(numero) in mudaram:
+            continue
+        e = _json_de_coleta(sei_unidades.raiz() / "estado" / f"{slug(numero)}.json")
+        if not e or e.get("em_caixa") is False or e.get("sem_coleta") or not e.get("pasta"):
+            continue
+        quando = _data_de_coleta(e.get("verificado_em")) or _data_de_coleta(e.get("coletado_em"))
+        if quando and quando < limite:
+            candidatos.append((quando, so_digitos(numero)))
+    return {n for _, n in sorted(candidatos)[:RECONFERIR_ANTIGOS]}
+
+
 def pular_pela_ordem(numero):
     """2026-10-30.1: na varredura rápida, processo que não se mexeu na ordem da caixa não teve andamento na unidade:
     reaproveita a última coleta sem abrir (2026-11-26.13: vale também para a completa da noite). Devolve a tupla de
     pode_pular ou None (abre: sem coleta anterior, documentos apagados ou documento pendente para reler)."""
     arq = sei_unidades.raiz() / "estado" / f"{slug(numero)}.json"
     e = _json_de_coleta(arq)
-    if e is None:
+    if not e or e.get("sem_coleta") or e.get("leitura_pendente") or e.get("em_caixa") is False:
         return None
     pasta = Path(e.get("pasta", "") or "/nao")
     conferido = e.get("verificado_em") or e.get("coletado_em", "")
-    if not (pasta / "dados.json").exists() or not conferido or not (pasta / "documentos").exists():
+    if not (pasta / "dados.json").exists() or not _data_de_coleta(conferido) or not (pasta / "documentos").exists():
         return None
     prev = _json_de_coleta(pasta / "dados.json")
     if prev is None or prev.get("leitura_pendente") or any(map(documento_editavel, prev.get("documentos", []))):
@@ -3906,7 +3995,7 @@ def pode_pular(numero):
     Devolve (pasta_anterior, dados_anteriores, dias_parado, conferido_em) ou None."""
     arq = sei_unidades.raiz() / "estado" / f"{slug(numero)}.json"
     e = _json_de_coleta(arq)
-    if e is None:
+    if not e or e.get("sem_coleta") or e.get("leitura_pendente") or e.get("em_caixa") is False:
         return None
     pasta = Path(e.get("pasta", "") or "/nao")
     conferido = e.get("verificado_em") or e.get("coletado_em", "")
@@ -4000,7 +4089,7 @@ def analise_de_outra_unidade(numero, chaves, ids, docs, pasta_proc):
                     a = json.loads(arq.read_text(encoding="utf-8"))
                     prof = str(a.get("profundidade", "")).lower()    # triagem não serve
                     if prof.startswith(("complet", "minuc")):
-                        achados.append((arq.stat().st_mtime, arq, a, e, est))
+                        achados.append((data_da_analise(arq), arq, a, e, est))
                 except Exception:
                     continue
         if not achados:
@@ -4017,6 +4106,10 @@ def analise_de_outra_unidade(numero, chaves, ids, docs, pasta_proc):
                 shutil.copy2(arq.parent / nome, pasta_proc / nome)
         if (arq.parent / "analises_docs").is_dir() and not (pasta_proc / "analises_docs").exists():
             shutil.copytree(arq.parent / "analises_docs", pasta_proc / "analises_docs")
+        # O estado pode ser de uma coleta posterior, que ainda não recebeu análise.
+        # Para acervo legado sem dados, só use o estado se ele se referir à própria pasta.
+        if (arq.parent / "dados.json").exists() or arq.parent != Path(e.get("pasta") or "/nao"):
+            return novidades_da_analise(arq, chaves, docs)
         antes = set(e.get("chaves", []))
         return {"desde": str(a.get("analisado_em", ""))[:16],
                 "andamentos": [c.split("|", 2)[2] for c in chaves if c not in antes][:30],
@@ -4089,17 +4182,58 @@ def novidades_da_analise(base, chaves, docs):
         # Uma coleta posterior ou no mesmo minuto pode ter sobrescrito os dados sem publicar nova análise.
         if desde and datetime.fromisoformat(desde).timestamp() // 60 >= data_da_analise(base) // 60:
             prev, desde = {}, ""
-    except (OSError, ValueError):
+    except (OSError, ValueError, AttributeError, TypeError):
         prev, desde = {}, ""
     chaves_antes = set(chaves_andamentos(prev.get("andamentos", [])))
     documentos = prev.get("documentos", [])
     ids_antes = {d.get("id") for d in documentos}
-    nao_lidos_antes = {d.get("id") for d in documentos
-                       if d.get("tipo") in ("fora_do_pdf", "sem_acesso", "nao_abriu", "nao_lido")}
+    nao_lidos_antes = {d["id"] for d in documentos if d.get("id") and
+                       (d.get("tipo") in ("fora_do_pdf", "sem_acesso", "nao_abriu", "nao_lido", "digitalizado")
+                        or d.get("ocr_pendente") or d.get("conversao_pendente"))}
     return {"desde": desde or base.parent.parent.name,
             "andamentos": [c.split("|", 2)[2] for c in chaves if c not in chaves_antes][:30],
             "ids_novos": [d["id"] for d in docs if d["id"] not in ids_antes],
             "ids_antes_nao_lidos": sorted(nao_lidos_antes)}
+
+
+def _retomar_incremental(reg, pasta_ant, pasta_proc, prev):
+    """Conserva a base e o roteiro depois de uma segunda varredura sem novidades no SEI."""
+    from sei_resumo import tem_analise
+
+    reg.pop("novidades_analise", None)
+    base = pasta_ant / "analise_anterior.json"
+    if not base.is_file() or tem_analise(pasta_ant):
+        return
+    if pasta_ant.resolve() != pasta_proc.resolve():
+        analise = pasta_proc / "analise.json"
+        if analise.is_file() and data_da_analise(analise) > data_da_analise(base) and tem_analise(pasta_proc):
+            return
+        shutil.copy2(base, pasta_proc / base.name)
+    reg["_novidades_analise"] = (prev.get("novidades_analise") or
+                                 novidades_da_analise(base, chaves_andamentos(reg.get("andamentos", [])),
+                                                      reg.get("documentos", [])))
+
+
+def _incorporar_releitura(reg, pasta_ant, pasta_proc, prev, versoes, editaveis, chaves):
+    """Reabre só a evidência alterada, sem inventar um andamento no SEI."""
+    for doc in reg["documentos"]:
+        i = doc["id"]
+        if doc.get("versao_texto") and doc["versao_texto"] != versoes.get(i):
+            campo = "documentos_editados" if i in editaveis else "documentos_recuperados"
+            reg.setdefault(campo, []).append(i)
+    if not (reg.get("documentos_editados") or reg.get("documentos_recuperados")):
+        copiar_extras(pasta_ant, pasta_proc)
+        _retomar_incremental(reg, pasta_ant, pasta_proc, prev)
+        return
+    reg["andamento_status"] = ("Sem andamento novo. Texto de documento recuperado ou ampliado"
+                               if reg.get("documentos_recuperados") else "Conteúdo de documento sem assinatura alterado")
+    base = copiar_extras(pasta_ant, pasta_proc, (("analise.json", "analise_anterior.json"),
+                                               ("correcao.json", "correcao.json"),
+                                               ("revisao.json", "revisao_anterior.json")))
+    if base:
+        reg["_novidades_analise"] = novidades_da_analise(base, chaves, reg["documentos"])
+    else:
+        _retomar_incremental(reg, pasta_ant, pasta_proc, prev)
 
 
 ARQ_LIDOS_NA_COMPLETA = "_lidos_na_completa.json"
@@ -4158,9 +4292,10 @@ def retomar_sem_abrir(reg, pasta_proc, anterior=None, prev=None):
             shutil.copytree(origem / "analises_docs", pasta_proc / "analises_docs", dirs_exist_ok=True)
     da_lista = {k: reg[k] for k in ("numero", "coluna", "tipo", "especificacao", "unidade", "nao_visualizado")
                 if reg.get(k) not in (None, "")}
-    da_lista.update({k: reg[k] for k in ("atribuido_a", "marcadores", "restrito") if k in reg})
+    da_lista.update({k: reg[k] for k in ("atribuido_a", "marcadores", "restrito", "listado_em", "linha_lista") if k in reg})
     reg.update(prev)
     reg.update(da_lista)
+    _retomar_incremental(reg, origem, pasta_proc, prev)
     print("      já lido nesta varredura completa, antes da interrupção: não reaberto")
 
 
@@ -4178,9 +4313,10 @@ def reaproveitar_sem_abrir(reg, pasta_proc, pulo):
     da_lista = {k: reg[k] for k in ("numero", "coluna", "tipo", "especificacao", "unidade", "nao_visualizado")
                 if reg.get(k) not in (None, "")}
     # 2026-11-15 (revisão 2): atribuição, marcadores e restrição vêm sempre da lista, mesmo vazios (atribuição removida)
-    da_lista.update({k: reg[k] for k in ("atribuido_a", "marcadores", "restrito") if k in reg})
-    reg.update({k: v for k, v in prev.items() if k not in ("observacao",)})
+    da_lista.update({k: reg[k] for k in ("atribuido_a", "marcadores", "restrito", "listado_em", "linha_lista") if k in reg})
+    reg.update({k: v for k, v in prev.items() if k not in ("observacao", "documentos_recuperados", "documentos_editados")})
     reg.update(da_lista)
+    _retomar_incremental(reg, pasta_ant, pasta_proc, prev)
     reg["houve_andamento"] = False
     reg["andamento_status"] = (f"Sem movimento na ordem da caixa (último andamento há {dias} dias); conferido em "
                                f"{conferido[8:10]}/{conferido[5:7]} (varredura rápida: não reaberto hoje)")
@@ -4266,8 +4402,8 @@ async def coletar_processo(page, reg, estado, pasta_proc, usar_pdf, *, leve=Fals
     # Assinatura feita pelo robô (já registrada no cartão) não é novidade: não dispara nova análise.
     so_processuais = [c for c in chaves if "atribu" not in c.lower()
                       and not ((m_ := ASSINADO_DOC.search(c)) and m_.group(1) in assinados_robo)]
-    completar_leitura = not leve and (prev_dados.get("leitura_pendente")
-                                      or tem_ocr_local_pendente(prev_dados.get("documentos", [])))
+    completar_leitura = not leve and (prev_dados.get("leitura_pendente") or (anterior or {}).get("leitura_pendente")
+                                      or tem_ocr_local_pendente(prev_dados.get("documentos", []), numero))
     editaveis = {d["id"] for d in docs if documento_editavel(d)}
     reler = completar_leitura or bool(editaveis)
     pendentes_descartados = False
@@ -4300,6 +4436,7 @@ async def coletar_processo(page, reg, estado, pasta_proc, usar_pdf, *, leve=Fals
                 shutil.copytree(pasta_ant / "analises_docs", pasta_proc / "analises_docs", dirs_exist_ok=True)
         reg["documentos"] = prev.get("documentos", [])
         reg["fonte_textos"] = prev.get("fonte_textos", "")
+        _retomar_incremental(reg, pasta_ant, pasta_proc, prev)
         reg["houve_andamento"] = False
         reg["andamento_status"] = (f"Sem andamento desde a última coleta ({formatar(anterior.get('coletado_em', ''))}); "
                                    f"último andamento em {ult_txt}"
@@ -4316,7 +4453,7 @@ async def coletar_processo(page, reg, estado, pasta_proc, usar_pdf, *, leve=Fals
         await fechar_avisos(page)   # 2026-11-26.13: o próximo abre pela Pesquisa Rápida daqui (voltar à caixa custava ~3 s)
         return
 
-    if (anterior and pasta_ant and reler and (not (completar_leitura or editaveis) or anterior.get("ids") == ids)
+    if (anterior and pasta_ant and reler and anterior.get("ids") == ids
             and not [c for c in so_processuais if c not in set(anterior.get("chaves", []))]):
         reg["andamento_status"] = (f"Sem andamento novo; documentos que não tinham aberto foram tentados de novo "
                                    f"(último andamento em {ult_txt})")
@@ -4329,22 +4466,9 @@ async def coletar_processo(page, reg, estado, pasta_proc, usar_pdf, *, leve=Fals
         ja_coletado = True
         rapido = reg.get("coluna") == "(informado)" or bool(reg.get("acesso_restrito"))
         arvore, textos = await obter_textos(page, arvore, reg, raiz_id, docs, estado, usar_pdf, ja_coletado, rapido, leve=leve)
-        for d in prev_dados.get("documentos", []):
-            doc_id = d["id"]
-            t = textos.get(doc_id, {})
-            if doc_id not in editaveis or t.get("tipo") not in LIDOS or not d.get("arquivo"):
-                continue
-            try:
-                antes = (pasta_ant / "documentos" / d["arquivo"]).read_text(encoding="utf-8")
-            except (OSError, UnicodeError):
-                continue
-            depois = paginas_do_documento(t["texto"], t.get("paginas"))
-            if antes.split("\n", 2)[-1] != depois + "\n":
-                reg.setdefault("documentos_editados", []).append(doc_id)
-        if reg.get("documentos_editados"):
-            reg["andamento_status"] = "Conteúdo de documento sem assinatura alterado"
+        versoes = _versoes_anteriores(pasta_ant, prev_dados.get("documentos", []), editaveis)
         reg["documentos"] = gravar_documentos(pasta_proc, docs, textos)
-        copiar_extras(pasta_ant, pasta_proc)
+        _incorporar_releitura(reg, pasta_ant, pasta_proc, prev_dados, versoes, editaveis, chaves)
         if (pasta_ant / "analises_docs").is_dir() and pasta_ant.resolve() != pasta_proc.resolve():
             shutil.copytree(pasta_ant / "analises_docs", pasta_proc / "analises_docs", dirs_exist_ok=True)
         agora = datetime.now().isoformat(timespec="minutes")
@@ -4787,14 +4911,21 @@ async def main():
     estado = {"alerta": None, "alerta_doc": None, "pdfs": {}, "dl": {}, "cdp": None,
               "pdf_processo": None, "gerando_pdf": False}
 
+    from jasei.varreduras import Progresso
+    progresso = Progresso(arq_varredura().parent) if completa and not (leve or so_estes or baixar) else None
+    motivo_parada = "erro"
     async with async_playwright() as pw:
         try:
             browser = await pw.chromium.connect_over_cdp(CDP)
         except Exception:
+            if progresso:
+                progresso.encerrar("navegador")
             print("CHROME_FECHADO: Chrome não encontrado na porta 9222. Abra o Chrome do SEI.")
             return 4
         page = await janela_principal(browser)       # nunca a janela do editor de um documento
         if not page:
+            if progresso:
+                progresso.encerrar("sessao")
             print("SEM_SESSAO: nenhuma aba do SEI logada. Faça login (ou toque em Entrar no SEI) e peça de novo.")
             return 3
         await page.bring_to_front()
@@ -4852,6 +4983,7 @@ async def main():
             sem_trocar = "--sem-trocar" in args and bool(so_estes) and unidade_pedida != sei_unidades.PADRAO
             codigo = None if sem_trocar else await entrar_na_unidade(page, unidade_pedida)
             if codigo:
+                motivo_parada = "unidade"
                 return codigo
             unidade = (sei_unidades.perfis().get(unidade_pedida, {}).get("sei") if sem_trocar else None) \
                 or UNIDADE or await detectar_unidade(page)
@@ -4930,15 +5062,21 @@ async def main():
                 itens = [por_numero.get(so_digitos(n), {"numero": n, "coluna": "(informado)"}) for n in so_estes]
             print(f"{len(itens)} processo(s) para coletar.")
             if not so_estes:
-                print("Varredura completa: abre os processos que se mexeram na ordem da caixa (o resto reaproveita a "
-                      "última coleta)." if completa and conferida and not todos else "Varredura completa: todos os processos serão abertos."
+                print("Varredura completa: abre quem se mexeu na ordem da caixa e reconfere uma amostra dos mais antigos."
+                      if completa and conferida and not todos else "Varredura completa: todos os processos serão abertos."
                       if completa else
                       f"Varredura rápida: processos parados há mais de {DIAS_PARADO} dias e conferidos nos últimos "
                       f"{VERIFICAR_PARADOS_A_CADA_DIAS} dias não serão reabertos.")
             pulados = 0
             completa_toda = completa and not so_estes
+            if progresso:
+                progresso.iniciar_lista(len(itens))
             ordem_completa = [{"numero": it["numero"], "coluna": it.get("coluna", "")} for it in lista_caixa]
             lidos_na_completa = retomar_lidos_na_completa(pasta_retomada, ordem_completa, mudaram) if completa_toda else set()
+            conferir = (antigos_para_conferir(itens, mudaram, lidos_na_completa)
+                        if completa_toda and conferida and not todos else set())
+            if conferir:
+                print(f"Conferência por idade: {len(conferir)} processo(s) há mais de {COMPLETA_A_CADA_DIAS} dias sem verificação.")
             if lidos_na_completa:
                 print(f"Retomando a varredura completa de hoje: {len(lidos_na_completa)} processo(s) já lido(s) "
                       "antes da interrupção não serão reabertos.")
@@ -4954,8 +5092,9 @@ async def main():
                 pasta_proc = pasta_dia / slug(it["numero"])
                 reg = registro_basico(it, unidade)
                 print(f"[{n}/{len(itens)}] {it['numero']}")
-                # 2026-11-26.13 (dono): todo andamento muda a posição na caixa; a completa também só abre quem se mexeu
-                pulo = (None if (so_estes or todos or it.get("nao_visualizado") or so_digitos(it["numero"]) in mudaram)
+                # A ordem continua sendo o critério da completa, além da pequena amostra por idade.
+                pulo = (None if (so_estes or todos or it.get("nao_visualizado") or so_digitos(it["numero"]) in mudaram
+                                 or so_digitos(it["numero"]) in conferir)
                         else (pular_pela_ordem(it["numero"]) if conferida else None) or pode_pular(it["numero"]))
                 origem_retomada = pasta_proc if (pasta_proc / "dados.json").exists() else pasta_retomada / pasta_proc.name
                 prev_retomada = (_json_de_coleta(origem_retomada / "dados.json")
@@ -5045,6 +5184,7 @@ async def main():
                     if reg.get("andamentos"):
                         if reg["em_caixa"]:
                             marcar_estado(reg["numero"], em_caixa=True, sem_coleta="", pasta_lista=str(pasta_proc),
+                                          leitura_pendente=bool(reg.get("leitura_pendente")),
                                           **voltou_campos(reg["numero"]))
                         else:
                             marcar_estado(reg["numero"], em_caixa=False, saida=reg.get("saida"))
@@ -5060,6 +5200,8 @@ async def main():
                     reg["observacao"] = (reg.get("observacao", "") + f" Erro na coleta: {e}").strip()
                     print(f"      erro ao registrar o estado: {e}")
                 regs.append(reg)
+                if progresso:
+                    progresso.registrar(reg, retomado)
 
             # Processos que estavam na caixa na coleta anterior e não estão mais (só na coleta completa)
             if not so_estes:
@@ -5104,12 +5246,8 @@ async def main():
                     if s_.get("motivo"):
                         print(f"      motivo: {s_['motivo'][:150]}")
                     marcar_estado(e["numero"], em_caixa=False, saida=s_)
-            if not so_estes:
-                if completa:
-                    gravar_atomico(arq_varredura(), json.dumps({"ultima_completa": datetime.now().isoformat(timespec="minutes")}))
-                    (pasta_retomada / ARQ_LIDOS_NA_COMPLETA).unlink(missing_ok=True)   # a próxima completa abre todos
-                elif pulados:
-                    print(f"\n{pulados} processo(s) parado(s) reaproveitado(s) sem abrir (varredura rápida).")
+            if not so_estes and not completa and pulados:
+                print(f"\n{pulados} processo(s) parado(s) reaproveitado(s) sem abrir (varredura rápida).")
             if tempos:
                 total = time.time() - inicio_varredura
                 abertos = [t for t in tempos if t[2] == "aberto"]
@@ -5136,22 +5274,30 @@ async def main():
             if leve or not so_estes:                 # todos os processos da caixa foram conferidos agora
                 gravar_ordem_conferida(lista_caixa)
                 arq_lista_recusada().unlink(missing_ok=True)
+            if progresso:
+                gravar_atomico(arq_varredura(), json.dumps({"ultima_completa": datetime.now().isoformat(timespec="minutes")}))
+                (pasta_retomada / ARQ_LIDOS_NA_COMPLETA).unlink(missing_ok=True)
             concluida = True
             print(f"\nColeta concluída: {pasta_dia}")
         except ListaIncompleta as e:
+            motivo_parada = "lista"
             # 2026-11-14 (revisão): sem marcar saídas e sem gravar a ordem; o sei_bot trata como falha da varredura (1)
             print(f"\nLISTA INCOMPLETA: {e}. Varredura interrompida sem marcar saídas; a ordem conferida não mudou. "
                   "Se a caixa diminuiu de verdade (redistribuição), rode de novo com SEI_ACEITAR_LISTA_MENOR=1.")
             return 1
         except SessaoPerdida as e:
+            motivo_parada = "sessao"
             print(f"\nPARADO: {e}")
             print("Faça login de novo e rode o mesmo comando; o que já foi coletado hoje será pulado.")
             return 2
         except SemConexao as e:
+            motivo_parada = "conexao"
             print(f"\nSEM CONEXÃO: {e}. Varredura interrompida em {len(regs)} de {len(itens)} processo(s); "
                   "os demais ficam com a coleta anterior.")
             return 3
         finally:
+            if progresso:
+                progresso.encerrar(None if concluida else motivo_parada)
             await voltar_para_padrao(page, unidade_pedida)
             for r in regs:     # processos informados que não estão mais na caixa
                 if not r.get("em_caixa", True):

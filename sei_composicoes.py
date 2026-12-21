@@ -128,7 +128,7 @@ def _equipamentos(pasta):
     import openpyxl
     eq = {}
     for arq in sorted(Path(pasta).rglob("*Sintético de Equipamentos*.xlsx")):
-        if "TESTE" in str(arq).upper():
+        if "TESTE" in str(arq.relative_to(pasta)).upper():
             continue
         regime = "desonerado" if "desonera" in T._sem_acento(arq.name) else "onerado"
         if regime in eq:

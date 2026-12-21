@@ -772,8 +772,8 @@ def _responder_pergunta(texto):
                 apagada = False
             if not apagada:
                 N.enviar("⚠️ Não consegui apagar a mensagem com a senha. Apague-a na conversa.")
-        digitos, _, ordem = extra.partition(":")
-        RD.assinar(digitos, ordem, senha=texto)
+        digitos, _, token = extra.partition(":")
+        RD.assinar(digitos, token, senha=texto)
     elif acao == "marcar":                           # do cartão o número vem no extra; do painel, no texto
         R.acomp_marcar(f"{extra} {texto}")
     elif acao == "buscar":

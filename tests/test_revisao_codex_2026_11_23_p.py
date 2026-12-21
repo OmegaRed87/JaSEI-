@@ -43,6 +43,7 @@ class TestRevisaoCodex20261123P(unittest.TestCase):
 
             with (
                 patch.object(rd, "pasta_minutas", return_value=arq.parent),
+                patch.object(rd.N, "chat_atual", return_value=rd.N.CHAT_ID),
                 patch.object(rd, "_redigir_avulsa", side_effect=falhar),
                 patch.object(rd.N, "Painel", return_value=painel),
                 patch.object(rd.N, "tarefa", Mock(ocupada=Mock(return_value=False), parar=False)),

@@ -47,6 +47,7 @@ class Revisao:
     rodizio: dict | None = None
     carga: Counter | None = None
     aprendida: "BaseAprendida | None" = None
+    pulados: set = field(default_factory=set)
 
     def base_aprendida(self):
         if self.aprendida is None and self.unidade in _UNIDADES_APRENDIDAS:
@@ -403,9 +404,17 @@ def sugerir_plano(revisao, rodizio):
     aprendida = revisao.base_aprendida()
     carga = (revisao.carga.copy() if revisao.carga is not None
              else Counter(p.responsavel for p in revisao.processos if p.responsavel))
+    carga.update(escolha["matricula"] for n, escolha in revisao.escolhas.items()
+                 if n not in revisao.pulados and escolha.get("matricula"))
     plano = []
     for processo in revisao.processos:
-        if not processo.visualizado:
+        if not processo.visualizado or processo.numero in revisao.pulados:
+            continue
+        # O usuário também pode ter desmarcado a única opção. Não repor uma sugestão nesse caso.
+        if processo.numero in revisao.escolhas:
+            manual = montar_item(processo, revisao.escolhas[processo.numero], revisao.equipe)
+            if manual:
+                plano.append(manual)
             continue
         escolhas = {}
         if not processo.marcadores and processo.sugestao:
@@ -481,6 +490,10 @@ def mostrar(revisao, msg_id):
     texto = (f"🗂️ <b>Distribuir processos · {revisao.unidade}</b> · {revisao.pagina + 1}/{len(revisao.processos)}\n"
              f"<b>{processo.numero}</b>\n{N.h_(processo.pedido or 'Pedido não informado')}\n"
              f"Marcador: {N.h_(marcador)}\nResponsável: {N.h_(nome or 'Sem responsável')}")
+    if processo.numero in revisao.pulados:
+        texto += "\n⏭ Pulado. As sugestões não incluirão este processo."
+    elif processo.numero in revisao.escolhas:
+        texto += "\n✍️ Escolha manual. As sugestões respeitarão esta seleção."
     linhas = []
     if not processo.visualizado:
         texto += "\nProcesso ainda não visualizado no SEI."
@@ -519,7 +532,7 @@ def mostrar(revisao, msg_id):
     return _responder(msg_id, texto, linhas)
 
 
-def resumir(revisao, msg_id):
+def resumir(revisao, msg_id, pagina=0):
     revisao.versao += 1
     plano = revisao.plano
     if not plano:
@@ -545,12 +558,41 @@ def resumir(revisao, msg_id):
         nome = revisao.equipe.get(m, {}).get("nome", m or "Sem responsável")
         linhas.append(f"• {N.h_(nome)} · {quantidades['marcador']} marc. · {quantidades['matricula']} atrib. · "
                       f"{quantidades['anotacao']} notas")
-    linhas.append(f"Primeiro processo: {plano[0]['numero']}")
+    if len("\n".join(linhas)) > 1000:
+        linhas = linhas[:2]
+    linhas.append(f"Primeiro processo: {plano[0]['numero']} · pulados: {len(revisao.pulados)}")
+    paginas = [[]]
+    tamanho = 0
+    for indice, item in enumerate(plano, 1):
+        origem = "Sugestão" if "base_sugestao" in item else "Manual"
+        detalhes = [f"\n{indice}. <b>{item['numero']}</b> · {origem}"]
+        if "matricula" in item:
+            m = item["matricula"]
+            detalhes.append(f"Responsável: {N.h_(revisao.equipe[m]['nome'])} ({N.h_(m)})")
+        if "marcador" in item:
+            detalhes.append("Marcador: " + N.h_(item["marcador"]))
+        if "anotacao" in item:
+            detalhes.append("Nota: " + N.h_(item["anotacao"]))
+        bloco = "\n".join(detalhes)
+        if tamanho + len(bloco) > 2400 and paginas[-1]:
+            paginas.append([])
+            tamanho = 0
+        paginas[-1].append(bloco)
+        tamanho += len(bloco) + 1
+    pagina = min(max(0, pagina), len(paginas) - 1)
+    linhas.extend(paginas[pagina])
     prefixo = f"dca:{revisao.token}:{revisao.versao}:"
-    return _responder(msg_id, "\n".join(linhas), [
-        [N.b("🧪 Aplicar só o 1º", prefixo + "primeiro"), N.b("✅ Aplicar todos", prefixo + "todos")],
-        [N.b("◀️ Voltar ao plano", prefixo + "voltar"), N.b("❌ Cancelar", prefixo + "cancelar")],
-    ])
+    botoes, navegar = [], []
+    if len(paginas) > 1:
+        linhas.append(f"\nPágina {pagina + 1}/{len(paginas)}")
+        if pagina:
+            navegar.append(N.b("◀️ Anterior", prefixo + f"resumo:{pagina-1}"))
+        if pagina + 1 < len(paginas):
+            navegar.append(N.b("Próxima ▶️", prefixo + f"resumo:{pagina+1}"))
+        botoes.append(navegar)
+    botoes += [[N.b("🧪 Aplicar só o 1º", prefixo + "primeiro"), N.b("✅ Aplicar todos", prefixo + "todos")],
+              [N.b("◀️ Voltar ao plano", prefixo + "voltar"), N.b("❌ Cancelar", prefixo + "cancelar")]]
+    return _responder(msg_id, "\n".join(linhas), botoes)
 
 
 def tratar_botao(dado, msg_id):
@@ -573,6 +615,8 @@ def tratar_botao(dado, msg_id):
         if revisao.plano:
             return confirmar(revisao, msg_id, primeiro=acao == "primeiro")
         return
+    if revisao.plano and re.fullmatch(r"resumo:[0-9]{1,6}", acao):
+        return resumir(revisao, msg_id, int(acao.partition(":")[2]))
     if acao == "voltar":
         revisao.plano = revisao.rodizio = None
         return mostrar(revisao, msg_id)
@@ -585,6 +629,7 @@ def tratar_botao(dado, msg_id):
         livre = not (processo.marcadores if campo == "m" else processo.responsavel)
         if livre and indice.isascii() and indice.isdigit() and int(indice) < len(catalogo):
             chave = "marcador" if campo == "m" else "matricula"
+            revisao.pulados.discard(processo.numero)
             escolhas = revisao.escolhas.setdefault(processo.numero, {})
             valor = catalogo[int(indice)]
             if escolhas.get(chave) == valor:
@@ -595,6 +640,7 @@ def tratar_botao(dado, msg_id):
         revisao.pagina = max(0, revisao.pagina - 1)
     elif acao in ("pular", "proximo"):
         if acao == "pular":
+            revisao.pulados.add(processo.numero)
             revisao.escolhas.pop(processo.numero, None)
         if revisao.pagina < len(revisao.processos) - 1:
             revisao.pagina += 1
@@ -674,7 +720,7 @@ def registrar_resultado(plano, atuais, resultado, chat, revisao):
         except (OSError, ValueError) as erro:
             N.evento("erro", onde="registro da distribuição", processo=numero, erro=str(erro)[:200])
             falhas.append(numero)
-        if rodizio is not None and "atribuicao_aplicada" in registros:
+        if rodizio is not None and "base_sugestao" in item and "atribuicao_aplicada" in registros:
             candidatos = destinos(revisao.equipe, revisao.assuntos, atuais[numero], item.get("marcador", ""),
                                   unidade=revisao.unidade, aprendida=revisao.aprendida)
             if len(candidatos) > 1:

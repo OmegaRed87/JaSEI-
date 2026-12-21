@@ -31,6 +31,18 @@ class TestPlanilhaEdificacao(unittest.TestCase):
         return C.montar_edificacao(self.pasta / f"R{rev}", {}, grupos or [self.grupo], {**self.info, **info},
                                    self.base, self.bdi)
 
+    def test_triagem_mostra_alternativas_sem_valores_ou_formulas(self):
+        wb = Workbook()
+        ref = dict(insumo_identificado="001", mes="2026-11", descricao="=texto", un="m2", precos={"onerado": 10})
+        d = dict(id="d1", servico_id="s1", descricao="Placa", motivo="Conferir instalação",
+                 alternativas_sinapi=[dict(ref, codigo="002"), dict(ref, codigo="003")])
+        C._auditoria(wb, {}, {"d1": d}, [], {})
+        ws = wb["Triagem SINAPI"]
+        self.assertEqual(list(ws.values)[1:], [
+            ("s1", "Placa", "001", "2026-11", cod, "=texto", "m2", "d1") for cod in ("002", "003")])
+        self.assertEqual(ws["F2"].data_type, "s")
+        self.assertEqual(wb["DECISÕES"].max_row, 2)
+
     def test_matriz_reabre_quando_muda_conjunto_de_documentos(self):
         def decisao(matrizes, decisoes):
             info = {"origem_recurso": {"tipo": "sem_uniao", "matriz_riscos": matrizes},
@@ -264,6 +276,7 @@ class TestPlanilhaEdificacao(unittest.TestCase):
     def test_jpr_art_bdi_verba_e_reajuste(self):
         from sei_normas_edificacao import AVISO_ORIGEM_NAO_CONFIRMADA
 
+        self.bdi["onerado"]["arquivo"] = "/home/exemplo/pasta interna/BDI ONERADO.xlsx"
         self.bdi["onerado"]["parametros"] = [["ISS", .02, "H1"], ["Administração Central", .05, "H2"]]
         self.bdi["desonerado"]["parametros"] = [["ISS", .04, "H1"], ["Administração Central", .05, "H2"]]
         self.grupo["itens"].append(dict(self.item, id="v1", un="vb", descricao="Verba para instalações"))
@@ -274,6 +287,8 @@ class TestPlanilhaEdificacao(unittest.TestCase):
         self.assertEqual(r["origem_recurso"]["tipo"], "nao_confirmado")
         self.assertIn(AVISO_ORIGEM_NAO_CONFIRMADA, r["alertas"])
         self.assertIn(AVISO_ORIGEM_NAO_CONFIRMADA, texto)
+        self.assertNotIn("/home/exemplo", texto)
+        self.assertIn("BDI ONERADO.xlsx", texto)
         self.assertNotIn("origem-recurso", {d["id"] for d in r["decididos"]})
         for trecho in ("Valor por bloco", "SINAPI", "BDI e encargos", "Declaração de compatibilidade", "____"):
             self.assertIn(trecho, texto)
@@ -286,7 +301,34 @@ class TestPlanilhaEdificacao(unittest.TestCase):
         w = load_workbook(r["planilhas"]["onerado"])
         self.addCleanup(w.close)
         self.assertEqual(w["Orçamento"]["N2"].value, "Fonte do preço unitário")
+        self.assertEqual(w["BDI"]["D2"].value, "BDI ONERADO.xlsx")
         self.assertIn("SINAPI", w["Orçamento"]["N4"].value)
+
+    def test_impressao_identifica_obra_mantem_formulas_e_esconde_abas_vazias(self):
+        import sei_impressao_orcamento as I
+        with closing(Workbook()) as wb:
+            wb.remove(wb.active)
+            titulo = "=Reforma e ampliação"
+            ws = C._aba(wb, "Orçamento", (titulo,), (24, 15, 14, 16, 45))
+            ws.append(["ID", "Referência", "Bloco", "Disciplina", "Descrição dos serviços"])
+            ws.append(["s1", "123", "A", "Elétrica", "Fornecimento de equipamento " * 6])
+            ws["K3"] = "=G3*J3"
+            meta = {"papel": "onerado", "rev": 2, "numero": self.info["numero"]}
+            C._mapa(wb, {})
+            C._aba(wb, "Composições", ("Serviço",), (22,))
+            I.formatar(wb, meta)
+            self.assertEqual(ws["B1"].value, titulo)
+            self.assertEqual(ws["B1"].data_type, "s")
+            self.assertEqual(wb["Mapa"].sheet_state, "visible")
+            self.assertTrue(ws["E3"].alignment.wrap_text)
+            self.assertGreater(ws.row_dimensions[3].height, 50)
+            self.assertIn(meta["numero"], ws.oddFooter.left.text)
+            I.formatar(wb, meta, copia_pdf=True)
+            for nome in ("Mapa", "Composições"):
+                self.assertEqual(wb[nome].sheet_state, "hidden")
+                self.assertFalse(wb[nome].print_area)
+            self.assertEqual(ws["K3"].value, "=G3*J3")
+            self.assertEqual(ws["K3"].number_format, I.DINHEIRO)
 
     def test_devolucao_nao_eleva_custo_sinapi(self):
         self.item["referencia"]["precos"] = dict(self.item["custos"])

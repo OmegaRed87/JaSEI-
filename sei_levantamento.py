@@ -1085,6 +1085,31 @@ def incluir_devolve(ramais_executados):
                     else ".") + parcial
 
 
+class LevantamentoInfraIncompleto(ValueError):
+    """A montagem depende de novas medições ou de esclarecimento do escopo."""
+
+
+_SEM_SALDO = ("O processo pede só o remanescente. Faltam as medições que separam o que já foi "
+              "executado do que resta executar. Envie o levantamento ou o desenho com essa identificação.")
+
+
+def validar_escopo_infra(lev, escopo):
+    """Uma legenda sem quantidades excluídas não comprova o saldo do contrato."""
+    if not any((lev.get(secao) or {}).get(campo) for secao, campo in (
+            ("gap", "trechos"), ("pav", "trechos"), ("pav", "eixos"), ("ramais", "itens"),
+            ("recuperacao", "restauracao"), ("recuperacao", "pav_rec"))):
+        raise LevantamentoInfraIncompleto("Não encontrei quantitativos para preencher o modelo de infraestrutura. "
+                                          "Envie os quadros de drenagem ou as notas de pavimentação em planilha.")
+    if escopo == "remanescente":
+        rede = lev.get("rede") or {}
+        fora = (rede.get("fora_do_orcamento") or {}).get("trechos") or []
+        ramais = (lev.get("ramais") or {}).get("executada") or {}
+        bls = (rede.get("bocas_de_lobo") or {}).get("executada") or 0
+        if not (any(t.get("classe") == "executada" and (t.get("comp") or 0) > 0 for t in fora)
+                or (ramais.get("m") or 0) > 0 or bls > 0):
+            raise LevantamentoInfraIncompleto(_SEM_SALDO)
+
+
 def _aviso_do_escopo(escopo, o_que_entra, fora, ramais, bls, legendas):
     """Primeiro aviso ao servidor quando o que o projeto mostra não combina com o escopo pedido (task 12)."""
     ex = [t for t in fora if t["classe"] == "executada"]
@@ -1104,9 +1129,8 @@ def _aviso_do_escopo(escopo, o_que_entra, fora, ramais, bls, legendas):
         return ("A análise do processo não fechou o escopo (obra nova ou remanescente), e " + marca if tem else
                 "A análise do processo não fechou o escopo (obra nova ou remanescente) e o projeto não separa o que "
                 "já foi executado: orcei tudo. Confirme o escopo.")
-    if escopo == "remanescente" and not any(x["classe"] == "executada" for x in legendas):
-        return ("O processo pede só o remanescente, mas o projeto não separa o que já foi executado: orcei tudo. "
-                "Peça o levantamento do que foi executado.")
+    if escopo == "remanescente" and not tem:
+        return _SEM_SALDO
     if escopo == "parcial":
         return (f"O pedido é só de {o_que_entra or 'parte do projeto'}: o robô mediu o projeto inteiro; retire nas "
                 "decisões o que não entra.")

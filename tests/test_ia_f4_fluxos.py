@@ -13,6 +13,7 @@ from unittest.mock import Mock, patch
 import sei_bot  # noqa: F401
 from jasei import analise as AN, nucleo as N, rotinas as RT
 from jasei.ia import piloto
+from dados_analise import cartao
 from jasei.unidades import gercon
 
 
@@ -81,8 +82,8 @@ class FluxosF4(BaseF4):
         self.gravar("dados.json", {"documentos": [{"paginas_pdf": "10-14"}]})
         (self.pasta / "documentos").mkdir()
         (self.pasta / "documentos" / "anexo.pdf").write_bytes(b"1234")
-        self.mock(AN.AG, "ler_analise", return_value={"pedido": "Pedido"})
-        self.mock(AN.AG, "importar", side_effect=lambda *a, **kw: self.gravar("analise.json", {"pedido": "Pedido"}))
+        self.mock(AN.AG, "ler_analise", return_value=cartao())
+        self.mock(AN.AG, "importar", side_effect=lambda *a, **kw: self.gravar("analise.json", cartao()))
         self.ag = self.mock(AN.AG, "rodar", return_value=(0, "", self.pasta))
 
 
@@ -234,7 +235,7 @@ class FluxosF4(BaseF4):
                 return 1, "limite", area
             self.assertEqual(pendentes, {})
             self.assertIn("doc/1", json.loads(entradas["itens_confirmados.json"].read_text()))
-            N._gravar_json_atomico(area / "analise.json", {"pedido": "Pedido", "profundidade": "minuciosa"})
+            N._gravar_json_atomico(area / "analise.json", cartao(profundidade="minuciosa"))
             return 0, "", area
 
         self.ag.side_effect = rodar
@@ -263,7 +264,7 @@ class FluxosF4(BaseF4):
         popen.return_value.returncode = 0
 
         def executar(**_):
-            self.gravar("analise.json", {"pedido": "Pedido"})
+            N._gravar_json_atomico(AN.CLAUDE_PEDIDO.valor["pasta_saida"] / "analise.json", cartao())
             return '{"result":"ok"}', None
 
         popen.return_value.communicate.side_effect = executar

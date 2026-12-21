@@ -8,7 +8,7 @@ import threading
 from jasei import contas_claude as CC
 from jasei import nucleo as N
 from jasei import usuarios as US
-from jasei.ia import catalogo, cotas, descoberta, onboarding, saude
+from jasei.ia import catalogo, consultas, cotas, descoberta, onboarding, saude
 
 _LENDO = threading.Lock()
 
@@ -134,7 +134,10 @@ def _linha_conta(conta: str, dados: dict, leitura: dict | None, agora: datetime,
     j_vira = f" (vira {leitura['janela_vira']:%d/%m às %H:%M})" if leitura.get("janela_vira") else ""
     s_pct = f"{leitura['semana'] * 100:.0f}%" if leitura.get("semana") is not None else "?"
     s_vira = f" (vira {leitura['semana_vira']:%d/%m às %H:%M})" if leitura.get("semana_vira") else ""
-    linhas.append(f"   5 h {j_pct}{j_vira} · semana {s_pct}{s_vira}")
+    lido = cotas._dt_valor(leitura.get("lido_em"))
+    idade = int((agora - lido).total_seconds() // 60) if lido else -1
+    idade_txt = f"há {idade} min" if idade >= 0 else "horário incerto"
+    linhas.append(f"   5 h {j_pct}{j_vira} · semana {s_pct}{s_vira} · {idade_txt}")
     if cotas._leitura_valida(leitura):
         tetos = cotas.tetos({**leitura, "conta": conta}, agora, noite=cotas.noite(agora), interativo=False)
         janela = min(tetos["janela"], 0.70) if catalogo.em_teste(dados, agora) else tetos["janela"]
@@ -161,7 +164,7 @@ def tela(msg_id=None, *, agora=None) -> None:
         if isinstance(d_c, dict):
             lideres_cota.setdefault((d_c.get("fabricante", ""), catalogo.grupo_cota(cfg, c)), c)
 
-    linhas = ["🎠 <b>Gestão das IAs</b>", ""]
+    linhas = ["🎠 <b>Gestão das IAs</b>", "", *consultas.resumo(agora_dt), ""]
     for conta, dados in contas_cfg.items():
         if isinstance(dados, dict):
             grupo = catalogo.grupo_cota(cfg, conta)
@@ -208,6 +211,7 @@ def tela(msg_id=None, *, agora=None) -> None:
         linhas.append("🔄 Para atualizar o uso, toque em Ler uso agora.")
 
     botoes.append([N.b("🔄 Ler uso agora", "gia:ler"), N.b("➕ Conta nova", "gia:nc:ini")])
+    botoes.append([N.b("📊 Consultas da fila", "gia:sondas"), N.b("📥 Caixa", "go:caixa")])
     botoes.append([N.b("◀️ Admin", "aj:admin"), N.b("🏠 Início", "aj:inicio")])
     _mostrar(msg_id, "\n".join(linhas), botoes)
 
@@ -418,6 +422,24 @@ def tratar_botao(resto: str, msg_id) -> None:
         return
 
     acao, _, valor = resto.partition(":")
+    if acao == "sondas":
+        if valor in consultas.MODOS:
+            try:
+                consultas.definir(valor)
+            except OSError:
+                _mostrar(msg_id, "Não consegui gravar a opção.", [[N.b("◀️ Voltar", "gia:ver")]])
+                return
+        atual = consultas.modo()
+        linhas = ["📊 <b>Consultas de uso da fila</b>", *consultas.resumo(datetime.now()), "",
+                  "Observar mede quando uma leitura recente bastaria e segue consultando.",
+                  "Economizar reaproveita, por até 5 min, uma leitura que já exclui um grupo pelo teto. "
+                  "Se nenhuma opção couber, confiro de novo.",
+                  "Padrão anterior mantém as consultas usuais sem a comparação.",
+                  "", "A escolha vale para todas as unidades. Pedidos pessoais e reservas continuam com a verificação normal."]
+        botoes = [[N.b(("✅ " if atual == chave else "") + titulo, f"gia:sondas:{chave}")]
+                  for chave, titulo in consultas.MODOS.items()]
+        _mostrar(msg_id, "\n".join(linhas), botoes + [[N.b("◀️ Voltar", "gia:ver")]])
+        return
     if acao == "nc":
         onboarding.tratar_botao(valor, msg_id)
         return

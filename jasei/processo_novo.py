@@ -24,6 +24,7 @@ from datetime import date, datetime, timedelta
 from pathlib import Path
 
 import jasei.antigravity as AG
+from jasei import anexos as AX
 import jasei.fila_pedidos as FP
 import jasei.nucleo as N  # noqa: E402,F401
 import jasei.dom as D  # noqa: E402,F401
@@ -40,7 +41,8 @@ NOVO_ATIVO = {}                                 # chat -> processo novo que est�
 NOVO_TRAVA = threading.Lock()
 DOWNLOADS_PENDENTES = {}
 DOWNLOADS_TRAVA = threading.Lock()
-ETAPAS_ABERTAS = ("destino", "numero_destino", "dados", "arquivos", "conferencia", "falhou")
+ETAPAS_GRAVACAO = ("criando", "anexando", "conferir")
+ETAPAS_ABERTAS = ("destino", "numero_destino", "dados", "arquivos", "conferencia", "falhou", *ETAPAS_GRAVACAO)
 ETAPAS_RECEBENDO = ("destino", "numero_destino", "dados", "arquivos")   # arquivos mandados agora entram neste
 ARQ_TIPOS_PROCESSO = N.BASE / "estado" / "_tipos_processo.json"         # lista lida do SEI (sei_preparar.py tipos)
 
@@ -61,21 +63,28 @@ def caminho_novo(nid):
 
 def ler_novo(nid):
     try:
-        return json.loads(caminho_novo(nid).read_text(encoding="utf-8"))
+        n = json.loads(caminho_novo(nid).read_text(encoding="utf-8"))
+        return n if n.get("id") == nid and n.get("unidade", sei_unidades.ativa()) == sei_unidades.ativa() else None
     except Exception:
         return None
 
 
-def gravar_novo(n):
+def gravar_novo(n, *, previa=False):
     arq = caminho_novo(n["id"])
     arq.parent.mkdir(parents=True, exist_ok=True)
-    N._gravar_json_atomico(arq, n, indent=1)
+    if not previa:
+        n.pop("confirmacao", None)
+    AX.gravar_duravel(arq, n)
 
 
-def alterar_novo(nid, **campos):
+def _bloqueado(n):
+    return n.get("etapa") in (*ETAPAS_GRAVACAO, "concluido", "encerrado") or bool(n.get("pendente_sei"))
+
+
+def alterar_novo(nid, *, executor=False, **campos):
     with NOVO_TRAVA:
         n = ler_novo(nid)
-        if n is not None:
+        if n is not None and (executor or not _bloqueado(n)):
             n.update(campos)
             gravar_novo(n)
         return n
@@ -89,7 +98,8 @@ def novos_em_aberto():
         except Exception:
             continue
         idade = time.time() - arq.stat().st_mtime
-        if n.get("etapa") in ETAPAS_ABERTAS and idade < 14 * 86400:
+        if (n.get("etapa") in ETAPAS_ABERTAS and idade < 14 * 86400
+                and n.get("unidade", sei_unidades.ativa()) == sei_unidades.ativa()):
             saida.append(n)
     return saida[:5]
 
@@ -145,7 +155,7 @@ def novo_menu(msg_id=None):
 @FP.pesado("leitura de processo", processo=lambda numero: numero, admin=True)
 def processo_montado(numero):
     """Processo que já existe no SEI: coleta agora (dados e documentos) e pergunta da análise e da peça."""
-    nid = datetime.now().strftime("%Y%m%d_%H%M%S")
+    nid = datetime.now().strftime("%Y%m%d_%H%M%S%f")
     gravar_novo({"id": nid, "numero": numero, "origem": "existente", "etapa": "montado", "arquivos": [], "anexados": [],
                  "criado_em": datetime.now().isoformat(timespec="minutes"), "por": US.nome_de(N.chat_atual())})
     painel = N.Painel(f"Lendo {numero} no SEI", "🔄")
@@ -176,9 +186,9 @@ def processo_montado(numero):
 
 
 def novo_comecar(msg_id=None):
-    nid = datetime.now().strftime("%Y%m%d_%H%M%S")
+    nid = datetime.now().strftime("%Y%m%d_%H%M%S%f")
     (PASTA_NOVOS / nid / "arquivos").mkdir(parents=True, exist_ok=True)
-    gravar_novo({"id": nid, "etapa": "dados", "criado_em": datetime.now().isoformat(timespec="minutes"),
+    gravar_novo({"id": nid, "unidade": sei_unidades.ativa(), "etapa": "dados", "criado_em": datetime.now().isoformat(timespec="minutes"),
                  "por": US.nome_de(N.chat_atual()), "arquivos": [], "anexados": []})
     NOVO_ATIVO[N.chat_atual()] = nid                  # arquivo mandado durante as perguntas já entra neste
     texto = ("🆕 <b>Novo processo</b>\n\nVou pedir, nesta ordem: o <b>tipo</b> do processo, a <b>especificação</b>, o "
@@ -287,7 +297,7 @@ def atualizar_lista_novo(nid):
     """Uma mensagem só com os arquivos recebidos, editada a cada arquivo novo."""
     with NOVO_TRAVA:
         n = ler_novo(nid)
-        if not n:
+        if not n or _bloqueado(n):
             return
         linhas = [f"📎 <b>Arquivos recebidos ({len(n['arquivos'])})</b>"]
         linhas += [f"{i}. {N.esc(a['arquivo'])} · {tamanho_txt(a.get('tamanho', 0))}" for i, a in enumerate(n["arquivos"], 1)]
@@ -335,7 +345,7 @@ def receber_arquivo(msg):
         while caminho_novo(nid).exists():
             nid, i = f"{base_nid}_{i}", i + 1
         (PASTA_NOVOS / nid / "arquivos").mkdir(parents=True, exist_ok=True)
-        gravar_novo({"id": nid, "etapa": "destino", "criado_em": datetime.now().isoformat(timespec="minutes"),
+        gravar_novo({"id": nid, "unidade": sei_unidades.ativa(), "etapa": "destino", "criado_em": datetime.now().isoformat(timespec="minutes"),
                      "por": US.nome_de(chat), "arquivos": [], "anexados": []})
         NOVO_ATIVO[chat] = nid
         atualizar_lista_novo(nid)
@@ -377,7 +387,7 @@ def baixar_anexo(nid, file_id, nome, dica=""):
             return
         with NOVO_TRAVA:
             n = ler_novo(nid)
-            if not n:
+            if not n or n.get("etapa") not in ETAPAS_RECEBENDO:
                 return
             alvo = nome_livre(PASTA_NOVOS / nid / "arquivos", nome)
             alvo.write_bytes(dados)
@@ -399,7 +409,10 @@ def sincronizar_pasta(n):
     pasta = PASTA_NOVOS / n["id"] / "arquivos"
     conhecidos = {a["arquivo"] for a in n["arquivos"]}
     for p in sorted(pasta.iterdir()) if pasta.exists() else []:
-        if p.is_file() and p.name not in conhecidos and not p.name.startswith("."):
+        if not p.is_symlink() and p.is_file() and p.name not in conhecidos and not p.name.startswith("."):
+            excluido = n.get("excluidos", {}).get(p.name)
+            if excluido and excluido == AX.resumo_arquivo(p):
+                continue
             n["arquivos"].append({"arquivo": p.name, "caminho": str(p), "tamanho": p.stat().st_size, "origem": "copiado no aparelho"})
     n["arquivos"] = [a for a in n["arquivos"] if Path(a["caminho"]).exists()]
     return n
@@ -425,7 +438,8 @@ def classificacao_padrao(n):
         saida.append({"arquivo": a["arquivo"], "caminho": a["caminho"], "tipo_sei": tipo,
                       "nome_arvore": (a.get("dica") or nome)[:50], "data": "",
                       "formato": "digitalizado" if re.search(r"\.(jpe?g|png|heic)$", a["arquivo"], re.I) else "nato",
-                      "observacao": ""})
+                      "observacao": "", "sha256": AX.resumo_arquivo(a["caminho"])})
+        AX.definir_nivel(saida[-1], dica=a.get("dica", ""))
     return saida
 
 
@@ -437,7 +451,7 @@ def novo_terminei(nid, msg_id=None):
         return
     with NOVO_TRAVA:
         n = ler_novo(nid)
-        if not n:
+        if not n or _bloqueado(n):
             return
         n = sincronizar_pasta(n)
         gravar_novo(n)
@@ -472,17 +486,22 @@ def _classificar_anexos(nid, anterior, painel, *, decisao):
         oficiais = json.loads(tipos.read_text(encoding="utf-8"))["tipos"]
         entradas.append((tipos, tipos.name))
     copia = dict(anterior)
-    copia.pop("classificacao", None)
+    for k in ("classificacao", "confirmacao", "resumo", "faltando", "excluidos", "anexos_sei", "recibo_abertura"):
+        copia.pop(k, None)
     copia["arquivos"] = []
+    hashes = {}
     for a in arquivos:
         origem = AG.arquivo_da_pasta(arq.parent / "arquivos", Path(a["caminho"]).name)
         if origem != Path(a["caminho"]):
             raise ValueError("Anexo fora da pasta do pedido.")
+        hashes[a["arquivo"]] = AX.resumo_arquivo(origem)
         relativo = Path("arquivos") / origem.name
         entradas.append((origem, relativo))
         copia["arquivos"].append(dict(a, caminho=str(relativo)))
     roteiro = (N.BASE / ".claude/commands/classificar-anexos.md").read_text(encoding="utf-8")
     prompt = roteiro.replace("$ARGUMENTS", "novo.json e _tipos_externo.json no diretório atual")
+    prompt += ("\nSe reconhecer dados pessoais, sugira nivel Restrito em cada item afetado. "
+               "Se houver dúvida, deixe nivel vazio. A escolha final cabe ao servidor.")
     iniciais = {"novo.json": json.dumps(copia)}
     candidatos = AN.executar_arquivos_avulsos(anterior.get("numero") or "", prompt, "triagem",
                                              entradas, ("novo.json",), iniciais=iniciais, painel=painel,
@@ -498,18 +517,34 @@ def _classificar_anexos(nid, anterior, painel, *, decisao):
     if oficiais is not None and (not isinstance(oficiais, list) or any(c["tipo_sei"] not in oficiais for c in cl)):
         raise ValueError("Tipo de documento ausente da lista oficial.")
     classificacao = []
+    antigos = {d.get("arquivo"): d for d in anterior.get("classificacao") or []}
     for c, a in zip(cl, arquivos):
         nome = Path(a["caminho"]).name
         if c.get("arquivo") not in (None, "", nome, f"arquivos/{nome}", a["arquivo"]):
             raise ValueError("Classificação fora da ordem dos anexos.")
-        classificacao.append({**{k: c.get(k, "") for k in campos}, "arquivo": a["arquivo"], "caminho": a["caminho"]})
+        doc = {**{k: c.get(k, "") for k in campos}, "arquivo": a["arquivo"], "caminho": a["caminho"],
+               "sha256": hashes[a["arquivo"]]}
+        doc["nome_arvore"] = doc["nome_arvore"][:50]
+        doc["observacao"] = doc["observacao"][:300]
+        if doc["formato"] not in ("", "digitalizado", "nato", "nato-digital"):
+            raise ValueError("O formato do documento não foi reconhecido.")
+        AX.conferir_arquivo(doc)
+        antigo = antigos.get(a["arquivo"]) or {}
+        AX.definir_nivel(doc, sugestao=c.get("nivel"), dica=a.get("dica", ""),
+                         anterior=antigo if antigo.get("sha256") == doc["sha256"] else None)
+        classificacao.append(doc)
+    resumo, faltando = novo.get("resumo", ""), novo.get("faltando", [])
+    if (not isinstance(resumo, str) or not isinstance(faltando, list)
+            or not all(isinstance(x, str) for x in faltando)):
+        raise ValueError("A síntese dos anexos é inválida.")
     with NOVO_TRAVA:
         atual = ler_novo(nid)
-        if (not atual or any(atual.get(k) != anterior.get(k) for k in ("id", "numero", "arquivos", "classificacao"))):
+        if (not atual or _bloqueado(atual)
+                or any(atual.get(k) != anterior.get(k) for k in ("id", "numero", "arquivos", "classificacao"))):
             raise ValueError("O pedido mudou durante a classificação.")
         if N.tarefa_interrompida():
             raise ValueError("Tarefa interrompida.")
-        atual["classificacao"] = classificacao
+        atual.update(classificacao=classificacao, resumo=resumo[:1200], faltando=[x[:300] for x in faltando])
         atual.pop("aviso_classificacao", None)
         gravar_novo(atual)
 
@@ -517,10 +552,19 @@ def _classificar_anexos(nid, anterior, painel, *, decisao):
 def _classificar_pelo_nome(nid, anterior, motivo):
     with NOVO_TRAVA:
         atual = ler_novo(nid)
-        if (not atual or atual.get("classificacao")
-                or any(atual.get(k) != anterior.get(k) for k in ("id", "numero", "arquivos"))):
+        if (not atual or _bloqueado(atual) or atual.get("anexados")
+                or any(atual.get(k) != anterior.get(k) for k in ("id", "numero", "arquivos", "classificacao"))):
             return False
-        gravar_novo(dict(atual, classificacao=classificacao_padrao(atual),
+        # Pedidos antigos sem versão podem conter correções humanas. A falha da IA
+        # não autoriza sobrescrevê-las ou assumir que o conteúdo do arquivo é o mesmo.
+        if any(not d.get("sha256") for d in atual.get("classificacao") or []):
+            return False
+        anteriores = {(d["arquivo"], d.get("sha256")): d for d in atual.get("classificacao") or []}
+        classificacao = [anteriores.get((d["arquivo"], d["sha256"]), d) for d in classificacao_padrao(atual)]
+        if classificacao != atual.get("classificacao"):
+            atual.pop("resumo", None)
+            atual.pop("faltando", None)
+        gravar_novo(dict(atual, classificacao=classificacao,
                          aviso_classificacao=f"pelo nome dos arquivos: {motivo}"))
         return True
 
@@ -529,7 +573,7 @@ def _classificar_pelo_nome(nid, anterior, motivo):
 def classificar_novo(nid):
     """Propõe tipo, nome na árvore e data. Sem IA, preserva a classificação ou usa os nomes."""
     n = ler_novo(nid)
-    if not n or n.get("id") != nid:
+    if not n or n.get("id") != nid or _bloqueado(n):
         return N.enviar("⚠️ Esse pedido não está mais disponível.")
     painel = N.Painel(f"Classificando {N.plural(len(n['arquivos']), 'documento')}", "📋")
     painel.atualizar(None, etapa="Lendo cada arquivo para escolher o tipo no SEI…",
@@ -571,78 +615,153 @@ def classificar_novo(nid):
     N.em_thread(alvo, _entregar_tarefa=True)
 
 
+def enviar_previa(linhas, botoes, *, chat=None):
+    """Sem truncar anexos. Um erro em qualquer página impede o envio do botão final."""
+    paginas, parte = [], ""
+    for item in linhas:
+        for linha in item.split("\n"):
+            if len(linha) > 3900:
+                return False
+            if len(parte) + len(linha) + 1 > 3900:
+                paginas.append(parte)
+                parte = ""
+            parte += ("\n" if parte else "") + linha
+    paginas.append(parte)
+    for i, texto in enumerate(paginas, 1):
+        if not N.enviar(texto, chat=chat, html=True, botoes=botoes if i == len(paginas) else None, enriquecer=False):
+            return False
+    return True
+
+
 def mostrar_novo(nid, msg_id=None):
     n = ler_novo(nid)
     if not n:
-        N.enviar("❌ Este processo novo não existe mais. Comece de novo em 🆕 Novo processo.")
+        N.enviar("❌ Não encontrei este pedido na unidade atual.")
         return
     cl = n.get("classificacao") or []
     feitos = set(n.get("anexados") or [])
     faltam = [c for c in cl if c["arquivo"] not in feitos]
-    anexar = n.get("origem") == "anexar"
-    if anexar:
-        linhas = ["📎 <b>Incluir no processo</b>\n"] + ([N.identificacao_processo(n["numero"])] if n.get("numero") else [])
-        if n.get("especificacao") and not (n.get("numero") and N.especificacao_processo(n["numero"])):
-            linhas.append(f"📝 Especificação: {N.esc(n['especificacao'])}")   # processo ainda não lido pelo robô
+    if n.get("numero"):
+        linhas = ["📎 <b>Incluir no processo</b>", N.identificacao_processo(n["numero"])]
     else:
-        linhas = ["🆕 <b>Novo processo</b>\n",
-                  N.identificacao_processo(n["numero"]) + "\n" if n.get("numero") else "🔎 Em conferência\n",
-                  f"🗂️ Tipo: {N.esc(n.get('tipo_processo'))}", f"📝 Especificação: {N.esc(n.get('especificacao'))}",
-                  f"🙋 {N.esc(n.get('interessado') or 'sem interessado')}"]
+        linhas = ["🆕 <b>Novo processo</b>", f"🗂️ Tipo · {N.esc(n.get('tipo_processo'))}",
+                  f"📝 Especificação · {N.esc(n.get('especificacao'))}",
+                  f"🙋 Interessado · {N.esc(n.get('interessado') or 'sem interessado')}"]
     if n.get("resumo"):
-        linhas.append(f"\n<blockquote expandable>{N.esc(str(n['resumo'])[:600])}</blockquote>")
-    linhas.append(f"\n📎 <b>Documentos externos ({len(cl)})</b>\n")
-    for i, c in enumerate(cl, 1):
-        marca = "✅ " if c["arquivo"] in feitos else ""
-        partes = [f"{i}. {marca}<b>{N.esc(c.get('tipo_sei'))}</b>\n   {N.esc(c.get('nome_arvore'))}"]
-        extra = " · ".join(x for x in (c.get("data"), "digitalizado" if c.get("formato") == "digitalizado" else "") if x)
-        partes.append(f"   <i>{N.esc(c['arquivo'])}{' · ' + N.esc(extra) if extra else ''}</i>")
-        if c.get("observacao"):
-            partes.append(f"   {N.esc(str(c['observacao'])[:140])}")
-        linhas.append("\n".join(partes))
-    if n.get("faltando"):
-        linhas.append("⚠️ <b>Pode estar faltando</b>\n" + "\n".join(f"• {N.esc(str(x)[:120])}" for x in n["faltando"][:6]))
+        linhas.append(N.esc(str(n["resumo"])[:600]))
+    linhas += [f"\n📎 <b>Documentos externos ({len(cl)})</b>", *AX.linhas_previa(n, N.esc)]
     if n.get("aviso_classificacao"):
         linhas.append(f"<i>Classificação {N.esc(n['aviso_classificacao'])}.</i>")
-    t = N.modulo_resumo().limitar_itens("", linhas, 3900)   # corta em linha inteira (agy r3 A11)
-    if anexar and not feitos and faltam:
-        teclado = [[N.b(f"✅ Incluir ({len(faltam)})", f"np:ia:{nid}")],
-                   [N.b("✏️ Corrigir", f"np:ed:{nid}"), N.b("📎 Mais arquivos", f"np:mais:{nid}")],
-                   [N.b("✖️ Cancelar", f"np:x:{nid}")]]
-    elif n.get("numero"):
-        teclado = ([[N.b(f"📎 Incluir ({len(faltam)})", f"np:re:{nid}")]] if faltam else []) + \
-                  [[N.b("🗂️ Cartão", f"pc:{so_digitos(n['numero'])}"), N.b("🏠 Início", "aj:inicio")]]
-    else:
-        teclado = [[N.b("✅ Criar processo", f"np:ok:{nid}")],
-                   [N.b("✏️ Corrigir", f"np:ed:{nid}"), N.b("📎 Mais arquivos", f"np:mais:{nid}")],
-                   [N.b("✖️ Cancelar", f"np:x:{nid}")]]
+    teclado = []
+    if n.get("etapa") in ETAPAS_GRAVACAO or n.get("pendente_sei"):
+        pendente = n.get("pendente_sei") or {}
+        alvo = N.esc(pendente.get("arquivo") or n.get("numero") or "a abertura")
+        linhas.append(f"⚠️ Gravação em andamento ou sem confirmação. Confira {alvo} no SEI. "
+                      "Suspendi novas tentativas para este pedido.")
+        if not n.get("numero") and not N.tarefa.ocupada():
+            teclado.append([N.b("📝 Informar processo já aberto", f"np:numero:{nid}")])
+    elif not _bloqueado(n):
+        indice = next((i for i, c in enumerate(cl, 1) if c.get("nivel") not in AX.NIVEIS), None)
+        if indice:
+            linhas.append(f"\n🔒 Escolha o nível do item {indice} · <b>{N.esc(cl[indice-1]['arquivo'])}</b>.\n"
+                          "Para escolher vários, use Corrigir e escreva uma linha por item, como “2 nível restrito”.")
+            chave = AX.versao_pedido(n)[:12]
+            teclado.append([N.b(v, f"np:nv:{nid}:{indice}:{i}:{chave}") for i, v in enumerate(AX.NIVEIS)])
+        elif faltam:
+            teclado.append([N.b(f"📎 Conferir inclusão ({len(faltam)})", f"np:ia:{nid}") if n.get("numero")
+                            else N.b("✅ Criar processo", f"np:ok:{nid}")])
+        if faltam or not feitos:
+            teclado.append([N.b("✏️ Corrigir", f"np:ed:{nid}")])
+        if not feitos:
+            teclado[-1].append(N.b("📎 Mais arquivos", f"np:mais:{nid}"))
+            teclado.append([N.b("✖️ Cancelar", f"np:x:{nid}")])
+    if n.get("numero"):
+        teclado.append([N.b("🗂️ Cartão", f"pc:{so_digitos(n['numero'])}")])
+    teclado.append([N.b("🏠 Início", "aj:inicio")])
     botoes = {"inline_keyboard": teclado}
-    if msg_id:
-        N.editar(msg_id, t, botoes=botoes)
+    if msg_id and len("\n".join(linhas)) <= 3900:
+        N.editar(msg_id, "\n".join(linhas), botoes=botoes, enriquecer=False)
     else:
-        N.enviar(t, html=True, botoes=botoes)
+        enviar_previa(linhas, botoes)
 
 
-def corrigir_novo(nid, texto):
+def confirmar_novo(nid, msg_id=None):
+    with NOVO_TRAVA:
+        n = ler_novo(nid)
+        if not n or _bloqueado(n) or n.get("etapa") not in ("conferencia", "falhou"):
+            return N.enviar("⚠️ Etapa encerrada. Reabra o pedido pelo menu.")
+        if n.get("origem") == "anexar" and not n.get("numero"):
+            return N.enviar("Informe o processo de destino.")
+        try:
+            AX.validar_pedido(n)
+        except (ValueError, OSError, KeyError) as erro:
+            return N.enviar(f"⚠️ {erro}", botoes={"inline_keyboard": [[N.b("Voltar", f"np:vw:{nid}")]]})
+        token = uuid.uuid4().hex[:20]
+        n["unidade"] = sei_unidades.ativa()
+        n["confirmacao"] = {"token": token, "chat": N.chat_atual(), "versao": AX.versao_pedido(n),
+                            "ate": time.time() + 1800}
+        gravar_novo(n, previa=True)
+    if n.get("numero"):
+        linhas = [f"📤 <b>Incluir os documentos pendentes no processo {N.esc(n['numero'])}?</b>"]
+        botao = N.b("✅ Sim, incluir", f"np:re:{nid}:{token}")
+    else:
+        linhas = ["📤 <b>Iniciar um processo público no SEI?</b>", "⚠️ A abertura não pode ser desfeita pelo robô.",
+                  f"{N.esc(n.get('tipo_processo'))} · {N.esc(n.get('especificacao'))}",
+                  f"Interessado · {N.esc(n.get('interessado') or 'sem interessado')}"]
+        botao = N.b("✅ Sim, criar", f"np:go:{nid}:{token}")
+    linhas += [f"Unidade · <b>{N.esc(n['unidade'])}</b>", *AX.linhas_previa(n, N.esc),
+               "Confira os arquivos e os níveis de acesso. A confirmação vale por 30 minutos. "
+               "Nada será assinado, enviado ou tramitado."]
+    if msg_id:
+        CM.trocar_botoes(msg_id, {"inline_keyboard": []})
+    enviar_previa(linhas, {"inline_keyboard": [[botao], [N.b("◀️ Voltar", f"np:vw:{nid}")]]})
+
+
+def _consumir_confirmacao(nid, token):
+    with NOVO_TRAVA:
+        n = ler_novo(nid)
+        c = (n or {}).get("confirmacao") or {}
+        if (not n or not token or _bloqueado(n) or n.get("etapa") not in ("conferencia", "falhou")
+                or c.get("token") != token or c.get("chat") != N.chat_atual() or c.get("ate", 0) < time.time()
+                or n.get("unidade") != sei_unidades.ativa() or c.get("versao") != AX.versao_pedido(n)):
+            raise ValueError("Esta confirmação venceu. Confira o pedido novamente.")
+        AX.validar_pedido(n)
+        n["versao_confirmada"] = AX.versao_envio(n)
+        n["etapa"] = "anexando" if n.get("numero") else "criando"
+        n["confirmado_em"] = datetime.now().isoformat(timespec="seconds")
+        gravar_novo(n)
+        return n
+
+
+def corrigir_novo(nid, texto, *, versao=""):
     """Correções em texto: "2 tipo Memorial Descritivo", "3 nome Drenagem - Planta", "1 data 12/09/2026",
     "4 formato digitalizado", "5 remover", "tipo do processo X", "especificação Y", "interessado Z"."""
     with NOVO_TRAVA:
         n = ler_novo(nid)
-        if not n:
+        if not n or _bloqueado(n):
             return
+        if versao and versao != AX.versao_pedido(n)[:12]:
+            return N.enviar("A lista mudou. Confira os arquivos novamente.")
         cl, feitas, nao = n.get("classificacao") or [], [], []
         remover = set()
         for linha in [x.strip() for x in texto.splitlines() if x.strip()]:
-            m = re.match(r"^(\d{1,2})\s*[-.:)]?\s*(tipo|nome|data|formato|remover|apagar|excluir)\b\s*[:=]?\s*(.*)$", linha, re.I)
+            m = re.match(r"^(\d{1,4})\s*[-.:)]?\s*(tipo|nome|data|formato|n[ií]vel|remover|apagar|excluir)\b\s*[:=]?\s*(.*)$", linha, re.I)
             g = re.match(r"^(tipo do processo|tipo de processo|especifica[cç][aã]o|interessado)\s*[:=]?\s*(.+)$", linha, re.I)
             if m and 1 <= int(m.group(1)) <= len(cl):
                 i, campo, valor = int(m.group(1)) - 1, m.group(2).lower(), m.group(3).strip()
+                if cl[i]["arquivo"] in (n.get("anexados") or []):
+                    nao.append(linha)
+                    continue
                 if campo in ("remover", "apagar", "excluir"):
                     remover.add(i)
                 elif campo == "tipo" and valor:
                     cl[i]["tipo_sei"] = valor[:60]
+                    AX.definir_nivel(cl[i], anterior=cl[i])
                 elif campo == "nome" and valor:
                     cl[i]["nome_arvore"] = valor[:50]
+                    AX.definir_nivel(cl[i], anterior=cl[i])
+                elif campo in ("nivel", "nível") and AX.nivel(valor):
+                    cl[i].update(nivel=AX.nivel(valor), nivel_manual=True, motivo_nivel="escolha do servidor")
                 elif campo == "data" and re.fullmatch(r"\d{2}/\d{2}/\d{4}", valor):
                     cl[i]["data"] = valor
                 elif campo == "formato" and valor.lower().startswith(("dig", "nat")):
@@ -651,7 +770,7 @@ def corrigir_novo(nid, texto):
                     nao.append(linha)
                     continue
                 feitas.append(linha)
-            elif g:
+            elif g and not n.get("numero"):
                 chave = {"tipo do processo": "tipo_processo", "tipo de processo": "tipo_processo"}.get(
                     g.group(1).lower(), "interessado" if g.group(1).lower() == "interessado" else "especificacao")
                 n[chave] = g.group(2).strip()[:100]
@@ -659,6 +778,11 @@ def corrigir_novo(nid, texto):
             else:
                 nao.append(linha)
         if remover:
+            for i in remover:
+                arquivo = cl[i]
+                n.setdefault("excluidos", {})[arquivo["arquivo"]] = AX.resumo_arquivo(arquivo["caminho"])
+            n.pop("resumo", None)
+            n.pop("faltando", None)
             n["arquivos"] = [a for a in n["arquivos"] if a["arquivo"] not in {cl[i]["arquivo"] for i in remover}]
             cl = [c for i, c in enumerate(cl) if i not in remover]
         n["classificacao"] = cl
@@ -711,18 +835,18 @@ def rodar_preparar(args, painel, de=0.0, ate=1.0, *, chat_distribuicao=None):
     return r
 
 
-@FP.pesado("criação de processo", identidade=lambda nid: nid, processo=lambda nid: (ler_novo(nid) or {}).get("numero", ""), admin=True)
-def criar_novo_no_sei(nid):
+@FP.pesado("criação de processo", identidade=lambda nid, token: nid,
+           processo=lambda nid, token: (ler_novo(nid) or {}).get("numero", ""), admin=True)
+def criar_novo_no_sei(nid, token):
     """Inicia o processo (se ainda não foi), inclui os externos que faltam, coleta e pergunta da análise."""
-    sessao = SC.sessao_para_tarefa()               # entra sozinho também sem aba logada (código 3)
+    if not token or ((ler_novo(nid) or {}).get("confirmacao") or {}).get("token") != token:
+        return N.enviar("⚠️ Confirmação antiga. Confira os arquivos novamente.")
+    sessao = SC.sessao_para_tarefa()
     if sessao != 0:
         N.enviar(f"⚠️ Não comecei: o SEI não está pronto ({N.DESCR_SESSAO.get(sessao, sessao)}). Toque em 🔑 Entrar no SEI "
                "e depois em 🔄 Tentar de novo.",
                botoes={"inline_keyboard": [[N.b("🔑 Entrar SEI", "go:entrar"), N.b("🔄 Tentar de novo", f"np:vw:{nid}")]]})
         return
-    n = ler_novo(nid)
-    if not n:
-        return N.enviar("⚠️ Esse pedido não está mais disponível.")
     painel = N.Painel("Novo processo no SEI", "📤")
     painel.atualizar(0.0, etapa="Abrindo o navegador do SEI…", detalhe="nada é assinado nem enviado", forcar=True)
     if not N.tarefa.ocupar("criação de processo", painel, True):
@@ -732,33 +856,42 @@ def criar_novo_no_sei(nid):
 
     def alvo():
         try:
+            try:
+                n = _consumir_confirmacao(nid, token)
+            except (OSError, ValueError, KeyError) as erro:
+                painel.concluir(N.esc(str(erro)), "⚠️")
+                return
             numero = n.get("numero", "")
             ja_existia, avisos = bool(numero), []
             if not numero:
-                alterar_novo(nid, etapa="criando")
                 r = rodar_preparar(["iniciar", str(caminho_novo(nid))], painel, 0.0, 0.1)
-                if not r.get("ok"):
-                    alterar_novo(nid, etapa="falhou")
-                    if "número do processo" in r.get("mensagem", ""):   # pode ter sido criado: não repetir sozinho
-                        N.ESPERAS[N.chat_atual()] = {"acao": "novo_numero", "extra": nid, "ate": time.time() + 3600}
-                        painel.concluir(N.esc(r.get("mensagem")) + "\n\nSe o processo foi criado, mande o <b>número</b> "
-                                        "dele aqui, e sigo com os documentos.", "⚠️")
-                    else:
-                        painel.concluir(N.esc(r.get("mensagem") or "A criação não terminou.") + (
-                            "\n📎 Salvei uma imagem da tela em <code>diagnostico/</code>." if r.get("diagnostico") else ""), "⚠️")
-                        N.enviar("Não consegui confirmar a criação. Confira no SEI se o processo foi criado antes de tentar de novo.",
-                               botoes={"inline_keyboard": [[N.b("◀️ Voltar", f"np:vw:{nid}"), N.b("🏠 Início", "aj:inicio")]]})
+                atual = ler_novo(nid) or {}
+                if (not r.get("ok") or not r.get("numero") or atual.get("numero") != r["numero"]
+                        or (atual.get("recibo_abertura") or {}).get("numero") != r["numero"]):
+                    seguro = (not r.get("ok") and r.get("sem_gravacao") is True and not r.get("incerto")
+                              and not atual.get("pendente_sei") and not atual.get("numero"))
+                    alterar_novo(nid, executor=True, etapa="falhou" if seguro else "conferir")
+                    painel.concluir(N.esc(r.get("mensagem") or "A criação não terminou.")
+                                    + ("" if seguro else " Confira o número no SEI."), "⚠️")
+                    N.enviar("Abra o pedido para conferir a situação.",
+                             botoes={"inline_keyboard": [[N.b("📎 Ver pedido", f"np:vw:{nid}")]]})
                     SC.avisar_erro_admin(1, [r.get("mensagem", "")])
                     return
                 numero, avisos = r["numero"], r.get("avisos") or []
-                alterar_novo(nid, numero=numero, tipo_sei_usado=r.get("tipo", ""), etapa="anexando")
+                alterar_novo(nid, executor=True, tipo_sei_usado=r.get("tipo", ""), etapa="anexando")
                 N.registrar("processo novo", numero)
             painel.atualizar(0.1, etapa=f"Processo {numero} criado. Incluindo os documentos…", forcar=True)
             r = rodar_preparar(["externo", numero, str(caminho_novo(nid))], painel, 0.1, 0.85)
             n2 = ler_novo(nid) or {}
-            faltam = len(n2.get("classificacao") or []) - len(n2.get("anexados") or [])
-            trocados = [d["arquivo"] for d in r.get("documentos") or [] if d.get("tipo_trocado")]
-            alterar_novo(nid, etapa="falhou" if faltam else "concluido")
+            faltam = len(n2["classificacao"]) - len(AX.comprovados(n2))
+            if faltam or not r.get("ok") or r.get("incerto") or n2.get("pendente_sei"):
+                seguro = faltam and r.get("seguro_retomar") is True and not r.get("incerto") and not n2.get("pendente_sei")
+                alterar_novo(nid, executor=True, etapa="falhou" if seguro else "conferir")
+                painel.concluir(f"Processo {numero}. {faltam} anexo(s) sem comprovante. "
+                                + N.esc(r.get("mensagem") or "Confira os documentos no SEI."), "⚠️")
+                mostrar_novo(nid)
+                return
+            alterar_novo(nid, executor=True, etapa="concluido")
             painel.atualizar(0.9, etapa="Lendo o processo novo no SEI…", forcar=True)
             try:
                 subprocess.run([N.PY, "sei_caixa.py", numero], cwd=N.BASE, env=N.env_unidade(), capture_output=True, text=True, timeout=900, check=True)
@@ -767,15 +900,12 @@ def criar_novo_no_sei(nid):
             final = [(f"Processo <b>{numero}</b>: {N.plural(r.get('incluidos', 0), 'documento externo incluído', 'documentos externos incluídos')} agora"
                       if ja_existia else f"Processo <b>{numero}</b> iniciado na {sei_unidades.ativa()}, com "
                       f"{N.plural(len(n2.get('anexados') or []), 'documento externo', 'documentos externos')}") + ". <b>Nada foi assinado nem enviado.</b>"]
-            if faltam:
-                final.append(f"⚠️ {N.plural(faltam, 'documento ficou', 'documentos ficaram')} de fora: {N.esc(r.get('mensagem', ''))}")
-            if trocados:
-                final.append("⚠️ Tipo não encontrado no SEI; incluí com o tipo genérico: " + N.esc(", ".join(trocados)))
+            final += [f"📎 {N.esc(arq)} · SEI {recibo['numero_sei']}" for arq, recibo in n2["anexos_sei"].items()]
             final += [f"⚠️ {N.esc(a)}" for a in avisos]
-            painel.concluir("\n".join(final), "✅" if not faltam else "⚠️")
-            if faltam:
-                mostrar_novo(nid)
+            painel.concluir("\n".join(final))
             perguntar_analise_novo(nid)
+        except (OSError, ValueError, KeyError, subprocess.SubprocessError) as erro:
+            painel.concluir(f"A execução parou. Confira o processo e os documentos no SEI. {N.esc(str(erro))}", "⚠️")
         finally:
             N.tarefa.liberar()
             N.tarefa.chrome = False
@@ -871,6 +1001,10 @@ def tratar_botao_novo(acao, resto, msg_id):
         RD.gerar_peca(digitos, int(indice), *contexto)
         return
     sub, _, nid = resto.partition(":")
+    if sub in ("tp", "tq", "lt", "dx", "dn", "si", "fim", "mais", "cl", "ed", "x"):
+        pedido = ler_novo(nid.partition(":")[0])
+        if not pedido or _bloqueado(pedido) or (pedido.get("anexados") and sub != "ed"):
+            return N.enviar("⚠️ Pedido indisponível para alterações. Confira a situação no menu.")
     if sub == "inicio":
         novo_menu(msg_id)
     elif sub == "novo":
@@ -927,9 +1061,14 @@ def tratar_botao_novo(acao, resto, msg_id):
     elif sub == "cl":
         classificar_novo(nid)
     elif sub == "vw":
-        n = ler_novo(nid)
+        with NOVO_TRAVA:
+            n = ler_novo(nid)
+            if n and n.get("confirmacao"):
+                gravar_novo(n)   # voltar invalida o botão de confirmação anterior
         if not n:
             N.enviar("❌ Este processo novo não existe mais. Comece de novo em 🆕 Novo processo.")
+        elif _bloqueado(n):
+            mostrar_novo(nid)
         elif n.get("etapa") in ("destino", "numero_destino"):
             alterar_novo(nid, etapa="destino", msg_lista=None)
             NOVO_ATIVO[N.chat_atual()] = nid
@@ -944,34 +1083,34 @@ def tratar_botao_novo(acao, resto, msg_id):
         else:
             mostrar_novo(nid)
     elif sub == "ed":
-        N.ESPERAS[N.chat_atual()] = {"acao": "novo_corrigir", "extra": nid, "ate": time.time() + 1800}
+        N.ESPERAS[N.chat_atual()] = {"acao": "novo_corrigir", "extra": nid + ":" + AX.versao_pedido(pedido)[:12],
+                                     "ate": time.time() + 1800, "unidade": sei_unidades.ativa()}
         N.enviar("📝 Mande as correções, uma por linha, começando pelo número do item na lista:\n"
                "<code>2 tipo Memorial Descritivo</code>\n<code>3 nome Drenagem - Planta Geral</code>\n"
                "<code>1 data 12/09/2026</code>\n<code>4 formato digitalizado</code>\n<code>5 remover</code>\n"
+               "<code>1 nível restrito</code> (público, restrito ou sigiloso)\n"
                "ou <code>tipo do processo …</code>, <code>especificação …</code>, <code>interessado …</code>", html=True)
-    elif sub == "ok":
-        n = ler_novo(nid) or {}
-        cl = n.get("classificacao") or []
-        N.editar(msg_id, f"📤 <b>Iniciar o processo no SEI?</b>\nNo navegador do SEI, vou:\n"
-                       f"1. iniciar o processo <b>{N.esc(n.get('tipo_processo'))}</b> na {sei_unidades.ativa()}, com "
-                       f"nível de acesso público e a especificação \"{N.esc(n.get('especificacao'))}\";\n"
-                       f"2. incluir <b>{N.plural(len(cl), 'documento externo', 'documentos externos')}</b>, um a um;\n"
-                       "3. ler o processo criado.\n<b>Não assino, não envio e não tramito.</b>\n"
-                       "⚠️ Depois de iniciado, não consigo desfazer o processo.",
-               botoes={"inline_keyboard": [[N.b("✅ Sim, criar", f"np:go:{nid}"), N.b("◀️ Voltar", f"np:vw:{nid}")]]})
-    elif sub == "go":
+    elif sub == "nv":
+        dados = nid.split(":")
+        if len(dados) == 4 and dados[1].isdecimal() and dados[2] in ("0", "1", "2") and dados[3]:
+            corrigir_novo(dados[0], f"{dados[1]} nível {AX.NIVEIS[int(dados[2])]}", versao=dados[3])
+    elif sub in ("ok", "ia"):
+        confirmar_novo(nid, msg_id)
+    elif sub in ("go", "re"):
+        nid, _, token = nid.partition(":")
+        if not token:
+            return N.enviar("⚠️ Este botão venceu. Confira a lista novamente.",
+                            botoes={"inline_keyboard": [[N.b("Ver pedido", f"np:vw:{nid}")]]})
         if msg_id:
-            N.editar(msg_id, "✅ Pedido recebido. O andamento aparece na próxima mensagem.")
-        criar_novo_no_sei(nid)
-    elif sub == "ia":                                # incluir em processo existente: confirmação
-        n = ler_novo(nid) or {}
-        cl = n.get("classificacao") or []
-        N.editar(msg_id, f"📤 <b>Incluir {N.plural(len(cl), 'documento externo', 'documentos externos')} no processo "
-                       f"{N.esc(n.get('numero'))}?</b>\nNo navegador do SEI, incluo cada arquivo com o tipo, o nome e a "
-                       "data da lista e, depois, leio o processo de novo. <b>Não assino, não envio e não tramito.</b>",
-               botoes={"inline_keyboard": [[N.b("✅ Sim, incluir", f"np:re:{nid}"), N.b("◀️ Voltar", f"np:vw:{nid}")]]})
-    elif sub == "re":                                # incluir os que faltaram
-        criar_novo_no_sei(nid)
+            N.editar(msg_id, "✅ Pedido recebido. Vou verificar a confirmação.")
+        criar_novo_no_sei(nid, token)
+    elif sub == "numero" and not N.tarefa.ocupada():
+        n = ler_novo(nid)
+        if n and n.get("etapa") in ("criando", "conferir") and not n.get("numero"):
+            N.ESPERAS[N.chat_atual()] = {"acao": "novo_numero", "extra": nid, "ate": time.time() + 1800,
+                                         "unidade": sei_unidades.ativa()}
+            N.enviar("Confira a abertura no SEI. Se foi criado, informe o número do processo para rever os anexos.")
+
     elif sub in ("ap", "as"):
         if msg_id:
             CM.trocar_botoes(msg_id, {"inline_keyboard": []})
@@ -985,19 +1124,19 @@ def tratar_botao_novo(acao, resto, msg_id):
         elif n.get("numero"):
             RD.oferecer_peca(so_digitos(n["numero"]), nid)
     elif sub == "x":
-        N.ESPERAS.pop(N.chat_atual(), None)
-        NOVO_ATIVO.pop(N.chat_atual(), None)
-        n = ler_novo(nid)
-        if n and n.get("numero") and (n.get("anexados") or n.get("origem") != "anexar"):
-            alterar_novo(nid, etapa="encerrado")
-            texto = f"Fechei a preparação. O processo {n['numero']} continua no SEI como está."
-        elif re.sub(r"[^0-9_]", "", nid):        # vazio seria a pasta novos/ inteira (agy r3 A2)
-            # 2026-12-06.8 (dono): mede arquivos de preparações canceladas.
-            N.apagar(PASTA_NOVOS / re.sub(r"[^0-9_]", "", nid), "Preparações canceladas",
-                     diretorio=True, ignore_errors=True)
-            texto = "✖️ Cancelado. Apaguei os arquivos recebidos, e nada foi para o SEI."
-        else:
-            texto = "✖️ Cancelado."
+        with NOVO_TRAVA:
+            n = ler_novo(nid)
+            if not n or _bloqueado(n) or not re.fullmatch(r"[0-9_]+", nid):
+                return N.enviar("Confira a situação do pedido. Mantive os arquivos e os comprovantes.")
+            N.ESPERAS.pop(N.chat_atual(), None)
+            NOVO_ATIVO.pop(N.chat_atual(), None)
+            if n.get("numero") and (n.get("anexados") or n.get("origem") != "anexar"):
+                n["etapa"] = "encerrado"
+                gravar_novo(n)
+                texto = f"Fechei a preparação. O processo {n['numero']} continua no SEI como está."
+            else:
+                N.apagar(PASTA_NOVOS / nid, "Preparações canceladas", diretorio=True, ignore_errors=True)
+                texto = "✖️ Cancelado. Apaguei os arquivos recebidos, e nada foi para o SEI."
         N.editar(msg_id, texto) if msg_id else N.enviar(texto)
 
 
@@ -1035,7 +1174,8 @@ def responder_novo(acao, nid, texto):
         alterar_novo(nid, interessado=texto.strip()[:100])
         novo_perguntar(nid)
     elif acao == "novo_corrigir":
-        corrigir_novo(nid, texto)
+        nid, _, chave = nid.partition(":")
+        corrigir_novo(nid, texto, versao=chave)
     elif acao == "novo_justif":
         digitos, _, dados = nid.partition(":")
         chave, _, i = dados.partition(":")
@@ -1079,9 +1219,18 @@ def responder_novo(acao, nid, texto):
             N.ESPERAS[N.chat_atual()] = {"acao": "novo_numero", "extra": nid, "ate": time.time() + 3600}
             N.enviar("❔ Não reconheci o número do processo. Mande no formato 26.18.000001234-5.")
             return
-        alterar_novo(nid, numero=N.modulo_resumo().formatar_numero(nums[0]), etapa="anexando")
-        N.enviar(f"Anotado: {N.modulo_resumo().formatar_numero(nums[0])}. Sigo com os documentos.")
-        criar_novo_no_sei(nid)
+        with NOVO_TRAVA:
+            n = ler_novo(nid)
+            if (not n or n.get("numero") or n.get("etapa") not in ("criando", "conferir")
+                    or N.tarefa.ocupada() or (n.get("pendente_sei") or {}).get("acao", "iniciar") != "iniciar"):
+                return N.enviar("A conferência de abertura não está disponível neste momento.")
+            numero = N.modulo_resumo().formatar_numero(nums[0])
+            n["recibo_abertura"] = {**n.pop("pendente_sei", {}), "numero": numero, "manual": True,
+                                    "por": N.chat_atual(), "confirmado_em": datetime.now().isoformat(timespec="seconds")}
+            n.update(numero=numero, etapa="conferencia")
+            gravar_novo(n)
+        N.enviar(f"Anotei o processo {numero}. Confirme os arquivos antes de incluí-los.")
+        mostrar_novo(nid)
 
 
 # --- importações em ciclo, no fim de propósito: só são usadas dentro das funções ---

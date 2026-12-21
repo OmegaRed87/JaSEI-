@@ -10,6 +10,7 @@ from pathlib import Path
 from unittest.mock import Mock, patch
 
 import sei_resumo
+from dados_analise import cartao
 from jasei import analise as AN, antigravity as AG, contas_claude as CC, nucleo as N, usuarios as US
 from jasei.ia import catalogo, saude
 
@@ -18,7 +19,7 @@ NOME = "26_18_000000001-1"
 OUTRO = "26_18_000000002-2"
 ROTEIRO = "analisar-processo.md"
 COTA = 'AGY_ERROR: {"status":"RESOURCE_EXHAUSTED","error_code":429,"short_error":"Resets in 2h28m29s."}'
-ANALISE = dict(pedido="novo", classificacao="A", prioridade="média", provavel_resposta="", pendencias=[])
+ANALISE = cartao(pedido="novo", classificacao="A")
 
 
 class DiagnosticoTests(unittest.TestCase):
@@ -382,6 +383,31 @@ class AreaTests(unittest.TestCase):
         self.assertEqual((area / ".claude/regras/analise_comum.md").read_text(), "Regra comum")
         self.assertIn(f"Analise {NUMERO}", AG.pedido(NUMERO, ROTEIRO, area))
 
+    def test_triagem_usa_apenas_o_processo_atual_sem_varrer_ou_copiar_outros(self):
+        comando = "triar-processo.md"
+        self.gravar(self.pasta / "dados.json", json.dumps({"numero": NUMERO}))
+        self.gravar(self.pasta / "documentos/oficio.txt", "Pedido")
+        self.gravar(self.outra / "resumo.txt", "Outro processo")
+        self.gravar(self.base / ".claude/commands" / comando, "Triagem $ARGUMENTS")
+        for arquivo in ("CLAUDE.md", "siglas.md", "aprendizados.md", "unidades/GERCON/perfil.md"):
+            self.gravar(self.base / arquivo)
+        with (patch.object(AG, "AREAS", self.areas), patch.object(N, "BASE", self.base),
+              patch.object(N, "modulo_resumo") as resumo,
+              patch.object(AG.sei_unidades, "PERFIS_DIR", self.base / "unidades")):
+            with patch.object(N, "evento") as evento:
+                area = AG.preparar_area(NUMERO, self.pasta, comando, "GERCON")
+            medida = evento.call_args
+            self.assertEqual(medida.args, ("contexto_ia",))
+            self.assertEqual(medida.kwargs["outros_arquivos"], 0)
+            self.assertEqual(medida.kwargs["outros_bytes"], 0)
+            self.assertEqual(medida.kwargs["bytes"], sum(a.stat().st_size for a in area.rglob("*") if a.is_file()))
+            self.assertNotIn(NUMERO, str(medida))
+            pedido = AG.pedido(NUMERO, comando, area, instrucao="Triagem", pasta=self.pasta)
+        resumo.assert_not_called()
+        self.assertEqual(list((area / "caixa").iterdir()), [])
+        self.assertNotIn("caixa/_mapa.tsv", pedido)
+        self.assertEqual((area / NOME / "documentos/oficio.txt").read_text(), "Pedido")
+
     def test_importar_valida_e_carimba(self):
         area = self.areas / NOME
         arq = area / NOME / "analise.json"
@@ -448,7 +474,8 @@ class AreaTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 AG.ler_analise(area, NUMERO, minuciosa=True)
             self.assertFalse(AG.importar(area, NUMERO, self.pasta, minuciosa=True))
-        self.gravar(arq, json.dumps(dict(ANALISE, profundidade="minuciosa", cobertura={})))
+        cobertura = dict(documentos_total=1, documentos_lidos=1, nao_lidos=[], pranchas_total=0, pranchas_conferidas=0)
+        self.gravar(arq, json.dumps(dict(ANALISE, profundidade="minuciosa", cobertura=cobertura)))
         self.pasta.mkdir(parents=True)
         self.assertTrue(AG.importar(area, NUMERO, self.pasta, minuciosa=True, conta="agy"))
 

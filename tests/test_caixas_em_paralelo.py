@@ -12,6 +12,7 @@ import sei_unidades as U
 
 N, CM, RT, AN = sei_bot.N, sei_bot.CM, sei_bot.RT, sei_bot.AN
 UNIDADES = ["DIRPPO", "GEREST", "GERCON", "GERAAM"]
+ORDEM_NOTURNA = ["GEREST", "GERCON", "GERAAM", "DIRPPO"]
 NUMERO = "26180000000011"
 
 
@@ -154,7 +155,7 @@ class CaixasIguaisTests(unittest.TestCase):
                 self.assertIs(N.tarefa.proc, proc)
                 self.assertTrue(N.tarefa.chrome)
                 self.assertFalse(N.tarefa.ocupar("pedido manual"))
-                if sigla == "GEREST":
+                if sigla == ORDEM_NOTURNA[1]:
                     self.assertTrue(primeira_analise.wait(2))
                     segunda_leitura.set()
                 linha.append(("leitura concluída", sigla))
@@ -165,7 +166,7 @@ class CaixasIguaisTests(unittest.TestCase):
 
         def analisa(sigla, *, notificar, **kwargs):
             linha.append(("analisa", sigla, U.ativa(), N.tarefa_atual() is N.analise_da_fila, notificar))
-            if sigla == "DIRPPO":
+            if sigla == ORDEM_NOTURNA[0]:
                 primeira_analise.set()
                 linha.append(("sobreposição", segunda_leitura.wait(2)))
             linha.append(("análise concluída", sigla))
@@ -184,21 +185,21 @@ class CaixasIguaisTests(unittest.TestCase):
             relogio.now.return_value = madrugada
             RT.varrer_na_rotina()
         primeira_execucao = linha[:linha.index(("retomada",))]
-        self.assertEqual([item[1] for item in linha if item[0] == "lê"], UNIDADES)
+        self.assertEqual([item[1] for item in linha if item[0] == "lê"], ORDEM_NOTURNA)
         self.assertEqual([item for item in primeira_execucao if item[0] == "analisa"],
-                         [("analisa", sigla, sigla, True, True) for sigla in UNIDADES])
+                         [("analisa", sigla, sigla, True, True) for sigla in ORDEM_NOTURNA])
         self.assertIn(("sobreposição", True), linha)
-        for sigla in UNIDADES:
+        for sigla in ORDEM_NOTURNA:
             self.assertLess(linha.index(("leitura concluída", sigla)),
                             linha.index(("analisa", sigla, sigla, True, True)))
-        for anterior, seguinte in zip(UNIDADES, UNIDADES[1:]):
+        for anterior, seguinte in zip(ORDEM_NOTURNA, ORDEM_NOTURNA[1:]):
             self.assertLess(linha.index(("análise concluída", anterior)),
                             linha.index(("analisa", seguinte, seguinte, True, True)))
         self.assertEqual(primeira_execucao[-1], ("profundas",))
         self.assertFalse(N.tarefa.ocupada())
         mensagem = N.enviar.call_args_list[0].args[0]
         self.assertIn("Rotina da noite iniciada", mensagem)
-        self.assertIn("DIRPPO → GEREST → GERCON → GERAAM", mensagem)
+        self.assertIn(" → ".join(ORDEM_NOTURNA), mensagem)
         self.assertNotIn("meia-noite", mensagem)
 
     def test_completa_repete_caixa_interrompida_sem_reler_as_concluidas(self):
@@ -224,7 +225,7 @@ class CaixasIguaisTests(unittest.TestCase):
             self.assertTrue(CM.rotina_outras_unidades(completa=True))
         self.assertEqual([chamada.args[0] for chamada in ler.call_args_list],
                          ["GEREST", "GEREST", "GERCON", "GERAAM"])
-        self.assertEqual([chamada.args[0] for chamada in analisar.call_args_list], UNIDADES)
+        self.assertEqual([chamada.args[0] for chamada in analisar.call_args_list], ORDEM_NOTURNA)
         login.assert_called_once_with(avisar=False, vaga_reservada=True)
 
     def test_fila_da_noite_analisa_o_pendente_de_todas_quando_o_sei_falha(self):
@@ -245,7 +246,7 @@ class CaixasIguaisTests(unittest.TestCase):
             RT.varrer_na_rotina()
         coleta.assert_not_called()
         continua.assert_called_once_with(da_fila=True)
-        self.assertEqual(vistos, [(s, {"tarefa_ocupada": True, "recuperacao_diurna": False, "progresso": set()}, True) for s in UNIDADES])
+        self.assertEqual(vistos, [(s, {"tarefa_ocupada": True, "recuperacao_diurna": False, "progresso": set()}, True) for s in ORDEM_NOTURNA])
 
     def test_kill_durante_a_leitura_impede_as_proximas_caixas(self):
         def coleta(*args, **kwargs):
@@ -255,7 +256,7 @@ class CaixasIguaisTests(unittest.TestCase):
         with (patch.object(CM, "coletar_unidade", side_effect=coleta) as ler,
               patch.object(CM, "analisar_novos_da_unidade") as analisa):
             self.assertFalse(CM.rotina_outras_unidades(completa=True))
-        ler.assert_called_once_with("DIRPPO", completa=True, noite=AN.data_da_noite(), vaga_reservada=True, recuperacao_diurna=False)
+        ler.assert_called_once_with(ORDEM_NOTURNA[0], completa=True, noite=AN.data_da_noite(), vaga_reservada=True, recuperacao_diurna=False)
         analisa.assert_not_called()
 
     def test_profundas_distinguem_o_mesmo_numero_em_caixas_diferentes(self):

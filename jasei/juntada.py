@@ -304,7 +304,13 @@ def _executar(s, painel):
         feito = _registro().get(chave, {})
         tipo = (feito.get("vinculo") or {}).get("tipo_destino", "")
         if not feito.get("vinculo"):
-            r = _relacionar(s, painel, chat)
+            tarefa = N.tarefa_atual()
+            if N.KILL["ativo"] or not tarefa.ocupar("juntada por relacionamento", painel, chrome=True):
+                return painel.concluir(N.MSG_TRAVADO if N.KILL["ativo"] else N.msg_ocupado(), "⏳")
+            try:
+                r = _relacionar(s, painel, chat)
+            finally:
+                tarefa.liberar()
             N.evento("juntada", processo=s["origem"], destino=s["destino"], ok=bool(r.get("ok")),
                      ja_existia=bool(r.get("ja_existia")), incerto=bool(r.get("incerto")), por=US.nome_de(chat))
             if not r.get("ok"):

@@ -142,17 +142,31 @@ class PortalTests(unittest.TestCase):
 
 
 class NivelDoExternoTests(unittest.TestCase):
-    def test_restrito_usa_a_marcacao_conferida_e_publico_segue_como_era(self):
+    def test_rotulo_sem_marcacao_confirmada_impede_gravacao(self):
+        label = SimpleNamespace(evaluate=AsyncMock(side_effect=[False, None, True]))
+        pagina = SimpleNamespace(frames=[])
+        with patch.object(sei_preparar, "procurar", AsyncMock(return_value=label)), \
+                patch.object(sei_preparar, "clicar", AsyncMock()):
+            for _ in range(2):
+                with self.assertRaises(sei_preparar.Parou):
+                    asyncio.run(sei_preparar.nivel_do_externo(pagina, {"nivel": "Restrito"}))
+            asyncio.run(sei_preparar.nivel_do_externo(pagina, {"nivel": "Restrito"}))
+            self.assertEqual(label.evaluate.await_count, 3)
+
+    def test_nivel_sempre_conferido_e_sem_padrao_implicito(self):
         with patch.object(sei_preparar, "marcar_nivel", AsyncMock()) as marcar, \
                 patch.object(sei_preparar, "procurar", AsyncMock(return_value="radio")) as procurar, \
                 patch.object(sei_preparar, "clicar", AsyncMock()) as clicar:
             asyncio.run(sei_preparar.nivel_do_externo("pagina", {"nivel": "Restrito"}))
             marcar.assert_awaited_once_with("pagina", "Restrito")
             clicar.assert_not_awaited()
-            asyncio.run(sei_preparar.nivel_do_externo("pagina", {}))
-            marcar.assert_awaited_once()
-            procurar.assert_awaited_once()
-            clicar.assert_awaited_once_with("radio")
+            marcar.reset_mock()
+            asyncio.run(sei_preparar.nivel_do_externo("pagina", {"nivel": "Público"}))
+            marcar.assert_awaited_once_with("pagina", "Público")
+            with self.assertRaises(sei_preparar.Parou):
+                asyncio.run(sei_preparar.nivel_do_externo("pagina", {}))
+            procurar.assert_not_awaited()
+            clicar.assert_not_awaited()
 
 
 class DaFilaAoProcessoTests(unittest.TestCase):
@@ -245,15 +259,25 @@ class DaFilaAoProcessoTests(unittest.TestCase):
     def abrir(self, d, respostas):
         """Roda abrir_pedido_do_portal com o sei_preparar simulado: respostas = {"iniciar": {...}, "externo": {...}}."""
         chamadas = []
+        from jasei import anexos
+        if not sei_portal.ler_pedido(d).get("versao_aprovada"):
+            sei_portal.anotar(d, estado="aguardando_admin")
+            arq = sei_portal.preparar_abertura(d)
+            versao = json.loads(arq.read_text())["versao_portal"][:20]
+            self.assertTrue(sei_portal.aprovar(d.name, 123, versao))
 
         def preparar(args, painel, de=0.0, ate=1.0):
             chamadas.append(args[0])
             r = respostas[args[0]]
+            arq = Path(args[-1])
+            novo = json.loads(arq.read_text(encoding="utf-8"))
+            if args[0] == "iniciar" and r.get("ok"):
+                anexos.atualizar_recibo(arq, novo)
+                anexos.atualizar_recibo(arq, novo, resultado=r)
             if args[0] == "externo" and r.get("ok"):
-                arq = Path(args[2])
-                novo = json.loads(arq.read_text(encoding="utf-8"))
-                novo["anexados"] = [c["arquivo"] for c in novo["classificacao"]]
-                arq.write_text(json.dumps(novo, ensure_ascii=False), encoding="utf-8")
+                for i, c in enumerate(novo["classificacao"]):
+                    anexos.atualizar_recibo(arq, novo, doc=c)
+                    anexos.atualizar_recibo(arq, novo, doc=c, resultado={"ok": True, "numero_sei": str(1000000+i)})
             return r
         with patch.object(sei_bot.N, "verificar_sessao", return_value=0), patch.object(sei_bot.PN, "rodar_preparar", preparar), \
                 patch.object(sei_bot.N, "Painel") as painel, patch.object(sei_bot.N, "registrar"), patch.object(sei_bot.N, "enviar"), \
@@ -281,7 +305,7 @@ class DaFilaAoProcessoTests(unittest.TestCase):
     def test_documento_de_fora_nao_manda_email_e_a_nova_tentativa_nao_cria_outro_processo(self):
         d = self.pedido()
         chamadas, correio, fim = self.abrir(d, {"iniciar": {"ok": True, "numero": "26.18.000009999-9"},
-                                               "externo": {"ok": False, "mensagem": "parei no 2º"}})
+                                               "externo": {"ok": False, "seguro_retomar": True, "mensagem": "parei no 2º"}})
         correio.assert_not_called()
         self.assertTrue(d.exists())
         self.assertEqual(sei_portal.proximo_da_fila(), d)
@@ -295,6 +319,28 @@ class DaFilaAoProcessoTests(unittest.TestCase):
         correio.assert_not_called()
         self.assertEqual(sei_portal.ler_pedido(d)["estado"], "conferir")
         self.assertIsNone(sei_portal.proximo_da_fila())
+
+    def test_esgotar_tentativas_leva_para_conferencia(self):
+        d = self.pedido()
+        sei_portal.anotar(d, tentativas=sei_portal.MAX_TENTATIVAS - 1)
+        _, correio, _ = self.abrir(d, {"iniciar": {"ok": False, "sem_gravacao": True}})
+        correio.assert_not_called()
+        self.assertEqual(sei_portal.ler_pedido(d)["estado"], "conferir")
+        self.assertIsNone(sei_portal.proximo_da_fila())
+
+    def test_erro_sem_indicacao_de_fase_nao_repete_abertura_nem_anexo(self):
+        for etapa, ident in (("iniciar", "20261110-aaaaaaaa"), ("externo", "20261110-bbbbbbbb")):
+            with self.subTest(etapa=etapa):
+                d = self.pedido(ident)
+                respostas = {"iniciar": {"ok": True, "numero": "26.18.000009999-9"}}
+                respostas[etapa] = {"ok": False, "mensagem": "Erro inesperado: TimeoutError"}
+                _, correio, _ = self.abrir(d, respostas)
+                correio.assert_not_called()
+                self.assertEqual(sei_portal.ler_pedido(d)["estado"], "conferir")
+                self.assertIsNone(sei_portal.proximo_da_fila())
+                with patch.object(sei_bot.PN, "rodar_preparar") as preparar:
+                    sei_bot.E.abrir_pedido_do_portal(d)
+                    preparar.assert_not_called()
 
 
 class RelerAntesDeAnalisarTests(unittest.TestCase):

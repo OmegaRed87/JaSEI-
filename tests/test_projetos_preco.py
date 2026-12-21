@@ -10,8 +10,6 @@ import sei_projetos_preco as P
 import sei_tabelas as T
 
 REAL = T.PASTA_UNIDADE
-X3 = Path("/tmp/claude-1000/-home-gustavo/8176f1ba-b97d-4d2c-8592-ce058aeeec95/scratchpad/tab-diversas/x3/"
-          "2026.07_tabela_consultoria_onerada.xlsx")
 
 
 def salvar(wb, pasta, nome):
@@ -341,17 +339,22 @@ class Pesquisa(unittest.TestCase):
         self.assertIn("4,00", P.texto(r))
 
 
-@unittest.skipUnless(X3.exists() and REAL.exists(), "arquivos reais ausentes")
 class Real(unittest.TestCase):
+    @unittest.skipUnless((REAL / P.ARQ["SUDECAP_CONSULTORIA"]).exists(), "sem arquivo da SUDECAP")
     def test_sudecap(self):
-        itens, _ = P.ler_sudecap(X3)
+        with tempfile.TemporaryDirectory() as tmp:
+            xlsx = P._xlsx_de(REAL / P.ARQ["SUDECAP_CONSULTORIA"], Path(tmp))
+            self.assertIsNotNone(xlsx)
+            itens, _ = P.ler_sudecap(xlsx)
         g = [i for i in itens if i["codigo"] == "62.03.01"][0]
         self.assertEqual((g["sem_bdi"], round(g["preco"], 2)), (8274.09, 10548.61))
 
+    @unittest.skipUnless((REAL / P.ARQ["DERMG"]).exists(), "sem arquivo do DER-MG")
     def test_dermg(self):
         itens, _ = P.ler_dermg(REAL / P.ARQ["DERMG"])
         self.assertEqual([i["preco"] for i in itens if i["codigo"] == "CO-27369"], [0.38])
 
+    @unittest.skipUnless((REAL / P.ARQ["UNIDADE_R0"]).exists(), "sem arquivo da unidade R0")
     def test_r0(self):
         itens, _ = P.ler_unidade_r0(REAL / P.ARQ["UNIDADE_R0"])
         self.assertTrue(any(i["preco"] == 25.3 and "CMEI" in i["descricao"] for i in itens))

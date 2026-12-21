@@ -9,6 +9,7 @@ from unittest.mock import call, patch
 
 import sei_bot
 import sei_caixa
+from tests.dados_analise import cartao
 
 
 class RelogioTests(unittest.TestCase):
@@ -83,7 +84,7 @@ class TriagemInicialTests(unittest.TestCase):
     def pastas(self, d):
         nova, antiga = Path(d) / "novo", Path(d) / "antigo"
         nova.mkdir(), antiga.mkdir()
-        (antiga / "analise.json").write_text('{"profundidade": "completa"}', encoding="utf-8")
+        (antiga / "analise.json").write_text(json.dumps(cartao()), encoding="utf-8")
         return {"1": nova, "2": antiga}
 
     def test_tria_so_quem_nao_tem_analise(self):
@@ -104,7 +105,7 @@ class TriagemInicialTests(unittest.TestCase):
             self.assertEqual(executar.call_args.kwargs["comando"], "triar-processo.md")
             self.assertEqual(["1"], triados)
             self.assertIn("triagem inicial de 1 processo", linhas[0])
-            self.assertEqual('{"profundidade": "completa"}', (pastas["2"] / "analise.json").read_text(encoding="utf-8"))
+            self.assertEqual(json.dumps(cartao()), (pastas["2"] / "analise.json").read_text(encoding="utf-8"))
 
     def test_sem_cota_avisa_e_nao_quebra(self):
         with tempfile.TemporaryDirectory() as d:
@@ -132,8 +133,10 @@ class TriagemInicialTests(unittest.TestCase):
     def test_triagem_nao_tira_da_fila_da_noite(self):
         with tempfile.TemporaryDirectory() as d:
             pastas = self.pastas(d)
-            (pastas["1"] / "analise.json").write_text('{"profundidade": "triagem", "pedido": "triagem"}', encoding="utf-8")
-            (pastas["2"] / "analise.json").write_text('{"profundidade": "completa", "pedido": "análise"}', encoding="utf-8")
+            for n, pasta in pastas.items():
+                (pasta / "dados.json").write_text(json.dumps({"numero": n, "em_caixa": True}))
+                a = cartao(numero=n, profundidade="triagem" if n == "1" else "completa")
+                (pasta / "analise.json").write_text(json.dumps(a))
             with patch.object(sei_bot.AN, "pasta_do_processo", side_effect=pastas.get), \
                     patch.object(sei_bot.AN, "ler_fila_da_noite", return_value={"1": "2000-01-01T00:00:00",
                                                                              "2": "2000-01-01T00:00:00"}):

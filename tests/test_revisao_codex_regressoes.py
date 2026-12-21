@@ -331,6 +331,7 @@ class RevisaoCodexTests(unittest.TestCase):
         from jasei.unidades import gercon
 
         montagem = Mock()
+        montagem.pasta_obra.return_value = self.pasta / "orcamento"
         montagem.ler_info.return_value = ({"obra": "Teste"}, [])
         montagem.estado_obra.return_value = {}
         montagem.gravar_estado_obra.side_effect = lambda *a: self.assertTrue(gercon._TRAVA_ORCANDO.locked())
@@ -621,6 +622,8 @@ class RevisaoCodexTests(unittest.TestCase):
             patch.object(analise.N, 'Painel'),
             patch.object(analise, 'ler_fila_da_noite', side_effect=lambda: fila.copy()),
             patch.object(analise, '_classificar_fila_da_noite', return_value=({numero: 0}, [])),
+            patch.object(analise, 'pasta_em_caixa', return_value=self.pasta),
+            patch.object(analise, '_fila_noite_validada', side_effect=[False, True]),
             patch.object(analise.piloto, 'consultar', return_value={'ok': True}),
             patch.object(analise, 'arq_fila_noite', return_value=self.pasta / 'fila.json'),
             patch.object(analise, 'fim_da_noite', return_value=datetime(2026, 11, 29, 5)),

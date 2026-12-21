@@ -460,7 +460,7 @@ def depois_de_criar(digitos, mid):
     linhas = []
     if x:
         linhas.append([N.b("📎 Baixar", f"dl:{digitos}:{x['ordem']}")]
-                      + ([N.b("✍️ Assinar", f"sg:{digitos}:{x['ordem']}")] if US.pode_assinar(N.chat_atual()) else []))
+                      + ([N.b("✍️ Assinar", f"sg:{digitos}:{numsei}")] if US.pode_assinar(N.chat_atual()) else []))
     linhas += [[N.b("🧠 Análise rápida", f"ar:{digitos}"), N.b("▶️ Sem análise", f"sa:{digitos}")],
                [N.b("🗂️ Cartão", f"pc:{digitos}"), N.b("🏠 Início", "aj:inicio")]]
     N.enviar(f"📄 <b>{N.esc(nome)}</b>\n\n{N.identificacao_processo(numero)}\n"

@@ -21,6 +21,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import time
 import unicodedata
 from pathlib import Path
 from xml.etree.ElementTree import ParseError
@@ -272,22 +273,38 @@ def _regime_pasta(rel):
 def _converter(arqs, tmp):
     """.xls → .xlsx numa só chamada do LibreOffice, com cópias em pasta temporária (nunca grava na pasta da
     unidade) e perfil próprio. .xlsx passa direto. Devolve {arquivo: xlsx ou None}."""
+    from sei_conversao_orcamento import _validar, converter_xlsx
     copias, saida = {}, {}
+    pasta = None
     for i, a in enumerate(arqs):
         if a.suffix.lower() == ".xlsx":
             saida[a] = a
             continue
-        copias[a] = Path(tmp) / f"{i}_{a.stem}.xls"
+        if pasta is None:
+            pasta = Path(tempfile.mkdtemp(prefix="conversao-", dir=tmp)).resolve()
+        copias[a] = pasta / f"{i}_{a.stem}.xls"
         shutil.copyfile(a, copias[a])
+    inicio = time.monotonic()
+    tentar_separado = False
     if copias:
         try:
-            rodar_em_grupo(["soffice", f"-env:UserInstallation=file://{tmp}/perfil", "--headless", "--convert-to",
-                            "xlsx", "--outdir", str(tmp), *map(str, copias.values())], capture_output=True,
-                           timeout=3600)
+            proc = rodar_em_grupo(["soffice", f"-env:UserInstallation={(pasta / 'perfil').as_uri()}", "--headless",
+                                   "--convert-to", "xlsx", "--outdir", str(pasta), *map(str, copias.values())],
+                                  capture_output=True, timeout=3600)
+            tentar_separado = getattr(proc, "returncode", 0) in (1, 127)
+        except FileNotFoundError:
+            tentar_separado = True
         except (OSError, subprocess.TimeoutExpired):
             pass                                                # sai como "não converteu"
     for a, c in copias.items():
-        saida[a] = c.with_suffix(".xlsx") if c.with_suffix(".xlsx").exists() else None
+        novo = c.with_suffix(".xlsx")
+        saida[a] = novo if _validar(novo) else None
+        restante = 3600 - (time.monotonic() - inicio)
+        if tentar_separado and not novo.exists() and restante > 0:
+            try:
+                saida[a] = converter_xlsx(c, pasta, executar=rodar_em_grupo, timeout=restante)
+            except (OSError, RuntimeError, subprocess.TimeoutExpired):
+                pass
     return saida
 
 

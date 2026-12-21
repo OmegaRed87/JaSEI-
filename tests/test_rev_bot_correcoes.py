@@ -82,6 +82,8 @@ class PrepararOcupado(Base):
         self._sobra()
         m = {"id": "26180000011112_1", "numero": "26.18.000001111-2", "tipo": "Despacho", "tipo_sei": "Despacho",
              "modo": "redigir", "status": "aprovada", "texto": "texto A", "nivel_acesso": "Público", "versoes": []}
+        B.RD.MI.aprovar(m)
+        token = B.RD.MI.preparar_confirmacao(m, B.N.chat_atual())
         B.RD.gravar_minuta(m)
         depois = []
 
@@ -91,7 +93,7 @@ class PrepararOcupado(Base):
                 patch.object(B.N, "em_thread", lambda f, *a, **k: depois.append(getattr(f, "__name__", f))), \
                 patch.object(B.N, "modulo_resumo", lambda: type("R", (), {
                     "formatar_numero": staticmethod(lambda d: "26.18.000001111-2")})):
-            B.RD.preparar_no_sei("criar", "26180000011112", "26180000011112_1")
+            B.RD.preparar_no_sei("criar", "26180000011112", "26180000011112_1", token)
         lida = B.RD.ler_minuta("26180000011112_1")
         self.assertEqual(lida["status"], "aprovada")
         self.assertNotEqual(lida.get("numero_sei"), "99999999")
@@ -288,6 +290,12 @@ class FilaDaNoite(Base):
         self.assertFalse(B.N.tarefa.ocupada())
 
     def test_analisado_sai_da_fila(self):
+        from dados_analise import cartao
+
+        def publicar(*args):
+            B.N._gravar_json_atomico(pasta / "analise.json", cartao())
+            return True, ""
+
         n = "26.18.000000001-0"
         pasta = self.tmp / "caixa" / n
         pasta.mkdir(parents=True)
@@ -295,7 +303,7 @@ class FilaDaNoite(Base):
         B.AN.guardar_para_a_noite([n])
         with (
             patch.object(B.AN, 'pasta_do_processo', return_value=pasta),
-            patch.object(B.AN, 'analisar_processo_agora', return_value=(True, '')),
+            patch.object(B.AN, 'analisar_processo_agora', side_effect=publicar),
             patch.object(B.AN, 'dentro_da_rotina', return_value=True),
             patch.object(B.AN.piloto, 'consultar', return_value={'ok': True}),
         ):

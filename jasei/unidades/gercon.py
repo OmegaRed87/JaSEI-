@@ -1,6 +1,7 @@
 """jasei/unidades/gercon.py - parte do robô do Já SEI! separada do sei_bot.py.
 O que ainda mora no sei_bot.py é chamado por B.nome; o de outros módulos, pelo alias deles."""
 import functools
+from sei_escopo_civil import EscopoCivilIncompleto, identificar as identificar_escopo_civil
 import hashlib
 import sei_unidades
 from sei_texto import so_digitos  # noqa: E402
@@ -26,7 +27,7 @@ import jasei.fila_pedidos as FP
 import jasei.nucleo as N  # noqa: E402,F401
 import jasei.dom as D  # noqa: E402,F401
 from jasei.ia import etapas
-from sei_normas_edificacao import VERSAO_REGRAS_MONTAGEM
+from sei_normas_edificacao import MODALIDADE_QUADRO_INFRA, MODALIDADES_TABULARES, VERSAO_REGRAS_MONTAGEM
 
 
 NOMES_TABELAS = {"sinapi": "SINAPI", "sicro": "SICRO (DNIT)", "goinfra": "GOINFRA", "anp": "ANP"}
@@ -148,7 +149,7 @@ def _receber_devolucao_civil(arquivo, legenda):
     M = _montagem()
     est = M.estado_obra(digitos)
     r = _resultado_montado(M, M.pasta_obra(digitos) / f"R{est.get('rev')}", est.get("rev"))
-    if r.get("modalidade") != "retomada_edificacao":
+    if r.get("modalidade") not in MODALIDADES_TABULARES:
         N.enviar("⚠️ Não encontrei a revisão civil deste processo.")
         return
     dev = ler_devolucao_civil(arquivo, r)
@@ -202,7 +203,7 @@ def reavaliar_planilhas(dias=120):
                     res = json.loads(conf.read_text(encoding="utf-8"))
                 except Exception:
                     continue
-                if res.get("modalidade") == "retomada_edificacao":
+                if res.get("modalidade") in MODALIDADES_TABULARES:
                     continue
                 ultimas_por_nome[Path(res.get("arquivo", "")).name] = (conf, res)   # pastas em ordem de data
         for nome, (conf, res) in ultimas_por_nome.items():
@@ -586,7 +587,8 @@ def tratar_botao_licitacao(acao, resto, msg_id):
         N.em_thread(pre_parecer, digitos, modalidade)
 
 
-EXT_PROJETO = (".dwg", ".dxf", ".xls", ".xlsx", ".pdf")
+EXT_CIVIL = (".xls", ".xlsx", ".xlsm", ".pdf", ".txt", ".csv", ".tsv", ".png", ".jpg", ".jpeg", ".webp")
+EXT_PROJETO = (".dwg", ".dxf", ".xls", ".xlsx", ".xlsm", ".csv", ".tsv", ".pdf")
 MAX_MEMBRO_ZIP = 200 * 1024 * 1024              # zip de projeto: um arquivo de até 200 MB, 600 MB no total (Pi)
 MAX_TOTAL_ZIP = 600 * 1024 * 1024
 ORCANDO = set()                                  # processos com 📐 orçamento em andamento (toque duplo)
@@ -618,20 +620,23 @@ def arquivos_do_projeto(digitos, prontos=False):
     except Exception:
         docs = []
     for d in docs:
-        o = d.get("original") or ""
-        if o and Path(o).suffix.lower() in EXT_PROJETO and Path(o).exists():
-            achados.append(Path(o))
+        if d.get("riscado") or d.get("tipo") == "cancelado":
+            continue
+        if o := d.get("original"):
+            arquivo = pasta / o
+            if arquivo.suffix.lower() in EXT_PROJETO and arquivo.is_file():
+                achados.append(arquivo)
     mandados = M.pasta_obra(digitos) / "projeto"
     if mandados.exists():
-        achados += sorted(a for a in mandados.rglob("*") if a.suffix.lower() in EXT_PROJETO)
-    return [a for a in achados if bool(M.papel_do_nome(a.name)) == prontos]   # orçamento pronto não é projeto
+        achados += sorted(a for a in mandados.rglob("*") if a.is_file() and a.suffix.lower() in EXT_PROJETO)
+    return [a for a in dict.fromkeys(achados) if bool(M.papel_do_nome(a.name)) == prontos]   # orçamento pronto não é projeto
 
 
-def modelos_para_orcar(digitos):
+def modelos_para_orcar(digitos, *, usar_anterior=True):
     """Planilhas-modelo: a versão aprovada/última do robô, senão as do processo, senão os gabaritos da unidade."""
     M = _montagem()
     est = M.estado_obra(digitos)
-    if est.get("ultima"):
+    if usar_anterior and est.get("ultima"):
         return {p: Path((est.get("aprovada", {}).get(p) or {}).get("arquivo") or est["ultima"][p]) for p in M.PAPEIS}
     for pasta in [M.pasta_obra(digitos) / "projeto", sei_unidades.raiz() / "modelos" / "gercon" / "orcamento"]:
         m = M.modelos_da_obra(pasta) if pasta.exists() else {}
@@ -640,39 +645,61 @@ def modelos_para_orcar(digitos):
     return {}
 
 
+def _resumo_civil(escopo):
+    medida = "saldo a executar" if escopo["saldo"] else "quantidades da intervenção"
+    grupo = f" · somente grupo {escopo['grupo']}" if escopo.get("grupo") else ""
+    if escopo.get("infraestrutura"):
+        return f"Infraestrutura · {medida}{grupo} · fonte {escopo['fonte']} · BDI por regime"
+    modo = escopo.get("modalidade_bdi") or "a confirmar em Dados da obra"
+    return f"{escopo['tipo']} · {medida}{grupo} · fonte {escopo['fonte']} · BDI {modo}"
+
+
 def _fontes_civis(digitos, numero, est):
     """Retorna as fontes do levantamento civil, ou None para seguir a seleção de infraestrutura."""
     M = _montagem()
     pasta = AN.pasta_do_processo(numero)
-    if not pasta:
-        return None
-    analise = _ler_json_orcamento(pasta / "analise.json")
-    demanda = analise.get("demanda")
-    if not isinstance(demanda, dict):
-        demanda = {}
-    escopo = (est.get("info") or {}).get("escopo") or demanda.get("escopo")
-    classificacao = M.norm_rotulo(analise.get("classificacao"))
-    contexto = M.norm_rotulo(" ".join(str(d.get(k) or "") for d, k in (
-        (analise, "classificacao"), (analise, "pedido"), (analise, "objeto"), (analise, "tipo_obra"),
-        (demanda, "peca"), (demanda, "o_que_entra"), (demanda, "natureza"),
-        (demanda, "tipo_obra"), (demanda, "objeto"))))
-    objetos = [M.norm_rotulo(d.get(k)) for d, k in (
-        (analise, "objeto"), (analise, "tipo_obra"), (demanda, "objeto"), (demanda, "tipo_obra")) if d.get(k)]
-    alvo = " ".join(objetos) if objetos else contexto
-    alvo_limpo = re.sub(
-        r"\b(?:acesso|entorno|frente|imedia\w+|proxim\w+)\s+(?:a|ao|as|aos|da|do|das|dos|de)\s+(?:\w+\s+){0,2}?"
-        r"(?:edificac\w*|cmei|escola|pec|unidade de saude|ubs|creche)\b", " ", alvo)
-    if (not classificacao.startswith("orcamento") or escopo in ("tudo", "parcial", "a confirmar")
-            or not re.search(r"\b(edificac\w*|cmei|escola|pec|unidade de saude|ubs|creche)\b", alvo_limpo)
-            or re.search(r"\b(pavimentac\w*|recape\w*|drenag\w*|terraplenag\w*|asfalt\w*|infraestrutura|bueiro\w*|galeria\w*|rodovi\w*)\b", alvo_limpo)
-            or not (escopo == "remanescente" or re.search(r"\b(conclusao|remanescente|retomada)\b", contexto))
-            or re.search(r"\b(reforma|ampliacao|obra mista|obra nova)\b", contexto)):
-        return None
+    analise = _ler_json_orcamento(pasta / "analise.json") if pasta else {}
     if not AN.acesso_processo_avulso(numero):
-        return []
-    dados = _ler_json_orcamento(pasta / "dados.json")
+        raise EscopoCivilIncompleto(AN.US.NEGADO_RESTRITO)
+    dados = _ler_json_orcamento(pasta / "dados.json") if pasta else {}
+    mandados = M.pasta_obra(digitos) / "projeto"
+    enviados = [a for a in mandados.rglob("*") if a.is_file() and not a.name.startswith("~$")]
+    escopo = identificar_escopo_civil(analise, dados.get("documentos") or [], pasta, enviados, est.get("info") or {},
+                                      leitor=_texto_documento_recurso)
+    if escopo is None:
+        est.pop("_escopo_civil", None)
+        demanda = analise.get("demanda") or {}
+        obra = demanda.get("obra") if isinstance(demanda, dict) else None
+        infra_enviada = any(re.search(r"\binfraestrutura\b", M.norm_rotulo(a.stem.replace("_", " "))) for a in enviados)
+        if obra == "infraestrutura" or (not obra and infra_enviada):
+            import sei_quantitativos_infra as Q
+            anexos = arquivos_do_projeto(digitos)
+            quadros = [a for a in anexos if Q.quadro(a)]
+            if quadros:
+                est["_escopo_civil"] = {"infraestrutura": True}
+                misto = len(quadros) != len(anexos)
+                if misto and (est.get("info") or {}).get("levantamento") != "quadro":
+                    raise EscopoCivilIncompleto("Há um quadro de serviços e outros projetos. Se o quadro reunir toda a "
+                                                "medição, informe ‘levantamento: quadro’ em Dados da obra.")
+                try:
+                    est["_escopo_civil"] = Q.escopo(analise, est.get("info") or {})
+                except Q.LevantamentoInfraIncompleto as erro:
+                    raise EscopoCivilIncompleto(str(erro)) from erro
+                if misto:
+                    est["_escopo_civil"]["condicoes"].insert(
+                        0, "Medição consolidada no quadro conforme Dados da obra. Os desenhos ficam fora da soma.")
+                return sorted(quadros)
+            if (est.get("info") or {}).get("levantamento") == "quadro":
+                est["_escopo_civil"] = {"infraestrutura": True}
+                raise EscopoCivilIncompleto("O quadro de serviços informado em Dados da obra está ausente ou ilegível.")
+        return None
+    manual = _modalidade_bdi_civil([], est.get("info") or {})
+    if manual:
+        escopo["modalidade_bdi"] = manual
+        escopo["fontes_bdi"] = ["Dados da obra"]
+    est["_escopo_civil"] = escopo
     fontes = []
-    extensoes = {".xlsx", ".xls", ".xlsm", ".pdf", ".txt", ".csv", ".tsv", ".png", ".jpg", ".jpeg", ".webp"}
+    extensoes = EXT_CIVIL
     for doc in dados.get("documentos") or []:
         if doc.get("riscado") or doc.get("tipo") == "cancelado":
             continue
@@ -682,8 +709,11 @@ def _fontes_civis(digitos, numero, est):
                 or re.search(r"\borcamento\b", titulo)
                 and not re.search(r"levantamento|remanescente|memorial|quantitativ", titulo)):
             continue
+        if not escopo["saldo"] and re.search(r"remanescente|medicao|as built|executado|saldo anterior", titulo):
+            continue
         if not re.search(r"levantamento|remanescente|memorial (?:de calculo|de revestimento|quantitativo)|"
-                         r"memoria de calculo|quantitativ|hidrossanit|eletric", titulo):
+                         r"memoria de calculo|quantitativ|hidrossanit|eletric", titulo) and not (
+                not escopo["saldo"] and re.search(r"projeto|memorial descritivo|quadro de areas|arquitet|estrutural", titulo)):
             continue
         coletados = [pasta / "documentos" / Path(a).name for a in
                      [doc.get("arquivo"), *(doc.get("imagens") or [])] if a]
@@ -695,10 +725,24 @@ def _fontes_civis(digitos, numero, est):
         elif original and not any(a.is_file() for a in coletados):
             coletados = [original]
         fontes.extend(a for a in coletados if a.is_file() and a.suffix.lower() in extensoes and a.stat().st_size)
-    mandados = M.pasta_obra(digitos) / "projeto"
-    fontes.extend(a for a in mandados.rglob("*") if a.is_file() and a.suffix.lower() in extensoes
-                  and not M.papel_do_nome(a.name) and a.stat().st_size)
-    return sorted(set(fontes))
+    for a in enviados:
+        nome = M.norm_rotulo(a.stem.replace("_", " "))
+        if not escopo["saldo"] and re.search(r"remanescente|medicao|as built|executado|saldo anterior", nome):
+            continue
+        if (a.suffix.lower() in extensoes and a.stat().st_size
+                and not re.search(r"\b(orcamento|onerado|desonerado|cotacao|curva abc|planilha orcamentaria|vantajosidade)\b", nome)
+                and M.papel_do_nome(a.name) in (None, "memoria")):
+            fontes.append(a)
+    fontes = sorted(set(fontes))
+    if (est.get("info") or {}).get("levantamento") == "quadro":
+        from sei_quantitativos_infra import quadro
+        consolidadas = [a for a in fontes if quadro(a)]
+        if not consolidadas:
+            raise EscopoCivilIncompleto("O quadro de serviços informado em Dados da obra está ausente ou ilegível.")
+        escopo["condicoes"].insert(0, "Quantitativos consolidados no quadro conforme Dados da obra.")
+        escopo["quadro_consolidado"] = True
+        return consolidadas
+    return fontes
 
 
 @functools.lru_cache(maxsize=128)
@@ -902,22 +946,107 @@ def _confirmar_origem_do_orcamento(digitos, escolha, chave, msg_id):
     N.em_thread(orcar_projeto, digitos)
 
 
+def _incluir_previa(digitos, linhas, teclado):
+    from jasei import orcamento_automatico as automatico
+
+    faltantes = _arquivos_pendentes(_montagem().pasta_obra(digitos))
+    if faltantes:
+        linhas.insert(2, "⚠️ Envio incompleto. Para retomar a prévia automática, reenvie " +
+                      N.esc(", ".join(sorted(faltantes)[:6])) + ".")
+        return
+    reg = automatico.situacao(digitos)
+    estado = reg.get("estado")
+    if estado == "previa":
+        rev = reg["rev"]
+        linhas.insert(2, f"📂 Prévia automática R{rev} disponível para conferência.")
+        teclado.insert(0, [N.b(f"📂 Abrir prévia R{rev}", f"op:previa:{digitos}:{rev}")])
+    elif estado == "pendente":
+        linhas.insert(2, "⚠️ " + N.esc(reg.get("motivo") or "Faltam dados para montar a prévia."))
+    elif estado == "executando":
+        linhas.insert(2, "⏳ Montagem automática em andamento.")
+    elif estado in ("aguardando", "erro_temporario"):
+        linhas.insert(2, "⏳ A fila vai retomar a montagem automaticamente.")
+    elif estado == "falha":
+        linhas.insert(2, "⚠️ A montagem parou após tentativas repetidas. Confira os arquivos e toque em Orçar.")
+
+
+def _botao_modelo(digitos, infra):
+    tipo = "infra" if infra else "civil"
+    return N.b("📋 Modelo de quantitativos", f"op:modelo:{digitos}:{tipo}")
+
+
+def _enviar_modelo(digitos, infra):
+    from sei_modelo_quantitativos import modelo_quantitativos, nome_modelo
+    numero = numero_do_processo(digitos)
+    if so_digitos(numero) != digitos or not AN.acesso_processo_avulso(numero):
+        return N.enviar(AN.US.NEGADO_RESTRITO)
+    with tempfile.TemporaryDirectory() as tmp:
+        modelo = modelo_quantitativos(Path(tmp) / nome_modelo(infra), infra=infra)
+        N.enviar_arquivo(modelo, "Preencha uma linha por serviço e local. Informe Projeto para o escopo integral "
+                         "ou Saldo para o remanescente. Use as quantidades medidas, sem preços. "
+                         f"Devolva a planilha com a legenda orçar automático {numero}")
+
+
+def _entregar_planilhas(numero, r):
+    for papel in _montagem().PAPEIS:
+        N.enviar_arquivo(r["planilhas"][papel], f"💰 {numero} · R{r['rev']} · {papel}")
+    jpr = r.get("justificativa_preco_referencial")
+    if jpr:
+        N.enviar_arquivo(jpr, f"📄 {numero} · R{r['rev']} · Justificativa do Preço Referencial (rascunho)")
+
+
+def abrir_previa(digitos, rev=None):
+    """Entrega sob pedido. Um botão vencido não dispara um cálculo novo."""
+    from jasei import orcamento_automatico as automatico
+
+    if not _tem("orcamento") or not re.fullmatch(r"[0-9]{14}", digitos):
+        return
+    with _TRAVA_ORCANDO:
+        if digitos in ORCANDO:
+            return N.enviar("⏳ Já estou orçando este processo. Acompanhe em Orçar projeto.")
+        ORCANDO.add(digitos)
+    try:
+        numero = numero_do_processo(digitos)
+        if so_digitos(numero) != digitos or not AN.acesso_processo_avulso(numero):
+            return N.enviar(AN.US.NEGADO_RESTRITO)
+        resultado = automatico.previa_vigente(digitos, rev)
+        if resultado:
+            _entregar_planilhas(numero, resultado)
+            if not resultado.get("escopo_civil"):
+                _, _, frase = escopo_do_orcamento(digitos, _montagem().estado_obra(digitos))
+                resultado["escopo_texto"] = frase
+            return _enviar_orcamento(numero, resultado, {}, digitos)
+        if rev is not None:
+            return N.enviar("⚠️ A prévia mudou ou não está mais disponível. Abra Orçar projeto novamente.",
+                            botoes={"inline_keyboard": [[N.b("📐 Orçar projeto", f"op:ini:{digitos}")]]})
+        return _orcar_projeto(digitos)
+    finally:
+        with _TRAVA_ORCANDO:
+            ORCANDO.discard(digitos)
+
+
 def _menu_civil(digitos, numero, fontes, est, msg_id):
     from sei_levantamento_edificacao import _FALTA_LEVANTAMENTO
 
-    linhas = ["📐 <b>Orçar retomada de edificação</b>", N.identificacao_processo(numero),
+    escopo = est["_escopo_civil"]
+    titulo = "Orçar infraestrutura por quantitativos" if escopo.get("infraestrutura") else "Orçar edificação"
+    linhas = [f"📐 <b>{titulo}</b>", N.identificacao_processo(numero),
+              N.esc(_resumo_civil(escopo)), N.esc(escopo["pedido"]),
               f"📎 {N.plural(len(fontes), 'arquivo local de levantamento', 'arquivos locais de levantamento')}"]
+    linhas.extend(f"Conferir · {N.esc(c[:150])}" for c in escopo.get("condicoes", [])[:4])
     linhas.extend(f"• {N.esc(a.name)}" for a in fontes[:12])
     if not fontes:
-        linhas.append(_FALTA_LEVANTAMENTO)
+        linhas.append(_FALTA_LEVANTAMENTO if escopo["saldo"] else "Envie o projeto ou o quadro de quantitativos da intervenção.")
     elif est.get("rev"):
         linhas.append(f"Última revisão R{est['rev']}.")
     for chave, valor in (est.get("info") or {}).items():
         if chave in ("obra", "prazo", "equipe", "canteiro", "data_base"):
             linhas.append(f"• {N.esc(chave)} · {N.esc(_info_txt(valor))}")
     teclado = [[N.b("✏️ Dados obra", f"op:inf:{digitos}"), N.b("✖️ Cancelar", f"op:x:{digitos}")]]
+    teclado.insert(0, [_botao_modelo(digitos, escopo.get("infraestrutura"))])
     if fontes:
         teclado.insert(0, [N.b("▶️ Orçar", f"op:ok:{digitos}")])
+    _incluir_previa(digitos, linhas, teclado)
     kwargs = {"html": True, "botoes": {"inline_keyboard": teclado}}
     if msg_id:
         N.editar(msg_id, "\n".join(linhas), **kwargs)
@@ -929,7 +1058,10 @@ def menu_orcar(digitos, msg_id=None):
     M = _montagem()
     est = M.estado_obra(digitos)
     numero = numero_do_processo(digitos)
-    fontes = _fontes_civis(digitos, numero, est)
+    try:
+        fontes = _fontes_civis(digitos, numero, est)
+    except EscopoCivilIncompleto as erro:
+        return N.enviar(str(erro), botoes={"inline_keyboard": [[N.b("✏️ Dados obra", f"op:inf:{digitos}")]]})
     if fontes is not None:
         return _menu_civil(digitos, numero, fontes, est, msg_id)
     arqs, mods = arquivos_do_projeto(digitos), modelos_para_orcar(digitos)
@@ -969,6 +1101,8 @@ def menu_orcar(digitos, msg_id=None):
     teclado = ([[N.b("▶️ Orçar", f"op:ok:{digitos}"), N.b("✏️ Dados obra", f"op:inf:{digitos}")],
                 [N.b("✖️ Cancelar", f"op:x:{digitos}")]] if pode
                else [[N.b("✏️ Dados obra", f"op:inf:{digitos}"), N.b("✖️ Cancelar", f"op:x:{digitos}")]])
+    teclado.insert(-1, [_botao_modelo(digitos, True)])
+    _incluir_previa(digitos, linhas, teclado)
     texto = "\n".join(x for x in linhas if x)
     if msg_id:
         N.editar(msg_id, texto, html=True, botoes={"inline_keyboard": teclado})
@@ -991,20 +1125,42 @@ FORM_INFO_OBRA = ("📝 <b>Informações da obra</b>\nCopie o modelo abaixo, pre
                   "1,5 vez o diâmetro externo).\n"
                   "Largura vala: largura fixa do fundo da vala em metros (ex.: <code>largura vala: 1,20</code>). "
                   "Use só uma das duas.\n"
-                  "Origem do recurso: municipal, união ou misto.\n"
+                  "Escopo opcional: tudo ou remanescente. Deixe vazio para ler a demanda.\n"
+    "Origem do recurso: municipal, união ou misto.\n"
                   "Escopo: <code>tudo</code> (obra nova: orça tudo o que o projeto traz) ou <code>remanescente</code> "
                   "(só o que não foi executado). Vale mais que a análise do processo.")
 
 
 FORM_INFO_CIVIL = (
-    "📝 <b>Dados da retomada de edificação</b>\n"
+    "📝 <b>Dados da edificação</b>\n"
     "Preencha prazo em meses. Repita as linhas de equipe e canteiro para cada recurso. "
     "As tabelas usam a edição mais recente. Competência anterior exige justificativa em Decisões.\n"
-    "<code>obra: \nprazo: \ndata-base: \norigem do recurso: \ndata do edital: \nmodalidade bdi: \nescopo: remanescente\n"
-    "equipe: Engenheiro civil | 40 | 1\ncanteiro: Locação mensal de contêiner | 1</code>\n"
+    "<code>obra: \nintervenção: \nprazo: \ndata-base: \norigem do recurso: \ndata do edital: \nmodalidade bdi: \nescopo: \n"
+    "levantamento: \nequipe: \ncanteiro: </code>\n"
+    "Em levantamento, use quadro se a planilha já consolidar as medições dos demais projetos. "
+    "Se a intervenção estiver indefinida, informe obra nova, reforma, manutenção, ampliação, demolição ou retomada.\n"
+    "Escopo opcional: tudo ou remanescente. Deixe vazio para ler a demanda.\n"
     "Origem do recurso: municipal, união ou misto.\n"
     "Equipe: descrição | horas por mês | pessoas. Canteiro: descrição | unidades por mês."
 )
+
+
+FORM_INFO_QUADRO = (
+    "📝 <b>Infraestrutura por quantitativos</b>\n"
+    "Use prazo em meses e data-base em AAAA-MM. Para informar BDI, registre os percentuais normal e reduzido "
+    "separados por |, a competência e a origem do demonstrativo.\n"
+    "<code>obra: \nprazo: \ndata-base: \norigem do recurso: \ndata do edital: \nescopo: \n"
+    "levantamento: \nbdi onerado: \nbdi desonerado: \ndata bdi: \nfonte bdi: \nequipe: \ncanteiro: </code>\n"
+    "Em levantamento, use quadro quando as quantidades já incluírem todos os desenhos. "
+    "Equipe usa descrição | horas por mês | pessoas. Canteiro usa descrição | unidades por mês."
+)
+
+
+def _formulario_civil(digitos, est):
+    try:
+        return _fontes_civis(digitos, numero_do_processo(digitos), est) is not None
+    except EscopoCivilIncompleto:
+        return True
 
 
 def gravar_info_obra(digitos, texto):
@@ -1014,13 +1170,19 @@ def gravar_info_obra(digitos, texto):
             N.enviar("⏳ Estou refazendo o orçamento deste processo. Mande as informações de novo quando a revisão chegar.")
             return
         est = M.estado_obra(digitos)
-        civil = _fontes_civis(digitos, numero_do_processo(digitos), est) is not None
-        novo, erros = M.ler_info(texto, civil=True) if civil else M.ler_info(texto)
-        info = {**(est.get("info") or {}), **novo}
-        est["info"] = {k: v for k, v in info.items() if v is not None}
-        M.gravar_estado_obra(digitos, est)
+        civil = _formulario_civil(digitos, est)
+        quadro = (est.get("_escopo_civil") or {}).get("infraestrutura")
+        if quadro:
+            novo, erros = M.ler_info(texto, civil=True, quadro_infra=True)
+        else:
+            novo, erros = M.ler_info(texto, civil=True) if civil else M.ler_info(texto)
+        if not erros:
+            info = {**(est.get("info") or {}), **novo}
+            est["info"] = {k: v for k, v in info.items() if v is not None}
+            M.gravar_estado_obra(digitos, est)
     if erros:
-        N.enviar("⚠️ Não entendi: " + N.esc("; ".join(erros)) + ". Corrija essas linhas e mande de novo.", html=True)
+        N.enviar("⚠️ Mantive os dados anteriores. Corrija " + N.esc(", ".join(erros)) +
+                 " e reenvie o formulário completo.", html=True)
     menu_orcar(digitos)
 
 
@@ -1301,12 +1463,22 @@ def texto_alertas_completo(numero, r):
 
 
 def texto_orcamento(numero, r, sug=None):
-    if r.get("modalidade") == "retomada_edificacao":
+    if r.get("modalidade") in MODALIDADES_TABULARES:
         return _texto_orcamento_civil(numero, r)
     l = ([N.esc(r["escopo_texto"])] if r.get("escopo_texto") else []) + [
          f"📐 <b>Orçamento R{r['rev']}</b>\n", N.identificacao_processo(numero)]
     if rotulo := AN.rotulo_ia_avulsa(sug or {}):
         l.append(f"🤖 Sugestões de {N.esc(rotulo)}")
+    medicao = r.get("medicao") or {}
+    if medicao.get("trechos_executados"):
+        metros = f"{medicao['metros_executados']:.2f}".replace(".", ",")
+        l.append(f"📏 Execução anterior identificada em {medicao['trechos_executados']} trechos de rede ({metros} m).")
+    if medicao.get("herdadas_a_confirmar"):
+        l.append(f"⚠️ {medicao['herdadas_a_confirmar']} quantidades vieram do modelo. Confira em ORIGEM e DECISÕES.")
+    if medicao.get("erros_leitura"):
+        l.append(f"⚠️ {medicao['erros_leitura']} arquivo(s) com erro de leitura. Confira os anexos.")
+    if _montagem().impedimentos_juntada(r):
+        l.append("⚠️ Prévia para conferência. Os valores ainda dependem de revisão.")
     l += (["", f"📐 <b>{N.esc(r['obra'])}</b>"] if r.get("obra") else []) + [
          "", f"💰 Onerado: <b>{_brl(r.get('total_onerado'))}</b>", f"💰 Desonerado: <b>{_brl(r.get('total_desonerado'))}</b>",
          "", f"🔎 {N.plural(r.get('divergencias', 0), 'divergência')} com o projetista (aba DIVERGÊNCIAS)",
@@ -1379,11 +1551,33 @@ def texto_orcamento(numero, r, sug=None):
 
 
 def _texto_orcamento_civil(numero, r):
-    linhas = [f"📐 <b>Orçamento de retomada de edificação R{r['rev']}</b>", N.identificacao_processo(numero)]
+    infra = r.get("modalidade") == MODALIDADE_QUADRO_INFRA
+    tipo = "infraestrutura" if infra else "edificação"
+    linhas = [f"📐 <b>Orçamento de {tipo} R{r['rev']}</b>", N.identificacao_processo(numero)]
+    if r.get("escopo_civil"):
+        linhas.append(N.esc(_resumo_civil(r["escopo_civil"])))
     if r.get("obra"):
         linhas.append(N.esc(r["obra"]))
-    linhas += [f"💰 Onerado · <b>{_brl(r['total_onerado'])}</b>",
-               f"💰 Desonerado · <b>{_brl(r['total_desonerado'])}</b>"]
+    if not r.get("comparaveis"):
+        linhas.append("⚠️ Prévia incompleta. Os valores calculados são parciais.")
+        if r.get("itens"):
+            for regime in ("onerado", "desonerado"):
+                com_preco = sum((i.get("custos") or {}).get(regime) is not None for i in r["itens"])
+                linhas.append(f"{regime.capitalize()} · {com_preco} de {len(r['itens'])} itens com custo.")
+    for regime in ("onerado", "desonerado"):
+        total = r[f"total_{regime}"]
+        if not r.get("comparaveis") and not total:
+            linhas.append(f"{regime.capitalize()} · total pendente")
+        else:
+            linhas.append(f"💰 {regime.capitalize()} · <b>{_brl(total)}</b>")
+    if infra:
+        faltam = [reg for reg in ("onerado", "desonerado") if not (r.get("bdi") or {}).get(reg)]
+        if faltam:
+            campos = " e ".join(f"“bdi {reg}”" for reg in faltam)
+            linhas.append(f"Em Dados da obra, preencha {campos} com os percentuais normal | reduzido. "
+                          "Inclua “data bdi” (AAAA-MM) e “fonte bdi” com a identificação do demonstrativo.")
+    elif r.get("escopo_civil") and not r["escopo_civil"].get("modalidade_bdi") and not r.get("bdi"):
+        linhas.append("Em Dados da obra, informe “modalidade bdi: P.U.” ou “modalidade bdi: GLOBAL”.")
     abertas = r.get("cotacoes_abertas", 0)
     if abertas:
         linhas.append(f"⏳ {N.plural(abertas, 'cotação aberta', 'cotações abertas')}. O regime vantajoso ainda não pode ser indicado.")
@@ -1409,13 +1603,19 @@ def _enviar_orcamento(numero, r, sug, digitos):
     # sem total em R$: itens que mexem nas mesmas linhas (área e espessura) contariam duas vezes
     a_dec = sum(1 for d in dec if d.get("decisao") == "a decidir")
     acoes = ([N.b(f"👤 Decisões ({N.plural(len(dec), 'item', 'itens')} · {a_dec} a decidir)", f"od:lst:{digitos}:1")]
-             if dec else []) + [
-        N.b("📎 Juntar ao SEI", f"oj:sei:{digitos}")]
+             if dec else [])
+    impedimentos = _montagem().impedimentos_juntada(r)
+    if impedimentos:
+        acoes.append(N.b("📐 Revisar projeto", f"op:ini:{digitos}"))
+    else:
+        acoes.append(N.b("📎 Juntar ao SEI", f"oj:sei:{digitos}"))
     origem = r.get("origem_recurso") or {}
     aviso = origem.get("aviso")
     oferecer_origem = bool(aviso) and origem.get("tipo") == "nao_confirmado" and AN.acesso_processo_avulso(numero)
     cartao = dict(r, alertas=[a for a in r.get("alertas", []) if not a.endswith(aviso)]) if aviso else r
     texto = texto_orcamento(numero, cartao, sug)
+    if impedimentos:
+        texto += "\n\n🔒 Antes da juntada, resolva " + N.esc(" e ".join(impedimentos)) + "."
     if aviso and not oferecer_origem:
         texto += "\n\n" + N.esc(aviso)
     N.enviar(texto, html=True,
@@ -1440,7 +1640,8 @@ def orcar_projeto(digitos):
     try:
         _orcar_projeto(digitos)
     finally:
-        ORCANDO.discard(digitos)
+        with _TRAVA_ORCANDO:
+            ORCANDO.discard(digitos)
 
 
 ESCOPOS = {"tudo": "obra nova (tudo o que o projeto traz)",
@@ -1480,15 +1681,20 @@ def _orcar_projeto(digitos):
     if not AN.acesso_processo_avulso(numero):
         return N.enviar(AN.US.NEGADO_RESTRITO)
     est = M.estado_obra(digitos)
-    fontes = _fontes_civis(digitos, numero, est)
+    try:
+        fontes = _fontes_civis(digitos, numero, est)
+    except EscopoCivilIncompleto as erro:
+        return N.enviar(str(erro), botoes={"inline_keyboard": [[N.b("✏️ Dados obra", f"op:inf:{digitos}")]]})
     if fontes is not None:
         from sei_levantamento_edificacao import _FALTA_LEVANTAMENTO
 
+        escopo_civil = est["_escopo_civil"]
         if not fontes:
-            N.enviar(_FALTA_LEVANTAMENTO)
+            N.enviar(_FALTA_LEVANTAMENTO if escopo_civil["saldo"] else "Envie o projeto ou o quadro de quantitativos da intervenção.")
             return
-        return _orcar_projeto_por_etapas(M, digitos, numero, fontes, _modelos_civis(), est, None,
-                                        "retomada_edificacao", None, "🎯 Escopo: conclusão de edificação.")
+        modelos = [] if escopo_civil.get("infraestrutura") else _modelos_civis()
+        return _orcar_projeto_por_etapas(M, digitos, numero, fontes, modelos, est, None,
+                                        "retomada_edificacao", None, _resumo_civil(escopo_civil))
     arqs, mods = arquivos_do_projeto(digitos), modelos_para_orcar(digitos)
     if not arqs or not mods:
         N.enviar("📐 Faltam os arquivos do projeto ou a planilha-modelo. Toque em 📐 Orçar projeto de novo para ver o que falta.")
@@ -1523,7 +1729,7 @@ def _resultado_montado(M, dir_rev, rev):
     planilhas = r.get("planilhas")
     if (r.get("rev") == rev and isinstance(planilhas, dict)
             and all(isinstance(planilhas.get(p), str) and Path(planilhas[p]).is_file() for p in M.PAPEIS)
-            and (r.get("modalidade") == "retomada_edificacao" or _ler_levantamento_orcamento(dir_rev))):
+            and (r.get("modalidade") in MODALIDADES_TABULARES or _ler_levantamento_orcamento(dir_rev))):
         return r
     return {}
 
@@ -1550,7 +1756,7 @@ def _pode_reenviar_revisao(M, resultado, est, origem):
     return not est.get("aprovada") and (not gravada or gravada.get("aviso") == origem.get("aviso"))
 
 
-def _revisao_orcamento(M, digitos, numero, arqs, mods, est, ass, escopo, o_que_entra):
+def _revisao_orcamento(M, digitos, numero, arqs, mods, est, ass, escopo, o_que_entra, *, validar_previa=None):
     # 2026-12-09 (dono): registra os insumos antes da montagem. resultado.json sai antes de estado.json.
     pasta = M.pasta_obra(digitos)
     rev = int(est.get("rev") or 0)
@@ -1561,7 +1767,7 @@ def _revisao_orcamento(M, digitos, numero, arqs, mods, est, ass, escopo, o_que_e
     legada = rev and not caminho_diario.exists() and est.get("assinatura") == ass
     if legada and _escopo_legado_confere(dir_rev, escopo, o_que_entra):
         diario = {"assinatura_final": ass, "escopo": efetivo, "legada": True}
-    if (rev and diario.get("escopo") == efetivo and diario.get("assinatura_final") == ass
+    if (rev and not validar_previa and diario.get("escopo") == efetivo and diario.get("assinatura_final") == ass
             and (r := _resultado_montado(M, dir_rev, rev))
             and _pode_reenviar_revisao(M, r, est, est.get("_origem_recurso") or {})):
         if legada:
@@ -1576,6 +1782,8 @@ def _revisao_orcamento(M, digitos, numero, arqs, mods, est, ass, escopo, o_que_e
     ass_final = _assinatura_orcamento(arqs, dict(est, aprovada={}), escopo) if est.get("aprovada") else ass
     registro = {"assinatura_inicial": ass, "escopo": efetivo,
                 "assinatura_final": ass_final}
+    if validar_previa:
+        registro["chave_automatica"] = est.pop("_chave_automatica")
     diario = pasta / f"_montagem_R{rev + 1}.json"
     r = _resultado_montado(M, dir_rev, rev + 1) if _ler_json_orcamento(diario) == registro else {}
     if r.get("versao_regras") is not None and (
@@ -1589,20 +1797,26 @@ def _revisao_orcamento(M, digitos, numero, arqs, mods, est, ass, escopo, o_que_e
     else:
         (dir_rev / "resultado.json").unlink(missing_ok=True)
         N._gravar_json_atomico(diario, registro)
-        N.enviar(f"⏳ Orçando o projeto do processo <b>{N.esc(numero)}</b>: medindo, conferindo e preenchendo a planilha. "
+        if not validar_previa:
+            N.enviar(f"⏳ Orçando o projeto do processo <b>{N.esc(numero)}</b>: medindo, conferindo e preenchendo a planilha. "
                  "Leva de 5 a 20 min.", html=True)
         obra = (est.get("info") or {}).get("obra") or est.get("obra") or numero
         origem_recurso = est.get("_origem_recurso") or _origem_do_orcamento(numero, est.get("info"), _recursos_processo)
-        if rev and _ler_levantamento_orcamento(anterior):
+        opcoes = {"publicar_estado": False} if validar_previa else {}
+        if not validar_previa and rev and _ler_levantamento_orcamento(anterior):
             r = M.revisar(numero, arqs, obra=obra, escopo=escopo, o_que_entra=o_que_entra,
-                          origem_recurso=origem_recurso)
+                          origem_recurso=origem_recurso, **opcoes)
         else:
             # Sem levantamento anterior íntegro, remede sobre os modelos vigentes sem comparar medições.
             r = M.montar_orcamento(numero, arqs, mods, obra, rev + 1, escopo=escopo, o_que_entra=o_que_entra,
-                                   origem_recurso=origem_recurso)
+                                   origem_recurso=origem_recurso, **opcoes)
         if not _resultado_montado(M, dir_rev, rev + 1):
             raise ValueError("A montagem não gravou um levantamento e planilhas válidos.")
-        est = M.estado_obra(digitos)
+        if not validar_previa:
+            est = M.estado_obra(digitos)
+    if validar_previa:
+        est = dict(est, rev=r["rev"], obra=r.get("obra") or numero, numero=numero, ultima=r["planilhas"],
+                   previa_automatica=validar_previa(r))
     est["assinatura"] = registro["assinatura_final"]
     M.gravar_estado_obra(digitos, est)
     return r, False
@@ -1623,11 +1837,7 @@ def _orcar_projeto_por_etapas(M, digitos, numero, arqs, mods, est, ass, escopo, 
     else:
         N.registrar("orçar projeto", f"{numero} R{r['rev']}")
     dir_rev = M.pasta_obra(digitos) / f"R{r['rev']}"
-    for papel in M.PAPEIS:
-        N.enviar_arquivo(r["planilhas"][papel], f"💰 {numero} · R{r['rev']} · {papel}")
-    if r.get("justificativa_preco_referencial") and Path(r["justificativa_preco_referencial"]).is_file():
-        N.enviar_arquivo(r["justificativa_preco_referencial"],
-                         f"📄 {numero} · R{r['rev']} · Justificativa do Preço Referencial (rascunho)")
+    _entregar_planilhas(numero, r)
     try:
         assinatura = _ler_json_orcamento(dir_rev.parent / f"_montagem_R{r['rev']}.json")
         sug = _sugestoes_por_etapas(M, dir_rev, _ler_json_orcamento(dir_rev / "resultado.json") or r, assinatura)
@@ -1653,6 +1863,9 @@ def _modalidade_bdi_civil(modelos, info):
     for chave in ("modalidade_bdi", "bdi_modalidade", "modalidade"):
         if modo := M._normalizar_modalidade_bdi(info.get(chave)):
             return modo
+    # Modelos de outras obras não comprovam a modalidade do processo atual.
+    if "escopo_civil" in info:
+        return M._normalizar_modalidade_bdi(info["escopo_civil"].get("modalidade_bdi"))
     modos = set()
     for arquivo in modelos or ():
         try:
@@ -1680,11 +1893,12 @@ def _modalidade_bdi_civil(modelos, info):
                 modos.update(modos_wb)
         finally:
             wb.close()
-    return next(iter(modos)) if len(modos) == 1 else "P.U."
+    return next(iter(modos)) if len(modos) == 1 else None
 
 
 def _insumos_civis(modelos, info):
     from contextlib import closing
+    from jasei.orcamento_automatico import verificar_disponibilidade
     import sqlite3
     import sei_catalogo_edificacao as C
     import sei_composicoes
@@ -1692,7 +1906,7 @@ def _insumos_civis(modelos, info):
     import sei_orcamento as O
     import sei_tabelas
     from sei_planilha_edificacao import assinatura, ler_bdi_civil
-    from sei_normas_edificacao import ler_encargos_sinapi, selecionar_edicoes
+    from sei_normas_edificacao import bases_de_servico, ler_encargos_sinapi, selecionar_edicoes
 
     bruto = info.get("data_base") or ""
     solicitada = {}
@@ -1721,16 +1935,21 @@ def _insumos_civis(modelos, info):
         edicoes = C._selecionar_edicoes(edicoes_cegas)
         decisoes = []
     chave = assinatura([edicoes, sorted(map(str, modelos))])[:20]
+    verificar_disponibilidade()
     catalogo = C.preparar_catalogo(sei_unidades.estado(f"orcamento_civil/catalogo-{chave}.sqlite"), modelos, edicoes)
     with closing(sqlite3.connect(catalogo)) as banco:
         meta = dict(banco.execute("SELECT chave, valor FROM metadados"))
     db = json.loads(meta["edicoes"])
     analiticos = []
     if "SINAPI" in db:
+        verificar_disponibilidade()
         sei_composicoes.garantir("SINAPI", db["SINAPI"])
         analiticos.append(sei_tabelas.ANALITICO / f"SINAPI_{db['SINAPI']}.json")
-    if "GOINFRA_CIVIS" in db:
+    # O catálogo mantém os preços para conferência. Abrir as composições em
+    # XLS dos dois regimes só é necessário se a obra admite a fonte estadual.
+    if "GOINFRA_CIVIS" in db and "GOINFRA_CIVIS" in bases_de_servico("edificacao", info.get("origem_recurso")):
         for regime in C.REGIMES:
+            verificar_disponibilidade()
             sei_goinfra_comp.garantir("civil", db["GOINFRA_CIVIS"], regime)
         analiticos.append(sei_goinfra_comp._arq("civil", db["GOINFRA_CIVIS"]))
     if "ORSE" in db:
@@ -1740,15 +1959,19 @@ def _insumos_civis(modelos, info):
     mes = max(db.values(), default=None)
     raiz_bdi = Path.home() / "40_Tabelas Atuais" / "11-BDI CIVIL"
     modalidade_bdi = _modalidade_bdi_civil(modelos, info)
-    taxas = {r: ler_bdi_civil(raiz_bdi, mes, r, modalidade_bdi) for r in C.REGIMES}
+    taxas = {r: ler_bdi_civil(raiz_bdi, mes, r, modalidade_bdi) for r in C.REGIMES} if modalidade_bdi else {}
+    pendencias = json.loads(meta["pendencias"])
+    if not modalidade_bdi:
+        pendencias["BDI"] = "Confirme em Dados da obra com ‘modalidade bdi: P.U.’ ou ‘modalidade bdi: GLOBAL’"
     fontes_bdi = {d["arquivo"]: _hash_arquivo(d["arquivo"], n=40) for d in taxas.values() if d}
     encargos = ler_encargos_sinapi(db["SINAPI"]) if "SINAPI" in db else {}
     return catalogo, db, taxas, {"mes_planilha": mes, "catalogo": identificacao_catalogo, "encargos": encargos,
                                  "fontes_bdi": fontes_bdi, "decisoes_edicao": decisoes,
-                                 "pendencias_edicao": json.loads(meta["pendencias"])}
+                                 "pendencias_edicao": pendencias}
 
 
 def _grupos_civis(numero, pasta, servicos, catalogo, db, assinatura_catalogo, origem_recurso):
+    from jasei.orcamento_automatico import verificar_disponibilidade
     from collections import defaultdict
     from sei_composicao_edificacao import resolver_grupo
     from sei_planilha_edificacao import assinatura
@@ -1761,12 +1984,13 @@ def _grupos_civis(numero, pasta, servicos, catalogo, db, assinatura_catalogo, or
     recortes = {}
     for grupo in blocos.values():
         grupo = sorted(grupo, key=lambda s: s["id"])
-        chave = assinatura([3, db, assinatura_catalogo, comando, grupo, origem_recurso])
+        chave = assinatura([4, db, assinatura_catalogo, comando, grupo, origem_recurso])
         recortes[chave] = grupo
     manifesto = etapas.abrir(numero, tarefa, assinatura={"grupos": sorted(recortes)}, pendentes=recortes)
     saida = []
     try:
         for chave, grupo in recortes.items():
+            verificar_disponibilidade()
             parcial = pasta / "_grupos" / f"{chave}.json"
             salvo = _ler_json_orcamento(parcial)
             dados = salvo.get("grupo")
@@ -1790,7 +2014,8 @@ def _grupos_civis(numero, pasta, servicos, catalogo, db, assinatura_catalogo, or
     return saida
 
 
-def _revisao_civil(M, digitos, numero, fontes, modelos, est):
+def _revisao_civil(M, digitos, numero, fontes, modelos, est, *, validar_previa=None):
+    from jasei.orcamento_automatico import Pendente, verificar_disponibilidade
     from sei_composicao_edificacao import incorporar_confirmada
     from sei_levantamento_edificacao import transcrever_remanescentes, _FALTA_LEVANTAMENTO
     from sei_planilha_edificacao import MODALIDADE, assinatura, montar_edificacao, servicos_de_apoio
@@ -1803,21 +2028,42 @@ def _revisao_civil(M, digitos, numero, fontes, modelos, est):
     info = {**(est.get("info") or {}), "numero": numero,
             "decisoes": est.get("decisoes") or [], "devolucoes": est.get("devolucoes") or []}
     info["origem_recurso"] = est.get("_origem_recurso") or _origem_do_orcamento(numero, info, _recursos_civis)
-    catalogo, db, bdi, insumos = _insumos_civis(modelos, info)
-    info.update({k: insumos.get(k) for k in ("mes_planilha", "decisoes_edicao", "pendencias_edicao", "encargos")})
+    escopo = est.get("_escopo_civil") or {"tipo": "retomada", "saldo": True, "fonte": "levantamento"}
+    info["escopo_civil"] = escopo
+    modalidade = MODALIDADE_QUADRO_INFRA if escopo.get("infraestrutura") else MODALIDADE
+    if est.get("rev") and est.get("modalidade") != modalidade:
+        raise Pendente("Esta obra tem uma revisão em outro formato. Confira os arquivos e o escopo antes de refazer.")
     hashes = {str(p): _hash_arquivo(p, n=40) for p in fontes}
     comando_lev = AN.instrucao_de("transcrever-remanescentes.md", "pedido.json transcricao.json", recorte=True)
-    levantamento = transcrever_remanescentes(numero, fontes, trabalho)
+    info["fontes_civis"] = hashes
+    if not info.get("obra"):
+        info["obra"] = (f"Infraestrutura · {numero}" if escopo.get("infraestrutura")
+                        else f"Edificação · {escopo['tipo']} · {numero}")
+    levantamento = transcrever_remanescentes(numero, fontes, trabalho, escopo=escopo)
     if not levantamento.get("servicos"):
+        if escopo.get("grupo"):
+            raise Pendente(f"Nenhum quantitativo confirmado no grupo solicitado: {escopo['grupo']}. Confira o nome e a medição.")
         if any(isinstance(p, dict) for p in levantamento.get("pendencias", [])):
             relatorio = trabalho / "levantamento.json"
-            if relatorio.is_file():
+            if not validar_previa and relatorio.is_file():
                 N.enviar_arquivo(relatorio, f"📎 {numero} · Serviços pendentes e divergências do levantamento")
-            raise ValueError("Todos os serviços do levantamento ficaram pendentes. Confira as divergências no levantamento.")
-        raise ValueError(_FALTA_LEVANTAMENTO)
+            raise Pendente("Todos os serviços do levantamento ficaram pendentes. Confira as divergências no levantamento.")
+        raise Pendente(_FALTA_LEVANTAMENTO if escopo["saldo"] else "Faltam quantitativos da intervenção solicitada.")
+    verificar_disponibilidade()
     apoios, _ = servicos_de_apoio(info)
-    grupos = _grupos_civis(numero, trabalho, [*levantamento["servicos"], *apoios], catalogo, db,
-                           insumos.get("catalogo") or _hash_arquivo(catalogo, n=40), info["origem_recurso"])
+    servicos = [*levantamento["servicos"], *apoios]
+    if escopo.get("infraestrutura"):
+        from sei_quantitativos_infra import orcar
+        grupos, db, bdi, insumos = orcar(servicos, info)
+    else:
+        catalogo, db, bdi, insumos = _insumos_civis(modelos, info)
+        grupos = _grupos_civis(numero, trabalho, servicos, catalogo, db,
+                               insumos.get("catalogo") or _hash_arquivo(catalogo, n=40), info["origem_recurso"])
+    info.update({k: insumos.get(k) for k in ("mes_planilha", "decisoes_edicao", "pendencias_edicao", "encargos")})
+    if est.get("_escopo_civil"):
+        leitura = dict(est)
+        if _fontes_civis(digitos, numero, leitura) != fontes or leitura.get("_escopo_civil") != escopo:
+            raise ValueError("A demanda ou a lista de documentos mudou durante a montagem. Gere uma nova prévia.")
     if hashes != {str(p): _hash_arquivo(p, n=40) for p in fontes}:
         raise ValueError("As fontes do levantamento mudaram durante o orçamento.")
     ass = assinatura([VERSAO_REGRAS_MONTAGEM, hashes, comando_lev, info, db, bdi, insumos, levantamento, grupos])
@@ -1834,8 +2080,10 @@ def _revisao_civil(M, digitos, numero, fontes, modelos, est):
         return {"assinatura": ass, "resultado": assinatura(r),
                 "arquivos": {p: _hash_arquivo(a, n=40) for p, a in arquivos.items() if Path(a).is_file()}}
 
-    if (atual.get("modalidade") == MODALIDADE and est.get("assinatura_civil") == ass
+    if (atual.get("modalidade") == modalidade and est.get("assinatura_civil") == ass
             and _ler_json_orcamento(pasta / f"R{rev}" / "_montagem_civil.json") == comprovante(atual, pasta / f"R{rev}")):
+        if validar_previa:
+            M.gravar_estado_obra(digitos, dict(est, previa_automatica=validar_previa(atual)))
         return atual, True
     dir_rev = pasta / f"R{rev+1}"
     resultado = _resultado_montado(M, dir_rev, rev+1)
@@ -1847,11 +2095,13 @@ def _revisao_civil(M, digitos, numero, fontes, modelos, est):
         N._gravar_json_atomico(registro, comprovante(resultado, dir_rev))
     comps = {c["id"]: c for grupo in grupos for c in grupo["composicoes"]}
     for d in resultado["decididos"]:
-        if d.get("composicao_id") in comps and d.get("estado") == "confirmada":
+        if not escopo.get("infraestrutura") and d.get("composicao_id") in comps and d.get("estado") == "confirmada":
             incorporar_confirmada(catalogo, comps[d["composicao_id"]], d)
     if N.tarefa_interrompida() or not AN.acesso_processo_avulso(numero):
         raise ValueError("A tarefa terminou sem publicar o orçamento civil.")
-    M.gravar_estado_obra(digitos, {**est, "numero": numero, "rev": rev+1, "modalidade": MODALIDADE,
+    if validar_previa:
+        est = dict(est, previa_automatica=validar_previa(resultado))
+    M.gravar_estado_obra(digitos, {**est, "numero": numero, "rev": rev+1, "modalidade": modalidade,
                                   "assinatura_civil": ass, "ultima": resultado["planilhas"],
                                   "civil_aplicado": _assinatura_dados_civis(est),
                                   "aprovada": resultado["aprovada"], "obra": resultado.get("obra")})
@@ -1862,7 +2112,8 @@ def _orcar_civil_por_etapas(M, digitos, numero, fontes, modelos, est, frase):
     try:
         if not AN.acesso_processo_avulso(numero):
             raise ValueError(AN.US.NEGADO_RESTRITO)
-        origem = _origem_do_orcamento(numero, est.get("info"), _recursos_civis)
+        detector = _recursos_processo if (est.get("_escopo_civil") or {}).get("infraestrutura") else _recursos_civis
+        origem = _origem_do_orcamento(numero, est.get("info"), detector)
         r, reusada = _revisao_civil(M, digitos, numero, fontes, modelos, dict(est, _origem_recurso=origem))
     except AN.EsperaIA as espera:
         N.enviar(f"⏳ Orçamento civil aguardando IA. {espera}")
@@ -1874,10 +2125,9 @@ def _orcar_civil_por_etapas(M, digitos, numero, fontes, modelos, est, frase):
     if reusada:
         N.enviar(f"🔄 Reenvio as planilhas da R{r['rev']}.")
     else:
-        N.registrar("orçar retomada de edificação", f"{numero} R{r['rev']}")
-    for papel in M.PAPEIS:
-        N.enviar_arquivo(r["planilhas"][papel], f"💰 {numero} · R{r['rev']} · {papel}")
-    N.enviar_arquivo(r["justificativa_preco_referencial"], f"📄 {numero} · R{r['rev']} · Justificativa do Preço Referencial (rascunho)")
+        operacao = "orçar infraestrutura" if r.get("modalidade") == MODALIDADE_QUADRO_INFRA else "orçar edificação"
+        N.registrar(operacao, f"{numero} R{r['rev']}")
+    _entregar_planilhas(numero, r)
     _enviar_orcamento(numero, dict(r, escopo_texto=frase, origem_recurso=origem), {}, digitos)
 
 
@@ -2259,8 +2509,17 @@ def _revisao_compativel_para_juntada(M, digitos, est, plan):
     if rev:
         resultado = _ler_json_orcamento(M.pasta_obra(digitos) / f"R{rev}" / "resultado.json")
         origem = resultado.get("origem_recurso")
-        if est.get("modalidade") == "retomada_edificacao":
+        if est.get("modalidade") in MODALIDADES_TABULARES:
             dados_conferem = est.get("civil_aplicado") == _assinatura_dados_civis(est)
+            if resultado.get("escopo_civil"):
+                leitura = dict(est)
+                try:
+                    fontes = _fontes_civis(digitos, numero_do_processo(digitos), leitura)
+                    dados_conferem = (dados_conferem and bool(fontes)
+                                      and leitura.get("_escopo_civil") == resultado["escopo_civil"]
+                                      and resultado.get("fontes_civis") == {str(p): _hash_arquivo(p, n=40) for p in fontes})
+                except (OSError, EscopoCivilIncompleto):
+                    dados_conferem = False
         else:
             dados_conferem = resultado.get("infra_aplicado") == M.assinatura_dados_infra(
                 est.get("info"), est.get("decisoes"))
@@ -2270,6 +2529,16 @@ def _revisao_compativel_para_juntada(M, digitos, est, plan):
                 and origem.get("tipo") == confirmar_recurso(origem, est.get("info"))["tipo"]
                 and dados_conferem
                 and _planilhas_publicadas_conferem(M, plan, resultado)):
+            if (est.get("previa_automatica") or {}).get("rev") == rev:
+                from jasei import orcamento_automatico as automatico
+                if not automatico.previa_vigente(digitos, rev):
+                    N.enviar("⚠️ Os dados da prévia automática mudaram. Confira o projeto e gere uma nova revisão.")
+                    return {}
+            impedimentos = M.impedimentos_juntada(resultado)
+            if impedimentos:
+                N.enviar("🔒 Juntada bloqueada. Resolva " + " e ".join(impedimentos) + " e refaça a revisão.",
+                         botoes={"inline_keyboard": [[N.b("📐 Orçar projeto", f"op:ini:{digitos}")]]})
+                return {}
             return resultado
     N.enviar("⚠️ Gere uma nova revisão em 📐 Orçar projeto para aplicar os dados da obra, as decisões "
              "e as regras vigentes antes de confirmar a juntada.",
@@ -2389,20 +2658,59 @@ def projeto_para_orcar(msg):
     nome = ((msg.get("document") or {}).get("file_name") or "").lower()
     leg = msg.get("caption") or ""
     m = re.search(r"\d{2}\.\d{2}\.\d{9}-\d", leg)
-    if not m or not re.search(r"or[çc]a|projeto", leg, re.I) or not nome.endswith(EXT_PROJETO + (".zip",)):
+    if not m or not re.search(r"or[çc]a|projeto", leg, re.I) or not nome.endswith(EXT_PROJETO + EXT_CIVIL + (".zip",)):
         return None
     return re.sub(r"\D", "", m[0])
 
 
+def _arquivos_pendentes(obra):
+    return set(_ler_json_orcamento(obra / "_envio_pendente.json").get("arquivos") or [])
+
+
+def _publicar_projeto(pasta, preparados, recusados):
+    """Mantém a fila suspensa durante a troca dos arquivos e depois de um ZIP incompleto."""
+    obra = pasta.parent
+    aviso = obra / "_envio_pendente.json"
+    anteriores = _arquivos_pendentes(obra)
+    nomes = {a.name for a in preparados}
+    faltantes = {Path(n).name for n in recusados}
+    N._gravar_json_atomico(aviso, {"arquivos": sorted(anteriores | nomes | faltantes)})
+    for salvo in preparados:
+        salvo.replace(pasta / salvo.name)
+    pendentes = (anteriores - nomes) | faltantes
+    if pendentes:
+        N._gravar_json_atomico(aviso, {"arquivos": sorted(pendentes)})
+    else:
+        aviso.unlink()
+
+
 def receber_projeto(msg, digitos):
+    if not re.fullmatch(r"[0-9]{14}", digitos) or not AN.acesso_processo_avulso(digitos):
+        return N.enviar(AN.US.NEGADO_RESTRITO)
+    with _TRAVA_ORCANDO:
+        if digitos in ORCANDO:
+            return N.enviar("⏳ Há uma operação em andamento neste projeto. Reenvie o arquivo quando terminar.")
+        ORCANDO.add(digitos)
+    try:
+        return _receber_projeto(msg, digitos)
+    finally:
+        with _TRAVA_ORCANDO:
+            ORCANDO.discard(digitos)
+
+
+def _receber_projeto(msg, digitos):
     M = _montagem()
     d = msg["document"]
     nome = re.sub(r"[^\w.\- ]", "_", d.get("file_name") or "projeto")
+    if nome.startswith((".", "~$")) or not nome.lower().endswith(EXT_PROJETO + EXT_CIVIL + (".zip",)):
+        return N.enviar("⚠️ Confira o nome e a extensão do arquivo do projeto.")
     if d.get("file_size", 0) > PN.LIMITE_TELEGRAM_MB * 1048576:
         N.enviar(f"⚠️ {nome} passa de {PN.LIMITE_TELEGRAM_MB} MB, o limite do Telegram para arquivos. Reduza o arquivo "
                "e mande de novo.")
         return
     pasta = M.pasta_obra(digitos) / "projeto"
+    if pasta.resolve() != pasta.absolute():
+        return N.enviar("⚠️ Confira a pasta do projeto.")
     pasta.mkdir(parents=True, exist_ok=True)
     try:
         conteudo = PN.baixar_do_telegram(d["file_id"])
@@ -2410,22 +2718,26 @@ def receber_projeto(msg, digitos):
         N.evento("erro", onde="baixar projeto", erro=repr(e)[:200])
         N.enviar("⚠️ Não consegui baixar o arquivo do Telegram. Mande de novo.")
         return
+    if not conteudo or len(conteudo) > PN.LIMITE_TELEGRAM_MB * 1048576:
+        return N.enviar("⚠️ O arquivo está vazio ou excede o limite de tamanho do Telegram.")
+    if not AN.acesso_processo_avulso(digitos):
+        return N.enviar(AN.US.NEGADO_RESTRITO)
     if Path(nome).suffix.lower() == ".zip":
         import io
-        import tempfile
         import zipfile
         import zlib
 
         total, recusados, renomeados = 0, [], []
         try:
-            with tempfile.TemporaryDirectory(dir=pasta) as tmp, zipfile.ZipFile(io.BytesIO(conteudo)) as z:
+            with tempfile.TemporaryDirectory(dir=pasta.parent) as tmp, zipfile.ZipFile(io.BytesIO(conteudo)) as z:
                 temporaria = Path(tmp)
                 for i in z.infolist():
                     alvo = temporaria / Path(i.filename).name
-                    if i.is_dir() or alvo.suffix.lower() not in EXT_PROJETO:
+                    if (i.is_dir() or alvo.name.startswith((".", "~$"))
+                            or alvo.suffix.lower() not in EXT_PROJETO + EXT_CIVIL):
                         continue
                     limite = min(MAX_MEMBRO_ZIP, MAX_TOTAL_ZIP - total)
-                    if i.file_size > limite:
+                    if not 0 < i.file_size <= limite:
                         recusados.append(i.filename)
                         continue
                     if alvo.exists():
@@ -2449,8 +2761,7 @@ def receber_projeto(msg, digitos):
                         recusados.append(i.filename)
                     else:
                         total += n
-                for salvo in temporaria.iterdir():
-                    salvo.replace(pasta / salvo.name)
+                _publicar_projeto(pasta, list(temporaria.iterdir()), recusados)
         except (zipfile.BadZipFile, zlib.error, EOFError, RuntimeError, NotImplementedError, OSError):
             N.enviar(f"⚠️ Não consegui extrair {N.esc(nome)}. Confira se o ZIP abre sem senha e mande de novo.", html=True)
             return
@@ -2458,11 +2769,20 @@ def receber_projeto(msg, digitos):
             N.enviar("ℹ️ Havia nomes repetidos em subpastas do zip; renomeei com o nome da pasta: "
                    + N.esc(", ".join(renomeados[:10])), html=True)
         if recusados:
-            N.enviar("⚠️ Não extraí estes arquivos do zip, grandes demais para processar: " + N.esc(", ".join(recusados[:10])),
+            N.enviar("⚠️ Arquivos vazios ou acima do limite de extração. Reenvie " + N.esc(", ".join(recusados[:10])),
                    html=True)
+        elif not total:
+            N.enviar("⚠️ O ZIP não contém arquivos de projeto reconhecidos.")
     else:
-        (pasta / nome).write_bytes(conteudo)
+        with tempfile.TemporaryDirectory(dir=pasta.parent) as tmp:
+            preparado = Path(tmp) / nome
+            preparado.write_bytes(conteudo)
+            _publicar_projeto(pasta, [preparado], [])
     N.registrar("projeto para orçar", f"{digitos}: {nome}")
+    if re.search(r"\bor[çc]ar\s+autom[aá]tico\b", msg.get("caption") or "", re.I):
+        if _arquivos_pendentes(pasta.parent) or (Path(nome).suffix.lower() == ".zip" and not total):
+            return menu_orcar(digitos)
+        return _orcar_projeto(digitos)
     menu_orcar(digitos)
 
 
@@ -2631,7 +2951,7 @@ def gravar_decisao(digitos, it, rev, decisao, novo_valor=None, justificativa="")
         if digitos in ORCANDO:
             return "estou refazendo o orçamento deste processo. Decida de novo quando a revisão nova chegar"
         est = M.estado_obra(digitos)
-        if est.get("modalidade") == "retomada_edificacao":
+        if est.get("modalidade") in MODALIDADES_TABULARES:
             atual, itens = _decididos(digitos)
             if atual != rev or not any(item["id"] == it["id"] for item in itens):
                 return "use a lista de decisões da revisão atual"
@@ -3044,6 +3364,12 @@ def tratar_botao_orcar(acao, resto, msg_id, *, processo=""):
         return
     if acao == "op" and sub == "ini":
         menu_orcar(digitos, msg_id)
+    elif acao == "op" and sub == "modelo" and len(partes) == 3:
+        if re.fullmatch(r"[0-9]{14}", digitos) and partes[2] in ("civil", "infra"):
+            N.em_thread(_enviar_modelo, digitos, partes[2] == "infra")
+    elif acao == "op" and sub == "previa" and len(partes) == 3:
+        if re.fullmatch(r"[0-9]{14}", digitos) and re.fullmatch(r"[1-9][0-9]{0,6}", partes[2]):
+            N.em_thread(abrir_previa, digitos, int(partes[2]))
     elif acao == "op" and sub == "ok":
         N.editar(msg_id, "⏳ Orçando o projeto…")
         N.em_thread(orcar_projeto, digitos)
@@ -3070,8 +3396,10 @@ def tratar_botao_orcar(acao, resto, msg_id, *, processo=""):
         N.ESPERAS[N.chat_atual()] = {"acao": "orc_info", "extra": digitos, "ate": time.time() + 900,
                                      "unidade": sei_unidades.ativa()}
         est = _montagem().estado_obra(digitos)
-        civil = _fontes_civis(digitos, numero_do_processo(digitos), est) is not None
-        N.enviar(FORM_INFO_CIVIL if civil else FORM_INFO_OBRA, html=True,
+        civil = _formulario_civil(digitos, est)
+        quadro_infra = (est.get("_escopo_civil") or {}).get("infraestrutura")
+        formulario = FORM_INFO_QUADRO if quadro_infra else FORM_INFO_CIVIL if civil else FORM_INFO_OBRA
+        N.enviar(formulario, html=True,
                  botoes=_cancelar_espera_orcamento("orc_info", digitos))
     elif acao == "op" and sub == "apr" and len(partes) >= 4:
         M = _montagem()
@@ -3091,7 +3419,7 @@ def tratar_botao_orcar(acao, resto, msg_id, *, processo=""):
             if digitos in ORCANDO:
                 N.enviar("⏳ Estou refazendo o orçamento deste processo. Aprove de novo quando a revisão chegar.")
                 return
-            civil = M.estado_obra(digitos).get("modalidade") == "retomada_edificacao"
+            civil = M.estado_obra(digitos).get("modalidade") in MODALIDADES_TABULARES
             try:
                 M.marcar_aprovada(digitos, arq, papel, "telegram")
             except (OSError, ValueError) as erro:
@@ -3106,7 +3434,7 @@ def tratar_botao_orcar(acao, resto, msg_id, *, processo=""):
     elif acao == "oj" and sub == "sei":
         M = _montagem()
         plan, est = _versao_final(digitos)
-        if est.get("aprovada") and est.get("modalidade") != "retomada_edificacao":
+        if est.get("aprovada") and est.get("modalidade") not in MODALIDADES_TABULARES:
             N.editar(msg_id, "⏳ Vou montar uma nova revisão com as devoluções aprovadas. "
                              "Confirme a juntada quando receber as três planilhas.")
             N.em_thread(orcar_projeto, digitos)

@@ -1,4 +1,5 @@
 import json
+from tests.dados_analise import cartao
 import shutil
 from contextlib import ExitStack
 from pathlib import Path
@@ -31,7 +32,7 @@ class Revisao23(TestCase):
         self.enterContext(patch.object(an.N, "ATUAL", Mock(chat=1)))
 
     def publicar(self, pendencia):
-        (self.pasta / "analise.json").write_text(json.dumps({"pendencias": [pendencia]}))
+        (self.pasta / "analise.json").write_text(json.dumps(cartao(pendencias=[pendencia])))
         rd.produzir_analise(PROCESSO)
 
     def botoes(self):

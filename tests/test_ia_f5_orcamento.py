@@ -180,6 +180,12 @@ class OrcamentoF5(unittest.TestCase):
         G.orcar_projeto(DIG)
         self.assertEqual(M.estado_obra(DIG)["rev"], 3)
 
+    def levantamento_civil(self):
+        arquivo = self.pasta / "quantitativos.csv"
+        arquivo.write_text("Bloco;Grupo;Descrição;Localização;Unidade;Saldo\n"
+                           "A;Pintura;Pintura de parede;Sala;m2;10\n", encoding="utf-8")
+        return [arquivo]
+
     def test_origem_informada_preserva_matriz_e_instrumento_no_corpo(self):
         processo = self.pasta / "coleta"
         documentos = processo / "documentos"
@@ -193,7 +199,8 @@ class OrcamentoF5(unittest.TestCase):
         detectar = self.mock(G, "_recursos_civis", return_value={"tipo": "uniao"})
         insumos = self.mock(G, "_insumos_civis", side_effect=ValueError("fim da coleta"))
         with self.assertRaisesRegex(ValueError, "fim da coleta"):
-            G._revisao_civil(M, DIG, NUM, [], {}, {"info": {"recurso_informado": "municipal", "municipal_pelo_formulario": True, "municipal_pelo_formulario": True}})
+            G._revisao_civil(M, DIG, NUM, self.levantamento_civil(), {},
+                             {"info": {"recurso_informado": "municipal", "municipal_pelo_formulario": True}})
         detectar.assert_not_called()
         origem = insumos.call_args.args[1]["origem_recurso"]
         self.assertEqual(origem["tipo"], "sem_uniao")
@@ -230,7 +237,8 @@ class OrcamentoF5(unittest.TestCase):
         detectar = self.mock(G, "_recursos_civis", return_value={"tipo": "uniao"})
         insumos = self.mock(G, "_insumos_civis", side_effect=ValueError("fim da coleta"))
         with self.assertRaisesRegex(ValueError, "fim da coleta"):
-            G._revisao_civil(M, DIG, NUM, [], {}, {"info": {"recurso_informado": "municipal", "municipal_pelo_formulario": True, "municipal_pelo_formulario": True}})
+            G._revisao_civil(M, DIG, NUM, self.levantamento_civil(), {},
+                             {"info": {"recurso_informado": "municipal", "municipal_pelo_formulario": True}})
         detectar.assert_not_called()
         self.assertEqual(insumos.call_args.args[1]["origem_recurso"]["tipo"], "sem_uniao")
 

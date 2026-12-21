@@ -10,6 +10,7 @@ import sei_unidades as U
 from jasei import analise as AN, comandos as CM, nucleo as N, rotinas as RT
 from jasei import relatorio_sistema as RS
 from test_ia_f4_fluxos import BaseF4
+from dados_analise import cartao
 
 
 NOITE = "noite 2026-12-13"
@@ -59,9 +60,8 @@ class FilaJustaTests(BaseF4):
         passo = (U.ativa(), numero)
         self.passos.append((*passo, "profunda") if profunda else passo)
         pasta = self.pastas[U.ativa(), numero]
-        N._gravar_json_atomico(pasta / "analise.json", {
-            "profundidade": "minuciosa" if profunda else "completa", "pedido": "Projeto",
-        })
+        N._gravar_json_atomico(pasta / "analise.json", cartao(
+            profundidade="minuciosa" if profunda else "completa", pedido="Projeto"))
         return True, ""
 
     def test_caixas_e_judicial_depois_profundas_e_rodizio_por_prioridade(self):

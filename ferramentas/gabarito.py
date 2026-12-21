@@ -9,7 +9,9 @@ Subcomandos:
 Tudo que o script grava vai por padrão em ~/sei_coleta_arquivo/gabarito/.
 """
 import argparse
+import hashlib
 import json
+import math
 import os
 import re
 import shutil
@@ -20,6 +22,7 @@ import time
 import unicodedata
 from collections import Counter, defaultdict, deque
 from datetime import datetime
+from itertools import combinations
 from pathlib import Path
 from unittest.mock import patch
 
@@ -785,11 +788,12 @@ def _ignorar_symlinks(pasta, nomes):
 def _resumir_analise_original(analise, tipo="correcao"):
     if tipo == "saida":
         return {k: analise.get(k) for k in (
-            "provavel_resposta", "destino_sugerido", "competencia", "documento_gerest", "modelo",
+            "provavel_resposta", "resposta", "destino_sugerido", "competencia", "documento_gerest", "modelo",
         )}
     campos = (
         "classificacao",
         "provavel_resposta",
+        "resposta",
         "competencia",
         "competencia_gerest",
         "destino_sugerido",
@@ -987,7 +991,7 @@ def preparar_area_isolada(caso_dir, gold, saida, repo_base, roteiro=ROTEIRO_PADR
             (caixa_vazia / "unidades" / sigla / "caixa").mkdir(parents=True, exist_ok=True)
 
     with patch.object(AG, "AREAS", areas_dir), \
-            patch.object(N, "BASE", Path(repo_base)), \
+            patch.object(N, "BASE", Path(repo_base)), patch.object(N, "evento"), \
             patch.object(sei_unidades, "BASE", caixa_vazia):
         area = AG.preparar_area(gold["numero"], Path(caso_dir) / "processo", roteiro, gold["unidade"])
 
@@ -1103,11 +1107,28 @@ def _carregar_casos(saida, filtro_caso=None, limite=None):
     return selecionados
 
 
-def _ler_resultado_area(area, numero):
+def _versao_referencia(gold):
+    return hashlib.sha256(json.dumps(gold, ensure_ascii=False, sort_keys=True).encode()).hexdigest()
+
+
+def _versao_entrada(area, roteiro):
+    """Identifica os autos e as regras efetivamente disponibilizados, depois do isolamento."""
+    h = hashlib.sha256(roteiro.encode() + b"\0")
+    for arq in sorted(area.rglob("*")):
+        if arq.is_symlink():
+            raise ValueError("A área de comparação contém um link simbólico.")
+        if arq.is_file():
+            h.update(os.fsencode(arq.relative_to(area)) + b"\0")
+            with arq.open("rb") as f:
+                h.update(hashlib.file_digest(f, "sha256").digest())
+    return h.hexdigest()
+
+
+def _ler_resultado_area(area, numero, unidade=None):
     from jasei import antigravity as AG
 
     try:
-        return AG.ler_analise(area, numero), True, None
+        return AG.ler_analise(area, numero, unidade=unidade), True, None
     except Exception as err:
         try:
             bruto = AG._ler_saida(area, numero, "analise.json")
@@ -1167,8 +1188,10 @@ def rodar(
         analise = None
         analise_valida = False
         erro = None
+        versao_entrada = None
 
         try:
+            versao_entrada = _versao_entrada(area, roteiro)
             eh_claude = motor.startswith("claude-")
             prompt = _prompt_gabarito(gold["numero"], roteiro, area, para_claude=eh_claude)
 
@@ -1219,7 +1242,8 @@ def rodar(
                 codigo_saida = proc.returncode
                 saida_cli = (proc.stdout or "") + ("\n" + proc.stderr if proc.stderr else "")
 
-            analise, analise_valida, erro_leitura = _ler_resultado_area(area, gold["numero"])
+            analise, analise_valida, erro_leitura = _ler_resultado_area(area, gold["numero"], gold.get("unidade"))
+            analise_valida = analise_valida and codigo_saida == 0
             if erro_leitura and not analise_valida:
                 erro = erro_leitura
         except subprocess.TimeoutExpired:
@@ -1239,6 +1263,8 @@ def rodar(
                 "numero": gold["numero"],
                 "unidade": gold["unidade"],
                 "codigo_saida": codigo_saida,
+                "versao_entrada": versao_entrada,
+                "versao_referencia": _versao_referencia(gold),
                 "segundos": segundos,
                 "tokens": tokens,
                 "custo_usd": custo_usd,
@@ -1258,7 +1284,16 @@ def _normalizar_sigla(valor):
     return sem_acento(valor).split("/")[-1].strip().upper()
 
 
+def _resposta(analise):
+    r = analise.get("resposta")
+    return {k: r[k] for k in ("tipo_sei", "destinatario", "modelo_id", "motivo")
+            if isinstance(r, dict) and isinstance(r.get(k), str)}
+
+
 def _tipo_documento_sugerido(analise):
+    if "resposta" in analise:
+        return _tipo_documento(_resposta(analise).get("tipo_sei"))
+    # Resultados antigos só são comparáveis se a própria recomendação indicar o ato.
     resposta = analise.get("provavel_resposta")
     tipo = _tipo_documento(resposta)
     if tipo:
@@ -1266,8 +1301,7 @@ def _tipo_documento_sugerido(analise):
     ato = RE_ATO_SUGERIDO.search(re.sub(r"[.\s]+", " ", sem_acento(resposta)))
     if ato:
         return TIPOS_DOCUMENTO[ato[1]]
-    documento = analise.get("documento_gerest")
-    return _tipo_documento(documento.get("tipo")) if isinstance(documento, dict) else None
+    return None
 
 
 def avaliar_caso_deterministico(gold, analise):
@@ -1275,9 +1309,11 @@ def avaliar_caso_deterministico(gold, analise):
     if gold.get("tipo") == "saida":
         destino_real = _normalizar_sigla(gold.get("destino_real"))
         tipo_real = _tipo_documento(gold.get("tipo_documento_final"))
+        destinatario = _normalizar_sigla(_resposta(analise).get("destinatario"))
+        tipo_sugerido = _tipo_documento_sugerido(analise)
         return {
-            "destino_ok": _normalizar_sigla(analise.get("destino_sugerido")) == destino_real if destino_real else None,
-            "tipo_documento_ok": _tipo_documento_sugerido(analise) == tipo_real if tipo_real else None,
+            "destino_ok": destinatario == destino_real if destino_real and destinatario else None,
+            "tipo_documento_ok": tipo_sugerido == tipo_real if tipo_real and tipo_sugerido else None,
         }
 
     itens_np = gold.get("nao_procede") or []
@@ -1324,6 +1360,8 @@ def prompt_juiz(gold, analise):
         )
         if k in analise
     }
+    if "resposta" in analise:
+        analise_cega["resposta"] = _resposta(analise)
     gold_cego = {
         "numero": gold.get("numero"),
         "unidade": gold.get("unidade"),
@@ -1396,13 +1434,49 @@ def executar_juiz(gold, analise, codex_bin=None, timeout=180):
     return _extrair_json_juiz(proc.stdout)
 
 
+def _entrega_valida(gold, analise, meta):
+    from jasei.validacao_analise import validar_analise
+
+    if (not isinstance(analise, dict) or not isinstance(meta, dict) or meta.get("analise_valida") is False
+            or meta.get("codigo_saida", 0) != 0 or meta.get("erro")):
+        return False
+    if "versao_referencia" in meta and meta["versao_referencia"] != _versao_referencia(gold):
+        return False
+    try:
+        validar_analise(analise, numero=gold.get("numero"), unidade=gold.get("unidade"), legado=True)
+    except (TypeError, ValueError):
+        return False
+    return True
+
+
+def _medida(valor):
+    if type(valor) in (int, float) and 0 <= valor <= sys.float_info.max and math.isfinite(valor):
+        return valor
+    return None
+
+
+def _por_entrega(casos, campo, entregas):
+    valores = [_medida(caso.get(campo)) for caso in casos]
+    if entregas and None not in valores and _medida(sum(valores)) is not None:
+        return round(sum(valores) / entregas, 6)
+    return None
+
+
 def _resumo_avaliacao(motor, tipo, casos):
+    tentativas = len(casos)
+    validas = [d for d in casos if d["entrega_valida"]]
+    consumo = {campo + "_por_entrega": _por_entrega(casos, campo, len(validas))
+               for campo in ("segundos", "custo_usd", "tk_entrada", "tk_saida", "tk_lido", "tk_gravado")}
+    casos = validas
     notas = [d["juiz"]["nota"] for d in casos if d["juiz"]]
-    tempos = [d["segundos"] for d in casos if isinstance(d["segundos"], (int, float))]
+    tempos = [d["segundos"] for d in casos if _medida(d["segundos"]) is not None]
     resumo = {
         "motor": motor,
         "tipo": tipo,
-        "casos": len(casos),
+        "casos": tentativas,
+        "entregas_validas": len(casos),
+        "falhas_entrega": tentativas - len(casos),
+        **consumo,
         "nota_media_juiz": round(sum(notas) / len(notas), 2) if notas else None,
         "tempo_medio_s": round(sum(tempos) / len(tempos), 2) if tempos else None,
     }
@@ -1421,16 +1495,50 @@ def _resumo_avaliacao(motor, tipo, casos):
     return resumo
 
 
-def _relatorio_avaliacao(resumo_motores, detalhes):
+def _pares(detalhes):
+    """Compara o mesmo campo nos mesmos casos, com os mesmos arquivos disponíveis."""
+    grupos = defaultdict(lambda: defaultdict(dict))
+    for d in detalhes:
+        grupos[d["tipo"]][d["motor"]][d["caso_id"]] = d
+    pares = []
+    for tipo, motores in sorted(grupos.items()):
+        for a, b in combinations(sorted(motores), 2):
+            ids = motores[a].keys() & motores[b].keys()
+            if not ids:
+                continue
+            comuns, sem_versao = [], 0
+            for caso in sorted(ids):
+                x, y = motores[a][caso], motores[b][caso]
+                if not (x["versao_entrada"] and y["versao_entrada"]):
+                    sem_versao += 1
+                elif x["versao_entrada"] == y["versao_entrada"] and x["referencia_atual"] and y["referencia_atual"]:
+                    comuns.append((x, y))
+            validos = [(x, y) for x, y in comuns if x["entrega_valida"] and y["entrega_valida"]]
+            campos = ("tipo_documento_ok", "destino_ok") if tipo == "saida" else ("competencia_ok", "destino_ok")
+            acertos = {}
+            for campo in campos:
+                validas = [(x[campo], y[campo]) for x, y in validos if None not in (x[campo], y[campo])]
+                acertos[campo] = {"total": len(validas), "acertos": [sum(coluna) for coluna in zip(*validas)] or [0, 0]}
+            pares.append({"tipo": tipo, "motores": [a, b], "em_comum": len(ids), "sem_versao": sem_versao,
+                          "divergentes": len(ids) - len(comuns) - sem_versao, "mesma_entrada": len(comuns),
+                          "validas_nos_dois": len(validos), "por_unidade": dict(Counter(x["unidade"] for x, _ in comuns)),
+                          "acertos": acertos})
+    return pares
+
+
+def _relatorio_avaliacao(resumo_motores, detalhes, pares=(), *, agregado=False):
     linhas = ["# Relatório do Gabarito", "", f"Gerado em {datetime.now().isoformat(timespec='seconds')}"]
     fontes = (
         ("correcao", "Correções", "Falsos positivos repetidos", "Competência/Destino OK"),
-        ("saida", "Saídas", "Destino OK", "Tipo de documento OK"),
+        ("saida", "Saídas", "Destinatário × remessa OK", "Tipo de documento OK"),
     )
+    linhas += ["", "Cada pasta de resultado conta como uma tentativa. As notas comparam somente campos disponíveis "
+               "nas entregas válidas. Para saídas, a remessa observada serve de referência para o destinatário e "
+               "pode diferir do destinatário final. A unidade competente é medida separadamente nas correções."]
     for tipo, titulo, coluna_1, coluna_2 in fontes:
         linhas += [
             "", f"## {titulo}", "",
-            f"| Motor | Casos | {coluna_1} | {coluna_2} | Nota média (juiz) | Tempo médio (s) |",
+            f"| Motor | Entregas válidas/tentativas | {coluna_1} | {coluna_2} | Nota média (juiz) | Tempo médio das válidas (s) |",
             "|---|---:|---:|---:|---:|---:|",
         ]
         for r in resumo_motores:
@@ -1445,12 +1553,17 @@ def _relatorio_avaliacao(resumo_motores, detalhes):
                 m2 = f"{r['comp_dest_ok']}/{r['comp_dest_total']}" if r["comp_dest_total"] else "-"
             nota = f"{r['nota_media_juiz']:.2f}" if r["nota_media_juiz"] is not None else "-"
             tempo = f"{r['tempo_medio_s']:.2f}" if r["tempo_medio_s"] is not None else "-"
-            linhas.append(f"| {r['motor']} | {r['casos']} | {m1} | {m2} | {nota} | {tempo} |")
+            linhas.append(f"| {r['motor']} | {r['entregas_validas']}/{r['casos']} | {m1} | {m2} | {nota} | {tempo} |")
 
+        if agregado:
+            continue
         casos = [d for d in detalhes if d["tipo"] == tipo]
         if casos:
             linhas += ["", "### Detalhamento por caso", ""]
         for d in casos:
+            if not d["entrega_valida"]:
+                linhas.append(f"- `{d['motor']}` · `{d['caso_id']}` ({d['unidade']}) · entrega ausente ou inválida")
+                continue
             if tipo == "saida":
                 resultado = f"destino OK={d['destino_ok']}, tipo de documento OK={d['tipo_documento_ok']}"
             else:
@@ -1460,11 +1573,40 @@ def _relatorio_avaliacao(resumo_motores, detalhes):
                 f"- `{d['motor']}` · `{d['caso_id']}` ({d['unidade']}) · "
                 f"{resultado}, nota juiz={nota}, tempo={d['segundos']}s"
             )
+    linhas += ["", "## Consumo por entrega válida", "",
+               "O total inclui as tentativas que falharam. Um traço indica medição incompleta ou nenhuma entrega válida. "
+               "O valor em dólares é uma estimativa de API.",
+               "", "| Motor | Tarefa | Segundos | US$ | Tokens de entrada | Tokens de saída |",
+               "|---|---|---:|---:|---:|---:|"]
+    tarefas = {"correcao": "Correção", "saida": "Saída"}
+    for r in resumo_motores:
+        valores = [r[k + "_por_entrega"] for k in ("segundos", "custo_usd", "tk_entrada", "tk_saida")]
+        linha = " | ".join("-" if v is None else f"{v:.4f}" if i == 1 else f"{v:.2f}" for i, v in enumerate(valores))
+        linhas.append(f"| {r['motor']} | {tarefas.get(r['tipo'], r['tipo'])} | {linha} |")
+    if pares:
+        linhas += ["", "## Comparações com a mesma entrada", "",
+                   "Só entram nos acertos as entregas válidas dos dois motores com o campo comparável. "
+                   "Casos sem versão ou com dados diferentes ficam fora da comparação.", ""]
+    nomes = {"tipo_documento_ok": "tipo de documento", "destino_ok": "destino", "competencia_ok": "competência"}
+    for par in pares:
+        a, b = par["motores"]
+        tarefa = tarefas.get(par["tipo"], par["tipo"])
+        linhas.append(f"- **{a} e {b}** ({tarefa}) · {par['em_comum']} em comum · "
+                      f"{par['sem_versao']} sem versão · {par['divergentes']} divergentes · "
+                      f"{par['mesma_entrada']} com mesma entrada · {par['validas_nos_dois']} válidas nos dois.")
+        if par["por_unidade"]:
+            linhas.append("  - Por unidade · " + ", ".join(f"{k} {v}" for k, v in sorted(par["por_unidade"].items())))
+        for campo, r in par["acertos"].items():
+            if r["total"]:
+                x, y = r["acertos"]
+                linhas.append(f"  - {nomes[campo]} · {a} acertou {x}/{r['total']} e {b} acertou {y}/{r['total']}.")
     return "\n".join(linhas) + "\n"
 
 
-def avaliar(juiz=False, saida=SAIDA_PADRAO, codex_bin=None):
-    """Avalia resultados existentes por motor e grava relatorio.md e avaliacao.json."""
+def avaliar(juiz=False, saida=SAIDA_PADRAO, codex_bin=None, *, somente_leitura=False):
+    """Em leitura local, dispensa o juiz e não grava arquivos nem exibe casos individuais."""
+    if somente_leitura and juiz:
+        raise ValueError("O juiz exige uma avaliação com gravação.")
     saida = Path(saida)
     golds = {p.name: gold for p, gold in _carregar_casos(saida)}
     resultados_dir = saida / "resultados"
@@ -1476,15 +1618,18 @@ def avaliar(juiz=False, saida=SAIDA_PADRAO, codex_bin=None):
         por_tipo = defaultdict(list)
         for pdir in sorted(mdir.iterdir()):
             gold = golds.get(pdir.name)
-            if not gold:
+            if not gold or not pdir.is_dir():
                 continue
             analise = _ler_json(pdir / "analise.json")
-            meta = _ler_json(pdir / "meta.json", {})
-            if not isinstance(analise, dict):
-                continue
+            meta = _ler_json(pdir / "meta.json") if (pdir / "meta.json").exists() else {}
+            valida = _entrega_valida(gold, analise, meta)
+            meta = meta if isinstance(meta, dict) else {}
+            tokens = meta.get("tokens") if isinstance(meta.get("tokens"), dict) else {}
             arq_juiz = pdir / "juiz.json"
-            res_juiz = _ler_json(arq_juiz)
-            if juiz:
+            res_juiz = _ler_json(arq_juiz) if valida else None
+            if res_juiz and arq_juiz.stat().st_mtime_ns < (pdir / "analise.json").stat().st_mtime_ns:
+                res_juiz = None
+            if juiz and valida:
                 res_juiz = executar_juiz(gold, analise, codex_bin=codex_bin)
                 _gravar_json(arq_juiz, res_juiz)
             if not isinstance(res_juiz, dict) or not isinstance(res_juiz.get("nota"), (int, float)):
@@ -1496,19 +1641,29 @@ def avaliar(juiz=False, saida=SAIDA_PADRAO, codex_bin=None):
                 "caso_id": pdir.name,
                 "processo": gold.get("processo", pdir.name),
                 "unidade": gold.get("unidade"),
-                "segundos": meta.get("segundos") if isinstance(meta, dict) else None,
-                **avaliar_caso_deterministico(gold, analise),
+                "segundos": _medida(meta.get("segundos")),
+                "custo_usd": _medida(meta.get("custo_usd")),
+                **{k: _medida(tokens.get(k)) for k in ("tk_entrada", "tk_saida", "tk_lido", "tk_gravado")},
+                "versao_entrada": (meta["versao_entrada"] if re.fullmatch(r"[0-9a-f]{64}", str(meta.get("versao_entrada")))
+                                   else None),
+                "referencia_atual": meta.get("versao_referencia") == _versao_referencia(gold),
+                "entrega_valida": valida,
+                **(avaliar_caso_deterministico(gold, analise) if valida else {}),
                 "juiz": res_juiz,
             }
             detalhes.append(detalhe)
             por_tipo[tipo].append(detalhe)
         resumo_motores.extend(_resumo_avaliacao(mdir.name, tipo, casos) for tipo, casos in sorted(por_tipo.items()))
 
-    relatorio_md = _relatorio_avaliacao(resumo_motores, detalhes)
-    saida.mkdir(parents=True, exist_ok=True)
-    gravar_atomico(saida / "relatorio.md", relatorio_md)
-    _gravar_json(saida / "avaliacao.json", {"motores": resumo_motores, "detalhes": detalhes})
-    return {"motores": resumo_motores, "detalhes": detalhes, "relatorio": relatorio_md}
+    pares = _pares(detalhes)
+    relatorio_md = _relatorio_avaliacao(resumo_motores, detalhes, pares, agregado=somente_leitura)
+    resumo = {"motores": resumo_motores, "pares": pares}
+    if not somente_leitura:
+        saida.mkdir(parents=True, exist_ok=True)
+        gravar_atomico(saida / "relatorio.md", relatorio_md)
+        resumo["detalhes"] = detalhes
+        _gravar_json(saida / "avaliacao.json", resumo)
+    return {**resumo, "relatorio": relatorio_md}
 
 
 def _imprimir_resumo_montar(casos, descartes):
@@ -1541,7 +1696,9 @@ def main(argv=None):
     ap_rodar.add_argument("--prazo", type=int, default=900, help="Prazo máximo por caso em segundos.")
 
     ap_avaliar = sub.add_parser("avaliar", help="Avalia os resultados dos motores e gera relatorio.md.")
-    ap_avaliar.add_argument("--juiz", action="store_true", help="Chama codex exec -s read-only como juiz cego.")
+    modo = ap_avaliar.add_mutually_exclusive_group()
+    modo.add_argument("--juiz", action="store_true", help="Chama codex exec -s read-only como juiz cego.")
+    modo.add_argument("--somente-leitura", action="store_true", help="Só imprime totais, sem gravar nem chamar modelos.")
     ap_avaliar.add_argument("--saida", type=Path, default=SAIDA_PADRAO, help="Pasta do gabarito.")
 
     args = ap.parse_args(argv)
@@ -1553,7 +1710,7 @@ def main(argv=None):
     if args.subcomando == "rodar":
         return rodar(args.motor, caso=args.caso, limite=args.limite, saida=args.saida, prazo_s=args.prazo)
     if args.subcomando == "avaliar":
-        res = avaliar(juiz=args.juiz, saida=args.saida)
+        res = avaliar(juiz=args.juiz, saida=args.saida, somente_leitura=args.somente_leitura)
         print(res["relatorio"])
         return 0
     return 1

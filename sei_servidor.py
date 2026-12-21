@@ -45,6 +45,7 @@ _RODAPE = {"vila santa helena", "park lozandes", "parque lozandes", "rua 21 n 41
 RE_SEI = re.compile(r"\b\d{2}\.\d{1,2}\.\d{9}-\d\b")
 RE_CONTRATO = re.compile(r"contrato\s*(?:n[ºo°.]*\s*)?(\d{1,4})\s*/\s*(\d{4})", re.I)
 RE_EH_CONTRATO = re.compile(r"\b(?:contrato|contratos|ct|cto|contr)\b")
+RE_NUMERO_CONTRATO = re.compile(r"\b(?:contrato|contratos|ct|cto|contr) (?:n[o]? )?\d{1,4} \d{4}\b")
 CAB_PASTAS = ["unidade", "caminho", "caminho_relativo", "nivel", "nome", "arquivos_diretos", "arquivos_total",
               "subpastas", "tamanho_total", "extensoes", "modificado_mais_recente", "modificado_mais_antigo",
               "processos_sei", "contratos", "anos", "marcas", "restrito", "erro"]
@@ -163,10 +164,14 @@ def _lugares(texto, ignorar=(), uma_palavra=False):
     achados = []
     # o ponto de abreviação ("Av. T-63", "Jd. Petrópolis") não corta a frase
     texto = re.sub(r"\b(av|jd|res|st|vl|pq|cond|chac|dr|prof|r|n|q|qd|lt)\.\s*", r"\1 ", texto, flags=re.I)
-    for trecho in re.split(r"[.;:\n!?()]+", texto):      # nome de lugar não atravessa frase
+    for trecho in re.split(r"[.,;:\n!?()]+", texto):      # rua e bairro podem estar separados por vírgula
         norm = normalizar(trecho)
         for m in re.finditer(rf"(?=\b({'|'.join(_ANCORAS)}) ((?:[a-z0-9]+ ){{0,3}}[a-z0-9]+))", norm):
             palavras, ancora = m.group(2).split(), m.group(1)
+            # Não unir "Rua Central" e "Jardim América" num único nome de logradouro.
+            if ancora in _LOGRADOUROS:
+                corte = next((i for i, p in enumerate(palavras) if i and p in _ANCORAS), len(palavras))
+                palavras = palavras[:corte]
             candidatos = [" ".join(palavras[:k] if ancora in _SO_NOME else [ancora] + palavras[:k])
                           for k in range(1, len(palavras) + 1)]
             if any(c in ignorar for c in candidatos):
@@ -256,11 +261,22 @@ def _casa(rotulo, padroes, norm):
     return any(p in f" {parte} " and RE_EH_CONTRATO.search(parte) for parte in norm.split("|") for p in padroes)
 
 
+def _independentes(termos_casados):
+    """Conte uma vez o mesmo lugar descrito por termos encaixados, sempre por palavras inteiras."""
+    exatos, lugares = set(), []
+    for termo in sorted(set(termos_casados), key=lambda t: (-len(t), t)):
+        if termo.startswith(("processo ", "contrato ")):
+            exatos.add(termo)
+        elif not any(f" {termo} " in f" {outro} " for outro in lugares):
+            lugares.append(termo)
+    return frozenset(exatos.union(lugares))
+
+
 def relevante(termos_casados):
     """Pista que vai para o cartão (18/12/2026, dono: "apenas se a informação for relevante ao processo"): a pasta traz
     o número deste processo ou de um processo citado, o contrato, ou combina dois lugares (bairro + rua)."""
     return (any(t.startswith(("processo ", "contrato ")) for t in termos_casados)
-            or sum(not t.startswith(("processo ", "contrato ")) for t in termos_casados) >= 2)
+            or len(_independentes(termos_casados)) >= 2)
 
 
 def gravar_relevantes(pasta, topo):
@@ -313,8 +329,12 @@ def secao(reg, texto, busca=None, pasta=None):
             gravar_relevantes(pasta, [])
         return ""
     itens = []
+    tem_contrato = any(r.startswith("contrato ") for r in procurar)
     for norm, unidade, caminho, modificado, qtd in linhas:
-        casou = frozenset(r for r, ps in usados.items() if _casa(r, ps, norm))
+        casou = _independentes(r for r, ps in usados.items() if _casa(r, ps, norm))
+        if (tem_contrato and RE_NUMERO_CONTRATO.search(norm)
+                and not any(r.startswith(("processo ", "contrato ")) for r in casou)):
+            continue  # mesmo endereço, mas a pasta identifica expressamente outro contrato
         if casou:
             itens.append((caminho, unidade, modificado, qtd, casou))
     itens.sort(key=lambda x: x[0])
@@ -332,11 +352,13 @@ def secao(reg, texto, busca=None, pasta=None):
               reverse=True)
     if pasta:
         gravar_relevantes(pasta, topo)
+    if not topo:
+        return ""
     mais = " ou mais" if len(linhas) >= MAX_SAIDA else ""
     saida = ["##### ARQUIVOS NO SERVIDOR (índice do servidor de arquivos, só nomes e datas: o conteúdo não foi lido)",
              "Pistas automáticas pelo nome das pastas. Confira antes de usar e siga .claude/regras/servidor_arquivos.md.",
              "Termos achados: " + "; ".join(f"{r} ({n} pasta{'s' if n != 1 else ''}{mais})"
-                                             for r, n in sorted(contagem.items(), key=lambda x: -x[1]))]
+                                             for r, n in sorted(contagem.items(), key=lambda x: -x[1]) if n)]
     for caminho, unidade, modificado, qtd, casou in topo[:MAX_LINHAS]:
         extra = f"; {qtd} arquivos" if qtd else ""
         saida.append(f"- [{unidade}] {caminho} (modificado em {modificado}{extra}) — {', '.join(sorted(casou))}")

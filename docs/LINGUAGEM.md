@@ -67,10 +67,13 @@ administrativo sem formação técnica: o administrativo entende sem dicionário
 | Termo interno (código) | Escreva | Definição de uma linha |
 |---|---|---|
 | caixa, caixa de entrada | **caixa** | Lista de processos que estão na unidade no SEI. |
-| varredura completa (`/varrer completa`, rotina 22:00) | **varredura completa** | Abre e lê no SEI todos os processos da caixa (cerca de 2 h). |
+| varredura completa (`/varrer completa`, rotina 22:00) | **varredura completa** | Confere a lista inteira. Reabre processos com mudança e uma amostra dos mais antigos, preservando os ainda não visualizados. |
 | varredura rápida (`/varrer`) | **atualização da caixa** | Abre no SEI só os processos novos e os que tiveram andamento. |
 | conferência leve, leve, rápida (2 em 2 h) | **verificação de movimentações** | Confere a lista da caixa no SEI (entrou, saiu, subiu) e lê só o que mudou; quem chegou sem análise pode receber triagem e análise econômica. A chegada segue na fila da noite. |
-| triagem | **triagem inicial** | Primeira leitura: pedido, prioridade, competência e classificação. |
+| triagem | **triagem inicial** | Identifica o pedido, a prioridade, a competência e a classificação. O processo ainda aguarda análise. |
+| leitura parcial | **leitura parcial** | Mostra o que ainda falta ler ou conferir, inclusive quando há uma análise anterior e documentos novos. |
+| prévia de assinatura | **confira o documento antes de assinar** | Mostre o número SEI, o texto, a unidade e o assinante. Peça uma nova prévia se algo mudar. |
+| criação incerta | **confira no SEI** | A gravação pode ter ocorrido. Confira a árvore e o texto antes de qualquer nova tentativa. |
 | econômica | **🪙 análise econômica** | É uma análise de profundidade completa. O processo pode receber nova análise à noite. |
 | análise, análise padrão, completa | **análise** | Leitura do processo com sugestão de resposta e pendências. |
 | profunda, minuciosa | **análise aprofundada** | Lê todos os documentos e confere cada ponto nas normas (5 a 15 min). |
@@ -89,7 +92,7 @@ administrativo sem formação técnica: o administrativo entende sem dicionário
 | nível (admin, diretor, gerente, servidor, observador) | **nível de acesso**: Administrador, Diretor, Gerente, Servidor, Observador | Sem emoji no nome do nível. |
 | plano, cota, janela, teto, semana | **este pedido precisa esperar** | Ao administrador, informe conta, janela de 5 h, teto semanal de hoje e motivo, conforme os dados disponíveis. |
 | kill switch, finalizar tudo | **interromper tudo** (botão `🛑 Parar TUDO`) | Para todas as tarefas e trava o Já SEI! até liberar. |
-| rotina noturna | **rotina da noite** | Varredura completa e análises das 22:00 às 06:00 (domingo a quinta, antes de dia útil). |
+| rotina noturna | **rotina da noite** | Varredura completa e análises todas as noites, inclusive feriados. Começa às 22:00 e para de iniciar itens às 06:00. |
 | Chrome, navegador do robô | **navegador do SEI** | O Chrome que o Já SEI! usa para ler o SEI. |
 | sessão do SEI | **login no SEI** | "O login no SEI caiu", não "a sessão expirou". |
 | Pergunte ao Já SEI! | **Pergunte ao Já SEI!** | Pergunta livre ao Já SEI! (normas, competências, processos). |

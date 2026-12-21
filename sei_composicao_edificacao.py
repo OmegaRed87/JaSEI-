@@ -127,6 +127,42 @@ class _Catalogo:
             raise _SemAnalitico(f"analítico de {fonte} {mes} indisponível ({regime})")
         return dados
 
+    def por_insumo(self, servico, candidatos):
+        """Composições que consomem o material identificado. Não presumem instalação."""
+        mes = self.edicoes.get("SINAPI")
+        insumos = {r["codigo"] for r in candidatos if r.get("fonte") == "SINAPI"
+                   and r.get("mes") == mes and r.get("categoria") == "insumo"
+                   and not r.get("descricao_truncada")
+                   and _descricao(r["descricao"]) == _descricao(servico.get("descricao"))
+                   and _un(r["un"]) == _un(servico.get("un"))}
+        if len(insumos) != 1:
+            return []
+        insumo, = insumos
+        if not hasattr(self, "consumos"):
+            self.consumos = {}
+            try:
+                analitico = self.indice("SINAPI", mes, "onerado")
+            except _Invalida:
+                return []
+            for cod, bloco in analitico.items():
+                if str(cod).startswith("_") or not isinstance(bloco, dict) or bloco.get("mes", mes) != mes:
+                    continue
+                for parte in bloco.get("itens") or []:
+                    if isinstance(parte, list) and len(parte) == 3 and parte[0] == "I" and _numero(parte[2]):
+                        self.consumos.setdefault((str(parte[1]), _un(bloco.get("u"))), set()).add(str(cod))
+        vinculadas = []
+        for cod in sorted(self.consumos.get((insumo, _un(servico.get("un"))), ())):
+            try:
+                ref = self.referencia(("SINAPI", mes, "composicao", cod))
+            except _Invalida:
+                continue
+            if (not ref.get("descricao_truncada") and _base_compativel(ref, servico)
+                    and any(_precos(ref).values())):
+                vinculadas.append({**ref, "insumo_identificado": insumo})
+            if len(vinculadas) == 5:
+                break
+        return vinculadas
+
     def _indice_goinfra(self, mes, regime):
         arq = sei_goinfra_comp._arq("civil", mes)
         analitico = sei_composicoes._json(arq) or {}
@@ -563,7 +599,7 @@ def _instalados(contexto, grupo):
 
 
 def _referencia_recortada(ref):
-    return {k: ref.get(k) for k in (*_CHAVE, "descricao", "un")}
+    return {k: ref[k] for k in (*_CHAVE, "descricao", "un", "insumo_identificado") if k in ref}
 
 
 def _base_compativel(ref, servico):
@@ -623,7 +659,9 @@ def _propor(numero, contexto, pendentes, dir_rev):
         except (OSError, ValueError):
             pass
         tamanho = {"arquivos": 1, "bytes": len(serializado.encode())}
-        with piloto.chamada("orcamento", interativo=True, tamanho=tamanho) as decisao:
+        from jasei.orcamento_automatico import verificar_disponibilidade
+        verificar_disponibilidade(ia=True)
+        with piloto.chamada("orcamento", interativo=not getattr(N.ATUAL, "orcamento_automatico", False), tamanho=tamanho) as decisao:
             if not decisao["ok"]:
                 raise AN.EsperaIA(decisao, item=numero, etapa=chave)
             try:
@@ -705,7 +743,7 @@ class _Resultado:
         id_ = _cotacao(self.cotacoes, servico, tipo, ref, regimes)
         if self.origem:
             cot = self.cotacoes[id_]
-            ordem_aplicavel = ordem(self.origem)
+            ordem_aplicavel = ordem(self.origem, ramo=servico.get("ramo", "edificacao"))
             cot.setdefault("pesquisa", dict.fromkeys(ordem_aplicavel))
             cot.setdefault("situacao", "pesquisa pendente")
             notas = cot.setdefault("consultas_locais", [])
@@ -744,6 +782,11 @@ class _Resultado:
         norma = self.fonte_local(servico, [ref])
         if norma is False:
             return
+        if ref.get("consulta_anterior"):
+            anterior = ref["consulta_anterior"]
+            norma = self.decisao(servico, f"SINAPI {anterior['codigo']} de {anterior['mes']} sem preço nos dois regimes. "
+                                 "Confirme a adequação da GOINFRA ao objeto (art. 16 da IN 004).")
+            self.decididos[-1].update(tipo_normativo="adequacao_fonte", referencias=[ref])
         custos = _precos(ref)
         faltantes = [regime for regime, preco in custos.items() if preco is None]
         ids = [self.cotacao(servico, "servico", ref, faltantes)] if faltantes else []
@@ -922,6 +965,20 @@ def resolver_grupo(numero: str, grupo: list[dict], catalogo: Path, dir_rev: Path
         resultado = _Resultado(origem_recurso, contexto.edicoes)
 
         def buscar(servico):
+            informada = servico.get("referencia_informada")
+            if informada:
+                consulta = {k: servico[k] for k in ("descricao", "un")}
+                if informada.get("fonte") == "SINAPI" and informada.get("codigo"):
+                    consulta.update(informada, categoria="composicao")
+                busca = buscar_servico(catalogo, consulta)
+                ref = busca.get("oficial")
+                if not ref or (informada.get("codigo") and informada["codigo"] != ref["codigo"]) or (
+                        informada.get("fonte") and informada["fonte"] != ref["fonte"]):
+                    busca.update(oficial=None, propria=None, motivo="Confira a fonte, o código, a descrição e a unidade informados.")
+                elif origem_recurso and divergencia_normativa(ref, origem_recurso):
+                    busca.update(oficial=None, propria=None, motivo=AVISO_UNIAO)
+                    return busca, ref
+                return busca, None
             if origem_recurso is None:
                 return buscar_servico(catalogo, servico), None
             # A sugestão de fonte de uma linha anterior não redefine a prioridade.
@@ -929,6 +986,15 @@ def resolver_grupo(numero: str, grupo: list[dict], catalogo: Path, dir_rev: Path
             busca = buscar_servico(catalogo, consulta)
             ref = busca.get("oficial")
             restrita = origem_recurso.get("tipo") != "sem_uniao"
+            if not restrita and ref and ref["fonte"] == "SINAPI" and not any(_precos(ref).values()):
+                # O art. 16 admite substituição sem recursos da União. Não misture códigos entre regimes.
+                alternativa = buscar_servico(catalogo, consulta, fontes={"GOINFRA_CIVIS"})
+                local = alternativa.get("oficial")
+                if local and all(_precos(local).values()):
+                    alternativa["oficial"] = {**local, "consulta_anterior": {
+                        "fonte": "SINAPI", "codigo": ref["codigo"], "mes": ref["mes"],
+                        "motivo": "sem preço nos dois regimes"}}
+                    return alternativa, None
             if restrita:
                 permitida = buscar_servico(catalogo, consulta, fontes={"SINAPI"})
                 if not permitida.get("oficial") and ref and divergencia_normativa(ref, origem_recurso):
@@ -936,7 +1002,7 @@ def resolver_grupo(numero: str, grupo: list[dict], catalogo: Path, dir_rev: Path
                 busca = permitida
             return busca, None
 
-        conjuntos, soltos = _instalados(contexto, grupo)
+        conjuntos, soltos = _instalados(contexto, [s for s in grupo if not s.get("referencia_informada")])
         agrupados = {id_ for conjunto, _, _ in conjuntos for id_ in conjunto["servicos"]}
         for servico, modelo, componentes in conjuntos:
             busca, _ = buscar(servico)
@@ -963,6 +1029,13 @@ def resolver_grupo(numero: str, grupo: list[dict], catalogo: Path, dir_rev: Path
             if busca["oficial"]:
                 resultado.oficial(servico, busca["oficial"])
                 continue
+            if servico.get("referencia_informada"):
+                if proibida:
+                    resultado.fonte_bloqueada(servico, [proibida])
+                else:
+                    resultado.cotar_servico(servico, busca["motivo"])
+                    resultado.decididos[-1]["exige_confirmacao"] = True
+                continue
             if busca["propria"]:
                 try:
                     componentes = _abrir_modelo(contexto, busca["propria"])
@@ -975,6 +1048,14 @@ def resolver_grupo(numero: str, grupo: list[dict], catalogo: Path, dir_rev: Path
             if anterior:
                 motivo = "Receita confirmada com insumo sem preço" if None in anterior["custos"].values() else None
                 resultado.composicao(servico, anterior, "confirmada", motivo)
+            elif vinculadas := contexto.por_insumo(servico, busca["candidatos"]):
+                # O consumo de um material não comprova que a instalação foi solicitada.
+                codigos = ", ".join(r["codigo"] for r in vinculadas)
+                motivo = (f"Insumo SINAPI {vinculadas[0]['insumo_identificado']} identificado. "
+                          f"Confira as composições {codigos} de {vinculadas[0]['mes']}. "
+                          "Confirme se o projeto inclui instalação antes de adotar uma delas.")
+                resultado.cotar_servico(servico, motivo)
+                resultado.decididos[-1].update(exige_confirmacao=True, alternativas_sinapi=vinculadas)
             elif proibida and not any(ref.get("fonte") == "SINAPI" and ref.get("categoria") == "composicao"
                                        for ref in busca["candidatos"]):
                 resultado.fonte_bloqueada(servico, [proibida])

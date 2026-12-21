@@ -15,6 +15,8 @@ do processo: a legenda do desenho fica para a aprofundada e, sem ela, o escopo s
    contrato, paralisada, rescindida ou encerrada com serviços faltantes); atualização de orçamento (data-base ou revisão
    do projeto); análise de orçamento feito por terceiro; termo de referência; estudo técnico preliminar; projeto básico;
    pesquisa de preços; outra.
+Para edificação, registre em `demanda.intervencao` a intervenção que os documentos pedem. Uma reforma, ampliação, manutenção ou demolição pode constituir o objeto integral de um projeto. Nesses casos use a peça “orçamento de intervenção civil” e identifique os serviços previstos. Mantenha o que já existe fora das quantidades, exceto os serviços expressos de remoção, reparo ou demolição. Só use retomada se houver indicação de saldo de contrato anterior. Para pedido limitado a um grupo, copie o nome do grupo em `o_que_entra` no formato “somente grupo Pintura”. Se houver mais de um recorte e a separação for incerta, registre “a confirmar”.
+
 2. **O que entra (escopo):**
    - **Regra: orça-se tudo** o que o projeto traz e o processo pede (`"tudo"`). É o caso normal de obra nova.
    - **Exceção: remanescente** (`"remanescente"`): orça-se só o que não foi executado. Só vale quando o processo diz

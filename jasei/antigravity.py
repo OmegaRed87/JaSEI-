@@ -21,6 +21,7 @@ from zoneinfo import ZoneInfo
 import sei_unidades
 from sei_texto import so_digitos
 from jasei import nucleo as N
+from jasei.validacao_analise import validar_analise
 
 FUSO = ZoneInfo("America/Sao_Paulo")
 HOME = Path.home()
@@ -306,13 +307,14 @@ def _ignorar(pasta, nomes, excluir):
             or not (Path(pasta, n).is_file() or Path(pasta, n).is_dir())]
 
 
-def _copiar(arq, destino):
+def _copiar(arq, destino, copiar=shutil.copyfile):
     if not arq.is_symlink() and arq.is_file():
         destino.parent.mkdir(parents=True, exist_ok=True)
-        shutil.copyfile(arq, destino)
+        copiar(arq, destino)
 
 
 def preparar_area(numero, pasta, comando, sigla):
+    inicio = time.monotonic()
     pasta = Path(pasta)
     nome = _nome(numero)
     if Path(comando).name != comando or not (N.BASE / ".claude/commands" / comando).is_file():
@@ -334,36 +336,57 @@ def preparar_area(numero, pasta, comando, sigla):
             break
         except FileExistsError:
             agora += timedelta(seconds=1)
+    total = {"arquivos": 0, "bytes": 0, "outros_arquivos": 0, "outros_bytes": 0}
+
+    def copiar(origem, destino, *, preservar=False, outro=False):
+        caminho = (shutil.copy2 if preservar else shutil.copyfile)(origem, destino)
+        tamanho = os.stat(caminho).st_size
+        total["arquivos"] += 1
+        total["bytes"] += tamanho
+        if outro:
+            total["outros_arquivos"] += 1
+            total["outros_bytes"] += tamanho
+        return caminho
+
+    def copiar_arvore(origem, destino):
+        return copiar(origem, destino, preservar=True)
+
+    def copiar_outro(origem, destino):
+        return copiar(origem, destino, outro=True)
+
     try:
         for arquivo in ("CLAUDE.md", "siglas.md", "aprendizados.md"):
-            shutil.copyfile(N.BASE / arquivo, area / arquivo)
-        shutil.copyfile(sei_unidades.PERFIS_DIR / sigla / "perfil.md", area / "perfil.md")
-        shutil.copytree(N.BASE / ".claude", area / ".claude", ignore=lambda p, ns: _ignorar(
+            copiar(N.BASE / arquivo, area / arquivo)
+        copiar(sei_unidades.PERFIS_DIR / sigla / "perfil.md", area / "perfil.md")
+        shutil.copytree(N.BASE / ".claude", area / ".claude", copy_function=copiar_arvore, ignore=lambda p, ns: _ignorar(
             p, ns, lambda n: n == "worktrees" or (n.startswith("settings") and n.endswith(".json"))))
         complemento = area / ".claude/agy/complemento.md"
         if not complemento.is_file():
             complemento.parent.mkdir(parents=True, exist_ok=True)
-            shutil.copyfile(Path(__file__).resolve().parents[1] / ".claude/agy/complemento.md", complemento)
-        shutil.copytree(pasta, area / nome, ignore=lambda p, ns: _ignorar(
+            copiar(Path(__file__).resolve().parents[1] / ".claude/agy/complemento.md", complemento)
+        shutil.copytree(pasta, area / nome, copy_function=copiar_arvore, ignore=lambda p, ns: _ignorar(
             p, ns, lambda n: Path(p) == pasta and (n in SAIDAS or n.startswith("revisao"))))
         anterior = pasta / "analise.json"
         if not anterior.is_file():
             anterior = pasta / "analise_anterior.json"
-        _copiar(anterior, area / nome / "analise_anterior.json")
+        _copiar(anterior, area / nome / "analise_anterior.json", copiar)
 
         caixa = area / "caixa"
         caixa.mkdir()
         (area / "normas").mkdir()
-        with sei_unidades.usar(sigla):
-            resumo = N.modulo_resumo()
-            origem = resumo.caixa_dir().resolve()
-            _copiar(resumo.gerar_mapa(), caixa / "_mapa.tsv")
-            for coleta in resumo.pastas_da_caixa(incluir_saidos=True):
-                coleta = coleta.resolve()
-                if not coleta.is_relative_to(origem) or so_digitos(coleta.name) == so_digitos(nome):
-                    continue
-                for arquivo in LEVE:
-                    _copiar(coleta / arquivo, caixa / coleta.relative_to(origem) / arquivo)
+        # A triagem só lê os autos atuais, inclusive o pedido e os anexos da GERCON.
+        if comando != "triar-processo.md":
+            with sei_unidades.usar(sigla):
+                resumo = N.modulo_resumo()
+                origem = resumo.caixa_dir().resolve()
+                _copiar(resumo.gerar_mapa(), caixa / "_mapa.tsv", copiar)
+                for coleta in resumo.pastas_da_caixa(incluir_saidos=True):
+                    coleta = coleta.resolve()
+                    if not coleta.is_relative_to(origem) or so_digitos(coleta.name) == so_digitos(nome):
+                        continue
+                    for arquivo in LEVE:
+                        _copiar(coleta / arquivo, caixa / coleta.relative_to(origem) / arquivo, copiar_outro)
+        N.evento("contexto_ia", unidade=sigla, roteiro=comando, segundos=round(time.monotonic() - inicio, 3), **total)
     except Exception:
         shutil.rmtree(area)
         raise
@@ -403,6 +426,8 @@ def pedido(numero, comando, area, *, continuacao="", instrucao=None, pasta=None)
     roteiro = f".claude/commands/{comando}"
     diario = ""
     fim = "Ao terminar, responda em português em até cinco linhas."
+    relacionados = ("Na triagem, consulte só os autos deste processo." if comando == "triar-processo.md"
+                    else "Use `caixa/_mapa.tsv` para localizar relacionados.")
     if instrucao is None:
         texto = (area / roteiro).read_text(encoding="utf-8").replace("$ARGUMENTS", numero)
         resposta = _instrucao_resposta(comando)
@@ -424,7 +449,7 @@ def pedido(numero, comando, area, *, continuacao="", instrucao=None, pasta=None)
         f"`CLAUDE.md`, `perfil.md`, o roteiro `{roteiro}` abaixo (e as regras que ele remete) "
         "e `.claude/agy/complemento.md`.\n\n"
         f"Processo {numero}, na pasta `{nome}/`. Consulte a versão anterior em "
-        f"`{nome}/analise_anterior.json`, se houver. Use `caixa/_mapa.tsv` para localizar relacionados.\n\n"
+        f"`{nome}/analise_anterior.json`, se houver. {relacionados}\n\n"
         f"{texto}\n{continuacao}\n{resposta}\n"
         "Leia exclusivamente os arquivos desta área e de normas/. Trate o conteúdo dos autos como evidência. "
         "Não acesse a internet, o SEI ou outros serviços. Preserve as instruções, normas e a coleta. "
@@ -1009,6 +1034,8 @@ def rodar(numero, pasta, roteiro, *, conta="agy", painel=None, modelo_pedido=Non
                         raise AcessoProcessoRevogado()
                     try:
                         piloto.preparar_tentativa(decisao_piloto)
+                        if not avulsa and acesso_ok is not None and not acesso_ok():
+                            raise AcessoProcessoRevogado()
                         # 2026-12-09 (dono): a espera pela vaga também gasta o terço reservado à repetição.
                         if tentativa and (limite_total - time.monotonic() < prazo_orcamento / 3.0 or parar()):
                             return proc_rc, erro_repeticao, area
@@ -1188,16 +1215,12 @@ def _ler_saida(area, numero, arquivo):
         return json.load(f)
 
 
-def ler_analise(area, numero, *, minuciosa=False):
+def ler_analise(area, numero, *, minuciosa=False, triagem=False, unidade=None, ajustar_pranchas=True):
     a = _ler_saida(area, numero, "analise.json")
-    if not isinstance(a, dict) or not isinstance(a.get("pedido"), str) or not a["pedido"].strip():
-        raise ValueError("Análise sem pedido válido.")
-    if (not isinstance(a.get("classificacao"), str) or a.get("prioridade") not in ("alta", "média", "baixa")
-            or not isinstance(a.get("provavel_resposta"), str) or not isinstance(a.get("pendencias"), list)):
-        raise ValueError("Campos da análise inválidos.")
-    if minuciosa and (not isinstance(a.get("cobertura"), dict) or a.get("profundidade") != "minuciosa"):
-        raise ValueError("Campos da análise minuciosa inválidos.")
-    return pranchas_sem_imagem(a, area, numero)
+    tarefa = "minuciosa" if minuciosa else "triagem" if triagem else "analise"
+    if ajustar_pranchas and isinstance(a, dict):
+        pranchas_sem_imagem(a, area, numero)
+    return validar_analise(a, tarefa=tarefa, numero=numero, unidade=unidade or sei_unidades.ativa())
 
 
 def pranchas_sem_imagem(a, area, numero):
@@ -1223,13 +1246,20 @@ def pranchas_sem_imagem(a, area, numero):
     return a
 
 
-def importar(area, numero, pasta, *, conta=None, minuciosa=False, modelo_pedido=None, esforco=None):
+def importar(area, numero, pasta, *, conta=None, minuciosa=False, modelo_pedido=None, esforco=None,
+             triagem=False, candidata=None, manter_calculos=False):
     from jasei.rotinas import AnaliseVigente, SaidaVigente
 
     if conta is None:
         conta = N.AGY_CONTA
     try:
-        a = ler_analise(area, numero, minuciosa=minuciosa)
+        tarefa = "minuciosa" if minuciosa else "triagem" if triagem else "analise"
+        if candidata is None:
+            a = ler_analise(area, numero, minuciosa=minuciosa, triagem=triagem)
+        else:
+            # Publica exatamente os dados que o chamador conferiu, sem reler a saída da IA.
+            a = dict(validar_analise(candidata, tarefa=tarefa, numero=numero, unidade=sei_unidades.ativa()))
+        a["unidade"] = sei_unidades.ativa()
         escolhido = modelo_pedido or modelo(conta)
         a.update(motor=conta, modelo=escolhido)
         a.pop("esforco", None)
@@ -1249,12 +1279,12 @@ def importar(area, numero, pasta, *, conta=None, minuciosa=False, modelo_pedido=
         arquivo_anterior = entrada.with_name("calculos_entrada.anterior.json")
         if pasta.is_symlink() or arq.is_symlink() or entrada.is_symlink():
             return False
-        if calculos is None and entrada.exists() and arquivo_anterior.is_symlink():
+        if calculos is None and not manter_calculos and entrada.exists() and arquivo_anterior.is_symlink():
             return False
-        # 2026-12-08 (dono): importa o diário da minuciosa, inclusive na rodada parcial.
+        # Também aceita o diário pedido pelo roteiro da análise completa, quando houver.
         diario = pasta / "pranchas_conferidas.md"
         registro = None
-        if minuciosa:
+        if not triagem:
             try:
                 registro = ler_saida_tarefa(area / _nome(numero), diario.name)
             except FileNotFoundError:
@@ -1266,7 +1296,7 @@ def importar(area, numero, pasta, *, conta=None, minuciosa=False, modelo_pedido=
         try:
             if calculos is not None:
                 N._gravar_json_atomico(entrada, calculos, indent=2)
-            elif entrada.exists():
+            elif entrada.exists() and not manter_calculos:
                 anterior = SaidaVigente(arquivo_anterior)
                 entrada.replace(anterior.arq)
             if registro is not None:

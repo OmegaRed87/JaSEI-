@@ -37,6 +37,19 @@ def _descricao(valor):
     return texto.strip(" .")
 
 
+def descricao_confere(descricao, oficial, *, com_codigo_sinapi=False):
+    """Com código SINAPI expresso, permite omitir só a marca de aferição ao fim do nome."""
+    a, b = _descricao(descricao), _descricao(oficial)
+    if not a or not b:
+        return False
+    if a == b:
+        return True
+    if not com_codigo_sinapi:
+        return False
+    sem_data = re.sub(r"\s+af_(?:0[1-9]|1[0-2])/20[0-9]{2}$", "", b).rstrip(" .")
+    return sem_data == a
+
+
 def unidade_civil(valor):
     un = _descricao(valor).replace(".", "")
     return {"und": "un", "unid": "un", "unidade": "un", "unidades": "un",
@@ -90,19 +103,29 @@ def _referencia(fonte, mes, dados, categoria, codigo):
     principal = next((reg for reg in por_regime.values() if reg), publicado)
     if not principal:
         return None
-    _, desc, un = principal
+    _, desc, un = principal[:3]
+    medianas = {}
     origens = dados.get("_proveniencia", {}).get(categoria, {}).get(codigo, {})
     nome_indice = "SINAPI_CIVIL" if fonte == "SINAPI" and dados.get("_descricoes_integrais") else fonte
     base = {"indice": f"{nome_indice}_{mes}.json", "origem": dados.get("_origem")}
     bdi = (dados.get("_bdi_servico") or {}).get(codigo, dados.get("_bdi") or {})
     precos, proveniencia = dict.fromkeys(REGIMES), {}
     for regime, reg in por_regime.items():
+        if (fonte == "SICRO" and categoria == "composicao" and regime == "desonerado"
+                and not dados.get("_composicao_desonerada")):
+            continue
         if not reg or (_descricao(reg[1]), unidade_civil(reg[2])) != (_descricao(desc), unidade_civil(un)):
             continue
         preco = _numero(reg[0])
         if preco is None:
             continue
-        if fonte == "GOINFRA_CIVIS" and categoria == "servico":
+        if fonte in ("SINAPI", "SICRO"):
+            mediana = _numero(reg[3]) if len(reg) > 3 and reg[3] is not None else preco
+            if mediana is None:
+                continue
+            medianas[regime] = float(mediana)
+            preco = min(preco, mediana)
+        if fonte in ("GOINFRA_CIVIS", "GOINFRA_INFRA") and categoria == "servico":
             taxa = _numero(bdi.get(regime))     # sem BDI declarado o preço já é custo (Total = Material + MO)
             if taxa:
                 preco = (preco / (1 + taxa)).quantize(Decimal("0.0001"), ROUND_HALF_UP)
@@ -111,8 +134,8 @@ def _referencia(fonte, mes, dados, categoria, codigo):
         proveniencia[regime] = {**base, **({"arquivo": arq} if arq else {}), **origens.get(regime, {})}
     ref = {"fonte": fonte, "mes": mes, "categoria": categoria, "codigo": codigo, "descricao": desc, "un": un,
            "precos": precos, "proveniencia": {**base, "por_regime": proveniencia}}
-    if fonte == "SINAPI":
-        ref["mediana"] = precos.copy()
+    if fonte in ("SINAPI", "SICRO"):
+        ref["mediana"] = {r: medianas.get(r) for r in REGIMES}
     if fonte != "ORSE" and len(desc) == 160 and not dados.get("_descricoes_integrais"):
         ref["descricao_truncada"] = True
     if publicado:
@@ -142,6 +165,60 @@ def _carregar_indice(fonte, mes):
         return {}
     U.MOTIVO.pop((fonte, mes), None)
     return dados
+
+
+def localizar_servico(item, fontes, meses, cache, *, civil=False):
+    """Vincula somente um serviço com descrição integral e unidade iguais, sem adivinhar códigos."""
+    import sei_tabelas
+
+    chave = _descricao(item.get("descricao")), unidade_civil(item.get("un") or item.get("unidade"))
+    consultas = []
+    if not all(chave) or chave[1] in {"-", "vb", "vg", "global", "gl", "verba"}:
+        return None, consultas
+    for fonte in fontes:
+        mes = meses.get(fonte)
+        if not MES.fullmatch(_texto(mes)):
+            consultas.append(f"{fonte}: sem competência definida")
+            continue
+        categoria = "servico" if fonte.startswith("GOINFRA") else "composicao"
+        if (fonte, mes) not in cache:
+            cache[fonte, mes] = (_carregar_indice(fonte, mes) if civil else sei_tabelas.indice(fonte, mes)) or {}
+        dados = cache[fonte, mes]
+        rotulo = f"{fonte} {mes}"
+        if not dados or dados.get("_falhas") or dados.get("_mes", mes) != mes:
+            consultas.append(f"{rotulo}: índice indisponível ou inconsistente")
+            continue
+        indice = (fonte, mes, "descricao")
+        if indice not in cache:
+            reverso = {}
+            for regime in REGIMES:
+                for cod, reg in (dados.get(regime) or {}).get(categoria, {}).items():
+                    if not isinstance(reg, (list, tuple)) or len(reg) < 3:
+                        continue
+                    par = _descricao(reg[1]), unidade_civil(reg[2])
+                    reverso.setdefault(par, set()).add(cod)
+            cache[indice] = reverso
+        codigos = cache[indice].get(chave, set())
+        if not codigos:
+            consultas.append(f"{rotulo}: sem correspondência exata")
+            continue
+        if len(codigos) > 1:
+            consultas.append(f"{rotulo}: códigos ambíguos, confira a composição")
+            return None, consultas
+        codigo, = codigos
+        for regime in REGIMES:
+            reg = (dados.get(regime) or {}).get(categoria, {}).get(codigo)
+            if reg and (len(reg) < 3 or (_descricao(reg[1]), unidade_civil(reg[2])) != chave
+                        or (len(reg[1]) >= 160 and not dados.get("_descricoes_integrais"))):
+                consultas.append(f"{rotulo}: descrição truncada ou divergente entre regimes")
+                return None, consultas
+        ref = _referencia(fonte, mes, dados, categoria, codigo)
+        if not any(ref["precos"].values()):
+            consultas.append(f"{rotulo}: sem preço utilizável")
+            continue
+        consultas.append(f"{rotulo}: código {codigo} por descrição integral e unidade")
+        return ref, consultas
+    return None, consultas
 
 
 def referencia_sugerida(item, data_base, indices):
@@ -400,7 +477,7 @@ def _estado_arquivo(caminho):
 
 def _estado(arquivos, edicoes):
     indices = [p for fonte, mes in edicoes.items() for p in _caminhos_indice(fonte, mes)]
-    return {"versao": 5, "versao_validacao_civil": U._VERSAO_VALIDACAO_CIVIL, "edicoes": edicoes,
+    return {"versao": 6, "versao_validacao_civil": U._VERSAO_VALIDACAO_CIVIL, "edicoes": edicoes,
             "arquivos": {str(p): _estado_arquivo(p) for p in [*arquivos, *indices]},
             "sinapi": U.entradas_sinapi_civil(edicoes["SINAPI"]) if "SINAPI" in edicoes else {},
             "goinfra_civis": U.entradas_civis(edicoes["GOINFRA_CIVIS"]) if "GOINFRA_CIVIS" in edicoes else {},
@@ -571,7 +648,9 @@ def buscar_servico(catalogo: Path, servico: dict, *, fontes=None) -> dict:
         )
 
     def equivalente(ref):
-        return bool(descricao and un and _descricao(ref["descricao"]) == descricao and unidade_civil(ref["un"]) == un)
+        return (bool(un) and unidade_civil(ref["un"]) == un
+                and descricao_confere(descricao, ref["descricao"],
+                                     com_codigo_sinapi=bool(codigo and fonte == "SINAPI")))
 
     resultado = {"oficial": None, "propria": None, "candidatos": refs[:12], "motivo": None}
     if un in ("", "-", "vb", "vg", "verba", "global", "gl", "s/u", "sem unidade"):

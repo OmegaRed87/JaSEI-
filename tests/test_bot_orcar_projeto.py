@@ -982,6 +982,15 @@ class TestEscopoRobusto(Base):
 
 
 class TestOrcarRetomadaCivil(Base):
+    def test_sem_modalidade_nao_exibe_custo_zero_como_total(self):
+        r = {"rev": 1, "total_onerado": 0, "total_desonerado": 0, "comparaveis": False,
+             "escopo_civil": {"tipo": "reforma", "saldo": False, "fonte": "Despacho"}, "bdi": {}}
+        texto = sei_bot.G._texto_orcamento_civil(NUM, r)
+        self.assertEqual(texto.count("total pendente"), 2)
+        self.assertIn("modalidade bdi: GLOBAL", texto)
+        self.assertNotIn("R$ 0,00", texto)
+
+
     def processo_civil(self, documento=True):
         pasta = self.p / "coleta"
         (pasta / "documentos").mkdir(parents=True)
@@ -1262,3 +1271,27 @@ class TestOrcarRetomadaCivil(Base):
 
 if __name__ == "__main__":
     unittest.main()
+
+class TestOrcamentoAutomatico(Base):
+    def test_remanescentes_sem_analise(self):
+        nome = "CMEI_Barravento_remanescentes.csv"
+        msg = {"caption": f"orçar automático {NUM}", "document": {"file_name": nome, "file_id": "1"}}
+        self.assertEqual(sei_bot.G.projeto_para_orcar(msg), DIG)
+        with patch.object(sei_bot.G.AN, "pasta_do_processo", return_value=None), \
+             patch.object(sei_bot.PN, "baixar_do_telegram", return_value=b"levantamento"), \
+             patch.object(sei_bot.G, "_orcar_civil_por_etapas") as civil:
+            sei_bot.G.receber_projeto(msg, DIG)
+            civil.assert_called_once()
+            self.assertEqual([a.name for a in civil.call_args.args[3]], [nome])
+
+    def test_obra_nova_civil_nao_usa_avenida(self):
+        pasta = M.pasta_obra(DIG) / "projeto"
+        pasta.mkdir(parents=True, exist_ok=True)
+        (pasta / "obra nova CMEI.pdf").write_bytes(b"teste")
+        with patch.object(sei_bot.G.AN, "pasta_do_processo", return_value=None), \
+             patch.object(sei_bot.G, "modelos_para_orcar") as modelos, \
+             patch.object(sei_bot.G, "_orcar_civil_por_etapas") as civil:
+            sei_bot.G._orcar_projeto(DIG)
+            self.assertTrue(sei_bot.G._formulario_civil(DIG, {}))
+            modelos.assert_not_called()
+            self.assertEqual(civil.call_args.args[5]["_escopo_civil"]["tipo"], "obra nova")

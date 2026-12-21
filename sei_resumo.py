@@ -139,26 +139,58 @@ def ler_json_objeto(arq, *, opcional=False):
     return dados
 
 
-def achar_pasta(numero):
-    """Pasta mais recente do processo, comparando só os dígitos do número. Se a leitura mais recente falhou
-    (dados.json só com os dados da lista), vale a última leitura completa ("pasta" do estado/), como na lista
-    da caixa (pastas_da_caixa). O não visualizado fica na pasta da lista."""
-    alvo = so_digitos(numero)
-    if not alvo or not caixa_dir().exists():
-        return None
+def _ultimas_pastas(numeros):
+    """Resolve a leitura de vários cartões de uma vez, sem percorrer a caixa inteira para cada um."""
+    faltam = {so_digitos(n) for n in numeros} - {""}
+    achadas = {}
     for dia in sorted(caixa_dir().glob("????-??-??"), reverse=True):
+        if not faltam:
+            break
+        if not dia.is_dir() or dia.is_symlink():
+            continue
         for pasta in dia.iterdir():
-            if pasta.is_dir() and so_digitos(pasta.name) == alvo and (pasta / "dados.json").exists():
-                try:
-                    reg = ler_json_objeto(pasta / "dados.json")
-                except (OSError, ValueError):
-                    return pasta
-                if "andamentos" not in reg and not reg.get("nao_visualizado"):
-                    completa = Path(estado_do_processo(reg.get("numero") or numero).get("pasta") or "/nao")
-                    if (completa / "dados.json").exists():
-                        return completa
-                return pasta
+            alvo = so_digitos(pasta.name)
+            if alvo in faltam and not pasta.is_symlink() and (pasta / "dados.json").is_file():
+                achadas[alvo] = pasta
+                faltam.remove(alvo)
+                if not faltam:
+                    break
+    return achadas
+
+
+def _pasta_do_estado(estado, campo, numero):
+    caminho = estado.get(campo)
+    if not isinstance(caminho, str) or not caminho:
+        return None
+    p = Path(caminho)
+    if (so_digitos(p.name) == so_digitos(numero) and (p / "dados.json").is_file()
+            and (p / "dados.json").resolve().is_relative_to(caixa_dir().resolve())):
+        return p
     return None
+
+
+def _pasta_conteudo(pasta, dados, estado):
+    # Uma falha ao abrir preserva a leitura anterior. Um processo não recebido ou com acesso
+    # restrito fica na própria listagem, sem importar documentos de uma passagem anterior.
+    if "andamentos" not in dados and not (dados.get("nao_visualizado") or dados.get("acesso_restrito")):
+        return _pasta_do_estado(estado, "pasta", dados.get("numero") or pasta.name) or pasta
+    return pasta
+
+
+def pasta_da_coleta_recente(numero, pasta):
+    """Resolve a pasta de conteúdo a partir da listagem mais recente, inclusive em lote."""
+    if not pasta:
+        return None
+    try:
+        reg = ler_json_objeto(pasta / "dados.json")
+    except (OSError, ValueError):
+        return pasta
+    return _pasta_conteudo(pasta, reg, estado_do_processo(reg.get("numero") or numero))
+
+
+def achar_pasta(numero):
+    """Pasta com o conteúdo mais recente do processo na unidade ativa."""
+    return pasta_da_coleta_recente(numero, _ultimas_pastas([numero]).get(so_digitos(numero)))
 
 
 REFERENCIA_CONTEXTO_RELACIONADOS = "Consulte também relacionados_contexto.md, se disponível nesta pasta."
@@ -194,21 +226,63 @@ def ler_analise_publica(arq):
     return analise
 
 
+def versoes_texto(dados):
+    """Identificador do SEI → versão do texto disponível para a análise."""
+    return {str(d["id"]): d["versao_texto"] for d in dados.get("documentos") or []
+            if isinstance(d, dict) and d.get("id") and d.get("versao_texto")}
+
+
+def _tem_conteudo(a):
+    # Aceita também os resumos parciais do acervo antigo. A validação de um resultado
+    # novo e a suficiência para decisões sobre pendências são verificações mais estritas.
+    return isinstance(a, dict) and any(
+        (v.strip() if isinstance(v, str) else v) for k, v in a.items()
+        if k not in CAMPOS_DISTRIBUICAO and k not in (
+            "analisado_em", "modelo", "unidade", "versoes_texto", "_anterior", CAMPO_SERVIDORES_DONO))
+
+
+def _anterior(pasta, a, reg):
+    if a.get("_anterior"):
+        return True
+    if "versoes_texto" in a and a["versoes_texto"] != versoes_texto(reg):
+        return True
+    # Uma coleta e uma publicação podem ocupar a mesma pasta no mesmo dia. A coleta
+    # conserva o arquivo original, mas ele continua sendo a base da próxima análise.
+    arq = pasta / "analise_anterior.json"
+    if arq.is_file():
+        anterior = ler_analise_publica(arq)
+        return (a == anterior or
+                {k: v for k, v in a.items() if k not in CAMPOS_DISTRIBUICAO} ==
+                {k: v for k, v in anterior.items() if k not in CAMPOS_DISTRIBUICAO})
+    return False
+
+
 def analise_de(pasta, reg):
-    """analise.json do dia; se o processo não teve andamento, a análise mais recente anterior."""
-    if tem_analise(pasta):
-        return ler_analise_publica(pasta / "analise.json"), ""
-    if (pasta / "analise_anterior.json").exists():          # há novidades ainda não incorporadas à análise
+    """Análise do conteúdo efetivamente lido. Uma pendência não some com o reaproveitamento."""
+    a = ler_analise_publica(pasta / "analise.json")
+    if _tem_conteudo(a):
+        if not _anterior(pasta, a, reg):
+            return a, ""
+    else:
         a = ler_analise_publica(pasta / "analise_anterior.json")
-        if a and not somente_registros_distribuicao(a):
-            a["_anterior"] = True
-            return a, "análise anterior (há novidades a analisar)"
-    if not reg.get("houve_andamento", True):
-        for anterior in sorted((p for p in caixa_dir().iterdir() if p.is_dir() and p.name < pasta.parent.name),
-                               reverse=True):
-            anterior_proc = anterior / pasta.name
-            if tem_analise(anterior_proc):
-                return ler_analise_publica(anterior_proc / "analise.json"), f"análise de {anterior.name}"
+    if _tem_conteudo(a):
+        return {**a, "_anterior": True}, "análise anterior (há novidades a analisar)"
+    if not reg.get("houve_andamento", True) and not reg.get("nao_visualizado"):
+        for dia in sorted(caixa_dir().glob("????-??-??"), reverse=True):
+            if dia.name >= pasta.parent.name:
+                continue
+            anterior = dia / pasta.name
+            a = ler_analise_publica(anterior / "analise.json")
+            if not _tem_conteudo(a):
+                a = ler_analise_publica(anterior / "analise_anterior.json")
+            elif not _anterior(anterior, a, reg):
+                return a, f"análise de {dia.name}"
+            if _tem_conteudo(a):
+                return {**a, "_anterior": True}, "análise anterior (há novidades a analisar)"
+            # Não atravesse uma mudança de conteúdo ainda sem análise.
+            dados = ler_json(anterior / "dados.json")
+            if isinstance(dados, dict) and dados.get("houve_andamento"):
+                break
     return {}, "sem análise"
 
 
@@ -848,35 +922,36 @@ def _arquivo_estado_processo(numero):
 
 def estado_do_processo(numero):
     arq = _arquivo_estado_processo(numero)
-    return ler_json(arq) if arq.exists() else {}
+    estado = ler_json(arq) if arq.exists() else {}
+    return estado if isinstance(estado, dict) else {}
+
+
+def _instante_lista(registro, dia, mtime_ns):
+    # Nas coletas antigas uma lista reaproveitada conservava a data da leitura dos documentos.
+    instante = str(registro.get("listado_em") or registro.get("coletado_em") or "")
+    if instante >= dia:
+        return instante
+    gravado = datetime.fromtimestamp(mtime_ns / 1e9).isoformat(timespec="seconds")
+    return gravado if gravado[:10] == dia else dia
 
 
 def listagem_mais_nova(pasta, dados, estado):
     """Devolve os dados da listagem quando ela é posterior à coleta usada para o processo."""
-    if not estado.get("pasta_lista"):
-        return {}
-    lista = Path(estado["pasta_lista"])
-    if lista.resolve() == pasta.resolve() or not lista.resolve().is_relative_to(caixa_dir().resolve()):
+    lista = _pasta_do_estado(estado, "pasta_lista", dados.get("numero"))
+    if not lista or lista.resolve() == pasta.resolve():
         return {}
     arq_lista = lista / "dados.json"
     listados = ler_json(arq_lista)
-    if not isinstance(listados, dict) or listados.get("numero") != dados.get("numero"):
+    if (not isinstance(listados, dict) or listados.get("numero") != dados.get("numero")
+            or listados.get("coluna") == "(informado)"):
         return {}
     try:
         mtime_lista = arq_lista.stat().st_mtime_ns
         mtime_coleta = (pasta / "dados.json").stat().st_mtime_ns
     except OSError:
         return {}
-    def instante(registro, dia, mtime_ns):
-        # Uma listagem reaproveitada pode conservar o horário de uma coleta de outro dia.
-        coletado = str(registro.get("coletado_em") or "")
-        if coletado >= dia:
-            return coletado
-        gravado = datetime.fromtimestamp(mtime_ns / 1e9).isoformat(timespec="seconds")
-        return gravado if gravado[:10] == dia else dia
-
-    instante_lista = instante(listados, lista.parent.name, mtime_lista)
-    instante_coleta = instante(dados, pasta.parent.name, mtime_coleta)
+    instante_lista = _instante_lista(listados, lista.parent.name, mtime_lista)
+    instante_coleta = _instante_lista(dados, pasta.parent.name, mtime_coleta)
     if (instante_lista, mtime_lista) <= (instante_coleta, mtime_coleta):
         return {}
     return {**listados, "coletado_em": instante_lista}
@@ -892,8 +967,16 @@ def somente_registros_distribuicao(analise):
 def tem_analise(pasta):
     if not pasta:
         return False
-    arq = pasta / "analise.json"
-    return arq.is_file() and not somente_registros_distribuicao(ler_analise_publica(arq))
+    a = ler_analise_publica(pasta / "analise.json")
+    if not isinstance(a.get("pedido"), str) or not a["pedido"].strip():
+        return False
+    if a.get("unidade") and a["unidade"] != sei_unidades.ativa():
+        return False
+    reg = ler_json(pasta / "dados.json") if "versoes_texto" in a or a.get("numero") else {}
+    if isinstance(reg, dict) and a.get("numero") and reg.get("numero"):
+        if so_digitos(str(a["numero"])) != so_digitos(str(reg["numero"])):
+            return False
+    return isinstance(reg, dict) and not _anterior(pasta, a, reg)
 
 
 def arquivo_distribuicao(numero):
@@ -907,18 +990,115 @@ def preservar_distribuicao(arq, analise):
         analise.update({campo: registros[campo] for campo in CAMPOS_DISTRIBUICAO if campo in registros})
 
 
+def _matricula(responsavel):
+    m = re.search(r"(?:^|\()(m\d+)\)?\s*$", (responsavel or "").strip(), re.I)
+    return m.group(1).lower() if m else ""
+
+
+def _alinhar_atribuicao(dados):
+    """A listagem do SEI prevalece sobre a atribuição deduzida do histórico na coleta."""
+    atr = dados.get("atribuicao") or {}
+    bruto = dados.get("atribuido_a")
+    if bruto is None or dados.get("coluna") == "(informado)":
+        return
+    atual = str(bruto).strip()
+    anterior = atr.get("atribuido_a") or ""
+    if atual and (atual == anterior or _matricula(atual) and _matricula(atual) == _matricula(anterior)):
+        return
+    if not atual and not anterior and str(atr.get("situacao", "")).startswith("Sem atribuição"):
+        return
+    dados["atribuicao"] = {"atribuido_a": atual, "situacao": "Atribuído" if atual else "Sem atribuição",
+                           "historico": atr.get("historico", "")}
+
+
+def com_distribuicao(dados):
+    """Atos do robô já conferidos no SEI valem até a próxima leitura do campo."""
+    numero = dados.get("numero")
+    registros = ler_json(arquivo_distribuicao(numero)) if numero else {}
+    if not isinstance(registros, dict) or not registros:
+        return dados
+    novo = dict(dados)
+    for campo, chave in (("atribuido_a", "atribuicao_aplicada"), ("marcadores", "marcador_aplicado")):
+        ato = registros.get(chave) or {}
+        lido = dados.get("_origens", {}).get(campo, {}).get("em", dados.get("coletado_em") or "")
+        if not ato.get("valor") or ato.get("em", "") < lido or campo == "marcadores" and dados.get(campo):
+            continue
+        novo[campo] = [ato["valor"]] if campo == "marcadores" else ato["valor"]
+        if "_origens" in novo:
+            novo["_origens"] = {**novo["_origens"], campo: {"fonte": "distribuicao", "em": ato.get("em", "")}}
+    _alinhar_atribuicao(novo)
+    return novo
+
+
+def _carregar_pasta(recente):
+    """Uma leitura para cartão, lista, filtros, painel e planilha. Nunca altera os arquivos."""
+    dados = ler_json(recente / "dados.json")
+    if not isinstance(dados, dict) or not dados.get("numero") or so_digitos(dados["numero"]) != so_digitos(recente.name):
+        return None, {}, {}, ""
+    numero = dados["numero"]
+    estado = estado_do_processo(numero)
+    pasta = _pasta_conteudo(recente, dados, estado)
+    reg = dados if pasta == recente else ler_json(pasta / "dados.json")
+    if not isinstance(reg, dict) or reg.get("numero") != numero:
+        return None, {}, {}, ""
+    if pasta != recente:
+        estado = {**estado, "pasta_lista": str(recente)}
+    lista = listagem_mais_nova(pasta, reg, estado)
+    # Registros reaproveitados já trazem os dados da listagem na própria pasta, embora
+    # coletado_em ainda seja a data dos documentos. Registre as duas origens separadamente.
+    try:
+        instante = _instante_lista(reg, pasta.parent.name, (pasta / "dados.json").stat().st_mtime_ns)
+    except OSError:
+        instante = reg.get("coletado_em") or ""
+    fonte = {"fonte": "coleta", "dia": pasta.parent.name, "em": reg.get("coletado_em") or ""}
+    origem_lista = {"fonte": "lista", "dia": pasta.parent.name, "em": instante}
+    origens = {"documentos": fonte, "andamentos": fonte}
+    campos = ("atribuido_a", "marcadores", "restrito", "anotacao", "nao_visualizado", "coluna",
+              "tipo", "especificacao", "linha_lista", "em_caixa")
+    for k in campos:
+        if k in reg:
+            origens[k] = origem_lista
+    if lista:
+        instante = lista["coletado_em"]
+        origem_lista = {"fonte": "lista", "dia": Path(estado["pasta_lista"]).parent.name, "em": instante}
+        for k in campos:
+            if lista.get(k) is not None and (lista[k] or k not in ("tipo", "especificacao", "coluna")):
+                reg[k] = lista[k]
+                origens[k] = origem_lista
+        if "andamentos" not in lista:
+            reg["houve_andamento"] = False
+            reg["_erro_lista"] = "Erro na coleta" in str(lista.get("observacao") or "")
+    reg["_origens"] = origens
+    reg["listado_em"] = instante
+    if estado.get("em_caixa") is False:
+        reg["em_caixa"] = False
+        reg["saida"] = estado.get("saida") or reg.get("saida")
+        origens["em_caixa"] = {"fonte": "estado", "em": (reg["saida"] or {}).get("data", "")}
+    if reg.get("em_caixa", True) and not reg.get("nao_visualizado"):
+        reg = com_distribuicao(reg)
+    _alinhar_atribuicao(reg)
+    chegada = data_flex(reg.get("data_chegada"))
+    if chegada:
+        reg["dias_na_unidade"] = max(0, dias_ate_hoje(chegada))
+    a, origem = analise_de(pasta, reg)
+    if a:
+        reg["_origens"]["analise"] = {"fonte": origem or "analise", "em": a.get("analisado_em", "")}
+    return pasta, reg, a, origem
+
+
 def carregar(numero):
     """Última coleta do processo; se o estado/ diz que ele saiu, a saída prevalece."""
-    pasta = achar_pasta(numero)
-    if not pasta:
-        return None, {}, {}, ""
-    reg = ler_json(pasta / "dados.json")
-    e = estado_do_processo(reg.get("numero", numero))
-    if e.get("em_caixa") is False:
-        reg["em_caixa"] = False
-        reg["saida"] = e.get("saida") or reg.get("saida")
-    a, origem = analise_de(pasta, reg)
-    return pasta, reg, a, origem
+    recente = _ultimas_pastas([numero]).get(so_digitos(numero))
+    return _carregar_pasta(recente) if recente else (None, {}, {}, "")
+
+
+def registros_da_caixa(pastas):
+    """As pastas de escrita permanecem as do estado. Para leitura, use o mesmo cartão da unidade."""
+    recentes = _ultimas_pastas(p.name for p in pastas)
+    for p in pastas:
+        registro = _carregar_pasta(recentes.get(so_digitos(p.name), p))
+        if registro[0] and registro[1].get("em_caixa", True):
+            yield registro
 
 
 def saida_corrigida(s):
@@ -1278,6 +1458,10 @@ def linhas_servidor(pasta, maximo=3):
         itens = ler_json(pasta / "servidor_arquivos.json").get("itens") or []
     except (OSError, ValueError, AttributeError):
         return ""
+    if not itens:
+        return ""
+    from sei_servidor import relevante
+    itens = [it for it in itens if isinstance(it, dict) and relevante(it.get("termos") or ())]
     if not itens:
         return ""
     linhas = ["<blockquote expandable>📂 <b>No servidor</b> <i>(pistas pelo nome das pastas; confira antes de usar)</i>"]
@@ -2081,7 +2265,7 @@ def leitura_de(a):
     prof = texto(a.get("profundidade")).strip().lower() or profundidade_de(a)
     if prof.startswith("triag"):
         return "só a triagem"
-    if (prof == "minuciosa parcial" or cobertura_com_lacunas(a)
+    if (a.get("_anterior") or "parcial" in prof or cobertura_com_lacunas(a)
             or RE_LEITURA_FALTOU.search(sem_acento_txt(texto(a.get("confianca"))))):
         return "parcial"
     return "completa"
@@ -2446,8 +2630,8 @@ def pastas_da_caixa(incluir_saidos=False, *, ao_erro=None):
         if e.get("em_caixa") is False and not incluir_saidos:
             continue
         for chave in ("pasta", "pasta_lista"):
-            pasta = Path(e.get(chave, "") or "/nao")
-            if (pasta / "dados.json").exists():
+            pasta = _pasta_do_estado(e, chave, d)
+            if pasta:
                 pastas.append(pasta)
                 break
     ultima = ultima_varredura_completa()
@@ -2496,11 +2680,7 @@ def _processos_na_caixa():
     except Exception:
         sei_busca, indice = None, {}
     prazos, gestao = ler_prazos(), ler_gestao()
-    for pasta in pastas_da_caixa():
-        reg = ler_json(pasta / "dados.json")
-        if not reg.get("em_caixa", True):
-            continue
-        a, origem = analise_de(pasta, reg)
+    for pasta, reg, a, origem in registros_da_caixa(pastas_da_caixa()):
         chaves = sei_busca.juntar_chaves(a, indice.get(pasta.name, {})) if sei_busca else None
         v = valores_das_colunas(reg, a, origem, chaves)
         v["_espec"] = reg.get("especificacao", "")
@@ -2514,12 +2694,17 @@ def _processos_na_caixa():
         v["_tipo_leitura_inicial"] = tipo_leitura_inicial(a)
         v["_nao_vis"] = bool(reg.get("nao_visualizado")) and not reg.get("andamentos")
         v["_fora_comp"] = fora_da_competencia(a) or ""
-        v["_erro"] = "Erro na coleta" in (reg.get("observacao") or "") and not reg.get("andamentos")
+        v["_erro"] = bool(reg.get("_erro_lista")) or (
+            "Erro na coleta" in (reg.get("observacao") or "") and not reg.get("andamentos"))
+        v["_anterior"] = bool(a.get("_anterior"))
         v["_coletado"] = reg.get("coletado_em", "")
         v["_assinar"] = assinatura_pendente(reg)
         v["_prazo"] = prazo_de(pasta.name, prazos)
         gs = gestao_de(pasta.name, reg, a, gestao)
         v["_etapa"], v["_etapa_auto"], v["_etapa_desde"], v["_resp"] = gs["etapa"], gs["auto"], gs["desde"], gs["responsavel"]
+        # Uma escolha na gestão é independente da atribuição no SEI, inclusive a remoção manual.
+        if "responsavel" not in gestao.get(so_digitos(pasta.name), {}) and not v["_nao_vis"]:
+            v["_resp"] = atribuido(v)
         v["_historico"] = gs["historico"]
         v["_pasta"] = pasta.name
         ands = reg.get("andamentos") or []
@@ -2612,6 +2797,8 @@ def linha_da_lista(v):
         situacao.append(f"📤 Fora da competência → {h(v['_fora_comp'])}")
     if v.get("_erro"):
         situacao.append("⚠️ Erro na leitura do SEI")
+    if v.get("_anterior"):
+        situacao.append("🔄 Análise anterior · há novidades a analisar")
     if v.get("_andamento"):
         breve = andamento_breve(v.get("_ult_and"))
         situacao.append("📋 Novo andamento" + (f": <i>{h(breve)}</i>" if breve else ""))
@@ -2689,12 +2876,12 @@ def atribuido_a_mim(v, eu):
     todos os nomes informados ("Bruno Araújo") têm de estar no nome do SEI ("Bruno Araújo da Silva"), e são
     pelo menos dois. "Sem atribuição: removida por …" não conta (quem removeu não é o dono)."""
     a = v.get("Atribuído a", "")
-    if not a or a.lower().startswith("sem atribu"):
+    if not a or a.lower().startswith("sem atribu") or v.get("_nao_vis"):
         return False
     mat = (eu or {}).get("matricula", "").lower()
-    achada = re.search(r"\((m\d+)\)", a)
+    achada = _matricula(a)
     if mat and achada:
-        return achada.group(1).lower() == mat
+        return achada == mat
     nome = [p for p in sem_acento_txt((eu or {}).get("nome", "")).split() if p not in PARTICULAS]
     no_sei = set(sem_acento_txt(re.sub(r"\(.*?\)", " ", a)).split())
     return len(nome) >= 2 and all(p in no_sei for p in nome)

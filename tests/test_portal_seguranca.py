@@ -242,10 +242,25 @@ class PortalSegurancaTests(unittest.TestCase):
         registro = self.base / "logs" / "portal_seguranca.jsonl"
         self.assertEqual(json.loads(registro.read_text())["codigo"], 503)
 
+    def test_indice_invalido_vai_para_conferencia_sem_derrubar_o_relogio(self):
+        pedido = self.criar()
+        arquivos = {d["id"]: {"documento": d["id"], "tamanho": 1} for d in pedido["documentos"]}
+        P.anotar(self.pasta_pedido(pedido), arquivos=arquivos)
+        P.enviar_pedido(pedido["id"], pedido["token"])
+        with patch.object(B.N, "enviar") as enviar, patch.object(B.N.tarefa, "ocupada", return_value=True):
+            B.E.portal_relogio(datetime.now())
+        self.assertIn("Confira", enviar.call_args.args[0])
+        self.assertEqual(P.ler_pedido(self.pasta / "fila" / pedido["id"])["estado"], "conferir")
+
     def test_lembrete_apos_24_horas_com_mesmo_cartao(self):
         pedido = self.criar()
         pasta = self.pasta_pedido(pedido)
-        arquivos = {d["id"]: {"documento": d["id"], "tamanho": 1} for d in pedido["documentos"]}
+        arquivos = {}
+        for doc in pedido["documentos"]:
+            nome = doc["id"] + ".pdf"
+            (pasta / nome).write_bytes(PDF)
+            arquivos[doc["id"] + "/0"] = {"documento": doc["id"], "tamanho": len(PDF),
+                                           "arquivo": nome, "restrito": doc["restrito"]}
         P.anotar(pasta, arquivos=arquivos)
         P.enviar_pedido(pedido["id"], pedido["token"])
         pasta = self.pasta / "fila" / pedido["id"]

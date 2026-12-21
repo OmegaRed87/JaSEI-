@@ -244,7 +244,7 @@ class MontarTests(unittest.TestCase):
         self.assertEqual(gold["tipo_documento_final"], "Despacho")
         self.assertEqual(len(gold["texto_documento_final"]), 8000)
         self.assertEqual(set(gold["analise_original"]), {
-            "provavel_resposta", "destino_sugerido", "competencia", "documento_gerest", "modelo",
+            "provavel_resposta", "resposta", "destino_sugerido", "competencia", "documento_gerest", "modelo",
         })
         indice = G._ler_json(self.saida / "casos" / "_indice.json")
         self.assertEqual(indice["saidas_descartadas"], {"sem coleta anterior com análise": 1})
@@ -357,6 +357,8 @@ class RodarMockTests(unittest.TestCase):
                         "classificacao": "Análise/aprovação de projeto",
                         "prioridade": "baixa",
                         "provavel_resposta": "Aprovar projeto.",
+                        "profundidade": "completa",
+                        "resposta": {"tipo_sei": "Despacho", "modelo_id": "", "motivo": "Responder", "destinatario": "GERCON"},
                         "pendencias": [],
                     }
                 ),
@@ -385,6 +387,19 @@ class RodarMockTests(unittest.TestCase):
         self.assertEqual(meta["motor"], "agy")
         self.assertEqual(meta["codigo_saida"], 0)
         self.assertTrue(meta["analise_valida"])
+        self.assertRegex(meta["versao_entrada"], "^[0-9a-f]{64}$")
+        self.assertRegex(meta["versao_referencia"], "^[0-9a-f]{64}$")
+
+    def test_entrada_identifica_conteudo_e_regra_sem_registrar_evento_real(self):
+        caso, gold = G._carregar_casos(self.saida)[0]
+        with patch.object(N, "evento") as evento:
+            pastas = [G.preparar_area_isolada(caso, gold, self.saida, self.repo) for _ in range(2)]
+        evento.assert_not_called()
+        versao = G._versao_entrada(pastas[0], G.ROTEIRO_PADRAO)
+        self.assertEqual(versao, G._versao_entrada(pastas[1], G.ROTEIRO_PADRAO))
+        self.assertNotEqual(versao, G._versao_entrada(pastas[0], "analisar-minucioso.md"))
+        (pastas[0] / "perfil.md").write_text("Regras diferentes")
+        self.assertNotEqual(versao, G._versao_entrada(pastas[0], G.ROTEIRO_PADRAO))
 
     def test_rodar_claude_opus_com_mock(self):
         observado = {}
@@ -399,6 +414,8 @@ class RodarMockTests(unittest.TestCase):
                         "classificacao": "Vistoria / laudo técnico",
                         "prioridade": "média",
                         "provavel_resposta": "Realizar vistoria.",
+                        "profundidade": "completa",
+                        "resposta": {"tipo_sei": "Laudo", "modelo_id": "", "motivo": "Responder", "destinatario": "GERCON"},
                         "pendencias": [],
                     }
                 ),
@@ -493,6 +510,7 @@ class AvaliarTests(unittest.TestCase):
                 {
                     "motor": "agy",
                     "modelo": "Gemini Hydrogen (XHigh)",
+                    "profundidade": "completa",
                     "classificacao": "Análise/aprovação de projeto",
                     "prioridade": "baixa",
                     "pedido": "Analisar drenagem",
@@ -537,8 +555,50 @@ class AvaliarTests(unittest.TestCase):
         self.assertNotIn("opus", prompts[0].lower())
 
         rel_md = (self.saida / "relatorio.md").read_text(encoding="utf-8")
-        self.assertIn("| agy | 1 | 1/2 | 2/2 | 8.50 | 12.50 |", rel_md)
+        self.assertIn("| agy | 1/1 | 1/2 | 2/2 | 8.50 | 12.50 |", rel_md)
         self.assertEqual(res["motores"][0]["nota_media_juiz"], 8.5)
+
+    def test_somente_leitura_compara_so_mesma_entrada_e_referencia(self):
+        from tests.dados_analise import cartao
+        caso = self.gold["processo"]
+        raiz = self.saida / "resultados"
+        meta = {"codigo_saida": 0, "versao_entrada": "a" * 64, "versao_referencia": G._versao_referencia(self.gold)}
+        for motor in ("agy", "codex"):
+            G._gravar_json(raiz / motor / caso / "analise.json", cartao(competencia_gerest="não", destino_sugerido="GERCON"))
+            G._gravar_json(raiz / motor / caso / "meta.json", meta)
+        with (patch.object(G, "executar_juiz") as juiz, patch.object(G, "gravar_atomico") as gravar):
+            r = G.avaliar(saida=self.saida, somente_leitura=True)
+            with self.assertRaises(ValueError):
+                G.avaliar(saida=self.saida, somente_leitura=True, juiz=True)
+        juiz.assert_not_called()
+        gravar.assert_not_called()
+        self.assertNotIn("detalhes", r)
+        self.assertNotIn(caso, json.dumps(r))
+        self.assertEqual(r["pares"][0]["acertos"]["destino_ok"], {"total": 1, "acertos": [1, 1]})
+        self.assertEqual(r["pares"][0]["por_unidade"], {"GEREST": 1})
+        for mudanca, motivo in (({"versao_entrada": "b" * 64}, "divergentes"),
+                                ({"versao_referencia": "c" * 64}, "divergentes"),
+                                ({"versao_entrada": None}, "sem_versao")):
+            G._gravar_json(raiz / "agy" / caso / "meta.json", dict(meta, **mudanca))
+            r = G.avaliar(saida=self.saida, somente_leitura=True)
+            self.assertEqual(r["pares"][0][motivo], 1)
+            self.assertEqual(r["pares"][0]["acertos"]["destino_ok"]["total"], 0)
+            if "versao_referencia" in mudanca:
+                self.assertEqual(r["motores"][0]["falhas_entrega"], 1)
+
+    def test_consumo_por_entrega_inclui_falhas_e_nao_inventa_tokens(self):
+        casos = [{"segundos": 10, "custo_usd": 0.3, "tk_entrada": 30, "tk_saida": 5, "entrega_valida": True,
+                  "juiz": None, "tipo_documento_ok": True, "destino_ok": None},
+                 {"segundos": 13, "custo_usd": 0.1, "tk_entrada": 10, "entrega_valida": False}]
+        resumo = G._resumo_avaliacao("agy", "saida", casos)
+        self.assertEqual(resumo["segundos_por_entrega"], 23)
+        self.assertEqual(resumo["tempo_medio_s"], 10)
+        self.assertEqual(resumo["custo_usd_por_entrega"], 0.4)
+        self.assertEqual(resumo["tk_entrada_por_entrega"], 40)
+        self.assertIsNone(resumo["tk_saida_por_entrega"])
+        self.assertIsNone(G._por_entrega(casos, "segundos", 0))
+        for valor in (-1, False, float("inf"), float("nan"), "100"):
+            self.assertIsNone(G._medida(valor))
 
     def test_avaliar_saida_compara_destino_e_tipo_e_mantem_juiz_cego(self):
         caso_id = "26_18_000001001-1__saida_GEREST_12345678"
@@ -548,15 +608,22 @@ class AvaliarTests(unittest.TestCase):
             "destino_real": " GERCON ", "analise_original": {"modelo": "modelo-original"},
         }
         nova = {
-            "modelo": "modelo-novo", "destino_sugerido": "SEINFRA / gercon ",
+            "modelo": "modelo-novo", "destino_sugerido": "Outra",
+            "classificacao": "Outros", "pedido": "Analisar", "pendencias": [], "prioridade": "média",
+            "profundidade": "completa", "provavel_resposta": "Emitir despacho.",
+            "resposta": {"modelo_id": "", "tipo_sei": "Análise Técnica", "destinatario": "SEINFRA / gercon ",
+                         "motivo": "Emitir análise."},
             "documento_gerest": {"tipo": "AT"}, "competencia": "GERCON",
         }
         self.assertEqual(G.avaliar_caso_deterministico(gold, nova),
                          {"destino_ok": True, "tipo_documento_ok": True})
-        divergente = dict(nova, destino_sugerido="GEREST", documento_gerest={"tipo": "Despacho"})
+        divergente = dict(nova, destino_sugerido="GERCON",
+                          resposta=dict(nova["resposta"], tipo_sei="Despacho", destinatario="GEREST"))
         self.assertEqual(G.avaliar_caso_deterministico(gold, divergente),
                          {"destino_ok": False, "tipo_documento_ok": False})
         sugestao = dict(divergente, provavel_resposta="Elaborar uma nova Análise Técnica.")
+        sugestao.pop("resposta")
+        self.assertIsNone(G.avaliar_caso_deterministico(gold, sugestao)["destino_ok"])
         self.assertTrue(G.avaliar_caso_deterministico(gold, sugestao)["tipo_documento_ok"])
         G._gravar_json(self.saida / "casos" / caso_id / "gold.json", gold)
         resultados = self.saida / "resultados" / "agy"
@@ -565,7 +632,18 @@ class AvaliarTests(unittest.TestCase):
         relatorio = G.avaliar(saida=self.saida)
         self.assertEqual([r["tipo"] for r in relatorio["motores"]], ["correcao", "saida"])
         self.assertIn("## Saídas", relatorio["relatorio"])
-        self.assertIn("| agy | 1 | 1/1 | 1/1 | - | - |", relatorio["relatorio"])
+        self.assertIn("| agy | 1/1 | 1/1 | 1/1 | - | - |", relatorio["relatorio"])
+        correcao = relatorio["motores"][0]
+        self.assertEqual((correcao["casos"], correcao["falhas_entrega"]), (1, 1))
+        self.assertEqual(correcao["entregas_validas"], 0)
+        self.assertIn('"destinatario": "SEINFRA / gercon "', G.prompt_juiz(gold, nova))
+        self.assertEqual(G._resumir_analise_original(nova, "saida")["resposta"], nova["resposta"])
+        G._gravar_json(resultados / caso_id / "meta.json", {"codigo_saida": 1, "analise_valida": True})
+        (resultados / "26_18_000001001-1" / "analise.json").unlink()
+        with patch.object(G, "executar_juiz") as julgar:
+            invalida = G.avaliar(juiz=True, saida=self.saida)
+        julgar.assert_not_called()
+        self.assertEqual(sum(x["falhas_entrega"] for x in invalida["motores"]), 2)
         prompt = G.prompt_juiz(gold, nova)
         self.assertIn("Análise Técnica nº 42", prompt)
         self.assertIn('"tipo": "AT"', prompt)
