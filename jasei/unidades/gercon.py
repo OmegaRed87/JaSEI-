@@ -4,6 +4,9 @@ import functools
 from sei_escopo_civil import EscopoCivilIncompleto, identificar as identificar_escopo_civil
 import hashlib
 import sei_unidades
+import sei_resumo
+from jasei import anexos
+from sei_arquivo import caminho_atomico
 from sei_texto import so_digitos  # noqa: E402
 import json
 import os
@@ -164,19 +167,22 @@ def _receber_devolucao_civil(arquivo, legenda):
 
 def enviar_revisao(O, res, pasta, ref, ult, chat=None):
     """📈 Simulação R+1 com as tabelas mais novas que a data-base da planilha: texto + comparativo .xlsx.
-    Devolve a chave das edições usadas ("" se não há tabela nova)."""
+    Devolve a chave das edições enviadas ou "" se não houve entrega."""
     novos = O.novos_para_revisao(res, ref, ult)
     if not novos:
         return ""
     chave = ", ".join(f"{f} {i['_mes']}" for f, i in sorted(novos.items()))
     comp = pasta / f"comparativo_R+1_{Path(res['arquivo']).stem}.xlsx"
     rev = O.simular_revisao(res, novos, comp)
-    N.enviar(O.texto_revisao(rev, chave), chat=chat, html=True)
+    if chat is not None and sei_unidades.ativa() not in US.unidades_do_chat(chat):
+        return ""
+    aviso = N.enviar(O.texto_revisao(rev, chave), chat=chat, html=True)
     anterior = getattr(N.ATUAL, "chat", None)
     if chat is not None:
         N.ATUAL.chat = chat                              # enviar_arquivo manda para a pessoa do atendimento
     try:
-        N.enviar_arquivo(comp, "📊 Comparativo da revisão (simulação)")
+        if aviso is None or not N.enviar_arquivo(comp, "📊 Comparativo da revisão (simulação)"):
+            return ""
     finally:
         N.ATUAL.chat = anterior
     return chave
@@ -191,10 +197,7 @@ def reavaliar_planilhas(dias=120):
     enviados = 0
     with sei_unidades.usar("GERCON"):
         avisos_arq = sei_unidades.estado("_revisoes_avisadas.json")
-        try:
-            avisados = json.loads(avisos_arq.read_text(encoding="utf-8"))
-        except Exception:
-            avisados = {}
+        avisados = sei_resumo.ler_estado_do_robo(avisos_arq)
         limite = time.time() - dias * 86400
         ultimas_por_nome = {}
         for conf in sorted((sei_unidades.raiz() / "envios" / "orcamentos").glob("*/conferencia.json")):
@@ -213,9 +216,12 @@ def reavaliar_planilhas(dias=120):
                 continue
             chat = res.get("chat") or N.CHAT_ID
             try:
-                N.enviar(f"🌙 Saiu uma edição nova das tabelas oficiais de preços depois da conferência de <b>{N.esc(nome)}</b>. "
+                if sei_unidades.ativa() not in US.unidades_do_chat(chat):
+                    continue
+                aviso = N.enviar(f"🌙 Saiu uma edição nova das tabelas oficiais de preços depois da conferência de <b>{N.esc(nome)}</b>. "
                        "Simulei a revisão:", chat=chat, html=True)
-                enviar_revisao(O, res, conf.parent, ref, ult, chat=chat)
+                if aviso is None or not enviar_revisao(O, res, conf.parent, ref, ult, chat=chat):
+                    continue
                 avisados[str(conf.parent)] = chave
                 enviados += 1
             except Exception as e:
@@ -278,8 +284,9 @@ def arq_pacote(digitos):
 
 def ler_pacote(digitos):
     try:
-        return json.loads(arq_pacote(digitos).read_text(encoding="utf-8"))
-    except Exception:
+        return sei_resumo.ler_json_objeto(arq_pacote(digitos), opcional=True)
+    except (OSError, ValueError) as erro:
+        N.evento("erro", onde="pacote de instrução", erro=repr(erro)[:200])
         return None
 
 
@@ -298,8 +305,9 @@ def menu_pacote(digitos, msg_id=None):
     bts = [N.b(rot.get(k, nome[:14]), f"lm:{digitos}:{k}") for k, (nome, _) in PACOTES.items()]
     teclado = [bts[i:i + 2] for i in range(0, len(bts), 2)]
     if pac and pac.get("fila") and not pac.get("cancelado_em"):
-        teclado.append([N.b("▶️ Retomar", f"lm:{digitos}:cont"),
-                        N.b("✖️ Cancelar", f"lx:{digitos}")])
+        versao = _hash_json_orcamento(pac)[:16]
+        teclado.append([N.b("▶️ Retomar", f"lm:{digitos}:cont:{versao}"),
+                        N.b("✖️ Cancelar", f"lx:{digitos}:{versao}")])
     teclado.append([N.b("◀️ Voltar", f"pv:{digitos}"), N.b("🏠 Início", "aj:inicio")])
     N.editar(msg_id, "\n".join(linhas), botoes={"inline_keyboard": teclado}) if msg_id else \
         N.enviar("\n".join(linhas), html=True, botoes={"inline_keyboard": teclado})
@@ -325,11 +333,19 @@ def rotulo_peca(p):
 
 
 def iniciar_pacote(digitos, modalidade, instrucao=""):
+    if not US.permitido(US.nivel_de(N.chat_atual()), botao=f"lm:{digitos}:{modalidade}"):
+        return US.avisar_bloqueio("lm:")
     nome, pecas = PACOTES[modalidade]
     pac = {"digitos": digitos, "modalidade": modalidade, "nome": nome, "instrucao": instrucao.strip(),
            "fila": list(pecas), "fila_original": list(pecas), "feitos": [], "chat": N.chat_atual(),
-           "inicio": datetime.now().isoformat(timespec="minutes")}
-    N._gravar_json_atomico(arq_pacote(digitos), pac)
+           "inicio": datetime.now().isoformat(timespec="microseconds")}
+    with _PACOTE_TRAVA:
+        atual = ler_pacote(digitos)
+        if atual is None:
+            return N.enviar("⚠️ Não consegui ler o pacote de instrução. Avise o administrador.")
+        if atual.get("fila") and not atual.get("cancelado_em"):
+            return N.enviar("⏳ Já há um pacote em andamento para este processo. Cancele-o antes de começar outro.")
+        N._gravar_json_atomico(arq_pacote(digitos), pac)
     N.registrar("pacote de instrução", f"{digitos} {nome}")
     N.enviar(f"📝 Pacote <b>{N.esc(nome)}</b> iniciado: {N.plural(len(pecas), 'peça')}, redigidas uma de cada vez (de 1 a 4 "
            "min cada). Cada minuta aparece aqui quando fica pronta; no fim, vem o pré-parecer.", html=True)
@@ -340,10 +356,12 @@ _PACOTE_TRAVA = threading.RLock()
 _PECAS_AGUARDANDO = set()
 
 
-def proxima_peca_pacote(digitos):
+def proxima_peca_pacote(digitos, versao=None):
     """Redige a próxima peça da fila usando a vaga de redação do robô."""
     with _PACOTE_TRAVA:
         pac = ler_pacote(digitos)
+        if versao is not None and (not pac or versao != _hash_json_orcamento(pac)[:16]):
+            return N.enviar("⚠️ Este botão perdeu a validade. Abra de novo o pacote de instrução.")
         if not pac or pac.get("cancelado_em") or pac.get("concluido_em"):
             return
         em_redacao = pac.get("em_redacao")
@@ -363,8 +381,11 @@ def proxima_peca_pacote(digitos):
 
 def _continuar_pacote(digitos, pac, em_redacao):
     if not pac.get("fila"):
-        pac["concluido_em"] = datetime.now().isoformat(timespec="minutes")
-        N._gravar_json_atomico(arq_pacote(digitos), pac)
+        with _PACOTE_TRAVA:
+            if ler_pacote(digitos) != pac:
+                return
+            pac["concluido_em"] = datetime.now().isoformat(timespec="minutes")
+            N._gravar_json_atomico(arq_pacote(digitos), pac)
         N.enviar(f"✅ Pacote <b>{N.esc(pac['nome'])}</b>: {N.plural(len(pac['feitos']), 'minuta pronta', 'minutas prontas')}. "
                "Agora faço o pré-parecer.", html=True)
         pre_parecer(digitos, pac.get("modalidade", ""))
@@ -415,13 +436,14 @@ def _redigir_peca_pacote(digitos, pac, em_redacao):
         N._gravar_json_atomico(arq_pacote(digitos), pac)
 
     def depois(mid):
-        p2 = ler_pacote(digitos) or {}
-        minha = p2.get("em_redacao") == mid
-        if p2.get("fila") and minha:
-            p2["fila"].pop(0)
-            p2["feitos"].append(mid)
-            p2.pop("em_redacao", None)
-            N._gravar_json_atomico(arq_pacote(digitos), p2)
+        with _PACOTE_TRAVA:
+            p2 = ler_pacote(digitos) or {}
+            minha = p2.get("em_redacao") == mid and not p2.get("cancelado_em")
+            if p2.get("fila") and minha:
+                p2["fila"].pop(0)
+                p2["feitos"].append(mid)
+                p2.pop("em_redacao", None)
+                N._gravar_json_atomico(arq_pacote(digitos), p2)
         RD.mostrar_minuta(mid)
         if minha:                                     # peça de outra rodada não dispara a próxima de novo
             N.em_thread(proxima_peca_pacote, digitos)
@@ -565,7 +587,7 @@ def tratar_botao_licitacao(acao, resto, msg_id):
         menu_pacote(digitos, msg_id)
     elif acao == "lm" and len(partes) >= 2 and partes[1] == "cont":
         N.editar(msg_id, "▶️ Continuando o pacote…")
-        N.em_thread(proxima_peca_pacote, digitos)
+        N.em_thread(proxima_peca_pacote, digitos, partes[2] if len(partes) == 3 else "")
     elif acao == "lm" and len(partes) >= 2 and partes[1] in PACOTES:
         atual = ler_pacote(digitos) or {}
         if atual.get("fila") and not atual.get("cancelado_em"):
@@ -576,8 +598,10 @@ def tratar_botao_licitacao(acao, resto, msg_id):
         else:
             pedir_orientacao_pacote(digitos, partes[1], msg_id)
     elif acao == "lx":
-        pac = ler_pacote(digitos)
-        if pac:
+        with _PACOTE_TRAVA:
+            pac = ler_pacote(digitos)
+            if not pac or len(partes) != 2 or partes[1] != _hash_json_orcamento(pac)[:16]:
+                return N.enviar("⚠️ Este botão perdeu a validade. Abra de novo o pacote de instrução.")
             pac["fila"] = []
             pac["cancelado_em"] = datetime.now().isoformat(timespec="minutes")
             N._gravar_json_atomico(arq_pacote(digitos), pac)
@@ -1208,6 +1232,9 @@ def gravar_info_obra(digitos, texto):
         if digitos in ORCANDO:
             N.enviar("⏳ Estou refazendo o orçamento deste processo. Mande as informações de novo quando a revisão chegar.")
             return
+        botao = f"op:inf:{digitos}"
+        if not US.permitido(US.nivel_de(N.chat_atual()), botao=botao):
+            return US.avisar_bloqueio(botao)
         est = M.estado_obra(digitos)
         civil = _formulario_civil(digitos, est)
         quadro = (est.get("_escopo_civil") or {}).get("infraestrutura")
@@ -2668,19 +2695,49 @@ def _juntar_ao_sei(M, digitos, plan, est, numero):
         return
     rev = est.get("rev", 1)
     dir_rev = M.pasta_obra(digitos) / f"R{rev}"
-    arquivos = M.pdfs(dir_rev, plan)
     novo = dir_rev / "sei.json"
     nomes = {"onerado": f"Anexo V Orçamento Onerado R{rev:02d}", "desonerado": f"Anexo V Orçamento Desonerado R{rev:02d}",
              "memoria": f"Anexo VIII Memória de Cálculo R{rev:02d}"}
-    anterior = {}
     try:
-        anterior = json.loads(novo.read_text(encoding="utf-8"))
-    except Exception:
-        pass
-    N._gravar_json_atomico(novo, {"classificacao": [
-        {"arquivo": f"{a.stem} [{_hash_arquivo(plan[p], 8)}]{a.suffix}", "caminho": str(a), "tipo_sei": "Planilha", "nome_arvore": nomes[p], "formato": "nato-digital",
-         "data": datetime.now().strftime("%d/%m/%Y")} for p, a in zip(M.PAPEIS, arquivos)],
-        "anexados": anterior.get("anexados", [])})
+        anterior = sei_resumo.ler_json_objeto(novo, opcional=True)
+        if anterior.get("pendente_sei"):
+            raise ValueError("Inclusão sem comprovante")
+        comprovados = anexos.comprovados(anterior)
+        if comprovados and (anterior["numero"] != numero or anterior["unidade"] != sei_unidades.ativa()
+                            or not comprovados.issubset(M.NOMES_PDF.values())):
+            raise ValueError("Comprovantes de outro pedido")
+        anteriores = {d["arquivo"]: d for d in anterior.get("classificacao", []) if d["arquivo"] in comprovados}
+        pedido = {"id": f"{digitos}-R{rev}", "origem": "orcamento", "unidade": sei_unidades.ativa(),
+                  "numero": numero, "classificacao": [], "anexados": [], "anexos_sei": {}}
+        hashes = M.hashes_planilhas(plan)
+        arquivos = M.pdfs(plan["onerado"].parent, plan)
+        for papel, pdf in zip(M.PAPEIS, arquivos, strict=True):
+            antigo = anteriores.get(pdf.name)
+            destino = dir_rev / "pdf" / pdf.name
+            # 2026-12-22 (auditoria): reexportar a mesma planilha pode mudar os metadados e o hash do PDF.
+            reutilizar = antigo and antigo.get("sha256_planilha", hashes[papel]) == hashes[papel]
+            if reutilizar:
+                destino = Path(antigo["caminho"])
+            else:
+                destino.parent.mkdir(exist_ok=True)
+                with caminho_atomico(destino, modo=0o600) as tmp:
+                    shutil.copyfile(pdf, tmp)
+            doc = {"arquivo": destino.name, "caminho": str(destino), "tipo_sei": "Planilha",
+                   "nome_arvore": nomes[papel], "formato": "nato-digital", "nivel": "Público",
+                   "sha256": anexos.resumo_arquivo(destino), "sha256_planilha": hashes[papel],
+                   "data": datetime.now().strftime("%d/%m/%Y")}
+            pedido["classificacao"].append(doc)
+            if reutilizar:
+                pedido["anexados"].append(pdf.name)
+                pedido["anexos_sei"][pdf.name] = anterior["anexos_sei"][pdf.name]
+        pedido["versao_confirmada"] = anexos.versao_envio(pedido)
+        anexos.conferir_envio(pedido, sei_unidades.ativa())
+        N._gravar_json_atomico(novo, pedido)
+    except (OSError, KeyError, ValueError, TypeError) as erro:
+        N.evento("erro", onde="juntada de orçamento", erro=repr(erro)[:200])
+        return N.enviar("⚠️ Não consegui conferir os PDFs ou os comprovantes da juntada. Confira os anexos no SEI antes de repetir.")
+    if not US.permitido(US.nivel_de(N.chat_atual()), botao="oj:"):
+        return US.avisar_bloqueio("oj:")
     painel = N.Painel("Juntar orçamento ao SEI", "📎")
     painel.atualizar(0.0, etapa="Abrindo o navegador do SEI…", detalhe="nada é assinado nem enviado", forcar=True)
     N.tarefa.painel, N.tarefa.chrome = painel, True

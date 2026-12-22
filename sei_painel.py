@@ -12,6 +12,7 @@ import html
 import ipaddress
 import json
 import re
+import socket
 import sys
 import threading
 import time
@@ -32,6 +33,7 @@ PAGINA = Path(__file__).resolve().parent / "painel"
 COOKIE = "painel_sessao"
 MAX_CORPO = 4096
 MAX_CONEXOES = 8
+MAX_POR_IP = 6                                 # a rede da Prefeitura sai toda por um endereço só
 ESPERA_CONEXAO = 1.0                           # segundos esperando vaga antes de responder 503
 TEMPO_MINIMO_PEDIR = 2.5                       # atraso mínimo comum às respostas de /api/pedir
 _CONEXOES = threading.BoundedSemaphore(MAX_CONEXOES)
@@ -127,10 +129,36 @@ def apresentacao(g, agora=None):
 class Atendente(BaseHTTPRequestHandler):
     timeout = 10                                               # corpo lento não segura uma das 8 vagas
 
+    _por_ip = {}
+    _trava_ip = threading.Lock()
+    _ip_reservado = None
+
+    def parse_request(self):
+        if not super().parse_request():
+            return False
+        ip = self._ip()
+        with self._trava_ip:
+            total = self._por_ip.get(ip, 0)
+            if total < MAX_POR_IP:
+                self._por_ip[ip] = total + 1
+                self._ip_reservado = ip
+                if self.command != "POST":       # o prazo é só para receber o pedido; montar os números pode demorar
+                    self._prazo.cancel()
+                return True
+        self._responder(429, {"erro": "Há muitas conexões deste endereço. Tente de novo em instantes."})
+        return False
+
+    def _encerrar(self):
+        try:
+            self.connection.shutdown(socket.SHUT_RDWR)
+        except OSError:
+            pass
+
     def log_message(self, *a):
         pass
 
     def handle(self):
+        inicio = time.monotonic()
         vaga = _CONEXOES                                        # a mesma vaga que se pegou é a que se devolve
         if not vaga.acquire(timeout=ESPERA_CONEXAO):
             try:
@@ -140,9 +168,18 @@ class Atendente(BaseHTTPRequestHandler):
             except OSError:
                 pass
             return
+        self._prazo = threading.Timer(inicio + self.timeout - time.monotonic(), self._encerrar)
         try:
+            self._prazo.start()
             super().handle()
         finally:
+            self._prazo.cancel()
+            if self._ip_reservado is not None:
+                with self._trava_ip:
+                    ip = self._ip_reservado
+                    self._por_ip[ip] -= 1
+                    if not self._por_ip[ip]:
+                        del self._por_ip[ip]
             vaga.release()
 
     def send_response(self, codigo, mensagem=None):
@@ -210,7 +247,9 @@ class Atendente(BaseHTTPRequestHandler):
         elif n > MAX_CORPO:
             self._responder(413, {"erro": "Pedido grande demais."})
         else:
-            return self.rfile.read(n)
+            corpo = self.rfile.read(n)
+            self._prazo.cancel()
+            return corpo
         return None
 
     def _json(self):

@@ -13,6 +13,9 @@ DIGITOS = "26180000000011"
 
 
 class FluxosF5(unittest.TestCase):
+    def setUp(self):
+        self.enterContext(patch.dict(vars(N.ATUAL)))
+
     def mock(self, alvo, nome, **opcoes):
         return self.enterContext(patch.object(alvo, nome, **opcoes))
 

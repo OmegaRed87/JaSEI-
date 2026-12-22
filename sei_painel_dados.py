@@ -79,7 +79,7 @@ def _item(v, hoje, pessoas):
     return item
 
 
-def unidade(sigla, pessoas, agora=None, *, pode_ver=None):
+def unidade(sigla, pessoas, agora=None, *, pode_ver=None, incluir_serie=True):
     """Números da unidade para o painel. pessoas=False tira todo dado de pessoa (chaves removidas, não zeradas).
     Sem coleta completa: {"sigla", "nome", "sem_leitura": True}. Bloco opcional que falhar sai do resultado e vira aviso."""
     if sigla not in U.perfis():
@@ -105,7 +105,7 @@ def unidade(sigla, pessoas, agora=None, *, pode_ver=None):
             for item in r["prioritarios"] + r["atrasados"]:
                 item["especificacao"] = sem_referencias(item["especificacao"], pode_ver)
         avisos = []
-        blocos = [("serie", "série da caixa", lambda: _serie(pode_ver))]
+        blocos = [("serie", "série da caixa", lambda: _serie(pode_ver))] if incluir_serie else []
         if pessoas:
             blocos += [("afastamentos", "afastamentos", lambda: _afastamentos(hoje)),
                        ("por_servidor", "números por servidor", lambda: _por_servidor(todas, agora))]
@@ -195,7 +195,7 @@ def comparativo(siglas, agora=None, *, pode_ver=None):
     linhas = []
     for sigla in (s for s in U.perfis() if s in siglas):
         linha = {"sigla": sigla, "nome": U.perfis()[sigla].get("nome", sigla)}
-        u = unidade(sigla, False, agora, pode_ver=pode_ver)
+        u = unidade(sigla, False, agora, pode_ver=pode_ver, incluir_serie=False)
         if u.get("sem_leitura"):
             linha["sem_leitura"] = True
         else:
@@ -215,7 +215,7 @@ def geral(agora=None, *, pode_ver=None):
          "minutas_preparadas": 0, "entradas_mes": 0, "saidas_mes": 0, "dias_medianos_na_unidade": None, "desde": {}, "lido_em": None}
     todos = []
     for sigla in U.perfis():
-        u = unidade(sigla, False, agora, pode_ver=pode_ver)
+        u = unidade(sigla, False, agora, pode_ver=pode_ver, incluir_serie=False)
         if u.get("sem_leitura"):
             continue
         c = _contas(sigla, agora, pode_ver)

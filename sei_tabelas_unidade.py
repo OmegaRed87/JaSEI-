@@ -590,14 +590,16 @@ def _ler_sinapi(pasta, base, mes, *, civil=False):
             if _regime_pasta(rel) and _regime_pasta(rel) != regime:
                 alertas.append(f"{rel}: a pasta indica {_regime_pasta(rel)}, mas o cabeçalho declara encargos "
                                f"{regime}s; indexado como {regime}")
-            horista.setdefault(pct, set()).add(regime)
+            if pct is not None:
+                horista.setdefault(pct, set()).add(regime)
             _guardar(dados, de, regime, "composicao", itens, rel, alertas)
     for rel, itens, regime, pct in insumos:     # vale o regime declarado; o % horista só se o cabeçalho é mudo (2021)
-        reg = horista.get(pct, set())
+        reg = horista.get(pct, set()) if pct is not None else set()
         reg = regime or (next(iter(reg)) if len(reg) == 1 else None)
         if not reg:
             (falhas if civil else alertas).append(
-                f"{rel}: encargos de {pct}% não batem com nenhum sintético da edição; arquivo ignorado")
+                f"{rel}: não identifiquei o regime nem o percentual de encargos. Ignorei o arquivo."
+                if pct is None else f"{rel}: encargos de {pct}% não batem com nenhum sintético da edição; arquivo ignorado")
             continue
         if civil and _regime_pasta(rel) not in (None, reg):
             falhas.append(f"{rel}: os encargos indicam {reg}, a pasta diz {_regime_pasta(rel)}")

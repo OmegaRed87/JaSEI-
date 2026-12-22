@@ -37,7 +37,7 @@ import zipfile
 from contextlib import closing
 from datetime import date
 
-from sei_arquivo import rodar_em_grupo
+from sei_arquivo import caminho_atomico, gravar_atomico, rodar_em_grupo
 
 MAX_BYTES = 200 * 1024 * 1024
 MAX_DESCOMPACTADO = 2 * 1024 ** 3     # zip/7z que descompacta acima disto é recusado (bomba de descompressão)
@@ -80,9 +80,8 @@ def get_json(url, headers=None):
 def baixar(url, destino):
     """GET em streaming com teto de tamanho e checagem de truncamento; valida o formato."""
     os.makedirs(os.path.dirname(destino), exist_ok=True)
-    parte = destino + ".part"
     n = 0
-    try:
+    with caminho_atomico(destino) as parte:
         with _req(url) as r, open(parte, "wb") as f:
             esperado = r.headers.get("Content-Length")
             esperado = int(esperado) if esperado and esperado.isdigit() else None
@@ -96,16 +95,9 @@ def baixar(url, destino):
                 if n > MAX_BYTES:
                     raise IOError(f"{url}: passou do teto de {MAX_BYTES} bytes")
                 f.write(bloco)
-    except IOError:
-        if os.path.exists(parte):               # teto estourado: não deixa o .part parcial no disco
-            os.remove(parte)
-        raise
-    # r.read() não levanta erro se a conexão cair no meio: compara com o Content-Length.
-    if esperado is not None and n != esperado:
-        os.remove(parte)
-        raise IOError(f"{url}: truncado ({n} de {esperado} bytes)")
-    os.replace(parte, destino)
-    verificar(destino)
+        if esperado is not None and n != esperado:
+            raise IOError(f"{url}: truncado ({n} de {esperado} bytes)")
+        verificar(str(parte))
     return {"arquivo": destino, "url": url, "bytes": n}
 
 
@@ -524,13 +516,7 @@ ABAS_SINAPI = {"ISD": ("onerado", "insumo"), "ICD": ("desonerado", "insumo"),
 def _gravar_json(arq, dados, **kw):
     """Grava por inteiro ou nada: temporário na mesma pasta + troca (reinício no meio não deixa JSON cortado)."""
     arq = Path(arq)
-    tmp = arq.with_suffix(".tmp")
-    try:
-        tmp.write_text(json.dumps(dados, ensure_ascii=False, **kw), encoding="utf-8")
-        tmp.replace(arq)
-    except BaseException:
-        tmp.unlink(missing_ok=True)
-        raise
+    gravar_atomico(arq, json.dumps(dados, ensure_ascii=False, **kw))
     return arq
 
 
@@ -721,22 +707,24 @@ def indexar_goinfra(man, timeout=3600):
     grupos = {"infra": "GOINFRA_INFRA", "projetos": "GOINFRA_PROJETOS", "obras_civis": "GOINFRA_CIVIS"}
     feitos, erros = [], []
     por_indice = {}
+    incompletos = set()
     for a in g.get("arquivos", []):
         nome = os.path.basename(a["arquivo"]).upper()
         tipo = next((t for k, t in TIPO_GOINFRA if k in nome), None)
         if not tipo or "COMPOSI" in nome or a.get("grupo") not in grupos:
             continue
+        fonte = grupos[a["grupo"]]
         try:
             xlsx = converter_xlsx(a["arquivo"], timeout)
             if not xlsx:
-                erros.append(f"{nome}: o LibreOffice não converteu")
-                continue
+                raise ValueError("o LibreOffice não converteu")
             meta, itens = ler_goinfra(xlsx)
         except Exception as e:
+            incompletos.add((fonte, a.get("mes") or g.get("mes", {}).get(a["grupo"])))
             erros.append(f"{nome}: {e!r}"[:200])
             continue
         mes = meta["mes"] or a.get("mes")
-        d = por_indice.setdefault((grupos[a["grupo"]], mes), {})
+        d = por_indice.setdefault((fonte, mes), {})
         reg = meta["regime"] or {"ONERADA": "onerado", "DESONERADA": "desonerado"}.get(a.get("regime") or "")
         for r in ([reg] if reg else ["onerado", "desonerado"]):   # regime da URL antes de gravar nos dois (agy C11)
             d.setdefault(r, {}).setdefault(tipo, {}).update(itens)
@@ -744,6 +732,9 @@ def indexar_goinfra(man, timeout=3600):
                 d.setdefault("_bdi", {})[r] = meta["bdi"]
     for (fonte, mes), d in por_indice.items():
         if mes:
+            # 2026-12-22 (auditoria): o que leu já serve; a marca faz a madrugada tentar de novo o que faltou.
+            if {(fonte, mes), (fonte, None)} & incompletos:
+                d["_incompleto"] = True
             feitos.append(_gravar_indice(fonte, mes, d))
     return feitos, erros
 
@@ -751,7 +742,7 @@ def indexar_goinfra(man, timeout=3600):
 def _sem_oficial(fonte, mes):
     """Falta o índice do download oficial: não há índice, ou o que há veio da pasta da unidade ("_origem")."""
     d = indice(fonte, mes)
-    return not d or "_origem" in d
+    return not d or "_origem" in d or "_incompleto" in d
 
 
 def processar_pendentes(timeout=3600):
@@ -821,16 +812,16 @@ def indice_goinfra(mes):
     for f in ("GOINFRA_INFRA", "GOINFRA_PROJETOS", "GOINFRA_CIVIS"):
         d = indice(f, mes) or {}
         for regime, tipos in d.items():
-            if regime == "_bdi":
-                for r, v in tipos.items():
-                    junto.setdefault("_bdi", {}).setdefault(r, v)
+            if regime == "_bdi" and f == "GOINFRA_INFRA":
+                junto["_bdi"] = tipos
             if regime.startswith("_"):
                 continue
             for tipo, itens in tipos.items():
                 alvo = junto.setdefault(regime, {}).setdefault(tipo, {})
                 for k, v in itens.items():
                     if k not in alvo and tipo == "servico" and f != "GOINFRA_INFRA":
-                        junto.setdefault("_bdi_servico", {})[k] = d.get("_bdi") or {}
+                        taxas = junto.setdefault("_bdi_servico", {}).setdefault(k, dict(junto.get("_bdi", {})))
+                        taxas[regime] = (d.get("_bdi") or {}).get(regime)
                     alvo.setdefault(k, v)
     return junto or None
 
@@ -865,16 +856,17 @@ def _indexar_manifest(man):
 
 def garantir_sinapi(mes):
     """Índice do SINAPI de um mês (baixa e indexa se faltar). Devolve o índice ou None."""
-    if indice("SINAPI", mes):
+    dados = indice("SINAPI", mes)
+    if dados or os.getenv("JASEI_ORCAMENTO_LOCAL") == "1":
+        return dados
+    DL.mkdir(parents=True, exist_ok=True)
+    with (DL / f"SINAPI_{mes}.lock").open("ab") as trava:
+        fcntl.flock(trava, fcntl.LOCK_EX)
+        if dados := indice("SINAPI", mes):
+            return dados
+        info = baixar_sinapi(str(DL), mes=mes)
+        _indexar_manifest({"sinapi": info})
         return indice("SINAPI", mes)
-    if os.getenv("JASEI_ORCAMENTO_LOCAL") == "1":
-        return None
-    info = baixar_sinapi(str(DL), mes=mes)
-    for a in info["arquivos"]:
-        for x in a.get("extraidos", []):
-            if os.path.basename(x).startswith("SINAPI_Refer"):
-                indexar_sinapi(x, mes)
-    return indice("SINAPI", mes)
 
 
 def edicao_atual(man, fonte):
@@ -896,14 +888,19 @@ def atualizar(so=None):
             mes_novo = d.get("mes") if f in ("sinapi",) else None
             if f == "sinapi" and mes_novo == edicao_atual(man, f):
                 continue
-            if f == "sicro" and {k: v["mes"] for k, v in d.items()} == edicao_atual(man, f):
-                continue
+            if f == "sicro":
+                atuais = {(a.get("tipo"), a.get("mes"), a.get("revisado"), a.get("url"))
+                          for a in (man.get(f) or {}).get("arquivos", [])}
+                publicados = {(tipo, ed["mes"], ed["revisado"], url)
+                              for tipo, ed in d.items() for url in ed["urls"]}
+                if publicados == atuais:
+                    continue
             if f == "goinfra" and edicao_atual(man, f) == {k: (v[0][2] if v else None)
                                                            for k, v in d.items() if isinstance(v, list)}:
                 continue
             man[f] = FONTES[f][1](str(DL))
             man.pop(f + "_erro", None)
-            if json.dumps(edicao_atual(man, f), sort_keys=True) != antes:
+            if f == "sicro" or json.dumps(edicao_atual(man, f), sort_keys=True) != antes:
                 novidades.append((f, edicao_atual(man, f)))
         except Exception as e:
             erros.append((f, repr(e)[:200]))

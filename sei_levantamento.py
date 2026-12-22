@@ -79,7 +79,8 @@ def _secao_linha(ws, r, c, largura=3):
     diâmetro noutra (João Leite rede 1: V = 3, X = 0,90)."""
     vals = [ws.cell(r, k).value for k in range(c, c + largura + 1)]
     for v in vals:
-        if isinstance(v, str) and re.search(r"\d", v):
+        if (isinstance(v, str) and re.search(r"\d", v)      # "PA1" é a classe do tubo, não o diâmetro
+                and not re.fullmatch(r"(?:ca\W*)?p[abse]\W*\d", norm_rotulo(v).strip())):
             return _secao(v)
     nums = [float(v) for v in vals if isinstance(v, (int, float)) and not isinstance(v, bool)]
     if len(nums) >= 2 and nums[0] in (2, 3, 4):
@@ -103,6 +104,8 @@ def ler_notas_gap(xlsx):
         return []
     linha, _ = achar_colunas(ws, ROT_GAP)
     c_tr = cols["trecho"]
+    c_sec = cols["secao"]
+    fim_sec = min((c for c in cols.values() if c > c_sec), default=c_sec + 4)
     dados = [r for r in range(linha + 1, ws.max_row + 1)
              if norm_rotulo(ws.cell(r, c_tr).value) in ("pv", "bl", "cx", "el", "e.l.")]
     c_comp = _col_com_numero(ws, cols["comp"], dados)
@@ -122,7 +125,7 @@ def ler_notas_gap(xlsx):
         cel = lambda c: ws.cell(r, c).value if c else None
         a, b = cel(c_tr), cel(c_tr + 1)
         d, e = cel(c_tr + 3), cel(c_tr + 4)
-        secao, tipo = _secao_linha(ws, r, cols["secao"])
+        secao, tipo = _secao_linha(ws, r, c_sec, min(3, fim_sec - c_sec - 1))
         out.append({"rede": rede, "de": f"{a or ''} {b or ''}".strip(), "para": f"{d or ''} {e or ''}".strip(),
                     "logradouro": str(cel(log) or "").strip(), "comp": numero(cel(c_comp)), "secao": secao,
                     "tipo": tipo, "classe": str(cel(cols.get("classe")) or "").strip(),
@@ -415,11 +418,47 @@ def ler_quadros_pdf(pdf):
     return quadros
 
 
+def _modelo_em_metros(des):
+    """Converte o desenho feito em mm ou cm. 2026-12-22 (auditoria): a unidade declarada erra muito (38 de 158 desenhos
+    do acervo estão em metros UTM com pé, mm ou polegada, o padrão do modelo do CAD). Por isso UTM vale metro, pé e
+    polegada são ignorados e mm/cm só valem se o desenho convertido tiver tamanho de obra."""
+    from sei_dwg import faixa
+    fator = {4: 0.001, 5: 0.01}.get(des.get("unid", 0))
+    if fator is None:
+        return
+    modelo = [e for e in des["ents"] if e.get("esp") == "modelo"]
+    pts = [p for e in modelo for p in (e.get("pts") or _pts(e)) if p]
+    fx, fy = faixa([p[0] for p in pts]), faixa([p[1] for p in pts])
+    if not fx or not fy or (100_000 < fx[0] < 900_000 and 7_000_000 < fy[0] < 10_000_000):
+        return
+    if max(fx[1] - fx[0], fy[1] - fy[0]) * fator < 9.9:
+        return
+
+    def ponto(p):
+        return (p[0] * fator, p[1] * fator) if p else p
+
+    for e in modelo:
+        for k in ("p1", "p2", "c", "p"):
+            if e.get(k):
+                e[k] = ponto(e[k])
+        if e.get("pts"):
+            e["pts"] = [ponto(p) for p in e["pts"]]
+        if e.get("aneis"):
+            e["aneis"] = [[ponto(p) for p in anel] for anel in e["aneis"]]
+        for k in ("r", "h"):
+            if e.get(k):
+                e[k] *= fator
+        if e.get("area"):
+            e["area"] *= fator ** 2
+    des["unid"] = 6
+
+
 def medir_dwg(arq, camadas=None):
     arq = Path(arq)
     try:
         import sei_dwg
         des = sei_dwg.do_json(arq) if arq.suffix.lower() == ".dwg" else sei_dwg.do_dxf(arq)
+        _modelo_em_metros(des)
     except Exception as e:                              # LibreDWG falhou: o levantamento segue com o quadro
         return {"erro": f"{arq.name}: {e}"}
     cam = camadas or camadas_cad()
@@ -504,7 +543,7 @@ NOME_CLASSE = {"a_executar": "a executar", "existente": "existente", "executada"
 
 
 LEG_TITULO = r"^legendas?\s*:?$"
-LEG_OUTRA = r"esgoto|agua|eletric|gas\b|telefon|fibra|iluminac"   # legenda de interferências: não é da drenagem
+LEG_OUTRA = r"esgoto|agua(?!s?\s+pluvia(?:l|is)\b)|eletric|gas\b|telefon|fibra|iluminac"
 
 
 def titulos_legenda(des):
@@ -783,17 +822,19 @@ def _nota_cobre(sub, nota):
     """Linha da nota de recomposição de PV a PV cujo comprimento bate (2 %) com o caminho no quadro a partir do PV
     de início: o trecho está sob pavimento existente. Devolve a origem da linha ou ""."""
     por_de = {_nome_pv(t["de"]): t for t in sub}
+    pv = re.compile(r"(?i)\s*pv\s*-?\s*(\d+\w?)\b")
     for n in nota:
-        m = re.match(r"(?i)\s*pv\s*-?\s*(\d+\w?)\b", n.get("inicio") or "")
-        if not m or not str(n.get("fim") or "").strip().upper().startswith("PV") or not n.get("comp"):
+        inicio = pv.match(str(n.get("inicio") or ""))
+        fim = pv.match(str(n.get("fim") or ""))
+        if not inicio or not fim or not n.get("comp"):
             continue
-        k, soma, vistos = m[1].upper(), 0.0, set()
+        k, soma, vistos = inicio[1].upper(), 0.0, set()
         while k in por_de and k not in vistos:          # quadro com ciclo (PV 3→4 e 4→3): para em vez de travar
             vistos.add(k)
             soma += por_de[k]["comp"] or 0
-            if not diverge(soma, n["comp"]):
-                return n["origem"]
             k = _nome_pv(por_de[k]["para"])
+            if k == fim[1].upper() and not diverge(soma, n["comp"]):
+                return n["origem"]
     return ""
 
 
@@ -923,8 +964,9 @@ def levantar_ramais(redes, notas_por_grupo, pav_recs, nota_pav, restauracoes, es
         tr = medir_tronco(rede, notas)
         legendas += [dict(x, grupo=g) for x in rede.get("legenda") or []]
         av_leg += _classificar_tronco(tr, rede, rotulo, escopo)
-        for t in tr:
-            trechos_out.append({"grupo": g, "de": t["de"], "para": t["para"], "quadro": t["quadro"], "dwg": t["dwg"],
+        for indice, t in enumerate(tr):
+            trechos_out.append({"grupo": g, "indice_quadro": indice, "de": t["de"], "para": t["para"],
+                                "quadro": t["quadro"], "dwg": t["dwg"],
                                 "dif_pct": round(100 * (t["dwg"] - t["quadro"]) / t["quadro"], 2) if t["dwg"] and t["quadro"] else None,
                                 "origem": f"{orig}, eixo de centro a centro do PV; quadro: {t['origem']}",
                                 "cor": t["cor"], "classe": t["classe"], "legenda": t["legenda"],
@@ -1432,16 +1474,33 @@ def _revisao_dos_quadros(grupos, quadros_pdf, revs):
         if rq is None or rq >= rev_max:
             continue
         pares = {(_pv(t["de"]), _pv(t["para"])) for t in g["notas"]}
-        cand = [(len(pares & {(_pv(t["de"]), _pv(t["para"])) for t in q}), arq, rv, q)
-                for arq, rv, q in quadros_pdf if rv is not None and rv > rq]
-        cand = [c for c in cand if c[0] * 2 >= min(len(c[3]), len(pares))]
+        cand = {}
+        for arq, rv, pagina in quadros_pdf:
+            if rv is None or rv <= rq or (_grupo(nome) and _grupo(arq) not in ("", _grupo(nome))):
+                continue
+            comuns = pares & {(_pv(t["de"]), _pv(t["para"])) for t in pagina}
+            if comuns and len(comuns) * 2 >= min(len(pagina), len(pares)):
+                cand.setdefault((arq, rv), []).append(pagina)
         maiores = ", ".join(n for n, r in revs if r == rev_max)
         if not cand:
             div.append(_div(f"revisão: quadro rev {rq:02d} × projeto REV{rev_max:02d} — o quadro da revisão maior não "
                             f"foi lido; usado o quadro rev {rq:02d} (conferir trecho a trecho)", None, None,
                             f"{nome}; {maiores}", "revisão"))
             continue
-        _, arq, rv, q = max(cand, key=lambda c: (c[2], c[0]))
+        def prioridade(chave):
+            trechos = {(_pv(t["de"]), _pv(t["para"])) for p in cand[chave] for t in p}
+            return chave[1], len(pares & trechos)
+
+        arq, rv = max(cand, key=prioridade)
+        paginas = cand[arq, rv]
+        q = [t for pagina in paginas for t in pagina]
+        if len(paginas) > 1:
+            continuidade = all(_pv(a[-1]["para"]) == _pv(b[0]["de"]) for a, b in zip(paginas, paginas[1:]))
+            if (not continuidade or len({(_pv(t["de"]), _pv(t["para"])) for t in q}) != len(q)
+                    or len({t.get("rede") for t in g["notas"]}) > 1):
+                div.append(_div(f"revisão: mantive o quadro rev {rq:02d}. Não confirmei a continuidade das páginas "
+                                f"da revisão {rv:02d}. Confira os trechos.", None, None, f"{nome}; {arq}", "revisão"))
+                continue
         rede = g["notas"][0].get("rede", "") if g["notas"] else ""
         ant = {(_pv(t["de"]), _pv(t["para"])): t for t in g["notas"]}
         novos = []
@@ -1462,10 +1521,11 @@ def trechos_a_executar(notas, grupo, rede, decidir_executado=False):
     o orçamentista decidir incluir. Poço de ligação (`pv_ligacao`): a linha fica
     só com o PV (comprimento, BL, volumes e escoramento zerados); PV existente (`pv_existente`): a linha leva a marca
     e a 2b não conta o PV."""
-    info = {(t["de"], t["para"]): t for t in rede.get("trechos") or [] if t.get("grupo") == grupo}
+    info = {(t.get("indice_quadro"), t["de"], t["para"]): t
+            for t in rede.get("trechos") or [] if t.get("grupo") == grupo}
     out = []
-    for t in notas:
-        r = info.get((t["de"], t["para"])) or {}
+    for indice, t in enumerate(notas):
+        r = info.get((indice, t["de"], t["para"])) or info.get((None, t["de"], t["para"])) or {}
         if r.get("classe") == "executada" and decidir_executado:   # obra nova: a 2b põe a linha zerada num item
             out.append(dict(t, comp=0, bl=0, vol_esc=0, vol_reat=0, escoramento=0, fora_legenda=True,
                             comp_projeto=t.get("comp"), bl_projeto=t.get("bl") or 0,

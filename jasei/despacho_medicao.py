@@ -9,9 +9,22 @@ _SITUACOES = ("CONFORME", "CONFORME COM RESSALVAS", "PENDENTE DE SANEAMENTO", "N
 
 
 def apta_para_minuta(m):
-    return (m.get("situacao") in _SITUACOES and bool(m.get("encaminhamento"))
-            and all(isinstance(m.get(c), list) and all(isinstance(l, dict) for l in m[c])
-                    for c in ("valores", "cronologia", "signatarios", "certidoes", "art19", "pecas_contrato", "achados")))
+    campos = ("valores", "cronologia", "signatarios", "certidoes", "art19", "pecas_contrato", "achados")
+    if not all(isinstance(m.get(c), list) and all(isinstance(l, dict) for l in m[c]) for c in campos):
+        return False
+    if m.get("situacao") in ("CONFORME", "CONFORME COM RESSALVAS"):
+        itens = m.get("itens", [])
+        if not isinstance(itens, list) or any(not isinstance(i, dict) for i in itens):
+            return False
+        divergente = bool(m.get("pendencias")) or any(i.get("situacao") == "diverge" for i in itens)
+        # 2026-12-22 (auditoria): com ressalvas, a divergência pode existir, desde que o despacho a mostre no item 5.
+        if m["situacao"] == "CONFORME":
+            divergente = divergente or any(a.get("tipo") == "Pendência" for a in m["achados"])
+        elif m["achados"]:
+            divergente = False
+        if divergente:
+            return False
+    return m.get("situacao") in _SITUACOES and bool(m.get("encaminhamento"))
 
 
 def _campo(valor, vazio="–"):

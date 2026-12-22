@@ -347,30 +347,31 @@ def _decidir(tarefa, *, interativo, agora, tamanho, restricoes, reservar,
         sondas, opcionais = {}, {}
         medir = (_medicao is not None and _medicao.modo != "normal"
                  and len({chave for _, _, chave in candidatas}) >= 2)
-        for conta, modelo, chave_g in candidatas:
-            # 2026-12-09 (dono): decisões do mesmo grupo compartilham a sonda ativa e o intervalo curto.
-            if (_leitura_minima is not None or chave_g in sondas or chave_g in _SONDAS_ATIVAS
-                    or _PROXIMA_SONDA.get(chave_g, datetime.min) > agora):
-                continue
-            leitura_g = _leitura_grupo(cfg, leituras, conta, modelo, chave_g, agora)
-            # 13/12/2026 (dono): a queima só sonda ofertas com leitura válida na reta final diurna.
-            if queima_diurna and (not cotas._leitura_valida(leitura_g)
-                                  or not cotas.virada_da_queima_diurna(leitura_g, agora)):
-                continue
-            deb = _debito_pendente(chave_g, leitura_g, agora)
-            previsto = custo(modelo, tarefa, conta)
-            adiada = set() if medir else None
-            if _precisa_renovar(chave_g, leitura_g, deb, reservas_g.get(chave_g, {}),
-                                previsto, cfg, conta, agora, interativo, queima_diurna=queima_diurna,
-                                adiadas=adiada):
-                if chave_g in opcionais:  # outro modelo no mesmo grupo exige nova medição
-                    opcionais.pop(chave_g)
-                    _medicao.grupos.pop(chave_g)
-                sondas[chave_g] = (chave_g[0], conta, chave_g[2])
-            elif adiada:
-                tetos = seletor._tetos_da_oferta(leitura_g, agora, False, contas[conta])
-                _medicao.anotar(chave_g, leitura_g, tetos, previsto)
-                opcionais.setdefault(chave_g, (chave_g[0], conta, chave_g[2]))
+        with historico.usar_metadados(cfg):
+            for conta, modelo, chave_g in candidatas:
+                # 2026-12-09 (dono): decisões do mesmo grupo compartilham a sonda ativa e o intervalo curto.
+                if (_leitura_minima is not None or chave_g in sondas or chave_g in _SONDAS_ATIVAS
+                        or _PROXIMA_SONDA.get(chave_g, datetime.min) > agora):
+                    continue
+                leitura_g = _leitura_grupo(cfg, leituras, conta, modelo, chave_g, agora)
+                # 13/12/2026 (dono): a queima só sonda ofertas com leitura válida na reta final diurna.
+                if queima_diurna and (not cotas._leitura_valida(leitura_g)
+                                      or not cotas.virada_da_queima_diurna(leitura_g, agora)):
+                    continue
+                deb = _debito_pendente(chave_g, leitura_g, agora)
+                previsto = custo(modelo, tarefa, conta)
+                adiada = set() if medir else None
+                if _precisa_renovar(chave_g, leitura_g, deb, reservas_g.get(chave_g, {}),
+                                    previsto, cfg, conta, agora, interativo, queima_diurna=queima_diurna,
+                                    adiadas=adiada):
+                    if chave_g in opcionais:  # outro modelo no mesmo grupo exige nova medição
+                        opcionais.pop(chave_g)
+                        _medicao.grupos.pop(chave_g)
+                    sondas[chave_g] = (chave_g[0], conta, chave_g[2])
+                elif adiada:
+                    tetos = seletor._tetos_da_oferta(leitura_g, agora, False, contas[conta])
+                    _medicao.anotar(chave_g, leitura_g, tetos, previsto)
+                    opcionais.setdefault(chave_g, (chave_g[0], conta, chave_g[2]))
         if medir and _medicao.modo == "observar":
             sondas.update(opcionais)
         _SONDAS_ATIVAS.update(sondas)
@@ -421,23 +422,24 @@ def _decidir(tarefa, *, interativo, agora, tamanho, restricoes, reservar,
             reconciliadas[chave_g] = leitura_g
 
         reservas_g = _reservas_por_grupo()
-        d = seletor.escolher(tarefa, interativo=interativo, agora=agora, cfg=cfg, leituras=reconciliadas,
-                             inventario=inv_efetivo, custo=custo,
-                             restricoes=restricoes,
-                             reservas={c: r.copy() for c, r in _RESERVAS.items()}, reservas_grupo=reservas_g,
-                             ofertas={(conta, modelo) for conta, modelo, _ in candidatas}, contas_problema=problemas)
-        if not d["ok"]:
-            return d
-        if not reservar:
-            return d
-        conta, modelo = d["conta"], d["modelo"]
-        chave_cota = cotas.chave_grupo(cfg, conta, modelo)
-        leitura = {**(reconciliadas.get(chave_cota) or {}), "conta": conta}
-        limites = seletor._tetos_da_oferta(leitura, agora, interativo, contas[conta])
-        # 2026-12-09 (dono): só a primeira admissão de lote encerra a exigência de frescor pós-reinício.
-        if not interativo:
-            _GRUPOS_VERIFICADOS.add(chave_cota)
-        previsto = custo(modelo, tarefa, conta)
+        with historico.usar_metadados(cfg):
+            d = seletor.escolher(tarefa, interativo=interativo, agora=agora, cfg=cfg, leituras=reconciliadas,
+                                 inventario=inv_efetivo, custo=custo,
+                                 restricoes=restricoes,
+                                 reservas={c: r.copy() for c, r in _RESERVAS.items()}, reservas_grupo=reservas_g,
+                                 ofertas={(conta, modelo) for conta, modelo, _ in candidatas}, contas_problema=problemas)
+            if not d["ok"]:
+                return d
+            if not reservar:
+                return d
+            conta, modelo = d["conta"], d["modelo"]
+            chave_cota = cotas.chave_grupo(cfg, conta, modelo)
+            leitura = {**(reconciliadas.get(chave_cota) or {}), "conta": conta}
+            limites = seletor._tetos_da_oferta(leitura, agora, interativo, contas[conta])
+            # 2026-12-09 (dono): só a primeira admissão de lote encerra a exigência de frescor pós-reinício.
+            if not interativo:
+                _GRUPOS_VERIFICADOS.add(chave_cota)
+            previsto = custo(modelo, tarefa, conta)
         ident = uuid4().hex
         concorrente = False
         for item in _POR_IDENT.values():

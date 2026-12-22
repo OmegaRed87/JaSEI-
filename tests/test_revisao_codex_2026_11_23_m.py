@@ -72,6 +72,7 @@ class RevisaoCodexMTests(unittest.TestCase):
                         esperado = gravar if publica else vigente
                         if arquivo == "medicao.json" and publica:   # o pool regrava o JSON publicado (indentado)
                             lido, esperado = json.loads(lido), {"buscar": [], **json.loads(esperado)}
+                            esperado["assinatura_insumos"] = AN._assinatura_medicao(pasta)
                         self.assertEqual(lido, esperado)
 
     def test_c1_hm_usa_menor_cbr_salvo_troca_valida_ou_adocao_explicita(self):

@@ -1407,7 +1407,7 @@ def _desenhar_imagens(des, saida_base, atualizar):
     com_vp = bool(viewports(des))
     for esp, folha in folhas.items():
         pf = pontos_da_folha(des, esp)
-        if len(pf) <= 4:  # preserva o resumo de folhas vazias ou quase vazias
+        if len(pf) <= 4 and not viewports(des, esp):
             if atualizar:
                 atualizar(feitos, folha, "só texto (sem desenho para imagem; os textos estão em [folha:…])")
             continue

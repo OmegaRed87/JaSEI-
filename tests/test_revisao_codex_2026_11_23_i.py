@@ -45,6 +45,7 @@ class TestRevisao14(unittest.TestCase):
                 pasta = Path(tmp)
                 anterior = {"profundidade": "completa", "pedido": "Pedido anterior", "pendencias": []}
                 nova = cartao(pedido="Pedido atualizado")
+                gravar(pasta, "dados.json", {"numero": NUMERO})
                 analise = gravar(pasta, "analise.json", anterior)
                 entrada = gravar(pasta, "calculos_entrada.json", {"pavimento": []})
                 cache = pasta / "conferencia_calculos.xlsx"

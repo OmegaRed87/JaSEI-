@@ -23,6 +23,7 @@ class TestAtivar(TestCase):
         self.fila = Mock()
         self.fila.habilitado.return_value = True
         self.fila.atividade_servico.return_value = ({}, False)
+        self.enterContext(patch.object(cli, "_manutencao"))
         self.ctl = self.enterContext(patch.object(cli, "_systemctl"))
         self.ctl.return_value = self.servico()
         self.enterContext(patch.object(cli.time, "sleep", side_effect=AssertionError("espera inesperada")))

@@ -13,6 +13,7 @@ Os tiles ficam em cache_mapa/ (política de uso do OSM: identificação no User-
 Uso:  python sei_mapa.py 26.24.000002569-4     → mostra a localização achada e a fonte
 """
 from sei_arquivo import gravar_atomico
+from sei_visibilidade import DADOS_PESSOAIS, NUMERO_SEI
 import json
 import math
 import os
@@ -50,7 +51,7 @@ GEO_PAR = re.compile(rf"coordenadas?\s+geogr[áa]ficas?\s*:?\s*{NUM}\s*[,;/ ]\s*
 GEO_LAT = re.compile(rf"latitude\s*:?\s*{NUM}", re.I)
 GEO_LON = re.compile(rf"longitude\s*:?\s*{NUM}", re.I)
 UTM_E = re.compile(r"\bE\s*[=:]\s*(6\d{2}[.\s]?\d{3}(?:[.,]\d+)?)")
-UTM_N = re.compile(r"\bN\s*[=:]\s*(81\d[.\s]?\d{3}[.\s]?\d{0,1}(?:[.,]\d+)?)")
+UTM_N = re.compile(r"\bN\s*[=:]\s*(8[.\s]?1\d{2}[.\s]?\d{3}(?:[.,]\d+)?)")
 
 
 def _f(txt):
@@ -69,9 +70,12 @@ def _f_utm(txt):
     if "," in t:                                  # vírgula decimal: os pontos são milhar
         return float(t.replace(".", "").replace(",", "."))
     partes = t.split(".")
-    if len(partes) > 2:                           # 686.300.000 → milhar + decimal
+    if len(partes) > 2:
+        # 2026-12-22 (auditoria): "8.163.625" (Norte agrupado sem vírgula) é milhar, não decimal.
+        if len(partes) == 3 and len(partes[0]) == 1 and len(partes[1]) == 3 and len(partes[2]) == 3:
+            return float("".join(partes))
         return float("".join(partes[:-1]) + "." + partes[-1])
-    if len(partes) == 2 and len(partes[1]) == 3:  # 686.300 é milhar, não 686 vírgula 3
+    if len(partes) == 2 and len(partes[0]) <= 3 and len(partes[1]) == 3:  # 686.300 é milhar, não 686 vírgula 3
         return float("".join(partes))
     return float(t)
 
@@ -134,6 +138,8 @@ def geocodificar(consulta):
 
 
 def _geocodificar(consulta):
+    if not _consulta_valida(consulta):
+        return None
     cache = _ler(ARQ_GEOCODE)
     chave = re.sub(r"\s+", " ", consulta.strip().lower())
     if chave in cache:
@@ -188,37 +194,111 @@ def variantes(c):
     return saida
 
 
+_DOC_PROIBIDO = re.compile(
+    r"\b(?:CNPJ|CNH|CREA|CAU|OAB|SEI|processo|contrato|of[ií]cio|despacho|protocolo|documento|requerimento|"
+    r"decreto|portaria|lei|cpf|rg|matr[ií]cula|siape|telefone|celular|e-?mail|cid|laudo)\b"
+    r"|\d{2}\.\d{3}\.\d{3}/\d{4}-\d{2}|\d{3}\s+\d{3}\s+\d{3}[\s-]*\d{2}|\d{6,}|[\[\]()]",
+    re.I,
+)
+_PAL = r"[A-ZÁÉÍÓÚÂÊÔÃÕÇ][\wÀ-ú-]*"
+_CON = r"(?:d[aeo]s?\s+|D[AEO]S?\s+|e\s+)"
+_SUF = r"(?:\s+(?:[IVX]+|\d{1,3}))?"
+_LOGRADOURO_EXATO = re.compile(
+    r"^(?i:Rua|R\.|Avenida|Av\.|Alameda|Al\.|Travessa|Tv\.|Rodovia|Rod\.|Estrada|Pra[çc]a|Viela|Marginal)"
+    rf"\s+(?:[A-Za-z]{{1,3}}-?\d{{1,4}}|\d{{1,4}}º?(?:\s+{_CON}{_PAL})?|{_PAL}(?:\s+{_CON}?{_PAL}){{0,4}}){_SUF}$"
+)
+_BAIRRO_EXATO = re.compile(
+    r"^(?i:Setor|St\.|Jardim|Jd\.|Jds\.|Residencial|Res\.|Vila|Parque|Pq\.|Conjunto|Loteamento|Bairro|Ch[áa]cara|Condom[íi]nio)"
+    rf"\s+{_PAL}(?:\s+{_CON}?{_PAL}){{0,4}}{_SUF}$"
+)
+
+
+def _texto_proibido(t):
+    return bool(DADOS_PESSOAIS.search(t) or NUMERO_SEI.search(t) or _DOC_PROIBIDO.search(t))
+
+
+def _limpar_componente(c):
+    c = re.sub(r"\s*\bCEP\b.*$", "", c, flags=re.I)
+    return re.sub(r"\s+", " ", re.sub(r"\bAPM\s*\d+\b|\bQd\.?\s*\w+|\bLt\.?\s*\w+|\s[–-](?=\s*[–-])|[–-]\s*$", " ", c)).strip(" ,-–")
+
+
+def _componente_reconhecido(p):
+    p = _limpar_componente(p)
+    if not p or _texto_proibido(p):
+        return None
+    if _LOGRADOURO_EXATO.fullmatch(p) or _BAIRRO_EXATO.fullmatch(p):
+        return p
+    if p.isupper():
+        pt = " ".join(w.lower() if w in ("DE", "DA", "DO", "DOS", "DAS", "E") else (
+            w if re.fullmatch(r"[IVX]+|[A-Z]{1,3}-?\d+", w) else w.capitalize()) for w in p.split())
+        if _LOGRADOURO_EXATO.fullmatch(pt) or _BAIRRO_EXATO.fullmatch(pt):
+            return p
+    return None
+
+
+def _consulta_valida(c):
+    if not isinstance(c, str):
+        return False
+    c = c.strip()
+    if not 3 <= len(c) <= 120 or SEDE_SEINFRA.search(c) or _texto_proibido(c):
+        return False
+    partes = [x.strip() for x in c.split(",")]
+    return 1 <= len(partes) <= 2 and all(_componente_reconhecido(x) for x in partes)
+
+
+def _processo_restrito(numero):
+    try:
+        pasta = R.achar_pasta(numero)
+        reg = R.ler_json(pasta / "dados.json") if pasta else {}
+        estado = R.estado_do_processo(numero)
+        return bool(reg.get("acesso_restrito") or reg.get("restrito")
+                    or estado.get("acesso_coletado") == "restrito")
+    except Exception:
+        return True
+
+
 def consultas_do_texto(texto):
     """Endereços para geocodificar, do mais preciso ao mais geral, sem o endereço da sede da SEINFRA."""
     vistos, saida = set(), []
 
     def por(c):
-        c = re.sub(r"\s+", " ", re.sub(r"\bAPM\s*\d+\b|\bQd\.?\s*\w+|\bLt\.?\s*\w+|\s[–-](?=\s*[–-])|[–-]\s*$", " ", c)).strip(" ,-–")
-        if not 3 <= len(c) <= 120 or SEDE_SEINFRA.search(c):
+        # 2026-12-22 (auditoria): só componentes reconhecidos de endereço vão ao geocodificador.
+        if not _consulta_valida(c):
             return
         for v in variantes(c):
-            if v.lower() not in vistos:
+            if _consulta_valida(v) and v.lower() not in vistos:
                 vistos.add(v.lower())
                 saida.append(v)
     for pad in LOCAL:
         for m in pad.finditer(texto):
             trecho = m[1]
-            partes = [p.strip() for p in re.split(r"\s+[-–]\s+", trecho) if p.strip()]
-            bairros = [p for p in partes if BAIRRO.match(p) or BAIRRO.match(p.title())]
-            ruas = [re.split(r"\s+c/\s*|\s+com\s+", p, flags=re.I)[0] for p in partes if re.match(r"(rua|av|avenida|alameda)\b", p, re.I)]
+            partes = [p.strip() for p in re.split(r"\s+[-–]\s+|\s*,\s*", trecho) if p.strip()]
+            bairros, ruas = [], []
+            for p in partes:
+                if re.match(r"(?:rua|r\.|av|avenida|alameda|al\.|travessa|tv\.|rodovia|rod\.|estrada|pra[çc]a|viela|marginal)\b", p, re.I):
+                    cand = _componente_reconhecido(re.split(r"\s+c/\s*|\s+com\s+", p, flags=re.I)[0])
+                    if cand and (_LOGRADOURO_EXATO.fullmatch(cand) or cand.isupper()):
+                        ruas.append(cand)
+                else:
+                    cand = _componente_reconhecido(p)
+                    if cand:
+                        bairros.append(cand)
             for r_ in ruas:
                 for b_ in bairros:
                     por(f"{r_}, {b_}")
             for b_ in bairros:
                 por(b_)
-            por(trecho)
+            for r_ in ruas:
+                por(r_)
     for m in BAIRRO.finditer(texto):
-        por(m[1])
+        cand = _componente_reconhecido(m[1])
+        if cand:
+            por(cand)
     return saida[:10]
 
 
 # ------------------------------------------------------------ localização de um processo
-def localizar(numero, textos, rotulo="", extras=()):
+def localizar(numero, textos, rotulo="", extras=(), *, restrito=None):
     """{"lat", "lon", "fonte", "rotulo"} do empreendimento ou None. textos: [(nome, texto)], o Termo primeiro."""
     manual = _ler(ARQ_MANUAL).get(R.formatar_numero(numero)) or _ler(ARQ_MANUAL).get(numero)
     if manual and "lat" in manual and "lon" in manual:
@@ -228,13 +308,19 @@ def localizar(numero, textos, rotulo="", extras=()):
         c = coordenadas_do_texto(txt)
         if c:
             return {"lat": c[0], "lon": c[1], "fonte": f"{c[2]} ({nome})", "rotulo": rotulo}
+    if restrito is None:
+        restrito = _processo_restrito(numero)
+    if restrito:
+        return None
     for nome, txt in textos[:2]:                       # endereço: só o Termo e o pedido (o resto traz muito endereço solto)
         for q in consultas_do_texto(txt):
             g = geocodificar(q)
             if g:
                 return {"lat": g[0], "lon": g[1], "fonte": f"endereço geocodificado no OpenStreetMap: “{q}”", "rotulo": rotulo or q}
     for q in extras:                                   # bairros e endereços do mapa de processos (sem a sede da SEINFRA)
-        for v in ([] if SEDE_SEINFRA.search(q) else variantes(q)):
+        for v in ([] if not _consulta_valida(q) else variantes(q)):
+            if not _consulta_valida(v):
+                continue
             g = geocodificar(v)
             if g:
                 return {"lat": g[0], "lon": g[1], "fonte": f"bairro geocodificado no OpenStreetMap: “{v}” (aproximado)",

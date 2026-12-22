@@ -57,7 +57,7 @@ def _pasta_estado():
 
 
 def _registro():
-    return R.ler_json(_pasta_estado() / "registro.json")
+    return R.ler_json_objeto(_pasta_estado() / "registro.json", opcional=True)
 
 
 def _chave(origem, ordem_sei, destino):
@@ -66,7 +66,7 @@ def _chave(origem, ordem_sei, destino):
 
 def _gravar_etapa(chave, **campos):
     arq = _pasta_estado() / "registro.json"
-    reg = R.ler_json(arq)
+    reg = _registro()
     reg[chave] = {**reg.get(chave, {}), **campos}
     N._gravar_json_atomico(arq, reg, modo=0o600)
 
@@ -119,7 +119,11 @@ def proposta(numero):
     if not any(destino in _texto_doc(pasta, x) for x in [ordem, *citados]):
         return None, f"o número {destino} não aparece no ato nem nos documentos que ele cita"
     chave = _chave(numero, ordem_sei, destino)
-    feito = _registro().get(chave, {})
+    try:
+        feito = _registro().get(chave, {})
+    except (OSError, ValueError) as erro:
+        N.evento("erro", onde="registro da juntada", erro=repr(erro)[:300])
+        return None, "não consegui ler o registro da juntada. Avise o administrador"
     minuta = _minuta_da_juntada(chave)
     if feito.get("vinculo") and minuta and minuta.get("texto"):
         return None, "a juntada já foi feita pelo robô"
@@ -205,10 +209,16 @@ def _teclado(token, s):
     return {"inline_keyboard": linhas}
 
 
+def _pode_ver_ambos(chat, s):
+    return US.pode_ver_processo(chat, s["origem"]) and US.pode_ver_processo(chat, s["destino"])
+
+
 def _abrir(digitos, chat):
     p, motivo = proposta(digitos)
     if not p:
         return N.enviar(f"🔗 Sem juntada a fazer: {N.h_(motivo)}.", html=True)
+    if not _pode_ver_ambos(chat, p):
+        return N.enviar(US.NEGADO_RESTRITO)
     token = uuid.uuid4().hex
     s = {**p, "token": token, "chat": chat, "expira": (datetime.now() + VALIDADE).isoformat(timespec="seconds"),
          "selecionados": [] if p["escolher"] else [x["sei"] for x in p["documentos"]]}
@@ -238,6 +248,8 @@ def tratar_botao(dado, msg_id=None):
     s, arq, erro = _pendente(token, chat)
     if not s:
         return N.enviar(erro)
+    if not _pode_ver_ambos(chat, s):
+        return N.enviar(US.NEGADO_RESTRITO)
     if acao == "sel" and s["escolher"] and indice.isdigit() and int(indice) < len(s["documentos"]):
         sei = s["documentos"][int(indice)]["sei"]
         s["selecionados"] = ([x for x in s["selecionados"] if x != sei] if sei in s["selecionados"]
@@ -301,9 +313,11 @@ def _executar(s, painel):
     try:
         if not US.pode_juntar(chat, sei_unidades.ativa()):
             return painel.concluir("A juntada é confirmada pelo administrador ou pela chefia da caixa.", "🔒")
-        feito = _registro().get(chave, {})
-        tipo = (feito.get("vinculo") or {}).get("tipo_destino", "")
-        if not feito.get("vinculo"):
+        if not _pode_ver_ambos(chat, s):
+            return painel.concluir(US.NEGADO_RESTRITO, "🔒")
+        vinculo = _registro().get(chave, {}).get("vinculo")
+        retomada = bool(vinculo)
+        if not retomada:
             tarefa = N.tarefa_atual()
             if N.KILL["ativo"] or not tarefa.ocupar("juntada por relacionamento", painel, chrome=True):
                 return painel.concluir(N.MSG_TRAVADO if N.KILL["ativo"] else N.msg_ocupado(), "⏳")
@@ -315,22 +329,30 @@ def _executar(s, painel):
                      ja_existia=bool(r.get("ja_existia")), incerto=bool(r.get("incerto")), por=US.nome_de(chat))
             if not r.get("ok"):
                 return painel.concluir(N.h_(r.get("mensagem") or "O relacionamento não foi feito."), "⚠️")
-            tipo = r.get("tipo_destino", "")
-            agora = datetime.now().isoformat(timespec="minutes")
-            _gravar_etapa(chave, vinculo={"em": agora, "por": US.nome_de(chat), "tipo_destino": tipo,
-                                          "ja_existia": bool(r.get("ja_existia"))})
-            registro = {"juntada_aplicada": {"valor": {"destino": s["destino"], "tipo_destino": tipo,
-                                                       "ordem_sei": s["ordem_sei"], "documentos": s["selecionados"]},
-                                             "em": agora, "por": US.nome_de(chat)}}
-            arq = R.arquivo_distribuicao(s["origem"])
-            with RT.trava_campos_da_analise(s["origem"]):
-                N._gravar_json_atomico(arq, {**R.ler_json(arq), **registro}, modo=0o600)
-                pasta = R.achar_pasta(s["origem"])
-                arq_a = pasta / "analise.json" if pasta else None
-                if arq_a and arq_a.is_file():
-                    a = json.loads(arq_a.read_text(encoding="utf-8"))
-                    a.update(registro)
-                    N._gravar_json_atomico(arq_a, a, indent=2)
+            vinculo = {"em": datetime.now().isoformat(timespec="minutes"), "por": US.nome_de(chat),
+                       "tipo_destino": r.get("tipo_destino", ""), "ja_existia": bool(r.get("ja_existia")),
+                       "destino": s["destino"], "ordem_sei": s["ordem_sei"], "documentos": s["selecionados"]}
+            _gravar_etapa(chave, vinculo=vinculo)
+        tipo = vinculo.get("tipo_destino", "")
+        valor = {"destino": s["destino"], "tipo_destino": tipo, "ordem_sei": s["ordem_sei"],
+                 "documentos": vinculo.get("documentos", s["selecionados"])}
+        aplicada = {"valor": valor, "em": vinculo.get("em", ""), "por": vinculo.get("por", "")}
+        arq = R.arquivo_distribuicao(s["origem"])
+        with RT.trava_campos_da_analise(s["origem"]):
+            dist = R.ler_json_objeto(arq, opcional=True)
+            anterior = dist.get("juntada_aplicada") or {}
+            valor_anterior = anterior.get("valor") or {}
+            if retomada and all(valor_anterior.get(k) == s[k] for k in ("ordem_sei", "destino")):
+                aplicada = anterior
+            else:
+                N._gravar_json_atomico(arq, {**dist, "juntada_aplicada": aplicada}, modo=0o600)
+            pasta = R.achar_pasta(s["origem"])
+            if pasta and (pasta / "analise.json").is_file():
+                arq_a = pasta / "analise.json"
+                a = R.ler_json_objeto(arq_a)
+                if a.get("juntada_aplicada") != aplicada:
+                    N._gravar_json_atomico(arq_a, {**a, "juntada_aplicada": aplicada}, indent=2)
+        if not retomada:
             painel.concluir(N.h_(r.get("mensagem", "Relacionado.")) + "\n📝 A seguir, redijo o despacho para você conferir.", "✅")
         else:
             painel.concluir("O relacionamento já estava feito. 📝 Redijo agora só o despacho.", "✅")

@@ -48,7 +48,9 @@ FILTROS_LONGOS = {}             # filtros que não cabem nos 64 bytes do botão
 def codificar_filtro(filtro):
     if len(filtro.encode()) <= 44:
         return filtro
-    chave = "#" + D.hashlib_curto(filtro)         # estável entre reinícios: botão antigo abre o mesmo filtro
+    chave = "#" + D.hashlib_curto(filtro)
+    if chave not in FILTROS_LONGOS and len(FILTROS_LONGOS) >= 128:
+        FILTROS_LONGOS.pop(next(iter(FILTROS_LONGOS)), None)
     FILTROS_LONGOS[chave] = filtro
     return chave
 
@@ -112,6 +114,8 @@ def cmd_caixa(texto, msg_id=None, pagina=1, menu_filtros=False):
         N.enviar(US.MSG_SEM_CAIXA)
         return
     filtro = texto.split(maxsplit=1)[1] if len(texto.split()) > 1 else ""
+    if msg_id and re.fullmatch(r"#[0-9a-f]{10}", filtro):
+        return N.editar(msg_id, "Essa pesquisa expirou. Faça a busca de novo em /caixa.")
     filtro = " ".join(t for t in filtro.split() if t.lower() != "tudo")     # "tudo" = todas as páginas
     try:
         r = N.modulo_resumo().caixa_pagina(filtro, pagina, eu=US.quem_sou(N.chat_atual()),
@@ -532,7 +536,8 @@ def pasta_mais_recente():
 
 
 def gerar_planilha_silenciosa():
-    subprocess.run([N.PY, "sei_planilha.py"], cwd=N.BASE, env=N.env_unidade(), capture_output=True, text=True, timeout=600)
+    return subprocess.run([N.PY, "sei_planilha.py"], cwd=N.BASE, env=N.env_unidade(),
+                          capture_output=True, text=True, timeout=600).returncode
 
 
 def detalhe_erro(texto, *, chat=None):
@@ -586,7 +591,8 @@ def gerar_e_enviar_demandas():
     with tempfile.TemporaryDirectory(prefix="jasei-demandas-") as pasta:
         diretorio = Path(pasta)
         try:
-            ok = sei_planilha.main(pode_ver=US.filtro_exportacao(chat), diretorio=diretorio, argv=[], demandas=True) == 0
+            filtro = US.filtro_exportacao(chat)
+            ok = sei_planilha.main(pode_ver=filtro, diretorio=diretorio, argv=[], demandas=True) == 0
         except Exception as e:
             ok = False
             print(f"planilha de demandas: {e}")
@@ -594,6 +600,13 @@ def gerar_e_enviar_demandas():
         if not ok or planilha is None:
             N.enviar("⚠️ Não consegui gerar a planilha de demandas por servidor. Tente de novo em alguns minutos.")
             return
+        try:
+            autorizado = US.pode_ver_demandas(chat, sigla) and (
+                chat == N.CHAT_ID or filtro.visiveis <= US.filtro_exportacao(chat).visiveis)
+        except (OSError, ValueError):
+            autorizado = False
+        if not autorizado:
+            return N.enviar("🔒 Seu acesso aos dados da caixa mudou durante a geração. Solicite a planilha novamente.")
         N.enviar_arquivo(planilha, f"👥 Demandas por servidor · caixa {sigla} · atribuições da leitura de "
                                    f"{quando_texto(quando) if quando else 'data desconhecida'}")
 
@@ -1574,7 +1587,9 @@ def cmd_status(_="", msg_id=None):
     linhas.append("🔑 <b>SEI</b>\n")
     linhas.append("• Navegador do SEI: " + ("fechado" if chrome_fechado else
                                             f"aberto ({'em segundo plano' if SC.modo_chrome() == 'oculto' else 'em janela'})"))
-    if N.tarefa.ocupada():
+    if N.KILL["ativo"]:
+        linhas.append("• Login no SEI: verificação suspensa até a liberação")
+    elif N.tarefa.ocupada():
         linhas.append("• Login no SEI: em uso pela tarefa em andamento")
     elif completo:
         recente = SC.SESSAO.get("codigo") is not None and time.time() - SC.SESSAO.get("ts", 0) < 300
@@ -1699,19 +1714,36 @@ ARQ_KILL = N.BASE / "estado" / "_kill.json"
 TRAVADO = "TRAVADO: 🛑 O administrador interrompeu o Já SEI! As tarefas com IA e o acesso ao SEI ficam parados até a liberação."
 
 
+def _ler_kill():
+    from sei_resumo import ler_json_objeto
+
+    try:
+        dados = ler_json_objeto(ARQ_KILL)
+    except FileNotFoundError:
+        return {}
+    if not isinstance(dados.get("ativo"), bool) or not isinstance(dados.get("desde", ""), str):
+        raise ValueError("_kill.json inválido")
+    return dados
+
+
 def carregar_kill():
     try:
-        N.KILL.update(json.loads(ARQ_KILL.read_text(encoding="utf-8")))
-    except Exception:
-        pass
+        N.KILL.update(_ler_kill())
+    except (OSError, ValueError) as erro:
+        N.KILL.update(ativo=True, desde=datetime.now().isoformat(timespec="minutes"), quem="")
+        N.evento("erro", etapa="carregar_kill", erro=str(erro))
 
 
-def gravar_kill():
-    try:
+def gravar_kill(dados=None):
+    try:                                         # ordem expressa do administrador: grava mesmo sobre arquivo ilegível
         ARQ_KILL.parent.mkdir(parents=True, exist_ok=True)
-        N._gravar_json_atomico(ARQ_KILL, N.KILL)
-    except Exception as e:
-        print(f"(kill switch: {e})")
+        N._gravar_json_atomico(ARQ_KILL, N.KILL if dados is None else dados)
+    except (OSError, ValueError) as erro:
+        N.evento("erro", etapa="gravar_kill", erro=str(erro))
+        N.enviar("⚠️ Não consegui salvar o bloqueio do Já SEI! Confira o arquivo _kill.json antes de reiniciar.",
+                 chat=N.CHAT_ID)
+        return False
+    return True
 
 
 def processos_filhos():
@@ -1813,8 +1845,10 @@ def liberar_kill():
     if not N.KILL["ativo"]:
         N.enviar("O Já SEI! não está travado; não há nada a liberar.", chat=N.CHAT_ID)
         return
-    N.KILL.update(ativo=False, desde="", quem="")
-    gravar_kill()
+    liberado = dict(N.KILL, ativo=False, desde="", quem="")
+    if gravar_kill(liberado) is False:
+        return
+    N.KILL.update(liberado)
     N.tarefa.parar, RT.MINUC["parar"], D.DOM["parar"] = False, False, False
     RT.FUNDO.pop("parado", None)
     N.evento("kill", etapa="liberar")

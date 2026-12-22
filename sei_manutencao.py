@@ -171,20 +171,57 @@ def candidatos_limpeza(agora=None):
     # novo do mesmo processo também tem; a última cópia de cada processo (a do estado) fica inteira
     corte = (agora - timedelta(days=LIMPEZA_COPIAS_DIAS)).strftime("%Y-%m-%d")
     for r in raizes:
-        tem_mais_novo = set()                    # (processo, item) já visto num dia mais novo
+        # 2026-12-22 (auditoria): preserva a pasta do estado e só aceita coleta publicada e completa como substituta.
+        vigentes, protegidos = set(), set()
+        for est_arq in (r / "estado").glob("*.json"):
+            if est_arq.name.startswith("_"):
+                continue
+            est = ler_json(est_arq, None)
+            if not isinstance(est, dict):
+                protegidos.add(re.sub(r"\D", "", est_arq.stem) or est_arq.stem)
+                continue
+            if est.get("pasta"):
+                try:
+                    vigentes.add(Path(est["pasta"]).resolve())
+                except OSError:
+                    protegidos.add(re.sub(r"\D", "", est_arq.stem) or est_arq.stem)
+        tem_mais_novo = set()                    # (processo, item) já visto num dia mais novo publicado
+        mais_novo_docs = {}                      # processo -> arquivos em documentos/ de coleta publicada
         for dia in sorted((r / "caixa").glob("????-??-??"), reverse=True):
             if not dia.is_dir() or dia.is_symlink():
                 continue
             for proc in dia.iterdir():
                 if not proc.is_dir() or proc.is_symlink() or not proc.name[:1].isdigit():
                     continue
+                publicada = (proc / "dados.json").is_file()   # gravado por último: sem ele, a coleta foi interrompida
+                chave_proc = re.sub(r"\D", "", proc.name) or proc.name
+                try:
+                    eh_vigente = chave_proc in protegidos or proc.resolve() in vigentes
+                except OSError:
+                    eh_vigente = True
                 for item in COPIAS_PESADAS:
                     alvo = proc / item
                     if not alvo.exists() or alvo.is_symlink():
                         continue
-                    if dia.name < corte and (proc.name, item) in tem_mais_novo:
-                        saida.append(("cópias antigas repetidas nas fotos diárias da caixa", alvo))
-                    tem_mais_novo.add((proc.name, item))
+                    if item == "documentos":
+                        if not alvo.is_dir():
+                            continue
+                        try:
+                            entradas = list(alvo.iterdir())
+                        except OSError:
+                            continue
+                        tem_sub = any(e.is_dir() or e.is_symlink() for e in entradas)
+                        arqs = {e.name for e in entradas if e.is_file() and not e.is_symlink()}
+                        if (dia.name < corte and not eh_vigente and not tem_sub
+                                and proc.name in mais_novo_docs and arqs <= mais_novo_docs[proc.name]):
+                            saida.append(("cópias antigas repetidas nas fotos diárias da caixa", alvo))
+                        if publicada and not tem_sub:
+                            mais_novo_docs.setdefault(proc.name, set()).update(arqs)
+                    else:
+                        if dia.name < corte and not eh_vigente and (proc.name, item) in tem_mais_novo:
+                            saida.append(("cópias antigas repetidas nas fotos diárias da caixa", alvo))
+                        if publicada:
+                            tem_mais_novo.add((proc.name, item))
 
     # 2026-11-15 (revisão 2): anexo de documento de processo ainda na caixa de alguma unidade não sai pela idade
     # (o processo parado não reabre o documento e a data não se renovava). Mesma regra do cache_pdf: só "em_caixa"
@@ -278,7 +315,8 @@ def estado_ilegivel():
     ruins = []
     for arq in [a for e in [BASE / "estado", *(BASE / "unidades").glob("*/estado")]
                                       for a in e.glob("*.json")]:
-        if ler_json(arq, None) is None and arq.stat().st_size:
+        # 2026-12-22 (auditoria): arquivo JSON de estado com zero bytes também é ilegível.
+        if ler_json(arq, None) is None:
             ruins.append(arq.name)
     return ruins
 

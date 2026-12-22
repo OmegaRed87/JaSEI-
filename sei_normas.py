@@ -223,15 +223,21 @@ _ROMANOS = {i: r for i, r in enumerate(
     "XXIX XXX XXXI XXXII XXXIII XXXIV XXXV XXXVI XXXVII XXXVIII XXXIX".split())}
 
 
+_TOK_DETALHE = re.compile(
+    r"§\s*(\d+)|par[áa]grafo\s+[úu]nico|al[íi]nea\s+([a-z])\b|\b([a-z])\)|\b((?-i:[IVXLC]{1,6}))\b",
+    re.I,
+)
+
+
 def selecionar(linhas, detalhe=""):
     """Índices das linhas pedidas no detalhe ("V, alínea c", "§ 2º", "II e IV"). A alínea vale para o inciso
     citado antes dela (há uma alínea "c" em cada inciso). Sem detalhe: as primeiras linhas do artigo."""
     if not linhas:
         return []
     eh_inciso = lambda l: re.match(r"[IVXLC]{1,6}\s*[-–]", l)
-    idx, inciso_atual = [0], None
-    for tok in re.finditer(r"§\s*(\d+)|par[áa]grafo\s+[úu]nico|al[íi]nea\s+([a-z])\b|\b([a-z])\)|\b((?-i:[IVXLC]{1,6}))\b",
-                           _expande(detalhe), re.I):
+    idx, inciso_atual, pediu = [0], None, False
+    for tok in _TOK_DETALHE.finditer(_expande(detalhe)):
+        pediu = True
         par, al1, al2, inc = tok.group(1), tok.group(2), tok.group(3), tok.group(4)
         if inc:
             i = next((k for k, l in enumerate(linhas) if k and re.match(rf"{inc}\s*[-–]", l)), None)
@@ -239,7 +245,8 @@ def selecionar(linhas, detalhe=""):
                 idx.append(i)
                 inciso_atual = i
         elif par:
-            idx += [k for k, l in enumerate(linhas) if k and re.match(rf"§\s*{par}\b", l)][:1]
+            # 2026-12-22 (auditoria): no regex Unicode do Python não há \b entre dígito e "º".
+            idx += [k for k, l in enumerate(linhas) if k and re.match(rf"§\s*{par}(?!\d)[º°]?", l)][:1]
         elif al1 or al2:
             letra_al = (al1 or al2).lower()
             ini = inciso_atual + 1 if inciso_atual is not None else 1
@@ -251,16 +258,24 @@ def selecionar(linhas, detalhe=""):
                     break
         else:
             idx += [k for k, l in enumerate(linhas) if k and re.match(r"Par[áa]grafo\s+[úu]nico", l, re.I)][:1]
-    if len(idx) == 1:
+    if len(idx) == 1 and not pediu:
         idx += list(range(1, min(len(linhas), 6)))
     return sorted(set(idx))
+
+
+def _formatar_artigo(linhas, idx, detalhe, limite):
+    if not linhas:
+        return ""
+    final = "\n".join(linhas[i] for i in idx)
+    if len(idx) == 1 and _TOK_DETALHE.search(_expande(detalhe)):
+        final += "\n[dispositivo citado não encontrado no arquivo]"
+    return final[:limite] + ("…" if len(final) > limite else "")
 
 
 def texto_do_artigo(rel, numero, letra="", detalhe=""):
     """Caput do artigo e, se citado, o inciso/parágrafo/alínea. Devolve '' se não achar."""
     linhas = linhas_do_artigo(rel, numero, letra)
-    final = "\n".join(linhas[i] for i in selecionar(linhas, detalhe))
-    return final[:1800] + ("…" if len(final) > 1800 else "")
+    return _formatar_artigo(linhas, selecionar(linhas, detalhe), detalhe, 1800)
 
 
 def texto_do_item(rel, item, inc=""):
@@ -429,8 +444,7 @@ def citacoes_agrupadas(texto, limite=12):
                 num, letra = chave
                 linhas = linhas_do_artigo(rel, num, letra)
                 idx = sorted(set(i for d in (info["dets"] or [""]) for i in selecionar(linhas, d)))
-                corpo = "\n".join(linhas[i] for i in idx)
-                corpo = corpo[:2400] + ("…" if len(corpo) > 2400 else "")
+                corpo = _formatar_artigo(linhas, idx, "; ".join(info["dets"]), 2400)
                 ref = f"art. {num}{'º' if int(num) < 10 else ''}{('-' + letra) if letra else ''}"
                 dets = _junta_detalhes(info["dets"])
                 disp.append({"referencia": ref + (f", {dets}" if dets else ""), "texto": corpo})

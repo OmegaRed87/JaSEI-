@@ -5,6 +5,7 @@ import hashlib
 import re
 import threading
 
+from jasei import antigravity as AG
 from jasei import contas_claude as CC
 from jasei import nucleo as N
 from jasei import usuarios as US
@@ -365,10 +366,20 @@ def _aprovar_novo_em_camada(h_novo: str, camada: str, msg_id) -> None:
     chave = _chave_nova(id_cli, cfg)
     entry = {"fabricante": fab, "id_cli": id_cli, "ligado": True}
     if fab == "gemini":
-        entry["grupo"] = "Claude and GPT models" if id_cli.lower().startswith(("claude ", "gpt ", "gpt-")) else "Gemini Models"
+        entry["grupo"] = AG.grupo_uso_modelo(id_cli)
     cfg["modelos"][chave] = entry
     if chave not in cfg["camadas"][camada]:
         cfg["camadas"][camada].append(chave)
+    # 2026-12-22 (auditoria): inclui o modelo aprovado nas listas explícitas das contas que o anunciaram.
+    contas_inv = (inv or {}).get("contas") or {}
+    for conta, dados_c in (cfg.get("contas") or {}).items():
+        if not isinstance(dados_c, dict) or dados_c.get("fabricante") != fab:
+            continue
+        modelos_c = dados_c.get("modelos")
+        reg_inv = contas_inv.get(conta) if isinstance(contas_inv, dict) else None
+        ids_inv = reg_inv.get("modelos") if isinstance(reg_inv, dict) else None
+        if isinstance(modelos_c, list) and isinstance(ids_inv, list) and id_cli in ids_inv and chave not in modelos_c:
+            modelos_c.append(chave)
     cfg["novos"] = [x for x in (cfg.get("novos") or []) if x != id_cli]
     if "novos_ignorados" in cfg:
         cfg["novos_ignorados"] = [x for x in cfg["novos_ignorados"] if x != id_cli]

@@ -361,9 +361,11 @@ def receber_arquivo(msg):
                f"de {LIMITE_TELEGRAM_MB} MB. Copie-o no computador do Já SEI!, em <code>{N.esc(str(pasta).replace(str(Path.home()), '~'))}"
                "</code>; ele entra quando você tocar em ✅ Terminei.", html=True)
         return
+    # 2026-12-22 (auditoria): chave por operação para downloads repetidos do mesmo file_id não liberarem cedo.
+    chave_dl = uuid.uuid4().hex
     with DOWNLOADS_TRAVA:
-        DOWNLOADS_PENDENTES.setdefault(nid, set()).add(d["file_id"])
-    N.em_thread(baixar_anexo, nid, d["file_id"], nome, (msg.get("caption") or "").strip())
+        DOWNLOADS_PENDENTES.setdefault(nid, set()).add(chave_dl)
+    N.em_thread(baixar_anexo, nid, d["file_id"], nome, (msg.get("caption") or "").strip(), chave_dl)
 
 
 def baixar_do_telegram(file_id):
@@ -378,7 +380,7 @@ def baixar_do_telegram(file_id):
     return dados
 
 
-def baixar_anexo(nid, file_id, nome, dica=""):
+def baixar_anexo(nid, file_id, nome, dica="", pendencia=None):
     try:
         try:
             dados = baixar_do_telegram(file_id)
@@ -399,7 +401,7 @@ def baixar_anexo(nid, file_id, nome, dica=""):
         with DOWNLOADS_TRAVA:
             pendentes = DOWNLOADS_PENDENTES.get(nid)
             if pendentes:
-                pendentes.discard(file_id)
+                pendentes.discard(pendencia or file_id)
                 if not pendentes:
                     DOWNLOADS_PENDENTES.pop(nid, None)
 
@@ -986,11 +988,13 @@ def tratar_botao_novo(acao, resto, msg_id):
             RD.pedir_numero_peca(m, "minuta")
         return
     if acao == "pnm":                                # gravar o nome na árvore no SEI (administrador)
-        m = RD.ler_minuta(resto)
-        if m and RD.nome_arvore_da_minuta(m):
-            if msg_id:
-                N.editar(msg_id, "✅ Pedido recebido. O andamento aparece na próxima mensagem.")
-            RD.preparar_no_sei("nome", resto.split("_")[0], resto)
+        mid, _, versao = resto.partition(":")
+        m = RD.ler_minuta(mid)
+        if not m or versao != RD.MI.referencia(m) or not RD.nome_arvore_da_minuta(m):
+            return N.enviar(RD.MI.EXPIRADA)
+        if msg_id:
+            N.editar(msg_id, "✅ Pedido recebido. O andamento aparece na próxima mensagem.")
+        RD.preparar_no_sei("nome", mid.split("_")[0], mid, token=versao)
         return
     if acao == "pp":                                 # 📐 Peça técnica no cartão
         RD.oferecer_peca(resto)

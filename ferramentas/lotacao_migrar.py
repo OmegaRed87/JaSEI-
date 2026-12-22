@@ -103,13 +103,14 @@ def main(argv=None):
                 raise SystemExit(f"--definir/--sem-extras: chat {chat} não está no cadastro")
         linhas = analisar(d, definir, set(a.sem_extras))
         print(tabela(linhas))
-        mudam = [(c, dep) for c, u, lot, _, _, dep in linhas if dep is not u]
+        mudam = [(c, dep) for c, u, lot, _, _, dep in linhas if dep != u]
         if not a.gravar:
             print(f"\n(só leitura) {len(mudam)} usuário(s) mudariam; use --gravar para aplicar.")
             return 0
         for chat, dep in mudam:
             d["usuarios"][chat] = dep
-        U.gravar_usuarios(d)
+        if mudam and not U.gravar_usuarios(d):
+            raise SystemExit("O cadastro está ilegível: nada foi gravado.")
         print(f"\ngravado: {len(mudam)} usuário(s).")
     return 0
 

@@ -599,14 +599,14 @@ def ciclo(*, local=False):
     """A lista vigente funciona como fila durável. Os pedidos interativos têm preferência."""
     import sei_resumo as R
     if not habilitado():
-        return {}
+        return None if local else {}
     raiz = pasta_fila()
     raiz.mkdir(mode=0o700, parents=True, exist_ok=True)
     with (raiz / "_ciclo.lock").open("a") as trava:
         try:
             fcntl.flock(trava, fcntl.LOCK_EX | fcntl.LOCK_NB)
         except BlockingIOError:
-            return {}
+            return None if local else {}
         def preparar(caso):
             anterior = getattr(N.ATUAL, "orcamento_local", False)
             N.ATUAL.orcamento_local = local

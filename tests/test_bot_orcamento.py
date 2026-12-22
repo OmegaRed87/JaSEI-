@@ -54,8 +54,9 @@ class ReavaliarPlanilhasTests(unittest.TestCase):
         enviados = []
         with tempfile.TemporaryDirectory() as tmp, patch.object(U, "BASE", Path(tmp)), \
                 patch.object(sei_orcamento, "referencias_padrao", return_value=(ref, {"SINAPI": "2026-09"})), \
-                patch.object(sei_bot.N, "enviar", side_effect=lambda t, **k: enviados.append(("txt", k.get("chat")))), \
-                patch.object(sei_bot.N, "enviar_arquivo", side_effect=lambda c, l="": enviados.append(("arq", sei_bot.N.chat_atual()))), \
+                patch.object(sei_bot.US, "unidades_do_chat", return_value=["GERCON"]), \
+                patch.object(sei_bot.N, "enviar", side_effect=lambda t, **k: enviados.append(("txt", k.get("chat"))) or 1), \
+                patch.object(sei_bot.N, "enviar_arquivo", side_effect=lambda c, l="": enviados.append(("arq", sei_bot.N.chat_atual())) or True), \
                 patch("importlib.reload", side_effect=lambda m: m):
             with U.usar("GERCON"):
                 pasta = U.raiz() / "envios" / "orcamentos" / "20261107_120000"

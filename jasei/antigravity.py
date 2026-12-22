@@ -988,7 +988,7 @@ def rodar(numero, pasta, roteiro, *, conta="agy", painel=None, modelo_pedido=Non
             repetir = False
             grupo = "" if eh_codex(conta) else grupo_uso_modelo(escolhido)
             # 2026-12-04.2 (dono): a vaga compartilhada também serializa agy e agy2.
-            with N.vez_do_claude(parar) as livre, ExitStack() as conta_em_uso:   # a vaga também protege a memória do Pi
+            with N.vez_do_claude(lambda: parar() or time.monotonic() >= limite_total) as livre, ExitStack() as conta_em_uso:   # a vaga também protege a memória do Pi
                 if not livre or parar():
                     if tentativa:
                         return proc_rc, erro_repeticao, area
@@ -1050,7 +1050,10 @@ def rodar(numero, pasta, roteiro, *, conta="agy", painel=None, modelo_pedido=Non
                         if avulsa and troca_so_antes:
                             raise SlotIndisponivel(f"Não consegui iniciar o {cli}.") from erro
                         raise
-                    tarefa.proc = proc
+                    if tarefa.proc is None or tarefa.proc.poll() is not None:
+                        tarefa.proc = proc
+                    else:
+                        tarefa.acompanhados[id(proc)] = proc
                     piloto.iniciar(decisao_piloto)
                     if inicio is None:
                         inicio = time.monotonic()
@@ -1093,6 +1096,7 @@ def rodar(numero, pasta, roteiro, *, conta="agy", painel=None, modelo_pedido=Non
                             saida, _ = proc.communicate(timeout=5)
                     finally:
                         with tarefa.trava:
+                            tarefa.acompanhados.pop(id(proc), None)
                             if tarefa.proc is proc:
                                 tarefa.proc = None
                 if avulsa:

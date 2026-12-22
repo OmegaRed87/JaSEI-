@@ -16,6 +16,7 @@ import sei_unidades
 from jasei import analise as AN, nucleo as N
 from jasei.ia import etapas, piloto
 from sei_busca import normalizar
+from sei_catalogo_edificacao import unidade_civil
 from sei_normas_edificacao import verba
 from sei_texto import so_digitos
 
@@ -33,8 +34,6 @@ _COLUNAS_RESIDUAIS = {"a concluir", "residual", "a executar", "remanescente", "s
 _COLUNAS_PROJETO = {"quantidade", "quantidade de projeto", "quantidade prevista", "quantitativo",
                     "qtd", "qtd.", "qtde", "qtde.", "quant", "quant.", "projeto", "quantidade a executar", "a executar"}
 _TRACOS = {"-", "–", "—"}
-_UNIDADES = {"und": "un", "unid": "un", "unidade": "un", "pç": "un", "pc": "un",
-             "m²": "m2", "m³": "m3"}
 _CAMPOS_LINHA = {
     "tipo", "descricao", "bloco", "grupo", "un", "localizacao", "ambiente", "memoria",
     "operacao", "operandos", "desconto", "multiplicador", "valor", "coluna", "projeto",
@@ -75,8 +74,8 @@ def _registro(linha, motivo):
 
 
 def _identidade(linha):
-    un = _normal(linha.get("un")).rstrip(".")
-    return (_normal(linha.get("descricao")), _normal(linha.get("bloco")), _UNIDADES.get(un, un))
+    un = unidade_civil(_texto(linha.get("un")))
+    return (_normal(linha.get("descricao")), _normal(linha.get("bloco")), "un" if un == "pc" else un)
 
 
 def _parcela(linha):
@@ -167,7 +166,7 @@ def _medida(linhas, resultado):
                 except ValueError:
                     continue
                 if declarado != _arredondado(parcela["quant"], declarado):
-                    incompleta |= (linha.get("remanescente") is True or linha.get("_do_projeto"))
+                    incompleta |= linha.get("remanescente") is True or bool(linha.get("_do_projeto"))
                     resultado["divergencias"].append({
                         "linhas": [linha["id"]],
                         "valores": [_valor("parcela_calculada", parcela["quant"], [linha]),

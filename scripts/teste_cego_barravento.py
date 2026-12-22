@@ -133,7 +133,7 @@ def _arquivo_regular(caminho):
     return caminho.is_file() and not caminho.is_symlink() and caminho.resolve() == caminho.absolute()
 
 
-def _documentos(processo):
+def _conferir_acesso(processo):
     dados = processo / "dados.json"
     if not _arquivo_regular(dados):
         raise ValueError("A coleta precisa de dados.json local, com a identidade dos documentos.")
@@ -142,6 +142,11 @@ def _documentos(processo):
         raise ValueError(f"O ensaio espera o processo {NUMERO}.")
     if analise._pasta_avulsa_restrita(processo):
         raise ValueError(analise.US.NEGADO_RESTRITO)
+    return registro
+
+
+def _documentos(processo):
+    registro = _conferir_acesso(processo)
     docs = registro["documentos"]
     ordens = Counter(int(doc["ordem"]) for doc in docs)
     ids = Counter(str(doc.get("id") or "") for doc in docs)
@@ -315,6 +320,7 @@ def _confirmar_recorte(recorte):
         arquivo = recorte / nome
         if not _arquivo_regular(arquivo) or _hash(arquivo) != soma:
             raise ValueError(f"O hash do recorte mudou ({nome}).")
+    _conferir_acesso(Path(manifesto["coleta"]))
     return manifesto
 
 
@@ -448,6 +454,12 @@ def _ambiente(destino, processo=None):
     comando_claude = analise.comando_claude
     comando_avulso = antigravity._comando_avulso
 
+    executar_avulso = analise.executar_arquivos_avulsos
+
+    def conferir_e_executar(*args, **kwargs):
+        _conferir_acesso(processo)
+        return executar_avulso(*args, **kwargs)
+
     def claude(*args, **kwargs):
         comando = comando_claude(*args, **kwargs)
         pedido = analise.CLAUDE_PEDIDO.valor
@@ -479,6 +491,8 @@ def _ambiente(destino, processo=None):
         return comando[:inicio] + _sandbox_ia() + comando[montagens_da_chamada:]
 
     with ExitStack() as pilha:
+        if processo:
+            pilha.enter_context(patch.object(analise, "executar_arquivos_avulsos", conferir_e_executar))
         for modulo, campos in (
             (nucleo, {"BASE": base, "PASTA_LOGS": base / "logs", "enviar": lambda *args, **kwargs: None}),
             (sei_unidades, {"BASE": base}),
@@ -632,8 +646,10 @@ def gerar_previsao(recorte: Path, destino: Path) -> Path:
             "modalidade_bdi": {"valor": modalidade, "evidencias": trechos, "pergunta": pergunta}}
     trabalho = pasta / "parciais"
     with _ambiente(destino, Path(manifesto["coleta"])):
+        _conferir_acesso(Path(manifesto["coleta"]))
         levantamento = transcrever_remanescentes(NUMERO, fontes, trabalho)
         catalogo, bdi, assinatura_catalogo = _insumos(trabalho, info)
+        _conferir_acesso(Path(manifesto["coleta"]))
         grupos = _resolver(NUMERO, levantamento, info, catalogo, trabalho, assinatura_catalogo)
         resultado = montar_edificacao(pasta.parent, levantamento, grupos, info, DATA_BASE, bdi)
     _confirmar_recorte(recorte)
@@ -1432,6 +1448,7 @@ def comparar_gabarito(previsao: Path, documento_066: Path, destino: Path) -> Pat
     manifesto = _ler(pasta / "manifesto.json")
     _destino(destino, Path(manifesto["coleta"]))
     with _ambiente(destino, Path(manifesto["coleta"])):
+        _conferir_acesso(Path(manifesto["coleta"]))
         documento_066 = Path(documento_066).absolute()
         if not _arquivo_regular(documento_066):
             raise ValueError("Arquivo do documento 066 indisponível.")

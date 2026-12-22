@@ -326,22 +326,28 @@ def ler_minuta(mid):
         return None
 
 
-def gravar_minuta(m):
+def gravar_minuta(m, *, vigente=None):
     pasta_minutas().mkdir(parents=True, exist_ok=True)
     arq = caminho_minuta(m["id"])
     with MI.trava(arq):
-        if arq.is_file():
-            antiga = json.loads(arq.read_text(encoding="utf-8"))
-            for k in ("numero_sei", "documento_sei"):
-                if antiga.get(k):
-                    m[k] = antiga[k]
-            if antiga.get("status") == "no_sei":
-                m["status"] = "no_sei"
-        MI.recuperar(arq, m)
-        if m.get("criacao_incerta"):
-            raise ValueError(MI.INCERTA)
-        MI.coerencia(m)
-        N._gravar_json_atomico(arq, m, indent=1)
+        if vigente and (vigente.descartada or vigente.mudou()):
+            raise ValueError("A minuta mudou durante a redação. Abra a versão atual.")
+        _gravar_minuta_travada(arq, m)
+
+
+def _gravar_minuta_travada(arq, m):
+    if arq.is_file():
+        antiga = json.loads(arq.read_text(encoding="utf-8"))
+        for k in ("numero_sei", "documento_sei"):
+            if antiga.get(k):
+                m[k] = antiga[k]
+        if antiga.get("status") == "no_sei":
+            m["status"] = "no_sei"
+    MI.recuperar(arq, m)
+    if m.get("criacao_incerta"):
+        raise ValueError(MI.INCERTA)
+    MI.coerencia(m)
+    N._gravar_json_atomico(arq, m, indent=1)
 
 
 def nova_minuta(digitos, tipo, modo, texto_usuario="", extra=None):
@@ -407,10 +413,6 @@ def processar_minuta(mid, titulo, depois=None):
                 # Cobre o descarte que coincidir com a publicação pelo robô.
                 self.arq.unlink(missing_ok=True)
 
-        def restaurar(self):
-            if not self.descartada:
-                return super().restaurar()
-
     def alvo():
         try:
             with RT.trava_processo(m["numero"]), _SaidaMinuta(arq_minuta) as vigente:
@@ -434,27 +436,22 @@ def processar_minuta(mid, titulo, depois=None):
                             motivo = "; ".join(x.strip() for x in alertas[:2] if isinstance(x, str) and x.strip())
                             if motivo:
                                 novo["status"] = "rascunho"
-                                gravar_minuta(novo)
+                                gravar_minuta(novo, vigente=vigente)
                                 painel.concluir(f"A IA concluiu que não há resposta a redigir agora: {motivo}", "ℹ️")
                                 return
                     if not texto.strip() or texto == antes or not isinstance(novo.get("versoes", []), list):
-                        vigente.restaurar()
                         painel.concluir("A tarefa terminou sem gravar um novo texto válido.", "⚠️")
                         return
                     if antes:
                         novo.setdefault("versoes", []).append({"texto": antes, "em": datetime.now().isoformat(timespec="minutes")})
                     novo["status"] = "rascunho"
-                    gravar_minuta(novo)
+                    gravar_minuta(novo, vigente=vigente)
                 except AN.EsperaIA as espera:
                     painel.concluir(str(espera), "⏳")
                     return
                 except (OSError, ValueError) as erro:
-                    vigente.restaurar()
                     painel.concluir("Minuta descartada." if vigente.descartada else str(erro), "⚠️")
                     return
-                except BaseException:
-                    vigente.restaurar()
-                    raise
             if vigente.descartada:
                 painel.concluir("Minuta descartada.")
                 return
@@ -1019,7 +1016,7 @@ def mostrar_minuta(mid, msg_id=None):
     if m.get("numerada"):
         linha_num = [N.b(f"🔢 Nº {m['numero_peca']}" if m.get("numero_peca") else "🔢 Informar nº", f"pnx:{mid}")]
         if m["status"] == "no_sei" and not m.get("nome_gravado"):
-            linha_num.append(N.b("🏷️ Nome árvore", f"pnm:{mid}"))
+            linha_num.append(N.b("🏷️ Nome árvore", f"pnm:{mid}:{MI.referencia(m)}"))
         teclado.append(linha_num)
     if m["status"] in ("aprovada", "no_sei") and not marcas:
         if m["status"] == "aprovada":             # já criado: o botão criava um 2º rascunho no mesmo processo
@@ -1131,6 +1128,9 @@ def preparar_no_sei(acao, digitos, alvo, token=None):
         if nome_arvore_da_minuta(m):
             passos += 6
     elif acao == "nome":
+        if (token != MI.referencia(m) or not nome_arvore_da_minuta(m)
+                or not US.permitido(US.nivel_de(N.chat_atual()), botao="pnm:")):
+            return N.enviar(MI.EXPIRADA)
         ref = str(m.get("numero_sei") or "")
         if not re.fullmatch(r"[0-9]{6,}", ref):
             return N.enviar("⚠️ Não consegui identificar o documento pelo número SEI. Confira a árvore.")
@@ -1176,6 +1176,8 @@ def preparar_no_sei(acao, digitos, alvo, token=None):
                 gravar_minuta(m)
                 N.em_thread(RT.depois_da_tarefa, SC.depois_de_criar, digitos, alvo)
             elif acao == "nome":
+                if token != MI.referencia(m):
+                    return painel.concluir("O nome foi gravado, mas a minuta mudou. Confira a árvore no SEI.", "⚠️")
                 m["nome_gravado"] = True
                 gravar_minuta(m)
             painel.concluir(r.get("mensagem", "Concluído.") + ("\n🔄 A seguir, atualizo o processo e ofereço baixar, assinar e "
@@ -1278,39 +1280,39 @@ def mostrar_conferencia(mid, msg_id=None):
          f"<blockquote>{trecho}</blockquote>\n"
          "📝 <b>Escreva o texto que fica no lugar da marca</b> (ex.: o número da licença) "
          "ou escolha uma opção abaixo. O documento só vai ao SEI depois de conferidas todas as marcas.")
-    botoes = {"inline_keyboard": [[N.b("✖️ Tirar a marca", f"mcx:{mid}:{n}"), N.b("✏️ Pedir ajuste", f"mj:{mid}")],
-                                  [N.b("✖️ Tirar a frase", f"mcf:{mid}:{n}")],
+    ref = f"{mid}:{MI.referencia(m)}"
+    botoes = {"inline_keyboard": [[N.b("✖️ Tirar a marca", f"mcx:{ref}"), N.b("✏️ Pedir ajuste", f"mj:{mid}")],
+                                  [N.b("✖️ Tirar a frase", f"mcf:{ref}")],
                                   [N.b("◀️ Voltar", f"mm:{mid}"), N.b("🏠 Início", "aj:inicio")]]}
-    N.ESPERAS[N.chat_atual()] = {"acao": "conf_minuta", "extra": f"{mid}:{n}", "ate": time.time() + 1800, "unidade": sei_unidades.ativa()}
+    N.ESPERAS[N.chat_atual()] = {"acao": "conf_minuta", "extra": ref, "ate": time.time() + 1800, "unidade": sei_unidades.ativa()}
     if msg_id:
         N.editar(msg_id, t, botoes=botoes)
     else:
         N.enviar(t, html=True, botoes=botoes)
 
 
-def aplicar_conferencia(mid, n, como, valor="", msg_id=None):
-    m = ler_minuta(mid)
-    if not m:
-        N.enviar("❌ Não encontrei esta minuta: ela pode ter sido descartada. Veja as minutas recentes em /minutas.")
-        return
-    marcas = marcas_conferir(m.get("texto"))
-    if not marcas or len(marcas) != int(n or 0):   # botão antigo: mostra a marca atual
-        mostrar_conferencia(mid, msg_id)
-        return
-    m.setdefault("versoes", []).append({"texto": m["texto"], "em": datetime.now().isoformat(timespec="minutes")})
-    m["texto"] = resolver_marca(m["texto"], como, valor)
-    if m.get("html"):
-        # 2026-12-06.9 (dono): evita colar uma versão anterior à conferida.
-        from html import escape
+def aplicar_conferencia(mid, versao, como, valor="", msg_id=None):
+    if not US.permitido(US.nivel_de(N.chat_atual()), botao="mc:"):
+        return US.avisar_bloqueio("mc:")
+    arq = caminho_minuta(mid)
+    with MI.trava(arq):
+        m = ler_minuta(mid)
+        if not m or versao != MI.referencia(m) or not (marcas := marcas_conferir(m.get("texto"))):
+            return N.enviar(MI.EXPIRADA)
+        m.setdefault("versoes", []).append({"texto": m["texto"], "em": datetime.now().isoformat(timespec="minutes")})
+        m["texto"] = resolver_marca(m["texto"], como, valor)
+        if m.get("html"):
+            # 2026-12-06.9 (dono): evita colar uma versão anterior à conferida.
+            from html import escape
 
-        original = escape(marcas[0])
-        if como == "frase" or original not in m["html"]:
-            m.pop("html")
-        else:
-            m["html"] = m["html"].replace(original, escape(valor.strip()) if como == "trocar" else "", 1)
-    MI.invalidar(m, html=not MI.html_compativel(m["texto"], m.get("html")))
-    m["conferir"] = marcas_conferir(m["texto"])
-    gravar_minuta(m)
+            original = escape(marcas[0])
+            if como == "frase" or original not in m["html"]:
+                m.pop("html")
+            else:
+                m["html"] = m["html"].replace(original, escape(valor.strip()) if como == "trocar" else "", 1)
+        MI.invalidar(m, html=not MI.html_compativel(m["texto"], m.get("html")))
+        m["conferir"] = marcas_conferir(m["texto"])
+        _gravar_minuta_travada(arq, m)
     mostrar_conferencia(mid, msg_id)
 
 
@@ -1356,8 +1358,8 @@ def tratar_botao_conferir(acao, resto, msg_id):
     if acao == "mc":
         mostrar_conferencia(resto, msg_id)
     elif acao in ("mcx", "mcf"):
-        mid, _, n = resto.rpartition(":")
-        aplicar_conferencia(mid, n, "marca" if acao == "mcx" else "frase", msg_id=msg_id)
+        mid, _, versao = resto.rpartition(":")
+        aplicar_conferencia(mid, versao, "marca" if acao == "mcx" else "frase", msg_id=msg_id)
     elif acao == "mv":                               # nível de acesso (o SEI de Goiânia não pede hipótese legal)
         ref, _, qual = resto.rpartition(":")
         mid, _, versao = ref.rpartition(":")
@@ -1434,7 +1436,8 @@ def tratar_botao_minuta(acao, resto, msg_id):
             N.ESPERAS.pop(chat)
             orientar_minuta(mid, resumo=espera["resumo_conversa"])
             return
-        N.ESPERAS.pop(N.chat_atual(), None)
+        if not MN.cancelar_espera("orientacao_minuta", resto, sei_unidades.ativa()):
+            return N.enviar("Essa orientação venceu. Abra a redação de novo.")
         iniciar_redacao(resto)
     elif acao == "mj":
         MN.perguntar("ajuste_minuta", resto)
@@ -1852,7 +1855,7 @@ def gravar_numero_peca(mid, texto, depois):
         N.enviar(f"✅ Número anotado: <b>{numero}</b>. O documento já está no SEI. Gravo o nome na árvore "
                f"(<b>{N.esc(nome_arvore_da_minuta(m))}</b>)?\n<i>O título dentro do texto já criado precisa ser ajustado "
                "por você no editor do SEI.</i>", html=True,
-               botoes={"inline_keyboard": [[N.b("🏷️ Gravar no SEI", f"pnm:{mid}")],
+               botoes={"inline_keyboard": [[N.b("🏷️ Gravar no SEI", f"pnm:{mid}:{MI.referencia(m)}")],
                                          [N.b("◀️ Voltar", f"mm:{mid}"), N.b("🏠 Início", "aj:inicio")]]})
     else:
         mostrar_minuta(mid)
@@ -2137,24 +2140,29 @@ def fechar_revisao(digitos):
     if not r.get("conclusao_id"):
         r["conclusao_id"] = uuid.uuid4().hex[:12]
     r["concluida_em"] = datetime.now().isoformat(timespec="minutes")
-    gravar_revisao(digitos, r)
-    pasta = AN.pasta_do_processo(digitos)
     arq = pasta / "correcao.json"
-    if arq.exists() or grupos["justificada"] or grupos["descartada"]:
-        try:
-            lista = json.loads(arq.read_text(encoding="utf-8")) if arq.exists() else []
-        except (OSError, ValueError):
-            lista = []
-        cabecalho = CABECALHO_REVISAO
-        correcoes = [c for c in lista if not str(c.get("texto", "")).startswith(cabecalho)]
-        if grupos["justificada"] or grupos["descartada"]:
-            texto = cabecalho + "\n".join(
-                [f"- JUSTIFICADA: {x['texto'][:300]} → {x.get('justificativa', '')}" for x in grupos["justificada"]]
-                + [f"- NÃO PROCEDE: {x['texto'][:300]}" for x in grupos["descartada"]])
-            correcoes.append({"texto": texto[:6000], "por": US.nome_de(N.chat_atual()), "em": r["concluida_em"],
-                              **AN.confianca_antes_da_correcao(pasta)})   # 04/12/2026
-        if correcoes != lista:
-            N._gravar_json_atomico(arq, correcoes, indent=1)
+    try:
+        with AN.TRAVA_CORRECOES:
+            try:
+                lista = json.loads(arq.read_text(encoding="utf-8"))
+            except FileNotFoundError:
+                lista = []
+            if not isinstance(lista, list) or not all(isinstance(c, dict) for c in lista):
+                raise ValueError("correcao.json inválido")
+            cabecalho = CABECALHO_REVISAO
+            correcoes = [c for c in lista if not str(c.get("texto", "")).startswith(cabecalho)]
+            if grupos["justificada"] or grupos["descartada"]:
+                texto = cabecalho + "\n".join(
+                    [f"- JUSTIFICADA: {x['texto'][:300]} → {x.get('justificativa', '')}" for x in grupos["justificada"]]
+                    + [f"- NÃO PROCEDE: {x['texto'][:300]}" for x in grupos["descartada"]])
+                correcoes.append({"texto": texto[:6000], "por": US.nome_de(N.chat_atual()), "em": r["concluida_em"],
+                                  **AN.confianca_antes_da_correcao(pasta)})   # 04/12/2026
+            if correcoes != lista:
+                N._gravar_json_atomico(arq, correcoes, indent=1)
+    except (OSError, ValueError) as erro:
+        N.evento("erro", etapa="fechar_revisao", erro=str(erro))
+        return N.enviar("⚠️ Não consegui atualizar as correções do processo. A revisão continua aberta.")
+    gravar_revisao(digitos, r)
     linhas = [f"📝 <b>Revisão das pendências concluída</b> · {N.esc(r.get('numero', ''))}",
               f"✅ {N.plural(len(grupos['mantida']), 'mantida')} · {N.plural(len(grupos['justificada']), 'justificada')} · "
               f"{N.plural(len(grupos['descartada']), 'descartada')}"]

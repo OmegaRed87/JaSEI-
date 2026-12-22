@@ -143,7 +143,8 @@ class RevisaoCodexNTests(unittest.TestCase):
                         AN.tarefa_claude("Teste", "", NUMERO, comando, arquivo, depois)
                     if novo == valido:
                         self.assertEqual(depois.call_count, 1, painel.concluir.call_args)
-                        esperado = {"buscar": [], **novo} if arquivo == "medicao.json" else novo
+                        esperado = ({"buscar": [], **novo, "assinatura_insumos": AN._assinatura_medicao(pasta)}
+                                    if arquivo == "medicao.json" else novo)
                         self.assertEqual(json.loads(arq.read_text(encoding="utf-8")), esperado)
                     else:
                         depois.assert_not_called()

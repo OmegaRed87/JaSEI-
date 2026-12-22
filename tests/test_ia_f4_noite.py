@@ -225,6 +225,7 @@ class NoiteF4(BaseF4):
         self.assertEqual(ordem, [NUMERO, "cedeu", PRIMEIRA])
 
     def test_comando_negado_nas_novidades_da_rotina_vai_para_repescagem(self):
+        self.gravar("dados.json", {"numero": NUMERO})
         mensagem = "comando negado; sem tempo ou cota para repetir"
         self.mock(N.tarefa, "grupo", new="rotina")
         self.mock(AN, "pasta_do_processo", return_value=self.pasta)
@@ -267,8 +268,9 @@ class NoiteF4(BaseF4):
 
     def test_recusa_no_meio_do_lote_noturno_e_adiada_depois_dos_itens_validos(self):
         pastas = {n: self.base / n for n in (PRIMEIRA, NUMERO, TERCEIRA)}
-        for p in pastas.values():
+        for numero, p in pastas.items():
             p.mkdir(exist_ok=True)
+            N._gravar_json_atomico(p / "dados.json", {"numero": numero})
         self.mock(AN, "pasta_do_processo", side_effect=pastas.get)
         self.mock(AN, "preparar_contexto_relacionados")
         self.mock(AN, "instrucao_de", return_value="Analise")
@@ -691,6 +693,7 @@ class NoiteF4(BaseF4):
         self.assertFalse(any(c.args[0] == "cad" for c in N.evento.call_args_list))
 
     def test_analise_recusada_antes_de_preparar_relacionados(self):
+        self.gravar("dados.json", {"numero": NUMERO})
         self.gravar("documentos/a.txt", "Oficio")
         self.mock(AN, "pasta_do_processo", return_value=self.pasta)
         self.mock(AN, "tarefa_da_analise", return_value="analise")
@@ -778,6 +781,7 @@ class NoiteF4(BaseF4):
         self.assertEqual([c.args[0] for c in tentar.call_args_list], [PRIMEIRA, NUMERO])
 
     def test_fundo_tenta_a_proxima_profunda_depois_de_recusa(self):
+        self.mock(AN, "contar_sem_analise", return_value=0)
         unidade = sei_unidades.ativa()
         self.ativa.side_effect = lambda tarefa: tarefa == "minuciosa"
         self.mock(RT, "candidatos_minuciosa", return_value=[(unidade, NUMERO), (unidade, PRIMEIRA)])

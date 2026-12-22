@@ -362,8 +362,9 @@ class AnexosNaCaixaTests(Base):
             for proc in procs:
                 pasta = self.tmp / "caixa" / dia / f"1_{proc}"
                 (pasta / "documentos").mkdir(parents=True)
-                for arq in ("processo_completo.txt", "dados.json", "analise.json"):
+                for arq in ("processo_completo.txt", "analise.json"):
                     (pasta / arq).write_text("x")
+                (pasta / "dados.json").write_text("{}")
         apagar = sorted(str(p.relative_to(self.tmp)) for cat, p in m.candidatos_limpeza(datetime(2026, 12, 8))
                         if cat.startswith("cópias antigas"))
         self.assertEqual(["caixa/2026-10-01/1_P/documentos", "caixa/2026-10-01/1_P/processo_completo.txt",

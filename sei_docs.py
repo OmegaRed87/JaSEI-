@@ -14,6 +14,7 @@ Sempre responde em JSON (saída padrão). Quando o documento não está no PDF j
 baixado, o robô pede ao sei_caixa.py --baixar-doc para abri-lo no SEI.
 """
 from sei_arquivo import caminho_atomico
+import hashlib
 import json
 import re
 import shutil
@@ -55,7 +56,7 @@ def pdf_do_processo(reg):
     return arq if arq.exists() else None
 
 
-def descrever(reg, d):
+def descrever(reg, d, identidade=None):
     pdf = pdf_do_processo(reg)
     tipo = d.get("tipo", "")
     original = d.get("original", "")
@@ -63,7 +64,8 @@ def descrever(reg, d):
         via = "indisponivel"
     elif original and Path(original).exists():
         via = "pdf_baixado"                      # arquivo original guardado na coleta: sai na hora
-    elif d.get("paginas_pdf") and pdf and eh_nativo(d):
+    elif (d.get("paginas_pdf") and pdf and eh_nativo(d)
+          and (not d.get("pdf_sha256") or d["pdf_sha256"] == identidade)):
         via = "pdf_baixado"                      # nativo do SEI: recorte em PDF do processo, sem abrir o SEI
     else:
         via = "sei"                              # externo: busca no SEI o próprio arquivo (PDF, DWG, planilha…)
@@ -89,8 +91,17 @@ def listar(numero):
     pasta, reg = carregar(numero)
     if not pasta:
         return {"erro": f"Processo {formatar_numero(numero)} não encontrado nas coletas."}
+    docs = reg.get("documentos", [])
+    pdf = pdf_do_processo(reg)
+    identidade = None
+    if pdf and any(d.get("pdf_sha256") for d in docs):
+        try:
+            with pdf.open("rb") as f:
+                identidade = hashlib.file_digest(f, "sha256").hexdigest()
+        except OSError:
+            pass
     return {"numero": reg.get("numero", ""), "pasta": str(pasta),
-            "documentos": [descrever(reg, d) for d in reg.get("documentos", [])]}
+            "documentos": [descrever(reg, d, identidade) for d in docs]}
 
 
 def procurar(numero, termo):
@@ -219,7 +230,7 @@ def html_para_pdf(caminho):
                     n += 1
             finally:
                 writer.close()
-            if temporario.stat().st_size <= 800:
+            if mais or temporario.stat().st_size <= 800:
                 raise ValueError("PDF incompleto")
         return str(saida)
     except Exception:
@@ -237,13 +248,12 @@ def eh_nativo(d):
 def extrair(numero, ordem):
     """Recorta as páginas do documento do PDF do processo já baixado (cache_pdf)."""
     from pypdf import PdfReader, PdfWriter
-    lst = listar(numero)
-    if "erro" in lst:
-        return lst
-    d = next((x for x in lst["documentos"] if str(x["ordem"]) == str(ordem)), None)
+    pasta, reg = carregar(numero)
+    if not pasta:
+        return {"erro": f"Processo {formatar_numero(numero)} não encontrado nas coletas."}
+    d = next((x for x in reg.get("documentos", []) if str(x.get("ordem")) == str(ordem)), None)
     if not d:
         return {"erro": f"documento {ordem} não existe nesse processo"}
-    _, reg = carregar(numero)
     if d.get("original") and Path(d["original"]).exists():     # anexo guardado na coleta (PDF, DWG…)
         destino = sei_unidades.raiz() / "envios" / slug(reg["numero"])
         destino.mkdir(parents=True, exist_ok=True)
@@ -252,14 +262,22 @@ def extrair(numero, ordem):
         shutil.copyfile(d["original"], arq)          # sem carregar o anexo inteiro na RAM
         return {**preparar(arq), "nome": d["nome"], "paginas": "", "pdf_de": "coleta"}
     pdf = pdf_do_processo(reg)
-    m = re.fullmatch(r"(\d+)-(\d+)", d["paginas_pdf"] or "")
+    m = re.fullmatch(r"(\d+)-(\d+)", d.get("paginas_pdf") or "")
     if not (pdf and m):
         return {"erro": "documento fora do PDF já baixado", "via": "sei"}
-    leitor = PdfReader(str(pdf))
-    ini, fim = int(m[1]), min(int(m[2]), len(leitor.pages))
-    w = PdfWriter()
-    for i in range(ini - 1, fim):
-        w.add_page(leitor.pages[i])
+    try:
+        fonte = pdf.open("rb")
+    except OSError:
+        return {"erro": "Não consegui abrir o PDF do processo.", "via": "sei"}
+    with fonte:
+        if d.get("pdf_sha256") and hashlib.file_digest(fonte, "sha256").hexdigest() != d["pdf_sha256"]:
+            return {"erro": "O PDF do processo mudou desde a coleta.", "via": "sei"}
+        fonte.seek(0)
+        leitor = PdfReader(fonte)
+        ini, fim = int(m[1]), min(int(m[2]), len(leitor.pages))
+        w = PdfWriter()
+        for i in range(ini - 1, fim):
+            w.add_page(leitor.pages[i])
     destino = sei_unidades.raiz() / "envios" / slug(reg["numero"])
     destino.mkdir(parents=True, exist_ok=True)
     arq = destino / f"{d['ordem']:03d}_{slug(d['nome'])}.pdf"

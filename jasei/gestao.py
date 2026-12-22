@@ -59,7 +59,7 @@ def interpretar_prazo(texto, hoje=None):
     t = texto.strip()
     if re.fullmatch(r"(apagar|limpar|tirar|remover|sem prazo)\.?", t, re.I):
         return None, ""
-    m = re.match(r"(\d{1,2})/(\d{1,2})(?:/(\d{2,4}))?\b\s*(.*)", t, re.S)
+    m = re.match(r"(\d{1,2})/(\d{1,2})(?:/(\d{4}|\d{2}))?\b(?!\s*/)\s*(.*)", t, re.S)
     if m:
         ano = int(m.group(3)) if m.group(3) else hoje.year
         ano += 2000 if ano < 100 else 0
@@ -180,21 +180,31 @@ def menu_gestao(digitos, msg_id, topo=""):
     texto_msg = ((topo + "\n\n") if topo else "") + (
         f"📋 <b>Controle interno</b>\n\n{N.identificacao_processo(r.formatar_numero(digitos))}\n\n{r.linha_gestao(gs)}\n\n"
         "<i>Escolha a nova etapa ou o responsável. Não muda nada no SEI.</i>")
-    bts = [N.b(("✅ " if k == gs["etapa"] and not gs["auto"] else "") + rot, f"ge:{digitos}:{k}") for k, rot in r.ETAPAS.items()]
+    alvo = f"{digitos}:{sei_unidades.ativa()}"
+    bts = [N.b(("✅ " if k == gs["etapa"] and not gs["auto"] else "") + rot, f"ge:{alvo}:{k}") for k, rot in r.ETAPAS.items()]
     teclado = [bts[i:i + 2] for i in range(0, len(bts), 2)]
     if gs["historico"]:
-        teclado.append([N.b("👤 Resp.", f"gr:{digitos}"), N.b("📋 Hist.", f"gh:{digitos}"), N.b("✏️ Obs.", f"gob:{digitos}")])
+        teclado.append([N.b("👤 Resp.", f"gr:{alvo}"), N.b("📋 Hist.", f"gh:{alvo}"), N.b("✏️ Obs.", f"gob:{alvo}")])
     else:
-        teclado.append([N.b("👤 Responsável", f"gr:{digitos}"), N.b("📋 Histórico", f"gh:{digitos}")])
+        teclado.append([N.b("👤 Responsável", f"gr:{alvo}"), N.b("📋 Histórico", f"gh:{alvo}")])
     teclado.append([N.b("🗂️ Cartão", f"pc:{digitos}"), N.b("🏠 Início", "aj:inicio")])
     teclado = {"inline_keyboard": teclado}
     N.editar(msg_id, texto_msg, botoes=teclado) if msg_id else N.enviar(texto_msg, html=True, botoes=teclado)
+
+
+def _id_responsavel(nome):
+    return hashlib.sha256(nome.encode()).hexdigest()[:20]
 
 
 def tratar_botao_gestao(acao, resto, msg_id):
     r = N.modulo_resumo()
     digitos, _, arg = resto.partition(":")
     if not digitos.isdigit():
+        return
+    unidade, _, arg = arg.partition(":")
+    vencido = "Esse botão é de um menu antigo ou de outra caixa. Abra de novo o controle interno do processo."
+    if acao != "gs" and unidade != sei_unidades.ativa():
+        N.enviar(vencido)
         return
     if acao == "gs":
         menu_gestao(digitos, None)
@@ -203,8 +213,8 @@ def tratar_botao_gestao(acao, resto, msg_id):
         menu_gestao(digitos, msg_id, f"✅ Etapa: {r.ETAPAS[arg]}" if mudou else "Já estava nessa etapa.")
     elif acao == "gr":
         nomes = responsaveis_possiveis()
-        bts = [N.b(n[:16], f"gu:{digitos}:{i}") for i, n in enumerate(nomes)]
-        bts.append(N.b("✏️ Outro nome", f"gu:{digitos}:x"))
+        bts = [N.b(n[:16], f"gu:{digitos}:{unidade}:{_id_responsavel(n)}") for n in nomes]
+        bts.append(N.b("✏️ Outro nome", f"gu:{digitos}:{unidade}:x"))
         tec = [bts[i:i + 2] for i in range(0, len(bts), 2)] + [[N.b("◀️ Voltar", f"gs:{digitos}"), N.b("🏠 Início", "aj:inicio")]]
         N.editar(msg_id, f"👤 <b>Responsável</b>\n\n{N.identificacao_processo(r.formatar_numero(digitos))}\n\n"
                        "Quem fica com o processo?\n<i>A troca fica no histórico (não há opção de deixar sem responsável).</i>",
@@ -215,10 +225,12 @@ def tratar_botao_gestao(acao, resto, msg_id):
                                      "unidade": sei_unidades.ativa()}
             N.enviar("👤 Mande o <b>nome</b> do responsável.", html=True, botoes=MN.teclado("Ex.: Bruno Araújo"))
             return
-        nomes = responsaveis_possiveis()
-        if arg.isdigit() and int(arg) < len(nomes):
-            mudou = alterar_gestao(digitos, "responsavel", nomes[int(arg)])
-            menu_gestao(digitos, msg_id, f"✅ Responsável: {nomes[int(arg)]}" if mudou else "Já era o responsável.")
+        nomes = [n for n in responsaveis_possiveis() if _id_responsavel(n) == arg]
+        if len(nomes) != 1:
+            N.enviar(vencido)
+            return
+        mudou = alterar_gestao(digitos, "responsavel", nomes[0])
+        menu_gestao(digitos, msg_id, f"✅ Responsável: {N.esc(nomes[0])}" if mudou else "Já era o responsável.")
     elif acao == "gh":
         hist = r.ler_gestao().get(digitos, {}).get("historico", [])
         itens = []

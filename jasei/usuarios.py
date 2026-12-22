@@ -1,5 +1,6 @@
 """jasei/usuarios.py - parte do robô do Já SEI! separada do sei_bot.py.
 O que ainda mora no sei_bot.py é chamado por B.nome; o de outros módulos, pelo alias deles."""
+import fcntl
 import functools
 import hashlib
 import sei_unidades
@@ -178,15 +179,44 @@ ASK_POR_BOTAO = frozenset({"processo", "buscar", "varrer", "analisar", "doc", "d
 ADMIN_CONTATO = {"nome": "Gustavo Nunes", "telegram": "", "whatsapp": "62 99802-0123"}
 
 
-USUARIOS_TRAVA = threading.RLock()    # ler→alterar→gravar do _usuarios.json numa só thread por vez
+class _TravaUsuarios:
+    def __init__(self):
+        self.trava = threading.RLock()
+        self.nivel = 0
+
+    def __enter__(self):
+        self.trava.acquire()
+        try:
+            if not self.nivel:
+                # 2026-12-22 (auditoria): o cadastro é substituído a cada gravação, a trava precisa de arquivo próprio.
+                self.arquivo = ARQ_USUARIOS.with_suffix(".lock").open("a")
+                fcntl.flock(self.arquivo, fcntl.LOCK_EX)
+            self.nivel += 1
+        except BaseException:
+            self.trava.release()
+            raise
+
+    def __exit__(self, *exc):
+        try:
+            self.nivel -= 1
+            if not self.nivel:
+                self.arquivo.close()
+        finally:
+            self.trava.release()
+
+
+USUARIOS_TRAVA = _TravaUsuarios()
 
 
 def ler_usuarios():
+    from sei_resumo import ler_json_objeto
     try:
-        d = json.loads(ARQ_USUARIOS.read_text(encoding="utf-8"))
-    except FileNotFoundError:
-        d = {}
-    except Exception as e:
+        d = ler_json_objeto(ARQ_USUARIOS, opcional=True)
+        if (not isinstance(d.get("recusados", []), list)
+                or any(not isinstance(d.get(k, {}), dict) or not all(isinstance(v, dict) for v in d.get(k, {}).values())
+                       for k in ("usuarios", "convites"))):
+            raise ValueError("Cadastro inválido")
+    except (OSError, ValueError) as e:
         # arquivo ilegível (queda de energia, cartão): NÃO é cadastro vazio. Guarda uma cópia e marca, para ninguém
         # gravar o vazio por cima (gravar_usuarios recusa) e ninguém cair no fluxo de pedido de acesso (nivel_de).
         d = {"_ilegivel": True}
@@ -210,14 +240,10 @@ def ler_usuarios():
 def gravar_usuarios(d):
     if d.get("_ilegivel"):                      # o cadastro não abriu: gravar agora apagaria todos os usuários
         print("(usuários) cadastro ilegível: gravação recusada; restaure o arquivo", flush=True)
-        return
-    tmp = ARQ_USUARIOS.with_name(f".usuarios-{uuid.uuid4().hex}.tmp")  # nome único: threads simultâneas
-    tmp.write_text(json.dumps(d, ensure_ascii=False, indent=1), encoding="utf-8")
-    try:
-        tmp.chmod(0o600)
-    except Exception:
-        pass
-    tmp.replace(ARQ_USUARIOS)
+        N.evento("erro", onde="gravar_usuarios", erro="Cadastro ilegível")
+        return False
+    N._gravar_json_atomico(ARQ_USUARIOS, d, indent=1)
+    return True
 
 
 def nivel_de(chat):
@@ -636,7 +662,8 @@ def conceder(chat, nivel, nome, usuario="", por="convite", gerencia="", matricul
             u["nome_pendente"] = True
         if chat in d["recusados"]:
             d["recusados"].remove(chat)
-        gravar_usuarios(d)
+        if not gravar_usuarios(d):
+            return False
         _apagar_conversas(chat, caixas_antes.difference(sei_unidades.unidades_de(u)))
     PEDIDOS.pop(chat, None)
     # 2026-12-05.9 (dono): escapa o primeiro nome nas mensagens HTML.
@@ -647,6 +674,7 @@ def conceder(chat, nivel, nome, usuario="", por="convite", gerencia="", matricul
            f"O Já SEI! é o assistente das caixas do SEI da SEINFRA. Com este nível você: {DESCR_NIVEL[nivel]}.\n"
            "Use os botões do teclado, logo abaixo, ou toque em 🏠 Início.", html=True, botoes=teclado_de(chat), chat=chat)
     MN.continuar_cadastro(chat)
+    return True
 
 
 def teclado_de(chat):
@@ -717,10 +745,7 @@ def tratar_desconhecido(msg, texto):
                + f"\n<i>chat {chat} · {datetime.now():%d/%m %H:%M}</i>\n\n"
                + "\n".join(f"{NIVEIS[n]}: {DESCR_NIVEL[n]}." for n in NIVEIS)
                + "\n\n<i>Liberar como:</i>",
-               html=True, chat=N.CHAT_ID, botoes={"inline_keyboard": [
-                   [N.b("Diretor", f"ua:{chat}:diretor"), N.b("Gerente", f"ua:{chat}:gerente")],
-                   [N.b("Servidor", f"ua:{chat}:servidor"), N.b("Observador", f"ua:{chat}:observador")],
-                   [N.b("✖️ Recusar", f"ur:{chat}")]]})
+               html=True, chat=N.CHAT_ID, botoes=_botoes_pedido(chat, pedido))
         return
     if pedido and time.time() - pedido["quando"] < 24 * 3600:
         perguntas = {"nome": "👤 Qual é o seu <b>nome completo</b>?",
@@ -816,9 +841,8 @@ def lista_orgaos():
 def matricula_valida(texto):
     """'m1526723', 'M1526723' ou '1526723' -> 'm1526723' (de 3 a 10 dígitos); senão ''.
     1/12: o servidor escreve também com o vínculo ('1042009-01', 'm1042009/2'): o login do SEI é só a parte antes."""
-    t = (texto or "").strip().lower()
-    m = re.fullmatch(r"m?\s*(\d{3,10})(?:\s*[-/.]\s*\d{1,2})?", t)
-    return f"m{m.group(1)}" if m else ""
+    from sei_credencial import normalizar_matricula
+    return normalizar_matricula(texto)
 
 
 def matricula_de(chat):
@@ -978,6 +1002,18 @@ def cmd_usuarios(msg_id=None, detalhe=None, grupo="", aviso=""):
         N.enviar(texto, html=True, botoes={"inline_keyboard": botoes})
 
 
+def _versao_pedido(pedido):
+    return hashlib.sha256(json.dumps(pedido, sort_keys=True).encode()).hexdigest()[:16]
+
+
+def _botoes_pedido(chat, pedido):
+    versao = _versao_pedido(pedido)
+    return {"inline_keyboard": [
+        [N.b("Diretor", f"ua:{chat}:diretor:{versao}"), N.b("Gerente", f"ua:{chat}:gerente:{versao}")],
+        [N.b("Servidor", f"ua:{chat}:servidor:{versao}"), N.b("Observador", f"ua:{chat}:observador:{versao}")],
+        [N.b("✖️ Recusar", f"ur:{chat}:{versao}")]]}
+
+
 def cmd_pedidos_pendentes(msg_id=None):
     pend = {c: p for c, p in PEDIDOS.copia().items() if p.get("etapa") == "enviado"}
     if not pend:
@@ -985,10 +1021,7 @@ def cmd_pedidos_pendentes(msg_id=None):
     for c, p in pend.items():
         N.enviar(f"⏳ <b>{N.sem_tags_h(p.get('nome_completo') or p.get('nome', ''))}</b> {p.get('usuario', '')}\n"
                f"📍 {N.sem_tags_h(p.get('gerencia', ''))} · matrícula {p.get('matricula') or 'não informada'}\n📥 {texto_caixa_pedido(p)}",
-               html=True, botoes={"inline_keyboard": [[N.b("Diretor", f"ua:{c}:diretor"), N.b("Gerente", f"ua:{c}:gerente")],
-                                                      [N.b("Servidor", f"ua:{c}:servidor"),
-                                                       N.b("Observador", f"ua:{c}:observador")],
-                                                      [N.b("✖️ Recusar", f"ur:{c}")]]})
+               html=True, botoes=_botoes_pedido(c, p))
 
 
 def cmd_convidar():
@@ -1063,36 +1096,47 @@ def tratar_botao_admin(acao, resto, msg_id):
         if re.fullmatch(r"-?[0-9]{1,20}", detalhe) and grupo in ("acesso", "dados"):
             cmd_usuarios(msg_id, detalhe, grupo)
         return
-    if acao in ("ur", "uxs", "us") and not re.fullmatch(r"-?[0-9]{1,20}", resto):
+    if acao in ("uxs", "us") and not re.fullmatch(r"-?[0-9]{1,20}", resto):
         return
-    if acao == "ua":                             # liberar pedido
-        chat_s, _, nivel = resto.partition(":")
-        if nivel not in NIVEIS or not chat_s.lstrip("-").isdigit():   # callback malformado
+    if acao in ("ua", "ur"):
+        chat_s, _, versao = resto.partition(":")
+        if acao == "ua":
+            nivel, _, versao = versao.partition(":")
+            if nivel not in NIVEIS:
+                return
+        if not re.fullmatch(r"-?[0-9]{1,20}", chat_s):
             return
         chat = int(chat_s)
-        pedido = PEDIDOS.get(chat)               # a caixa vem do cadastro (a pessoa escolheu)
-        if not pedido or pedido.get("etapa") != "enviado":   # já respondido (outro cartão): não sobrescreve o cadastro
-            N.editar(msg_id, "ℹ️ Esse pedido já foi respondido. Veja a pessoa em 👤 Usuários.",
-                     botoes={"inline_keyboard": [[N.b("◀️ Usuários", "go:usuarios")]]})
+        with PEDIDOS.trava:
+            pedido = PEDIDOS.get(chat)
+            if not pedido or pedido.get("etapa") != "enviado" or versao != _versao_pedido(pedido):
+                N.editar(msg_id, "Esse cartão mudou ou o pedido já foi respondido. Abra de novo a lista de pedidos.",
+                         botoes={"inline_keyboard": [[N.b("◀️ Usuários", "go:usuarios")]]})
+                return
+            if acao == "ua":
+                sigla = caixa_do_pedido(pedido)
+                salvo = conceder(chat, nivel, pedido.get("nome_completo") or pedido["nome"], pedido.get("usuario", ""),
+                                 por="aprovado por você", gerencia=pedido.get("gerencia", ""),
+                                 matricula=pedido.get("matricula", ""), orgao=pedido.get("orgao", ""), lotacao=sigla)
+            else:
+                with USUARIOS_TRAVA:
+                    d = ler_usuarios()
+                    if chat not in d["recusados"]:
+                        d["recusados"].append(chat)
+                    salvo = gravar_usuarios(d)
+                if salvo:
+                    PEDIDOS.pop(chat)
+            if not salvo:
+                N.editar(msg_id, "Não consegui salvar o cadastro. Restaure o arquivo e abra de novo o pedido pendente.")
+                return
+        if acao == "ur":
+            N.editar(msg_id, f"🔒 Pedido de <b>{N.sem_tags_h(pedido['nome'])}</b> recusado. Novos pedidos dessa pessoa serão ignorados.")
+            N.enviar("🔒 Seu pedido de acesso ao Já SEI! não foi aprovado.", chat=chat)
             return
-        sigla = caixa_do_pedido(pedido)
-        conceder(chat, nivel, pedido.get("nome_completo") or pedido["nome"], pedido.get("usuario", ""), por="aprovado por você",
-                 gerencia=pedido.get("gerencia", ""), matricula=pedido.get("matricula", ""),
-                 orgao=pedido.get("orgao", ""), lotacao=sigla)
         N.editar(msg_id, f"✅ Acesso liberado para <b>{N.sem_tags_h(pedido['nome'])}</b> ({rotulo_nivel(nivel, {})}, "
                f"{sigla if sigla in sei_unidades.perfis() else 'sem caixa: troque em Usuários se precisar'}).",
                botoes={"inline_keyboard": [[N.b("👤 Ver cadastro", f"um:{chat}")],
                                            [N.b("◀️ Usuários", "go:usuarios"), N.b("🏠 Início", "aj:inicio")]]})
-    elif acao == "ur":                           # recusar pedido
-        chat = int(resto)
-        with USUARIOS_TRAVA:
-            d = ler_usuarios()
-            if chat not in d["recusados"]:
-                d["recusados"].append(chat)
-            gravar_usuarios(d)
-        pedido = PEDIDOS.pop(chat, {"nome": str(chat)})
-        N.editar(msg_id, f"🔒 Pedido de <b>{N.sem_tags_h(pedido['nome'])}</b> recusado. Novos pedidos dessa pessoa serão ignorados.")
-        N.enviar("🔒 Seu pedido de acesso ao Já SEI! não foi aprovado.", chat=chat)
     elif acao == "um":
         cmd_usuarios(msg_id, detalhe=resto)
     # 2026-12-06.3 (dono): mantém o submenu de cada edição e informa o resultado.

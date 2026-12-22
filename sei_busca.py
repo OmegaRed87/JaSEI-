@@ -167,6 +167,14 @@ def carregar_indice():
         return {"_lista": "", "processos": {}}
 
 
+def _ler_item_indice(chave):
+    try:
+        d = json.loads((pasta_indice() / f"{chave}.json").read_text(encoding="utf-8"))
+        return d if isinstance(d, dict) else None
+    except (OSError, ValueError):
+        return None
+
+
 def atualizar_indice(so_pastas=None):
     """Refaz só os processos que mudaram (ou todos, se a lista monitorada mudou)."""
     pasta_indice().mkdir(parents=True, exist_ok=True)
@@ -188,11 +196,19 @@ def _atualizar_indice(so_pastas):
         vivos.add(chave)
         ass = assinatura_pasta(pasta)
         item = procs.get(chave)
-        if item and item.get("assinatura") == ass and not lista_mudou:
+        # 2026-12-22 (auditoria): arquivo individual ausente ou ilegível força reconstrução.
+        if item and item.get("assinatura") == ass and not lista_mudou and (
+                _ler_item_indice(chave) is not None if so_pastas else (pasta_indice() / f"{chave}.json").exists()):
             continue
-        reg, a, partes = textos_do_processo(pasta)
-        norm = {k: normalizar(v) for k, v in partes.items()}
-        _gravar(pasta_indice() / f"{chave}.json", json.dumps(norm, ensure_ascii=False))
+        try:
+            reg, a, partes = textos_do_processo(pasta)
+            norm = {k: normalizar(v) for k, v in partes.items()}
+            _gravar(pasta_indice() / f"{chave}.json", json.dumps(norm, ensure_ascii=False))
+        except (OSError, ValueError):
+            if pasta.exists():
+                procs[chave] = {**(item or {}), "assinatura": "", "numero": (item or {}).get("numero", ""),
+                                "pasta": str(pasta)}
+            continue
         tudo = " ".join(v for k, v in norm.items() if k != "classe")   # a classificação não vira etiqueta
         monitoradas = [t for t, variacoes in termos if any(contem(tudo, v) for v in variacoes)]
         contratos = sorted({re.sub(r"\s+", "", m) for m in CONTRATO.findall(partes["texto"] + " " + partes["analise"])})
@@ -304,15 +320,20 @@ def buscar(consulta, limite=MAX_RESULTADOS):
     """Processos em que TODAS as palavras aparecem, do mais relevante ao menos."""
     termos = termos_da_consulta(consulta)
     if not termos:
-        return {"termos": [], "resultados": [], "total": 0}
+        return {"termos": [], "resultados": [], "total": 0, "incompletos": 0}
     lista = ler_lista()
     grupos = [alternativas(t, lista) for t in termos]
     indice = atualizar_indice()
-    resultados = []
+    resultados, incompletos = [], 0
     for chave, item in indice.get("processos", {}).items():
-        try:
-            norm = json.loads((pasta_indice() / f"{chave}.json").read_text(encoding="utf-8"))
-        except Exception:
+        norm = _ler_item_indice(chave)
+        if norm is None and item.get("assinatura") and item.get("pasta"):
+            pasta = Path(item["pasta"])
+            if pasta.is_dir():
+                atualizar_indice([pasta])
+                norm = _ler_item_indice(chave)
+        if norm is None:
+            incompletos += 1
             continue
         pontos, onde = 0, set()
         ok = True
@@ -341,7 +362,7 @@ def buscar(consulta, limite=MAX_RESULTADOS):
             resultados.append({"numero": item.get("numero", ""), "pasta": item.get("pasta", ""),
                                "pontos": pontos, "onde": sorted(onde), "trecho": exemplo})
     resultados.sort(key=lambda x: -x["pontos"])
-    return {"termos": termos, "total": len(resultados), "resultados": resultados[:limite]}
+    return {"termos": termos, "total": len(resultados), "resultados": resultados[:limite], "incompletos": incompletos}
 
 
 if __name__ == "__main__":

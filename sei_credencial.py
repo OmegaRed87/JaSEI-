@@ -45,8 +45,9 @@ ARQ = PASTA / "credencial.json"
 
 def normalizar_matricula(texto):
     """'1526723', 'M1526723' ou 'm1526723' -> 'm1526723'."""
-    d = re.sub(r"\D", "", texto or "")
-    return f"m{d}" if d else ""
+    t = (texto or "").strip().lower()
+    m = re.fullmatch(r"m?\s*(\d{3,10})(?:\s*[-/.]\s*\d{1,2})?", t)
+    return f"m{m.group(1)}" if m else ""
 
 
 def ler():
@@ -64,7 +65,10 @@ def _gravar(arq, dados):
 
 
 def salvar(usuario, senha, orgao="SEINFRA"):
-    _gravar(ARQ, {"usuario": normalizar_matricula(usuario), "senha": senha, "orgao": orgao.strip().upper()})
+    usuario = normalizar_matricula(usuario)
+    if not usuario:
+        raise ValueError("Matrícula inválida.")
+    _gravar(ARQ, {"usuario": usuario, "senha": senha, "orgao": orgao.strip().upper()})
 
 
 def apagar():

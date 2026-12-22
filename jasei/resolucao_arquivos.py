@@ -41,7 +41,7 @@ def planilha(r, arquivo):
         folha.print_title_rows = "1:1"
 
     aba("Painel", [(f"Resolução da caixa • {r.unidade}", 42), ("Recorte autorizado", 72)],
-        [("Primeira lista", r.inicio), ("Última conferência", r.fim), *r.resumo(),
+        [("Primeira lista", r.inicio[:16]), ("Última conferência", r.fim[:16]), *r.resumo(),
          ("Reunião", "Registre as decisões nas colunas verdes. Editar a planilha não muda o SEI."),
          ("Conferência", "Ausências sem andamento comprovado ficam fora das saídas. Conclusões valem apenas nesta unidade.")])
     numero = ("Processo", 25)
@@ -63,7 +63,7 @@ def planilha(r, arquivo):
          for i in r.itens if i.data_saida])
     aba("Etapas", [numero, ("Primeira presença", 24), ("Última presença", 24), ("Coluna", 18),
                    ("Situação", 25), doc, ("Minuta sem assinatura", 22), ("Alerta", 55)],
-        [(i.numero, i.primeira, i.ultima, i.coluna, i.situacao, i.documento, "Sim" if i.minuta else "", i.alerta)
+        [(i.numero, i.primeira[:16], i.ultima[:16], i.coluna, i.situacao, i.documento, "Sim" if i.minuta else "", i.alerta)
          for i in r.itens])
     aba("Triagem", [numero, assunto, ("Grupo atual", 26), ("Prioridade", 16), ("Análise em", 24), proposta],
         [(i.numero, i.assunto, i.grupo, i.prioridade, i.evidencia, i.proposta) for i in r.pauta])

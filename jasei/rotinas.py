@@ -2,10 +2,11 @@
 O que ainda mora no sei_bot.py é chamado por B.nome; o de outros módulos, pelo alias deles."""
 from contextlib import contextmanager
 from sei_arquivo import trava_arquivo_analise
+import fcntl
 import functools
 import hashlib
 import sei_unidades
-from sei_resumo import ler_json_objeto
+from sei_resumo import ler_estado_do_robo, ler_json_objeto
 from sei_texto import slug, so_digitos  # noqa: E402
 import json
 import os
@@ -164,7 +165,7 @@ def _gravar_estado_rotina(estado):
         (N.BASE / "estado").mkdir(parents=True, exist_ok=True)
         N._gravar_json_atomico(N.BASE / "estado" / "_rotina.json", estado)
     except Exception as e:
-        print(f"(não gravei o estado da rotina: {e})")
+        N.evento("erro", onde="gravar_rotina", erro=repr(e)[:300])
 
 
 def gravar_rotina(**campos):
@@ -172,13 +173,17 @@ def gravar_rotina(**campos):
     quando o robô reinicia (reinstalação, queda de energia, serviço reiniciado)."""
     with ROTINA_TRAVA:
         if not ROTINA.get("_carregado"):
+            try:
+                salvo = ler_estado_do_robo(N.BASE / "estado" / "_rotina.json")
+            except OSError as erro:              # disco: não grava por cima do que não conseguiu ler
+                N.evento("erro", onde="gravar_rotina", erro=repr(erro)[:300])
+                ROTINA.update(campos)
+                return
             # 2026-12-09 (dono): depois de reiniciar, parte do que está no arquivo (noite recuperada, etapa "fim").
             # Sem isso, a primeira gravação do dia (ex.: espera do fundo) apagava esses campos e o robô perguntava
             # de novo pela noite já terminada a cada reinício.
-            try:
-                salvo = json.loads((N.BASE / "estado" / "_rotina.json").read_text(encoding="utf-8"))
-            except Exception:
-                salvo = {}
+            if salvo.get("ultima") != f"noite {AN.data_da_noite()}":
+                salvo.pop("repescar", None)
             for k, v in salvo.items():
                 if k not in campos and ROTINA.get(k) in (None, "", False):
                     ROTINA[k] = v
@@ -188,7 +193,10 @@ def gravar_rotina(**campos):
                   "espera_ia", "espera_fundo_ia", "espera_continua_ia", "saidas_feitas", "caixas_feitas",
                   "revisoes_por_caixa", "revisoes_validas", "revisoes_alertas", "progresso_profundas",
                   "ultima_caixa_triagem_antiga")
-        _gravar_estado_rotina({k: ROTINA.get(k, "") for k in campos})
+        estado = {k: ROTINA.get(k, "") for k in campos}
+        # 2026-12-22 (auditoria): se reiniciar no meio da tentativa, o grupo em execução ainda está pendente.
+        estado["repescar"] = sorted(set(ROTINA.get("repescar") or []).union(ROTINA.get("repescando", ())))
+        _gravar_estado_rotina(estado)
 
 
 def _hora_local(prazo):
@@ -344,29 +352,40 @@ def _repescar_sem_ia():
         for _ in range(REPESCAGEM_MIN * 12):
             if N.tarefa_interrompida() or not ROTINA.get("em_curso"):
                 return
+            if not FP.ceder(N.tarefa, lambda: N.KILL["ativo"] or not ROTINA.get("em_curso")):
+                return
             time.sleep(5)
-        pendentes = set(ROTINA.get("repescar") or [])
-        gravar_rotina(repescar=[])
+        with ROTINA_TRAVA:
+            pendentes = set(ROTINA.get("repescar") or [])
+            gravar_rotina(repescar=[], repescando=pendentes)
         N.evento("rotina", etapa="repescagem", pendentes=sorted(pendentes))
         if "caixas" in pendentes:
             ROTINA["analisando_caixas"] = True     # a análise da caixa não chama rotina_continuar de novo
             try:
-                with N.usar_tarefa(N.analise_da_fila):
-                    for sigla in CM.unidades_coletadas():
-                        if N.tarefa_interrompida() or not AN.dentro_da_rotina(margem_min=5):
-                            break
-                        resultado = CM.analisar_novos_da_unidade(sigla, na_rotina=True)
-                        if isinstance(resultado, AN.EsperaIA):
-                            seguir_sem_ia(resultado)
+                # 2026-12-22 (auditoria): a repescagem é sequencial e cede a própria vaga da rotina.
+                for sigla in CM.unidades_coletadas():
+                    if not FP.ceder(N.tarefa, lambda: N.KILL["ativo"] or not ROTINA.get("em_curso")):
+                        break
+                    if not AN.dentro_da_rotina(margem_min=5):
+                        break
+                    resultado = CM.analisar_novos_da_unidade(sigla, na_rotina=True)
+                    if isinstance(resultado, AN.EsperaIA):
+                        seguir_sem_ia(resultado)
+                else:
+                    pendentes.remove("caixas")
             finally:
                 ROTINA["analisando_caixas"] = False
         if "saidas" in pendentes and AN.dentro_da_rotina(margem_min=5):
             _revisar_saidas_da_noite(ROTINA.get("ultima", ""), retomar=True)
+            pendentes.remove("saidas")
         if "profundas" in pendentes and AN.dentro_da_rotina(margem_min=5):
             try:
                 aprofundar_ate_o_fim(painel)
             except AN.EsperaIA as espera:
                 seguir_sem_ia(espera)
+            pendentes.remove("profundas")
+        with ROTINA_TRAVA:
+            gravar_rotina(repescar=sorted(pendentes | set(ROTINA["repescar"])), repescando=set())
     if painel is not None:
         resto = ROTINA.get("repescar")
         painel.concluir("Fila sem IA: " + ("o que ainda faltou fica para a próxima noite." if resto else "concluída."),
@@ -770,6 +789,7 @@ class EtapasMinuciosa:
         self.numero, self.pasta = numero, pasta
         self.itens = inventario_minuciosa(pasta)
         self.assinatura = _digest_insumos(self.itens)
+        self.correcao = self.versao_correcao()
         self.registros, self.rodada = self.caminhos(numero)
         self.area = self.rodada / "trabalho"
         resumo = N.modulo_resumo()
@@ -999,7 +1019,8 @@ class EtapasMinuciosa:
         faltam = set(self.faltam())
         avancou = bool((pedidos.keys() & self.itens.keys()) - faltam)
         mesma_coleta = registro.get("assinatura") in (self.assinatura, self.itens)
-        completa = mesma_coleta and not self.area.is_symlink() and self._guardar_saidas(registro, faltam)
+        completa = (mesma_coleta and registro.get("correcao") == self.correcao
+                    and not self.area.is_symlink() and self._guardar_saidas(registro, faltam))
         avancou = avancou or completa
         if (executou if executou is not None else registro.get("iniciada")):
             antes = registro.get("sem_avanco", 0)
@@ -1061,12 +1082,18 @@ class EtapasMinuciosa:
     def _assinaturas_do_lote(lote):
         return {chave: _digest_insumos(item) for chave, item in lote.items()}
 
+    def versao_correcao(self):
+        try:
+            return hashlib.sha256((self.pasta / "correcao.json").read_bytes()).hexdigest()
+        except FileNotFoundError:
+            return None
+
     def preparar_rodada(self, decisao):
         self.rodada.mkdir(mode=0o700)
         for pasta in (self.area, self.area / "itens", self.rodada / "home", self.rodada / "sessions"):
             pasta.mkdir(mode=0o700)
         faltam = self.lote()
-        registro = {"itens": self._assinaturas_do_lote(faltam), "assinatura": self.assinatura,
+        registro = {"correcao": self.correcao, "itens": self._assinaturas_do_lote(faltam), "assinatura": self.assinatura,
                     "conta": decisao["conta"], "modelo": decisao["id_cli"],
                     "decisao": {k: decisao.get(k) for k in ("conta", "fabricante", "id_cli", "esforco")},
                     "sem_avanco": self.manifesto().get("sem_avanco", 0)}
@@ -1103,6 +1130,8 @@ class EtapasMinuciosa:
 
     def parcial(self):
         parcial = _ler_objeto(self.registros / "parcial.json", limite=4 * AG.LIMITE_SAIDA)
+        if parcial.get("correcao") != self.correcao:
+            return {}
         return parcial if parcial.get("assinatura") in (self.assinatura, self.itens) else {}
 
     def _guardar_saidas(self, registro, faltam):
@@ -1130,7 +1159,8 @@ class EtapasMinuciosa:
                                     "fabricante": decisao.get("fabricante") or AG.CONTAS.get(conta, {}).get("tipo", "claude")})
         if calculos:
             parcial["calculos"] = calculos
-        N._gravar_json_atomico(self.registros / "parcial.json", {**parcial, "assinatura": self.assinatura})
+        N._gravar_json_atomico(self.registros / "parcial.json",
+                               {**parcial, "assinatura": self.assinatura, "correcao": self.correcao})
         return atual is not None
 
     def consolidar(self, candidata):
@@ -2419,7 +2449,7 @@ def _rotina_noturna():
                + (f", tarefa: {N.tarefa.nome}" if N.tarefa.nome else "") + "). Não comecei outra.", chat=N.CHAT_ID)
         return
     agora_r = datetime.now()
-    gravar_rotina(em_curso=True, etapa="varredura", recuperacao_em_curso="", espera_ia=None, repescar=[],
+    gravar_rotina(em_curso=True, etapa="varredura", recuperacao_em_curso="", espera_ia=None, repescar=[], repescando=set(),
                   caixas_feitas=[], revisoes_por_caixa={}, revisoes_validas=0, revisoes_alertas=0,
                   progresso_profundas=None,
                   ultima=f"noite {AN.data_da_noite(agora_r).isoformat()}",
@@ -2855,6 +2885,8 @@ def rotina_continuar(pular_saidas=False, *, da_fila=False, pular_profundas=False
             gravar_rotina(em_curso=False, etapa="fim", espera_ia=None)
     except Exception as e:
         N.evento("erro", onde="rotina_continuar", erro=repr(e)[:300])
+        if ROTINA.get("em_curso"):
+            gravar_rotina(em_curso=False, etapa="interrompida", parou_em=ROTINA.get("etapa"))
         raise
     finally:
         N.tarefa.prazo_claude = prazo_anterior
@@ -3379,9 +3411,10 @@ def recuperar_noite(agora=None):
         return
     marca = f"noite {noite.isoformat()}"
     try:
-        rot = json.loads((N.BASE / "estado" / "_rotina.json").read_text(encoding="utf-8"))
-    except Exception:
-        rot = {}
+        rot = ler_estado_do_robo(N.BASE / "estado" / "_rotina.json")
+    except OSError as erro:
+        N.evento("erro", onde="recuperar_noite", erro=repr(erro)[:300])
+        return
     gravar_rotina(recuperada=marca, recuperacao_em_curso=rot.get("recuperacao_em_curso", ""),
                   ultima=rot.get("ultima", ROTINA.get("ultima", "")),
                   etapa=rot.get("etapa", ""), parou_em=rot.get("parou_em", ""))
@@ -3490,9 +3523,35 @@ def gravar_execucao():
         pass
 
 
+def _reservar_manutencao(estado):
+    arq = estado / "_manutencao.lock"
+    if not arq.exists():
+        return
+    with arq.open() as pedido:
+        try:
+            fcntl.flock(pedido, fcntl.LOCK_SH | fcntl.LOCK_NB)
+            return
+        except BlockingIOError:
+            pass
+        partes = pedido.read().split()
+        if len(partes) != 2 or partes[0] != str(os.getpid()):
+            return
+        with FP.trava, N.tarefa.trava, N.analise_da_fila.trava, N.analise_de_fundo.trava:
+            livre = (FP._livre() and not FP.pendentes and not ROTINA.get("em_curso")
+                     and not ROTINA.get("recuperacao_em_curso") and not MINUC.get("ativa"))
+            N._gravar_json_atomico(estado / "_manutencao.json", {"senha": partes[1], "livre": livre})
+            if livre:
+                # 2026-12-22 (auditoria): mantém a fila reservada até o operador terminar ou perder a trava.
+                fcntl.flock(pedido, fcntl.LOCK_SH)
+
+
 def laco_execucao():
     while True:
         gravar_execucao()
+        try:
+            _reservar_manutencao(arq_execucao().parent)
+        except (OSError, ValueError) as erro:
+            N.evento("erro", onde="reserva de manutenção", erro=str(erro))
         time.sleep(20)
 
 
@@ -3503,8 +3562,9 @@ def ler_interrupcao():
     except Exception:
         ex = {}
     try:
-        rot = json.loads((N.BASE / "estado" / "_rotina.json").read_text(encoding="utf-8"))
-    except Exception:
+        rot = ler_estado_do_robo(N.BASE / "estado" / "_rotina.json")
+    except OSError as erro:
+        N.evento("erro", onde="ler_interrupcao", erro=repr(erro)[:300])
         rot = {}
     return ex, rot
 
@@ -3515,6 +3575,7 @@ def _restaurar_esperas_ia(rot):
         if ROTINA.get("esperas_carregadas"):
             return
         ROTINA["esperas_carregadas"] = True
+        ROTINA["repescar"] = (rot.get("repescar") or []) if rot.get("ultima") == f"noite {AN.data_da_noite()}" else []
         for campo in ("saidas_feitas", "caixas_feitas", "revisoes_por_caixa", "revisoes_validas", "revisoes_alertas",
                       "ultima_caixa_triagem_antiga", "progresso_profundas",
                       "espera_fundo_ia", "espera_continua_ia"):
@@ -3986,8 +4047,8 @@ def gerar_log_estudo():
         z.writestr("eventos_7dias.jsonl", "\n".join(json.dumps(e, ensure_ascii=False) for e in ev))
         z.writestr("varreduras.jsonl", "\n".join(json.dumps(v, ensure_ascii=False) for v in var))
         z.writestr("processos_7dias.jsonl", "\n".join(json.dumps(x, ensure_ascii=False) for x in procs))
-        for nome in ("plano_pagina.txt", "plano_pagina.png", "claude_login.txt", "claude_login.png"):
-            if (N.PASTA_LOGS / nome).exists():       # o que o robô viu no claude.ai (leitura do plano e login)
+        for nome in ("plano_pagina.txt", "plano_pagina.png"):
+            if (N.PASTA_LOGS / nome).exists():
                 z.write(N.PASTA_LOGS / nome, nome)
     return destino
 

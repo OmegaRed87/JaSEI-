@@ -934,6 +934,10 @@ def conferir_reservatorio(conf, ent):
         item(sec, "dados", "ALERTA", "Área, coeficiente de escoamento depois da ocupação ou tempo de concentração da "
              "bacia do reservatório não encontrados nos documentos analisados: reservatório não verificado.", fonte=fo)
         return sec
+    if math.ceil(tc) > 1440:
+        item(sec, "dados", "ALERTA", "Não conferi o reservatório. O tempo de concentração supera o limite "
+             "de 1.440 min do cálculo. Confira o tempo informado.", fonte=fo)
+        return sec
     if A <= 0:
         item(sec, "dados", "ALERTA", "Área da bacia do reservatório com valor inválido (zero ou negativo): "
              "reservatório não verificado.", fonte=fo)
@@ -1094,8 +1098,11 @@ def conferir_reservatorio(conf, ent):
             item(sec, "Vertedouro", "VERIFICAR", f"O vertedouro escoa {fmt(qv, 3)} m³/s; somado à saída de fundo, não passa "
                  f"a cheia de {TR_NORMA['vertedouro']} anos de período de retorno ({fmt(q_afl, 3)} m³/s).",
                  f"{LEI}, art. 15, inciso I", fonte=fo)
-        qvd = num(r.get("q_vertedouro_proj"))
-        if qvd is not None and diverge(qvd, qv):
+        bruto_qv = r.get("q_vertedouro_proj")
+        qvd = vazao_m3s(bruto_qv)
+        if bruto_qv is not None and str(bruto_qv).strip() and (qvd is None or not math.isfinite(qvd)):
+            item(sec, "Vertedouro", "ALERTA", "Vazão declarada inválida. Informe a vazão em m³/s ou L/s.", fonte=fo)
+        elif qvd is not None and diverge(qvd, qv):
             item(sec, "Vertedouro", "VERIFICAR" if cdv_informado else "ALERTA", f"Vazão do vertedouro declarada de {fmt(qvd, 3)} m³/s não confere com "
                  f"Q = Cd·b·H^1,5 = {fmt(qv, 3)} m³/s (largura de {fmt(bv)} m, carga de {fmt(Hv)} m, Cd = {fmt(cdv)}).",
                  "Porto, Hidráulica Básica: vertedouro de soleira espessa", "bibliografia", fonte=fo)
@@ -1415,7 +1422,8 @@ DISSIPADORES = (
     ("bacia PWD", ("pwd",), None, 2, 2, None),
     ("bacia WES", ("wes",), None, 2, 2, None),
     ("bacia Contra Costa", ("contra costa",), None, 3, 15, None),
-    ("bacia de enrocamento", ("bacia de enroc", "bacia em enroc"), None, 3, None, None),
+    ("bacia de enrocamento", ("bacia de enroc", "bacia em enroc", "bacia de enrocamento", "bacia em enrocamento"),
+     None, 3, None, None),
     ("tapete de enrocamento", ("tapete", "enrocamento", "rip"), None, None, 4.5, None),
     ("proteção com gabiões", ("gabi",), None, None, 4.5, None),
     ("escada ou estrutura de queda", ("escada", "degrau", "queda"), None, 1, None, None),
@@ -1957,6 +1965,7 @@ def conferir_terraplenagem(conf, ent):
     t = ent["terraplenagem"]
     vias = t.get("vias") or []
     sem_volume = {"corte": 0, "aterro": 0}          # ruas sem nenhuma área de corte (ou de aterro) e sem volume declarado
+    volumes = {"corte": [], "aterro": []}
     for v in vias:
         nome = v.get("via") or "via"
         fo = v.get("fonte", "")
@@ -2116,8 +2125,10 @@ def conferir_terraplenagem(conf, ent):
             calc = volume_semidistancia(dist, areas) if not conflitos and len(est) > 1 and None not in areas else None
             linha[f"{lado.capitalize()} declarado (m³)"], linha[f"{lado.capitalize()} semi-distância (m³)"] = decl, calc and round(calc, 2)
             if decl is None and calc == 0:
+                volumes[lado].append(0)
                 sem_volume[lado] += 1
                 continue                           # todas as seções sem área de corte (ou de aterro): nada a informar
+            volumes[lado].append(decl)
             if decl is None:
                 item(sec, f"{nome}: item 3.2", "VERIFICAR", f"Volume de {lado} da rua não encontrado nos documentos "
                      "analisados" + (f" (pela semi-distância: {fmt(calc, 1)} m³)" if calc else "") + ".",
@@ -2134,7 +2145,7 @@ def conferir_terraplenagem(conf, ent):
     if len(vias) > 1:
         for lado in ("corte", "aterro"):
             tot = num(t.get(f"total_{lado}_m3"))
-            soma = [num(v.get(f"volume_{lado}_m3")) for v in vias]
+            soma = volumes[lado]
             if tot is None and sem_volume[lado] == len(vias):
                 continue                           # nenhuma rua tem esse volume: nada a totalizar
             if tot is None:
@@ -2199,7 +2210,7 @@ def gravar_xlsx(conf, arq, entrada):
         if not s["tabela"]:
             continue
         w = wb.create_sheet(s["id"].capitalize()[:31])
-        cab = list(s["tabela"][0].keys())
+        cab = list(dict.fromkeys(k for linha in s["tabela"] for k in linha))
         w.append(cab)
         for c in w[1]:
             c.font = Font(bold=True)
@@ -2260,6 +2271,11 @@ def gravar_xlsx(conf, arq, entrada):
         p.append(list(linha))
     for col, larg in zip("ABC", (46, 40, 40)):
         p.column_dimensions[col].width = larg
+    for aba in wb:
+        for linha in aba:
+            for celula in linha:
+                if celula.data_type == "f":
+                    celula.data_type = "s"
     wb.save(arq)
     return True
 

@@ -68,6 +68,7 @@ class Revisao25(unittest.TestCase):
         regra = self.botao("pa:r:")[3:]
         outra_pasta = self.pasta / "outro"
         outra_pasta.mkdir()
+        (outra_pasta / "dados.json").write_text('{"acesso_restrito":""}')
         historico = self.pasta / "aprendizados.md"
         historico.write_text("# Aprendizados\n\n")
         leu_correcao, liberar_correcao, iniciou_regra, leu_regra = Event(), Event(), Event(), Event()

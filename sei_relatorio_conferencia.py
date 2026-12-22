@@ -218,8 +218,11 @@ def pranchas_faltando(pasta, a=None, *, conferir_fonte=False, detalhar=False, co
                 ps = paginas(folha)
                 if ps is not None:
                     unicas.update(p for p in ps if 1 <= p <= g["esperado"])
-                elif carimbo := re.fullmatch(r"\s*(\d+)(?:\s*/\s*\d+)?\s*", folha):
-                    unicas.add(int(carimbo[1]))
+                elif carimbo := re.fullmatch(r"\s*(\d+)(?:\s*/\s*(\d+))?\s*", folha):
+                    num_f = int(carimbo[1])
+                    # 2026-12-22 (auditoria): "3/2" não existe; "12/47" num PDF de 3 folhas é a numeração do projeto inteiro.
+                    if carimbo[2] is None or 1 <= num_f <= int(carimbo[2]):
+                        unicas.add(num_f)
                 else:
                     unicas.add(" ".join(folha.casefold().split()))
             achado = len(unicas)
@@ -431,7 +434,7 @@ def chave_item(x):
 
 
 def marca(sit):
-    return sit[2] + r"\ " + sit[1]
+    return sit[2] + r"\ " + esc(sit[1])
 
 
 def celula_normas(disp, curto=True):

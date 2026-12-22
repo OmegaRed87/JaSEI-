@@ -251,6 +251,8 @@ def _documento_avulso(pasta, numero, ordem, painel, *, decisao):
         arquivos = AN.executar_arquivos_avulsos(numero, prompt, "analise", entradas, (arq.name,),
                                                painel=painel, **AN.opcoes_ia_avulsa(decisao))
     analise = _analise_do_documento(arquivos[arq.name])
+    if "id" in doc or "versao_texto" in doc:
+        analise.update(id_documento=doc.get("id"), versao_texto=doc.get("versao_texto"))
     if N.tarefa_interrompida() or not US.pode_ver_processo(N.chat_atual(), so_digitos(numero)):
         raise ValueError("Tarefa interrompida.")
     N._gravar_json_atomico(arq, analise)

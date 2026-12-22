@@ -60,8 +60,7 @@ def permissoes(pessoa):
 def _norm(m):
     """Como jasei.usuarios.matricula_valida: '1042009-01', '1042009' e 'M1042009' viram 'm1042009' (o vínculo não entra no SEI)."""
     t = "".join(str(m or "").split()).lower()
-    r = re.fullmatch(r"m?(\d{3,10})(?:[-/.]\d{1,2})?", t)
-    return f"m{r.group(1)}" if r else t
+    return sei_credencial.normalizar_matricula(t) or t
 
 
 def _ler_json(arq):

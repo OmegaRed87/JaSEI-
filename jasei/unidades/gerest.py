@@ -102,19 +102,21 @@ def portal_relogio(agora):
                 continue
             _cartao_portal(pasta, pedido, previa, agora)
         if pedido.get("estado") == "aguardando_analista" and not pedido.get("avisado"):
-            sei_portal.anotar(pasta, avisado=True)
             r = pedido["requerimento"]
-            N.enviar(f"🌐 <b>Pedido de reaprovação pelo portal</b>: {N.esc(r['empreendimento'])} ({N.esc(r['nome'])}), processo "
+            aviso = N.enviar(f"🌐 <b>Pedido de reaprovação pelo portal</b>: {N.esc(r['empreendimento'])} ({N.esc(r['nome'])}), processo "
                    f"original nº <code>{N.esc(r['processo'])}</code>, {N.plural(len(pedido['arquivos']), 'arquivo', 'arquivos')}. "
                    "Não juntei nada: confira o processo original. Os arquivos estão em "
                    f"<code>portal/fila/{pasta.name}</code>.", html=True, chat=N.CHAT_ID)
+            if aviso is not None:
+                sei_portal.anotar(pasta, avisado=True)
         if (pedido.get("estado") in ("iniciando", "conferir") and not pedido.get("avisado_iniciando")
                 and "portal" not in N.tarefa.nome.lower()):     # ficou "iniciando" e a abertura não está rodando
-            sei_portal.anotar(pasta, avisado_iniciando=True)
             r = pedido["requerimento"]
-            N.enviar(f"⚠️ <b>Pedido do portal parado no meio da abertura</b>: {N.esc(r['empreendimento'])}. "
+            aviso = N.enviar(f"⚠️ <b>Pedido do portal parado no meio da abertura</b>: {N.esc(r['empreendimento'])}. "
                    "Confira o número do processo e os anexos no SEI. A retomada automática está suspensa. Os arquivos estão em "
                    f"<code>portal/fila/{pasta.name}</code>.", html=True, chat=N.CHAT_ID)
+            if aviso is not None:
+                sei_portal.anotar(pasta, avisado_iniciando=True)
     if N.tarefa.ocupada() or RT.ROTINA.get("em_curso") or R.varredura_em_curso():
         return
     pasta = sei_portal.proximo_da_fila()
@@ -185,10 +187,11 @@ def abrir_pedido_do_portal(pasta):
         sessao = SC.sessao_para_tarefa()               # entra sozinho também sem aba logada (código 3)
         if sessao != 0:
             if not pedido.get("avisado_sessao"):                # um aviso só; abre sozinho quando a sessão voltar
-                sei_portal.anotar(pasta, avisado_sessao=True)
-                N.enviar(f"🌐 Chegou um pedido pelo portal ({N.esc(nome)}), mas o SEI não está pronto "
+                aviso = N.enviar(f"🌐 Chegou um pedido pelo portal ({N.esc(nome)}), mas o SEI não está pronto "
                        f"({N.DESCR_SESSAO.get(sessao, sessao)}). Abro o processo sozinho quando a sessão voltar.", html=True,
                        chat=N.CHAT_ID, botoes={"inline_keyboard": [[N.b("🔑 Entrar no SEI", "go:entrar")]]})
+                if aviso is not None:
+                    sei_portal.anotar(pasta, avisado_sessao=True)
             return
         painel = N.Painel(f"Pedido do portal: {N.esc(nome[:40])}", "🌐")
         painel.atualizar(0.0, etapa="Preparando o requerimento…", detalhe="nada é assinado nem enviado", forcar=True)

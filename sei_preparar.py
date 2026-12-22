@@ -149,14 +149,20 @@ async def pagina_sei(browser, logada=True):
 
 
 # ------------------------------------------------------------ login
+def _origem_sei(page):
+    return page.url == URL_INICIAL or page.url.startswith(URL_INICIAL + "/")
+
+
 async def entrar(browser):
     """Login com a credencial guardada. Usa a aba do SEI que estiver na tela de login, ou abre
     a página inicial do SEI (endereço fixo, sem parâmetros)."""
-    abas = [p for ctx in browser.contexts for p in ctx.pages if "sei.goiania.go.gov.br" in p.url]
+    abas = [p for ctx in browser.contexts for p in ctx.pages if _origem_sei(p)]
     principal = await janela_principal(browser)
+    if principal not in abas:
+        principal = None
     if principal:
         try:
-            if await principal.locator("#lnkControleProcessos, a:has-text('Controle de Processos')").count():
+            if await sei_caixa.contar_na_tela(principal.locator("#lnkControleProcessos, a:has-text('Controle de Processos')")):
                 return {"ok": True, "acao": "entrar", "mensagem": "O login no SEI já estava ativo."}
         except Exception:
             pass
@@ -175,13 +181,20 @@ async def entrar(browser):
         ctx = browser.contexts[0] if browser.contexts else await browser.new_context()
         page = await ctx.new_page()
         await page.goto(URL_INICIAL, wait_until="domcontentloaded")
+    if not _origem_sei(page):
+        raise Parou("a página de login não é do SEI")
     await page.bring_to_front()
     etapa(f"Preenchendo usuário {cred['usuario']}")
     usuario = await procurar(page, ["#txtUsuario", "input[name='txtUsuario']", "input[id*='Usuario']"], ESPERA)
     senha = await procurar(page, ["#pwdSenha", "input[type='password']"], ESPERA)
     if not usuario or not senha:
         raise Parou("a tela de login do SEI não tem os campos esperados")
+    for campo in (senha, usuario):
+        if not _origem_sei(page) or await sei_caixa.avaliar(campo, "e => location.origin") != URL_INICIAL:
+            raise Parou("os campos de login não estão na página oficial do SEI")
     await usuario.fill(cred["usuario"])
+    if not _origem_sei(page) or await sei_caixa.avaliar(senha, "e => location.origin") != URL_INICIAL:
+        raise Parou("a página de login mudou")
     await senha.fill(cred["senha"])
     orgao = await procurar(page, ["#selOrgao", "select[name='selOrgao']"], 3)
     if orgao and cred.get("orgao"):
@@ -199,7 +212,7 @@ async def entrar(browser):
     fim = time.time() + 40
     while time.time() < fim:
         await asyncio.sleep(1.5)
-        if "login.php" not in page.url and await page.locator("text=Controle de Processos").count():
+        if "login.php" not in page.url and await sei_caixa.contar_na_tela(page.locator("text=Controle de Processos")):
             fechadas = 0
             for p in [p for p in abas if p is not page and not p.is_closed()]:
                 try:                                 # janelas da sessão anterior: usá-las derrubaria a nova
@@ -270,12 +283,12 @@ async def sugestao_do_assinante(page, usuario, timeout):
     while True:
         for f in page.frames:
             try:
-                if not await f.locator("#txtUsuario, input[name='txtUsuario']").count():
+                if not await sei_caixa.contar_na_tela(f.locator("#txtUsuario, input[name='txtUsuario']")):
                     continue
                 for sel in (f"li a:has-text({json.dumps(usuario, ensure_ascii=False)})", f"li:has-text({json.dumps(usuario, ensure_ascii=False)})",
                             f"div[id*='Ajax'] :text({json.dumps(usuario, ensure_ascii=False)})"):
                     loc = f.locator(sel).first
-                    if await loc.count() and await loc.is_visible():
+                    if await sei_caixa.contar_na_tela(loc) and await loc.is_visible():
                         return loc
             except Exception:
                 pass
@@ -289,7 +302,7 @@ async def campo_escondido(page, seletor):
     for f in page.frames:
         try:
             loc = f.locator(seletor).first
-            if await loc.count():
+            if await sei_caixa.contar_na_tela(loc):
                 return loc
         except Exception:
             pass
@@ -394,11 +407,11 @@ async def _conferir_selecao(campo, esperado, nome):
     if campo is None or not esperado:
         return
     try:
-        texto = await campo.evaluate("s => s.selectedOptions.length === 1 ? s.selectedOptions[0].text.trim() : ''")
+        texto = await sei_caixa.avaliar(campo, "s => s.selectedOptions.length === 1 ? s.selectedOptions[0].text.trim() : ''")
     except Exception:
         texto = ""
     if texto != esperado.strip():
-        raise Parou(f"não consegui confirmar o {nome} no formulário de assinatura")
+        raise Parou(f"não consegui confirmar o {nome} no formulário")
 
 
 async def assinar_documento(page, estado, numero, doc_ref, quem):
@@ -434,7 +447,7 @@ async def assinar_documento(page, estado, numero, doc_ref, quem):
     cargo_usado = ""
     sel = await procurar(page, ["#selCargoFuncao", "select[name='selCargoFuncao']", "select[id*='Cargo']"], 8)
     if sel:
-        opcoes = [o for o in await sel.evaluate("s => [...s.options].map(o => o.text.trim())") if o]
+        opcoes = [o for o in await sei_caixa.avaliar(sel, "s => [...s.options].map(o => o.text.trim())") if o]
         escolha = escolher_cargo(opcoes, quem.get("cargo"))
         if escolha:
             await sel.select_option(label=escolha)
@@ -451,6 +464,7 @@ async def assinar_documento(page, estado, numero, doc_ref, quem):
         raise Parou("o assinante mudou durante o preenchimento")
     await _conferir_selecao(sel_org, quem.get("orgao"), "órgão")
     await _conferir_selecao(sel, cargo_usado, "cargo")
+    estado["gravando"] = True
     await clicar_para_gravar(botao)
     await asyncio.sleep(5)
     if estado.get("alerta_doc"):
@@ -560,7 +574,7 @@ def html_do_texto(texto, com_titulos=True, docs=None):
 async def documentos_da_arvore(arvore, numero=None):
     """{número SEI: id interno} dos documentos da árvore aberta (para o Link SEI). Vazio se não conseguir ler."""
     try:
-        pares = await arvore.evaluate("""() => [...document.querySelectorAll('a[id^="anchor"]')]
+        pares = await sei_caixa.avaliar(arvore, """() => [...document.querySelectorAll('a[id^="anchor"]')]
             .filter(a => /^anchor\\d+$/.test(a.id)).map(a => [a.id.slice(6), (a.innerText || a.textContent || '')])""")
     except Exception:
         return {}
@@ -614,7 +628,7 @@ async def link_do_tipo(page, tipo, espera=ESPERA):
             for f in quadros:
                 try:
                     todos = f.locator(sel)
-                    for k in range(min(await todos.count(), 60)):   # a 1ª pode estar na lista curta, escondida
+                    for k in range(min(await sei_caixa.contar_na_tela(todos), 60)):   # a 1ª pode estar na lista curta, escondida
                         loc = todos.nth(k)
                         if await loc.is_visible() and (
                                 "text-is" in sel or " ".join((await loc.inner_text()).split()) == tipo):
@@ -641,13 +655,13 @@ async def marcar_nivel(page, nivel_pedido):
     for f in page.frames:
         loc = f.locator(f"#{ident}, input[type=radio][value*='{nivel[:4]}']").first
         try:
-            if not await loc.count():
+            if not await sei_caixa.contar_na_tela(loc):
                 continue
         except Exception:
             continue
         for tentativa in (lambda: f.locator(f"label[for='{ident}']").first.click(timeout=3000),
                           lambda: loc.check(force=True, timeout=3000),
-                          lambda: loc.evaluate("e => { e.click(); e.dispatchEvent(new Event('change', {bubbles: true})) }")):
+                          lambda: sei_caixa.avaliar(loc, "e => { e.click(); e.dispatchEvent(new Event('change', {bubbles: true})) }")):
             try:
                 await tentativa()
             except Exception:
@@ -664,7 +678,7 @@ async def marcar_nivel(page, nivel_pedido):
     if not label:
         raise Parou("não achei o nível de acesso no cadastro do documento")
     await clicar(label)
-    if await label.evaluate("l => l.control?.type === 'radio' && l.control.checked === true") is not True:
+    if await sei_caixa.avaliar(label, "l => l.control?.type === 'radio' && l.control.checked === true") is not True:
         raise Parou(f"não consegui confirmar o nível de acesso {nivel} no cadastro")
 
 
@@ -684,8 +698,8 @@ async def pagina_do_editor(contexto, antes, espera=60):
     while time.time() < fim:
         for p in [p for p in contexto.pages if p not in antes]:
             try:
-                if await asyncio.wait_for(p.evaluate("""() => typeof CKEDITOR !== 'undefined' &&
-                        Object.values(CKEDITOR.instances).some(i => i.status === 'ready')"""), 8):
+                if await sei_caixa.avaliar(p, """() => typeof CKEDITOR !== 'undefined' &&
+                        Object.values(CKEDITOR.instances).some(i => i.status === 'ready')""", t=8):
                     return p
             except Exception:
                 pass
@@ -708,14 +722,14 @@ async def salvar_editor(editor, espera=20):
             for sel in SALVAR_EDITOR:
                 try:
                     loc = f.locator(sel).first
-                    visivel = await loc.count() and await loc.is_visible()
+                    visivel = await sei_caixa.contar_na_tela(loc) and await loc.is_visible()
                 except Exception:
                     continue
                 if visivel:
                     try:
                         await clicar_para_gravar(loc)
                     except Exception:
-                        return False, "não consegui confirmar o clique em Salvar. Confira no SEI"
+                        return False, "o resultado do clique em Salvar é incerto"
                     como = "botão"
                     break
             if como:
@@ -723,7 +737,7 @@ async def salvar_editor(editor, espera=20):
         if not como:
             await asyncio.sleep(1)
     if not como:
-        r = await editor.evaluate("""() => {
+        r = await sei_caixa.avaliar(editor, """() => {
             for (const i of Object.values(CKEDITOR.instances)) {
                 for (const c of ['save', 'salvar', 'Salvar']) {
                     if (i.commands && i.commands[c]) { i.execCommand(c); return c; }
@@ -738,12 +752,12 @@ async def salvar_editor(editor, espera=20):
     while time.time() < fim:
         await asyncio.sleep(1.5)
         try:
-            sujo = await editor.evaluate("() => Object.values(CKEDITOR.instances).some(i => !i.readOnly && i.checkDirty())")
+            sujo = await sei_caixa.avaliar(editor, "() => Object.values(CKEDITOR.instances).some(i => !i.readOnly && i.checkDirty())")
         except Exception:
-            return False, "perdi a conexão com o editor durante a conferência. Confira no SEI"
+            return False, "o resultado é incerto porque perdi a conexão com o editor"
         if not sujo:
             return True, como
-    return False, f"cliquei em Salvar ({como}), mas o editor não confirmou"
+    return False, f"o resultado de Salvar ({como}) é incerto"
 
 
 # coloca o texto na 2ª caixa do corpo (fora título e data) e devolve "ok:datas:fixas:posição (tamanhos)"
@@ -809,7 +823,7 @@ def numero_do_padrao_na_arvore(textos, nome):
 
 async def textos_da_arvore(arvore):
     try:
-        textos = await arvore.evaluate("""() => [...document.querySelectorAll('a[id^="anchor"]')]
+        textos = await sei_caixa.avaliar(arvore, """() => [...document.querySelectorAll('a[id^="anchor"]')]
             .filter(a => /^anchor\\d+$/.test(a.id)).map(a => (a.innerText || a.textContent || ''))""")
     except Exception as e:
         raise Parou(f"não consegui ler a árvore do processo ({type(e).__name__})") from e
@@ -841,7 +855,7 @@ async def juntar_padroes(page, estado, numero, texto, arvore, *, criacao=None):
 
 
 async def conferir_corpo(editor, html):
-    secoes = await editor.evaluate(JS_SECOES)
+    secoes = await sei_caixa.avaliar(editor, JS_SECOES)
     if not isinstance(secoes, list) or sum(mesmo_conteudo(s.get("html"), html) for s in secoes) != 1:
         raise Parou("o corpo do editor não corresponde ao texto confirmado. Confira o documento no SEI")
 
@@ -963,7 +977,7 @@ async def criar_documento(page, estado, numero, minuta, *, criacao=None):
     numero_doc = numero_criado(antes, await _arvore_externos(page, estado, numero), titulo_editor)
     etapa("Colocando o texto no corpo do documento")
     html = html_da_minuta(minuta, texto, docs_arvore)
-    ok = await editor.evaluate(JS_COLOCAR_TEXTO, [html, tipo])
+    ok = await sei_caixa.avaliar(editor, JS_COLOCAR_TEXTO, [html, tipo], t=90)
     datas_removidas, data_fixa = (int(ok.split(":")[1]), int(ok.split(":")[2])) if ok.startswith("ok:") else (0, 0)
     if ok.startswith("ok:"):
         print(f"      texto na seção editável {ok.split(':', 3)[3]}")
@@ -975,7 +989,7 @@ async def criar_documento(page, estado, numero, minuta, *, criacao=None):
     etapa("Salvando o texto (sem assinar)")
     salvo, como = await salvar_editor(editor)
     if not salvo:
-        raise Parou(f"o texto está no editor, mas {como}: clique em Salvar no editor antes de assinar")
+        raise Parou(f"o texto está no editor, mas {como}: confira no SEI se o documento foi salvo")
     await conferir_corpo(editor, html)
     if numero_doc != numero_criado(antes, await _arvore_externos(page, estado, numero), await editor.title()):
         raise Parou("o número do documento mudou durante a gravação")
@@ -1089,8 +1103,8 @@ async def editar_documento(page, estado, numero, doc_ref, trocas=None):
         link = None
         for f in descendentes(page.main_frame):
             try:
-                link = await asyncio.wait_for(f.evaluate(
-                    "() => typeof linkEditarConteudo === 'string' ? new URL(linkEditarConteudo, location.href).href : null"), 5)
+                link = await sei_caixa.avaliar(f,
+                    "() => typeof linkEditarConteudo === 'string' ? new URL(linkEditarConteudo, location.href).href : null", t=5)
             except Exception:
                 link = None
             if link:
@@ -1098,6 +1112,15 @@ async def editar_documento(page, estado, numero, doc_ref, trocas=None):
         if not link:
             raise Parou("o editor deste documento já estava aberto e não achei como recarregá-lo")
         estado["alerta_doc"] = None
+        try:
+            alterado = await sei_caixa.avaliar(antigo, """() => {
+                const inst = Object.values(CKEDITOR.instances);
+                return !inst.length || inst.some(i => i.status !== 'ready' || i.checkDirty());
+            }""")
+        except Exception:
+            alterado = None
+        if alterado is not False:
+            raise Parou("o editor pode ter alterações sem salvar. Confira o texto no SEI antes de continuar")
         antigo.on("dialog", lambda d: dialogo_do_editor_antigo(d, estado))
         await asyncio.wait_for(antigo.goto(link, wait_until="domcontentloaded"), 60)
         if estado.get("alerta_doc"):             # ex.: "Este documento já foi assinado… Deseja editar?": recusado
@@ -1113,7 +1136,7 @@ async def editar_documento(page, estado, numero, doc_ref, trocas=None):
         raise Parou("o editor do documento não abriu")
     await conferir_editor(editor, sei_doc)
     await asyncio.sleep(2)
-    secoes = await editor.evaluate(JS_SECOES)
+    secoes = await sei_caixa.avaliar(editor, JS_SECOES)
     try:
         arq = RESULTADO.parent / (f"editar_{so_digitos(numero)}_{numero_sei(doc['texto']) or doc['id']}_"
                                   f"{datetime.now():%Y%m%d-%H%M%S}.json")
@@ -1127,18 +1150,19 @@ async def editar_documento(page, estado, numero, doc_ref, trocas=None):
         novas = aplicar_trocas(secoes, trocas)
         etapa(f"Fazendo {sum(int(t.get('vezes', 1)) for t in trocas if t.get('de'))} trocas no texto")
         for nome, html in novas.items():
-            await editor.evaluate("([n, h]) => new Promise(r => CKEDITOR.instances[n].setData(h, {callback: r}))",
-                                  [nome, html])
+            await sei_caixa.avaliar(editor, "([n, h]) => new Promise(r => CKEDITOR.instances[n].setData(h, {callback: r}))",
+                                  [nome, html], t=90)
         await asyncio.sleep(2)
-        depois = {s["nome"]: s["html"] for s in await editor.evaluate(JS_SECOES)}
+        depois = {s["nome"]: s["html"] for s in await sei_caixa.avaliar(editor, JS_SECOES)}
         diferentes = [n for n, h in novas.items() if not mesmo_conteudo(depois.get(n), h)]
         if diferentes:                               # o editor mudou o que recebeu: nada foi salvo; devolve o que estava
             for s in secoes:
                 if s["nome"] in novas:
-                    await editor.evaluate("([n, h]) => CKEDITOR.instances[n].setData(h)", [s["nome"], s["html"]])
+                    await sei_caixa.avaliar(editor, "([n, h]) => CKEDITOR.instances[n].setData(h)", [s["nome"], s["html"]])
             raise Parou(f"o editor não ficou com o texto esperado (seção {diferentes[0]}): não salvei; o documento ficou "
                         "como estava")
         etapa("Salvando o texto (sem assinar)")
+        estado["gravando"] = True
         salvo, como = await salvar_editor(editor)
         if not salvo:
             raise Parou(f"as trocas estão no editor, mas {como}: confira no SEI se o documento foi salvo")
@@ -1167,7 +1191,7 @@ async def conferir_editor(editor, sei_doc):
     if not sei_doc:
         return
     vistos = set()
-    for ler in (lambda: editor.title(), lambda: editor.evaluate("() => document.body ? document.body.innerText : ''")):
+    for ler in (lambda: editor.title(), lambda: sei_caixa.avaliar(editor, "() => document.body ? document.body.innerText : ''")):
         try:
             texto = await asyncio.wait_for(ler(), 10) or ""
         except Exception:
@@ -1218,8 +1242,9 @@ async def alterar_nome(page, estado, numero, doc_ref, nome):
                                           "xpath=//label[contains(normalize-space(.),'Nome na')]/following::input[1]"])
     await campo.fill(nome[:50])
     estado["alerta_doc"] = None
-    await clicar_para_gravar(await achar_em_quadros(page, ["#btnSalvar", "button:has-text('Salvar')",
-                                                           "input[value='Salvar']"]))
+    salvar = await achar_em_quadros(page, ["#btnSalvar", "button:has-text('Salvar')", "input[value='Salvar']"])
+    estado["gravando"] = True
+    await clicar_para_gravar(salvar)
     await asyncio.sleep(4)
     if estado.get("alerta_doc"):
         raise Parou(f"o SEI não salvou: {estado['alerta_doc'][:150]}")
@@ -1244,11 +1269,23 @@ async def preparar_envio(page, estado, numero, sigla):
     await campo.fill("")
     await campo.type(sigla, delay=80)
     await asyncio.sleep(2.5)
-    opcao = await procurar(page, [f"li:has-text({json.dumps(sigla, ensure_ascii=False)})", f"a:has-text({json.dumps(sigla, ensure_ascii=False)})",
-                                  f"div[id*='Ajax'] :text({json.dumps(sigla, ensure_ascii=False)})"], 10)
-    if not opcao:
+    # o SEI mostra "ÓRGÃO/SIGLA - Descrição"; a sigla tem de ser a unidade inteira, não um pedaço do nome
+    exata = re.compile(rf"^\s*(?:[\w.-]+/)*{re.escape(sigla)}\s*(?:[-–—(].*)?$", re.I | re.S)
+    opcoes, fim = [], time.time() + 10
+    while not opcoes and time.time() < fim:
+        for seletor in ("li a:visible", "li:visible", "div[id*='Ajax'] a:visible"):
+            for quadro in page.frames:
+                itens = quadro.locator(seletor, has_text=exata)
+                opcoes += [itens.nth(k) for k in range(await sei_caixa.contar_na_tela(itens))]
+            if opcoes:
+                break
+        else:
+            await asyncio.sleep(0.5)
+    if len(opcoes) > 1:
+        raise Parou(f"a unidade {sigla} aparece mais de uma vez. Confira o destino no SEI")
+    if not opcoes:
         raise Parou(f"a unidade {sigla} não apareceu na lista do SEI; digite o destino na tela")
-    await clicar(opcao)
+    await opcoes[0].click(timeout=8000)
     await asyncio.sleep(1.5)
     return {"ok": True, "acao": "enviar", "destino": sigla,
             "mensagem": f"Tela de envio do processo {numero} aberta no navegador do SEI, com {sigla} escolhida. "
@@ -1490,7 +1527,7 @@ async def _iniciar_processo(page, estado, novo, arq_novo):
     if novo.get("assunto"):                      # tipo sem assunto sugerido: o SEI não salva sem ao menos um
         etapa(f"Classificando por assunto: {novo['assunto'][:40]}")
         lista = await procurar(page, ["#selAssuntos", "select[name='selAssuntos']"], 5)
-        tem = lista and await lista.evaluate("(s, a) => [...s.options].some(o => o.text.includes(a))", novo["assunto"])
+        tem = lista and await sei_caixa.avaliar(lista, "(s, a) => [...s.options].some(o => o.text.includes(a))", novo["assunto"])
         if not tem:
             campo = await procurar(page, ["#txtAssunto", "input[name='txtAssunto']"], 5)
             if not campo:
@@ -1503,7 +1540,7 @@ async def _iniciar_processo(page, estado, novo, arq_novo):
                 raise Parou(f"o assunto \"{novo['assunto']}\" não aparece na tabela de assuntos do SEI")
             await clicar(opcao)
             await asyncio.sleep(1)
-            if not lista or not await lista.evaluate("(s, a) => [...s.options].some(o => o.text.includes(a))", novo["assunto"]):
+            if not lista or not await sei_caixa.avaliar(lista, "(s, a) => [...s.options].some(o => o.text.includes(a))", novo["assunto"]):
                 raise Parou("escolhi o assunto, mas ele não entrou na lista do processo")
     await marcar_nivel(page, "Público")
     if novo.get("so_conferir"):                  # ensaio: preenche tudo, tira o print e não salva
@@ -1539,7 +1576,7 @@ async def campo_arquivo(page, espera=ESPERA):
             for sel in ("#filArquivo", "input[type='file']"):
                 try:
                     loc = f.locator(sel).first
-                    if await loc.count():
+                    if await sei_caixa.contar_na_tela(loc):
                         return loc, f
                 except Exception:
                     pass
@@ -1561,7 +1598,7 @@ async def _conferir_raiz(arvore, numero):
     if not arvore:
         raise Parou("a árvore do processo não apareceu")
     raiz = arvore.locator("#topmenu > a.infraArvoreNo > span")
-    if await raiz.count() != 1 or (await raiz.inner_text()).strip() != numero:
+    if await sei_caixa.contar_na_tela(raiz) != 1 or (await raiz.inner_text()).strip() != numero:
         raise Parou(f"a árvore não confirma o processo {numero}")
 
 
@@ -1613,7 +1650,7 @@ async def incluir_externo(page, estado, numero, doc, tipos_vistos, *, registrar=
         raise Parou("a opção \"Externo\" não aparece na lista de tipos de documento")
     await clicar(link)
     serie = await achar_em_quadros(page, ["#selSerie", "select[name='selSerie']"])
-    opcoes = [o for o in await serie.evaluate("s => [...s.options].map(o => o.text.trim())") if o]
+    opcoes = [o for o in await sei_caixa.avaliar(serie, "s => [...s.options].map(o => o.text.trim())") if o]
     if not tipos_vistos:
         tipos_vistos.extend(opcoes)
         gravar_lista(ARQ_TIPOS_EXTERNO, opcoes)
@@ -1640,11 +1677,12 @@ async def incluir_externo(page, estado, numero, doc, tipos_vistos, *, registrar=
         await asyncio.sleep(1)
     if digitalizado:
         conf = await procurar(page, ["#selTipoConferencia", "select[name='selTipoConferencia']"], 5)
-        if conf:
-            ops = [o for o in await conf.evaluate("s => [...s.options].map(o => o.text.trim())") if o]
-            escolha, _ = escolher_opcao(ops, "Cópia Simples")
-            if escolha or ops:
-                await conf.select_option(label=escolha or ops[0])
+        ops = await sei_caixa.avaliar(conf, "s => [...s.options].map(o => o.text.trim())") if conf else []
+        simples = [o for o in ops if anexos.normalizar(o) == "copia simples"]
+        if len(simples) != 1:
+            raise Parou("não encontrei uma única opção Cópia Simples no SEI")
+        await conf.select_option(label=simples[0])
+        await _conferir_selecao(conf, simples[0], "tipo de conferência Cópia Simples")
     await nivel_do_externo(page, doc)
     etapa(f"{arq.name}: enviando o arquivo ao SEI")
     entrada, quadro = await campo_arquivo(page)
@@ -1660,7 +1698,7 @@ async def incluir_externo(page, estado, numero, doc, tipos_vistos, *, registrar=
         if estado.get("alerta_doc"):
             raise Parou(f"o SEI recusou o arquivo {arq.name}: {estado['alerta_doc'][:150]}")
         try:
-            if await quadro.locator("table").get_by_text(arq.name, exact=True).count() == 1:
+            if await sei_caixa.contar_na_tela(quadro.locator("table").get_by_text(arq.name, exact=True)) == 1:
                 subiu = True
                 break
         except Exception:
@@ -1728,8 +1766,12 @@ async def localizar_no_sei(page, estado, numero):
     estado["alerta_doc"] = None
     etapa("Voltando ao Controle de Processos")
     await voltar_controle(page, estado)
+    if len(so_digitos(numero)) in (13, 14) and await sei_caixa.nao_visualizado_na_caixa(page, estado, numero):
+        return {"ok": False, "acao": "localizar", "achou": False,
+                "mensagem": "Esse processo ainda não foi visualizado. Para registrar o recebimento, "
+                            "abra o cartão em /caixa e toque em Abrir e analisar."}
     campo = page.locator("#txtPesquisaRapida")
-    if not await campo.count():
+    if not await sei_caixa.contar_na_tela(campo):
         raise Parou("não achei o campo de Pesquisa Rápida no topo do SEI")
     etapa(f"Pesquisando {numero} na Pesquisa Rápida do SEI")
     await campo.fill(numero)
@@ -1765,7 +1807,7 @@ async def localizar_no_sei(page, estado, numero):
     if so_digitos(numero) != so_digitos(processo):
         etapa(f"Processo {processo}: procurando o documento {numero} na árvore")
         try:
-            nomes = await arvore.evaluate("""() => [...document.querySelectorAll('a[id^="anchor"]')]
+            nomes = await sei_caixa.avaliar(arvore, """() => [...document.querySelectorAll('a[id^="anchor"]')]
                 .map(a => (a.innerText || a.textContent || '').trim())""")
         except Exception:
             nomes = []
@@ -1895,7 +1937,7 @@ async def relacionar_processos(page, estado, origem, destino, aprovacao=None):
         return {**base, "ok": False, "mensagem": "A tela de relacionamentos não confere com a árvore de "
                 f"{origem}. Nada foi gravado."}
     etapa(f"Pesquisando o processo destino {destino}")
-    await tela.evaluate("""() => { for (const id of ['hdnIdProtocolo', 'txtIdentificacaoProtocolo'])
+    await sei_caixa.avaliar(tela, """() => { for (const id of ['hdnIdProtocolo', 'txtIdentificacaoProtocolo'])
         document.getElementById(id).value = ''; }""")   # resultado de pesquisa anterior não vale
     await tela.locator("#txtProtocolo").fill(destino)
     await tela.locator("#btnPesquisar").click(timeout=8000)
@@ -1904,7 +1946,7 @@ async def relacionar_processos(page, estado, origem, destino, aprovacao=None):
         await asyncio.sleep(0.5)
         if estado.get("alerta_doc"):
             break
-        devolvido = await tela.evaluate("""() => ({id: document.getElementById('hdnIdProtocolo').value,
+        devolvido = await sei_caixa.avaliar(tela, """() => ({id: document.getElementById('hdnIdProtocolo').value,
             num: document.getElementById('txtProtocolo').value, tipo: document.getElementById('txtIdentificacaoProtocolo').value,
             botao: getComputedStyle(document.getElementById('sbmAdicionar')).visibility})""")
         if (devolvido["id"] and devolvido["tipo"].strip() and devolvido["botao"] == "visible"
@@ -1916,6 +1958,7 @@ async def relacionar_processos(page, estado, origem, destino, aprovacao=None):
         return {**base, "ok": False, "mensagem": f"O SEI não confirmou o processo destino {destino}"
                 + (f" ({aviso})" if aviso else " (não existe ou o login não tem acesso)") + ". Nada foi gravado."}
     etapa(f"Adicionando o relacionamento com {destino} ({tipo})")
+    estado["gravando"] = True
     await tela.locator("#sbmAdicionar").click(timeout=8000)
     await asyncio.sleep(3)
     if estado.get("alerta_doc"):
@@ -1959,7 +2002,7 @@ async def capturar_telas(page, estado, numeros):
             titulos = []
             if vis:
                 try:
-                    titulos = await vis.evaluate("""() => [...document.querySelectorAll('a img[title], a[title]')]
+                    titulos = await sei_caixa.avaliar(vis, """() => [...document.querySelectorAll('a img[title], a[title]')]
                         .map(e => e.getAttribute('title'))""")
                 except Exception:
                     pass
@@ -1970,8 +2013,9 @@ async def capturar_telas(page, estado, numeros):
                 continue
             titulo = alvo[0]
             el = vis.locator(f'a:has(img[title={json.dumps(titulo, ensure_ascii=False)}])')
-            if await el.count() != 1:
-                feito.append(f"{numero} {chave}: {await el.count()} links com o ícone, não cliquei")
+            quantidade = await sei_caixa.contar_na_tela(el)
+            if quantidade != 1:
+                feito.append(f"{numero} {chave}: {quantidade} links com o ícone, não cliquei")
                 continue
             await el.click(timeout=8000)
             await asyncio.sleep(4)
@@ -1980,7 +2024,7 @@ async def capturar_telas(page, estado, numeros):
             if chave == "marcador" and os.environ.get("CAPTURA_ADICIONAR") == "1":
                 tela = next((f for f in page.frames if f.name == "ifrVisualizacao"), None)
                 bot = tela.locator("#btnAdicionar") if tela else None
-                if bot is None or await bot.count() != 1:
+                if bot is None or await sei_caixa.contar_na_tela(bot) != 1:
                     feito.append(f"{numero} marcador_adicionar: botão Adicionar não achado, não cliquei")
                     continue
                 await bot.click(timeout=8000)          # só abre o formulário de inclusão; Salvar nunca é clicado
@@ -2030,7 +2074,7 @@ async def _abrir_alvo_distribuicao(page, estado, numero):
         raise LeituraDistribuicaoInconclusiva("visualização do processo não confirmada")
     arvore = await abrir_processo(page, numero, estado)
     raiz = arvore.locator("#topmenu > a.infraArvoreNo > span")
-    if await raiz.count() != 1 or (await raiz.inner_text()).strip() != numero:
+    if await sei_caixa.contar_na_tela(raiz) != 1 or (await raiz.inner_text()).strip() != numero:
         raise LeituraDistribuicaoInconclusiva(f"a árvore aberta não confirma o processo {numero}")
 
 
@@ -2039,14 +2083,14 @@ async def _abrir_tela(page, estado, numero, chave):
     await _abrir_alvo_distribuicao(page, estado, numero)
     barra = _quadro(page, "ifrConteudoVisualizacao")
     link = barra.locator(f'a:has(img[title={json.dumps(ICONE[chave], ensure_ascii=False)}])') if barra else None
-    if link is None or await link.count() != 1:
+    if link is None or await sei_caixa.contar_na_tela(link) != 1:
         raise LeituraDistribuicaoInconclusiva(f"ícone {ICONE[chave]} não encontrado (ou repetido)")
     await link.click(timeout=8000)
     for _ in range(40):
         await asyncio.sleep(0.5)
         tela = _quadro(page, "ifrVisualizacao")
         try:
-            if tela and await tela.locator(FORM[chave]).count() == 1:
+            if tela and await sei_caixa.contar_na_tela(tela.locator(FORM[chave])) == 1:
                 await asyncio.sleep(1)
                 if estado.get("alerta_doc"):
                     raise RuntimeError(f"o SEI avisou: {estado['alerta_doc']}")
@@ -2059,15 +2103,15 @@ async def _abrir_tela(page, estado, numero, chave):
 
 
 async def _ler_marcadores(tela):
-    inclusao = await tela.locator("#frmAndamentoMarcadorCadastro #hdnIdMarcador").count()
-    if inclusao == 1 and await tela.locator("#frmGerenciarMarcador").count() == 0:
+    inclusao = await sei_caixa.contar_na_tela(tela.locator("#frmAndamentoMarcadorCadastro #hdnIdMarcador"))
+    if inclusao == 1 and await sei_caixa.contar_na_tela(tela.locator("#frmGerenciarMarcador")) == 0:
         return []          # sem marcador nenhum, o SEI abre direto o formulário de inclusão
     tabela = tela.locator("#frmGerenciarMarcador #tblMarcadores")
     legenda = tabela.locator("caption")
-    if not inclusao and await legenda.count() == 1:
+    if not inclusao and await sei_caixa.contar_na_tela(legenda) == 1:
         total = re.fullmatch(r"Marcadores \((\d+) registros?\):?", (await legenda.inner_text()).strip())
-        nomes = await tabela.locator("input.infraCheckboxInput[id^='chkInfraItem']").evaluate_all(
-            "els => els.map(e => e.getAttribute('title'))")
+        nomes = await asyncio.wait_for(tabela.locator("input.infraCheckboxInput[id^='chkInfraItem']").evaluate_all(
+            "els => els.map(e => e.getAttribute('title'))"), sei_caixa.PRAZO_NAVEGADOR)
         if total and int(total[1]) == len(nomes) and all(n and n.strip() for n in nomes):
             return [n.strip() for n in nomes]
     raise LeituraDistribuicaoInconclusiva("não foi possível confirmar os marcadores do processo")
@@ -2081,7 +2125,8 @@ async def _ler_atribuicao(tela):
     sel = tela.locator("#selAtribuicao")
     v = await sel.input_value()
     rot = (await sel.locator("option:checked").inner_text()).strip() if v and v != "null" else ""
-    opcoes = await sel.locator("option").evaluate_all("os => os.map(o => [o.value, o.textContent.trim()])")
+    opcoes = await asyncio.wait_for(sel.locator("option").evaluate_all(
+        "os => os.map(o => [o.value, o.textContent.trim()])"), sei_caixa.PRAZO_NAVEGADOR)
     return ("" if v in ("", "null") else v), rot, opcoes
 
 
@@ -2112,12 +2157,12 @@ async def _gravar_marcador(page, estado, numero, nome):
     tela = await _abrir_tela(page, estado, numero, "marcador")
     if await _ler_marcadores(tela):
         return "já tinha marcador; nada feito"
-    if await tela.locator("#frmAndamentoMarcadorCadastro").count() == 0:
+    if await sei_caixa.contar_na_tela(tela.locator("#frmAndamentoMarcadorCadastro")) == 0:
         await tela.locator("#btnAdicionar").click(timeout=8000)
     for _ in range(40):
         await asyncio.sleep(0.5)
         tela = _quadro(page, "ifrVisualizacao")
-        if tela and await tela.locator("#frmAndamentoMarcadorCadastro").count() == 1:
+        if tela and await sei_caixa.contar_na_tela(tela.locator("#frmAndamentoMarcadorCadastro")) == 1:
             break
     else:
         raise RuntimeError("o formulário de inclusão do marcador não abriu")
@@ -2125,17 +2170,20 @@ async def _gravar_marcador(page, estado, numero, nome):
     await tela.locator("#selMarcador .dd-select").click(timeout=8000)
     op = tela.locator("#selMarcador a.dd-option").filter(
         has=tela.locator("label.dd-option-text", has_text=re.compile(rf"^\s*{re.escape(nome)}\s*$")))
-    if await op.count() != 1:
-        raise RuntimeError(f"marcador '{nome}' achado {await op.count()} vez(es) na lista")
+    quantidade = await sei_caixa.contar_na_tela(op)
+    if quantidade != 1:
+        raise RuntimeError(f"marcador '{nome}' achado {quantidade} vez(es) na lista")
     esperado = await op.locator("input.dd-option-value").get_attribute("value")
     await op.click(timeout=8000)
     if await tela.locator("#hdnIdMarcador").input_value() != esperado:
         raise RuntimeError("a escolha do marcador não ficou registrada no formulário")
     _autorizar_distribuicao(estado, numero)
+    estado["gravando"] = True
     await tela.locator("#sbmSalvar").click(timeout=8000)
     await asyncio.sleep(3)
     if nome not in await _ler_marcadores(await _abrir_tela(page, estado, numero, "marcador")):
         raise RuntimeError("salvei, mas a releitura não mostra o marcador")
+    estado["gravando"] = False
     return f"marcador '{nome}' posto"
 
 
@@ -2150,10 +2198,12 @@ async def _gravar_anotacao(page, estado, numero, texto, anotacao_de=None):
     if await tela.locator("#chkSinPrioridade").is_checked():
         raise RuntimeError("a prioridade veio marcada")
     _autorizar_distribuicao(estado, numero)
+    estado["gravando"] = True
     await tela.locator("button[name='sbmRegistrarAnotacao']").click(timeout=8000)
     await asyncio.sleep(3)
     if await _ler_anotacao(await _abrir_tela(page, estado, numero, "anotacao")) != texto:
         raise RuntimeError("salvei, mas a releitura não mostra a anotação")
+    estado["gravando"] = False
     return "anotação gravada"
 
 
@@ -2178,7 +2228,7 @@ async def _atribuido_na_unidade(page, estado, numero, sigla):
         await asyncio.sleep(0.5)
         tela = _quadro(page, "ifrVisualizacao")
         info = tela.locator("#divArvoreInformacao") if tela else None
-        if info is not None and await info.count() == 1:
+        if info is not None and await sei_caixa.contar_na_tela(info) == 1:
             return _responsavel_na_linha(await info.inner_text(), sigla)
     raise LeituraDistribuicaoInconclusiva("não achei a linha 'Processo aberto' do processo")
 
@@ -2210,11 +2260,13 @@ async def _gravar_atribuicao(page, estado, numero, matricula, trocar_de=None):
     if (await _ler_atribuicao(tela))[:2] != (valor, rotulo):
         raise RuntimeError("a escolha do servidor não ficou registrada")
     _autorizar_distribuicao(estado, numero)
+    estado["gravando"] = True
     await tela.locator("#sbmSalvar").click(timeout=8000)
     await asyncio.sleep(3)
     depois = await _atribuido_na_unidade(page, estado, numero, sigla)
     if depois != matricula:
         raise RuntimeError(f"salvei, mas a tela mostra atribuído para '{depois}'")
+    estado["gravando"] = False
     return f"atribuído a {rotulo}"
 
 
@@ -2259,7 +2311,7 @@ async def _nota_revisao(page, estado, numero, nota):
     if nota.splitlines()[0] in antes:
         return "já havia nota para esse despacho"
     novo = (antes + "\n\n" if antes else "") + nota
-    limite = await campo.evaluate("x => x.maxLength")
+    limite = await sei_caixa.avaliar(campo, "x => x.maxLength")
     if limite >= 0 and len(novo.encode("utf-16-le")) // 2 > limite:
         return "sem espaço para a nota"
     prioridade = await tela.locator("#chkSinPrioridade").is_checked()
@@ -2270,12 +2322,14 @@ async def _nota_revisao(page, estado, numero, nota):
     if await sei_caixa.detectar_unidade(page) != unidade:
         raise LeituraDistribuicaoInconclusiva("unidade mudou")
     _autorizar_distribuicao(estado, numero)
+    estado["gravando"] = True
     await tela.locator("button[name='sbmRegistrarAnotacao']").click(timeout=8000)
     await asyncio.sleep(3)
     tela = await _abrir_tela(page, estado, numero, "anotacao")
     if (await _ler_anotacao(tela) != novo.strip()
             or await tela.locator("#chkSinPrioridade").is_checked() != prioridade):
         raise RuntimeError("gravação não confirmada na releitura")
+    estado["gravando"] = False
     return "anotação gravada e conferida"
 
 
@@ -2422,14 +2476,18 @@ async def aplicar_lote(page, estado, plano, *, relatar=None):
             if len(r) == 1:
                 feito.pop()  # o processo atual pode ter gravações já confirmadas
             return resultado(False, str(e))
-        except ProcessoForaDaDistribuicao as e:
-            r["pulado"] = str(e)
-        except LeituraDistribuicaoInconclusiva as e:
-            r["pulado"] = f"não confirmado: {e}"
         except Exception as e:
-            r[chave] = f"ERRO: {str(e)[:200]}"
-            r["diagnostico"] = await diagnostico(page, repr(e))
-            return resultado(False, f"Parei em {numero} ({chave}): {e}")
+            if estado.get("gravando"):
+                r[chave] = "Resultado incerto. Confira no SEI antes de repetir."
+                return {**resultado(False, f"Parei em {numero} ({chave}): {r[chave]}"), "incerto": True}
+            if isinstance(e, ProcessoForaDaDistribuicao):
+                r["pulado"] = str(e)
+            elif isinstance(e, LeituraDistribuicaoInconclusiva):
+                r["pulado"] = f"não confirmado: {e}"
+            else:
+                r[chave] = f"ERRO: {str(e)[:200]}"
+                r["diagnostico"] = await diagnostico(page, repr(e))
+                return resultado(False, f"Parei em {numero} ({chave}): {e}")
         if relatar:
             relatar(resultado(False, f"Execução interrompida após conferir {numero}."))
     return resultado(True, f"{len(feito)} processo(s) tratados.")
@@ -2605,10 +2663,12 @@ async def principal(args):
             if page and acao != "assinar":
                 resultado["diagnostico"] = await diagnostico(page, repr(e))
         finally:
-            if page and acao != "entrar":
+            if page and acao != "entrar" and not (acao == "enviar" and resultado.get("ok")):
                 await sei_caixa.voltar_para_padrao(page, sigla)     # a troca vale para a sessão inteira do Chrome
             if quem:
                 quem["senha"] = ""                  # não deixa a senha em memória além do necessário
+    if estado.get("gravando") and not resultado.get("ok") and not resultado.get("incerto"):
+        resultado.update(incerto=True, mensagem="Resultado incerto. Confira no SEI. " + resultado.get("mensagem", ""))
     if criacao and criacao.iniciada and not resultado.get("ok"):
         resultado.update(incerto=True, mensagem=MI.INCERTA + " " + resultado.get("mensagem", ""))
     if acao == "aplicar-lote" and len(args) == 3 and "itens" not in resultado and destino.is_file():

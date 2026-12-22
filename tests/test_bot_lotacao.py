@@ -161,11 +161,12 @@ class LotacaoPorBotoesTests(unittest.TestCase):
     def _pedido(self, chat, **campos):
         self.addCleanup(dict.pop, sei_bot.US.PEDIDOS, chat, None)   # sem gravar: roda depois do tearDown
         sei_bot.US.PEDIDOS[chat] = {"nome": "Caio", "usuario": "", "quando": time.time(), **campos}
+        self.versao = sei_bot.US._versao_pedido(sei_bot.US.PEDIDOS[chat])
 
     def test_ua_libera_com_a_caixa_do_cadastro(self):
         """30/11: a pessoa escolhe a caixa no cadastro; o administrador só escolhe o nível."""
         self._pedido(555, etapa="enviado", lotacao="GERCON")
-        env, ed = self._botao("ua", "555:servidor")
+        env, ed = self._botao("ua", f"555:servidor:{self.versao}")
         u = self._usuario(555)
         self.assertEqual((u["nivel"], u["lotacao"]), ("servidor", "GERCON"))
         self.assertEqual(sei_bot.US.unidades_do_chat(555), ["GERCON"])
@@ -173,19 +174,19 @@ class LotacaoPorBotoesTests(unittest.TestCase):
 
     def test_pedido_antigo_sem_lotacao_usa_o_local(self):
         self._pedido(555, etapa="enviado", gerencia="SEINFRA/GEREST")     # feito antes de 30/11
-        self._botao("ua", "555:servidor")
+        self._botao("ua", f"555:servidor:{self.versao}")
         self.assertEqual(self._usuario(555)["lotacao"], "GEREST")
 
     def test_ua_repetido_nao_sobrescreve(self):
         self._pedido(555, etapa="enviado", lotacao="GERCON")
-        self._botao("ua", "555:servidor")
-        env, ed = self._botao("ua", "555:observador")       # segundo cartão do mesmo pedido
+        self._botao("ua", f"555:servidor:{self.versao}")
+        env, ed = self._botao("ua", f"555:observador:{self.versao}")       # segundo cartão do mesmo pedido
         self.assertEqual((self._usuario(555)["nivel"], self._usuario(555)["lotacao"]), ("servidor", "GERCON"))
         self.assertIn("já foi respondido", ed.call_args[0][1])
 
     def test_ua_local_fora_das_caixas_fica_sem_caixa(self):
         self._pedido(555, etapa="enviado", lotacao="")
-        env, ed = self._botao("ua", "555:servidor")
+        env, ed = self._botao("ua", f"555:servidor:{self.versao}")
         self.assertNotIn("lotacao", self._usuario(555))
         self.assertIn("ainda não foi confirmada", env.call_args_list[0][0][0])
 
@@ -234,7 +235,7 @@ class LotacaoPorBotoesTests(unittest.TestCase):
 
     def test_aprovado_sem_caixa_recebe_o_teclado_dele(self):
         self._pedido(555, etapa="enviado", lotacao="")
-        env, _ = self._botao("ua", "555:servidor")        # quem aprova é o administrador (chat 999)
+        env, _ = self._botao("ua", f"555:servidor:{self.versao}")        # quem aprova é o administrador (chat 999)
         teclado = str(env.call_args_list[0].kwargs["botoes"])
         self.assertNotIn("Estatísticas", teclado)
         self.assertNotIn("Status", teclado)              # antes vinha o teclado completo do administrador

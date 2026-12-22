@@ -144,7 +144,7 @@ PRAZO_LEITURA = 100                               # o robô mata este script aos
 def abas_sobrando(paginas):
     """Abas do claude.ai que sobraram de uma leitura morta no meio (ficavam abertas, gastando processador). A aba
     de login que espera o código do e-mail não entra."""
-    return [p for p in paginas if "claude.ai" in p.url and fora_do_login(p.url)]
+    return [p for p in paginas if p.url.startswith(URL + "/api/") and p.url.endswith("#jasei-plano")]
 
 
 def ler_dados(d):
@@ -180,7 +180,7 @@ def org_do_claude_code():
 async def dados_de(page, caminho):
     """(dados, preso na verificação?) de um endereço de dados do claude.ai, aberto na aba com a sessão do navegador.
     Não desenha a tela do claude.ai: desde 10/11/2026 ela trava o Chrome em segundo plano antes de mostrar os números."""
-    r = await page.goto(URL + caminho, wait_until="domcontentloaded", timeout=45000)
+    r = await page.goto(URL + caminho + "#jasei-plano", wait_until="domcontentloaded", timeout=45000)
     if r and "json" in (r.headers.get("content-type") or ""):
         texto = await r.text()
     elif await passar_verificacao(page):          # tela de verificação: passada, ela recarrega os dados na aba
@@ -333,10 +333,10 @@ async def passar_verificacao(page, segundos=40):
 
 
 async def guardar_tela(page, nome):
-    """Print e texto da aba em logs/ (vão no /log e, no login, para você no Telegram)."""
+    """Print e texto da aba em logs/ para diagnóstico."""
     try:
         (BASE / "logs").mkdir(parents=True, exist_ok=True)
-        await page.screenshot(path=str(BASE / "logs" / f"{nome}.png"))
+        await page.screenshot(path=str(BASE / "logs" / f"{nome}.png"), mask=[page.locator("input, textarea")])
         (BASE / "logs" / f"{nome}.txt").write_text(f"{datetime.now():%d/%m/%Y %H:%M} · {page.url}\n\n"
                                                    + await texto_da(page), encoding="utf-8")
         return str(BASE / "logs" / f"{nome}.png")

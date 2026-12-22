@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
 """Consulta orçamentos, executa uma passagem local ou carrega a fila no serviço do Já SEI!."""
 import argparse
+import fcntl
+from contextlib import contextmanager, nullcontext
 from collections import Counter
 from datetime import datetime
 import json
@@ -10,6 +12,7 @@ import shutil
 import subprocess
 import sys
 import time
+import uuid
 
 if __package__ in (None, ""):
     sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
@@ -52,6 +55,34 @@ def _confirmar_ocioso(raiz):
         raise RuntimeError("O Já SEI! está ocupado. Para preservar a tarefa, tente de novo quando estiver livre.")
 
 
+@contextmanager
+def _manutencao(raiz, pid):
+    from sei_resumo import ler_json_objeto
+
+    estado = raiz / "estado"
+    senha = uuid.uuid4().hex
+    with (estado / "_manutencao.lock").open("a+") as pedido:
+        try:
+            fcntl.flock(pedido, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError as erro:
+            raise RuntimeError("Já há uma recarga em andamento.") from erro
+        pedido.truncate(0)
+        pedido.write(f"{pid} {senha}")
+        pedido.flush()
+        resposta = estado / "_manutencao.json"
+        for _ in range(100):
+            time.sleep(0.25)
+            dados = ler_json_objeto(resposta, opcional=True)
+            if dados.get("senha") == senha:
+                if not dados.get("livre"):
+                    raise RuntimeError("O Já SEI! está ocupado. Tente de novo quando estiver livre.")
+                if _estado_systemd(raiz) != ("active", pid):
+                    raise RuntimeError("O serviço mudou durante a reserva. Confira o status.")
+                yield
+                return
+        raise RuntimeError("O bot não confirmou a reserva para reiniciar. Consulte /status.")
+
+
 def ativar(raiz, fila, *, recarregar=False):
     """Ação avulsa do operador. Só retorna sucesso com registro do próprio processo do serviço."""
     if not fila.habilitado():
@@ -72,7 +103,8 @@ def ativar(raiz, fila, *, recarregar=False):
         acao = "start"
     else:
         raise RuntimeError("O serviço está em transição. Confira o status antes de tentar novamente.")
-    _systemctl(acao)
+    with _manutencao(raiz, anterior) if anterior else nullcontext():
+        _systemctl(acao)
     fim = time.monotonic() + 120
     while time.monotonic() < fim:
         registro, recente = fila.atividade_servico()
@@ -168,7 +200,9 @@ def main():
             if not A.habilitado():
                 print("A fila de orçamento está pausada ou indisponível.", file=sys.stderr)
                 return 2
-            A.ciclo(local=True)
+            if A.ciclo(local=True) is None:
+                print("A passagem local não foi executada. A fila está ocupada ou pausada.", file=sys.stderr)
+                return 2
         info = diagnostico()
     print(json.dumps(info, ensure_ascii=False, indent=2))
     if args.verificar_servico and not (info["habilitado"] and info["registro_recente_do_servico"]):

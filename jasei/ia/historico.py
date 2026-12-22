@@ -1,6 +1,8 @@
 """Registro de chamadas e estimativa de custo pelo uso observado."""
 
 from collections import defaultdict
+from contextlib import contextmanager
+from contextvars import ContextVar
 from datetime import datetime, timedelta
 from functools import lru_cache
 import json
@@ -145,8 +147,37 @@ def ler(desde=None) -> list[dict]:
     return eventos
 
 
-def _metadados_catalogo():
+_METADADOS_ATUAIS = ContextVar("ia_historico_metadados", default=None)
+
+
+def _extrair_metadados(cfg):
     caps = dict(_CAPACIDADES_PADRAO)
+    for conta, info in cfg.get("contas", {}).items():
+        if isinstance(info, dict):
+            cap = info.get("capacidade")
+            if _eh_numero(cap) and cap > 0:
+                caps[conta] = float(cap)
+    fabricantes = {chave: info.get("fabricante") for chave, info in cfg.get("modelos", {}).items()
+                   if isinstance(info, dict)}
+    fabricantes_contas = {chave: info.get("fabricante") for chave, info in cfg.get("contas", {}).items()
+                          if isinstance(info, dict)}
+    return caps, fabricantes, fabricantes_contas
+
+
+@contextmanager
+def usar_metadados(cfg):
+    """2026-12-22 (auditoria): reaproveita o catálogo já carregado na decisão, sem reler por oferta."""
+    anterior = _METADADOS_ATUAIS.set(_extrair_metadados(cfg))
+    try:
+        yield
+    finally:
+        _METADADOS_ATUAIS.reset(anterior)
+
+
+def _metadados_catalogo():
+    atuais = _METADADOS_ATUAIS.get()
+    if atuais is not None:
+        return atuais
     cfg = {}
     try:
         from jasei.ia import catalogo  # import tardio para evitar acoplamento com Parte A
@@ -161,16 +192,7 @@ def _metadados_catalogo():
                     cfg = lido
             except (OSError, ValueError):
                 cfg = {}
-    for conta, info in cfg.get("contas", {}).items():
-        if isinstance(info, dict):
-            cap = info.get("capacidade")
-            if _eh_numero(cap) and cap > 0:
-                caps[conta] = float(cap)
-    fabricantes = {chave: info.get("fabricante") for chave, info in cfg.get("modelos", {}).items()
-                   if isinstance(info, dict)}
-    fabricantes_contas = {chave: info.get("fabricante") for chave, info in cfg.get("contas", {}).items()
-                          if isinstance(info, dict)}
-    return caps, fabricantes, fabricantes_contas
+    return _extrair_metadados(cfg)
 
 
 def _semente_base(modelo: str, tarefa: str, faixa: str | None = None) -> tuple[float, float]:

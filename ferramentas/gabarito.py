@@ -22,6 +22,7 @@ import time
 import unicodedata
 from collections import Counter, defaultdict, deque
 from datetime import datetime
+from functools import lru_cache
 from itertools import combinations
 from pathlib import Path
 from unittest.mock import patch
@@ -203,17 +204,20 @@ def extrair_competencia_destino_gold(textos):
     elif re.search(r"\bcompetencia\s*[:\-–—]?\s*sim\b|\be\s+(?:de\s+)?competencia\s+da\s+unidade\b", norm):
         competencia = "sim"
 
-    destino = None
+    explicitos, outros = set(), set()
     padrao_dest = re.compile(
-        r"(?:encaminh\w*|remet\w*|destino(?:\s+sugerido)?|compet[eê]ncia\s+(?:d[aeo]|pel[ao]))"
+        r"(?i:\b(encaminh\w*|remet\w*|destino(?:\s+sugerido)?|compet[eê]ncia\s+(?:d[aeo]|pel[ao])))"
         r"[^.\n]{0,40}?\b((?:[A-Z]{2,10}/)?[A-Z]{3,10})\b"
     )
-    for m in padrao_dest.finditer(combinado):
-        cand = m.group(1)
-        curta = cand.split("/")[-1]
-        if curta not in SIGLAS_NAO_UNIDADE:
-            destino = cand
-            break
+    for trecho in re.split(r"[.\n;]+|,\s*(?=(?i:destino)\b)", combinado):
+        if re.search(r"\b(?:nao|nunca|jamais)\b", sem_acento(trecho)):
+            continue
+        for m in padrao_dest.finditer(trecho):
+            verbo, cand = m.groups()
+            if cand.split("/")[-1] not in SIGLAS_NAO_UNIDADE:
+                (explicitos if verbo.lower().startswith("destino") else outros).add(cand)
+    destinos = explicitos or outros
+    destino = next(iter(destinos)) if len(destinos) == 1 else None
 
     return {"competencia": competencia, "destino": destino}
 
@@ -807,6 +811,25 @@ def _resumir_analise_original(analise, tipo="correcao"):
     return {k: analise.get(k) for k in campos if k in analise}
 
 
+def _conferir_acesso(caso, congelada=None):
+    import sei_unidades
+    from jasei import analise as AN
+    from sei_resumo import ler_json_objeto
+
+    numero = caso.get("numero")
+    if not caso.get("origem_pasta") or not so_digitos(numero) or caso.get("unidade") not in sei_unidades.perfis():
+        raise ValueError("Não foi possível confirmar a origem do caso.")
+    with sei_unidades.usar(caso["unidade"]):
+        for pasta in (Path(caso["origem_pasta"]), congelada):
+            if pasta is None:
+                continue
+            dados = ler_json_objeto(AN.AG.arquivo_da_pasta(pasta, "dados.json"))
+            if so_digitos(dados.get("numero")) != so_digitos(numero):
+                raise ValueError("O número da coleta diverge do caso.")
+            if AN._pasta_avulsa_restrita(pasta, nivel_restrito_ok=AN._restrito_da_unidade_ativa(numero, pasta)):
+                raise ValueError(AN.US.NEGADO_RESTRITO)
+
+
 def montar(n=N_PADRAO, origem=ORIGEM_PADRAO, saida=SAIDA_PADRAO, repo_base=REPO_BASE):
     """Monta os casos congelados e seus gold.json em <saida>/casos/."""
     origem = Path(origem)
@@ -821,6 +844,11 @@ def montar(n=N_PADRAO, origem=ORIGEM_PADRAO, saida=SAIDA_PADRAO, repo_base=REPO_
 
     resumo_casos = []
     for c in selecionados:
+        try:
+            _conferir_acesso(c)
+        except (OSError, ValueError) as erro:
+            print(f"Caso {c['processo']} recusado. {erro}", file=sys.stderr)
+            continue
         processo = c["processo"]
         tipo = c["tipo"]
         caso_id = c.get("caso_id", processo)
@@ -982,6 +1010,7 @@ def preparar_area_isolada(caso_dir, gold, saida, repo_base, roteiro=ROTEIRO_PADR
     from jasei import antigravity as AG
     from jasei import nucleo as N
 
+    _conferir_acesso(gold, Path(caso_dir) / "processo")
     areas_dir = (Path(saida) / "areas").resolve()
     areas_dir.mkdir(parents=True, exist_ok=True)
     caixa_vazia = areas_dir / "_caixa_vazia"
@@ -1111,7 +1140,13 @@ def _versao_referencia(gold):
     return hashlib.sha256(json.dumps(gold, ensure_ascii=False, sort_keys=True).encode()).hexdigest()
 
 
-def _versao_entrada(area, roteiro):
+@lru_cache(maxsize=16384)
+def _hash_norma(arq, dispositivo, inode, tamanho, modificado, alterado):
+    with arq.open("rb") as f:
+        return hashlib.file_digest(f, "sha256").digest()
+
+
+def _versao_entrada(area, roteiro, repo_base=REPO_BASE):
     """Identifica os autos e as regras efetivamente disponibilizados, depois do isolamento."""
     h = hashlib.sha256(roteiro.encode() + b"\0")
     for arq in sorted(area.rglob("*")):
@@ -1121,6 +1156,15 @@ def _versao_entrada(area, roteiro):
             h.update(os.fsencode(arq.relative_to(area)) + b"\0")
             with arq.open("rb") as f:
                 h.update(hashlib.file_digest(f, "sha256").digest())
+    normas = Path(repo_base) / "normas"
+    if normas.is_dir():
+        for arq in sorted(normas.rglob("*")):
+            if arq.is_symlink():
+                raise ValueError("A biblioteca de normas contém um link simbólico.")
+            if arq.is_file():
+                st = arq.stat()
+                h.update(os.fsencode(arq.relative_to(repo_base)) + b"\0")
+                h.update(_hash_norma(arq, st.st_dev, st.st_ino, st.st_size, st.st_mtime_ns, st.st_ctime_ns))
     return h.hexdigest()
 
 
@@ -1191,7 +1235,7 @@ def rodar(
         versao_entrada = None
 
         try:
-            versao_entrada = _versao_entrada(area, roteiro)
+            versao_entrada = _versao_entrada(area, roteiro, repo_base)
             eh_claude = motor.startswith("claude-")
             prompt = _prompt_gabarito(gold["numero"], roteiro, area, para_claude=eh_claude)
 
@@ -1202,6 +1246,7 @@ def rodar(
                 claude_dir = str(Path(cmd[0]).parent)
                 if claude_dir and claude_dir not in env.get("PATH", ""):
                     env["PATH"] = f"{claude_dir}:{env.get('PATH', '')}"
+                _conferir_acesso(gold, caso_dir / "processo")
                 proc = subprocess.run(
                     cmd,
                     cwd=area,
@@ -1228,6 +1273,7 @@ def rodar(
                         patch.object(AG, "AREAS", areas_dir), \
                         patch.object(AG, "CODEX_SESSOES", codex_sessoes):
                     cmd = AG.comando(motor, area, prompt, prazo_s)
+                _conferir_acesso(gold, caso_dir / "processo")
                 proc = subprocess.run(
                     cmd,
                     cwd=area,
@@ -1255,6 +1301,7 @@ def rodar(
         finally:
             segundos = round(time.monotonic() - inicio, 2)
             if analise is not None:
+                _gravar_json(res_dir / "meta.json", {"analise_valida": False})
                 analise_gravar = dict(analise, motor=motor)
                 _gravar_json(res_dir / "analise.json", analise_gravar)
             meta = {
@@ -1269,6 +1316,7 @@ def rodar(
                 "tokens": tokens,
                 "custo_usd": custo_usd,
                 "analise_valida": analise_valida,
+                "analise_sha256": _versao_referencia(analise_gravar) if analise is not None else None,
                 "erro": erro,
                 "executado_em": datetime.now().isoformat(timespec="seconds"),
             }
@@ -1416,9 +1464,10 @@ def _extrair_json_juiz(texto):
     raise ValueError("Saída do juiz não contém JSON válido no formato esperado.")
 
 
-def executar_juiz(gold, analise, codex_bin=None, timeout=180):
+def executar_juiz(gold, analise, codex_bin=None, timeout=180, *, congelada):
     """Chama codex exec -s read-only com prompt cego ao motor."""
     binario = codex_bin or shutil.which("codex") or str(_home_real() / ".local/bin/codex")
+    _conferir_acesso(gold, congelada)
     prompt = prompt_juiz(gold, analise)
     proc = subprocess.run(
         [binario, "exec", "--skip-git-repo-check", "-s", "read-only", "--", prompt],
@@ -1439,6 +1488,8 @@ def _entrega_valida(gold, analise, meta):
 
     if (not isinstance(analise, dict) or not isinstance(meta, dict) or meta.get("analise_valida") is False
             or meta.get("codigo_saida", 0) != 0 or meta.get("erro")):
+        return False
+    if "analise_sha256" in meta and meta["analise_sha256"] != _versao_referencia(analise):
         return False
     if "versao_referencia" in meta and meta["versao_referencia"] != _versao_referencia(gold):
         return False
@@ -1630,7 +1681,8 @@ def avaliar(juiz=False, saida=SAIDA_PADRAO, codex_bin=None, *, somente_leitura=F
             if res_juiz and arq_juiz.stat().st_mtime_ns < (pdir / "analise.json").stat().st_mtime_ns:
                 res_juiz = None
             if juiz and valida:
-                res_juiz = executar_juiz(gold, analise, codex_bin=codex_bin)
+                res_juiz = executar_juiz(gold, analise, codex_bin=codex_bin,
+                                         congelada=saida / "casos" / pdir.name / "processo")
                 _gravar_json(arq_juiz, res_juiz)
             if not isinstance(res_juiz, dict) or not isinstance(res_juiz.get("nota"), (int, float)):
                 res_juiz = None

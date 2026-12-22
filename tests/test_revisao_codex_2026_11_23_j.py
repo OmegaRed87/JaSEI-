@@ -49,6 +49,7 @@ class Revisao15(unittest.TestCase):
     def test_b2_rapida_so_mescla_com_entrada_regravada(self):
         with TemporaryDirectory() as tmp:
             pasta = Path(tmp)
+            gravar(pasta, "dados.json", {"numero": NUMERO})
             dados = {"pavimento": [{"via": "Via sintética", "cbr_subleito": 1.5}]}
             entrada = gravar(pasta, "calculos_entrada.json", dados)
             conf = sei_calculos.rodar(entrada)

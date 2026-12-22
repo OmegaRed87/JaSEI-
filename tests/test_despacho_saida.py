@@ -22,7 +22,7 @@ class TestDespachoSaida(unittest.TestCase):
         self.enterContext(patch.object(SC.US, "pode_assinar", return_value=True))
         self.enterContext(patch.object(SC.CM, "_filtrar", side_effect=lambda linhas: {"inline_keyboard": linhas}))
         self.coletar = self.enterContext(patch.object(SC, "coletar_processo", return_value=0))
-        self.enterContext(patch.object(SC.DC, "sei_docs", return_value={"achados": [{"ordem": 4}]}))
+        self.enterContext(patch.object(SC.DC, "sei_docs", return_value={"achados": [{"ordem": 4, "numsei": "12345843"}]}))
         self.orientar = self.enterContext(patch.object(RD, "pedir_orientacao"))
         self.pedir_numero = self.enterContext(patch.object(RD, "pedir_numero_peca"))
         self.chamadas = Mock()

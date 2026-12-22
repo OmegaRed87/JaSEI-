@@ -2,10 +2,11 @@
 import json
 import threading
 from collections import Counter
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 
 import sei_unidades as U
 from sei_arquivo import gravar_atomico
+from sei_resumo import ler_estado_do_robo
 from sei_texto import so_digitos
 from sei_visibilidade import sem_referencias
 
@@ -188,12 +189,17 @@ def enviar_mensagens(agora):
         arquivo = N.BASE / "estado" / "_mensagem_do_dia.json"
         dia = agora.date().isoformat()
         try:
-            estado = json.loads(arquivo.read_text(encoding="utf-8"))
-        except FileNotFoundError:
-            estado = {}
-        progresso = estado["chats"] if estado.get("dia") == dia else {}
+            estado = ler_estado_do_robo(arquivo)
+            progresso = estado.get("chats") if estado.get("dia") == dia else {}
+            if not isinstance(progresso, dict):
+                raise ValueError("Progresso do bom dia inválido")
+        except (OSError, ValueError) as erro:
+            N.evento("erro", onde="mensagem_do_dia", erro=repr(erro)[:300])
+            return
         arquivo.parent.mkdir(parents=True, exist_ok=True)
-        chats = US.ler_usuarios()["usuarios"]
+        cadastro = US.ler_usuarios()
+        chats = cadastro["usuarios"]
+        completa = not cadastro.get("_ilegivel")
         destinatarios = dict.fromkeys([N.CHAT_ID, *(int(c) for c in chats if c.lstrip("-").isdigit())])
         for chat in destinatarios:
             if not N.MENSAGEM_DO_DIA_ATIVA:
@@ -203,11 +209,14 @@ def enviar_mensagens(agora):
             if not chat or enviadas == "enviada":
                 continue
             try:
+                escopo_inicial = escopo(chat)
                 mensagens = montar(chat, agora)
                 for indice, texto in enumerate(mensagens[enviadas:], enviadas + 1):
-                    if not N.MENSAGEM_DO_DIA_ATIVA or not N.enviar(
-                            texto, chat=chat, html=True, previa=False, enriquecer=False):
+                    if (not N.MENSAGEM_DO_DIA_ATIVA or escopo(chat) != escopo_inicial
+                            or N.enviar(texto, chat=chat, html=True, previa=False, enriquecer=False) is None):
+                        completa = False
                         break
+                    estado.pop("concluida", None)
                     progresso[chave] = "enviada" if indice == len(mensagens) else indice
                     gravar_atomico(arquivo, json.dumps({"dia": dia, "chats": progresso}), modo=0o600)
                     if progresso[chave] == "enviada":       # 2026-12-07.5 (dono): mudança normativa da caixa, junto
@@ -220,7 +229,13 @@ def enviar_mensagens(agora):
                         MI.enviar_video(chat)
                         MI.enviar_figurinha(chat)
             except Exception as e:
+                completa = False
                 N.evento("erro", onde="mensagem_do_dia", erro=repr(e)[:300])
+        # quem bloqueou o robô nunca recebe: depois de 10 min de tentativas, os outros não esperam mais por essa pessoa
+        limite = datetime.combine(agora.date(), N._hm(N.MENSAGEM_DO_DIA_HORA)) + timedelta(minutes=10)
+        concluida = (completa or agora >= limite) and N.MENSAGEM_DO_DIA_ATIVA
+        if concluida != (estado.get("dia") == dia and estado.get("concluida") is True):
+            gravar_atomico(arquivo, json.dumps({"dia": dia, "chats": progresso, "concluida": concluida}), modo=0o600)
     finally:
         N.ATUAL.sem_adiar = False
         TRAVA.release()
@@ -237,10 +252,11 @@ def concluida_hoje(agora):
             or agora.time() >= N._hm(N.ROTINA_DIURNA_INICIO)):
         return True
     try:
-        estado = json.loads((N.BASE / "estado" / "_mensagem_do_dia.json").read_text(encoding="utf-8"))
-    except (OSError, ValueError):
-        estado = {}
-    return estado.get("dia") == agora.date().isoformat() and not TRAVA.locked()
+        estado = ler_estado_do_robo(N.BASE / "estado" / "_mensagem_do_dia.json")
+    except (OSError, ValueError) as erro:
+        N.evento("erro", onde="concluida_hoje", erro=repr(erro)[:300])
+        return False
+    return estado.get("dia") == agora.date().isoformat() and estado.get("concluida") is True and not TRAVA.locked()
 
 
 def mensagem_do_dia_relogio(agora):

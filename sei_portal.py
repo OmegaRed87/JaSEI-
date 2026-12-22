@@ -28,6 +28,7 @@ import os
 import re
 import secrets
 import shutil
+import socket
 import sys
 import threading
 import time
@@ -52,12 +53,14 @@ MAX_PARTE = 32 * 1024 * 1024                      # por pedido HTTP (o túnel li
 MAX_ARQUIVO = 300 * 1024 * 1024
 MAX_PEDIDO = 2 * 1024 * 1024 * 1024
 MAX_POR_DOCUMENTO = 20                            # arquivos num mesmo campo
+MAX_ABERTOS_POR_IP = 3
 MAX_ABERTOS = 40                                  # pedidos em andamento ao mesmo tempo
 MAX_POR_HORA = 10                                 # pedidos novos por endereço de rede
 MAX_POR_DIA = 20                                  # pedidos completos por dia, de todos os endereços (cada um vira processo no SEI)
 MAX_ENVIOS_POR_IP = 3
 MIN_DISCO_LIVRE = 20 * 2**30
 MAX_SIMULTANEAS = 16
+MAX_POR_IP = 8
 VALIDADE_ABERTO = 24 * 3600
 
 RE_ID = re.compile(r"^\d{8}-[0-9a-f]{8}$")
@@ -245,7 +248,8 @@ def conferir_teto_do_dia(ip=None, hoje=None):
 
 def _expirado(pedido, agora):
     try:
-        return agora - datetime.fromisoformat(pedido["criado_em"]).timestamp() > VALIDADE_ABERTO
+        validade = VALIDADE_ABERTO if pedido.get("arquivos") else 3600
+        return agora - datetime.fromisoformat(pedido["criado_em"]).timestamp() >= validade
     except (KeyError, ValueError, TypeError):
         return True
 
@@ -255,21 +259,25 @@ def criar_pedido(dados, ip):
     agora = time.time()
     with _trava:
         _mkdir(PASTA / "recebendo")
+        abertos = 0
         for velho in (PASTA / "recebendo").iterdir():
-            if not RE_ID.fullmatch(velho.name) or velho.name in _uploads:
+            if not RE_ID.fullmatch(velho.name):
                 continue
             try:
                 abandonado = _ler(velho)
             except (FileNotFoundError, NotADirectoryError, ValueError):
                 continue
-            if _expirado(abandonado, agora):
+            if velho.name not in _uploads and _expirado(abandonado, agora):
                 # 2026-12-06.8 (dono): mede pedidos expirados.
                 apagar(velho, "Envios expirados do portal", logs=BASE / "logs", diretorio=True)
+            elif _ip_cota(abandonado.get("ip")) == _ip_cota(ip):
+                abertos += 1
         conferir_teto_do_dia()
         for chave in [origem for origem, datas in _novos.items() if not datas or agora - datas[-1] >= 3600]:
             _novos.pop(chave)
         recentes = [t for t in _novos.get(ip, []) if agora - t < 3600]
-        if len(recentes) >= MAX_POR_HORA or sum(1 for _ in (PASTA / "recebendo").iterdir()) >= MAX_ABERTOS:
+        if (abertos >= MAX_ABERTOS_POR_IP or len(recentes) >= MAX_POR_HORA
+                or sum(1 for _ in (PASTA / "recebendo").iterdir()) >= MAX_ABERTOS):
             raise Recusa(429, "Há muitos envios em andamento. Tente de novo em alguns minutos.")
         ident = f"{datetime.now():%Y%m%d}-{secrets.token_hex(4)}"
         pasta = PASTA / "recebendo" / ident
@@ -750,9 +758,10 @@ def preparar_abertura(pasta):
                 or a["arquivo"] != Path(a["arquivo"]).name):
             raise ValueError("Confira os identificadores e nomes dos arquivos do portal.")
     hoje = datetime.now().strftime("%d/%m/%Y")
+    recebido = datetime.fromisoformat(pedido.get("recebido_em") or pedido["criado_em"])
     requerimento = gerar_requerimento(pasta)
     docs = [{"arquivo": requerimento, "caminho": str(pasta / requerimento), "tipo_sei": "Requerimento", "nome_arvore": "",
-             "formato": "nato-digital", "data": hoje}]
+             "formato": "nato-digital", "data": recebido.strftime("%d/%m/%Y")}]
     anexos.definir_nivel(docs[0], campo="requerimento")
     varias_art = sum(1 for a in pedido["arquivos"].values() if a["documento"].startswith("art-")) > 1
     ordem = {d["id"]: i for i, d in enumerate(documentos_esperados(p))}
@@ -898,8 +907,62 @@ def _registrar_recusa(ip, rota, codigo):
         print(f"[portal] falha no registro de segurança: {e.strerror}", flush=True)
 
 
+class _Corpo:
+    """O corpo do envio; recebido o último byte, cancela o prazo (conferir um PDF grande pode demorar)."""
+
+    def __init__(self, entrada, falta, prazo):
+        self._entrada, self._falta, self._prazo = entrada, falta, prazo
+
+    def read(self, n):
+        dados = self._entrada.read(n)
+        self._falta -= len(dados)
+        if self._falta <= 0:
+            self._prazo.cancel()
+        return dados
+
+
 class Atendente(BaseHTTPRequestHandler):
     timeout = 120
+
+    _por_ip = {}
+    _trava_ip = threading.Lock()
+    _ip_reservado = None
+
+    def parse_request(self):
+        if not super().parse_request():
+            return False
+        ip = self._ip()
+        with self._trava_ip:
+            total = self._por_ip.get(ip, 0)
+            if total < MAX_POR_IP:
+                self._por_ip[ip] = total + 1
+                self._ip_reservado = ip
+                if self.command not in ("POST", "PUT"):
+                    self._prazo.cancel()
+                return True
+        self._responder(429, {"erro": "Há muitas conexões deste endereço. Tente de novo em instantes."})
+        return False
+
+    def _encerrar(self):
+        try:
+            self.connection.shutdown(socket.SHUT_RDWR)
+        except OSError:
+            pass
+
+    def handle(self):
+        self._inicio = time.monotonic()
+        self._prazo = threading.Timer(self.timeout, self._encerrar)
+        try:
+            self._prazo.start()
+            super().handle()
+        finally:
+            self._prazo.cancel()
+            if self._ip_reservado is not None:
+                with self._trava_ip:
+                    ip = self._ip_reservado
+                    self._por_ip[ip] -= 1
+                    if not self._por_ip[ip]:
+                        del self._por_ip[ip]
 
     def log_message(self, *a):
         pass
@@ -967,7 +1030,9 @@ class Atendente(BaseHTTPRequestHandler):
         if tamanho > MAX_JSON:
             raise Recusa(413, "Requerimento grande demais.")
         try:
-            return json.loads(self.rfile.read(tamanho) or b"{}")
+            corpo = self.rfile.read(tamanho)
+            self._prazo.cancel()                 # recebido: o prazo é da conexão, não do trabalho do servidor
+            return json.loads(corpo or b"{}")
         except ValueError:
             raise Recusa(400, "O requerimento não veio no formato esperado.") from None
 
@@ -1009,8 +1074,13 @@ class Atendente(BaseHTTPRequestHandler):
                 nome = q["nome"][0]
             except (KeyError, ValueError):
                 raise Recusa(400, "Pedido de envio de arquivo incompleto.") from None
+            if 0 < tamanho <= MAX_PARTE:
+                restante = self._inicio + self.timeout + tamanho / (50 * 1024) - time.monotonic()
+                self._prazo.cancel()
+                self._prazo = threading.Timer(restante, self._encerrar)
+                self._prazo.start()
             return receber_parte(partes[1], self.headers.get("X-Pedido-Token"), partes[3], n, pos,
-                                 total, nome, self.rfile, tamanho)
+                                 total, nome, _Corpo(self.rfile, tamanho, self._prazo), tamanho)
         self._atender(acao, "/pedidos/ID/arquivos/DOC/N")
 
 

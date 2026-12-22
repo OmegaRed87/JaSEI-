@@ -209,7 +209,16 @@ async function enviarCodigo(ev) {
 }
 
 async function sair() {
-  try { await api("sair", { corpo: {}, aceita401: true }); } catch (e) { /* sai mesmo assim */ }
+  voltarEntrada("Encerrando a sessão…");
+  const r = await api("sair", { corpo: {}, aceita401: true });
+  if (r.status !== 200 || !r.dados || r.dados.ok !== true) {
+    voltarEntrada("Não consegui confirmar a saída. A sessão pode continuar ativa. Tente sair de novo.");
+    const tentar = el("button", "botao secundario", "Tentar sair de novo");
+    tentar.type = "button";
+    tentar.addEventListener("click", sair);
+    $("entrada-msg").append(tentar);
+    return;
+  }
   voltarEntrada("Você saiu do painel.");
   $("entrada-msg").className = "mensagem";
 }

@@ -445,11 +445,11 @@ def mostrar_menu(nome="inicio", msg_id=None):
         if nome == "caixa" and US.pode_distribuir(chat, sei_unidades.ativa()):
             acoes.insert(0, N.b("🗂️ Distribuir processos", "dca:abrir"))
         if nivel == "admin" and nome == "acompanhar":
-            nov = sum(1 for it in R.ler_acomp()["processos"].values() if it.get("novos"))
+            nov = R.acomp_novos()
             acoes.insert(0, N.b("📌 Acompanhados" + (f" ({nov})" if nov else ""), "ac:painel"))
         linhas = montar_teclado(acoes, isolados=isolados, rodape=rodape)
     if nivel == "admin" and nome in ("inicio", "caixa"):
-        nov = sum(1 for it in R.ler_acomp()["processos"].values() if it.get("novos"))
+        nov = R.acomp_novos()
         if nov:                                  # novidade nos processos acompanhados aparece já no Início
             for linha in linhas:
                 for x in linha:
@@ -480,6 +480,8 @@ def perguntar(acao, extra=""):
                 "ajuste_ponto", "motivo_ponto"):
         espera["unidade"] = sei_unidades.ativa()
     N.ESPERAS[chat] = espera
+    if acao == "senha_assinatura":
+        RO.SENHA_PEDIDA[chat] = time.time()
     numero = acao in ("processo", "varrer", "analisar", "acompanhar", "desacompanhar")
     N.enviar(PERGUNTAS[acao], html=True, botoes=teclado("Ex.: 25180000039803" if numero else "Digite aqui"))
 
@@ -584,6 +586,9 @@ def _responder_pergunta(texto):
         PG.responder_ja_sei(texto)
         return True
     if acao == "prazo":
+        if not US.permitido(US.nivel_de(N.chat_atual()), botao=f"pz:{extra}"):
+            US.avisar_bloqueio(f"pz:{extra}")
+            return True
         GS.gravar_prazo(extra, texto)
         return True
     if acao in G.ESPERAS_ORC_NOVO:

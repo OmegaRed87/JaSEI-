@@ -66,8 +66,7 @@ def escopo(analise, info):
     pedido = demanda.get("escopo")
     if pedido == "remanescente" and info.get("escopo") == "tudo":
         raise LevantamentoInfraIncompleto("O pedido exige o saldo remanescente. Confira o escopo em Dados da obra.")
-    if pedido != "parcial":
-        pedido = info.get("escopo") or pedido
+    medicao = info.get("escopo") or pedido
     grupo = ""
     if pedido == "parcial":
         texto = (demanda.get("o_que_entra") or "").strip()
@@ -75,9 +74,9 @@ def escopo(analise, info):
         if not m or re.search(r"\b(exceto|excluindo|sem incluir)\b", norm_rotulo(texto)):
             raise LevantamentoInfraIncompleto("O recorte exige o nome exato de um grupo do quadro de serviços.")
         grupo = m[1].strip()
-    elif pedido not in ("tudo", "remanescente"):
+    elif medicao not in ("tudo", "remanescente"):
         raise LevantamentoInfraIncompleto("Em Dados da obra, informe o escopo do quadro como tudo ou remanescente.")
-    return {"infraestrutura": True, "tipo": "Infraestrutura por quantitativos", "saldo": pedido == "remanescente",
+    return {"infraestrutura": True, "tipo": "Infraestrutura por quantitativos", "saldo": medicao == "remanescente",
             "grupo": grupo, "pedido": str(analise.get("pedido") or "")[:500],
             "fonte": str(demanda.get("fonte") or "Dados da obra"),
             "condicoes": [str(c) for c in demanda.get("condicoes") or [] if c]}

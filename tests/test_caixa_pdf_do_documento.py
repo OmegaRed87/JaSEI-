@@ -72,10 +72,10 @@ class AbasDoPlanoTests(unittest.TestCase):
         class Aba:
             def __init__(self, url):
                 self.url = url
-        abas = [Aba("https://claude.ai/settings/usage"), Aba("https://claude.ai/new#settings/usage"),
+        marcada = Aba("https://claude.ai/api/account#jasei-plano")
+        abas = [marcada, Aba("https://claude.ai/settings/usage"), Aba("https://claude.ai/new#settings/usage"),
                 Aba("https://claude.ai/login"), Aba("https://sei.goiania.go.gov.br/sei/controlador.php")]
-        self.assertEqual([a.url for a in sei_plano.abas_sobrando(abas)],
-                         ["https://claude.ai/settings/usage", "https://claude.ai/new#settings/usage"])
+        self.assertEqual(sei_plano.abas_sobrando(abas), [marcada])
 
 
 if __name__ == "__main__":

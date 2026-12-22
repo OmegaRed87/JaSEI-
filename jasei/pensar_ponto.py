@@ -177,7 +177,8 @@ def _conferir_fila():
         try:
             destino = _caminho_conferido(digitos)
             anterior = PM._ler_json(destino)
-            if anterior and not anterior.get("validado_em"):
+            # 2026-12-22 (auditoria): não sobrescreve relatório com resposta pendente de envio.
+            if anterior and (not anterior.get("validado_em") or anterior.get("resposta_pendente")):
                 continue
             numero = N.modulo_resumo().formatar_numero(digitos)
             pasta = AN.pasta_do_processo(numero)
@@ -390,7 +391,12 @@ def _responder_servidores(caminho, registro, digitos):
     resposta = registro["resposta_pendente"]
     numero = N.modulo_resumo().formatar_numero(digitos)
     identificacao = N.identificacao_processo(numero)
-    processos = {digitos, *N.numeros_do_texto(resposta["detalhe"])}
+    # 2026-12-22 (auditoria): inclui referências com sublinhado (formato de pasta) e normaliza.
+    processos = {
+        digitos,
+        *(so_digitos(n) for n in N.numeros_do_texto(resposta["detalhe"])),
+        *(so_digitos(m.group()) for m in PG.NUMERO_INDICE.finditer(resposta["detalhe"])),
+    }
     for chat in list(resposta["chats"]):
         acesso = (US.nivel_de(chat) not in (None, "suspenso", "observador")
                   and (US.nivel_de(chat) == "admin" or sei_unidades.ativa() in US.unidades_do_chat(chat))

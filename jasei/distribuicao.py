@@ -106,7 +106,8 @@ def _atribuicoes(dados):
         achado = re.match(r"(\d\d)/(\d\d)/(\d{4}) (\d\d:\d\d)", a.get("data") or "")
         return achado.group(3, 2, 1, 4) if achado else ()
     lista = []
-    for a in dados.get("andamentos") or []:
+    # 2026-12-22 (auditoria): o SEI lista primeiro a atribuição mais recente, inclusive nos empates.
+    for a in reversed(dados.get("andamentos") or []):
         achado = isinstance(a, dict) and re.match(r"Processo atribuído para (m\d+)", a.get("descricao") or "")
         if achado and quando(a):
             lista.append((quando(a), (a.get("unidade") or "", a.get("usuario") or "", achado.group(1))))

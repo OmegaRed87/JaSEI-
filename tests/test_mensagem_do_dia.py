@@ -87,7 +87,7 @@ class MensagemDoDiaTests(unittest.TestCase):
                 self.assertFalse(MD.concluida_hoje(AGORA))                   # robô recém-reiniciado, sem nome: segura
             (self.base / "estado").mkdir(exist_ok=True)
             (self.base / "estado" / "_mensagem_do_dia.json").write_text(json.dumps({"dia": "2026-11-30", "chats": {}}))
-            self.assertTrue(MD.concluida_hoje(AGORA))
+            self.assertFalse(MD.concluida_hoje(AGORA))
             (self.base / "estado" / "_mensagem_do_dia.json").unlink()
             self.assertTrue(MD.concluida_hoje(datetime(2026, 11, 30, 8, 1)))  # janela do bom dia passou: não segura
 
@@ -122,7 +122,7 @@ class MensagemDoDiaTests(unittest.TestCase):
         pdf.unlink()                                                                         # temporário apagado: a cópia fica
         enviados = []
         with patch.object(N, "api", side_effect=lambda m, d, **k: enviados.append((m, d, Path(k["arquivo"]).read_bytes()
-                                                                                       if k["arquivo"] else None))):
+                                                                                       if k["arquivo"] else None)) or {"ok": True}):
             N.enviar_adiadas()
         self.assertEqual(enviados, [("sendMessage", {"chat_id": 101, "text": "um"}, None),
                                     ("sendDocument", {"chat_id": 101}, b"%PDF")])
@@ -150,7 +150,7 @@ class MensagemDoDiaTests(unittest.TestCase):
         caixas = {101: ["GEREST"], 102: ["GERCON"]}
         with patch.object(US, "unidades_do_chat", side_effect=lambda c: caixas[c]), \
                 patch.object(N, "enviar", side_effect=lambda t, chat=None, **k: textos.append((chat, t)) or 1), \
-                patch.object(N, "api", side_effect=lambda m, d, **k: docs.append(d["chat_id"])):
+                patch.object(N, "api", side_effect=lambda m, d, **k: docs.append(d["chat_id"]) or {"ok": True}):
             self.assertEqual(AV.enviar_para(101, AGORA.date()), 0)
             self.assertEqual(AV.enviar_para(102, AGORA.date()), 1)
             self.assertEqual(AV.enviar_para(102, AGORA.date()), 0)                        # já entregue

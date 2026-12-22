@@ -1,6 +1,6 @@
 """📢 Avisos de mudança normativa (2026-12-07.5, pedido do dono): ato do Diário Oficial que afeta uma caixa em que o
 Já SEI! está instalado vira um aviso, com o documento, entregue junto com o bom dia a quem trabalha nessa caixa."""
-import json
+from sei_resumo import ler_estado_do_robo
 import threading
 from datetime import date, timedelta
 from pathlib import Path
@@ -17,9 +17,13 @@ def _arq():
 
 def ler():
     try:
-        return json.loads(_arq().read_text(encoding="utf-8"))
-    except (OSError, ValueError):
-        return {"avisos": []}
+        dados = ler_estado_do_robo(_arq())
+        if not isinstance(dados.setdefault("avisos", []), list):
+            raise ValueError("Lista de avisos inválida")
+        return dados
+    except (OSError, ValueError) as erro:
+        N.evento("erro", onde="avisos_norma", erro=repr(erro)[:300])
+        raise
 
 
 def adicionar(ident, caixas, texto, arquivos=(), legenda=""):
@@ -39,24 +43,40 @@ def adicionar(ident, caixas, texto, arquivos=(), legenda=""):
 def enviar_para(chat, hoje=None):
     """Depois do bom dia de chat: os avisos das caixas dela ainda não entregues. Devolve quantos foram."""
     hoje = hoje or date.today()
-    caixas = set(US.unidades_do_chat(chat))
     feitos = 0
     with TRAVA:
         d = ler()
         for a in d["avisos"]:
-            if chat in a["enviados"] or not caixas & set(a["caixas"]):
+            caixas = set(a["caixas"])
+            if chat in a["enviados"] or not caixas.intersection(US.unidades_do_chat(chat)):
                 continue
             if date.fromisoformat(a["criado"]) < hoje - timedelta(days=VALIDADE_DIAS):
                 continue
-            if not N.enviar(a["texto"], chat=chat, html=True, previa=False, enriquecer=False):
+            chave = str(chat)
+            progresso = a.setdefault("progresso", {})
+            inicio = progresso.get(chave, 0)
+            if any(not Path(arq).is_file() for arq in a["arquivos"][inicio:]):
+                N.evento("erro", onde="avisos_norma", aviso=a["id"], erro="Anexo indisponível")
                 continue
-            for arq in a["arquivos"]:
-                if Path(arq).exists():
-                    N.api("sendDocument", {"chat_id": chat, "caption": a.get("legenda", "")[:1000], "parse_mode": "HTML"},
-                          arquivo=arq, timeout=180)
-            a["enviados"].append(chat)
-            feitos += 1
-            N._gravar_json_atomico(_arq(), d)
+            if chave not in progresso:
+                if N.enviar(a["texto"], chat=chat, html=True, previa=False, enriquecer=False) is None:
+                    continue
+                progresso[chave] = 0
+                N._gravar_json_atomico(_arq(), d)
+            for indice, arq in enumerate(a["arquivos"][inicio:], inicio + 1):
+                if not caixas.intersection(US.unidades_do_chat(chat)):
+                    break
+                resposta = N.api("sendDocument", {"chat_id": chat, "caption": a.get("legenda", "")[:1000],
+                                                  "parse_mode": "HTML"}, arquivo=arq, timeout=180)
+                if not resposta or not resposta.get("ok"):
+                    break
+                progresso[chave] = indice
+                N._gravar_json_atomico(_arq(), d)
+            else:
+                del progresso[chave]
+                a["enviados"].append(chat)
+                feitos += 1
+                N._gravar_json_atomico(_arq(), d)
     return feitos
 
 

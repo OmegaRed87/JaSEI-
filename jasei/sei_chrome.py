@@ -1,5 +1,6 @@
 """jasei/sei_chrome.py - parte do robô do Já SEI! separada do sei_bot.py.
 O que ainda mora no sei_bot.py é chamado por B.nome; o de outros módulos, pelo alias deles."""
+from contextlib import contextmanager
 import functools
 import hashlib
 import sei_unidades
@@ -45,16 +46,20 @@ def reabrir_chrome_fechado(modo="", *, vaga_reservada=False):
     (ou no guardado) e entra no SEI de novo. Devolve True se a porta voltou."""
     if chrome_na_porta() or not (N.BASE / "abrir_chrome_sei.sh").exists():
         return chrome_na_porta()
-    import os
+    ok = _reabrir_sem_login(modo)
+    if ok and tem_credencial():
+        entrar_no_sei(avisar=False, vaga_reservada=vaga_reservada)
+    return ok
+
+
+def _reabrir_sem_login(modo):
     try:
         subprocess.run(["bash", str(N.BASE / "abrir_chrome_sei.sh")] + ([modo] if modo else []), capture_output=True,
-                       timeout=90, env={**os.environ, "DISPLAY": os.environ.get("DISPLAY", ":0")})
+                       timeout=90, close_fds=True, env={**os.environ, "DISPLAY": os.environ.get("DISPLAY", ":0")})
     except Exception:
         pass
     ok = chrome_na_porta()
     N.evento("chrome", modo=modo or modo_chrome(), ok=ok, reaberto=True)
-    if ok and tem_credencial():
-        entrar_no_sei(avisar=False, vaga_reservada=vaga_reservada)
     return ok
 
 
@@ -70,20 +75,27 @@ def modo_chrome():
         return "oculto"
 
 
-def chrome_em_uso():
-    """Algum programa do robô está com a trava do navegador (.sei_caixa.lock: coleta, preparar, leitura do plano)?
-    Fechar o Chrome nessa hora derruba a leitura no meio."""
+@contextmanager
+def _reservar_chrome():
     import fcntl
     try:
-        with open(N.BASE / ".sei_caixa.lock", "a") as f:
-            try:
-                fcntl.flock(f, fcntl.LOCK_EX | fcntl.LOCK_NB)
-            except OSError:
-                return True
-            fcntl.flock(f, fcntl.LOCK_UN)
-    except OSError:
-        pass
-    return False
+        arquivo = open(N.BASE / ".sei_caixa.lock", "a")
+    except OSError as erro:
+        N.evento("erro", onde="trava do navegador", erro=repr(erro)[:300])
+        yield False
+        return
+    with arquivo:
+        try:
+            fcntl.flock(arquivo, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except OSError:
+            yield False
+            return
+        yield True
+
+
+def chrome_em_uso():
+    with _reservar_chrome() as livre:
+        return not livre
 
 
 def trocar_modo_chrome(modo, msg_id=None):
@@ -96,32 +108,43 @@ def trocar_modo_chrome(modo, msg_id=None):
     if RT.FUNDO.get("proc"):                      # a profunda de fundo também usa o Chrome (DWG) e não marca a tarefa
         N.enviar(f"⏳ {N.MSG_NAVEGADOR_OCUPADO} Uma análise aprofundada automática pode estar usando o navegador. Troque o modo quando ela terminar.")
         return
-    if chrome_em_uso():                        # leitura de desenhos antes da análise aprofundada: não marca a tarefa
-        N.enviar(f"⏳ {N.MSG_NAVEGADOR_OCUPADO} Troque o modo em alguns minutos.")
-        return
-    script = N.BASE / "abrir_chrome_sei.sh"
-    if not script.exists():
-        N.enviar("❌ Falta o arquivo que abre o navegador do SEI (abrir_chrome_sei.sh). Reinstale o pacote.")
-        return
-    N.enviar(f"🔄 Reabrindo o navegador do SEI "
-           f"{'em segundo plano (sem janela)' if modo == 'oculto' else 'em janela normal'}…")
-    import os
-    env = {**os.environ, "DISPLAY": os.environ.get("DISPLAY", ":0")}
-    try:
-        r = subprocess.run(["bash", str(script), modo], capture_output=True, text=True, timeout=90, env=env)
-        saida = (r.stdout or r.stderr).strip()
-        ok = r.returncode == 0
-    except Exception as e:
-        saida, ok = f"não consegui reabrir: {e}", False
-    if ok and modo == "visivel":
-        time.sleep(8)                          # a janela abre e às vezes fecha logo (sem monitor ligado ou sem a área de trabalho aberta)
-        if not chrome_na_porta():
-            N.evento("chrome", modo=modo, ok=False, fechou_sozinho=True)
-            reabrir_chrome_fechado("oculto")
-            N.enviar("⚠️ A janela do navegador do SEI abriu e fechou sozinha. No computador do Já SEI!, a janela visível precisa de "
-                   "monitor ligado e da área de trabalho aberta: confira e toque de novo. Reabri o navegador em segundo plano.", html=True,
-                   botoes={"inline_keyboard": [voltar]})
+    with _reservar_chrome() as livre:
+        if not livre:                        # leitura de desenhos antes da análise aprofundada: não marca a tarefa
+            N.enviar(f"⏳ {N.MSG_NAVEGADOR_OCUPADO} Troque o modo em alguns minutos.")
+            return
+        script = N.BASE / "abrir_chrome_sei.sh"
+        if not script.exists():
+            N.enviar("❌ Falta o arquivo que abre o navegador do SEI (abrir_chrome_sei.sh). Reinstale o pacote.")
+            return
+        N.enviar(f"🔄 Reabrindo o navegador do SEI "
+               f"{'em segundo plano (sem janela)' if modo == 'oculto' else 'em janela normal'}…")
+        import os
+        env = {**os.environ, "DISPLAY": os.environ.get("DISPLAY", ":0")}
+        try:
+            r = subprocess.run(["bash", str(script), modo], capture_output=True, text=True, timeout=90, close_fds=True, env=env)
+            saida = (r.stdout or r.stderr).strip()
+            ok = r.returncode == 0
+        except Exception as e:
+            saida, ok = f"não consegui reabrir: {e}", False
+        fechou = False
+        if ok and modo == "visivel":
+            time.sleep(8)
+            if not chrome_na_porta():
+                fechou = True
+                N.evento("chrome", modo=modo, ok=False, fechou_sozinho=True)
+                ok = _reabrir_sem_login("oculto")
+    # 2026-12-22 (auditoria): o login também precisa da trava do navegador.
+    if fechou:
+        if not ok:
+            N.enviar("⚠️ A janela fechou e não consegui reabrir o navegador em segundo plano. Tente de novo em alguns minutos.",
+                     botoes={"inline_keyboard": [voltar]})
             return False
+        if tem_credencial():
+            entrar_no_sei(avisar=False)
+        N.enviar("⚠️ A janela do navegador do SEI abriu e fechou sozinha. No computador do Já SEI!, a janela visível precisa de "
+               "monitor ligado e da área de trabalho aberta: confira e toque de novo. Reabri o navegador em segundo plano.", html=True,
+               botoes={"inline_keyboard": [voltar]})
+        return False
     N.evento("chrome", modo=modo, ok=ok)
     entrou = ok and tem_credencial() and entrar_no_sei(avisar=False)
     N.enviar(f"{'✅' if ok else '⚠️'} {saida}\n" + ("🔑 Entrei no SEI de novo com a senha guardada." if entrou else
@@ -391,6 +414,16 @@ def procurar_no_sei(numero, documento=False):
     N.em_thread(alvo, _entregar_tarefa=True)
 
 
+def _documento_exato(processo, numsei):
+    if not numsei:
+        return None
+    resposta = DC.sei_docs("procurar", processo, str(numsei))
+    if "erro" in resposta:
+        return None
+    exatos = [x for x in resposta.get("achados") or [] if x.get("numsei") == str(numsei)]
+    return exatos[0] if len(exatos) == 1 else None
+
+
 def mostrar_achado(processo, doc):
     """Depois da busca no SEI: cartão, restrições, o documento procurado, a lista com download e a análise."""
     if not US.pode_ver_processo(N.chat_atual(), processo):   # a coleta acabou de gravar acesso_restrito
@@ -410,11 +443,10 @@ def mostrar_achado(processo, doc):
     restricoes = restricoes_do_processo(processo)
     d = so_digitos(processo)
     if doc:
-        r = DC.sei_docs("procurar", processo, doc.get("numero_sei", ""))
-        x = (r.get("achados") or [None])[0] if "erro" not in r else None
+        x = _documento_exato(processo, doc.get("numero_sei"))
         if not x:
             N.enviar(f"⚠️ O documento <b>{N.esc(doc.get('numero_sei', ''))}</b> está no processo <b>{processo}</b>, mas não "
-                   "consegui lê-lo (cancelado, sem acesso para a unidade ou de outra unidade e sem assinatura).", html=True)
+                   "consegui identificá-lo na leitura. Confira o documento no SEI.", html=True)
         else:
             if x["via"] == "indisponivel":
                 N.enviar(f"🔒 <b>{N.esc(x['nome'])}</b>: {N.esc(x['motivo'] or 'sem acesso')}.", html=True)
@@ -452,10 +484,10 @@ def depois_de_criar(digitos, mid):
                                      [N.b("🗂️ Cartão", f"pc:{digitos}"), N.b("🏠 Início", "aj:inicio")]]))
         return
     numsei = m.get("numero_sei", "")
-    x = None
-    if numsei:
-        r = DC.sei_docs("procurar", numero, numsei)
-        x = (r.get("achados") or [None])[0] if "erro" not in r else None
+    if not US.pode_ver_processo(N.chat_atual(), numero):
+        N.enviar(US.NEGADO_RESTRITO)
+        return
+    x = _documento_exato(numero, numsei)
     nome = m.get("documento_sei") or m.get("tipo", "Documento")
     linhas = []
     if x:
@@ -550,11 +582,11 @@ def laco_sessao():
                                motivo=SESSAO.get("motivo", ""))
                     codigo_ping = novo
                     SESSAO["codigo"], SESSAO["ts"] = codigo_ping, time.time()
-                if codigo_ping in (0, 6):
+                if codigo_ping == 0:
                     if avisou:
                         N.enviar("✅ O login no SEI voltou.", chat=N.CHAT_ID)
                     falhas, avisou = 0, False
-                else:
+                elif codigo_ping != 6:
                     falhas += 1
                     agora = datetime.now().time()
                     if (falhas >= SESSAO_AVISAR_APOS and not avisou

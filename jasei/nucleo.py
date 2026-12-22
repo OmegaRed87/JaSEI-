@@ -514,46 +514,93 @@ def _adiar_ate_o_bom_dia(metodo, dados):
     return not MD.concluida_hoje(datetime.now())
 
 
+def _ler_adiadas():
+    try:
+        fila = json.loads(_arq_adiadas().read_text(encoding="utf-8"))
+        if not isinstance(fila, list) or not all(isinstance(i, dict) and isinstance(i.get("dados"), dict)
+                                                 and isinstance(i.get("metodo"), str)
+                                                 and isinstance(i.get("tentativas", 0), int)
+                                                 and isinstance(i.get("arquivo"), (str, type(None))) for i in fila):
+            raise ValueError("Fila de mensagens inválida")
+        return fila
+    except FileNotFoundError:
+        return []
+    except (OSError, ValueError) as e:
+        evento("erro", onde="ler_adiadas", erro=repr(e)[:200])
+        raise
+
+
 def _guardar_adiada(metodo, dados, arquivo, timeout, campo):
     with ADIADAS_TRAVA:
+        fila = _ler_adiadas()
         copia = None
         if arquivo:                                  # o original pode ser temporário
             pasta = BASE / "estado" / "_adiadas_bom_dia"
             pasta.mkdir(parents=True, exist_ok=True)
             copia = pasta / f"{uuid.uuid4().hex[:8]}_{Path(arquivo).name}"
             shutil.copy2(arquivo, copia)
-        try:
-            fila = json.loads(_arq_adiadas().read_text(encoding="utf-8"))
-        except (OSError, ValueError):
-            fila = []
-        fila.append({"metodo": metodo, "dados": dados or {}, "arquivo": str(copia) if copia else None,
-                     "timeout": timeout, "campo": campo})
+        item = {"metodo": metodo, "dados": dados or {}, "arquivo": str(copia) if copia else None,
+                "timeout": timeout, "campo": campo}
+        if getattr(ATUAL, "aviso_pessoal", None):
+            item["pessoal"] = ATUAL.aviso_pessoal
+        fila.append(item)
         _arq_adiadas().parent.mkdir(parents=True, exist_ok=True)
         _gravar_json_atomico(_arq_adiadas(), fila)
     return {"ok": True, "result": {"message_id": 0, "adiada": True}}
 
 
+def _permitida_adiada(item):
+    dados = item["dados"]
+    chat = dados.get("chat_id")
+    nivel = US.nivel_de(chat)
+    if nivel == "suspenso":
+        return False
+    if "pessoal" in item:
+        from jasei import relatorios
+        aviso = item["pessoal"]
+        with sei_unidades.usar(aviso["unidade"]):
+            return relatorios.ve_pessoal(chat, nivel, aviso)
+    # 2026-12-22 (auditoria): aviso antigo de pessoal sem vínculo verificável só pode ir ao administrador.
+    return nivel == "admin" or "👤 <b>Processo de pessoal</b>" not in dados.get("text", "")
+
+
 def enviar_adiadas():
-    """Depois do bom dia: manda, na ordem, o que ficou guardado. Falha de envio não trava a fila (vai ao registro)."""
-    if not _arq_adiadas().exists():
-        return
+    """Depois do bom dia, conserva falhas temporárias para a próxima passagem."""
     with ADIADAS_TRAVA:
         try:
-            fila = json.loads(_arq_adiadas().read_text(encoding="utf-8"))
+            fila = _ler_adiadas()
         except (OSError, ValueError):
-            fila = []
+            return
+        if not fila:
+            return
+        anterior = getattr(ATUAL, "sem_adiar", False)
         ATUAL.sem_adiar = True
         try:
-            for item in fila:
+            pendentes = []
+            for pos, item in enumerate(fila):
+                repetir = False
                 try:
-                    api(item["metodo"], item["dados"], arquivo=item["arquivo"], timeout=item["timeout"], campo=item["campo"])
+                    if _permitida_adiada(item):
+                        resposta = api(item["metodo"], item["dados"], arquivo=item.get("arquivo"),
+                                       timeout=item.get("timeout", 70), campo=item.get("campo", "document"))
+                        if not resposta or not resposta.get("ok"):
+                            raise OSError("Envio sem confirmação")
                 except Exception as e:
                     evento("erro", onde="enviar_adiadas", erro=repr(e)[:200])
-                if item["arquivo"]:
+                    definitivo = isinstance(e, urllib.error.HTTPError) and 400 <= e.code < 500 and e.code not in (408, 429)
+                    item["tentativas"] = item.get("tentativas", 0) + 1
+                    repetir = not definitivo and item["tentativas"] < 5
+                if repetir:
+                    pendentes.append(item)
+                _gravar_json_atomico(_arq_adiadas(), pendentes + fila[pos + 1:])
+                if not repetir and item.get("arquivo"):
                     Path(item["arquivo"]).unlink(missing_ok=True)
+            if not pendentes:
+                _arq_adiadas().unlink(missing_ok=True)
+        except OSError as e:
+            evento("erro", onde="enviar_adiadas", erro=repr(e)[:200])
         finally:
-            ATUAL.sem_adiar = False
-        _arq_adiadas().unlink(missing_ok=True)
+            ATUAL.sem_adiar = anterior
 
 
 def api(metodo, dados=None, arquivo=None, timeout=70, campo="document"):
@@ -808,6 +855,9 @@ def enviar(texto, chat=None, html=False, botoes=None, previa="", *, enriquecer=T
         try:
             return api("sendMessage", dados, timeout=30).get("result", {}).get("message_id")
         except Exception as e:
+            if not isinstance(e, urllib.error.HTTPError) or e.code != 400:
+                evento("erro", onde="enviar", erro=repr(e)[:200])
+                return None
             print(f"formatação recusada, enviando sem formatação: {e}")
             texto = sem_tags(texto)
     elif html:

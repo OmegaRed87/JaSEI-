@@ -270,6 +270,16 @@ def uma_instancia():
         sys.exit(0)
 
 
+def descartar_antigas():
+    """(offset, True) depois de pular o que chegou com o robô desligado; (None, False) sem Telegram."""
+    try:
+        antigas = N.api("getUpdates", {"timeout": 0, "offset": -1})["result"]
+        return (antigas[-1]["update_id"] + 1 if antigas else None), True
+    except Exception as e:
+        print(f"Telegram indisponível no início: {e}")
+        return None, False
+
+
 def main():
     try:                                         # cada linha vai na hora para o journal (horários exatos)
         sys.stdout.reconfigure(line_buffering=True)
@@ -279,14 +289,7 @@ def main():
     if not N.CHAT_ID:
         print("chat_id ainda não configurado: mande /id ao robô e coloque o número em ~/.config/sei_coleta/telegram.json.")
     # descarta mensagens antigas, para não executar comandos enviados com o robô desligado
-    offset = None
-    try:
-        antigas = N.api("getUpdates", {"timeout": 0}).get("result", [])
-        if antigas:
-            offset = antigas[-1]["update_id"] + 1
-    except Exception as e:
-        print(f"Telegram indisponível no início: {e}")
-    pass
+    offset, sincronizado = descartar_antigas()
     CM.carregar_kill()
     FP.avisar_reinicio()
     interrompido, rotina_antes = RT.ler_interrupcao()      # antes de o laço de execução regravar o retrato
@@ -341,6 +344,11 @@ def main():
     orcamento_automatico.iniciar()
     threading.Thread(target=SC.laco_sessao, daemon=True).start()
     while True:
+        if not sincronizado:                     # 2026-12-22 (auditoria): sem rede na partida, descarta antes de atender
+            offset, sincronizado = descartar_antigas()
+            if not sincronizado:
+                time.sleep(5)
+                continue
         try:
             r = N.api("getUpdates", {"timeout": 50, **({"offset": offset} if offset else {})})
         except Exception as e:

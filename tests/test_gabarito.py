@@ -272,7 +272,7 @@ class MontarTests(unittest.TestCase):
             {"data": "05/12/2026 12:00", "descricao": "Tramitação posterior"},
             {"data": "03/12/2026 12:00", "descricao": "Tramitação anterior"},
         ]
-        G._gravar_json(pasta / "dados.json", {"documentos": documentos, "andamentos": andamentos})
+        G._gravar_json(pasta / "dados.json", {"numero": G.formatar_numero(proc), "documentos": documentos, "andamentos": andamentos})
         G._gravar_json(pasta / "documentos" / "_imagens.json", {"3": "imagem do ofício"})
         for nome in ("002_final.txt", "003_depois.txt", "003_img_p1.png"):
             (pasta / "documentos" / nome).write_text("Conteúdo excluído.", encoding="utf-8")
@@ -292,7 +292,7 @@ class MontarTests(unittest.TestCase):
                          {"001_despacho.txt", "_imagens.json"})
         self.assertEqual(G._ler_json(congelada / "documentos" / "_imagens.json"), {})
         self.assertEqual(G._ler_json(congelada / "dados.json"),
-                         {"documentos": documentos[:1], "andamentos": andamentos[1:]})
+                         {"numero": G.formatar_numero(proc), "documentos": documentos[:1], "andamentos": andamentos[1:]})
         for nome in ("para_analise.txt", "processo_completo.txt"):
             texto = (congelada / nome).read_text(encoding="utf-8")
             self.assertIn("Texto anterior.", texto)
@@ -467,7 +467,9 @@ class AvaliarTests(unittest.TestCase):
         self.saida = self.raiz / "gabarito"
         caso_dir = self.saida / "casos" / "26_18_000001001-1"
         caso_dir.mkdir(parents=True)
+        G._gravar_json(caso_dir / "processo" / "dados.json", {"numero": "26.18.000001001-1"})
         self.gold = {
+            "origem_pasta": str(caso_dir / "processo"),
             "processo": "26_18_000001001-1",
             "numero": "26.18.000001001-1",
             "unidade": "GEREST",

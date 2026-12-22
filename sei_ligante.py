@@ -17,6 +17,12 @@ ERROS = ("#REF!", "#N/A", "#N/D", "#VALUE!", "#VALOR!", "#DIV/0!", "#NAME?", "#N
 # Portaria DNIT 1.977/2017 (1-ANP/ANP_2022_03/IN 1977_2017.pdf): R$/t, base jul/2014, D em km
 FRETE = {"pavimentada": 0.253, "primario": 0.299, "natural": 0.412}
 FRETE_FIXO, INDICE_JUL_2014 = 26.939, 270.237
+# 2026-12-22 (auditoria): centraliza conversão de unidades de ligante (T e TON valem 1.000 kg).
+UNIDADES_KG = {"KG": 1, "T": 1000, "TON": 1000}
+
+
+def fator_unidade_kg(unidade):
+    return UNIDADES_KG.get(_txt(unidade).rstrip("."))
 
 
 def _txt(v):
@@ -66,6 +72,7 @@ def ler(xlsx):
         if not str(cel(i, j_prod) or "").strip():
             break
         memoria.append(i)
+    j_un = col(i_cab, "UNIDADE")
     dados, erros, n = {}, [], 0
     for i, r in enumerate(linhas):
         cod = str(cel(i, j_cod) or "").strip()
@@ -79,12 +86,16 @@ def ler(xlsx):
         if not isinstance(preco, (int, float)) or isinstance(preco, bool) or preco <= 0:
             erros.append(f"{letra}{i + 1} ({cod}) = {preco!r}")
             continue
-        unidade = _txt(cel(i, col(i_cab, "UNIDADE")) if col(i_cab, "UNIDADE") is not None else "KG")
+        unidade = _txt(cel(i, j_un) if j_un is not None else "KG")
+        fator_un = fator_unidade_kg(unidade)
+        if fator_un is None:
+            erros.append(f"{letra}{i + 1} ({cod}): unidade desconhecida {unidade!r}")
+            continue
         ckg = cel(i_mem, j_ckg) if i_mem is not None else None
         dados[cod] = {"produto": str(cel(i_mem, j_prod) or cel(i, j_desc)).strip() if i_mem is not None
                       else str(cel(i, j_desc)).strip(),
                       "descricao": str(cel(i, j_desc) or "").strip(),
-                      "preco_kg": round(preco / 1000, 4) if unidade == "T" else float(preco),
+                      "preco_kg": round(preco / fator_un, 4) if fator_un != 1 else float(preco),
                       "referencial": _referencial(cel(i_mem, j_ref)) if i_mem is not None else None,
                       "custo_anp_kg": float(ckg) if isinstance(ckg, (int, float)) else None,
                       "tributos": tributos,

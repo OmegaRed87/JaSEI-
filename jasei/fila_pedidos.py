@@ -104,7 +104,7 @@ def avisar_reinicio():
 def _enviar_avisos_reinicio():
     for item in avisos_reinicio[:]:
         mensagem = f"⚠️ Reiniciei e perdi seu pedido ({item['rotulo']}). Faça o pedido de novo."
-        if _avisar(item["chat"], mensagem):
+        if _avisar(item["chat"], mensagem) is not None:
             with trava:
                 avisos_reinicio.remove(item)
                 _gravar()

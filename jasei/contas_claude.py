@@ -204,22 +204,36 @@ def guardar_uso(pid, leitura, *, apenas_grupo=False):
                           ("sessao_pct", "sessao_reinicia", "semana_pct", "semana_reinicia", "lido_em")},
                        "email": i.get("email", ""), "org": i.get("org", "")}
             usos = d.setdefault("uso", {})
-            tem_data = _hora(entrada.get("lido_em")) is not None
+            from jasei.ia import cotas
+
+            def atualizar(anterior):
+                antes = cotas._hora_local(anterior.get("lido_em"))
+                agora = cotas._hora_local(entrada.get("lido_em"))
+                if antes is None:
+                    return True
+                if agora is None:
+                    return False
+                return agora >= antes or any(anterior.get(k, "") != entrada.get(k, "") for k in ("email", "org", "grupo"))
+
             atualizar_principal = not apenas_grupo or pid not in usos
             if pid in AG.CONTAS and AG.CONTAS[pid]["tipo"] == "agy":
                 # 2026-12-09 (dono): guarda leitura por grupo de uso sem sobrescrever o grupo principal.
                 grupo = leitura.get("grupo", AG.grupo_uso(pid, d))
                 entrada["grupo"] = grupo
                 grupos = d.setdefault("uso_grupos", {}).setdefault(pid, {})
-                if tem_data or _hora(grupos.get(grupo, {}).get("lido_em")) is None:
+                if atualizar(grupos.get(grupo, {})):
                     grupos[grupo] = dict(entrada)
+                else:
+                    return
             else:
                 atualizar_principal = True
-            if atualizar_principal and (tem_data or _hora(usos.get(pid, {}).get("lido_em")) is None):
+            if atualizar_principal:
+                if not atualizar(usos.get(pid, {})):
+                    return
                 usos[pid] = entrada
             _gravar(d)
         if i.get("email"):
-            from jasei.ia import cotas, saude
+            from jasei.ia import saude
 
             agora = datetime.now()
             normalizada = cotas._normalizar_uso(entrada, agora)
@@ -227,7 +241,7 @@ def guardar_uso(pid, leitura, *, apenas_grupo=False):
                 saude.registrar_leitura_valida(pid, normalizada["lido_em"], agora)
         # 2026-12-06.7 (dono): mantém o histórico de uso do Gemini e do Codex, sem dados de login.
         if pid in AG.CONTAS:
-            N.evento("cota", etapa="leitura_auto", conta=pid, sessao=leitura.get("sessao_pct"),
+            N.evento("cota", etapa="leitura_auto", conta=pid, ok=True, sessao=leitura.get("sessao_pct"),
                      semana=leitura.get("semana_pct"), sessao_reinicia=leitura.get("sessao_reinicia"),
                      semana_reinicia=leitura.get("semana_reinicia"))
     except Exception as e:

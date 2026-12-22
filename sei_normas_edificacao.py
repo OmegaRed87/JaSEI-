@@ -599,10 +599,10 @@ REFERENCIA_MAPA_INFRA = "Referência do item"
 DECISAO_REFERENCIA_MAPA = "Decisão da referência (manter/atualizar)"
 
 
-def escrever_mapa(wb, cotacoes, *, titulo="Mapa", criar_aba=None, escrever_linha=None):
+def escrever_mapa(wb, cotacoes, *, titulo="Mapa", criar_aba=None, escrever_linha=None, infra=False):
     titulos = titulos_mapa()
     fim_base = len(titulos)
-    infra = any("referencia_item" in c for c in cotacoes.values())
+    infra = infra or any("referencia_item" in c for c in cotacoes.values())
     if infra:
         titulos = (*titulos, REFERENCIA_MAPA_INFRA, DECISAO_REFERENCIA_MAPA)
     n_fornecedores = max((len(c.get("fornecedores") or []) for c in cotacoes.values()), default=0)
@@ -629,6 +629,9 @@ def escrever_mapa(wb, cotacoes, *, titulo="Mapa", criar_aba=None, escrever_linha
         else:
             ws.append([_valor_celula_mapa(v) for v in valores])
             linhas[id_] = ws.max_row
+            for celula in ws[linhas[id_]]:
+                if celula.data_type == "f":
+                    celula.data_type = "s"
     ws.print_area = f"A1:L{ws.max_row}"
     return linhas
 

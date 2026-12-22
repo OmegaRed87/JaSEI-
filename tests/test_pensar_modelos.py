@@ -106,9 +106,17 @@ class PensarModelos(unittest.TestCase):
 
     def test_quarto_ponto_do_dia_e_recusado(self):
         for i in range(3):
+            em = f"{self.em}-{i}"
+            for turno in self.hist["turnos"]:
+                turno["em"] = em
+            self.hist["pontos"][0]["em"] = em
             self.hist["pontos"][0]["ponto"] = f"Ponto {i}"
             PM.ouvir(D, 42)
         self.assertFalse(PM.pode_levantar(125, D, datetime.now())[0])
+        em = f"{self.em}-3"
+        for turno in self.hist["turnos"]:
+            turno["em"] = em
+        self.hist["pontos"][0]["em"] = em
         self.hist["pontos"][0]["ponto"] = "Quarto ponto"
         PM.ouvir(D, 42)
         self.assertEqual(len(self.fila()[D]["pontos"]), 3)

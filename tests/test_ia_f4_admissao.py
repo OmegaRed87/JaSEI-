@@ -634,7 +634,7 @@ class RepeticaoComandoNegadoTests(BaseF4Tests):
         self.mock(N, "chat_de_ia", return_value=0)
         self.mock(AG.sei_unidades, "ativa", return_value="GEREST")
         self.mock(N, "vez_do_claude", side_effect=lambda *a: nullcontext(True))
-        tarefa = SimpleNamespace(prazo_claude=None, parar=False, inicio=0.0,
+        tarefa = SimpleNamespace(acompanhados={}, prazo_claude=None, parar=False, inicio=0.0,
                                  proc=None, trava=AG.threading.Lock())
         self.mock(N, "tarefa_atual", return_value=tarefa)
         relogio = [0.0]
@@ -1088,7 +1088,7 @@ class RevisaoF4Tests(BaseF4Tests):
         self.mock(AG, "disponivel", return_value=True)
         self.mock(AG, "_tokens_codex", return_value={})
         self.mock(AG, "_avisar_chamada")
-        self.mock(N, "tarefa_atual", return_value=SimpleNamespace(
+        self.mock(N, "tarefa_atual", return_value=SimpleNamespace(acompanhados={}, 
             parar=False, prazo_claude=None, trava=nullcontext(), proc=None, inicio=0,
         ))
         relogio = [0.0]

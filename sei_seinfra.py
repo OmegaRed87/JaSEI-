@@ -178,6 +178,8 @@ def _ler(xlsx, variante, ano, mes):
                 elif cur and a and len(a) <= 2 and "B" in r and "E" in r:   # linha de componente
                     if not _num(r["E"]):
                         alerta(cod_cur, aba, i, f"item {_cod(r['B'])} com coeficiente inválido ({r['E']}); item descartado")
+                        # 2026-12-22 (auditoria): composição sem componente obrigatório não pode fechar como conferida.
+                        cur["incompleta"] = True
                         continue
                     if a.upper() not in ("S", "G", "P", "C"):
                         alerta(cod_cur, aba, i, f"item {_cod(r['B'])} com origem '{a}' não reconhecida (incluído)")
@@ -341,9 +343,12 @@ def abrir(codigo, mes, regime, base, hoje=None, ind=None):
         alertas = [a.split(" (Tabela_")[0] for a in ind["_alertas"] if a.startswith(pref)]
         alertas += [f"item {i['codigo']} sem preço na tabela" for i in itens if i["preco"] is None]
         oficial = ind[v]["servico"].get(codigo)
+        incompleta = bool(c.get("incompleta")) or any(
+            "coeficiente inválido" in a and "descartado" in a for a in alertas)
         return {"codigo": codigo, "descricao": c["descricao"], "unidade": c["unidade"], "itens": itens,
                 "total": c["total"], "oficial": oficial[0] if oficial else None, "alertas": alertas,
-                "memorial": c["memorial"], "edicao": ind["_edicao"], "variante": v}
+                "memorial": c["memorial"], "edicao": ind["_edicao"], "variante": v,
+                **({"incompleta": True} if incompleta else {})}
     return None
 
 
@@ -401,7 +406,8 @@ def reprecificar(codigo, meses, regime, base, hoje=None, _pilha=()):
         if p is None:
             alertas.append(f"item {o} {cod} sem preço {onde}")
         itens.append({**it, "preco": p, "parcial": r2(it["coeficiente"] * p) if p is not None else None})
-    total = None if any(i["parcial"] is None for i in itens) else r2(sum(i["parcial"] for i in itens))
+    total = None if (c.get("incompleta") or any(i["parcial"] is None for i in itens)) else r2(
+        sum(i["parcial"] for i in itens))
     return {**c, "itens": itens, "total": total, "alertas": alertas, "meses": meses}
 
 

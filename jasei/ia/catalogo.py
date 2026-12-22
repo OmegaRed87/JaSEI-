@@ -72,14 +72,9 @@ def _parse_iso(valor):
 
 
 def em_teste(dados_conta, agora=None):
-    """2026-12-08 (dono): indica se a conta está em período de teste no instante informado."""
-    ate = _parse_iso((dados_conta or {}).get("teste_ate"))
-    if ate is None:
-        return False
-    agora_dt = agora or datetime.now()
-    if getattr(agora_dt, "tzinfo", None) is not None:
-        agora_dt = agora_dt.astimezone().replace(tzinfo=None)
-    return ate > agora_dt
+    """2026-12-08 (dono): indica se a conta está em período de teste até a liberação pelo administrador."""
+    # 2026-12-22 (auditoria): vencimento dispara só o relatório; teste_ate só sai na liberação.
+    return _parse_iso((dados_conta or {}).get("teste_ate")) is not None
 
 
 def _mesclar(padrao, dados):
@@ -159,6 +154,16 @@ def validar(cfg):
                 for m_chave in modelos_c:
                     if not isinstance(m_chave, str) or m_chave not in cfg["modelos"]:
                         erros.append(f"conta {conta} cita modelo inexistente: {m_chave}")
+        if "camadas_modelos" in dados and dados["camadas_modelos"] is not None:
+            cm = dados["camadas_modelos"]
+            if not isinstance(cm, dict):
+                erros.append(f"camadas_modelos da conta {conta} deve ser um objeto")
+            else:
+                for m_chave, cams in cm.items():
+                    if not isinstance(m_chave, str) or m_chave not in cfg["modelos"]:
+                        erros.append(f"conta {conta} cita modelo inexistente em camadas_modelos: {m_chave}")
+                    if not isinstance(cams, list) or any(not isinstance(c, str) or c not in cfg["camadas"] for c in cams):
+                        erros.append(f"camadas inválidas na conta {conta} para {m_chave}")
 
     for modelo, dados in cfg["modelos"].items():
         if not isinstance(dados, dict):
@@ -262,6 +267,25 @@ def _aplicar_grupos_cota(cfg):
     return cfg
 
 
+def _corrigir_grupos_gemini(cfg):
+    # 2026-12-22 (auditoria): corrige modelos Claude/GPT no agy gravados como "Gemini Models".
+    modelos = cfg.get("modelos")
+    if not isinstance(modelos, dict):
+        return
+    if not any(isinstance(d, dict) and d.get("fabricante") == "gemini"
+               and isinstance(d.get("id_cli"), str) and d.get("grupo") for d in modelos.values()):
+        return
+    from jasei import antigravity as AG
+    for dados in modelos.values():
+        if not isinstance(dados, dict) or dados.get("fabricante") != "gemini":
+            continue
+        id_cli = dados.get("id_cli")
+        if isinstance(id_cli, str) and id_cli.strip() and dados.get("grupo"):
+            esperado = AG.grupo_uso_modelo(id_cli)
+            if dados["grupo"] != esperado:
+                dados["grupo"] = esperado
+
+
 def _mesclar_declarado(dados):
     cfg = _mesclar(PADRAO, dados)
     modelos = dados.get("modelos", {})
@@ -276,6 +300,7 @@ def _mesclar_declarado(dados):
                     cfg["modelos"][chave]["ligado"] = False
                 else:
                     cfg["modelos"].pop(chave)
+    _corrigir_grupos_gemini(cfg)
     return cfg
 
 
@@ -531,7 +556,15 @@ def _ofertas_da_camada(cfg, camada, inventario, agora=None, tarefa=None):
     desligadas = set(cfg.get("ofertas_desligadas") or ())
     suspensas = _ofertas_temporarias(agora or datetime.now())
     fora = MODELOS_FORA_DA_TAREFA.get(normalizar_tarefa(tarefa), ())
-    for modelo in cfg["camadas"][camada]:
+    modelos_camada = list(cfg["camadas"][camada])
+    # 2026-12-22 (auditoria): inclui modelos liberados nessa camada apenas para contas específicas.
+    for dados_conta in cfg["contas"].values():
+        if not isinstance(dados_conta, dict):
+            continue
+        for m_chave, cams in (dados_conta.get("camadas_modelos") or {}).items():
+            if isinstance(cams, list) and camada in cams and m_chave in cfg["modelos"] and m_chave not in modelos_camada:
+                modelos_camada.append(m_chave)
+    for modelo in modelos_camada:
         if modelo in fora:
             continue
         dados_modelo = cfg["modelos"][modelo]
@@ -545,6 +578,12 @@ def _ofertas_da_camada(cfg, camada, inventario, agora=None, tarefa=None):
                 continue
             modelos_conta = dados_conta.get("modelos")
             if modelos_conta is not None and modelo not in modelos_conta:
+                continue
+            camadas_conta = (dados_conta.get("camadas_modelos") or {}).get(modelo)
+            if camadas_conta is not None:
+                if camada not in camadas_conta:
+                    continue
+            elif modelo not in cfg["camadas"][camada]:
                 continue
             if camada == "ponta" and em_teste(dados_conta, agora):
                 continue

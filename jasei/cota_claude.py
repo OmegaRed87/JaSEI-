@@ -923,9 +923,10 @@ def registrar_leitura_da_conta(pid, d, fonte="lida no Claude Code"):
         if not arq:
             return False
         try:
-            c = json.loads(arq.read_text(encoding="utf-8")) if arq.exists() else {}
-        except Exception:
-            c = {}
+            c = N.modulo_resumo().ler_json_objeto(arq, opcional=True)
+        except (OSError, ValueError) as erro:
+            N.evento("erro", onde="registrar_leitura_da_conta", conta=pid, etapa="ler_cota", erro=type(erro).__name__)
+            return False
         _aplicar_leitura_no_dict(c, d, fonte, agora, conta=pid)
         try:
             arq.parent.mkdir(parents=True, exist_ok=True)
@@ -1227,8 +1228,10 @@ def linhas_leituras_plano(ev):
         if idx:
             linhas.append("")
         grupo = por_conta[conta]
-        falhas = [e for e in grupo if not e.get("ok")]
-        ok = [e for e in grupo if e.get("ok")]
+        ok, falhas = [], []
+        for e in grupo:
+            externa = conta in AG.CONTAS and any(type(e.get(k)) in (int, float) for k in ("sessao", "semana"))
+            (ok if e.get("ok", externa) else falhas).append(e)
         c = _cota_da_conta(conta) if conta else {}
         uso = c.get("uso", [])
         rotulo = CC.nome(conta) if conta else "Conta não identificada (eventos antigos)"

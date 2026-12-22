@@ -45,6 +45,9 @@ _DADOS_PESSOAIS = (
     r"(?i)\bRG\b[^\d\n]{0,15}\d[\d.\-/xX]{3,}(?:/[A-Z]{2,4})?",                     # RG n.º 1234567-8/SSP, RG: MG-12.345.678
     r"(?i)\bmatr[ií]cula\b[^\d\n]{0,20}\d[\d.\-/]{3,}",                            # matrícula SIAPE 1234567
     r"(?<![\d./])(?:\(\d{2,3}\)\s?)?9\s\d{4}[ .-]?\d{4}(?![\d/-])",                 # (11) 9 9123-4567
+    # 2026-12-22 (auditoria): CPF rotulado com espaços entre os grupos.
+    r"(?i)\bCPF\b(?:[ \t]*(?:n\.?[ \t]*[º°o.]|n[uú]mero))?[ \t]*[:=]?[ \t]*"
+    r"[\dxX*]{3}(?:[ \t._-]*[\dxX*]{3}){2}[ \t._-]*[\dxX*]{2}(?![\dxX*/])",
 )
 
 
@@ -137,6 +140,9 @@ def _gravar_ponto(digitos, ponto):
     with TRAVA_FILA:
         fila = _ler_json(caminho)
         processo = fila.setdefault(digitos, {"pontos": [], "noites_sem_rodar": 0})
+        # 2026-12-22 (auditoria): inserção idempotente evita duplicar ao retomar após falha.
+        if ponto.get("id") and any(p.get("id") == ponto["id"] for p in processo["pontos"]):
+            return
         processo["pontos"].append(ponto)
         N._gravar_json_atomico(caminho, fila)
 
@@ -273,9 +279,11 @@ def _ouvir_na_vez(chat, unidade, digitos, numero, msg_id):
             N.enviar("O ponto cita um processo sem acesso para esta consulta.")
             return
         respostas = [_fora_do_ar(r["nome"]) if PG._cita_oculto(r["motivo"], ocultos) else r for r in respostas]
+    # 2026-12-22 (auditoria): grava na fila antes de marcar como enviado para não perder o ponto.
+    _gravar_ponto(digitos, {"id": f"{chat}:{digitos}:{registro['em']}", "chat": chat, "nome": US.nome_de(chat),
+                            "ponto": ponto, "fala": fala, "resposta": resposta,
+                            "pareceres": respostas, "placar": placar(respostas), "em": agora.isoformat()})
     PJ.marcar_ponto(chat, digitos, registro["em"], "enviado")   # revisor (agy): 2º toque não gasta nem duplica
-    _gravar_ponto(digitos, {"chat": chat, "nome": US.nome_de(chat), "ponto": ponto, "fala": fala, "resposta": resposta,
-                           "pareceres": respostas, "placar": placar(respostas), "em": agora.isoformat()})
     _mostrar(msg_id, numero, ponto, respostas, final=True)
 
 

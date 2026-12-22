@@ -24,6 +24,7 @@ from jasei import nucleo as N
 from sei_catalogo_edificacao import REGIMES
 from sei_normas_edificacao import (
     MODALIDADE_CIVIL, MODALIDADE_QUADRO_INFRA, MODALIDADES_TABULARES,
+    DECISAO_REFERENCIA_MAPA, REFERENCIA_MAPA_INFRA, titulos_mapa,
     CAMPOS_COMPLEMENTARES, CAMPOS_FORNECEDOR, CAMPOS_MAPA, EXCECAO_COTACAO, N_FORNECEDORES, PARAMETROS,
     VERSAO_REGRAS_MONTAGEM, avaliar_cotacao, aviso_bdi, confirmar_recurso, data_iso, documentos_matriz, escrever_mapa, ordem, preco_tabela,
     rascunho_jpr, reais_br, verba,
@@ -250,8 +251,9 @@ def _ordem_alteracao(registro, empate):
     return (int(registro.get("rev") or 0), str(registro.get("quando") or ""), empate)
 
 
-def _aplicar_devolucoes(info, itens, cotacoes):
+def _aplicar_devolucoes(info, itens, cotacoes, decisoes):
     aprovadas = {}
+    quantidades = {}
     versoes = defaultdict(dict)
     ordenadas = sorted(enumerate(info.get("devolucoes", [])),
                        key=lambda x: _ordem_alteracao(x[1], (1, x[0])))
@@ -269,7 +271,9 @@ def _aplicar_devolucoes(info, itens, cotacoes):
                 continue
             campos = mudancas["campos"]
             for k, v in campos.items():
-                if k not in ("preco_revisado", "memoria_preco", "aprovacao_preco"):
+                if k == "quant":
+                    quantidades[id_] = (mudancas.get("base_quant"), v, ordem_dev, papel)
+                elif k not in ("preco_revisado", "memoria_preco", "aprovacao_preco"):
                     item[k] = v
                     versoes[id_][k] = ordem_dev
             if ("preco_revisado" in campos and campos.get("memoria_preco") and campos.get("aprovacao_preco")
@@ -284,7 +288,24 @@ def _aplicar_devolucoes(info, itens, cotacoes):
                     item.setdefault("ajustes_preco", {})[papel] = {
                         "memoria": campos["memoria_preco"], "aprovacao": campos["aprovacao_preco"],
                         "justificativa": campos["justificativa"]}
-            item["origem_correcao"] = f"Devolução {papel} R{dev['rev']}"
+            if campos.keys() - {"quant"}:
+                item["origem_correcao"] = f"Devolução {papel} R{dev['rev']}"
+    for id_, (base, valor, ordem_dev, papel) in quantidades.items():
+        item = itens[id_]
+        origem = f"Devolução {papel} R{ordem_dev[0]}"
+        if base and base != item["base_quant"]:
+            anterior = f"{valor:,}".translate(str.maketrans(",.", ".,"))
+            chave = assinatura([item["base_quant"], base, valor, ordem_dev[:2]])[:16]
+            _decisao_pendente(decisoes, item.copy(), f"quantidade-{chave}",
+                              f"A medição mudou. Usei a nova quantidade. Para reaplicar a correção anterior "
+                              f"de {anterior} {item['un']} ({origem}), escolha alterar e informe o valor.")
+            continue
+        item["quant"] = valor
+        versoes[id_]["quant"] = ordem_dev
+        if not base:
+            item["aviso_quant"] = "Mantive a correção antiga sem medição de origem registrada. Confira a quantidade."
+            origem += ". " + item["aviso_quant"]
+        item["origem_correcao"] = origem
     return aprovadas, versoes
 
 
@@ -352,7 +373,11 @@ def _preparar(levantamento, grupos, info, data_base):
                              "motivo": motivo, "origem": _json(p.get("origem")), "base_levantamento": bases[id_]}
     for cot in cotacoes.values():
         cot["base_pesquisa"] = assinatura([cot["referencia"], cot["regimes"], origem.get("tipo"), data_base])
-    aprovadas, versoes = _aplicar_devolucoes(info, itens, cotacoes)
+    escopo = base_do_projeto({}, levantamento.get("escopo_civil") or info.get("escopo_civil"))
+    for item in itens.values():
+        item["base_quant"] = assinatura([escopo, item.get("quant"), item.get("origem_quantidade"),
+                                         item.get("origens"), item.get("parcelas")])
+    aprovadas, versoes = _aplicar_devolucoes(info, itens, cotacoes, decisoes)
     for cot in cotacoes.values():
         cot.setdefault("pesquisa", dict.fromkeys(PARAMETROS))
         ramos = {itens[s].get("ramo", "edificacao") for s in cot["servicos"] if s in itens}
@@ -473,8 +498,8 @@ _CAMPOS_COMPLEMENTARES = CAMPOS_COMPLEMENTARES
 _N_FORNECEDORES = N_FORNECEDORES
 
 
-def _mapa(wb, cotacoes):
-    return escrever_mapa(wb, cotacoes, criar_aba=_aba, escrever_linha=_linha)
+def _mapa(wb, cotacoes, *, infra=False):
+    return escrever_mapa(wb, cotacoes, criar_aba=_aba, escrever_linha=_linha, infra=infra)
 
 
 def _pesquisa_devolvida(row, id_, *, referencia_infra=False, decisao_referencia=False):
@@ -1078,6 +1103,7 @@ def montar_edificacao(dir_rev: Path, levantamento: dict, grupos: list[dict], inf
     itens, comps, decisoes, cotacoes, aprovadas = _preparar(levantamento, grupos, info, data_base)
     mes = info.get("mes_planilha") or max(data_base.values(), default="")
     alertas = [f"Competência da planilha: {mes}."] if mes else ["Competência da planilha indisponível."]
+    alertas.extend(f"{i['descricao']}. {i['aviso_quant']}" for i in itens if i.get("aviso_quant"))
     for a in levantamento.get("avisos", []):
         mensagem = a if isinstance(a, str) else a.get("mensagem") or a.get("motivo")
         if mensagem:
@@ -1115,7 +1141,7 @@ def montar_edificacao(dir_rev: Path, levantamento: dict, grupos: list[dict], inf
             if papel == "memoria":
                 _memorial(wb, levantamento, itens)
             else:
-                mapa = _mapa(wb, cotacoes)
+                mapa = _mapa(wb, cotacoes, infra=infra)
                 _bdi(wb, bdi.get(papel) or {}, info.get("encargos") or {}, papel)
                 linhas, por_grupo, linha_total, total, completo = _orcamento(
                     wb, itens, comps, decisoes, cotacoes, mapa, papel, info, bdi.get(papel) or {})
@@ -1236,13 +1262,17 @@ def ler_devolucao_civil(arquivo: Path, resultado: dict) -> dict:
             itens_arq = _linhas_por_id(wb["Orçamento"], inicio=3)
             if cotacoes_orig.keys() != cotacoes_arq.keys() or itens_orig.keys() != itens_arq.keys():
                 raise ValueError("Os IDs da devolução diferem dos IDs da revisão atual.")
+            fim = len(titulos_mapa())
+            extras = next(wb["Mapa"].values, ())[fim:fim + 2]
+            referencia = meta["modalidade"] == MODALIDADE_QUADRO_INFRA and extras[:1] == (REFERENCIA_MAPA_INFRA,)
+            decisao = referencia and extras[1:] == (DECISAO_REFERENCIA_MAPA,)
             for id_, row in cotacoes_arq.items():
                 c = cotacoes_orig[id_]
                 if tuple(row[1:5]) != (c["tipo"], c["especificacao"], c["un"], ", ".join(c["regimes"])):
                     raise ValueError(f"Identificação alterada na cotação {id_}.")
                 if _numero(row[5]) != _numero(c["preco"]):
                     raise ValueError(f"Preço apurado da cotação {id_} é calculado. Preencha as evidências no Mapa.")
-                pesquisa = _pesquisa_devolvida(row, id_)
+                pesquisa = _pesquisa_devolvida(row, id_, referencia_infra=referencia, decisao_referencia=decisao)
                 if any(v != c.get(k, {} if k == "complementar" else [] if k == "fornecedores" else None)
                        for k, v in pesquisa.items()):
                     cotacoes[id_] = {**pesquisa, "base_pesquisa": c.get("base_pesquisa")}
@@ -1285,6 +1315,8 @@ def ler_devolucao_civil(arquivo: Path, resultado: dict) -> dict:
                     campos["justificativa"] = justificativa.strip()
                 if campos:
                     itens[id_] = {"base": _base_item(i), "campos": campos}
+                    if "quant" in campos and i.get("base_quant"):
+                        itens[id_]["base_quant"] = i["base_quant"]
                     if "preco_revisado" in campos:
                         itens[id_]["base_preco"] = _base_preco(i, papel)
         else:

@@ -875,7 +875,23 @@ def pasta_do_processo(numero):
         return None
 
 
+def _revalidar_contexto(pasta):
+    destino = pasta / "relacionados_contexto.md"
+    try:
+        texto = destino.read_text(encoding="utf-8")
+    except FileNotFoundError:
+        return
+    # 2026-12-22 (auditoria): o próprio resumo já registra obrigatoriamente os números de todas as fontes.
+    fontes = set(re.findall(r"\d{2}\.\d{1,2}\.\d{9}-\d", texto))
+    if not fontes:
+        relacionados = ler_json_objeto(pasta / "dados.json", opcional=True).get("relacionados_sei") or []
+        fontes = {r["processo"] for r in relacionados if isinstance(r, dict) and isinstance(r.get("processo"), str)}
+    if any(not achar_pasta_relacionada(numero) for numero in fontes):
+        destino.unlink(missing_ok=True)
+
+
 def preparar_contexto_relacionados(pasta, painel=None, *, manual=False, item=None, restricoes=None):
+    _revalidar_contexto(pasta)
     dados = pasta / "dados.json"
     reg = ler_json(dados)
     relacionados = reg.get("relacionados_sei") if isinstance(reg, dict) else None
@@ -917,11 +933,15 @@ def preparar_contexto_relacionados(pasta, painel=None, *, manual=False, item=Non
                     if item is not None:
                         raise EsperaIA(d, item=item, tarefa="contexto")
                     return
+                def fontes_disponiveis():
+                    return all(achar_pasta_relacionada(numero) for numero, _ in fontes)
+
                 arquivos = executar_arquivos_avulsos(
                     "", roteiro + "\nOs trechos fornecidos estão em relacionados.json.", "contexto", [],
-                    (destino.name,), painel=painel, manual=manual, insumos_json={"relacionados.json": blocos}, **opcoes_ia_avulsa(d))
+                    (destino.name,), painel=painel, manual=manual, insumos_json={"relacionados.json": blocos},
+                    acesso_lote=fontes_disponiveis, **opcoes_ia_avulsa(d))
                 novo = arquivos[destino.name]
-                if any(numero not in novo for numero, _ in fontes):
+                if not fontes_disponiveis() or any(numero not in novo for numero, _ in fontes):
                     return
                 gravar_atomico(destino, novo)
                 if "resultado" in d:
@@ -1299,10 +1319,11 @@ def _pasta_avulsa_restrita(pasta, *, nivel_restrito_ok=False):
     if pasta.is_symlink():
         return True
     try:
-        dados = ler_json(AG.arquivo_da_pasta(pasta, "dados.json"))
-    except (OSError, ValueError):
+        dados = ler_json_objeto(AG.arquivo_da_pasta(pasta, "dados.json"))
+    except (OSError, ValueError) as erro:
+        N.evento("erro", onde="acesso ao processo", erro=str(erro))
         return True
-    if not isinstance(dados, dict) or ("acesso_restrito" in dados and dados["acesso_restrito"] is None):
+    if dados.get("acesso_restrito", False) is None:
         return True
     return not nivel_restrito_ok and bool(dados.get("restrito") or dados.get("acesso_restrito")
                                           or dados.get("acesso_coletado") == "restrito")
@@ -1690,6 +1711,7 @@ def _agy_sem_analise(area, ia="Gemini"):
 def _rodar_etapas_minuciosa(trabalho, instrucao, painel, decisao, *, manual):
     registro = trabalho.ler_rodada(decisao)
     numero, pasta, area = trabalho.numero, trabalho.pasta, trabalho.area
+    _revalidar_contexto(pasta)
     conta = decisao["conta"]
     claude = decisao["fabricante"] == "claude"
     # 21/12/2026 (dono): a base da síntese é a mesma publicação usada para reaproveitar itens.
@@ -1853,11 +1875,14 @@ def _minuciosa_por_etapas(numero, pasta, painel, pedido, dados, *, manual, inter
         USO_MODELO.nome, USO_MODELO.conta = d["id_cli"], d["conta"]
         arq = pasta / "analise.json"
         atual["versoes_texto"] = N.modulo_resumo().versoes_texto(coleta)
-        N._gravar_json_atomico(arq, atual, indent=2)
-        carimbar_arquivo(arq, profunda=True, pedido_ia=pedido_do_piloto(d))
-        if parcial.get("calculos"):
-            N._gravar_json_atomico(pasta / "calculos_entrada.json", parcial["calculos"], indent=2)
-            aplicar_calculos(numero, processo_travado=True)
+        with TRAVA_CORRECOES:
+            if trabalho.versao_correcao() != trabalho.correcao:
+                return False, "O processo recebeu uma correção durante a análise. A nova leitura ficou pendente."
+            N._gravar_json_atomico(arq, atual, indent=2)
+            carimbar_arquivo(arq, profunda=True, pedido_ia=pedido_do_piloto(d))
+            if parcial.get("calculos"):
+                N._gravar_json_atomico(pasta / "calculos_entrada.json", parcial["calculos"], indent=2)
+                aplicar_calculos(numero, processo_travado=True)
         trabalho.encerrar()
         return True, ""
 
@@ -2131,7 +2156,7 @@ def _analisar_processo_agora(numero, painel, comando, manual, processo_travado, 
         interativo = False
 
     def disponivel():
-        return (unidade == sei_unidades.ativa() and
+        return (unidade == sei_unidades.ativa() and acesso_processo_avulso(numero) and
                 (interativo or _pode_analisar_automaticamente(numero, pasta)))
 
     # 13/12/2026 (dono): a queima depende do seletor para respeitar a lista de contas permitidas.
@@ -2187,6 +2212,7 @@ def _analisar_processo_agora(numero, painel, comando, manual, processo_travado, 
         inicio = time.time()
         N.tarefa_atual().nome = f"análise de {numero}"
         try:
+            _revalidar_contexto(pasta)
             instrucao = instrucao_de(comando, numero, pasta, decisao_piloto=decisao_piloto)
         except Exception as e:
             return False, ("Não consegui preparar a análise. Tente de novo em alguns minutos."
@@ -2248,7 +2274,7 @@ def _analisar_processo_agora(numero, painel, comando, manual, processo_travado, 
         else:
             carimbar_modelo(numero, inicio, pedido_ia=pedido_ia)
         entrada = vigente.calculos[0]
-        if not triagem and (comando != "atualizar-analise.md" or (entrada.arq.is_file() and entrada.mudou())):
+        if not triagem and entrada.arq.is_file() and (comando != "atualizar-analise.md" or entrada.mudou()):
             aplicar_calculos(numero, processo_travado=True)
         marcar_ia_ok(decisao_piloto)
         return True, ""
@@ -2453,10 +2479,11 @@ def aplicar_calculos(numero, *, processo_travado=False, pasta=None, extracao_nov
                 a["calculos"] = {"conferido_em": conf.get("gerado_em", ""), "contagem": conf.get("contagem", {})}
                 N._gravar_json_atomico(arq, a, indent=2)
             except Exception as e:
-                print(f"(juntar a conferência ao analise.json de {numero}: {e})", flush=True)
+                N.evento("erro", processo=numero, onde="juntar a conferência ao cartão", erro=str(e))
+                return None
             return conf
     except Exception as e:
-        print(f"(conferência dos cálculos de {numero}: {e})", flush=True)
+        N.evento("erro", processo=numero, onde="conferência dos cálculos", erro=str(e))
         return None
 
 
@@ -2617,8 +2644,21 @@ def _id_minuta_medicao(digitos, medicao):
     return f"{digitos}_0_{hashlib.sha256(dados).hexdigest()[:16]}"
 
 
+def _medicao_vigente(pasta, medicao):
+    if not isinstance(medicao, dict) or not apta_para_minuta(medicao):
+        return False
+    if "assinatura_insumos" not in medicao:
+        return True
+    try:
+        return bool(pasta) and medicao["assinatura_insumos"] == _assinatura_medicao(pasta)
+    except (OSError, ValueError) as erro:
+        N.evento("erro", onde="conferir os documentos da medição", erro=str(erro))
+        return False
+
+
 def botao_minuta_medicao(digitos, medicao):
-    if sei_unidades.ativa() == "GERAAM" and apta_para_minuta(medicao):
+    numero = N.modulo_resumo().formatar_numero(digitos)
+    if sei_unidades.ativa() == "GERAAM" and _medicao_vigente(pasta_do_processo(numero), medicao):
         mid = _id_minuta_medicao(digitos, medicao)
         if US.permitido(US.nivel_de(N.chat_atual()), botao=f"mds:{mid}"):
             return N.b("📤 Criar no SEI", f"mds:{mid}")
@@ -2628,7 +2668,8 @@ def botao_minuta_medicao(digitos, medicao):
 def _medicao_para_minuta(numero, digitos, mid):
     pasta = pasta_do_processo(numero)
     medicao = ler_json(pasta / "medicao.json") if pasta else {}
-    if (not _medicao_pendente(pasta, numero) and isinstance(medicao, dict) and apta_para_minuta(medicao)
+    if (US.pode_ver_processo(N.chat_atual(), digitos) and not _medicao_pendente(pasta, numero)
+            and _medicao_vigente(pasta, medicao)
             and mid == _id_minuta_medicao(digitos, medicao)):
         return medicao
     return None
@@ -2642,13 +2683,14 @@ def minuta_da_medicao(mid, msg_id):
     with RT.trava_processo(numero):
         medicao = _medicao_para_minuta(numero, digitos, mid)
         if medicao is None:
-            N.enviar("⚠️ Abra a conferência mais recente para criar a minuta.")
+            N.enviar("⚠️ Abra a medição de novo e toque em Reconferir antes de criar a minuta.")
             return
         if not RD.ler_minuta(mid):
             html = corpo_html(numero, medicao)
             base = medicao.get("processo_base")
             RD.gravar_minuta({"id": mid, "numero": numero, "tipo": "Minuta", "tipo_sei": "Minuta",
                              "modo": "medicao", "status": "rascunho", "html": html,
+                             "versao_evidencias": RD._versao_evidencias(pasta_do_processo(numero)),
                              "texto": texto_do_corpo(html), "processos_link": [base] if base else [],
                              "criado_em": datetime.now().isoformat(timespec="minutes"),
                              "por": US.nome_de(N.chat_atual()), "versoes": []})
@@ -2730,7 +2772,7 @@ def responder_medicao(digitos, msg_id=None):
     numero = N.modulo_resumo().formatar_numero(digitos)
     pasta = pasta_do_processo(numero)
     medicao = ler_json(pasta / "medicao.json") if pasta and (pasta / "medicao.json").exists() else {}
-    if isinstance(medicao, dict) and apta_para_minuta(medicao) and not _medicao_pendente(pasta, numero):
+    if _medicao_vigente(pasta, medicao) and not _medicao_pendente(pasta, numero):
         minuta_da_medicao(_id_minuta_medicao(digitos, medicao), msg_id)
         return
     N.enviar("📏 <b>Responder</b>\nNas medições, o despacho sai no modelo aprovado da GERAAM. Primeiro confiro a "
@@ -2739,7 +2781,7 @@ def responder_medicao(digitos, msg_id=None):
     def seguir():
         atual = pasta_do_processo(numero)
         m = ler_json(atual / "medicao.json") if atual and (atual / "medicao.json").exists() else {}
-        if isinstance(m, dict) and apta_para_minuta(m) and not _medicao_pendente(atual, numero):
+        if _medicao_vigente(atual, m) and not _medicao_pendente(atual, numero):
             minuta_da_medicao(_id_minuta_medicao(digitos, m), None)
         else:
             mostrar_medicao(digitos)
@@ -2800,9 +2842,7 @@ def _saida_avulsa_valida(atual, arquivo, contexto):
 
 def _assinatura_medicao(pasta):
     # 2026-12-09 (dono): a recoleta pode mudar a listagem e seus resumos sem mudar nenhum documento.
-    reg = ler_json(pasta / "dados.json")
-    if not isinstance(reg, dict):
-        raise ValueError("Os dados da coleta da medição são inválidos.")
+    reg = ler_json_objeto(pasta / "dados.json", opcional=True)
     campos = ("id", "ordem", "nome", "data", "tipo", "arquivo", "motivo_leitura", "imagens", "arvore")
     docs = [{k: d.get(k) for k in campos} for d in reg.get("documentos") or []]
     metadados = [docs, reg.get("relacionados_sei", [])]
@@ -2926,6 +2966,8 @@ def _retomar_medicao(numero, arq, painel, manual):
     if not parcial.exists():
         if not manifesto or manifesto["pendentes"]:
             return "A primeira passada da medição está pendente."
+        if manifesto["assinatura_insumos"] != _assinatura_medicao(arq.parent):
+            return "Os documentos da medição mudaram. Toque em Reconferir."
         publicado = _arquivo_referido_medicao(manifesto, "passada2", arq)
         if publicado != arq or not arq.is_file():
             final = ler_json(publicado)
@@ -2999,15 +3041,18 @@ def _retomar_medicao(numero, arq, painel, manual):
 
 def _publicar_medicao(numero, arq, parcial, dados):
     # 2026-12-09 (dono): a candidata validada permite completar a publicação após qualquer gravação.
-    final = dados["final"]
+    if dados["assinatura_insumos"] != _assinatura_medicao(arq.parent):
+        raise ValueError("Os documentos da medição mudaram. Toque em Reconferir.")
+    final = dict(dados["final"], assinatura_insumos=dados["assinatura_insumos"])
     if final.get("buscar"):
         raise ValueError(MEDICAO_INVALIDA)
-    if ler_json(arq) != final:
-        N._gravar_json_atomico(arq, final, indent=1)
     arquivo = arquivo_medicoes() / f"{so_digitos(numero)}.json"
     copia = {**final, "processo": N.modulo_resumo().formatar_numero(numero), "conferido_em": dados["conferido_em"]}
     copia.pop("buscar", None)
-    if ler_json(arquivo) != copia:
+    anterior = ler_json_objeto(arquivo, opcional=True)
+    if ler_json_objeto(arq, opcional=True) != final:
+        N._gravar_json_atomico(arq, final, indent=1)
+    if anterior != copia:
         N._gravar_json_atomico(arquivo, copia, indent=1)
     _confirmar_passada_medicao(numero, "passada2", _ref_medicao(arq), final)
     parcial.unlink()
@@ -3369,11 +3414,14 @@ def revisao_processual(digitos, contexto=""):
 
 def contar_sem_analise():
     """Atualiza a planilha (que regrava o _sem_analise.txt) e conta os pendentes."""
-    CM.gerar_planilha_silenciosa()
     pasta = CM.pasta_mais_recente()
-    arq = pasta / "_sem_analise.txt" if pasta else None
-    if not arq or not arq.exists():
-        return 0
+    if not pasta:
+        raise OSError("Não encontrei a pasta da última leitura.")
+    arq = pasta / "_sem_analise.txt"
+    if CM.gerar_planilha_silenciosa():
+        N.evento("erro", onde="atualizar a lista de processos sem análise", unidade_lida=sei_unidades.ativa())
+    if not arq.exists():
+        raise OSError("Não consegui atualizar a lista de processos sem análise.")
     return sum(1 for l in arq.read_text(encoding="utf-8").splitlines() if l.strip() and not l.startswith("#"))
 
 
@@ -3850,7 +3898,7 @@ def _executar_lote(tipo, argumento, alvos, painel, pode_continuar, *, somente_gr
         if not pode_continuar():
             return -3, "Análise interrompida ou fora do horário da rotina."
         # 2026-12-09 (dono): entre processos do piloto, a caixa cede a vaga aos pedidos interativos.
-        if (i and tarefa is N.analise_da_fila and not FP.ceder(tarefa, lambda: not pode_continuar())):
+        if (i and (tarefa is N.analise_da_fila or tarefa.grupo == "rotina") and not FP.ceder(tarefa, lambda: not pode_continuar())):
             return -3, "Análise interrompida ou fora do horário da rotina."
         try:
             if tipo == "triagem":
@@ -4055,7 +4103,7 @@ def analisar_fila_da_noite(*, tarefa_ocupada=False, recuperacao_diurna=False, pr
         if not recuperacao_diurna:
             tarefa.prazo_claude = fim_da_noite().timestamp()
         for i, n in enumerate(fila, 1):
-            if tarefa is N.analise_da_fila and not FP.ceder(tarefa, lambda: N.KILL["ativo"]):
+            if (tarefa is N.analise_da_fila or tarefa.grupo == "rotina") and not FP.ceder(tarefa, lambda: N.KILL["ativo"]):
                 break
             if (N.tarefa_atual().parar or N.KILL["ativo"]
                     or not recuperacao_diurna and not dentro_da_rotina(margem_min=5)):
@@ -4168,7 +4216,7 @@ def _analisar_caixa_em_lotes(so_novidades=False, lotes_max=None, lote=None, pula
         n_lote = 0
         tentados = set()
         while antes and pode_continuar() and (lotes_max is None or n_lote < lotes_max):
-            if tarefa is N.analise_da_fila and not FP.ceder(
+            if (tarefa is N.analise_da_fila or tarefa.grupo == "rotina") and not FP.ceder(
                     tarefa, lambda: N.KILL["ativo"] or (na_rotina and not dentro_da_rotina(margem_min=5))):
                 break
             n_lote += 1
@@ -4256,13 +4304,17 @@ def _gravar_correcao_do_processo(pasta, texto, por):
     with TRAVA_CORRECOES:
         try:
             lista = json.loads(arq.read_text(encoding="utf-8"))
-        except (FileNotFoundError, ValueError):
+            if not isinstance(lista, list):
+                raise ValueError("Lista de correções inválida.")
+        except FileNotFoundError:
             lista = []
-        if not isinstance(lista, list):
-            lista = []
+        except (OSError, ValueError) as erro:
+            N.evento("erro", onde="ler correções", caminho=str(arq), erro=str(erro))
+            return False
         lista.append({"texto": texto.strip()[:1500], "por": por,
                       "em": datetime.now().isoformat(timespec="minutes"), **confianca_antes_da_correcao(pasta)})
         N._gravar_json_atomico(arq, lista, indent=1)
+        return True
 
 
 def salvar_correcao_do_processo(digitos: str, texto: str, por: str) -> bool:
@@ -4270,8 +4322,7 @@ def salvar_correcao_do_processo(digitos: str, texto: str, por: str) -> bool:
     pasta = pasta_do_processo(digitos)
     if not pasta or not texto.strip():
         return False
-    _gravar_correcao_do_processo(pasta, texto, por)
-    return True
+    return _gravar_correcao_do_processo(pasta, texto, por)
 
 
 def salvar_correcao(digitos, texto):
@@ -4281,14 +4332,20 @@ def salvar_correcao(digitos, texto):
         N.enviar("Não achei esse processo nas leituras do SEI. Mande /varrer com o número e tente de novo.")
         return
     numero = N.modulo_resumo().formatar_numero(digitos)
-    _gravar_correcao_do_processo(pasta, texto, US.nome_de(N.chat_atual()))
+    if not US.pode_ver_processo(N.chat_atual(), digitos):
+        N.enviar(US.NEGADO_RESTRITO)
+        return
+    if not _gravar_correcao_do_processo(pasta, texto, US.nome_de(N.chat_atual())):
+        N.enviar("Não consegui ler as correções anteriores. Não gravei a nova. Avise o administrador.")
+        return
     try:
         a = json.loads((pasta / "analise.json").read_text(encoding="utf-8")) if (pasta / "analise.json").exists() else {}
     except Exception:
         a = {}
     linha = (f"- {datetime.now():%d/%m/%Y} · {numero} · análise dizia: {a.get('classificacao', '?')} / "
              f"{str(a.get('competencia', ''))[:80]} → correção: {texto.strip()[:300]}\n")
-    acrescentar_aprendizado(linha)
+    if not _pasta_avulsa_restrita(pasta):
+        acrescentar_aprendizado(linha)
     N.registrar("correção", f"{numero}: {texto[:100]}")
     N.enviar("✅ Guardei a correção para as próximas análises.",
            botoes={"inline_keyboard": [[N.b("🧠 Reanalisar", f"anl:{digitos}")],

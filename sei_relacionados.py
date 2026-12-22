@@ -77,7 +77,8 @@ def sinais(linha):
 def calcular():
     import csv
     with open(R.gerar_mapa(), encoding="utf-8") as f:
-        linhas = [l for l in csv.DictReader(f, delimiter="\t") if l.get("Processo")]
+        # 2026-12-22 (auditoria): o mapa grava TSV literal, sem escape de aspas.
+        linhas = [l for l in csv.DictReader(f, delimiter="\t", quoting=csv.QUOTE_NONE) if l.get("Processo")]
     ps = [sinais(l) for l in linhas]
     n = len(ps)
     teto = max(3, int(n * FRACAO_COMUM))

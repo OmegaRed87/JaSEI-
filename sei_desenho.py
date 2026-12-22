@@ -51,10 +51,10 @@ def _trechos(d):
     """Trechos válidos, com dn em metros; [] se faltar número ou se a lista não servir."""
     saida = []
     for t in (d.get("trechos") or [])[:4]:
-        r = {k: _f(t.get(k)) for k in ("extensao", "dn", "greide_mont", "greide_jus", "fundo_mont", "fundo_jus")}
+        r = {k: _f(t.get(k)) for k in ("extensao", "greide_mont", "greide_jus", "fundo_mont", "fundo_jus")}
+        r["dn"] = sei_calculos.metros(t.get("dn"))
         if None in r.values() or r["extensao"] <= 0 or r["dn"] <= 0:
             return []
-        r["dn"] = r["dn"] / 1000 if r["dn"] > 5 else r["dn"]
         r["de"], r["para"] = str(t.get("de") or "")[:14], str(t.get("para") or "")[:14]
         saida.append(r)
     return saida

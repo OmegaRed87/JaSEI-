@@ -310,6 +310,7 @@ def _ler_coletas(raizes, numero, *, admin, registros=None, estado_em_recuperacao
     permitidos, conhecidos, pastas = defaultdict(set), defaultdict(set), defaultdict(dict)
     alvo = so_digitos(numero) if numero is not None else None
     for sigla, raiz in raizes.items():
+        saidos_estado = set()
         estado = raiz / "estado"
         if _pasta_local(estado):
             for arq in estado.iterdir():
@@ -329,6 +330,8 @@ def _ler_coletas(raizes, numero, *, admin, registros=None, estado_em_recuperacao
                     restritos.add(chave)
                 if prova in ("publico", "restrito") and so_digitos(str(dados.get("numero") or "")) == chave:
                     conhecidos[sigla].add(chave)
+                if dados.get("em_caixa") is False:
+                    saidos_estado.add(chave)
         caixa = raiz / "caixa"
         if not _pasta_local(caixa):
             continue
@@ -356,6 +359,10 @@ def _ler_coletas(raizes, numero, *, admin, registros=None, estado_em_recuperacao
                 if "acesso_restrito" in reg and reg["acesso_restrito"] is None and chave not in recentes:
                     ilegiveis.add(chave)
                     sem_prova_publica.add(chave)
+                # 2026-12-22 (auditoria): saída registrada no estado tira a posse gravada na coleta; não abre a mais ninguém.
+                dona = reg.get("unidade") if chave in saidos_estado and reg.get("em_caixa") is not False else None
+                if dona:
+                    reg = {**reg, "em_caixa": False}
                 recente = chave not in recentes
                 completa = "andamentos" in reg and not reg.get("nao_visualizado")
                 melhor = recente or (completa and chave not in completos)
@@ -365,25 +372,27 @@ def _ler_coletas(raizes, numero, *, admin, registros=None, estado_em_recuperacao
                 if melhor:
                     destino[chave] = pasta
                     if not admin:
-                        melhores[chave] = pasta, reg
+                        melhores[chave] = pasta, reg, dona
                 if not admin and (reg.get("acesso_restrito") or reg.get("restrito")):
                     restritos.add(chave)
                     restritos_na_caixa.add(chave)
                     if recente:
                         sem_prova_publica.add(chave)
-                        if reg.get("em_caixa") is not False and reg.get("unidade"):
+                        if dona or (reg.get("em_caixa") is not False and reg.get("unidade")):
                             posse_restrita.add(chave)
                     if melhor and (recente or chave not in posse_restrita):
                         for unidade in _unidades_do_tramite(pasta, reg):
-                            permitidos[unidade].add(chave)
+                            if dona in (None, unidade):
+                                permitidos[unidade].add(chave)
         # A restrição histórica protege as cópias de outras caixas. Nesta caixa,
         # a melhor coleta disponível determina o trâmite que autoriza o acesso.
         for chave in restritos_na_caixa - sem_prova_publica:
-            pasta, reg = melhores[chave]
+            pasta, reg, dona = melhores[chave]
             if (reg.get("acesso_restrito", False) is not None
                     and not (reg.get("acesso_restrito") or reg.get("restrito"))):
                 for unidade in _unidades_do_tramite(pasta, reg):
-                    permitidos[unidade].add(chave)
+                    if dona in (None, unidade):
+                        permitidos[unidade].add(chave)
     for numeros in permitidos.values():
         numeros.difference_update(estados_ilegiveis)
     return set() if admin else restritos | ilegiveis | estados_ilegiveis, permitidos, conhecidos, pastas

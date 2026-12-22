@@ -457,6 +457,12 @@ def planilha(resultado, destino):
     al.column_dimensions["A"].width = 120
     for a in resultado["alertas"] or ["Sem alertas."]:
         al.append([a])
+    # 2026-12-22 (auditoria): textos recebidos não devem virar fórmula ao abrir a planilha.
+    for folha in wb.worksheets:
+        for row in folha.iter_rows():
+            for c in row:
+                if c.data_type == "f":
+                    c.data_type = "s"
     destino = Path(destino)
     destino.parent.mkdir(parents=True, exist_ok=True)
     wb.save(destino)

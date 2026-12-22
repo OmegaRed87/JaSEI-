@@ -28,7 +28,7 @@ from datetime import date, datetime, timedelta
 from pathlib import Path
 import sei_unidades
 from sei_texto import so_digitos  # noqa: E402
-from sei_visibilidade import CAMPO_SERVIDORES_DONO, inspecionar_coletas, raizes_das_caixas
+from sei_visibilidade import CAMPO_SERVIDORES_DONO, NUMERO_SEI, inspecionar_coletas, raizes_das_caixas
 
 
 def un():
@@ -122,6 +122,18 @@ def ler_json_estrito(arq):
         return json.loads(arq.read_text(encoding="utf-8"))
     except Exception as e:
         raise ValueError(f"não consegui ler {arq.name} ({e}); nada foi gravado para não apagar o que já existe") from e
+
+
+def ler_estado_do_robo(arq):
+    """Estado que o próprio robô refaz (rotina, bom dia): estragado, guarda a cópia .corrompido e recomeça vazio.
+    Sem isso, um arquivo truncado numa queda de energia pararia a função até alguém consertar à mão."""
+    try:
+        return ler_json_objeto(arq, opcional=True)
+    except ValueError as erro:
+        from jasei import nucleo as N
+        os.replace(arq, arq.with_name(arq.name + ".corrompido"))
+        N.evento("erro", onde=f"estado ilegível: {arq.name}", erro=repr(erro)[:300])
+        return {}
 
 
 def ler_json_objeto(arq, *, opcional=False):
@@ -1451,7 +1463,14 @@ def limitar_itens(titulo, itens, limite=3800, maximo=None, separador="\n"):
     return (f"{titulo}\n\n" if titulo else "") + separador.join(corpo)
 
 
-def linhas_servidor(pasta, maximo=3):
+def _pista_visivel(it, pode_ver):
+    if pode_ver is None:
+        return True
+    textos = [str(it.get("caminho") or "")] + [str(t) for t in (it.get("termos") or ())]
+    return not any(not pode_ver(num) for t in textos for num in NUMERO_SEI.findall(t))
+
+
+def linhas_servidor(pasta, maximo=3, *, pode_ver=None):
     """📂 pistas relevantes do servidor de arquivos (servidor_arquivos.json, gravado na coleta por sei_servidor.py).
     18/12/2026 (dono): só aparece quando há pista relevante ao processo; o caminho em <code> copia com um toque."""
     try:
@@ -1461,7 +1480,9 @@ def linhas_servidor(pasta, maximo=3):
     if not itens:
         return ""
     from sei_servidor import relevante
-    itens = [it for it in itens if isinstance(it, dict) and relevante(it.get("termos") or ())]
+    # 2026-12-22 (auditoria): descarta pista que revele número/assunto de processo restrito.
+    itens = [it for it in itens
+             if isinstance(it, dict) and relevante(it.get("termos") or ()) and _pista_visivel(it, pode_ver)]
     if not itens:
         return ""
     linhas = ["<blockquote expandable>📂 <b>No servidor</b> <i>(pistas pelo nome das pastas; confira antes de usar)</i>"]
@@ -1666,7 +1687,7 @@ def cartao_processo(numero, limite=LIMITE_TELEGRAM, *, pode_ver=None, mostrar_mo
                 juntada = ""
             if juntada:
                 linhas.append(h(juntada))
-            servidor = linhas_servidor(pasta)
+            servidor = linhas_servidor(pasta, pode_ver=pode_ver)
             if servidor:
                 linhas.append(servidor)
             if aviso_no_fim:
@@ -1698,7 +1719,7 @@ def cartao_processo(numero, limite=LIMITE_TELEGRAM, *, pode_ver=None, mostrar_mo
     if len(texto_final) > limite:      # 18/12/2026 (dono): o 📂 encolhe para 1 pista em vez de sumir
         k = next((n for n, x in enumerate(linhas) if x.startswith("<blockquote expandable>📂 <b>No servidor")), None)
         if k is not None:
-            linhas[k] = linhas_servidor(pasta, maximo=1)
+            linhas[k] = linhas_servidor(pasta, maximo=1, pode_ver=pode_ver)
             texto_final = re.sub(r"\n{3,}", "\n\n", "\n".join(linhas))
     if len(texto_final) > limite:      # acima disso o envio perde a formatação: recolhe o que é menos urgente,
         anteriores = len(linhas)
@@ -1738,7 +1759,7 @@ def cartao_processo(numero, limite=LIMITE_TELEGRAM, *, pode_ver=None, mostrar_mo
             "nao_visualizado": bool(reg.get("nao_visualizado")) and not reg.get("andamentos"),
             "texto": texto_final, "desenhos": dwg + pranchas, "profundidade": profundidade_de(a),
             "anterior": bool(a and a.get("_anterior")),
-            "tem_revisao": (pasta / "revisao.json").exists() or (pasta / "revisao_anterior.json").exists()}
+            "tem_revisao": bool(revisao_de(pasta)[0])}
 
 
 SITUACAO_ANTERIOR = {"atendido": "✅", "em parte": "🟡", "não atendido": "❌", "nao atendido": "❌",
@@ -2430,12 +2451,23 @@ def linhas_do_tramite(t, tam_resumo=300):
     return linhas
 
 
+def revisao_de(pasta):
+    """(revisão, eh_anterior) para manter cartão e Markdown sincronizados."""
+    if not pasta:
+        return {}, False
+    rev = ler_json(pasta / "revisao.json")
+    if rev:
+        return rev, False
+    ant = ler_json(pasta / "revisao_anterior.json")
+    return (ant, True) if ant else ({}, False)
+
+
 def revisao_cartao(numero):
     """Cartão da revisão processual (revisao.json do processo)."""
     pasta, reg, a, _ = carregar(numero)
     if not pasta:
         return None
-    rev = ler_json(pasta / "revisao.json") or ler_json(pasta / "revisao_anterior.json")
+    rev, eh_anterior = revisao_de(pasta)
     if not rev:
         return None
     conf, cob, itens = notas_revisao(rev)
@@ -2443,6 +2475,8 @@ def revisao_cartao(numero):
     saida = rev.get("contexto") == "saida" or bool(rev.get("tramite"))
     linhas = ["📤 <b>Revisão da saída</b>" if saida else "🔎 <b>Revisão processual</b>",
               identificacao_processo(reg.get("numero") or numero, dados=reg, analise=a, com_origem=True)]
+    if eh_anterior:
+        linhas.append("⚠️ <i>Revisão anterior: houve novidade no processo depois dela. Faça uma nova revisão para atualizar.</i>")
     if saida:
         tramite = tramite_da_saida(reg, a, rev)
         destino = tramite.get("para") or (rev.get("tramite") or {}).get("para")
@@ -2482,7 +2516,7 @@ def revisao_cartao(numero):
 def revisao_markdown(numero):
     """Relatório completo da revisão, em Markdown (para baixar)."""
     pasta, reg, a, _ = carregar(numero)
-    rev = ler_json(pasta / "revisao.json") if pasta else {}
+    rev, eh_anterior = revisao_de(pasta)
     if not rev:
         return ""
     conf, cob, itens = notas_revisao(rev)
@@ -2493,8 +2527,10 @@ def revisao_markdown(numero):
     titulo = "Revisão da saída" if rev.get("contexto") == "saida" or rev.get("tramite") else "Revisão processual"
     conformidade = f"{conf} %" if conf is not None else "Sem dados"
     cobertura = f"{cob} %" if cob is not None else "Sem dados"
-    md = [f"# {titulo}", "", ident, "",
-          f"- Contexto: {rev.get('contexto', 'processo')} · checklist: {rev.get('checklist', '')}",
+    md = [f"# {titulo}", "", ident, ""]
+    if eh_anterior:
+        md += ["> **Aviso:** esta é a revisão anterior. Houve movimentação no processo depois dela.", ""]
+    md += [f"- Contexto: {rev.get('contexto', 'processo')} · checklist: {rev.get('checklist', '')}",
           f"- Revisado em: {rev.get('revisado_em', '')}",
           f"- **Conformidade:** {conformidade} · **Cobertura:** {cobertura}", "",
           "| Situação | Eixo | Item | Evidência | Norma | Comentário |", "|---|---|---|---|---|---|"]
@@ -2547,6 +2583,13 @@ def documento_cartao(numero, ordem):
     if d.get("tipo") in estado_leitura:
         linhas.append(estado_leitura[d["tipo"]])
     an = ler_json(pasta / "analises_docs" / f"{int(d['ordem']):03d}.json")
+    if not isinstance(an, dict):
+        an = {}
+    elif "id_documento" in an:
+        if an["id_documento"] != d.get("id") or an.get("versao_texto") != d.get("versao_texto"):
+            an = {}
+    elif d.get("id") in (reg.get("documentos_editados") or []):
+        an = {}
     if an:
         linhas += ["", "🧠 <b>Análise do documento</b>"]
         if an.get("resumo"):
@@ -2559,7 +2602,7 @@ def documento_cartao(numero, ordem):
             linhas.append(f"📄 <i>Relação com o pedido: {h(curto(an['relacao_pedido'], 220))}</i>")
     else:
         arq = pasta / "documentos" / d.get("arquivo", "")
-        texto_doc = arq.read_text(encoding="utf-8", errors="ignore") if arq.exists() else ""
+        texto_doc = arq.read_text(encoding="utf-8", errors="ignore") if arq.is_file() else ""
         texto_doc = texto_doc.split("=" * 70, 1)[-1].strip()
         texto_doc = re.sub(r"--- página \d+ ---", "", texto_doc)
         if texto_doc and not texto_doc.startswith("[Sem acesso"):
@@ -3241,13 +3284,16 @@ ACOES = [   # (chave, ícone, rótulo, padrão no texto do andamento da unidade)
 def eventos_da_unidade(dias, unidade=None):
     """Ações dos servidores da unidade nos últimos N dias, tiradas do histórico (andamentos)
     da coleta mais recente de cada processo, inclusive dos que já saíram, e das saídas."""
+    from sei_relatorio import andamentos_de, registros_de_saida
     unidade = unidade or sei_un()
     desde = datetime.now() - __import__("datetime").timedelta(days=dias)
     vistos, eventos, nomes = set(), [], {}
     for pasta in pastas_da_caixa(incluir_saidos=True):
         reg = ler_json(pasta / "dados.json")
         num = reg.get("numero", "")
-        for a in reg.get("andamentos", []):
+        # 2026-12-22 (auditoria): reúne também os andamentos lidos no dia da saída.
+        estado = estado_do_processo(num) if num else {}
+        for a in andamentos_de(reg, estado):
             desc = a.get("descricao", "")
             enviado = re.search(rf"remetido pela unidade\s+{re.escape(unidade)}\b", desc, re.I)
             if a.get("unidade") != unidade and not enviado:
@@ -3276,8 +3322,10 @@ def eventos_da_unidade(dias, unidade=None):
         e = ler_json(arq)
         if not isinstance(e, dict):  # 13/12/2026 (dono): pode haver uma fila econômica legada.
             continue
+        # 2026-12-22 (auditoria): sobrestamento não é envio (mesma regra de sei_relatorio).
+        saidas = registros_de_saida(e)
         sd = e.get("saida") or (e.get("ultima_saida") if e.get("em_caixa") else None)
-        if not sd or not sd.get("usuario"):
+        if not sd or not sd.get("usuario") or sd not in saidas:
             continue
         quando = data_flex(sd.get("data"))
         chave = "concluidos" if (sd.get("como") or sd.get("acao", "")).startswith("Conclu") else "enviados"
@@ -3293,6 +3341,7 @@ def eventos_da_unidade(dias, unidade=None):
 
 def tempos_ate_enviar(dias):
     """{servidor: [dias na unidade até enviar/concluir]} das saídas dos últimos N dias."""
+    from sei_relatorio import registros_de_saida
     tempos = {}
     for arq in estado_dir().glob("*.json"):
         if arq.name.startswith("_"):  # _rotina.json, _relacionados_avisados.json etc. não são processos
@@ -3301,6 +3350,8 @@ def tempos_ate_enviar(dias):
         if not isinstance(e, dict):  # 13/12/2026 (dono): pode haver uma fila econômica legada.
             continue
         sd = e.get("saida") or {}
+        if sd not in registros_de_saida(e):
+            continue
         quando = data_flex(sd.get("data"))
         if not sd.get("usuario") or not quando or (datetime.now() - quando).days > dias:
             continue
@@ -3425,13 +3476,17 @@ def busca_mensagens(consulta, pode_ver=None):
     if not r["termos"]:
         return ["🔎 Mande as palavras junto: /buscar corredor t-7 · /buscar \"reparo profundo\" bgs"]
     termos = " + ".join(r["termos"])
+    incompletos = r.get("incompletos", 0)
+    aviso_inc = (f"\n⚠️ <i>Busca incompleta: não consegui ler {plural(incompletos, 'processo')}.</i>"
+                 if incompletos else "")
     if not r["total"]:
         return [f"🔎 Nenhum processo na caixa com <b>{h(termos)}</b>.\n"
-                "Dica: use o começo da palavra (compact acha compactação) ou menos palavras."]
+                "Dica: use o começo da palavra (compact acha compactação) ou menos palavras." + aviso_inc]
     nomes_campo = {"principal": "especificação/palavras-chave", "classe": "classificação",
                    "analise": "análise", "nomes": "nome de documento", "texto": "texto dos documentos"}
     blocos = [f"🔎 <b>{r['total']}</b> processo{'s' if r['total'] > 1 else ''} com <b>{h(termos)}</b>"
-              + (f" · mostrando {len(r['resultados'])}" if r["total"] > len(r["resultados"]) else "")]
+              + (f" · mostrando {len(r['resultados'])}" if r["total"] > len(r["resultados"]) else "")
+              + aviso_inc]
     for x in r["resultados"]:
         pasta = Path(x["pasta"])
         reg = ler_json(pasta / "dados.json")

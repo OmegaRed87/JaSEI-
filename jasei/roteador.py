@@ -70,19 +70,27 @@ def tratar(msg):
     if msg.get("chat", {}).get("type", "private") != "private":
         return                                   # só conversas individuais (nada de grupos)
     N.liberar_envio(chat)
-    texto_digitado = msg.get("text") or ""
     etapa = (N.ESPERAS.get(chat) or {}).get("acao")
     secreta = etapa in ETAPAS_SECRETAS
     if etapa == "senha_assinatura":
-        SENHA_PEDIDA[chat] = time.time()
+        SENHA_PEDIDA[chat] = time.time()   # conta da digitação: a redigitada vem logo depois
+    if (not secreta and chat in SENHA_PEDIDA and time.time() - SENHA_PEDIDA[chat] <= 180
+            and len(texto.split()) == 1 and not texto.startswith("/")
+            and not (N.NUMERO.fullmatch(texto) and N.numeros_do_texto(texto))
+            and not MN.botao_do_rotulo(texto) and texto.lower() not in MN.ROTULOS_FIXOS
+            and texto.casefold() != "parar" and not (texto.isalpha() and " ".join(N.normalizar_txt(texto)) in MN.MENU_PALAVRAS)):
+        if msg.get("message_id"):
+            try:
+                N.api("deleteMessage", {"chat_id": chat, "message_id": msg["message_id"]}, timeout=15)
+            except Exception:
+                pass
+        N.enviar("Não guardei esse texto. Se era a senha, toque em Assinar de novo.", chat=chat)
+        return
     # Botões transformados em comando também ficam fora do registro da conversa.
     if secreta or "message_id" not in msg:
         pass
     elif chat in US.ler_usuarios()["recusados"]:     # recusado não enche o registro
         pass
-    elif (time.time() - SENHA_PEDIDA.get(chat, 0) < 180 and texto_digitado and " " not in texto_digitado.strip()
-          and not texto_digitado.startswith("/")):  # a senha do SEI (ou a redigitada logo depois) nunca vai para o registro
-        N.conversa(chat, "pessoa", "[possível senha do SEI: não registrada]")
     else:
         N.conversa(chat, "pessoa", msg.get("text") or ("[arquivo] " + (msg.get("caption") or "")
                                                        if msg.get("document") or msg.get("photo") else ""))

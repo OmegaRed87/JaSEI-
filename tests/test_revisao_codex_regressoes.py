@@ -335,7 +335,8 @@ class RevisaoCodexTests(unittest.TestCase):
         montagem.ler_info.return_value = ({"obra": "Teste"}, [])
         montagem.estado_obra.return_value = {}
         montagem.gravar_estado_obra.side_effect = lambda *a: self.assertTrue(gercon._TRAVA_ORCANDO.locked())
-        with patch.object(gercon, "_montagem", return_value=montagem), patch.object(gercon, "menu_orcar"):
+        with sei_unidades.usar("GERCON"), patch.object(gercon.N, "chat_atual", return_value=gercon.N.CHAT_ID), \
+             patch.object(gercon, "_montagem", return_value=montagem), patch.object(gercon, "menu_orcar"):
             gercon.gravar_info_obra("26.1", "obra: Teste")
         montagem.gravar_estado_obra.assert_called_once()
 
@@ -654,7 +655,7 @@ class RevisaoCodexTests(unittest.TestCase):
                 try:
                     vals = list(wb["Painel"].values)
                     linha = next(l for l in vals if l[0] == "Saíram nos últimos 7 dias")
-                    self.assertEqual(linha[1], """=COUNTIFS('Saíram da unidade'!C2:C2,">="&($B$2-7),"""
+                    self.assertEqual(linha[1], """=COUNTIFS('Saíram da unidade'!C2:C2,">="&($B$2-6),"""
                                                """'Saíram da unidade'!C2:C2,"<"&($B$2+1))""")
                     self.assertEqual(sum(c.value is not None for c in wb["Saíram da unidade"]["A"][1:]), 0)
                 finally:

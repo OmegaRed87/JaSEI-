@@ -198,12 +198,47 @@ def mais_recente(pasta, nome):
     return achados[-1] if achados else (pasta / nome)
 
 
+def _instante_registro(texto):
+    """(datetime, True) quando há hora no registro, (date, False) no formato legado só com data, ou (None, False)."""
+    m = re.match(r"^(\d{4}-\d{2}-\d{2})(?:[T ](\d{2}:\d{2}))?", str(texto or "").strip())
+    if not m:
+        return None, False
+    if m[2]:
+        try:
+            return datetime.strptime(f"{m[1]} {m[2]}", "%Y-%m-%d %H:%M"), True
+        except ValueError:
+            return None, False
+    try:
+        return date.fromisoformat(m[1]), False
+    except ValueError:
+        return None, False
+
+
+def _revisao_apos_saida(texto, saida):
+    if not saida:
+        return True
+    inst, tem_hora = _instante_registro(texto)
+    if inst is None:
+        return False
+    return inst >= saida if tem_hora else inst >= saida.date()
+
+
+def _analise_apos_saida(texto, saida):
+    if not saida:
+        return False
+    inst, tem_hora = _instante_registro(texto)
+    if inst is None:
+        return False
+    return inst > saida if tem_hora else inst > saida.date()
+
+
 def revisao_da_saida(pasta, saida=None):
     """Resultado da revisão processual da saída (revisao.json): conforme, atenção, não conforme ou sem revisão.
     Com a data da saída, revisão feita antes dela é de outra passagem e não vale (como em resposta_da_saida)."""
     rv = R.ler_json(mais_recente(pasta, "revisao.json")) if pasta else {}
     itens = rv.get("itens") or []
-    if saida and str(rv.get("revisado_em") or "")[:10] < f"{saida:%Y-%m-%d}":
+    # 2026-12-22 (auditoria): compara o horário completo quando disponível; só a data fica para legado.
+    if not _revisao_apos_saida(rv.get("revisado_em"), saida):
         itens = []
     if not itens:
         return "sem revisão", {}
@@ -385,8 +420,7 @@ def resposta_da_saida(pasta, saida=None, analise=None):
         return {"nivel": nivel, "icone": ic, "rotulo": rotulo or rot, "ponto": ponto, "fonte": fonte}
     rv = R.ler_json(mais_recente(pasta, "revisao.json")) if pasta else {}
     itens = [i for i in rv.get("itens") or [] if i.get("eixo") in (EIXO_RESPOSTA, EIXO_RESPOSTA_ANTIGO)]
-    quando = str(rv.get("revisado_em") or "")[:10]
-    valida = bool(itens) and (not saida or quando >= f"{saida:%Y-%m-%d}")
+    valida = bool(itens) and _revisao_apos_saida(rv.get("revisado_em"), saida)
     if valida:
         nucleo = [i for i in itens if RE_NUCLEO_RESPOSTA.search(i.get("item", ""))]
         resto = [i for i in itens if i not in nucleo]
@@ -410,7 +444,7 @@ def resposta_da_saida(pasta, saida=None, analise=None):
                       rotulo="resposta não verificável")
     a = R.ler_analise_publica(mais_recente(pasta, "analise.json")) if pasta else {}
     a = a or analise or {}
-    if saida and str(a.get("analisado_em") or "")[:10] > f"{saida:%Y-%m-%d}":
+    if _analise_apos_saida(a.get("analisado_em"), saida):
         a = {}                                    # análise feita depois da saída é de outra passagem: não julga esta
     dg = a.get("documento_gerest") or {}
     atende = str(dg.get("atende", "")).lower()
@@ -711,11 +745,15 @@ def metricas(passagens, eventos, ini, fim):
     ch = [p for p in passagens if no_periodo(p["chegada"], ini, fim)]
     sa = [p for p in passagens if p.get("saida") and no_periodo(p["saida"], ini, fim)]
     saidas_antes = {}
+    retornos = []
+    # 2026-12-22 (auditoria): só compara com saídas de passagens anteriores, preservando empates no mesmo minuto.
     for p in passagens:
+        if no_periodo(p["chegada"], ini, fim) and any(
+                timedelta(0) <= p["chegada"] - s <= timedelta(days=RETORNO_DIAS)
+                for s in saidas_antes.get(p["numero"], ())):
+            retornos.append(p)
         if p.get("saida"):
             saidas_antes.setdefault(p["numero"], []).append(p["saida"])
-    retornos = [p for p in ch if any(timedelta(0) <= p["chegada"] - s <= timedelta(days=RETORNO_DIAS)
-                                     for s in saidas_antes.get(p["numero"], []))]
     ev = {}
     for e in eventos:
         if no_periodo(e["data"], ini, fim):

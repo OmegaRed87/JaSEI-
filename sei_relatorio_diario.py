@@ -116,12 +116,20 @@ def varreduras():
             ini = datetime.fromisoformat(ini_txt)
         except ValueError:
             continue
-        if g["de"] < VARREDURA_MIN or len(g["processos"]) < COBERTURA_MIN * g["de"]:
+        if g["de"] <= 0 or len(g["processos"]) < COBERTURA_MIN * g["de"]:
             continue
         fim = next((f for i, f, _ in fins if abs((i - ini).total_seconds()) <= 300 and f >= ini), None)
         if not fim:
             continue                          # interrompida: as saídas dela não foram consultadas
         v = next(v for i, f, v in fins if f == fim)
+        # 2026-12-22 (auditoria): exige cobertura integral pelo modo efetivo; heurística de tamanho só no legado.
+        if "caixa_inteira" in v:
+            if not v.get("caixa_inteira"):
+                continue
+        elif v.get("leve"):
+            continue
+        elif not v.get("completa") and g["de"] < VARREDURA_MIN:
+            continue
         saida.append({"inicio": ini, "fim": fim, "corte": ini.replace(second=0) - timedelta(minutes=FOLGA_CORTE_MIN),
                       "de": g["de"], "modos": g["modos"], "erros": g["erros"], "processos": g["processos"],
                       "completa": bool(v.get("completa")), "dia": v.get("dia", "")})
@@ -195,7 +203,11 @@ def dados(ini_v, fim_v, *, pode_ver=None, caixa=None):
 
         ini_v, fim_v = filtrar(ini_v), filtrar(fim_v)
     ini, fim = ini_v["corte"], fim_v["corte"]
+    fim_ini = fim_v.get("inicio") or fim
     dentro = lambda q: bool(q) and ini <= q < fim                                   # noqa: E731
+    # 2026-12-22 (auditoria): movimento conhecido entre o corte e o início da varredura fica para a próxima janela.
+    pos_corte = lambda q: bool(q) and fim <= q <= fim_ini                           # noqa: E731
+    ch_pos, sa_pos = set(), set()
     d = {"ini": ini, "fim": fim, "ini_v": ini_v, "fim_v": fim_v, "dias": dias_cobertos(ini, fim),
          "chegadas": [], "saidas": [], "sobrestados": [], "retomados": [], "termos": [],
          "por_servidor": {}, "totais": {}, "atribuicoes": {}, "gerado": datetime.now()}
@@ -216,6 +228,8 @@ def dados(ini_v, fim_v, *, pode_ver=None, caixa=None):
             if dentro(p.get("chegada")):
                 d["chegadas"].append({**base, "quando": p["chegada"], "de": p.get("de", ""), "entrada": p.get("entrada", ""),
                                       "fonte": "historico"})
+            elif pos_corte(p.get("chegada")):
+                ch_pos.add(R.so_digitos(num))
             if dentro(p.get("saida")):
                 d["saidas"].append({**base, **{k: p.get(k) for k in ("saida", "usuario", "usuario_nome", "como",
                                                                      "destino", "nivel", "nivel_motivo", "lead",
@@ -225,6 +239,8 @@ def dados(ini_v, fim_v, *, pode_ver=None, caixa=None):
                                     "revisao": S.revisao_da_saida(pasta, p["saida"])[0] if pasta and p is ultima else "sem revisão",
                                     "resposta": S.resposta_da_saida(pasta if p is ultima else None, p["saida"],
                                                                     a if p is ultima else {})})
+            elif pos_corte(p.get("saida")):
+                sa_pos.add(R.so_digitos(num))
         # o que a unidade fez na janela
         arvore = S.nomes_da_arvore(reg)
         for x in ands:
@@ -280,7 +296,7 @@ def dados(ini_v, fim_v, *, pode_ver=None, caixa=None):
     sa_hist = {R.so_digitos(x["numero"]) for x in d["saidas"]}
     sob = {R.so_digitos(x["numero"]) for x in d["sobrestados"] + d["retomados"]}   # sobrestado some da lista
     for n in sorted(depois - antes):
-        if R.so_digitos(n) in ch_hist or R.so_digitos(n) in sob:
+        if R.so_digitos(n) in ch_hist or R.so_digitos(n) in ch_pos or R.so_digitos(n) in sob:
             continue
         # Não visualizado (em vermelho) ou com erro: só a lista da caixa, sem histórico (origem e data desconhecidas).
         # A análise que houver é da passagem anterior.
@@ -290,10 +306,12 @@ def dados(ini_v, fim_v, *, pode_ver=None, caixa=None):
                               "profundidade": "", "quando": None, "de": "", "fonte": "lista",
                               "atribuido": lista_.get("atribuido_a", "")})
     for n in sorted(antes - depois):
-        if R.so_digitos(n) in sa_hist or R.so_digitos(n) in sob:
+        if R.so_digitos(n) in sa_hist or R.so_digitos(n) in sa_pos or R.so_digitos(n) in sob:
             continue
         pasta, reg, estado, a = por_num.get(R.so_digitos(n)) or (None, {"numero": n}, {}, {})
         sd = (estado or {}).get("saida") or {}
+        if pos_corte(R.data_flex(sd.get("data"))):
+            continue
         if re.match(r"sobrest", sd.get("como") or sd.get("acao", ""), re.I):
             continue
         d["saidas"].append({"numero": n, "assunto": reg.get("especificacao") or reg.get("tipo", "") or sd.get("especificacao", ""),
@@ -485,11 +503,15 @@ def identificacao(x):
     return R.identificacao_processo(x["numero"], dados=dados_assunto(x), espacado=True)
 
 
-def nome_do_processo(x, limite=24):
+def nome_do_processo(x, limite=24, *, pode_ver=None):
     """Rótulo do botão: o empreendimento (projeto) ou quem pediu; sem eles, o fim do número."""
     campos = S.campos_assunto_processo(x["numero"], dados=dados_assunto(x))      # a mesma fonte da identificação
     classe, espec = (campos[0], campos[1]) if campos else (x.get("classe", ""), "")
-    return R.nome_botao(x["numero"], classe, espec, x.get("pedido") or "", limite)
+    # 2026-12-22 (auditoria): campos_assunto_processo relê o disco; limpa referências antes e depois de abreviar.
+    classe = sem_referencias(classe, pode_ver)
+    espec = sem_referencias(espec, pode_ver)
+    pedido = sem_referencias(x.get("pedido") or "", pode_ver)
+    return sem_referencias(R.nome_botao(x["numero"], classe, espec, pedido, limite), pode_ver)
 
 
 def identificacao_tex(x, *, pode_ver=None):
@@ -899,7 +921,7 @@ def botoes_processos(texto, candidatos, pode_ver):
                 or numero_relatorio(numero) not in texto):
             continue
         vistos.add(digitos)
-        botoes.append({"text": f"{icone} {nome}", "callback_data": f"pc:{digitos}"})
+        botoes.append({"text": f"{icone} {sem_referencias(nome, pode_ver)}", "callback_data": f"pc:{digitos}"})
         if len(botoes) == 10:
             break
     return {"inline_keyboard": [botoes[i:i + 2] for i in range(0, len(botoes), 2)]} if botoes else None   # nomes: 2 por linha
@@ -907,8 +929,8 @@ def botoes_processos(texto, candidatos, pode_ver):
 
 def mensagens_telegram(d, alerta, servidores, pode_ver):
     chegadas, saidas, equipe = blocos(d, alerta, servidores=servidores)
-    nomes_proc = {x["numero"]: nome_do_processo(x) for g in ("chegadas", "saidas", "termos", "sobrestados", "retomados")
-                  for x in d[g]}
+    nomes_proc = {x["numero"]: nome_do_processo(x, pode_ver=pode_ver)
+                  for g in ("chegadas", "saidas", "termos", "sobrestados", "retomados") for x in d[g]}
     candidatos_chegadas = [(x["numero"], "🔴" if x.get("prioridade") == "alta"
                             else "🗂️" if x.get("atribuido") else "👤") for x in d["chegadas"][:MAX_LINHAS_MSG]]
     ordem = {"incorreta": 0, "sem_registro": 1, "ressalvas": 2, "nao_revisada": 3, "correta": 4}

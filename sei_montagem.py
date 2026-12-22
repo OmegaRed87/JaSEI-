@@ -393,8 +393,22 @@ def _pv_existente(ws, r, t, cols_pv, res, item=None):
                       f"{t['de']}–{t['para']} conta só o tubo" if not item else
                       f"PV do trecho {t['de']}–{t['para']}, que o projeto marca como executado em outro contrato: "
                       "fora do orçamento até a decisão", res, "PV", item=item, forcar=True)
-            if item:
-                res["escritas"][-1]["original"] = v
+            if item and res["escritas"] and res["escritas"][-1]["aba"] == ws.title \
+                    and res["escritas"][-1]["celula"] == ws.cell(r, c).coordinate:
+                # 2026-12-22 (auditoria): preserva a fórmula original do PV se a base já veio zerada da revisão anterior.
+                chave = f"{t.get('rede', '')}|{t.get('de')}|{t.get('para')}|{ws.cell(r, c).column_letter}"
+                cel = ws.cell(r, c).coordinate
+                guardado = (res.get("_originais_pv") or {}).get(chave)
+                if v == 0 and guardado:
+                    orig = guardado["valor"] if isinstance(guardado, dict) else guardado
+                    orig_cel = guardado.get("celula") if isinstance(guardado, dict) else None
+                    if formula(orig) and orig_cel and orig_cel != cel:
+                        orig = Translator(orig, origin=orig_cel).translate_formula(cel)
+                else:
+                    orig = v
+                    if v != 0:
+                        res.setdefault("_originais_pv", {})[chave] = {"valor": v, "celula": cel}
+                res["escritas"][-1]["original"] = orig
 
 
 EXECUTADO = "L. GAP:executado_outro_contrato"
@@ -1443,6 +1457,7 @@ def _aplicar_info(wb, info, res, bdi_modelo=None):
     pre = aba(wb, "PRELIMINARES")
     if pre:
         linha, cols = achar_colunas(pre, {"item": ("item",), "desc": ("discriminacao",), "quant": ("quant",)})
+    orig_prelim = res.setdefault("_originais_prelim", {})
     for k, termos in INFO_SIM_NAO.items():
         if k not in info:
             if pre:
@@ -1455,15 +1470,35 @@ def _aplicar_info(wb, info, res, bdi_modelo=None):
         if not sec:
             res["alertas"].append(f"Informado no Já SEI! \"{k}\", mas a seção não foi achada nas PRELIMINARES")
             continue
-        if info[k]:
-            continue
         num = str(pre.cell(sec, cols["item"]).value).strip() + "."
+        linhas_sec = []
         for r in range(sec + 1, pre.max_row + 1):
             item = str(pre.cell(r, cols["item"]).value or "").strip()
             if item and not item.startswith(num):
                 break
             if item:
-                _por(pre.cell(r, cols["quant"]), 0, f"não se aplica ({ORIGEM_BOT})", res)
+                linhas_sec.append((item, pre.cell(r, cols["quant"])))
+        if info[k]:
+            # 2026-12-22 (auditoria): ao voltar para "sim", restaura só o que ainda está zerado (não sobrescreve edição).
+            guardados = orig_prelim.pop(k, None) or {}
+            zeradas = []
+            for item, c in linhas_sec:
+                if item in guardados and c.value == 0:
+                    _por(c, guardados[item], f"restaurado do modelo ({ORIGEM_BOT})", res)
+                elif c.value == 0 and item not in guardados:
+                    zeradas.append(item)
+            if not guardados and linhas_sec and len(zeradas) == len(linhas_sec):
+                res["alertas"].append(f"Informado no Já SEI! \"{k}: sim\", mas os itens da seção "
+                                      f"({', '.join(zeradas)}) estão zerados sem quantidade anterior salva — conferir")
+            continue
+        salvos = dict(orig_prelim.get(k) or {})
+        for item, c in linhas_sec:
+            antes = c.value
+            _por(c, 0, f"não se aplica ({ORIGEM_BOT})", res)
+            if c.value == 0 and antes not in (None, "", 0):
+                salvos[item] = antes
+        if salvos:
+            orig_prelim[k] = salvos
     db = info.get("data_base")
     texto_db = _rotulo(rs, "data base")
     if db and not _data_base_confere(db, texto_db.value if texto_db else ""):
@@ -1550,7 +1585,8 @@ def _anotar_normas_infra(wb, modelo, res, lev, info, decisoes, *, linhas=None, v
     escrever_mapa(wb, res["cotacoes"], titulo=nome_mapa)
 
 
-def preencher(modelo, lev, saida, obra, regime, anterior=None, info=None, decisoes=None):
+def preencher(modelo, lev, saida, obra, regime, anterior=None, info=None, decisoes=None,
+              originais_pv=None, originais_prelim=None):
     """Preenche a planilha-modelo (xlsx) com o levantamento e grava em saida. regime: "onerado" | "desonerado" |
     "memoria" (só informativo: o modelo de cada regime já traz suas tabelas). decisoes: decisões do orçamentista
     sobre os itens decididos pelo robô (docs/superpowers/specs/2026-11-09-decisoes-contrato.md)."""
@@ -1558,6 +1594,8 @@ def preencher(modelo, lev, saida, obra, regime, anterior=None, info=None, deciso
     validar_decisoes(decisoes)
     res = {"saida": Path(saida), "escritas": [], "alertas": list(lev.get("avisos") or []), "nao_coube": [],
            "regime": regime, "divergencias": [], "valores": {}, "_itens": {},
+           "_originais_pv": dict(originais_pv or {}),
+           "_originais_prelim": {k: dict(v) for k, v in (originais_prelim or {}).items()},
            "_incluir_executado": any(d.get("id") == EXECUTADO and d.get("decisao") == "alterar"
                                      and (numero(d.get("novo_valor")) or 0) > 0 for d in decisoes or [])}
     _preencher_gap(wb, lev, res, anterior, info)
@@ -2728,13 +2766,22 @@ def _resultado(dig, rev, obra, lev, res, saidas, base_dir, extra=None):
                                      vinculos=vinculos, origens=origens)
                 wb.save(saidas[papel])
             for d in dados.get("decididos") or []:
+                exclusiva_herdada = (papel == "desonerado" and d["id"] not in decisoes_resultado
+                                     and str(d.get("origem") or "").startswith(HERDADO))
                 if papel == "desonerado" and not (
-                        d["id"].startswith(("norma:", "edicao-")) or d.get("tipo_normativo") or d["id"] in decisoes_resultado):
+                        d["id"].startswith(("norma:", "edicao-")) or d.get("tipo_normativo")
+                        or d["id"] in decisoes_resultado or exclusiva_herdada):
                     continue
-                decisoes_resultado.setdefault(d["id"], {
+                item = {
                     **{k: v for k, v in d.items() if not k.startswith("_")},
                     "parciais": [f"{a.strip()}!{c}" for a, c in d["parciais"]],
-                })
+                }
+                if exclusiva_herdada:
+                    # 2026-12-22 (auditoria): herdada exclusiva do desonerado também precisa de decisão.
+                    item["regime"] = "desonerado"
+                    if "desonerado" not in str(item.get("descricao") or "").lower():
+                        item["descricao"] = f"{item['descricao']} (desonerado)"
+                decisoes_resultado.setdefault(d["id"], item)
             _rs_decididos(calc, dados.get("decididos") or [], list(decisoes_resultado.values()),
                           "rs" if papel == "onerado" else "rs_desonerado")
             if papel == "onerado":
@@ -2835,6 +2882,12 @@ def _resultado(dig, rev, obra, lev, res, saidas, base_dir, extra=None):
     gravar_atomico(jpr, texto_jpr)
     out["justificativa_preco_referencial"] = str(jpr)
     out["hashes_planilhas"] = hashes_planilhas(saidas)
+    originais_pv = {p: res[p]["_originais_pv"] for p in PAPEIS if res[p].get("_originais_pv")}
+    if originais_pv:
+        out["originais_pv"] = originais_pv
+    originais_prelim = {p: res[p]["_originais_prelim"] for p in PAPEIS if res[p].get("_originais_prelim")}
+    if originais_prelim:
+        out["originais_prelim"] = originais_prelim
     # 2026-12-05.9 (dono): publica o JSON inteiro de uma vez.
     gravar_atomico(base_dir / "resultado.json", json.dumps(out, ensure_ascii=False, indent=1, default=str))
     return out
@@ -2916,11 +2969,12 @@ def montar_orcamento(numero, arquivos, modelos, obra, rev, lev=None, decisoes=No
     base_dir.mkdir(parents=True, exist_ok=True)
     est0 = estado_obra(dig)
     info, aprovada0 = dict(est0.get("info") or {}), est0.get("aprovada")   # info: formulário "Informações da obra" do bot
-    if not publicar_estado:
-        info["_previa_automatica"] = True
     # Os três arquivos precisam refletir os mesmos dados e decisões.
     decisoes = est0.get("decisoes") if decisoes is None else decisoes
+    # 2026-12-22 (auditoria): assinatura antes de acrescentar flag interna, para reaproveitar prévia concluída.
     infra_aplicado = assinatura_dados_infra(info, decisoes)
+    if not publicar_estado:
+        info["_previa_automatica"] = True
     if origem_recurso is not None:
         info["origem_recurso"] = origem_recurso
     # 2026-12-05.9 (dono): publica o JSON inteiro de uma vez.
@@ -3013,7 +3067,7 @@ def estado_obra(dig):
     arq = pasta_obra(dig) / "estado.json"
     try:
         txt = arq.read_text(encoding="utf-8")
-    except OSError:
+    except FileNotFoundError:
         return {}
     try:
         return json.loads(txt)
@@ -3138,6 +3192,10 @@ def revisar(numero, arquivos, obra=None, lev=None, decisoes=None, escopo=None, o
         lev_ant = json.loads((pasta_obra(dig) / f"R{rev - 1}" / "levantamento.json").read_text(encoding="utf-8"))
     except (OSError, ValueError):
         lev_ant = {}
+    try:
+        res_ant = json.loads((pasta_obra(dig) / f"R{rev - 1}" / "resultado.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        res_ant = {}
     comp = comparar(lev_ant, lev)
     base_dir = pasta_obra(dig) / f"R{rev}"
     base_dir.mkdir(parents=True, exist_ok=True)
@@ -3162,7 +3220,9 @@ def revisar(numero, arquivos, obra=None, lev=None, decisoes=None, escopo=None, o
             ant = {_chave(t): t for t in (lev_ant.get("gap") or {}).get("trechos") or []}
             res[papel] = preencher(modelo, lev, saidas[papel], obra, papel, anterior=ant,
                                     info=info,
-                                    decisoes=decisoes)
+                                    decisoes=decisoes,
+                                    originais_pv=(res_ant.get("originais_pv") or {}).get(papel),
+                                    originais_prelim=(res_ant.get("originais_prelim") or {}).get(papel))
             valores = {(e["aba"], e["celula"]): wb0[e["aba"]][e["celula"]].value
                        for e in res[papel]["escritas"] if e["aba"] in wb0.sheetnames}
             pintadas[papel] = _comparativo(saidas[papel], comp, valores, res[papel]["escritas"])
@@ -3435,7 +3495,8 @@ def _conferir_memoria(x_mem, calc_mem, x_one, calc_one):
             msgs.append(f"Anexo VIII, aba {ws.title.strip()}: {len(ruins)} células com erro (#REF! ou parecido) na "
                         f"área de impressão ({', '.join(ruins[:6])}{'…' if len(ruins) > 6 else ''})")
     db_m, db_o = _texto_data_base(calc_mem), _texto_data_base(calc_one)
-    if sei_orcamento.declarados_do_texto(db_m) != sei_orcamento.declarados_do_texto(db_o):
+    dm, do = sei_orcamento.declarados_do_texto(db_m), sei_orcamento.declarados_do_texto(db_o)
+    if dm != do or (not dm and not do and sei_orcamento._sem_acento(db_m) != sei_orcamento._sem_acento(db_o)):
         msgs.append(f"Anexo VIII com data-base diferente do Anexo V: memória \"{db_m.strip()}\", orçamento "
                     f"\"{db_o.strip()}\"")
     v_m, v_o = _vinculos(x_mem), _vinculos(x_one)

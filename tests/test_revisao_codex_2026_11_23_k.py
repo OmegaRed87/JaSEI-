@@ -37,6 +37,7 @@ class Revisao16(unittest.TestCase):
     def test_b1_consulta_guardada_apos_rapida_so_envia(self):
         with TemporaryDirectory() as tmp:
             pasta = Path(tmp)
+            gravar(pasta, "dados.json", {"numero": NUMERO})
             entrada = gravar(pasta, "calculos_entrada.json", {
                 "abrangencia_pranchas": "integral", "pranchas": [],
                 "pavimento": [{"via": "Via sintética", "cbr_subleito": 1.5}],

@@ -589,7 +589,15 @@ def dom_ler(pedido, dia_iso="", automatico=False, refazer=False):
             DOM.update(ativo=False, atual="", parar=False)
 
 
+def _dom_autorizado(chat, pedido):
+    nivel = US.nivel_de(chat)
+    return (nivel and nivel != "suspenso" and US.permitido(nivel, comando="/dom")
+            and (pedido in NOME_PEDIDO or dom_pode_ler(chat)))
+
+
 def _dom_ler(pedido, dia_iso, automatico, refazer):
+    if not automatico and not _dom_autorizado(N.chat_atual(), pedido):
+        return
     dm = modulo_dom()
     if dia_iso:
         dia = __import__("datetime").date.fromisoformat(dia_iso)
@@ -606,19 +614,19 @@ def _dom_ler(pedido, dia_iso, automatico, refazer):
         return
     palavras = dom_palavras_todas()               # ★ para as palavras de todos; cada um recebe a parte das suas
     nome = NOME_PEDIDO.get(pedido, f"“{pedido[:80]}”")
-    DOM["atual"] = f"{dia:%d/%m} · {nome}"
+    rotulo = NOME_PEDIDO.get(pedido, "leitura personalizada")
+    DOM["atual"] = f"{dia:%d/%m} · {rotulo}"
     ref = dom_ref({"pedido": pedido, "dia": dia.isoformat()})
     cab = f"📰 <b>Leitura do Diário Oficial de {dm.rotulo_dia(dia)}</b>\n{N.esc(dm.resumo_edicoes(eds))}\n<i>Pedido: {N.esc(nome)}</i>"
     painel = {"msg": None, "ultima": 0.0}
     parar = {"inline_keyboard": [[N.b("🛑 Parar", "dmr:parar")]]}
 
     def progresso(n, total, etapa):
-        DOM["atual"] = f"{dia:%d/%m} · {nome} · parte {n} de {total}"
+        DOM["atual"] = f"{dia:%d/%m} · {rotulo} · parte {n} de {total}"
         if automatico:                           # leitura da edição do dia: sem aviso nem barra, só o resultado
             return
         texto = f"{cab}\n\n{N.barra(max(0.0, (n - 1) / max(total, 1)) if etapa != 'escrevendo o resumo' else 0.97)} " \
                 f"parte {n} de {total} · {etapa}"
-        DOM["atual"] = f"{dia:%d/%m} · {nome} · parte {n} de {total}"
         if not painel["msg"]:
             painel["msg"] = N.enviar(texto, html=True, botoes=parar)
         elif time.time() - painel["ultima"] > 3:
@@ -654,8 +662,6 @@ def _dom_ler(pedido, dia_iso, automatico, refazer):
             N.api("deleteMessage", {"chat_id": N.chat_atual(), "message_id": painel["msg"]}, timeout=15)
         except Exception:
             N.editar(painel["msg"], f"{cab}\n\n✅ Leitura concluída.", botoes={"inline_keyboard": []})
-    if automatico:
-        dom_auto_marcar(dia, ok=True)
     links = "\n".join(f"📎 {dm.rotulo_edicao(e)}: {e['url']}" for e in eds)
     reaproveitada = res.get("reaproveitada")
     titulo = f"📰 Diário Oficial de Goiânia – {dia:%d/%m/%Y} ({', '.join(dm.rotulo_edicao(e) for e in eds)})"
@@ -677,27 +683,21 @@ def _dom_ler(pedido, dia_iso, automatico, refazer):
         return (f"{titulo}\n\n{subtitulo}"
                 f"\n\n{corpo}" + (f"\n\n{sua}" if sua else "") + f"\n\n{res['texto_cobertura']}{reap}\n\n{links}")
 
+    base_arq = dm.caminho_leitura(eds, res["chave"])
+    e = dm.ler_estado()
+    diaria = pedido == "padrao" and (automatico or e.get("dia_ok") == dia.isoformat()) and e.get("lido_ok") != dia.isoformat()
+    if diaria:
+        dom_repassar(dm, dia, eds, res, texto_para, base_arq, e, None if automatico else N.chat_atual())
+        return
+    if automatico or not _dom_autorizado(N.chat_atual(), pedido):
+        return
     texto = texto_para(N.chat_atual())
-    # Sem botões: a leitura já foi feita e o PDF da edição vai logo depois, como arquivo (dom_enviar_pdfs).
-    # Só quando faltou ler algum ato aparece o botão para completar.
     botoes = {"inline_keyboard": [[N.b("🔄 Ler faltantes", f"dmr:c:{ref}")]]} if res["cobertura"]["faltam"] else None
     N.enviar(_resumo_dom_telegram(texto), botoes=botoes, previa=False)
     dom_enviar_pdfs(eds, N.chat_atual())
-    base_arq = dm.caminho_leitura(eds, res["chave"])
     arq = dom_arquivo_longo(texto, base_arq, N.chat_atual())
     if arq:
         N.enviar_arquivo(str(arq), "📎 O mesmo resumo em arquivo")
-    if automatico and pedido == "padrao":        # leitura da edição do dia: também a quem pediu para receber
-        dom_repassar(texto_para, eds, base_arq)
-        try:
-            dom_avisos_de_impacto(dm, dia, eds, res)
-        except Exception as e:
-            N.evento("erro", onde="avisos de impacto", erro=repr(e)[:300])
-    elif pedido == "padrao":                     # 📖 manual da edição do dia cuja leitura automática não saiu:
-        e = dm.ler_estado()                      # vale como a automática (quem recebe a leitura do dia recebe)
-        if e.get("dia_ok") == dia.isoformat() and e.get("lido_ok") != dia.isoformat():
-            dom_auto_marcar(dia, ok=True)
-            dom_repassar(texto_para, eds, base_arq, exceto=N.chat_atual(), admin=True)
 
 
 def dom_avisos_de_impacto(dm, dia, eds, res):
@@ -867,14 +867,20 @@ def dom_palavras_todas():
     return saida
 
 
-def dom_enviar_pdfs(eds, chat):
+def dom_enviar_pdfs(eds, chat, enviados=(), confirmar=None):
     """O PDF da edição vai como arquivo de verdade. A prévia do link no Telegram abria o endereço sem "www."
     (goiania.go.gov.br/Download/...), que dá 404 no site da Prefeitura (17/11/2026)."""
     dm = modulo_dom()
     for ed in eds:
         arq = dm.arquivo_pdf(ed)
         if arq and arq.stat().st_size <= 50 * 1024 * 1024:     # acima disso o Telegram recusa; fica o link
-            R.enviar_pdf(chat, str(arq), f"📰 Diário Oficial de Goiânia – {dm.rotulo_edicao(ed)}")
+            if arq.name in enviados:
+                continue
+            if not R.enviar_pdf(chat, str(arq), f"📰 Diário Oficial de Goiânia – {dm.rotulo_edicao(ed)}"):
+                return False
+            if confirmar:
+                confirmar(arq.name)
+    return True
 
 
 def dom_arquivo_longo(texto, base, chat):
@@ -907,23 +913,67 @@ def _resumo_dom_telegram(texto, limite=3900):
     return texto[:limite - 60].rsplit("\n", 1)[0] + "\n\n… resumo completo no arquivo abaixo."
 
 
-def dom_repassar(texto_para, eds, base_arq, exceto=None, admin=False):
-    """A leitura automática do dia para cada usuário marcado (sem botões): a mesma parte comum que o
-    administrador recebe, com a parte das palavras monitoradas de cada um. admin=True inclui o administrador (quando
-    a leitura do dia foi pedida à mão por outra pessoa); exceto = quem já recebeu."""
-    for c in ([N.CHAT_ID] if admin else []) + destinatarios_dom():
-        if c == exceto:
-            continue
+def _entrega_dom(dia, solicitante=None):
+    chats = [N.CHAT_ID] + destinatarios_dom()
+    if solicitante is not None:
+        chats.insert(0, solicitante)
+    return {"dia": dia.isoformat(), "pendentes": {str(c): [] for c in chats}}
+
+
+def dom_repassar(dm, dia, eds, res, texto_para, base_arq, e, solicitante):
+    """Confirma separadamente o resumo e os anexos para retomar só o que faltou."""
+    if (e.get("auto_entrega") or {}).get("dia") != dia.isoformat():
+        e["auto_entrega"] = _entrega_dom(dia, solicitante)
+        dm.gravar_estado(e)
+    elif solicitante is not None and solicitante != N.CHAT_ID and solicitante not in destinatarios_dom():
+        e["auto_entrega"]["pendentes"].setdefault(str(solicitante), [])
+        dm.gravar_estado(e)
+
+    def confirmar(item):
+        e["auto_entrega"]["pendentes"][chave].append(item)
+        dm.gravar_estado(e)
+
+    repassado = 0
+    for chave in list(e["auto_entrega"]["pendentes"]):
+        c = int(chave)
         try:
-            texto = texto_para(c)
-            N.enviar(_resumo_dom_telegram(texto), chat=c, previa=False)
-            dom_enviar_pdfs(eds, c)
-            arq = dom_arquivo_longo(texto, base_arq, c)
-            if arq:
-                R.enviar_pdf(c, str(arq), "📎 O mesmo resumo em arquivo")
-        except Exception as e:
-            print(f"(Diário para {c}: {e})", flush=True)
-    N.evento("dom", repassado=len(destinatarios_dom()))
+            if _dom_autorizado(c, "padrao") and (c in (N.CHAT_ID, solicitante) or c in destinatarios_dom()):
+                texto = texto_para(c)
+                enviados = e["auto_entrega"]["pendentes"][chave]
+                if "resumo" not in enviados:
+                    if N.enviar(_resumo_dom_telegram(texto), chat=c, previa=False) is None:
+                        continue
+                    confirmar("resumo")
+                if not dom_enviar_pdfs(eds, c, enviados, confirmar):
+                    continue
+                if len(texto) > 3800:
+                    arq = dom_arquivo_longo(texto, base_arq, c)
+                    if not arq or not R.enviar_pdf(c, str(arq), "📎 O mesmo resumo em arquivo"):
+                        continue
+                repassado += 1
+            del e["auto_entrega"]["pendentes"][chave]
+            dm.gravar_estado(e)
+        except Exception as erro:
+            N.evento("erro", onde="dom_repassar", chat=c, erro=repr(erro)[:200])
+    N.evento("dom", repassado=repassado)
+    if not e["auto_entrega"].get("impactos"):
+        try:
+            dom_avisos_de_impacto(dm, dia, eds, res)
+        except Exception as erro:
+            N.evento("erro", onde="avisos de impacto", erro=repr(erro)[:300])
+        e["auto_entrega"]["impactos"] = True
+        dm.gravar_estado(e)
+    faltam = e["auto_entrega"]["pendentes"]
+    parou = e.get("auto_parou") or {}
+    if (faltam and str(N.CHAT_ID) not in faltam and parou.get("dia") == dia.isoformat()
+            and parou.get("tentativas", 0) >= 3):
+        # quem bloqueou o robô não segura a leitura de todos nem vira aviso diário ao administrador
+        N.evento("dom", desistiu_de_entregar=len(faltam), dia=dia.isoformat())
+        faltam = {}
+    if faltam:
+        dom_auto_marcar(dia, parou="faltou enviar a leitura a alguns destinatários")
+    else:
+        dom_auto_marcar(dia, ok=True)
 
 
 def dom_auto_marcar(dia, ok=False, parou=""):
@@ -933,6 +983,7 @@ def dom_auto_marcar(dia, ok=False, parou=""):
         e = dm.ler_estado()
         if ok:
             e["lido_ok"] = dia.isoformat()
+            e.pop("auto_entrega", None)
             e.pop("auto_parou", None)
         else:
             e["auto_parou"] = {"dia": dia.isoformat(), "motivo": parou[:200],
@@ -940,7 +991,8 @@ def dom_auto_marcar(dia, ok=False, parou=""):
                                if (e.get("auto_parou") or {}).get("dia") == dia.isoformat() else 1}
         dm.gravar_estado(e)
     except Exception as ex:
-        print(f"(estado da leitura automática do Diário: {ex})")
+        N.evento("erro", onde="dom_auto_marcar", erro=repr(ex)[:200])
+        return
     N.evento("dom", automatico=True, dia=dia.isoformat(), ok=ok, parou=parou[:120])
 
 
@@ -1228,8 +1280,9 @@ def dom_retomar_automatica(dm, e, agora):
             or not dom_le_sozinho() or DOM["ativo"]:
         return False
     parou = e.get("auto_parou") or {}
-    if parou.get("dia") != dia:
-        return False                             # ainda não tentou (ou a leitura está na fila)
+    if (parou.get("dia") != dia
+            and (e.get("auto_entrega") or {}).get("dia") != dia):
+        return False
     if madrugada or N.no_intervalo(N.DOM_INICIO, N.DOM_FIM, agora):
         if time.time() - DOM["ultima_retomada"] < N.DOM_RETOMAR_MINUTOS * 60:
             return False
@@ -1238,13 +1291,14 @@ def dom_retomar_automatica(dm, e, agora):
         N.em_thread(dom_ler, "padrao", dia, True)
         return True
     if agora.strftime("%H:%M") > N.DOM_FIM and e.get("auto_avisado") != dia:
-        e["auto_avisado"] = dia
-        dm.gravar_estado(e)
         N.ATUAL.chat = N.CHAT_ID
         DOM_FOCO[N.CHAT_ID] = dia
-        N.enviar(f"📰 Não consegui terminar hoje a leitura do Diário Oficial ({dom_motivo(parou.get('motivo') or 'motivo não informado')}). "
+        envio = N.enviar(f"📰 Não consegui terminar hoje a leitura do Diário Oficial ({dom_motivo(parou.get('motivo') or 'motivo não informado')}). "
                "O que já foi lido ficou guardado.", chat=N.CHAT_ID,
                botoes={"inline_keyboard": [[N.b("▶️ Continuar", "dmr:padrao")]]})
+        if envio is not None:
+            e["auto_avisado"] = dia
+            dm.gravar_estado(e)
     return False
 
 
@@ -1322,6 +1376,8 @@ def relogio_dom():
                 continue
             e = dm.ler_estado()
             e["dia_ok"] = dia.isoformat()
+            if dom_le_sozinho():
+                e["auto_entrega"] = _entrega_dom(dia)
             avisar = e.pop("expediente_avisar", None)
             dm.gravar_estado(e)
             N.ATUAL.chat = N.CHAT_ID

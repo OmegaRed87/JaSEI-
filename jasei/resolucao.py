@@ -8,6 +8,7 @@ import re
 
 import sei_unidades
 from sei_arquivo import gravar_atomico
+from sei_visibilidade import limpar_dados
 
 GRUPOS = ("Revisão externa", "Ciência e conclusão", "A conferir", "Internos pendentes")
 ABERTO = "Em aberto"
@@ -25,7 +26,10 @@ def registrar(estado, lista):
     """Uma foto no início do dia e outra a cada mudança de composição."""
     pasta = estado / "resolucao"
     pasta.mkdir(mode=0o700, exist_ok=True)
-    anterior = ler(estado / "_ordem_conferida.json")
+    try:
+        anterior = ler(estado / "_ordem_conferida.json")
+    except ValueError:                     # ilegível: a conferência de agora a substitui
+        anterior = {}
     fotos = [lista]
     if anterior and not any(pasta.glob("*.json")):
         fotos.insert(0, anterior)
@@ -184,7 +188,7 @@ def levantar(raiz, sigla, dias, pode_ver=None):
     inicio = (datetime.fromisoformat(fim) - timedelta(days=max(0, dias-1))).strftime("%Y%m%d")
     fotos = [ler(p) for p in sorted((estado / "resolucao").glob("*.json"))
              if inicio <= p.stem[:8] <= fim[:10].replace("-", "")] if dias else []
-    fotos = [f for f in fotos if f["em"] < fim] + [atual]
+    fotos = [f for f in fotos if datetime.fromisoformat(f["em"]) < datetime.fromisoformat(fim)] + [atual]
     vistos = {}
     for foto in fotos:
         presentes = set()
@@ -224,7 +228,8 @@ def levantar(raiz, sigla, dias, pode_ver=None):
             if recibo:
                 info["anotacao"] = f'{recibo["em"]} · {recibo["documento"]} · {recibo["resultado"]}'
             assunto = assunto or texto(a.get("pedido"))
-        itens.append(Item(**reg, assunto=assunto, **info))
+        campos = dict(**reg, assunto=assunto, **info)
+        itens.append(Item(**limpar_dados(campos, pode_ver)))
     if ler(estado / "_ordem_conferida.json") != atual:
         raise ValueError("A lista mudou enquanto a pauta era montada")
     return Rodada(sigla, fotos[0]["em"], fim, itens)

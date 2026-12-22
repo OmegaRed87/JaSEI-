@@ -208,6 +208,16 @@ def _abrir(digitos: str, msg_id=None, *, recomecar=False) -> None:
         return
     if recomecar:
         apagar(chat, digitos)
+        # 2026-12-22 (auditoria): descarta pergunta guardada antes de recomeçar a conversa.
+        caminho_pendentes = sei_unidades.raiz() / ARQ_PENDENTES
+        with _trava_pendentes:
+            pendentes = _ler_pendentes(caminho_pendentes)
+            restantes = [
+                p for p in pendentes
+                if (p.get("chat"), p.get("digitos"), p.get("unidade", unidade)) != (chat, digitos, unidade)
+            ]
+            if len(restantes) != len(pendentes):
+                N._gravar_json_atomico(caminho_pendentes, restantes)
     turnos = carregar(chat, digitos)["turnos"]
     numero = N.modulo_resumo().formatar_numero(digitos)
     texto = (f"💬 <b>Pensar junto</b> · {N.identificacao_processo(numero)}\n"

@@ -283,14 +283,16 @@ def _contagens(varreduras, processos, eventos):
 
 
 def _e_analise_ia(e):
-    """Uma chamada de IA de análise, contada uma vez: o Claude de fundo só tem o evento minuciosa_*;
-    o Gemini de fundo tem chamada_ia (contada) e minuciosa_* com motor gemini (ignorado)."""
+    """Uma chamada de IA de análise, contada uma vez: o Claude de fundo legado só tem minuciosa_* sem motor;
+    Gemini e carrossel já registram a chamada individual."""
     tipo = e["tipo"]
     if tipo == "claude":
-        return e.get("chamada") in CHAMADAS_ANALISE or e.get("finalidade") == "analise"
+        return e.get("chamada") in CHAMADAS_ANALISE or e.get("finalidade") in ("analise", "minuciosa")
     if tipo == "chamada_ia":
-        return str(e.get("comando") or "").startswith(("analisar", "atualizar-analise")) or e.get("finalidade") == "analise"
-    return tipo.startswith("minuciosa_") and e.get("motor") != "gemini"
+        return (str(e.get("comando") or "").startswith(("analisar", "atualizar-analise"))
+                or e.get("finalidade") in ("analise", "minuciosa"))
+    # 2026-12-22 (auditoria): ignora encerramento agregado de carrossel para não contar a mesma análise duas vezes.
+    return tipo.startswith("minuciosa_") and e.get("motor") not in ("gemini", "carrossel")
 
 
 NOITE_INICIO, NOITE_FIM = "22:00", "06:00"     # = N.ROTINA_HORA / N.ROTINA_FIM (sem importar o núcleo aqui)

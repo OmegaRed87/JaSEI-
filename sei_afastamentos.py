@@ -188,10 +188,8 @@ def _trava_estado():
 
 
 def ler_estado():
-    try:
-        d = json.loads(ARQ.read_text(encoding="utf-8"))
-    except Exception:
-        d = {}
+    # 2026-12-22 (auditoria): só arquivo inexistente começa vazio; erro de leitura impede regravação.
+    d = R.ler_json_objeto(ARQ, opcional=True)
     d.setdefault("processos", {})
     d.setdefault("avisos", [])
     return d
@@ -252,7 +250,12 @@ def efetivo(r):
 
 
 def registros(d=None):
-    d = d or ler_estado()
+    if not d:
+        try:
+            d = ler_estado()
+        except (OSError, ValueError) as erro:      # relatório e painel saem sem os afastamentos; gravar continua recusado
+            print(f"(afastamentos: {erro})", file=sys.stderr)
+            return []
     return [efetivo(r) for r in d["processos"].values()]
 
 

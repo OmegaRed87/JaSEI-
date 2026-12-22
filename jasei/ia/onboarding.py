@@ -524,10 +524,16 @@ def _aplicar_copia(sessao: dict, conta_ref: str, cfg: dict) -> bool:
         chave = m["chave"]
         permitido = modelos_ref is None or chave in modelos_ref
         m["ligado"] = bool(permitido and f"{conta_ref}/{chave}" not in desligadas)
-        cams = [c for c, _ in _CAMADAS_ORDEM if chave in ((cfg.get("camadas") or {}).get(c) or [])]
+        cm_ref = dados_ref.get("camadas_modelos") or {}
+        cams = (list(cm_ref[chave]) if isinstance(cm_ref.get(chave), list)
+                else [c for c, _ in _CAMADAS_ORDEM if chave in ((cfg.get("camadas") or {}).get(c) or [])])
         if cams:
             m["camadas"] = cams
     return True
+
+
+def _sem_grupos_cota(cfg: dict) -> dict:
+    return {k: v for k, v in cfg.items() if k != "_grupos_cota"}
 
 
 def _salvar_rascunho(chat: int, sessao: dict) -> None:
@@ -548,27 +554,38 @@ def _salvar_rascunho(chat: int, sessao: dict) -> None:
         conta_cfg["teste_ate"] = (_agora_dt() + timedelta(days=dias)).replace(microsecond=0).isoformat()
 
     modelos_conta = []
+    camadas_modelos = {}
     desligadas = list(cfg.get("ofertas_desligadas") or [])
     for m in sessao["modelos_draft"]:
         chave = m["chave"]
-        if chave not in cfg["modelos"]:
+        eh_novo = chave not in cfg["modelos"]
+        if eh_novo:
             entry = {"fabricante": fab, "id_cli": m["id_cli"], "ligado": True}
             if fab == "gemini":
-                entry["grupo"] = "Gemini Models"
+                # 2026-12-22 (auditoria): usa o grupo real do modelo (Gemini ou Claude/GPT).
+                entry["grupo"] = AG.grupo_uso_modelo(m["id_cli"])
             cfg["modelos"][chave] = entry
         modelos_conta.append(chave)
         oferta = f"{conta}/{chave}"
         if m["ligado"] and m["camadas"]:
             if oferta in desligadas:
                 desligadas.remove(oferta)
-            for cam in m["camadas"]:
-                if chave not in cfg["camadas"][cam]:
-                    cfg["camadas"][cam].append(chave)
+            if eh_novo:
+                for cam in m["camadas"]:
+                    if chave not in cfg["camadas"][cam]:
+                        cfg["camadas"][cam].append(chave)
+            else:
+                # 2026-12-22 (auditoria): camadas customizadas ficam só nesta conta.
+                camadas_modelo = [c for c in cfg["camadas"] if chave in cfg["camadas"][c]]
+                if set(m["camadas"]) != set(camadas_modelo):
+                    camadas_modelos[chave] = list(m["camadas"])
         else:
             if oferta not in desligadas:
                 desligadas.append(oferta)
 
     conta_cfg["modelos"] = modelos_conta
+    if camadas_modelos:
+        conta_cfg["camadas_modelos"] = camadas_modelos
     inventariadas = catalogo.ler_inventario().get("contas")
     registro = inventariadas.get(conta) if isinstance(inventariadas, dict) else None
     if isinstance(registro, dict):
@@ -604,6 +621,8 @@ def _salvar_rascunho(chat: int, sessao: dict) -> None:
     _DESFAZER[chat] = {
         "antes_cfg": cfg_antes,
         "antes_perfis": perfis_antes,
+        "depois_cfg": deepcopy(_sem_grupos_cota(catalogo.ler())),
+        "depois_perfis": deepcopy(perfis.ler()),
         "conta": conta,
         "expira_em": _agora_ts() + SESSAO_TTL_S,
     }
@@ -640,6 +659,21 @@ def _desfazer(chat: int, msg_id) -> None:
         _mostrar(msg_id, "⏱️ O prazo de 10 minutos para desfazer expirou.", [[N.b("🏠 Menu", "gia:ver")]])
         return
     _DESFAZER.pop(chat, None)
+    atual_cfg = _sem_grupos_cota(catalogo.ler())
+    # 2026-12-22 (auditoria): recusa desfazer se catálogo ou perfis mudaram depois do cadastro.
+    if catalogo.ultimo_erro is not None or (
+        "depois_cfg" in registro and atual_cfg != registro["depois_cfg"]
+    ) or (
+        "depois_perfis" in registro and perfis.ler() != registro["depois_perfis"]
+    ):
+        _mostrar(
+            msg_id,
+            "⚠️ <b>Não foi possível desfazer</b>\n\n"
+            "Houve alterações depois deste cadastro.\n"
+            "Ajuste manualmente pelo menu das IAs para não apagar mudanças posteriores.",
+            [[N.b("🎠 IAs", "gia:ver"), N.b("🏠 Início", "aj:inicio")]],
+        )
+        return
     catalogo.gravar(registro["antes_cfg"])
     perfis.gravar(registro["antes_perfis"])
     perfis.aplicar()
@@ -852,7 +886,9 @@ def verificar_testes(agora=None) -> list[str]:
         if avisados.get(conta) == teste_ate:
             continue
         texto = relatorio_teste(conta, agora=agora_dt)
-        N.enviar(texto, botoes=botoes_fim_teste(conta), chat=N.CHAT_ID)
+        # 2026-12-22 (auditoria): só marca como avisada se o envio foi aceito (0 = adiada após bom dia).
+        if N.enviar(texto, botoes=botoes_fim_teste(conta), chat=N.CHAT_ID) is None:
+            continue
         avisados[conta] = teste_ate
         notificadas.append(conta)
     if notificadas:

@@ -156,6 +156,7 @@ class AceiteFase4(unittest.TestCase):
 
     def simular_comando(self, cmd, **opcoes):
         if cmd[:2] == [N.PY, "sei_planilha.py"]:
+            AN.gravar_atomico(self.pastas[PRIMEIRO].parent / "_sem_analise.txt", "# Sem pendências\n")
             return subprocess.CompletedProcess(cmd, 0, "")
         self.assertEqual(cmd[:3], ["claude-simulado", "-p", "ok"])
         self.assertIn("stream-json", cmd)

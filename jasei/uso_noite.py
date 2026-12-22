@@ -253,8 +253,10 @@ def _agrupar(eventos, ativo):
             continue
 
         anterior = por_processo.get(chave)
+        carrossel = tipo in FUNDOS and e.get("motor") == "carrossel"
         complemento = tipo == "rotina" or (tipo in FUNDOS and e.get("motor") == "gemini")
-        if complemento and anterior and anterior["tipo"] == "analise_noite":
+        if anterior and ((complemento and anterior["tipo"] == "analise_noite")
+                         or (carrossel and anterior["tipo"] in RESULTADOS_PROCESSO)):
             intervalo = CC._hora(e["t"]) - CC._hora(anterior["t"])
             if intervalo <= timedelta(seconds=5):
                 anterior.setdefault("segundos", e.get("segundos"))
@@ -291,7 +293,7 @@ def _agrupar(eventos, ativo):
                 lotes[chave[0], dados["conta"]].append(dados)
             elif not uso:
                 continue
-        if not chamada and (uso or tipo in FUNDOS and e.get("motor") != "gemini"):
+        if not chamada and (uso or tipo in FUNDOS and e.get("motor") not in ("gemini", "carrossel")):
             gastos[dados["conta"]].append(dados)
         por_processo[chave] = dados
         analises.append(dados)

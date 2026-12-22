@@ -597,7 +597,7 @@ def aba_painel(ws, linhas, unidade, gerada, dia, rng, fim_judiciais, fim_saidas)
         ("Prazos vencidos ou vencendo em até 15 dias", f'=COUNTIFS({prazo},">0",{prazo},"<="&($B$2+15))'),
         ("Fora da competência (encaminhar)", f'=COUNTIF({comp},"Não")'),
         ("Movimentados desde a última leitura", movimentados),
-        ("Saíram nos últimos 7 dias", f'=COUNTIFS({saida},">="&($B$2-7),{saida},"<"&($B$2+1))'),
+        ("Saíram nos últimos 7 dias", f'=COUNTIFS({saida},">="&($B$2-6),{saida},"<"&($B$2+1))'),
         ("Média de dias na unidade", f'=IFERROR(ROUND(AVERAGE({dn}),0),"")'),
     ], 5):
         indicador(linha, rotulo, valor, percentual=linha != 16)

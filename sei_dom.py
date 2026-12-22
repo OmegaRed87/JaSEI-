@@ -20,6 +20,7 @@ Uso no terminal:
   python sei_dom.py --buscar termo      pesquisa nas edições guardadas
 """
 from sei_arquivo import apagar, caminho_atomico, gravar_atomico
+from sei_resumo import ler_json_objeto
 from copy import deepcopy
 import fcntl
 import hashlib
@@ -189,13 +190,18 @@ def anotar_expediente(estado, sem, com):
 
 def anotar_expediente_das_edicoes(eds, estado):
     """Lê as edições baixadas e anota no estado o expediente. Devolve o que mudou (para avisar)."""
-    sem, com = {}, set()
+    origens = estado.setdefault("expediente_origem", {})
+    novos = []
     for ed in eds:
-        dia = str(ed.get("dia") or "")[:4]
-        s, c = expediente_no_texto("\n".join(ed.get("paginas") or []), int(dia) if dia.isdigit() else date.today().year)
-        sem.update(s)
-        com |= c
-    return anotar_expediente(estado, sem, com)
+        dia = str(ed.get("dia") or "")
+        origem = [dia, ed.get("num", 0), ed.get("suf") or ""]
+        sem, com = expediente_no_texto("\n".join(ed.get("paginas") or []),
+                                       int(dia[:4]) if dia[:4].isdigit() else date.today().year)
+        atuais = {d for d in sem.keys() | com if origem >= origens.get(d, [])}
+        novos.extend(anotar_expediente(estado, {d: sem[d] for d in atuais & sem.keys()}, atuais & com))
+        for d in atuais:
+            origens[d] = origem
+    return novos
 
 
 def data_do_texto(texto, hoje=None):
@@ -239,8 +245,8 @@ class EstadoDOM(dict):
 
 def ler_estado():
     try:
-        e = json.loads(ARQ_ESTADO.read_text(encoding="utf-8"))
-    except Exception:
+        e = ler_json_objeto(ARQ_ESTADO)
+    except FileNotFoundError:
         e = {}
         try:                                       # primeira vez: aproveita o bot DOM antigo, se houver
             antigo = json.loads(ESTADO_DOM_ANTIGO.read_text(encoding="utf-8"))
@@ -248,6 +254,12 @@ def ler_estado():
                  "importado_de": str(ESTADO_DOM_ANTIGO)}
         except Exception:
             pass
+    except (OSError, ValueError) as erro:
+        if "jasei.nucleo" in sys.modules:
+            sys.modules["jasei.nucleo"].evento("erro", onde="ler_estado_dom", erro=repr(erro)[:200])
+        else:
+            print(f"(estado do Diário: {erro})", file=sys.stderr)
+        e = {"_ilegivel": True}
     e.setdefault("palavras", [])
     e.setdefault("num", 0)
     e.setdefault("ultimo", "")                     # dia da edição mais recente baixada (aaaa-mm-dd)
@@ -260,9 +272,12 @@ def gravar_estado(e):
     ARQ_ESTADO.parent.mkdir(parents=True, exist_ok=True)
     with ARQ_ESTADO.with_suffix(".lock").open("a") as trava:
         fcntl.flock(trava, fcntl.LOCK_EX)
+        atual = ler_estado()
+        if e.get("_ilegivel") or atual.get("_ilegivel"):
+            raise ValueError("Não consegui ler o estado do Diário Oficial.")
         estado = e
         if isinstance(e, EstadoDOM):
-            estado = ler_estado()
+            estado = atual
             for k in e.original.keys() - e.keys():
                 estado.pop(k, None)
             estado.update({k: v for k, v in e.items() if k not in e.original or e.original[k] != v})
@@ -414,7 +429,7 @@ def extrair(dados):
         print(f"(PyMuPDF não leu o PDF: {e}; tentando outro leitor)")
     paginas = []
     try:
-        r = subprocess.run(["pdftotext", "-", "-"], input=dados, capture_output=True, timeout=300)
+        r = subprocess.run(["pdftotext", "-", "-"], input=dados, capture_output=True, timeout=300, check=True)
         paginas = r.stdout.decode("utf-8", "replace").split("\f")
         if paginas and not paginas[-1].strip():
             paginas.pop()
@@ -444,13 +459,21 @@ def rotulo_edicao(ed):
     return f"nº {ed['num']}" + (" (suplemento)" if ed.get("suf") else "")
 
 
+def _legivel(ed):
+    paginas = ed.get("paginas") or []
+    return len(ed.get("sem_texto") or []) < len(paginas) and any(p.strip() for p in paginas)
+
+
 def edicoes_locais(dia):
     """Edições do dia já guardadas (texto), na ordem: principal, suplemento, extra."""
     pasta = pasta_do_dia(dia)
     eds = []
     for arq in sorted(pasta.glob("edicao-*.json")) if pasta.exists() else []:
         try:
-            eds.append(json.loads(arq.read_text(encoding="utf-8")))
+            ed = json.loads(arq.read_text(encoding="utf-8"))
+            if not _legivel(ed):
+                return []
+            eds.append(ed)
         except Exception:
             pass
     eds.sort(key=lambda e: (e["num"], e.get("suf", "")))
@@ -463,8 +486,10 @@ def guardar_edicao(dia, num, suf, dados):
     pasta = pasta_do_dia(dia)
     pasta.mkdir(parents=True, exist_ok=True)
     nome = nome_edicao(num, suf)
-    gravar_atomico(pasta / f"edicao-{nome}.pdf", dados)
     info = extrair(dados)
+    if not _legivel(info):
+        raise ValueError("Edição sem texto legível")
+    gravar_atomico(pasta / f"edicao-{nome}.pdf", dados)
     ed = {"dia": dia.isoformat(), "num": num, "suf": suf, "url": url(dia, num, suf), "baixado": datetime.now().isoformat(timespec="minutes"),
           **info}
     gravar_atomico(pasta / f"edicao-{nome}.json", json.dumps(ed, ensure_ascii=False))
@@ -473,12 +498,18 @@ def guardar_edicao(dia, num, suf, dados):
 
 def candidatos(dia, estado):
     ultimo = estado.get("num") or 0
+    if ultimo and dia >= date.today() - timedelta(days=1):
+        return sorted(range(ultimo - 2, ultimo + 6), key=lambda n: abs(n - ultimo))
+    referencias = [REF]
+    if ultimo and estado.get("ultimo"):
+        referencias.insert(0, (ultimo, date.fromisoformat(estado["ultimo"])))
+    numeros = {}
+    for num, data in referencias:
+        est = num + round((dia - data).days * EDICOES_POR_DIA)
+        numeros.update(dict.fromkeys(sorted(range(est - 25, est + 26), key=lambda n: abs(n - est))))
     if ultimo:
-        hoje = dia >= date.today() - timedelta(days=1)
-        return sorted(range(ultimo - (2 if hoje else 12), ultimo + 6), key=lambda n: abs(n - ultimo))
-    ref_num, ref_dia = REF
-    est = ref_num + round((dia - ref_dia).days * EDICOES_POR_DIA)
-    return sorted(range(est - 25, est + 26), key=lambda n: abs(n - est))
+        numeros.update(dict.fromkeys(range(ultimo - 12, ultimo + 6)))
+    return list(numeros)
 
 
 def baixar_dia(dia, estado=None, so_local=False):
@@ -491,9 +522,11 @@ def baixar_dia(dia, estado=None, so_local=False):
     cands = candidatos(dia, estado)
     achado = None
     with ThreadPoolExecutor(max_workers=8) as io:
-        for n, dados in zip(cands, io.map(lambda n: baixar_pdf(url(dia, n)), cands)):
-            if dados:
-                achado = (n, dados)
+        for i in range(0, len(cands), 8):
+            lote = cands[i:i + 8]
+            achado = next(((n, dados) for n, dados in zip(lote, io.map(lambda n: baixar_pdf(url(dia, n)), lote))
+                           if dados), None)
+            if achado:
                 break
         if not achado:
             return []
@@ -1085,7 +1118,8 @@ _SEM_ANOTACOES_REFERENCIA = re.compile(
 
 
 def _resumo_valido(resposta):
-    return bool(resposta and resposta.strip() and not _RECUSA_RESUMO.match(resposta.strip()))
+    texto = (resposta or "").strip()
+    return bool(texto and not _RECUSA_RESUMO.match(texto) and not _SEM_ANOTACOES_REFERENCIA.match(texto))
 
 
 def resumo_referencia_valido(resposta):
@@ -1109,8 +1143,8 @@ def chave_leitura_operacional(chave):
 
 def ler_leitura(eds, chave):
     try:
-        return json.loads(caminho_leitura(eds, chave).read_text(encoding="utf-8"))
-    except Exception:
+        return ler_json_objeto(caminho_leitura(eds, chave))
+    except (FileNotFoundError, ValueError):     # rascunho truncado: a leitura recomeça e o regrava
         return None
 
 
@@ -1203,6 +1237,10 @@ def ler_completo(eds, pedido, palavras, rodar, progresso=lambda *a: None, parar=
     O andamento fica salvo a cada parte: se parar (cota, erro ou ⏹️), a próxima chamada continua de onde parou.
     Resultado: {"ok", "final", "cobertura", "texto_cobertura", "chave", "parou", "reaproveitada", "nada"}."""
     dia = date.fromisoformat(eds[0]["dia"])
+    partes, uni = montar_partes(eds)
+    if not partes or not uni or not all(map(_legivel, eds)):
+        return {"ok": False, "parou": "edição sem texto legível", "cobertura": cobertura(eds, {}, {}, {}),
+                "texto_cobertura": "Não consegui ler o texto da edição.", "nada": False}
     chave_historica = chave_leitura(eds, pedido, palavras)
     chave = chave_leitura_operacional(chave_historica)
     salvo, migrando = None, False
@@ -1217,7 +1255,6 @@ def ler_completo(eds, pedido, palavras, rodar, progresso=lambda *a: None, parar=
             gravar_leitura(eds, chave, d, arq=arq)
         else:
             gravar_leitura(eds, chave, d)
-    partes, uni = montar_partes(eds)
     d = salvo or {"pedido": pedido, "dia": dia.isoformat(), "inicio": datetime.now().isoformat(timespec="minutes"),
                   "partes": {}, "linhas": {}}
     registros = d.setdefault("partes", {})

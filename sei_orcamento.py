@@ -126,7 +126,9 @@ def fonte_e_mes(caminho):
 
 
 MES_ABREV = ("JAN", "FEV", "MAR", "ABR", "MAI", "JUN", "JUL", "AGO", "SET", "OUT", "NOV", "DEZ")
-MES_PAT = r"(?:" + "|".join(MES_ABREV) + r")[A-Z]*\W*(?:20\d\d|\d\d)\b"      # nome/abreviação + ano
+# 2026-12-22 (auditoria): reconhece também datas-base numéricas (MM/AAAA e AAAA-MM).
+MES_PAT = (r"(?:(?:" + "|".join(MES_ABREV) + r")[A-Z]*\W*(?:20\d\d|\d\d)"
+           r"|\d{1,2}/20\d\d|20\d\d-\d{1,2})\b")      # nome/abreviação + ano, MM/AAAA ou AAAA-MM
 
 
 def _sem_acento(txt):
@@ -544,9 +546,10 @@ def conferir(arquivo, precos_referencia=None, referencias=None, ultimas=None):
         linhas_ref = []
         for linha in wsf.iter_rows():
             for cel in linha:
-                m = re.match(r"^=\+?'?([^'!]+)'?!\$?[A-Z]+\$?\d+$", str(cel.value or ""))
+                m = re.match(r"^=\+?'?([^'!]+)'?!(\$?[A-Z]+\$?\d+)$", str(cel.value or ""))
                 if m and m[1] in wv.sheetnames:
-                    linhas_ref.append((cel.coordinate, m[1], num(ws[cel.coordinate].value)))
+                    linhas_ref.append((cel.coordinate, m[1], num(ws[cel.coordinate].value),
+                                       m[2].replace("$", "").upper()))
                 if "TOTAL GERAL" in norm(ws[cel.coordinate].value) and "total_geral" not in resumo:
                     for c in range(cel.column + 1, min(ws.max_column, cel.column + 6) + 1):
                         v = num(ws.cell(cel.row, c).value)
@@ -556,13 +559,33 @@ def conferir(arquivo, precos_referencia=None, referencias=None, ultimas=None):
                             break
         col_total = resumo.get("coluna")
         linhas_ref = [x for x in linhas_ref if col_total is None or re.match(r"[A-Z]+", x[0])[0] == col_total]
-        for coord, aba, v in linhas_ref:
+        vistas_cel, vistas_tot = {}, {}
+        for coord, aba, v, ref_norm in linhas_ref:
             if v is None and ws[coord].value is None:
                 achar("atenção", "RESUMO", coord, f"fórmula sem resultado para o total da aba {aba}")
             if aba in totais_abas and v is not None and totais_abas[aba] is not None and abs(totais_abas[aba] - v) > 0.05:
                 achar("erro", "RESUMO", coord, f"puxa {brl(v)} da aba {aba}, mas o total lido nela é "
                                                f"{brl(totais_abas[aba])}")
-        soma = round(sum(v for _, _, v in linhas_ref if v), 2)
+            # 2026-12-22 (auditoria): detecta referência repetida e total de aba duplicado no RESUMO.
+            chave_cel = (aba, ref_norm)
+            if chave_cel in vistas_cel:
+                achar("erro", "RESUMO", coord, f"referência repetida à célula {aba}!{ref_norm} "
+                                               f"(já puxada em {vistas_cel[chave_cel]}): contagem em dobro")
+            else:
+                vistas_cel[chave_cel] = coord
+                if (aba in totais_abas and v is not None and totais_abas[aba] is not None
+                        and abs(totais_abas[aba] - v) <= 0.05):
+                    if aba in vistas_tot:
+                        achar("erro", "RESUMO", coord, f"total da aba {aba} puxado mais de uma vez "
+                                                       f"(já puxado em {vistas_tot[aba]}): contagem em dobro")
+                    else:
+                        vistas_tot[aba] = coord
+        if linhas_ref or resumo.get("total_geral"):
+            ref_abas = {a for _, a, _, _ in linhas_ref}
+            for nome, tot in totais_abas.items():
+                if tot and tot > 0.05 and nome not in ref_abas:
+                    achar("erro", "RESUMO", "", f"aba {nome} tem total {brl(tot)}, mas não é puxada no RESUMO")
+        soma = round(sum(v for _, _, v, _ in linhas_ref if v), 2)
         resumo["soma_linhas"] = soma
         if resumo.get("total_geral") and soma and abs(resumo["total_geral"] - soma) > 0.05:
             achar("erro", "RESUMO", "", f"total geral {brl(resumo['total_geral'])} ≠ soma das linhas do "
@@ -572,6 +595,9 @@ def conferir(arquivo, precos_referencia=None, referencias=None, ultimas=None):
         if dec and ult and max(dec) < ult:
             achar("atenção", "data-base", "", f"{f} {ult} já publicado; a planilha usa {', '.join(sorted(dec))} "
                                               f"(atualização de data-base gera a revisão seguinte)")
+        elif dec and ult and ult < max(dec):
+            achar("info", "data-base", "", f"{f} na biblioteca ({ult}) está anterior à declarada na planilha "
+                                           f"({', '.join(sorted(dec))}); simulação R+1 mantém o preço atual")
     total_itens = sum(it["parcial"] or 0 for it in itens)
     valor_sem = sum(sem_ref.values())
     cobertura = {"total": round(total_itens, 2), "sem_referencia": round(valor_sem, 2),
@@ -591,13 +617,17 @@ def conferir(arquivo, precos_referencia=None, referencias=None, ultimas=None):
     erradas = {(a["aba"], int(re.sub(r"\D", "", a["celula"]))) for a in achados if a["nivel"] == "erro"
                and re.search(r"\d", a["celula"] or "")}
     abc, acum = [], 0.0
-    for it in sorted((i for i in itens if i["parcial"]), key=lambda i: -i["parcial"]):
-        if total_itens and acum >= 0.8 * total_itens:
-            break
-        acum += it["parcial"]
-        abc.append({"aba": it["aba"], "item": it["item"], "codigo": it["codigo"], "descricao": it["descricao"][:80],
-                    "parcial": it["parcial"], "pct": it["parcial"] / total_itens, "acumulado": acum / total_itens,
-                    "erro": (it["aba"], it["linha"]) in erradas})
+    if total_itens > 0:
+        for it in sorted((i for i in itens if i["parcial"]), key=lambda i: -i["parcial"]):
+            if acum >= 0.8 * total_itens:
+                break
+            acum += it["parcial"]
+            abc.append({"aba": it["aba"], "item": it["item"], "codigo": it["codigo"], "descricao": it["descricao"][:80],
+                        "parcial": it["parcial"], "pct": it["parcial"] / total_itens, "acumulado": acum / total_itens,
+                        "erro": (it["aba"], it["linha"]) in erradas})
+    elif any(i["parcial"] for i in itens):
+        achar("atenção", "curva ABC", "", f"curva ABC não calculada: soma dos parciais é {brl(total_itens)} "
+                                          "(não positiva)")
     if referencias:
         sem = [f for f in ("SINAPI", "SICRO", "GOINFRA") if f in declarados and not oficiais.get(f)]
         if sem:
@@ -675,6 +705,19 @@ def fonte_da_tabela(tabela):
         "GOINFRA" if t.startswith(("GOINFRA", "AGETOP")) or t == "G" else None
 
 
+def _tipos_fonte(fonte, t, regime, idx, categoria=None):
+    if fonte == "SINAPI":
+        tipos = ["insumo"] if "INS" in t else ["composicao", "insumo"] if t == "S" else ["composicao"]
+    elif fonte == "SICRO":
+        tipos = ["composicao", "material", "mao_de_obra", "equipamento"]
+        if regime == "desonerado" and not idx.get("_composicao_desonerada"):
+            tipos.remove("composicao")       # índice antigo copiava a composição onerada no desonerado
+    else:                                    # GOINFRA MO. / INS. / EQ. / REF. (serviço)
+        tipos = ["mao_de_obra"] if "MO" in t.split() or "MO." in t else ["material"] if "INS" in t or "MAT" in t \
+            else ["equipamento"] if "EQ" in t else ["servico", "material", "mao_de_obra", "equipamento"]
+    return [tipo for tipo in tipos if tipo == categoria] if categoria is not None else tipos
+
+
 def oficial_do_item(oficiais, tabela, cod, regime, categoria=None):
     """([preço, descrição, unidade], fonte, mês) da tabela oficial para o item, ou None.
     TABELA da planilha: "SINAPI REF." (composição), "SINAPI INS." (insumo), "SICRO REF.", "SICRO MO.", "SICRO EQ."…"""
@@ -686,20 +729,10 @@ def oficial_do_item(oficiais, tabela, cod, regime, categoria=None):
     por_regime = idx.get(regime) or {}
     if fonte == "SICRO" and str(cod).isdigit():
         cod = str(cod).zfill(7)              # a planilha lê 0407819 como número (407819)
-    if fonte == "SINAPI":
-        tipos = ["insumo"] if "INS" in t else ["composicao", "insumo"] if t == "S" else ["composicao"]
-    elif fonte == "SICRO":
-        tipos = ["composicao", "material", "mao_de_obra", "equipamento"]
-        if regime == "desonerado" and not idx.get("_composicao_desonerada"):
-            tipos.remove("composicao")       # índice antigo copiava a composição onerada no desonerado
-    else:                                    # GOINFRA MO. / INS. / EQ. / REF. (serviço)
-        tipos = ["mao_de_obra"] if "MO" in t.split() or "MO." in t else ["material"] if "INS" in t or "MAT" in t \
-            else ["equipamento"] if "EQ" in t else ["servico", "material", "mao_de_obra", "equipamento"]
-    if categoria is not None:
-        tipos = [tipo for tipo in tipos if tipo == categoria]
-    for tipo in tipos:
+    for tipo in _tipos_fonte(fonte, t, regime, idx, categoria):
         v = (por_regime.get(tipo) or {}).get(cod)
-        if v:
+        # 2026-12-22 (auditoria): preço não positivo (ex.: item sem preço em GO no SINAPI) é indisponível.
+        if v and isinstance(v[0], (int, float)) and not isinstance(v[0], bool) and v[0] > 0:
             bdis = (idx.get("_bdi_servico") or {}).get(cod, idx.get("_bdi"))    # projetos/civil: BDI do ramo
             bdi = (bdis or {}).get(regime) if tipo == "servico" else None
             if bdi:                          # serviço GOINFRA vem com BDI: compara o custo sem BDI
@@ -763,7 +796,11 @@ def outra_referencia(tabela, cod, desc, un, unit, oficiais, regime, declarados, 
                                 f"{r['produto']}, mas o item é \"{desc[:60]}\"; a numeração MB muda entre "
                                 "edições: "
                                 "confira o código e a edição")], "ANP", 0
-        esperado = r2(r["preco_kg"] * (1000 if norm(un) in ("T", "TON") else 1))
+        fator_un = sei_ligante.fator_unidade_kg(un)
+        if fator_un is None:
+            return [("atenção", f"ANP {cod}: unidade \"{un}\" desconhecida na planilha; conferir preço por kg")], \
+                "ANP", 0
+        esperado = r2(r["preco_kg"] * fator_un)
         if abs(esperado - unit) <= TOL:
             return [], None, 1
         return [("atenção", f"ANP {cod} {brl(unit)} na planilha × {brl(esperado)} na planilha da ANP da unidade "
@@ -784,6 +821,10 @@ def outra_referencia(tabela, cod, desc, un, unit, oficiais, regime, declarados, 
     if not fonte:
         return [], f"tabela {(t.split() or ['sem nome'])[0]} não está na biblioteca do robô", 0
     if oficiais.get(fonte):
+        cod_n = str(cod).zfill(7) if fonte == "SICRO" and str(cod).isdigit() else cod
+        por_reg = oficiais[fonte].get(regime) or {}
+        if any(cod_n in (por_reg.get(tp) or {}) for tp in _tipos_fonte(fonte, t, regime, oficiais[fonte])):
+            return [], f"código sem preço em GO na tabela {fonte} de {_mm(oficiais[fonte].get('_mes'))}", 0
         return [], f"código não existe na tabela {fonte} de {_mm(oficiais[fonte].get('_mes'))}", 0
     if len(declarados.get(fonte) or ()) > 1:
         return [], (f"mais de um mês declarado para o {fonte} "
@@ -828,6 +869,11 @@ def simular_revisao(res, novos, saida=None):
         ws.append([])
         ws.append(["", "", "", "", "TOTAL (itens das abas de serviço, com BDI)", "", "", "", "", "", r["total_atual"],
                    r["total_novo"], round(r["total_novo"] - r["total_atual"], 2)])
+        # 2026-12-22 (auditoria): descrições/textos externos não devem virar fórmula ao abrir a planilha.
+        for row in ws.iter_rows(min_row=2):
+            for c in row:
+                if c.data_type == "f":
+                    c.data_type = "s"
         wb.save(saida)
     return r
 
@@ -839,7 +885,8 @@ def novos_para_revisao(res, referencias, ultimas):
     for f in ("SINAPI", "SICRO", "GOINFRA"):
         ult = (ultimas or {}).get(f)
         dec = (res.get("declarados") or {}).get(f)
-        if not ult or not dec or not referencias:
+        # 2026-12-22 (auditoria): nunca retroceder uma fonte cuja biblioteca esteja anterior à declarada.
+        if not ult or not dec or not referencias or ult < max(dec):
             continue
         idx = referencias(f, ult)
         if idx:

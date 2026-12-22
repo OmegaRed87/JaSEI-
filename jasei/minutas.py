@@ -3,6 +3,7 @@ from contextlib import contextmanager
 from datetime import datetime
 import fcntl
 import hashlib
+from html.parser import HTMLParser
 import json
 from pathlib import Path
 import re
@@ -46,12 +47,25 @@ def vinculada(m):
     return bool(m.get("numero_sei") or m.get("documento_sei") or m.get("status") == "no_sei")
 
 
+class _Visibilidade(HTMLParser):
+    oculto = False
+
+    def handle_starttag(self, tag, attrs):
+        if any(nome == "hidden" for nome, _ in attrs):
+            self.oculto = True
+
+
 def html_compativel(texto, html):
     if not html:
         return True
     if not isinstance(html, str) or re.search(
             r"(?i)<(?:script|style|object|iframe|embed|form|img|svg|link|meta)\b|<[^>]+\s(?:on\w+|hidden)\s*=|"
             r"(?:javascript\s*:|display\s*:\s*none|visibility\s*:\s*hidden)", html):
+        return False
+
+    parser = _Visibilidade()
+    parser.feed(html)
+    if parser.oculto:
         return False
 
     def normalizar(t):

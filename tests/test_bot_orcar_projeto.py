@@ -423,6 +423,9 @@ class TestOrcarProjeto(Base):
         sei = self.juntar()
         novo = json.loads(sei.read_text(encoding="utf-8"))
         novo["anexados"] = [d["arquivo"] for d in novo["classificacao"]]     # o SEI recebeu os três
+        novo["anexos_sei"] = {d["arquivo"]: dict(ok=True, numero_sei=str(100000 + i), processo=NUM,
+                                                  sha256=d["sha256"], nivel=d["nivel"], tipo=d["tipo_sei"])
+                               for i, d in enumerate(novo["classificacao"])}
         sei.write_text(json.dumps(novo), encoding="utf-8")
         # Simula a publicação do novo conjunto após aplicar a correção.
         res = self.obra(rev=2, pronta_para_juntada=True)

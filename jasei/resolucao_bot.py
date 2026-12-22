@@ -10,6 +10,7 @@ from textwrap import shorten
 
 import sei_unidades
 from sei_texto import so_digitos
+from sei_visibilidade import limpar_dados
 from jasei import nucleo as N, usuarios as US
 from jasei.resolucao import levantar, ler, GRUPOS
 from jasei.resolucao_arquivos import planilha, pdf
@@ -19,11 +20,25 @@ _TRAVA = threading.Lock()
 TAMANHO = 5
 
 
+def _ultima_lista():
+    try:
+        lista = ler(sei_unidades.raiz() / "estado/_ordem_conferida.json")
+        if lista and (not isinstance(lista, dict) or not isinstance(lista.get("em"), str)):
+            raise ValueError("Lista conferida inválida")
+        return lista
+    except (OSError, ValueError) as erro:
+        N.evento("erro", onde="lista conferida", erro=repr(erro)[:200])
+        N.enviar("Não consegui ler a última lista da caixa. Avise o administrador.")
+        return None
+
+
 def abrir():
     sigla = sei_unidades.ativa()
     if not US.pode_ver_demandas(N.chat_atual(), sigla):
         return US.avisar_bloqueio("rc:abrir")
-    lista = ler(sei_unidades.raiz() / "estado/_ordem_conferida.json")
+    lista = _ultima_lista()
+    if lista is None:
+        return
     if not lista:
         return N.enviar("Ainda não há lista conferida. Atualize a caixa pelo Já SEI! primeiro.")
     N.enviar(f"Resolução de caixa · {sigla}\nÚltima conferência em {lista['em'][:16].replace('T', ' ')}.\n"
@@ -45,12 +60,13 @@ def gerar(dias):
             base = Path(tmp) / f"Resolucao_{sigla}_{rodada.fim[:10]}"
             planilha(rodada, base.with_suffix(".xlsx"))
             pdf(rodada, base.with_suffix(".pdf"))
-            filtro = US.filtro_exportacao(chat)
-            if not US.pode_ver_demandas(chat, sigla) or filtro and any(not filtro(i.numero) for i in rodada.itens):
-                return N.enviar("O acesso mudou. Gere novamente a resolução.")
             periodo = f"{sigla} · {rodada.inicio[:16]} a {rodada.fim[:16]}"
-            N.enviar_arquivo(base.with_suffix(".xlsx"), f"Resolução de caixa · {periodo}")
-            N.enviar_arquivo(base.with_suffix(".pdf"), f"Pauta de revisão · {periodo}")
+            for extensao, titulo in ((".xlsx", "Resolução de caixa"), (".pdf", "Pauta de revisão")):
+                filtro = US.filtro_exportacao(chat)
+                if not US.pode_ver_demandas(chat, sigla) or filtro and any(
+                        not filtro(i.numero) or limpar_dados(vars(i), filtro) != vars(i) for i in rodada.itens):
+                    return N.enviar("O acesso mudou. Gere novamente a resolução.")
+                N.enviar_arquivo(base.with_suffix(extensao), f"{titulo} · {periodo}")
     except Exception as erro:
         N.evento("erro", onde="resolução de caixa", erro=repr(erro)[:200])
         return N.enviar("Não consegui concluir a resolução. Confira a coleta da caixa e tente novamente.")
@@ -156,7 +172,10 @@ def tratar(resto):
     if chat != N.CHAT_ID or not sessao or sessao[:2] != (token, sigla) or sessao[2] < time.monotonic():
         return N.enviar(expirou)
     rodada, aprovacoes = sessao[3:]
-    if ler(sei_unidades.raiz() / "estado/_ordem_conferida.json").get("em") != rodada.fim:
+    lista = _ultima_lista()
+    if lista is None:
+        return
+    if lista.get("em") != rodada.fim:
         return N.enviar(expirou)
     if acao == "notas":
         with _TRAVA:
