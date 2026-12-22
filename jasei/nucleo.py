@@ -142,7 +142,7 @@ TRIAGEM_NA_LEVE = True          # 2026-11-12.4: a verificação de 2 em 2 h faz 
 # Rotina noturna: varredura completa + análise + revisão das saídas (só aparece para o administrador)
 ROTINA_ATIVA = True
 ROTINA_HORA = "22:00"           # 2026-11-27.6 (dono): começa às 22h (era 00:00; passa por mais de uma janela de 5 h)…
-ROTINA_FIM = "06:00"            # …e trabalha até as 6h (para de pegar processo novo depois disso)
+ROTINA_FIM = "07:00"            # …e trabalha até as 7h (22/12/2026, dono; era 6h. Para de pegar processo novo depois disso)
 ROTINA_DIURNA_INICIO = "08:00"  # rotina diurna: fora da noturna, das 8h à meia-noite. Regras independentes:
 ROTINA_DIURNA_FIM = "21:59"     # 2026-10-30.1: de dia, nenhuma análise automática (só pedidos e a conferência leve).
 DIAS_PRIORIDADE_MEDIA = 500     # 2026-12-04 (dono): processos normais com >= 500 dias na unidade passam a prioridade média

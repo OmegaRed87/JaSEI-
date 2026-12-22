@@ -92,7 +92,7 @@ administrativo sem formação técnica: o administrativo entende sem dicionário
 | nível (admin, diretor, gerente, servidor, observador) | **nível de acesso**: Administrador, Diretor, Gerente, Servidor, Observador | Sem emoji no nome do nível. |
 | plano, cota, janela, teto, semana | **este pedido precisa esperar** | Ao administrador, informe conta, janela de 5 h, teto semanal de hoje e motivo, conforme os dados disponíveis. |
 | kill switch, finalizar tudo | **interromper tudo** (botão `🛑 Parar TUDO`) | Para todas as tarefas e trava o Já SEI! até liberar. |
-| rotina noturna | **rotina da noite** | Varredura completa e análises todas as noites, inclusive feriados. Começa às 22:00 e para de iniciar itens às 06:00. |
+| rotina noturna | **rotina da noite** | Varredura completa e análises todas as noites, inclusive feriados. Começa às 22:00 e para de iniciar itens às 07:00. |
 | Chrome, navegador do robô | **navegador do SEI** | O Chrome que o Já SEI! usa para ler o SEI. |
 | sessão do SEI | **login no SEI** | "O login no SEI caiu", não "a sessão expirou". |
 | Pergunte ao Já SEI! | **Pergunte ao Já SEI!** | Pergunta livre ao Já SEI! (normas, competências, processos). |

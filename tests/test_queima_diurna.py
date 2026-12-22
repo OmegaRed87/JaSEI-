@@ -106,7 +106,7 @@ class QueimaDiurnaTests(unittest.TestCase):
                 RT.laco_fundo()
 
     def test_horario_da_queima_e_tetos(self):
-        for hora, minuto, esperado in [(4, 59, {}), (5, 0, {}), (5, 59, {}), (6, 0, CONTAS),
+        for hora, minuto, esperado in [(4, 59, {}), (5, 0, {}), (6, 59, {}), (7, 0, CONTAS),
                                        (8, 0, CONTAS), (14, 59, CONTAS), (15, 0, {})]:
             with self.subTest(hora=hora, minuto=minuto):
                 self.agora = DIA.replace(hour=hora, minute=minuto)

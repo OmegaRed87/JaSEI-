@@ -295,7 +295,7 @@ def _e_analise_ia(e):
     return tipo.startswith("minuciosa_") and e.get("motor") not in ("gemini", "carrossel")
 
 
-NOITE_INICIO, NOITE_FIM = "22:00", "06:00"     # = N.ROTINA_HORA / N.ROTINA_FIM (sem importar o núcleo aqui)
+NOITE_INICIO, NOITE_FIM = "22:00", "07:00"     # = N.ROTINA_HORA / N.ROTINA_FIM (sem importar o núcleo aqui)
 NUMERO_PROC = re.compile(r"\d{2}\.\d{1,2}\.\d{9}-\d")
 
 

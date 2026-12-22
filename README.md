@@ -195,7 +195,7 @@ Os horários estão em `jasei/nucleo.py` (constantes no começo do arquivo; hor�
 
 | Quando | O que roda | Constante |
 |---|---|---|
-| Todas as noites, 22:00–06:00, inclusive feriados | A rotina percorre as quatro caixas e analisa novidades, pendências e saídas. Às 06:00 deixa de iniciar novos itens. | `ROTINA_DIAS`, `ROTINA_HORA`, `ROTINA_FIM`, `ROTINA_FERIADOS` |
+| Todas as noites, 22:00–07:00, inclusive feriados | A rotina percorre as quatro caixas e analisa novidades, pendências e saídas. Às 07:00 deixa de iniciar novos itens. | `ROTINA_DIAS`, `ROTINA_HORA`, `ROTINA_FIM`, `ROTINA_FERIADOS` |
 | Seg a sex, 07:15, 13:00 e 18:00 | Verificação dos processos acompanhados; avisa só se houver andamento novo. | `ACOMP_HORAS`, `ACOMP_DIAS` |
 | Dias úteis, 09:00, 11:00, 13:00, 15:00, 17:00 e 19:00 | Conferência leve (única varredura rápida agendada): lê a ordem de cada caixa e coleta só o que mudou; registra cada verificação em `caixa/<dia>/_movimentacoes.json`. Novos processos sem análise podem receber triagem inicial e seguir na fila da noite. O robô envia os cartões das chegadas. | `CONFERENCIA_LEVE_HORARIOS`, `TRIAGEM_NA_LEVE` |
 | Dias úteis, 06:00 | Relatório diário (mensagem; PDF sob pedido). Na segunda, cobre a sexta. | `RELATORIO_DIARIO_HORA` |
