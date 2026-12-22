@@ -34,6 +34,11 @@ class ListaCortada(unittest.TestCase):
         with self.assertRaisesRegex(c.ListaIncompleta, "li 100 de 346"):
             listar(UmaPagina(processos(100), 346))
 
+    def test_lista_cortada_tambem_guarda_a_tela(self):
+        with self.assertRaises(c.ListaIncompleta):
+            listar(UmaPagina(processos(100), 163))
+        self.assertTrue(list((self.base / "diagnostico").glob("lista_*_Recebidos.html")))
+
     def test_diferenca_pequena_durante_a_leitura_passa(self):
         self.assertEqual(len(listar(UmaPagina(processos(98), 100))), 98)
 

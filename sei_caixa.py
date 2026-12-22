@@ -701,7 +701,14 @@ JS_PAGINACAO = r"""(idTabela) => {
     };
     const selects = [...document.querySelectorAll('select')].filter(s =>
         s.options.length > 1 && [...s.options].every(o => /^\s*\d+\s*$/.test(o.text)) && dono(s) === t);
-    if (!selects.length) return null;
+    if (!selects.length) {
+        // 22/12/2026: com só duas páginas o SEI não mostra o seletor, apenas a seta da outra página.
+        const seta = qual => document.querySelector(['Superior', 'Inferior'].map(onde =>
+            'a#lnk' + idTabela.replace('tblProcessos', '') + qual + onde).join(', '));
+        const proxima = seta('ProximaPagina'), anterior = seta('PaginaAnterior');
+        if (!proxima === !anterior) return null;      // nenhuma: página única; as duas: há mais páginas do que sei ler
+        return {seletor: '#' + (proxima || anterior).id, total: 2, atual: proxima ? 0 : 1};
+    }
     const s = selects[0];
     if (!s.id) s.id = 'selPaginacao_' + idTabela;
     return {seletor: '#' + s.id, total: s.options.length, atual: s.selectedIndex};
@@ -736,8 +743,6 @@ async def conferir_total_da_lista(page, tabela, id_tabela, lidos, tem_paginas):
     except Exception:
         total = None
     total = total if type(total) is int else None
-    if total is not None and total - lidos > max(2, total * 0.02):    # a caixa pode mudar um pouco durante a leitura
-        raise ListaIncompleta(f"li {lidos} de {total} processos de {tabela} que o SEI informa")
     if not tem_paginas and lidos and lidos % PAGINA_CHEIA == 0:
         print(f"   {tabela}: página cheia e sem paginador (total no SEI: {total if total is not None else 'não informado'})")
         try:
@@ -747,13 +752,18 @@ async def conferir_total_da_lista(page, tabela, id_tabela, lidos, tem_paginas):
                            str(await avaliar(page, JS_MOLDURA_LISTA, id_tabela)))
         except Exception as e:
             print(f"      não guardei a tela da lista: {type(e).__name__}")
+    if total is not None and total - lidos > max(2, total * 0.02):    # a caixa pode mudar um pouco durante a leitura
+        raise ListaIncompleta(f"li {lidos} de {total} processos de {tabela} que o SEI informa")
 
 
 async def trocar_pagina(page, seletor, indice):
-    """Escolhe a página no seletor e espera o SEI recarregar a lista."""
+    """Escolhe a página no seletor (ou clica na seta, quando só há duas) e espera o SEI recarregar a lista."""
     try:
         async with page.expect_navigation(timeout=30000):
-            await page.locator(seletor).select_option(index=indice)
+            if seletor.startswith("#lnk"):
+                await page.locator(seletor).first.click(timeout=8000)
+            else:
+                await page.locator(seletor).select_option(index=indice)
     except Exception:
         pass          # se o SEI trocar a página sem recarregar, segue após a pausa
     await page.wait_for_load_state("load")

@@ -54,7 +54,36 @@ def listar(pg):
         return asyncio.run(c.listar_caixa(pg, {"alerta": None}, "Recebidos"))
 
 
+class DuasPaginas(PaginaFalsa):
+    """22/12/2026: com duas páginas o SEI não traz o seletor, só a seta da outra página (DIRPPO 163, GERAAM 132)."""
+
+    async def evaluate(self, js, arg=None):
+        r = await super().evaluate(js, arg)
+        if js is c.JS_PAGINACAO:
+            r["seletor"] = "#lnkRecebidosPaginaAnteriorSuperior" if self.atual else "#lnkRecebidosProximaPaginaSuperior"
+        return r
+
+    def locator(self, seletor):
+        pg = self
+
+        class Seta:
+            async def click(self, timeout=None):
+                pg.atual += 1 if "Proxima" in seletor else -1
+
+        class Loc:
+            first = Seta()
+        return Loc()
+
+
 class ListarCaixaTests(unittest.TestCase):
+    def test_duas_paginas_pela_seta(self):
+        for inicio in (0, 1):
+            with self.subTest(inicio=inicio):
+                pg = DuasPaginas([processos(100), processos(63, 100)])
+                pg.atual = inicio
+                self.assertEqual([x["numero"] for x in processos(163)], [x["numero"] for x in listar(pg)])
+                self.assertEqual(pg.atual, 0)
+
     def test_todas_as_paginas(self):
         pg = PaginaFalsa([processos(100), processos(100, 100), processos(30, 200)])
         self.assertEqual(230, len(listar(pg)))
