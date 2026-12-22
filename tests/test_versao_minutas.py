@@ -289,7 +289,7 @@ class ConfirmacaoEditor(unittest.IsolatedAsyncioTestCase):
         botao.is_visible = AsyncMock(return_value=True)
         editor.evaluate = AsyncMock(side_effect=ConnectionError("desconectado"))
         for falha in (None, ConnectionError("interrompido")):
-            with patch.object(P.asyncio, "sleep", AsyncMock()), patch.object(P, "clicar", AsyncMock(side_effect=falha)) as clique:
+            with patch.object(P.asyncio, "sleep", AsyncMock()), patch.object(P, "clicar_para_gravar", AsyncMock(side_effect=falha)) as clique:
                 ok, _ = await P.salvar_editor(editor)
                 self.assertFalse(ok)
                 clique.assert_awaited_once()

@@ -958,16 +958,55 @@ def _incluir_previa(digitos, linhas, teclado):
     estado = reg.get("estado")
     if estado == "previa":
         rev = reg["rev"]
-        linhas.insert(2, f"📂 Prévia automática R{rev} disponível para conferência.")
+        aviso = f"📂 Prévia automática R{rev} disponível para conferência."
+        abertas = reg.get("cotacoes")
+        if type(abertas) is int and abertas > 0:
+            aviso += " " + N.plural(abertas, "cotação aberta", "cotações abertas") + "."
+        linhas.insert(2, aviso)
         teclado.insert(0, [N.b(f"📂 Abrir prévia R{rev}", f"op:previa:{digitos}:{rev}")])
     elif estado == "pendente":
         linhas.insert(2, "⚠️ " + N.esc(reg.get("motivo") or "Faltam dados para montar a prévia."))
     elif estado == "executando":
-        linhas.insert(2, "⏳ Montagem automática em andamento.")
+        aviso = "⏳ Montagem automática em andamento."
+        if reg.get("progresso"):
+            aviso += " " + automatico.texto_progresso(reg["progresso"])
+        linhas.insert(2, aviso)
     elif estado in ("aguardando", "erro_temporario"):
-        linhas.insert(2, "⏳ A fila vai retomar a montagem automaticamente.")
+        aviso = reg.get("motivo") or ("Falha temporária na montagem." if estado == "erro_temporario"
+                                     else "Aguardando uma nova tentativa.")
+        quando = reg.get("retomar_em")
+        try:
+            hora = datetime.fromtimestamp(quando) if isinstance(quando, (int, float)) else None
+        except (OSError, OverflowError, ValueError):
+            hora = None
+        prazo = f"a partir de {hora:%d/%m às %H:%M}" if hora and hora > datetime.now() else "na próxima rodada livre"
+        linhas.insert(2, f"⏳ {N.esc(aviso)} A fila tentará de novo {prazo}.")
     elif estado == "falha":
         linhas.insert(2, "⚠️ A montagem parou após tentativas repetidas. Confira os arquivos e toque em Orçar.")
+    if reg.get("chave") and (estado == "previa" or reg.get("selo_levantamento")):
+        codigo, pendencias = automatico.medicoes_para_conferencia(digitos)
+        if pendencias:
+            legenda = N.plural(len(pendencias), "linha pendente", "linhas pendentes")
+            teclado.insert(int(estado == "previa"), [N.b(f"📋 Conferir levantamento · {legenda}",
+                                                        f"op:medicoes:{digitos}:{codigo}")])
+
+
+def _enviar_medicoes(digitos, codigo):
+    from jasei import orcamento_automatico as automatico
+    from sei_planilha_edificacao import relatorio_medicoes
+
+    if not _tem("orcamento") or not re.fullmatch(r"[0-9]{14}", digitos):
+        return
+    aviso = "O levantamento mudou ou está indisponível. Abra Orçar projeto novamente."
+    atual, pendencias = automatico.medicoes_para_conferencia(digitos)
+    if not pendencias or atual != codigo:
+        return N.enviar(aviso)
+    with tempfile.TemporaryDirectory() as tmp:
+        planilha = relatorio_medicoes(Path(tmp) / "Pendencias_do_levantamento.xlsx", pendencias)
+        if N.tarefa_interrompida() or automatico.medicoes_para_conferencia(digitos)[0] != codigo:
+            return N.enviar(aviso)
+        N.enviar_arquivo(planilha, f"📋 {numero_do_processo(digitos)} · Confira as medições na aba Pendências. "
+                         "Corrija o levantamento de origem antes de refazer o orçamento.")
 
 
 def _botao_modelo(digitos, infra):
@@ -2015,10 +2054,10 @@ def _grupos_civis(numero, pasta, servicos, catalogo, db, assinatura_catalogo, or
 
 
 def _revisao_civil(M, digitos, numero, fontes, modelos, est, *, validar_previa=None):
-    from jasei.orcamento_automatico import Pendente, verificar_disponibilidade
-    from sei_composicao_edificacao import incorporar_confirmada
+    from jasei.orcamento_automatico import MedicoesPendentes, Pendente, verificar_disponibilidade
+    from sei_composicao_edificacao import aplicar_metodos_demolicao, incorporar_confirmada
     from sei_levantamento_edificacao import transcrever_remanescentes, _FALTA_LEVANTAMENTO
-    from sei_planilha_edificacao import MODALIDADE, assinatura, montar_edificacao, servicos_de_apoio
+    from sei_planilha_edificacao import MODALIDADE, VERSAO_PLANILHA, assinatura, montar_edificacao, servicos_de_apoio
 
     if not AN.acesso_processo_avulso(numero):
         raise ValueError(AN.US.NEGADO_RESTRITO)
@@ -2039,15 +2078,29 @@ def _revisao_civil(M, digitos, numero, fontes, modelos, est, *, validar_previa=N
     if not info.get("obra"):
         info["obra"] = (f"Infraestrutura · {numero}" if escopo.get("infraestrutura")
                         else f"Edificação · {escopo['tipo']} · {numero}")
-    levantamento = transcrever_remanescentes(numero, fontes, trabalho, escopo=escopo)
+    if getattr(N.ATUAL, "orcamento_local", False) and any(
+            p.suffix.lower() not in {".csv", ".tsv", ".xls", ".xlsx", ".xlsm"} for p in fontes):
+        from sei_levantamento_edificacao import reler_transcricoes_salvas
+        levantamento = reler_transcricoes_salvas(numero, fontes, trabalho, escopo=escopo)
+    else:
+        levantamento = transcrever_remanescentes(numero, fontes, trabalho, escopo=escopo)
     if not levantamento.get("servicos"):
+        motivo = "Todos os serviços do levantamento ficaram pendentes. Confira as divergências no levantamento."
         if escopo.get("grupo"):
-            raise Pendente(f"Nenhum quantitativo confirmado no grupo solicitado: {escopo['grupo']}. Confira o nome e a medição.")
-        if any(isinstance(p, dict) for p in levantamento.get("pendencias", [])):
+            motivo = f"Nenhum quantitativo confirmado no grupo solicitado: {escopo['grupo']}. Confira o nome e a medição."
+        pendencias = [p for p in levantamento.get("pendencias", []) if isinstance(p, dict)]
+        if pendencias:
             relatorio = trabalho / "levantamento.json"
             if not validar_previa and relatorio.is_file():
-                N.enviar_arquivo(relatorio, f"📎 {numero} · Serviços pendentes e divergências do levantamento")
-            raise Pendente("Todos os serviços do levantamento ficaram pendentes. Confira as divergências no levantamento.")
+                with tempfile.TemporaryDirectory() as tmp:
+                    if any(p.get("origem") for p in pendencias):
+                        from sei_planilha_edificacao import relatorio_medicoes
+                        relatorio = relatorio_medicoes(Path(tmp) / "Pendencias_do_levantamento.xlsx", pendencias)
+                    if not N.tarefa_interrompida() and AN.acesso_processo_avulso(numero):
+                        N.enviar_arquivo(relatorio, f"📎 {numero} · Serviços pendentes e divergências do levantamento")
+            raise MedicoesPendentes(motivo, levantamento)
+        if escopo.get("grupo"):
+            raise Pendente(motivo)
         raise Pendente(_FALTA_LEVANTAMENTO if escopo["saldo"] else "Faltam quantitativos da intervenção solicitada.")
     verificar_disponibilidade()
     apoios, _ = servicos_de_apoio(info)
@@ -2059,6 +2112,7 @@ def _revisao_civil(M, digitos, numero, fontes, modelos, est, *, validar_previa=N
         catalogo, db, bdi, insumos = _insumos_civis(modelos, info)
         grupos = _grupos_civis(numero, trabalho, servicos, catalogo, db,
                                insumos.get("catalogo") or _hash_arquivo(catalogo, n=40), info["origem_recurso"])
+        aplicar_metodos_demolicao(grupos, info, catalogo)
     info.update({k: insumos.get(k) for k in ("mes_planilha", "decisoes_edicao", "pendencias_edicao", "encargos")})
     if est.get("_escopo_civil"):
         leitura = dict(est)
@@ -2066,7 +2120,8 @@ def _revisao_civil(M, digitos, numero, fontes, modelos, est, *, validar_previa=N
             raise ValueError("A demanda ou a lista de documentos mudou durante a montagem. Gere uma nova prévia.")
     if hashes != {str(p): _hash_arquivo(p, n=40) for p in fontes}:
         raise ValueError("As fontes do levantamento mudaram durante o orçamento.")
-    ass = assinatura([VERSAO_REGRAS_MONTAGEM, hashes, comando_lev, info, db, bdi, insumos, levantamento, grupos])
+    ass = assinatura([VERSAO_REGRAS_MONTAGEM, VERSAO_PLANILHA, hashes, comando_lev, info, db, bdi, insumos,
+                      levantamento, grupos])
     rev = est.get("rev") or 0
     atual = _resultado_montado(M, pasta / f"R{rev}", rev)
     if N.tarefa_interrompida() or not AN.acesso_processo_avulso(numero):
@@ -2799,7 +2854,23 @@ def _decididos(digitos):
         r = json.loads((M.pasta_obra(digitos) / f"R{rev}" / "resultado.json").read_text(encoding="utf-8"))
     except (OSError, ValueError):
         return rev, []
-    return rev, sorted(r.get("decididos") or [], key=lambda d: (-(d.get("rs") or 0), d["id"]))
+    itens = r.get("decididos") or []
+    anteriores = [d for d in itens if d["id"].startswith("levantamento-") and not d.get("base_levantamento")]
+    if anteriores:
+        # Em uma revisão anterior à inclusão da base, use a cópia publicada com ela.
+        from sei_planilha_edificacao import bases_levantamento
+        levantamento = _ler_json_orcamento(M.pasta_obra(digitos) / f"R{rev}" / "levantamento.json")
+        bases = bases_levantamento(levantamento, r)
+        for item in anteriores:
+            if item["id"] in bases:
+                item["base_levantamento"] = bases[item["id"]]
+    if any(d.get("alternativas_sinapi") for d in itens):
+        from sei_composicao_edificacao import base_metodo, metodos_demolicao
+        for item in itens:
+            if metodos_demolicao(item):
+                item["base_metodo"] = base_metodo(item, r)
+                item["_revisao_lista"] = rev
+    return rev, sorted(itens, key=lambda d: (-(d.get("rs") or 0), d["id"]))
 
 
 def _decisao_atual(it, decisoes):
@@ -2811,6 +2882,14 @@ def _decisao_atual(it, decisoes):
                   and all(x.get(k) == it.get(k) for k in ("rev", "decisao", "justificativa", "quando"))), None)
     if d and it["id"] == "matriz-riscos" and d.get("documentos_matriz") != it.get("documentos_matriz"):
         return None, False
+    if d and it["id"].startswith("levantamento-") and d.get("base_levantamento") != it.get("base_levantamento"):
+        return None, False
+    if d and (it.get("base_metodo") or d.get("base_metodo") or d.get("codigo_metodo")):
+        if d.get("base_metodo") != it.get("base_metodo"):
+            return None, False
+        if (d.get("codigo_metodo") and d.get("rev") != it.get("_revisao_lista")
+                and d["codigo_metodo"] != it.get("metodo_aplicado")):
+            return None, False
     ant, v = (d or {}).get("valor_robo"), it.get("valor")
     if d and isinstance(ant, (int, float)) and isinstance(v, (int, float)) and M.diverge(ant, v):
         return None, True
@@ -2849,8 +2928,7 @@ def lista_decisoes(digitos, pagina=1, msg_id=None):
     pagina = min(max(pagina, 1), paginas)
     l = [f"🧑‍💼 <b>Decisões do orçamentista</b> · R{rev} · processo {N.esc(numero_do_processo(digitos))}",
          "",
-         "Calculei estes itens sem todos os dados no projeto. Decida cada um: manter, retirar ou alterar o valor. "
-         "O maior valor em R$ vem primeiro.",
+         "Abra cada item para conferir a origem e as opções disponíveis. Os maiores valores vêm primeiro.",
          f"⏳ {a_decidir} a decidir · decididos: {len(itens) - a_decidir} de {len(itens)}"]
     if voltaram:
         l.append(f"⚠️ {N.plural(voltaram, 'item voltou', 'itens voltaram')} a decidir: o valor que calculei mudou mais "
@@ -2864,8 +2942,13 @@ def lista_decisoes(digitos, pagina=1, msg_id=None):
     for i in range(ini, min(ini + POR_PAGINA_DECISOES, len(itens))):
         d, mudou = atuais[i]
         marca = "⚠️" if mudou else MARCA_DECISAO.get((d or {}).get("decisao"), "⏳")
-        itens_b.append(N.b(f"{marca} {_brl(itens[i].get('rs'))} · {itens[i]['descricao'][:45]}",
-                           f"od:it:{digitos}:{rev}:{i}"))
+        item = itens[i]
+        rotulo = _brl(item.get("rs"))
+        if item["id"].startswith("levantamento-"):
+            rotulo = "Medição " + item["id"].removeprefix("levantamento-")[:23]
+        elif item.get("base_metodo"):
+            rotulo = f"SINAPI {d['codigo_metodo']}" if d and d.get("codigo_metodo") else "Método"
+        itens_b.append(N.b(f"{marca} {rotulo} · {item['descricao'][:45]}", f"od:it:{digitos}:{rev}:{i}"))
     teclado = [[x] for x in itens_b]                     # um por fileira: valor + descrição legíveis
     if paginas > 1:
         teclado.append([N.b("◀️ Primeira", f"od:lst:{digitos}:1"),
@@ -2889,6 +2972,12 @@ def tela_item_decisao(digitos, rev, i, msg_id=None, aviso=""):
         return
     d, mudou = _decisao_atual(it, M.estado_obra(digitos).get("decisoes") or [])
     origem = it.get("origem") or ""
+    from sei_composicao_edificacao import metodos_demolicao
+    metodos = metodos_demolicao(it)
+    levantamento = it["id"].startswith("levantamento-") and not it.get("servico_id")
+    if levantamento:
+        from sei_planilha_edificacao import origem_levantamento
+        origem = origem_levantamento(origem)
     for prefixo, rotulo in (("premissa declarada —", "📌 Premissa (adotei sem dado do projeto):"),
                             ("sugestão do robô —", "ℹ️ Sugestão minha:")):
         if origem.startswith(prefixo):
@@ -2897,9 +2986,19 @@ def tela_item_decisao(digitos, rev, i, msg_id=None, aviso=""):
     else:
         origem = f"De onde veio: {origem}"
     _, itens = _decididos(digitos)
-    l = [f"🧑‍💼 <b>{N.esc(it['descricao'])}</b>", f"Item {i + 1} de {len(itens)} · R{rev}", "",
-         f"Valor que calculei: <b>{_num_br(it.get('valor'))} {N.esc(it.get('unidade') or '')}</b>",
-         f"Peso no orçamento onerado: <b>{_brl(it.get('rs'))}</b>", N.esc(origem[:900]), ""]
+    l = [f"🧑‍💼 <b>{N.esc(it['descricao'][:720])}</b>", f"Item {i + 1} de {len(itens)} · R{rev}", ""]
+    if levantamento:
+        l.extend([N.esc(str(it.get("motivo") or "Confira a medição no projeto.")[:600]), N.esc(origem[:900]), "",
+                  "Para incluir o serviço, corrija o levantamento e refaça o orçamento. "
+                  "Se a linha estiver fora do escopo, use Retirar e justifique.", ""])
+    else:
+        l.extend([f"Valor que calculei: <b>{_num_br(it.get('valor'))} {N.esc(it.get('unidade') or '')}</b>",
+                  f"Peso no orçamento onerado: <b>{_brl(it.get('rs'))}</b>", N.esc(origem[:900]), ""])
+    if metodos:
+        l.append("Escolha somente se o método e a destinação do material estiverem definidos no projeto.")
+        for codigo, opcao in metodos.items():
+            l.append(f"• <b>SINAPI {codigo}</b> · {N.esc(opcao['descricao'][:170])}")
+        l.append("")
     if mudou:
         l.append("⚠️ O valor que calculei mudou mais de 2 % desde a decisão anterior. Decida de novo.")
     if d:
@@ -2909,12 +3008,14 @@ def tela_item_decisao(digitos, rev, i, msg_id=None, aviso=""):
     if aviso:
         l.append(aviso)
     a = f"{digitos}:{rev}:{i}"
-    acoes = [N.b("✅ Manter", f"od:m:{a}")]
+    acoes = ([N.b("📐 Conferir projeto", f"op:ini:{digitos}")] if levantamento or metodos
+             else [N.b("✅ Manter", f"od:m:{a}")])
     if not it["id"].startswith(("norma:", "edicao-")):
         acoes.append(N.b("✖️ Retirar", f"od:r:{a}"))
-        if it.get("tipo_normativo") != "adequacao_fonte":
+        if not levantamento and not metodos and it.get("tipo_normativo") != "adequacao_fonte":
             acoes.append(N.b("✏️ Alterar", f"od:a:{a}"))
-    teclado = [acoes]
+    teclado = [[N.b(f"📋 Conferir SINAPI {codigo}", f"od:sin:{a}:{codigo}")] for codigo in metodos]
+    teclado.append(acoes)
     if d and d["decisao"] == "manter" and not d.get("justificativa"):
         teclado.append([N.b("💬 Motivo", f"od:j:{a}")])
     teclado.append([N.b("◀️ Voltar", f"od:lst:{digitos}:{i // POR_PAGINA_DECISOES + 1}"), N.b("🏠 Início", "aj:inicio")])
@@ -2931,8 +3032,15 @@ def _exige_motivo_tecnico(item):
             or item.get("tipo_normativo") == "adequacao_fonte")
 
 
-def gravar_decisao(digitos, it, rev, decisao, novo_valor=None, justificativa=""):
+def _pode_decidir():
+    # A resposta escrita pode chegar até meia hora depois de o botão ser exibido.
+    return _tem("orcamento") and US.permitido(US.nivel_de(N.chat_atual()), botao="od:m:")
+
+
+def gravar_decisao(digitos, it, rev, decisao, novo_valor=None, justificativa="", *, codigo_metodo=None):
     """Grava (ou troca) a decisão do item em estado_obra. Devolve o texto do problema, ou "" se gravou."""
+    if not _pode_decidir():
+        return "sem permissão para decidir neste orçamento"
     M = _montagem()
     try:
         rev = int(rev)
@@ -2962,6 +3070,21 @@ def gravar_decisao(digitos, it, rev, decisao, novo_valor=None, justificativa="")
                 d["novo_valor"] = valor
             r = _ler_json_orcamento(M.pasta_obra(digitos) / f"R{rev}" / "resultado.json")
             item_atual = next(item for item in itens if item["id"] == it["id"])
+            if item_atual.get("base_levantamento"):
+                d["base_levantamento"] = item_atual["base_levantamento"]
+            if item_atual.get("base_metodo") or codigo_metodo is not None:
+                from sei_composicao_edificacao import metodos_demolicao
+                metodos = metodos_demolicao(item_atual)
+                if not metodos or not AN.acesso_processo_avulso(numero_do_processo(digitos)):
+                    return "o método não está disponível nesta revisão"
+                d["base_metodo"] = item_atual["base_metodo"]
+                if decisao != "retirar" or codigo_metodo is not None:
+                    if decisao != "manter" or codigo_metodo not in metodos:
+                        return "escolha uma das composições da revisão ou confira o levantamento"
+                    if not d["justificativa"]:
+                        return "informe a justificativa técnica do método escolhido"
+                    d["codigo_metodo"] = codigo_metodo
+                    d["justificativa"] = f"SINAPI {codigo_metodo} · {d['justificativa']}"
             if it["id"] in {"art-orcamento", "matriz-riscos", "recurso-misto"}:
                 if decisao != "manter" or not d["justificativa"]:
                     return "use Manter e informe o documento ou a providência adotada"
@@ -2975,7 +3098,8 @@ def gravar_decisao(digitos, it, rev, decisao, novo_valor=None, justificativa="")
                     or it["id"].startswith("bdi-") or item_atual.get("tipo_normativo") == "fonte_fora_da_ordem"):
                 return "resolva a pendência na fonte, em Dados da obra ou na devolução da planilha"
             if any(all(x.get(k) == d.get(k) for k in (
-                    "id", "decisao", "novo_valor", "justificativa", "rev", "documentos_matriz"))
+                    "id", "decisao", "novo_valor", "justificativa", "rev", "documentos_matriz", "base_levantamento",
+                    "base_metodo", "codigo_metodo"))
                    for x in est.get("decisoes") or []):
                 return ""
         elif _exige_motivo_tecnico(it) and (decisao != "manter" or not d["justificativa"]):
@@ -2994,10 +3118,27 @@ def pedir_texto_decisao(digitos, rev, i, modo):
     it = _item_da_lista(digitos, rev, i)
     if not it:
         return
+    opcao = None
+    if modo.startswith("sin-"):
+        from sei_composicao_edificacao import metodos_demolicao
+        opcao = metodos_demolicao(it).get(modo[4:])
+        if not opcao or not _pode_decidir() or not AN.acesso_processo_avulso(numero_do_processo(digitos)):
+            return N.enviar("A composição não está disponível. Confira a revisão atual.")
     N.ESPERAS[N.chat_atual()] = {"acao": "orc_decisao", "extra": f"{digitos}:{rev}:{modo}:{it['id']}",
                              "ate": time.time() + 1800, "unidade": sei_unidades.ativa()}
-    titulo = N.esc(it["descricao"])
-    if modo == "r":
+    titulo = N.esc(it["descricao"][:720])
+    if opcao:
+        texto = (f"📋 <b>SINAPI {opcao['codigo']} · {N.esc(opcao['mes'])}</b>\n{titulo}\n\n"
+                 f"{N.esc(opcao['descricao'])}\n\n"
+                 "Para confirmar, informe o documento ou a orientação técnica que define o método e o "
+                 "reaproveitamento. Confira também o que está incluído na remoção. "
+                 "Se faltar essa definição, escreva cancelar para sair sem mudar a decisão.")
+    elif modo == "r" and it["id"].startswith("levantamento-"):
+        from sei_planilha_edificacao import origem_levantamento
+        local = N.esc(origem_levantamento(it.get("origem"))[:900])
+        texto = (f"✖️ <b>Retirar do levantamento</b>\n{titulo}\n{local}\n\n"
+                 "A medição ainda está pendente. Informe por que esta linha deve ficar fora do orçamento.")
+    elif modo == "r":
         texto = (f"✖️ <b>Retirar do orçamento</b>\n{titulo}\n\nO item fica com zero na planilha; as fórmulas não mudam.\n"
                  "Mande a justificativa: por que o item sai. Sem ela, não gravo.")
     elif modo == "a":
@@ -3010,6 +3151,8 @@ def pedir_texto_decisao(digitos, rev, i, modo):
 
 
 def responder_decisao(extra, texto):
+    if not _pode_decidir():
+        return N.enviar("Sem permissão para decidir neste orçamento. A resposta foi descartada.")
     digitos, rev, modo, id_ = extra.split(":", 3)
     _, itens = _decididos(digitos)
     i = next((k for k, it in enumerate(itens) if it["id"] == id_), None)
@@ -3017,6 +3160,9 @@ def responder_decisao(extra, texto):
     if not it:
         return
     texto = texto.strip()
+    if modo.startswith("sin-") and texto.casefold() in ("cancelar", "/cancelar", "❌ cancelar", "não", "nao"):
+        N.enviar("Escolha cancelada. A decisão anterior foi preservada.")
+        return
     if modo == "a":
         valor, _, just = texto.partition(";")
         valor, just = valor.strip(), just.strip()
@@ -3028,6 +3174,8 @@ def responder_decisao(extra, texto):
                         f"Exemplo: {EXEMPLO_ALTERAR}")
         else:
             problema = gravar_decisao(digitos, it, rev, "alterar", valor, just)
+    elif modo.startswith("sin-"):
+        problema = gravar_decisao(digitos, it, rev, "manter", justificativa=texto, codigo_metodo=modo[4:])
     elif modo == "r":
         problema = ("falta a justificativa. Escreva por que o item sai do orçamento e mande de novo." if not texto
                     else gravar_decisao(digitos, it, rev, "retirar", None, texto))
@@ -3370,6 +3518,9 @@ def tratar_botao_orcar(acao, resto, msg_id, *, processo=""):
     elif acao == "op" and sub == "previa" and len(partes) == 3:
         if re.fullmatch(r"[0-9]{14}", digitos) and re.fullmatch(r"[1-9][0-9]{0,6}", partes[2]):
             N.em_thread(abrir_previa, digitos, int(partes[2]))
+    elif acao == "op" and sub == "medicoes" and len(partes) == 3:
+        if re.fullmatch(r"[0-9]{14}", digitos) and re.fullmatch(r"[0-9a-f]{20}", partes[2]):
+            N.em_thread(_enviar_medicoes, digitos, partes[2])
     elif acao == "op" and sub == "ok":
         N.editar(msg_id, "⏳ Orçando o projeto…")
         N.em_thread(orcar_projeto, digitos)
@@ -3462,6 +3613,10 @@ def tratar_botao_orcar(acao, resto, msg_id, *, processo=""):
             return
         N.editar(msg_id, "📎 Conferindo a versão final e juntando ao SEI…")
         N.em_thread(juntar_ao_sei, digitos, partes[2])
+    elif acao == "od" and sub == "sin" and len(partes) == 5:
+        if (re.fullmatch(r"[0-9]{14}", digitos) and re.fullmatch(r"[1-9][0-9]{0,6}", partes[2])
+                and re.fullmatch(r"[0-9]{1,7}", partes[3]) and re.fullmatch(r"[0-9]{1,12}", partes[4])):
+            pedir_texto_decisao(digitos, partes[2], int(partes[3]), "sin-" + partes[4])
     elif acao == "od" and sub == "lst":
         lista_decisoes(digitos, int(partes[2]) if len(partes) > 2 and partes[2].isdigit() else 1, msg_id)
     elif acao == "od" and sub in ("it", "m", "r", "a", "j") and len(partes) >= 4 and partes[3].isdigit():

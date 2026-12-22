@@ -152,7 +152,7 @@ SO_ADMIN = {"/varrer", "/tokens", "/domteste", "/agy", "/usuarios", "/convidar",
 BOTOES_COMPLETO = ("anl:", "var:", "nv:", "ok:", "cf:", "da:", "ca:", "am:", "ao:", "aq:", "aqm:", "aqe:", "ask:analisar", "rv:", "pq:", "sg:", "sk:",
                    "rd:", "rt:", "ro:", "mg:", "mj:", "ma:", "mu:", "mx:", "mxs:", "mt:", "mf:", "mm:", "mc:", "mcx:", "mcf:", "px:", "go:minutas", "pz:", "gs:", "ge:", "gr:", "gu:", "gob:", "pt:", "pp:", "pn:", "pnx:", "pa:", "ps:", "ar:", "cc:", "mdc:", "dmr:",
                    "lp:", "lm:", "lq:", "lx:", "op:", "pj:", "pjs:", "pjn:", "pjo:", "pjd:",
-                   "od:m:", "od:r:", "od:a:", "od:j:", "od:gen:")   # 🧑‍💼 decidir: quem orça; a lista (od:lst, od:it) é aberta
+                   "od:m:", "od:r:", "od:a:", "od:j:", "od:sin:", "od:gen:")   # 🧑‍💼 decidir: quem orça; a lista (od:lst, od:it) é aberta
 # Escrever no SEI (criar rascunho, preparar envio) e abrir o Chrome: só você.
 # comparação entre servidores: só o administrador. 📊 Estatísticas (aj:estatisticas, md:, du:, go:meudes) é de todos com caixa (30/11)
 BOTOES_DESEMPENHO = ("ds:", "dp:", "dr:", "dq:", "go:desempenho", "aj:desempenho")
@@ -364,6 +364,10 @@ def ferramenta_bloqueada(botao):
 
 
 def permitido(nivel, comando="", texto="", botao=""):
+    if comando == "/resolver_caixa" or botao.startswith("rc:"):
+        if botao.startswith("rc:") and botao != "rc:abrir" and not botao.startswith("rc:gerar:"):
+            return N.chat_atual() == N.CHAT_ID
+        return pode_ver_demandas(N.chat_atual(), sei_unidades.ativa())
     if botao.startswith("dsv:"):
         return pode_ver_demandas(N.chat_atual(), sei_unidades.ativa())
     if botao.startswith("jtd:"):                # 🔗 juntada (17/12/2026)

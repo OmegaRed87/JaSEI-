@@ -50,6 +50,7 @@ class Navegador(unittest.IsolatedAsyncioTestCase):
         self.arquivos = self.mock_async(P.sei_caixa, "listar_documentos", ("123", [self.doc]))
         self.campos = self.mock_async(P, "achar_em_quadros")
         self.cliques = self.mock_async(P, "clicar")
+        self.enterContext(patch.object(P, "clicar_para_gravar", self.cliques))
         self.procurar = self.mock_async(P, "procurar")
 
     def mock_async(self, obj, nome, retorno=None):

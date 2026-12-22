@@ -52,14 +52,17 @@ def _confirmar_ocioso(raiz):
         raise RuntimeError("O Já SEI! está ocupado. Para preservar a tarefa, tente de novo quando estiver livre.")
 
 
-def ativar(raiz, fila):
+def ativar(raiz, fila, *, recarregar=False):
     """Ação avulsa do operador. Só retorna sucesso com registro do próprio processo do serviço."""
     if not fila.habilitado():
         raise RuntimeError("A fila está pausada ou indisponível na GERCON.")
+    versao = fila.N.VERSAO if recarregar else None
+    if recarregar and not versao:
+        raise RuntimeError("A versão instalada não está identificada. Confira VERSAO.txt.")
     estado, anterior = _estado_systemd(raiz)
     registro, recente = fila.atividade_servico()
     if estado == "active" and anterior:
-        if recente and registro.get("pid") == anterior:
+        if recente and registro.get("pid") == anterior and (not recarregar or registro.get("versao") == versao):
             return "A fila de orçamentos já está ativa no Já SEI!."
         if registro.get("pid") == anterior and registro.get("em_curso"):
             raise RuntimeError("O serviço registra um orçamento em andamento. Consulte /status.")
@@ -76,6 +79,8 @@ def ativar(raiz, fila):
         if recente and registro.get("pid") and registro["pid"] != anterior:
             estado, atual = _estado_systemd(raiz)
             if estado == "active" and atual == registro["pid"]:
+                if recarregar and registro.get("versao") != versao:
+                    raise RuntimeError("O serviço voltou com outra versão. Confira o diagnóstico da fila.")
                 return "O Já SEI! iniciou a fila de orçamentos da GERCON."
         time.sleep(1)
     raise RuntimeError("O systemd aceitou o comando. A fila ainda não confirmou a partida. Use --verificar-servico.")
@@ -91,15 +96,27 @@ def diagnostico():
     from jasei import orcamento_automatico as A
 
     estados = Counter()
+    conferencias = Counter()
     pastas = R.pastas_da_caixa()
     for pasta in pastas:
         try:
             caso = A._candidata(pasta)
             if caso:
-                reg = A.registro(A.so_digitos(caso["numero"]))
+                dig = A.so_digitos(caso["numero"])
+                reg = A.registro(dig)
                 situacao = reg.get("estado", "novo") if reg.get("chave") == caso["chave"] else "novo"
-                if situacao == "previa" and A._precisa(caso, reg):
-                    situacao = "reconferir"
+                if situacao == "previa":
+                    r = A.previa_vigente(dig, reg.get("rev"))
+                    if not r:
+                        situacao = "reconferir"
+                    else:
+                        conferencias.update({
+                            "com_impedimentos": int(bool(M.impedimentos_juntada(r))),
+                            "cotacoes_abertas": r.get("cotacoes_abertas") or 0,
+                            "linhas_de_medicao_pendentes": sum(
+                                d["id"].startswith("levantamento-") and d.get("decisao") == "a decidir"
+                                for d in r.get("decididos") or []),
+                        })
                 estados[situacao] += 1
         except (OSError, ValueError, TypeError, KeyError):
             estados["erro_leitura"] += 1
@@ -109,7 +126,9 @@ def diagnostico():
     return {
         "habilitado": A.habilitado(), "registro_recente_do_servico": recente, "resumo": A.resumo_servico(),
         "servico": servico, "ultima_passagem_local": A._ler(fila / "_local.json"),
+        "versao_instalada": A.N.VERSAO, "versao_do_servico": servico.get("versao") if recente else None,
         "processos_na_caixa": len(pastas), "elegiveis_por_estado": dict(estados),
+        "conferencia_das_previas": dict(conferencias),
         "indices_locais": {f: max(T.meses_no_indice(f), default=None) for f in fontes},
         "modelos_infra": sorted(M.modelos_da_obra(U.raiz() / "modelos" / "gercon" / "orcamento")),
         "bdi_civil": any((Path.home() / "40_Tabelas Atuais" / "11-BDI CIVIL").rglob("*.xlsx")),
@@ -126,6 +145,9 @@ def main():
     operacao.add_argument("--ativar", action="store_true",
                           help="Inicia o serviço ou reinicia o bot ocioso e verifica se a fila subiu. "
                                "O bot envia o aviso habitual de inicialização.")
+    operacao.add_argument("--recarregar", action="store_true",
+                          help="Carrega a versão instalada se o bot estiver ocioso e ainda usar outra versão. "
+                               "O reinício emite o aviso habitual do Já SEI!.")
     parser.add_argument("--verificar-servico", action="store_true",
                         help="Retorna código 3 se a fila estiver pausada ou sem registro recente do bot.")
     args = parser.parse_args()
@@ -135,9 +157,9 @@ def main():
 
     comandos.carregar_kill()
     with U.usar("GERCON"):
-        if args.ativar:
+        if args.ativar or args.recarregar:
             try:
-                print(ativar(U.BASE, A), file=sys.stderr)
+                print(ativar(U.BASE, A, recarregar=args.recarregar), file=sys.stderr)
             except (RuntimeError, OSError, ValueError, subprocess.TimeoutExpired) as erro:
                 print(f"Não foi possível confirmar a ativação. {erro}", file=sys.stderr)
                 return 3

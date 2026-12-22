@@ -10,7 +10,7 @@ import sei_dom as dm
 
 class RoteiroDiarioTests(unittest.TestCase):
     def test_roteiro_igual_ao_rascunho(self):
-        rascunho = Path("/home/gustavo/sei_coleta/docs/superpowers/specs/2026-12-09-roteiro-diario-rascunho.md")
+        rascunho = Path(__file__).resolve().parents[1] / "docs/superpowers/specs/2026-12-09-roteiro-diario-rascunho.md"
         bloco = rascunho.read_text(encoding="utf-8").split("--- início ---\n", 1)[1].split("\n--- fim ---", 1)[0]
         bloco = bloco.strip()
         self.assertEqual(dm.roteiro_diario("padrao"), bloco)

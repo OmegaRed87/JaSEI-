@@ -397,6 +397,51 @@ class QueimaDiurnaTests(unittest.TestCase):
         decidir.assert_not_called()
         self.assertEqual(AN.ler_fila_da_noite(), {})
 
+    def test_lacuna_sem_solucao_nao_repete_a_analise_no_mesmo_dia(self):
+        # 21/12/2026: um despacho sem acesso deixava a leitura parcial e a queima refez a análise 13 vezes.
+        pasta = self.coletado(NUMERO)
+        AN.guardar_para_a_noite([NUMERO])
+        self.leitura("conta1")
+
+        def analisar(numero, **kwargs):
+            N._gravar_json_atomico(pasta / "analise.json", cartao(
+                pedido="Analisar o projeto", profundidade="completa",
+                cobertura={"documentos_total": 2, "documentos_lidos": 1, "pranchas_total": 0, "pranchas_conferidas": 0, "nao_lidos": [
+                    {"documento": "Despacho 1", "motivo": "sem acesso"}]}))
+            os.utime(pasta / "analise.json", (self.agora.timestamp(),) * 2)
+            return True, ""
+
+        self.trocar(piloto, "no_piloto", side_effect=lambda t: t != "pedido_curto")
+        analises = self.trocar(AN, "analisar_processo_agora", side_effect=analisar)
+        self.trocar(RT, "candidatos_minuciosa", return_value=[])
+        for _ in range(3):
+            self.passagem()
+            self.agora += timedelta(minutes=5)
+        self.assertEqual(analises.call_count, 1)
+        self.assertEqual(AN.pendentes_da_noite(), {})
+        AN.guardar_para_a_noite([NUMERO])           # movimentação nova reabre o processo
+        self.assertIn(NUMERO, AN.pendentes_da_noite())
+
+    def test_lacuna_so_reabre_com_documento_novo_e_aprofundada_pela_metade_continua(self):
+        pasta = self.coletado(NUMERO, documentos=[{"id": "1", "versao_texto": "a"}])
+        inscricao = AN.guardar_para_a_noite([NUMERO])[NUMERO]
+        lacuna = {"documentos_total": 2, "documentos_lidos": 1, "pranchas_total": 0, "pranchas_conferidas": 0,
+                  "nao_lidos": [{"documento": "Despacho 1", "motivo": "sem acesso"}]}
+
+        def atende(**campos):
+            N._gravar_json_atomico(pasta / "analise.json", cartao(
+                pedido="Analisar o projeto", cobertura=lacuna, versoes_texto={"1": "a"}, **campos))
+            os.utime(pasta / "analise.json", (self.agora.timestamp(),) * 2)
+            return AN._fila_noite_validada(NUMERO, inscricao)
+
+        self.assertFalse(atende(profundidade="minuciosa parcial"))
+        self.assertFalse(atende(profundidade="triagem"))
+        self.assertTrue(atende(profundidade="completa"))
+        self.assertTrue(atende(profundidade="minuciosa"))
+        N._gravar_json_atomico(pasta / "dados.json", {"numero": NUMERO, "em_caixa": True, "documentos": [
+            {"id": "1", "versao_texto": "a"}, {"id": "2", "versao_texto": "b"}]})
+        self.assertFalse(AN._fila_noite_validada(NUMERO, inscricao))
+
     def test_reinscricao_atualiza_so_a_entrada_ja_atendida(self):
         pasta = self.coletado(NUMERO)
         outra = self.coletado(OUTRO)

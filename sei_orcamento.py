@@ -794,13 +794,15 @@ def outra_referencia(tabela, cod, desc, un, unit, oficiais, regime, declarados, 
 def simular_revisao(res, novos, saida=None):
     """📈 Revisão R+1 (atualização de data-base): reprecifica os itens SINAPI/SICRO/GOINFRA pela tabela nova
     (novos = {"SINAPI": índice com _mes, "SICRO": …, "GOINFRA": …}), mantendo quantidade, BDI e ICMS de cada item.
-    Composições próprias, ANP, cotações e o que não tem tabela nova ficam com o preço atual ("não atualizado").
+    Composições próprias, ANP, cotações e o que não tem tabela nova, preço ou quantidade ficam com o preço atual ("não atualizado").
     Devolve {"total_atual", "total_novo", "atualizados", "mantidos", "itens"}; com saida, grava o comparativo .xlsx."""
     linhas, tot_a, tot_n, atual, mantido = [], 0.0, 0.0, 0, 0
     for it in res.get("lista", []):
         if it["parcial"] is None:
             continue
         ofic = oficial_do_item(novos, it["tabela"], it["codigo"], res.get("regime", "onerado")) if it["codigo"] else None
+        if ofic and not (it["quant"] and ofic[0][0] and ofic[0][0] > 0):
+            ofic = None                      # sem quantidade ou sem preço na tabela: mantém o parcial, não zera
         novo_unit = r2(ofic[0][0]) if ofic else it["unit"]       # GOINFRA serviço: já sem BDI
         mult = (it["dt"] if it.get("usa_dt", True) and it["dt"] and it["dt"] > 0 else 1) * (it["quant"] or 0)
         novo_parc = r2(mult * r2(novo_unit * it["fator"])) if ofic else it["parcial"]
@@ -853,7 +855,7 @@ def texto_revisao(r, meses):
     h = lambda t: str(t).replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
     linhas = [f"📊 <b>Simulação da revisão (data-base nova: {h(meses)})</b>", "",
               f"🔄 Itens reprecificados: {r['atualizados']}",
-              f"📌 Mantidos (composição própria, ANP, cotação ou sem tabela nova): {r['mantidos']}",
+              f"📌 Mantidos (composição própria, ANP, cotação, sem tabela nova, sem preço ou sem quantidade): {r['mantidos']}",
               f"💰 Abas de serviço: {brl(r['total_atual'])} → <b>{brl(r['total_novo'])}</b> ({'+' if var >= 0 else ''}"
               f"{brl(var)}, {pct:+.2%})", "", "📈 <b>Maiores variações:</b>", ""]
     linhas += [f"• {h(l['aba'])} {h(l['item'])} {h(l['codigo'])}: {brl(l['unit'])} → {brl(l['unit_novo'])} "

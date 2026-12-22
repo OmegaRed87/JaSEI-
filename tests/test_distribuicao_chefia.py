@@ -702,7 +702,7 @@ class AtribuicaoHTMLTests(IsolatedAsyncioTestCase):
         self.assertEqual(campo.click.await_count, 2)
 
     async def test_seleciona_matricula_unica_na_captura_e_confere_antes_e_depois(self):
-        captura = Path("/home/gustavo/sei_coleta/diagnostico/captura_telas_20261210_164740")
+        captura = Path(__file__).resolve().parents[1] / "diagnostico/captura_telas_20261210_164740"
         arquivo = next(captura.glob("*atribuir_frame4_ifrVisualizacao.html"), None)
         html = arquivo.read_text(encoding="utf-8") if arquivo else (
             '<select id="selAtribuicao"><option value="null">&nbsp;</option>'

@@ -772,6 +772,14 @@ class EtapasMinuciosa:
         self.assinatura = _digest_insumos(self.itens)
         self.registros, self.rodada = self.caminhos(numero)
         self.area = self.rodada / "trabalho"
+        resumo = N.modulo_resumo()
+        self.analise_anterior = {}
+        for nome in ("analise.json", "analise_anterior.json"):
+            arq = pasta / nome
+            if not arq.is_symlink() and resumo._tem_conteudo(analise := resumo.ler_analise_publica(arq)):
+                self.analise_anterior = analise
+                break
+        self._reaproveitaveis = self._achados_reaproveitaveis()
         anterior = self.manifesto()
         etapas.abrir(numero, TAREFA_MINUCIOSA, assinatura=self.itens, pendentes=list(self.itens))
         if not anterior:
@@ -786,6 +794,112 @@ class EtapasMinuciosa:
             etapas.abrir(numero, TAREFA_MINUCIOSA, assinatura=validos, pendentes=list(validos))
             etapas.abrir(numero, TAREFA_MINUCIOSA, assinatura=self.itens, pendentes=list(self.itens))
         self.recolher()
+        reaproveitou = False
+        for chave in self.faltam():
+            if dado := self._reaproveitaveis.get(chave):
+                self._confirmar(chave, dado, modelo=dado["reaproveitado"]["modelo"])
+                reaproveitou = True
+        if reaproveitou:
+            self.registrar(True)
+
+    def _achados_reaproveitaveis(self):
+        # 21/12/2026 (dono): ID e versão iguais comprovam a leitura anterior. Cada folha exige seu próprio registro.
+        anterior = self.analise_anterior
+        if not anterior:
+            return {}
+        reg = _documentos_da_pasta(self.pasta)[0] or {}
+        # Coleta antiga não traz a versão: vale a do registro da última aprofundada, calculada do texto salvo.
+        vista = ler_profundas().get(so_digitos(reg.get("numero", "") or self.numero))
+        lidas = [v for v in (anterior.get("versoes_texto"), vista.get("versoes") if isinstance(vista, dict) else None)
+                 if isinstance(v, dict) and v]
+        if not lidas:
+            return {}
+        atuais = versoes_dos_textos(self.pasta, reg)
+        novos = self._novos_desde_aprofundada(reg, atuais)
+        docs = {chave: atuais[str(ident)] for chave, item in self.itens.items() if "folha" not in item
+                and (ident := item.get("id")) and str(ident) in atuais
+                and any(v.get(str(ident)) == atuais[str(ident)] for v in lidas)
+                and novos is not None and str(ident) not in novos}
+        if not docs:
+            return {}
+
+        linhas = anterior.get("pranchas")
+        linhas = linhas if isinstance(linhas, list) else []
+        reabrir = {chave_item_minuciosa(nome) for nome in
+                   CM.modulo_conferencia().pranchas_a_reabrir(self.pasta, {"pranchas": linhas})}
+        pranchas = {}
+        for linha in linhas:
+            if (not isinstance(linha, dict) or linha.get("tipo") == "texto"
+                    or not linha.get("documento") or not linha.get("folha")):
+                continue
+            resultado = str(linha.get("resultado") or "").strip().casefold()
+            chave = chave_item_minuciosa(f"{linha['documento']}, folha {linha['folha']}")
+            if resultado in ("confere", "atenção", "não confere") and chave not in reabrir:
+                pranchas[chave] = {**linha, "resultado": resultado}
+
+        # Documento que a anterior declarou não lido volta ao lote: o reaproveitamento não apaga a lacuna.
+        cobertura = anterior.get("cobertura") if isinstance(anterior.get("cobertura"), dict) else {}
+        nao_lidos = {chave_item_minuciosa(str(x.get("documento") or "")) for x in cobertura.get("nao_lidos") or []
+                     if isinstance(x, dict)}
+        achados = anterior.get("achados_por_item") if anterior.get("profundidade") == "minuciosa" else None
+        achados = achados if isinstance(achados, dict) else {}
+        data, modelo = anterior.get("analisado_em"), anterior.get("modelo")
+        descricao = (f"Lido na análise publicada em {data or 'data não registrada'} "
+                     f"({modelo or 'modelo não registrado'}). Documento sem alteração desde então.")
+        reaproveitaveis = {}
+        for chave, item in self.itens.items():
+            chave_doc = "/".join(chave.split("/", 2)[:2])
+            if chave_doc not in docs or chave_item_minuciosa(self.itens[chave_doc]["documento"]) in nao_lidos:
+                continue
+            dado = {"chave": chave, "reaproveitado": {
+                "analisado_em": data, "modelo": modelo, "versao_texto": docs[chave_doc]}}
+            if "folha" in item:
+                linha = pranchas.get(chave_item_minuciosa(f"{item['documento']}, folha {item['folha']}"))
+                if linha is None:
+                    continue
+                dado["prancha"] = linha
+            antigo = achados.get(chave)
+            texto = antigo.get("achado") if isinstance(antigo, dict) else None
+            dado["achado"] = texto if isinstance(texto, str) and texto.strip() else descricao
+            reaproveitaveis[chave] = dado
+        return reaproveitaveis
+
+    def _novos_desde_aprofundada(self, reg, atuais):
+        """IDs SEI que entraram ou mudaram depois da última aprofundada; None se o processo nunca teve aprofundada.
+        21/12/2026 (dono, regra B): esses documentos são lidos a fundo, mesmo que uma rápida ou completa já os tenha visto."""
+        docs = reg.get("documentos") or []
+        # O registro do robô só muda quando uma aprofundada termina. A profundidade gravada na análise não serve:
+        # a rápida ou completa incremental herda "minuciosa" da anterior.
+        vista = ler_profundas().get(so_digitos(reg.get("numero", "") or self.numero))
+        if isinstance(vista, dict) and isinstance(vista.get("ids"), list):
+            ja = {str(i) for i in vista["ids"]}
+            versoes = vista.get("versoes")
+            return {str(d.get("id")) for d in docs if str(d.get("id")) not in ja
+                    or (isinstance(versoes, dict) and versoes.get(str(d.get("id"))) != atuais.get(str(d.get("id"))))}
+        # Aprofundada antiga, fora do registro: corta pela data da mais antiga publicada com profundidade minuciosa,
+        # porque as mais novas podem ser rápidas que herdaram a profundidade.
+        resumo = N.modulo_resumo()
+        anteriores = self.pasta.parent.parent.glob(f"????-??-??/{self.pasta.name}/analise.json")
+        datas = []
+        for arq in (self.pasta / "analise.json", self.pasta / "analise_anterior.json", *anteriores):
+            if arq.is_file() and not arq.is_symlink():
+                analise = resumo.ler_analise_publica(arq)
+                if (resumo._tem_conteudo(analise) and resumo.profundidade_de(analise) in ("minuciosa", "minuciosa parcial")
+                        and re.match(r"\d{4}-\d\d-\d\d", str(analise.get("analisado_em") or ""))):
+                    datas.append(analise["analisado_em"][:10])
+        if not datas:
+            return None
+        corte = min(datas)
+        # Na ordem do SEI, o que vem depois do primeiro documento datado a partir desse dia também é novo
+        # (e-mail sem data, por exemplo).
+        novos, depois = set(), False
+        for d in docs:
+            data = str(d.get("data") or "")
+            if re.fullmatch(r"\d\d/\d\d/\d{4}", data) and f"{data[6:]}-{data[3:5]}-{data[:2]}" >= corte:
+                depois = True
+            if depois:
+                novos.add(str(d.get("id")))
+        return novos
 
     @staticmethod
     def caminhos(numero):
@@ -823,12 +937,17 @@ class EtapasMinuciosa:
         self.etapas.confirmar(self.numero, TAREFA_MINUCIOSA, chave,
                              ref=f"{self.registros.name}/{arq.name}", conta=conta, modelo=modelo)
 
-    def _valido(self, chave, dado):
+    def _valido(self, chave, dado, *, registro_local=False):
         def texto(valor):
             return isinstance(valor, str) and bool(valor.strip())
 
         if dado.get("chave") != chave or not texto(dado.get("achado")):
             return False
+        if "reaproveitado" in dado:
+            # 21/12/2026 (dono): a saída da IA nunca pode confirmar item por reaproveitamento.
+            esperado = self._reaproveitaveis.get(chave)
+            return (registro_local and esperado is not None and "indisponivel" not in dado
+                    and all(dado.get(k) == v for k, v in esperado.items()))
         if "indisponivel" in dado and not texto(dado["indisponivel"]):
             return False
         item = self.itens[chave]
@@ -850,8 +969,10 @@ class EtapasMinuciosa:
         if not isinstance(prancha, dict) or not all(
                 texto(prancha.get(k)) for k in ("documento", "folha", "titulo", "conferido")):
             return False
-        fonte = chave_item_minuciosa(f"{prancha['documento']}, folha {prancha['folha']}")
-        if fonte != chave_item_minuciosa(f"{item['documento']}, folha {item['folha']}"):
+        # 21/12/2026: a IA às vezes completa o nome da folha ("Prancha (layout com as folhas 01/05 a 05/05)").
+        folhas = (prancha["folha"], re.sub(r"\s*\([^()]*\)\s*$", "", prancha["folha"]))
+        if chave_item_minuciosa(f"{item['documento']}, folha {item['folha']}") not in {
+                chave_item_minuciosa(f"{prancha['documento']}, folha {folha}") for folha in folhas}:
             return False
         return (prancha.get("resultado") == "não verificada" if dado.get("indisponivel")
                 else prancha.get("resultado") in ("confere", "atenção", "não confere")
@@ -902,14 +1023,15 @@ class EtapasMinuciosa:
             arq = self.registros / self.nome_item(chave)
             dado = _ler_objeto(arq)
             item = self.itens[chave]
-            if dado.get("insumo") != item or not self._valido(chave, dado):
+            if dado.get("insumo") != item or not self._valido(chave, dado, registro_local=True):
                 continue
-            evidencia = dado["evidencia"]
-            if isinstance(evidencia, dict):
-                evidencia = {"fonte": evidencia["fonte"], "localizacao": resumo(evidencia["localizacao"])}
+            achado = {"chave": chave, "achado": resumo(dado["achado"])}
+            if "reaproveitado" in dado:
+                achado["reaproveitado"] = dado["reaproveitado"]
             else:
-                evidencia = resumo(evidencia)
-            achado = {"chave": chave, "evidencia": evidencia, "achado": resumo(dado["achado"])}
+                evidencia = dado["evidencia"]
+                achado["evidencia"] = ({"fonte": evidencia["fonte"], "localizacao": resumo(evidencia["localizacao"])}
+                                       if isinstance(evidencia, dict) else resumo(evidencia))
             if dado.get("indisponivel"):
                 achado["indisponivel"] = resumo(dado["indisponivel"]) or "ver achado do item"
             if prancha := dado.get("prancha"):
@@ -927,7 +1049,8 @@ class EtapasMinuciosa:
         for chave, dado in confirmados.items():
             item = self.itens[chave]
             if "folha" in item:
-                linhas.append(f"- {item['documento']}, folha {item['folha']} — {dado['evidencia']} — {dado['achado']}")
+                evidencia = dado.get("evidencia") or "Reaproveitada da análise publicada"
+                linhas.append(f"- {item['documento']}, folha {item['folha']} — {evidencia} — {dado['achado']}")
         return "\n".join(linhas) + "\n"
 
     def lote(self):
@@ -955,6 +1078,8 @@ class EtapasMinuciosa:
         N._gravar_json_atomico(self.area / "itens_pendentes.json", {
             chave: dict(item, saida=f"itens/{self.nome_item(chave)}") for chave, item in faltam.items()})
         N._gravar_texto_atomico(self.area / "pranchas_conferidas.md", self.diario(confirmados))
+        if self.analise_anterior:
+            N._gravar_json_atomico(self.area / "analise_anterior.json", self.analise_anterior)
         parcial = self.parcial()
         if parcial.get("analise"):
             N._gravar_json_atomico(self.area / "minuciosa_parcial.json", parcial["analise"])
@@ -1009,10 +1134,11 @@ class EtapasMinuciosa:
         return atual is not None
 
     def consolidar(self, candidata):
+        candidata = {k: v for k, v in candidata.items() if k != "reaproveitado"}  # marca reservada ao robô
         achados = self.confirmados()
         if achados.keys() != self.itens.keys() or not self.etapas.concluido(self.numero, TAREFA_MINUCIOSA):
             return None
-        lidos, nao_lidos, pranchas = [], [], []
+        lidos, reaproveitados, nao_lidos, pranchas = [], [], [], []
         nomes_docs = Counter(item["documento"].strip().casefold() for item in self.itens.values() if "folha" not in item)
         total_pranchas = conferidas = 0
         for chave, dado in achados.items():
@@ -1031,6 +1157,8 @@ class EtapasMinuciosa:
                                                         "resultado": "não verificada", "observacao": indisponivel})
             elif not indisponivel:
                 lidos.append(documento)
+                if "reaproveitado" in dado:
+                    reaproveitados.append(documento)
         # Em documentos mistos, preserve a linha de texto sem contá-la como prancha.
         docs_lidos = {chave_item_minuciosa(nome) for nome in lidos}
         textos = {}
@@ -1046,6 +1174,8 @@ class EtapasMinuciosa:
                  "cobertura": {"documentos_total": len(self.itens) - total_pranchas, "documentos_lidos": len(lidos),
                                "documentos_conferidos": lidos, "pranchas_total": total_pranchas,
                                "pranchas_conferidas": conferidas, "nao_lidos": nao_lidos}}
+        if reaproveitados:
+            atual["cobertura"]["documentos_reaproveitados"] = reaproveitados
         return atual if cobertura_suficiente(atual, self.pasta) else None
 
     def encerrar(self):
@@ -1455,6 +1585,9 @@ def _analisar_na_queima(unidade, numero, comando, restricoes):
             prazos = (_hora_local(hora) for hora in (erro.proxima_tentativa, erro.espera_ate))
             RECUSAS_QUEIMA_DIURNA[unidade, numero, comando] = next(
                 (ate for ate in prazos if ate is not None and ate > agora), agora + timedelta(minutes=30))
+        if ok:
+            # 21/12/2026: uma lacuna que a análise não resolve mantém o processo na fila; de dia, só uma análise dele.
+            RECUSAS_QUEIMA_DIURNA[unidade, numero, comando] = Q.proxima(N.ROTINA_HORA, datetime.now())
         if ok and quando is not None:
             if antiga:
                 AN.retirar_triagem_antiga(numero, quando)
@@ -1846,6 +1979,13 @@ def ler_profundas():
         return dados
 
 
+def versoes_dos_textos(pasta, reg):
+    """ID SEI → versão do texto; sem ela na coleta (as antigas), calcula do arquivo salvo, com a mesma conta da coleta."""
+    from sei_caixa import _versoes_anteriores
+    versoes = _versoes_anteriores(pasta, reg.get("documentos") or [], ())
+    return {str(i): v for i, v in versoes.items() if i and v}
+
+
 def registrar_profunda(pasta):
     """Guarda os documentos que o processo tinha quando a profunda terminou (para saber depois o que é novo)."""
     reg, ids = _documentos_da_pasta(pasta)
@@ -1858,7 +1998,8 @@ def registrar_profunda(pasta):
         except Exception:
             pass
         dados[so_digitos(reg.get("numero", "") or pasta.name)] = {"em": datetime.now().strftime("%Y-%m-%d %H:%M"),
-                                                                  "ids": ids}
+                                                                  "ids": ids,
+                                                                  "versoes": versoes_dos_textos(pasta, reg)}
         _gravar_profundas(dados)
     invalidar_fila_profundas()
     inter = AN.ler_interrompidas()                      # profunda concluída: deixa de estar "interrompida pelo teto"

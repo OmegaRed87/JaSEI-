@@ -17,12 +17,14 @@ NUMERO = "00.00.000000001-0"
 
 
 class RevisaoCodex(unittest.TestCase):
-    def test_a1_minuciosa_so_e_incremental_com_cobertura_completa(self):
+    def test_a1_minuciosa_segue_o_inventario_do_robo(self):
+        # 21/12/2026 (dono, regra B): a minuciosa por etapas lê só o lote pendente; o resto é reaproveitado.
         for nome in ("CLAUDE.md", ".claude/regras/incremental.md",
                      ".claude/commands/analisar-minucioso.md"):
             with self.subTest(nome=nome):
                 regra = (BASE / nome).read_text(encoding="utf-8")
-                self.assertIn("minuciosa com cobertura completa", regra)
+                self.assertIn("reaproveit", regra)
+                self.assertIn("pendente", regra)
         with TemporaryDirectory() as tmp:
             pasta = Path(tmp)
             (pasta / "analise_anterior.json").write_text('{"profundidade": "completa"}', encoding="utf-8")
@@ -31,8 +33,8 @@ class RevisaoCodex(unittest.TestCase):
                     patch.object(sei_caixa, "producao_da_unidade", return_value={"atual": [], "anteriores": [], "desde": ""}):
                 sei_caixa.gravar_processo(pasta, reg)
             aviso = (pasta / "para_analise.txt").read_text(encoding="utf-8")
-            self.assertIn("Na minuciosa, use a anterior como estrutura e leia o processo inteiro", aviso)
-            self.assertIn("se a anterior for minuciosa com cobertura completa", aviso)
+            self.assertIn("Na minuciosa, use a anterior como base da síntese", aviso)
+            self.assertIn("o inventário do robô prevalece", aviso)
 
     @unittest.skipUnless(sei_caixa.fitz, "PyMuPDF indisponível")
     def test_a2_todas_as_paginas_do_digitalizado_na_minuciosa(self):

@@ -1,5 +1,5 @@
 """Montagem, devolução e conferência do orçamento de retomada de edificação."""
-from collections import defaultdict
+from collections import Counter, defaultdict
 from contextlib import contextmanager
 from copy import deepcopy
 from datetime import datetime
@@ -31,6 +31,7 @@ from sei_normas_edificacao import (
 from sei_texto import so_digitos
 
 MODALIDADE = MODALIDADE_CIVIL
+VERSAO_PLANILHA = 3
 IDENTIFICACAO = "_Identificação"
 MESES = ("janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho", "agosto",
          "setembro", "outubro", "novembro", "dezembro")
@@ -296,6 +297,21 @@ def _base_preco(item, papel):
     return assinatura([_base_item(item), papel, _chave_insumo(ref), ref.get("precos"), ref.get("mediana")])
 
 
+def base_do_projeto(info, escopo=None):
+    escopo = escopo or info.get("escopo_civil") or {}
+    recorte = {k: escopo.get(k) for k in ("tipo", "saldo", "grupo", "infraestrutura", "quadro_consolidado")}
+    # Uma nova coleta pode repetir os mesmos arquivos em outra pasta diária.
+    fontes = sorted((Path(f).name, h) for f, h in (info.get("fontes_civis") or {}).items())
+    return assinatura([fontes, recorte])
+
+
+def bases_levantamento(levantamento, info):
+    """Uma posição pode passar a identificar outro serviço ao substituir o projeto."""
+    base = base_do_projeto(info, levantamento.get("escopo_civil"))
+    return {f"levantamento-{p['id']}": assinatura([base, p]) for p in levantamento.get("pendencias", [])
+            if isinstance(p, dict) and p.get("id")}
+
+
 def _preparar(levantamento, grupos, info, data_base):
     itens, comps, decisoes, cotacoes = _juntar_grupos(grupos)
     origem = info["origem_recurso"]
@@ -325,6 +341,7 @@ def _preparar(levantamento, grupos, info, data_base):
             _decisao_pendente(decisoes, item, "preco", "Falta referência de preço para o recurso informado.")
     for falta in faltas:
         decisoes[falta["id"]] = falta
+    bases = bases_levantamento(levantamento, info)
     for p in levantamento.get("pendencias", []):
         if isinstance(p, dict):
             linha = p.get("linha_transcrita") or {}
@@ -332,7 +349,7 @@ def _preparar(levantamento, grupos, info, data_base):
             motivo = ("Verba vedada. Uso excepcional exige composição de custos ou orçamento estimado e decisão."
                       if verba(linha) else p["motivo"])
             decisoes[id_] = {"id": id_, "descricao": linha.get("descricao") or "Linha do levantamento",
-                             "motivo": motivo, "origem": _json(p.get("origem"))}
+                             "motivo": motivo, "origem": _json(p.get("origem")), "base_levantamento": bases[id_]}
     for cot in cotacoes.values():
         cot["base_pesquisa"] = assinatura([cot["referencia"], cot["regimes"], origem.get("tipo"), data_base])
     aprovadas, versoes = _aplicar_devolucoes(info, itens, cotacoes)
@@ -362,6 +379,13 @@ def _preparar(levantamento, grupos, info, data_base):
                  origem=d.get("origem") or d["motivo"], valor=None if valor is None else float(valor),
                  unidade=servico.get("un"), decisao=d.get("decisao") or "a decidir")
         aceita = gravadas.get(id_)
+        if aceita and id_ in bases and aceita.get("base_levantamento") != bases[id_]:
+            aceita = None
+        if aceita and (d.get("base_metodo") or aceita.get("base_metodo") or aceita.get("codigo_metodo")):
+            if (d.get("base_metodo") != aceita.get("base_metodo")
+                    or aceita.get("decisao") != "retirar" and (
+                        not d.get("metodo_aplicado") or d["metodo_aplicado"] != aceita.get("codigo_metodo"))):
+                aceita = None
         if aceita and id_ == "matriz-riscos" and aceita.get("documentos_matriz") != d["documentos_matriz"]:
             aceita = None
         if (aceita and id_ in {"art-orcamento", "matriz-riscos", "recurso-misto"}
@@ -665,7 +689,14 @@ def _orcamento(wb, itens, comps, decisoes, cotacoes, mapa, regime, info, taxas):
         totais.append(parcial)
     if subtotal:
         ws[f"K{subtotal[-1]}"] = f"=SUM(K{subtotal[-1]+1}:K{ws.max_row})"
-    total_row = _linha(ws, (None, None, None, None, "TOTAL GERAL"))
+    ids = set(linhas)
+    if not any(p is not None for p in totais):
+        rotulo_total = "TOTAL PENDENTE"
+    elif None in totais or any(_pendencia_preco_ou_escopo(d, ids) for d in decisoes.values()):
+        rotulo_total = "TOTAL PARCIAL"
+    else:
+        rotulo_total = "TOTAL GERAL"
+    total_row = _linha(ws, (None, None, None, None, rotulo_total))
     for linha, anterior in zip(subtotal, [None, *subtotal]):
         ws[f"O{linha}"] = f"=K{linha}" + (f"+O{anterior}" if anterior else "")
     ws.column_dimensions["O"].hidden = True
@@ -692,7 +723,10 @@ def _abc(wb, linhas):
                                         f"=INDEX(H$2:H${fim},{pos})", f"=IFERROR(SUM(C$2:C{i})/SUM(C$2:C${fim}),0)")):
             ws[f"{col}{i}"] = formula
         ws[f"D{i}"].number_format = "0.00%"
-    _linha(ws, ("TOTAL", None, f"=SUM(C2:C{fim})" if linhas else "=0"), formulas=(3,))
+    orc = wb["Orçamento"]
+    rotulo = orc.cell(orc.max_row, 5).value
+    _linha(ws, ("TOTAL" if rotulo == "TOTAL GERAL" else rotulo, None,
+                f"=SUM(C2:C{fim})" if linhas else "=0"), formulas=(3,))
     _faixa(ws, fim + 1)
 
 
@@ -714,6 +748,84 @@ def _cronograma(wb, grupos, prazo):
         _linha(ws, ("Informe o prazo em Dados da obra.",))
 
 
+def _nome_fonte(arquivo):
+    return Path(str(arquivo).replace("\\", "/")).name if arquivo else None
+
+
+def origem_levantamento(dados):
+    """Traduz também o registro JSON das revisões anteriores para o cartão da decisão."""
+    if isinstance(dados, str):
+        try:
+            dados = json.loads(dados)
+        except ValueError:
+            return dados
+    if not isinstance(dados, dict):
+        return ""
+    partes = [f"{nome} {dados[k]}" for k, nome in (("documento", "Documento"), ("pagina", "página"),
+               ("linha", "linha"), ("aba", "aba")) if dados.get(k) not in (None, "")]
+    if dados.get("arquivo"):
+        partes.append(_nome_fonte(dados["arquivo"]))
+    return " · ".join(partes)
+
+
+def _local_medicao(pendente):
+    origem = pendente.get("origem") or {}
+    linha = pendente.get("linha_transcrita") or {}
+    return (origem.get("documento"), origem.get("pagina"), origem.get("linha"), _nome_fonte(origem.get("arquivo")),
+            origem.get("aba"), linha.get("grupo"), linha.get("localizacao"))
+
+
+def relatorio_medicoes(destino, pendencias):
+    """Lista de conferência, sem preços e sem colunas de quantidade importáveis."""
+    wb = Workbook()
+    try:
+        wb.remove(wb.active)
+        resumo = _aba(wb, "Resumo", ("Conferência do levantamento", "Linhas"), (92, 12))
+        resumo.freeze_panes = "A2"
+        ws = _aba(wb, "Pendências",
+                  ("Documento", "Página", "Linha", "Serviço ou trecho", "Motivo", "Grupo", "Localização",
+                   "Bloco", "Unidade", "Coluna de origem", "Arquivo", "Aba", "Identificador"),
+                  (17, 10, 18, 48, 52, 24, 28, 20, 11, 22, 34, 22, 31))
+        fontes, grupos, motivos = Counter(), Counter(), Counter()
+        for p in pendencias:
+            doc, pagina, linha, arquivo, aba, grupo, local = _local_medicao(p)
+            dados = p.get("linha_transcrita") or {}
+            motivo = str(p.get("motivo") or "Confira a medição no projeto.")
+            fonte = origem_levantamento({"documento": doc, "pagina": pagina, "arquivo": arquivo, "aba": aba})
+            fontes[fonte or "Origem não informada"] += 1
+            grupos[str(grupo or "").strip() or "Grupo não informado"] += 1
+            motivos[motivo] += 1
+            descricao = dados.get("descricao") or "Linha sem identificação"
+            n = _linha(ws, (doc, pagina, linha, descricao, motivo, grupo, local, dados.get("bloco"),
+                            dados.get("un"), dados.get("coluna"), arquivo, aba, p.get("id")))
+            for c in ws[n]:
+                c.alignment = Alignment(vertical="center", wrap_text=True)
+                if n % 2 == 0:
+                    c.fill = PatternFill("solid", fgColor="EAF2F8")
+            ws.row_dimensions[n].height = min(360, 18 * max(3, 1 + len(motivo) // 40, 1 + len(str(descricao)) // 37))
+        ws.auto_filter.ref = ws.dimensions
+        ws.oddFooter.center.text = "Pendências para conferência • página &P de &N"
+        for aviso in ("Cada quadro conta as mesmas linhas. Filtre a aba Pendências para conferir os detalhes.",
+                      "Corrija a fonte da medição, confira o escopo e refaça o orçamento.",
+                      "Use o modelo de quantitativos para enviar medições. Esta lista serve só para conferência."):
+            n = _linha(resumo, (aviso,))
+            resumo.merge_cells(start_row=n, start_column=1, end_row=n, end_column=2)
+            resumo.cell(n, 1).alignment = Alignment(vertical="center", wrap_text=True)
+            resumo.row_dimensions[n].height = 32
+        for titulo, contagem in (("Documento e página ou planilha de origem", fontes),
+                                 ("Grupo de serviços", grupos), ("Motivo da pendência", motivos)):
+            _faixa(resumo, _linha(resumo, (titulo, "Linhas")))
+            for rotulo, total in contagem.most_common():
+                n = _linha(resumo, (rotulo, total))
+                resumo.cell(n, 1).alignment = Alignment(vertical="center", wrap_text=True)
+                resumo.row_dimensions[n].height = min(360, 18 * max(2, 1 + len(rotulo) // 76))
+        _faixa(resumo, _linha(resumo, ("Total de linhas para conferência", sum(motivos.values()))), cor="226356")
+        wb.save(destino)
+        return destino
+    finally:
+        wb.close()
+
+
 def _auditoria(wb, levantamento, decisoes, alertas, edicoes):
     orig = wb["ORIGEM"] if "ORIGEM" in wb else _aba(wb, "ORIGEM", ("ID", "Destino", "Origem"), (25, 55, 55))
     for excluida in levantamento.get("excluidas", []):
@@ -729,21 +841,32 @@ def _auditoria(wb, levantamento, decisoes, alertas, edicoes):
     for a in levantamento.get("avisos", []):
         if isinstance(a, dict):
             _linha(ws, (a.get("mensagem") or a.get("motivo"), a.get("origens") or a.get("origem")))
+    pendencias = {f"levantamento-{p['id']}": p for p in levantamento.get("pendencias", [])
+                  if isinstance(p, dict) and p.get("id")}
     ws = _aba(wb, "DECISÕES",
-              ("ID", "Serviço", "Motivo", "Decisão", "Justificativa", "Servidor", "Data", "Revisão", "Serviço ID", "Confirmar"),
-              (26, 42, 55, 14, 44, 22, 22, 12, 24))
+              ("ID", "Serviço", "Motivo", "Decisão", "Justificativa", "Servidor", "Data", "Revisão", "Serviço ID",
+               "Confirmar", "Documento", "Página", "Linha", "Arquivo", "Aba", "Grupo", "Localização"),
+              (34, 42, 57, 15, 44, 22, 22, 12, 24, 14, 20, 12, 15, 38, 25, 25, 32))
     ws.column_dimensions["I"].hidden = True
     for d in decisoes.values():
-        _linha(ws, [d.get(k) for k in ("id", "descricao", "motivo", "decisao", "justificativa",
-                                       "servidor", "quando", "rev", "servico_id", "exige_confirmacao")])
+        pendente = pendencias.get(d["id"]) or {}
+        campos = [d.get(k) for k in ("id", "descricao", "motivo", "decisao", "justificativa",
+                                    "servidor", "quando", "rev", "servico_id", "exige_confirmacao")]
+        campos.extend(_local_medicao(pendente))
+        n = _linha(ws, campos)
+        for c in ws[n]:
+            c.alignment = Alignment(wrap_text=True, vertical="center")
+        ws.row_dimensions[n].height = min(300, 18 * max(3, 1 + len(str(d.get("motivo") or "")) // 43,
+                                                        1 + len(str(d.get("descricao") or "")) // 33))
+    ws.auto_filter.ref = ws.dimensions
 
     alternativas = [(d, ref) for d in decisoes.values() for ref in d.get("alternativas_sinapi", [])]
     if alternativas:
         ws = _aba(wb, "Triagem SINAPI",
-                  ("Serviço ID", "Material do levantamento", "Insumo", "Mês", "Composição a conferir",
+                  ("Serviço ID", "Serviço ou material do levantamento", "Insumo", "Mês", "Composição a conferir",
                    "Descrição da composição", "Unidade", "Decisão ID"), (20, 45, 15, 13, 22, 70, 12, 26))
         for d, ref in alternativas:
-            n = _linha(ws, (d["servico_id"], d["descricao"], ref["insumo_identificado"], ref["mes"],
+            n = _linha(ws, (d["servico_id"], d["descricao"], ref.get("insumo_identificado"), ref["mes"],
                             ref["codigo"], ref["descricao"], ref["un"], d["id"]))
             for cel in ws[n]:
                 cel.alignment = Alignment(wrap_text=True, vertical="center")
@@ -863,7 +986,8 @@ def _checagem(arquivo, papel, *, exigir_documentacao=False, revisao=None):
 
 
 def _texto_jpr(r, itens, comps, decisoes, cotacoes, info):
-    blocos = defaultdict(lambda: dict.fromkeys(REGIMES, Decimal(0)))
+    # Sem nenhum preço com BDI o zero da fórmula de soma não é um valor orçado.
+    blocos = defaultdict(lambda: dict.fromkeys(REGIMES))
     for item in itens:
         bloco = blocos[item.get("bloco") or "Geral"]
         for regime in REGIMES:
@@ -871,9 +995,16 @@ def _texto_jpr(r, itens, comps, decisoes, cotacoes, info):
             taxa = _numero((r["bdi"].get(regime) or {}).get(
                 "reduzido" if item["bdi_tipo"] == "reduzido" else "normal"))
             if preco is not None and taxa is not None:
-                bloco[regime] += _dinheiro(_numero(item["quant"]) * _dinheiro(preco * (1 + taxa)))
-    linhas_grupos = [f"- {bloco}: " + " · ".join(f"{regime} {reais_br(valores[regime])}" for regime in REGIMES)
-                     for bloco, valores in blocos.items()]
+                valor = _dinheiro(_numero(item["quant"]) * _dinheiro(preco * (1 + taxa)))
+                bloco[regime] = (bloco[regime] or Decimal(0)) + valor
+    totais = {f"total_{regime}": None for regime in REGIMES
+              if not any(b[regime] is not None for b in blocos.values())}
+    parcial = not r["comparaveis"]
+    linhas_grupos = [f"- {bloco}: " + " · ".join(
+        f"{regime} {reais_br(valores[regime], parcial=parcial)}" for regime in REGIMES)
+        for bloco, valores in blocos.items()]
+    metodos = [f"- {d['descricao']} · {d['justificativa']}" for d in decisoes.values()
+               if d.get("metodo_aplicado") and d.get("decisao") == "manter" and d.get("justificativa")]
     fontes_usadas = set()
     for item in itens:
         comp = comps.get(item.get("composicao_id")) or {}
@@ -907,7 +1038,8 @@ def _texto_jpr(r, itens, comps, decisoes, cotacoes, info):
             sistema = {"transportes": "SICRO", "demais": "SINAPI"}.get(ramo, "confirmar a base")
             linhas_grupos.append(f"- {grupo} — {sistema}")
     return rascunho_jpr(
-        {**r, "ajustes_jpr": ajustes_jpr},
+        {**r, **totais, "ajustes_jpr": ajustes_jpr},
+        extra_iii=metodos,
         obra_padrao="Obra de infraestrutura." if infra else "Obra de edificação.",
         titulo_grupos="Valor por bloco",
         linhas_grupos=linhas_grupos,
@@ -1036,7 +1168,8 @@ def montar_edificacao(dir_rev: Path, levantamento: dict, grupos: list[dict], inf
     for papel, aprovada in aprovadas.items():
         aprovada.update(arquivo=planilhas[papel], rev=rev)
     jpr = dir_rev / "justificativa_preco_referencial.md"
-    r = {"modalidade": modalidade, "escopo_civil": info.get("escopo_civil"), "fontes_civis": info.get("fontes_civis"),
+    r = {"modalidade": modalidade, "versao_planilha": VERSAO_PLANILHA,
+         "escopo_civil": info.get("escopo_civil"), "fontes_civis": info.get("fontes_civis"),
          "numero": str(numero), "rev": rev, "lote": lote, "obra": info.get("obra"),
          "planilhas": planilhas, "conferencia": conferencia, "coerentes": True,
          "divergencias": len(levantamento.get("divergencias", [])), "alertas": alertas,

@@ -26,6 +26,7 @@ _SONDAS_ATIVAS = set()
 _PROXIMA_SONDA = {}
 _INTERVALO_SONDA = timedelta(seconds=5)
 _VALIDADE_RECUSA_PREVIA = timedelta(minutes=5)
+_REPETICOES = {}      # restrições do pedido -> fim da última conferência completa que terminou em recusa
 _DECIDIR = None
 
 
@@ -36,6 +37,7 @@ def marcar_reinicio():
         _GRUPOS_VERIFICADOS.clear()
         _BLOQUEIOS.clear()
         _PROXIMA_SONDA.clear()
+        _REPETICOES.clear()
 
 
 def ligado():
@@ -118,6 +120,7 @@ def _sincronizar_reinicio():
         _GRUPOS_VERIFICADOS.clear()
         _BLOQUEIOS.clear()
         _PROXIMA_SONDA.clear()
+        _REPETICOES.clear()
 
 
 def _leitura_grupo(cfg, leituras, conta, modelo, chave_g, agora):
@@ -290,10 +293,17 @@ def consultar(tarefa, *, interativo, agora=None, tamanho=None, restricoes=None):
         return _decidir(tarefa, **pedido)
     medicao = consultas.Medicao(consultas.modo())
     decisao = _decidir(tarefa, **pedido, _medicao=medicao)
-    repetiu = bool(medicao.modo == "economizar" and medicao.grupos and not decisao["ok"])
+    chave = tarefa, repr(sorted((restricoes or {}).items(), key=lambda par: par[0]))
+    ultima = _REPETICOES.get(chave)
+    # 21/12/2026: com todas as contas esgotadas, cada processo da fila relia as 11 (~200 s). A releitura completa vale
+    # para os próximos; cada um ainda é comparado com essas leituras pelo próprio porte.
+    recente = ultima is not None and timedelta(0) <= (agora or datetime.now()) - ultima < _VALIDADE_RECUSA_PREVIA
+    repetiu = bool(medicao.modo == "economizar" and medicao.grupos and not decisao["ok"] and not recente)
     if repetiu:
         # Uma recusa com leituras reaproveitadas não pode adiar a fila inteira.
         decisao = _decidir(tarefa, **pedido)
+        if not decisao["ok"]:
+            _REPETICOES[chave] = agora or datetime.now()
     medicao.concluir(tarefa, decisao, agora or datetime.now(), repetiu)
     return decisao
 

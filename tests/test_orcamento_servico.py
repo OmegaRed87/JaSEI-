@@ -35,6 +35,37 @@ class TestAtivar(TestCase):
         self.assertIn("já está ativa", cli.ativar(self.raiz, self.fila))
         self.ctl.assert_called_once_with("show", "--property=ActiveState,MainPID,WorkingDirectory")
 
+    def test_recarga_confere_versao_e_nao_reinicia_o_que_ja_esta_em_uso(self):
+        self.fila.N.VERSAO = "nova"
+        self.fila.atividade_servico.return_value = ({"pid": 10, "versao": "nova"}, True)
+        self.assertIn("já está ativa", cli.ativar(self.raiz, self.fila, recarregar=True))
+        self.ctl.assert_called_once_with("show", "--property=ActiveState,MainPID,WorkingDirectory")
+        self.ctl.reset_mock()
+        self.ctl.side_effect = [self.servico(), "", self.servico(11)]
+        self.fila.atividade_servico.side_effect = [({"pid": 10}, True), ({"pid": 11, "versao": "nova"}, True)]
+        self.assertIn("iniciou a fila", cli.ativar(self.raiz, self.fila, recarregar=True))
+        self.assertEqual(self.ctl.call_args_list[1], call("restart"))
+
+    def test_recarga_respeita_atividade_e_identificacao_da_versao(self):
+        self.fila.N.VERSAO = ""
+        with self.assertRaisesRegex(RuntimeError, "VERSAO.txt"):
+            cli.ativar(self.raiz, self.fila, recarregar=True)
+        self.ctl.assert_not_called()
+        self.fila.N.VERSAO = "nova"
+        self.fila.atividade_servico.return_value = ({"pid": 10, "versao": "antiga", "em_curso": True}, True)
+        with self.assertRaisesRegex(RuntimeError, "andamento"):
+            cli.ativar(self.raiz, self.fila, recarregar=True)
+        self.fila.atividade_servico.return_value = ({"pid": 10, "versao": "antiga"}, True)
+        self.execucao.write_text(json.dumps(dict(self.retrato, tarefa="trabalho")))
+        with self.assertRaisesRegex(RuntimeError, "ocupado"):
+            cli.ativar(self.raiz, self.fila, recarregar=True)
+        self.assertTrue(all(c.args[0] == "show" for c in self.ctl.call_args_list))
+        self.execucao.write_text(json.dumps(self.retrato))
+        self.ctl.side_effect = [self.servico(), "", self.servico(11)]
+        self.fila.atividade_servico.side_effect = [({"pid": 10}, True), ({"pid": 11, "versao": "antiga"}, True)]
+        with self.assertRaisesRegex(RuntimeError, "outra versão"):
+            cli.ativar(self.raiz, self.fila, recarregar=True)
+
     def test_aguarda_marcador_do_novo_processo(self):
         for antes, acao in ((self.servico(), "restart"), (self.servico(0, "inactive"), "start")):
             with self.subTest(acao=acao):

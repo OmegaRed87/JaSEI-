@@ -1273,6 +1273,23 @@ class RevisaoF4Tests(BaseF4Tests):
                 self.assertTrue(resposta["ok"], resposta)
                 sonda.assert_called_once_with("conta1")
 
+    def test_contas_esgotadas_relidas_uma_vez_para_a_fila_inteira(self):
+        # 21/12/2026: cada processo relia todas as contas antes de esperar (~200 s por processo).
+        piloto.consultas.definir("economizar")
+        self.configurar("conta1", "conta2")
+        uso = {"conta1": self.uso(semana=1.0), "conta2": self.uso(semana=1.0)}
+        self.mock(CC, "ler", return_value={"uso": uso})
+        sonda = self.mock(CC, "ler_uso", return_value=None)
+        for segundos in (0, 10, 60, 290):
+            resposta = piloto.consultar("minuciosa", interativo=False, agora=AGORA + timedelta(seconds=segundos))
+            self.assertFalse(resposta["ok"], resposta)
+        self.assertEqual(sonda.call_count, 2)                 # uma vez por conta, não por processo
+        uso["conta2"] = self.uso(AGORA + timedelta(seconds=295))
+        self.assertTrue(piloto.consultar("minuciosa", interativo=False, agora=AGORA + timedelta(seconds=296))["ok"])
+        uso["conta2"] = self.uso(semana=1.0)
+        self.assertFalse(piloto.consultar("minuciosa", interativo=False, agora=AGORA + timedelta(seconds=301))["ok"])
+        self.assertGreater(sonda.call_count, 2)               # vencidos os 5 min, relê
+
     def test_uso_esgotado_nao_silencia_o_pedido_interativo(self):
         piloto.consultas.definir("economizar")
         self.configurar("conta1", "conta2")

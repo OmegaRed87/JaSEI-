@@ -1,6 +1,6 @@
 """Transcrição local e conciliação do levantamento de remanescentes da edificação."""
 
-from collections import defaultdict
+from collections import Counter, defaultdict
 from contextlib import nullcontext
 from decimal import Decimal, DecimalException, ROUND_HALF_UP
 import csv
@@ -65,7 +65,7 @@ def _decimal(valor):
 
 
 def _origem(linha):
-    return {campo: linha[campo] for campo in ("documento", "pagina", "linha", "arquivo", "aba")
+    return {campo: linha[campo] for campo in ("documento", "pagina", "linha", "arquivo", "aba", "linhas_da_nota")
             if campo in linha}
 
 
@@ -523,6 +523,59 @@ def _tabela_residual(pagina, *, saldo=True):
     return linhas or None
 
 
+def _nota_demolicao_piso(linha, transcritas, texto, imagens):
+    """Confere a área escrita na própria nota de demolição, inclusive em texto fragmentado de CAD."""
+    pos = linha["linha"]
+    if (linha.get("tipo") != "parcela" or not pos.isdecimal() or int(pos) not in texto
+            or not re.fullmatch(r"(?:a|area)\s*=", _normal(linha.get("coluna")))
+            or _normal(linha.get("un")) not in ("m2", "m²") or not _texto(linha.get("ambiente"))
+            or linha.get("operacao", "valor") != "valor" or linha.get("remanescente")
+            or any(linha.get(k) is not None for k in ("desconto", "multiplicador", "executado"))):
+        return None
+    descricao, memoria = (_normal(linha.get(k)) for k in ("descricao", "memoria"))
+    if (not re.search(r"\bdemolicao\b.*\bpiso ceramico\b", descricao)
+            or not re.search(r"\bdemoli(?:r|cao)\b.*\bpiso", memoria)):
+        return None
+    n = int(pos)
+    # O texto de uma planta pode intercalar fragmentos de várias vistas. Só
+    # aproveite os trechos que a leitura da imagem vinculou à linha da área.
+    notas = {n: _normal(texto[n])}
+    citacoes = []
+    if imagens:
+        for k in range(max(1, n - 8), n + 9):
+            outra = transcritas.get(str(k)) or {}
+            motivo = _normal(outra.get("motivo"))
+            if k in texto and outra.get("tipo") == "excluir" and re.search(rf"\blinha\s+{n}\b", motivo):
+                notas[k] = _normal(texto[k])
+                citacoes.append(motivo)
+    conteudo = " ".join(notas[k] for k in sorted(notas))
+    nota = r"\bdemolir\s+(?:o\s+)?piso\s+ceramico\b"
+    if (not re.search(nota, notas[n]) and not any(re.search(nota, c) for c in citacoes)
+            or not all(re.search(padrao, conteudo) for padrao in (r"\bdemolir\b", r"\bpiso\b", r"\bceramico\b"))
+            or len(re.findall(r"\b(?:a|area)\s*=", conteudo)) != 1
+            or re.search(r"\b(nao|exceto|manter|parcial|preservar|saldo|executado)\b",
+                         " ".join([descricao, memoria, conteudo, *citacoes]))):
+        return None
+    area = r"(?<![\d,.\-])(\d+(?:[,.]\d+)?)\s*m[²2]\b"
+    valores = re.findall(area, notas[n])
+    if len(valores) != 1 or re.findall(area, conteudo) != valores:
+        return None
+    # Um rótulo que já indica outra medida não identifica uma área solta na mesma vista.
+    rotulo = r"\b(?:a|area)\s*=\s*"
+    na_linha = re.search(rotulo + area, notas[n])
+    separado = imagens and any(k != n and re.search(rotulo + r"$", v) for k, v in notas.items())
+    if (not na_linha and not separado
+            or re.search(r"(?:[-−+×*]|\d\s*x)\s*" + area, notas[n])):
+        return None
+    try:
+        declarada = _decimal(valores[0])
+        if declarada <= 0 or declarada != _decimal(linha.get("valor")) or _parcela(dict(linha, id=pos))["quant"] != declarada:
+            return None
+    except (DecimalException, ValueError, KeyError, TypeError):
+        return None
+    return sorted(notas)
+
+
 def _linhas_da_pagina(resposta, pedido):
     if not isinstance(resposta, dict) or resposta.get("estado") not in ("legivel", "ilegivel", "sem_levantamento"):
         raise ValueError("Estado da página ausente ou inválido.")
@@ -561,7 +614,12 @@ def _linhas_da_pagina(resposta, pedido):
         for campo, valor in dados.items():
             if campo not in ("operandos", "remanescente") and valor is not None and not isinstance(valor, str):
                 raise ValueError(f"Campo {campo} deve ser transcrito como texto.")
-        resultado.append(dict(dados, **referencia, linha=pos))
+        registrada = dict(dados, **referencia, linha=pos)
+        if pedido.get("intervencao") and resposta["estado"] == "legivel":
+            nota = _nota_demolicao_piso(registrada, transcritas, numeros_texto, pedido["imagens"])
+            if nota:
+                registrada["linhas_da_nota"] = nota
+        resultado.append(registrada)
     if resposta["estado"] == "sem_levantamento" and linhas:
         if any(linha.get("tipo") != "excluir" for linha in linhas):
             raise ValueError("Página sem levantamento só admite exclusões justificadas.")
@@ -635,6 +693,11 @@ def _transcrever_pagina(numero, chave, pagina, instrucao, parcial):
 def _aplicar_escopo(linhas, escopo):
     """Marca medidas do projeto só com coluna identificada e recorta o grupo solicitado."""
     grupo = _normal(escopo.get("grupo"))
+
+    def local_nota(linha):
+        return _identidade(linha), _normal(linha.get("localizacao")), _normal(linha.get("ambiente"))
+
+    locais = Counter(local_nota(l) for l in linhas if l.get("linhas_da_nota"))
     for linha in linhas:
         if linha.get("tipo") in ("excluir", "subtotal"):
             continue
@@ -647,12 +710,81 @@ def _aplicar_escopo(linhas, escopo):
         if escopo["saldo"]:
             continue
         if linha.get("tipo") in ("parcela", "total", "residual", "projeto"):
+            nota = (linha.get("linhas_da_nota") and not escopo.get("infraestrutura")
+                    and locais[local_nota(linha)] == 1)
             if (linha["tipo"] in ("parcela", "total") and not linha.get("remanescente")
-                    and _normal(linha.get("coluna")) in _COLUNAS_PROJETO):
+                    and (_normal(linha.get("coluna")) in _COLUNAS_PROJETO or nota)):
                 linha["_do_projeto"] = True
             else:
                 linha.update(tipo="pendente", motivo="quantidade da intervenção não identificada")
                 linha.pop("memoria", None)
+
+
+def _preparar_leitura(fontes, dir_rev, escopo, tmp):
+    paginas = _ler_fontes(fontes, Path(tmp))
+    instrucao = AN.instrucao_de(_COMANDO, "pedido.json transcricao.json", recorte=True)
+    saldo = not escopo or escopo["saldo"]
+    if not saldo:
+        instrucao += """
+Para esta intervenção use as regras de projeto a seguir em lugar das regras de remanescente.
+O campo intervencao de pedido.json informa o tipo. Registre como parcela apenas a quantidade
+expressamente prevista para executar o serviço da intervenção. Copie em coluna o rótulo literal
+da quantidade. Use total só para o total desse serviço e associe a mesma memoria às parcelas.
+Não marque remanescente. Não use estoque existente, executado, saldo, orçamento anterior,
+dimensões isoladas ou totalizações gerais. Marque como pendente toda medida de escopo incerto.
+"""
+    recortes = {}
+    linhas = []
+    for pagina in paginas:
+        if not saldo:
+            pagina["intervencao"] = escopo["tipo"]
+        if tabela := _tabela_residual(pagina, saldo=saldo):
+            linhas.extend(tabela)
+            continue
+        if escopo and (escopo.get("infraestrutura") or escopo.get("quadro_consolidado")):
+            if pagina["texto"].strip():
+                from sei_levantamento import LevantamentoInfraIncompleto
+                raise LevantamentoInfraIncompleto("Uma aba do quadro não foi reconhecida. Confira os cabeçalhos e as quantidades.")
+            continue
+        hashes = []
+        for imagem in pagina["imagens"]:
+            with imagem.open("rb") as arquivo:
+                hashes.append(file_digest(arquivo, "sha256").hexdigest())
+        chave = _hash([1, str(dir_rev), instrucao, _pedido(pagina), hashes])
+        recortes[chave] = pagina
+    return linhas, recortes, instrucao
+
+
+def _conciliar_escopo(linhas, escopo):
+    if escopo:
+        _aplicar_escopo(linhas, escopo)
+    resultado = conciliar_linhas(linhas)
+    if escopo:
+        resultado["escopo_civil"] = escopo
+        if not escopo["saldo"] and not resultado["servicos"]:
+            resultado["pendencias"] = [x for x in resultado["pendencias"] if x != _FALTA_LEVANTAMENTO]
+    return resultado
+
+
+def reler_transcricoes_salvas(numero, fontes, dir_rev, *, escopo=None):
+    """Reconfere o projeto completo sem atualizar o manifesto, chamar IA ou publicar sobre a leitura anterior."""
+    from jasei.orcamento_automatico import Reagendar
+    if not so_digitos(numero) or not AN.acesso_processo_avulso(numero):
+        raise ValueError(AN.US.NEGADO_RESTRITO)
+    dir_rev = Path(dir_rev).resolve()
+    with TemporaryDirectory(prefix=".releitura-") as tmp:
+        linhas, recortes, _ = _preparar_leitura(fontes, dir_rev, escopo, tmp)
+        for chave, pagina in recortes.items():
+            parcial = dir_rev / "_transcricoes_remanescentes" / f"{chave}.json"
+            if parcial.resolve() != parcial.absolute():
+                raise ValueError("Transcrição fora da pasta do projeto.")
+            _, salvas = _ler_parcial(parcial, chave, _pedido(pagina))
+            if salvas is None:
+                raise Reagendar("Há páginas de projeto para transcrever pelo Já SEI!.")
+            linhas.extend(salvas)
+    if not AN.acesso_processo_avulso(numero) or N.tarefa_interrompida():
+        raise ValueError("A leitura foi interrompida.")
+    return _conciliar_escopo(linhas, escopo)
 
 
 def transcrever_remanescentes(numero: str, fontes: list[Path], dir_rev: Path, *, escopo=None) -> dict:
@@ -670,37 +802,7 @@ def transcrever_remanescentes(numero: str, fontes: list[Path], dir_rev: Path, *,
         fcntl.flock(arquivo_trava, fcntl.LOCK_EX)
         if not AN.acesso_processo_avulso(numero):
             raise ValueError(AN.US.NEGADO_RESTRITO)
-        paginas = _ler_fontes(fontes, Path(tmp))
-        instrucao = AN.instrucao_de(_COMANDO, "pedido.json transcricao.json", recorte=True)
-        saldo = not escopo or escopo["saldo"]
-        if not saldo:
-            instrucao += """
-Para esta intervenção use as regras de projeto a seguir em lugar das regras de remanescente.
-O campo intervencao de pedido.json informa o tipo. Registre como parcela apenas a quantidade
-expressamente prevista para executar o serviço da intervenção. Copie em coluna o rótulo literal
-da quantidade. Use total só para o total desse serviço e associe a mesma memoria às parcelas.
-Não marque remanescente. Não use estoque existente, executado, saldo, orçamento anterior,
-dimensões isoladas ou totalizações gerais. Marque como pendente toda medida de escopo incerto.
-"""
-        recortes = {}
-        linhas = []
-        for pagina in paginas:
-            if not saldo:
-                pagina["intervencao"] = escopo["tipo"]
-            if tabela := _tabela_residual(pagina, saldo=saldo):
-                linhas.extend(tabela)
-                continue
-            if escopo and (escopo.get("infraestrutura") or escopo.get("quadro_consolidado")):
-                if pagina["texto"].strip():
-                    from sei_levantamento import LevantamentoInfraIncompleto
-                    raise LevantamentoInfraIncompleto("Uma aba do quadro não foi reconhecida. Confira os cabeçalhos e as quantidades.")
-                continue
-            hashes = []
-            for imagem in pagina["imagens"]:
-                with imagem.open("rb") as arquivo:
-                    hashes.append(file_digest(arquivo, "sha256").hexdigest())
-            chave = _hash([1, str(dir_rev), instrucao, _pedido(pagina), hashes])
-            recortes[chave] = pagina
+        linhas, recortes, instrucao = _preparar_leitura(fontes, dir_rev, escopo, tmp)
         if recortes:
             manifesto = etapas.abrir(numero, _TAREFA, assinatura={"rev": str(dir_rev), "paginas": list(recortes)},
                                      pendentes=recortes)
@@ -723,13 +825,7 @@ dimensões isoladas ou totalizações gerais. Marque como pendente toda medida d
             raise
         if not AN.acesso_processo_avulso(numero) or N.tarefa_interrompida():
             raise ValueError("A tarefa terminou sem publicar o levantamento.")
-        if escopo:
-            _aplicar_escopo(linhas, escopo)
-        resultado = conciliar_linhas(linhas)
-        if escopo:
-            resultado["escopo_civil"] = escopo
-            if not saldo and not resultado["servicos"]:
-                resultado["pendencias"] = [x for x in resultado["pendencias"] if x != _FALTA_LEVANTAMENTO]
+        resultado = _conciliar_escopo(linhas, escopo)
         N._gravar_texto_atomico(dir_rev / "levantamento.json",
                                json.dumps(resultado, ensure_ascii=False, default=str, indent=2))
         return resultado

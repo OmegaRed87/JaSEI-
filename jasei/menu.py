@@ -440,6 +440,8 @@ def mostrar_menu(nome="inicio", msg_id=None):
             acoes.append(BOTAO_CAIXAS)
         if nome in ("estatisticas", "desempenho") and US.pode_ver_demandas(chat, sei_unidades.ativa()):
             acoes.append(N.b("👥 Demandas por servidor", "dsv:planilha"))   # 14/12 (dono): só gerência e diretoria
+        if nome == "caixa" and US.pode_ver_demandas(chat, sei_unidades.ativa()):
+            acoes.insert(0, N.b("📋 Resolução de caixa", "rc:abrir"))
         if nome == "caixa" and US.pode_distribuir(chat, sei_unidades.ativa()):
             acoes.insert(0, N.b("🗂️ Distribuir processos", "dca:abrir"))
         if nivel == "admin" and nome == "acompanhar":

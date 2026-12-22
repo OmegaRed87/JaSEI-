@@ -194,6 +194,23 @@ class FilaJustaTests(BaseF4):
             self.assertEqual(set(AN.ler_fila_da_noite()), {judicial, controle, pela_coleta})
             self.assertTrue({judicial, controle, pela_coleta}.isdisjoint(AN.ler_triagens_antigas()))
 
+    def test_triagem_da_coleta_antiga_nao_reinscreve_processo_ja_analisado(self):
+        # 21/12/2026: a caixa aponta a coleta de novembro e a análise completa fica na pasta recente.
+        numeros = [self.processo("DIRPPO", n) for n in range(2)]
+        antigas = [self.pastas["DIRPPO", n] for n in numeros]
+        for numero, antiga, profundidade in zip(numeros, antigas, ("completa", "triagem")):
+            N._gravar_json_atomico(antiga / "analise.json", {
+                "profundidade": "triagem", "classificacao": "Diligência de órgão de controle"})
+            recente = antiga.parents[1] / "2026-12-20" / numero
+            N._gravar_json_atomico(recente / "dados.json", {"numero": numero, "em_caixa": True})
+            N._gravar_json_atomico(recente / "analise.json", {
+                "profundidade": profundidade, "classificacao": "Diligência de órgão de controle"})
+            self.pastas["DIRPPO", numero] = recente
+        self.mock(N.modulo_resumo(), "pastas_da_caixa", side_effect=lambda **_: antigas)
+        with U.usar("DIRPPO"):
+            self.assertEqual(AN.inscrever_triagens_antigas(), numeros[1:])
+            self.assertEqual(set(AN.ler_fila_da_noite()), set(numeros[1:]))
+
     def test_falha_de_leitura_em_qualquer_fila_aborta_sem_gravar(self):
         numero = self.processo("DIRPPO", 1)
         lote = [self.processo("DIRPPO", n) for n in range(2, 22)]

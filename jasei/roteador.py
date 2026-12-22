@@ -323,6 +323,9 @@ def tratar(msg):
         CM.cmd_varrer(texto)
     elif comando == "/analisar":
         AN.cmd_analisar(texto)
+    elif comando == "/resolver_caixa":
+        from jasei import resolucao_bot
+        resolucao_bot.abrir()
     elif comando == "/distribuir":
         DIST.abrir()
     elif comando == "/planilha":
@@ -445,6 +448,10 @@ def tratar_botao(cq):
         return
     FP.entrada.set(lambda atual: (US.permitido(atual, botao=dado)
                                   and not (nivel == "admin" and US.precisa_aprovacao(atual, acao=acao_aprovacao))))
+    if acao == "rc":
+        from jasei import resolucao_bot
+        resolucao_bot.tratar(resto)
+        return
     if acao == "dca":
         DIST.tratar_botao(resto, msg_id)
         return

@@ -123,6 +123,24 @@ async def achar_em_quadros(page, seletores, timeout=ESPERA):
     return loc
 
 
+async def clicar_para_gravar(loc):
+    """Clique de um ato que grava no SEI (salvar, assinar): sai uma vez só. O ensaio (trial) diz se o botão aceita o
+    clique, sem clicar; depois do clique de verdade, qualquer erro é resultado incerto e nunca vira outro clique."""
+    try:
+        await loc.click(timeout=8000, trial=True)
+        pronto = True
+    except Exception:
+        pronto = False                           # encoberto ou fora da tela: nada foi clicado ainda
+    try:
+        if pronto:
+            await loc.click(timeout=45000)           # SEI lento: espera a resposta em vez de declarar incerto
+        else:
+            await sei_caixa.avaliar(loc, "e => e.click()")
+    except Exception as e:
+        raise Parou(f"cliquei, mas o SEI não respondeu ({type(e).__name__}). O ato pode ter sido gravado: "
+                    "confira no SEI antes de repetir") from e
+
+
 async def pagina_sei(browser, logada=True):
     page = await janela_principal(browser)       # a janela do editor de um documento não serve de tela principal
     if not page:
@@ -433,7 +451,7 @@ async def assinar_documento(page, estado, numero, doc_ref, quem):
         raise Parou("o assinante mudou durante o preenchimento")
     await _conferir_selecao(sel_org, quem.get("orgao"), "órgão")
     await _conferir_selecao(sel, cargo_usado, "cargo")
-    await clicar(botao)
+    await clicar_para_gravar(botao)
     await asyncio.sleep(5)
     if estado.get("alerta_doc"):
         raise Parou(f"o SEI não assinou: {estado['alerta_doc'][:150]}")
@@ -695,7 +713,7 @@ async def salvar_editor(editor, espera=20):
                     continue
                 if visivel:
                     try:
-                        await clicar(loc)
+                        await clicar_para_gravar(loc)
                     except Exception:
                         return False, "não consegui confirmar o clique em Salvar. Confira no SEI"
                     como = "botão"
@@ -791,10 +809,13 @@ def numero_do_padrao_na_arvore(textos, nome):
 
 async def textos_da_arvore(arvore):
     try:
-        return await arvore.evaluate("""() => [...document.querySelectorAll('a[id^="anchor"]')]
+        textos = await arvore.evaluate("""() => [...document.querySelectorAll('a[id^="anchor"]')]
             .filter(a => /^anchor\\d+$/.test(a.id)).map(a => (a.innerText || a.textContent || ''))""")
-    except Exception:
-        return []
+    except Exception as e:
+        raise Parou(f"não consegui ler a árvore do processo ({type(e).__name__})") from e
+    if not textos:                               # a raiz sempre aparece: vazia é árvore que não carregou
+        raise Parou("a árvore do processo veio vazia")
+    return textos
 
 
 async def juntar_padroes(page, estado, numero, texto, arvore, *, criacao=None):
@@ -925,7 +946,7 @@ async def criar_documento(page, estado, numero, minuta, *, criacao=None):
         criacao.antes_do_clique()
     except ValueError as e:
         raise Parou(str(e)) from e
-    await clicar(salvar)
+    await clicar_para_gravar(salvar)
     etapa("Esperando o editor do SEI abrir")
     editor = await pagina_do_editor(contexto, paginas_antes, 15)
     if not editor and estado.get("alerta_doc"):
@@ -1197,7 +1218,8 @@ async def alterar_nome(page, estado, numero, doc_ref, nome):
                                           "xpath=//label[contains(normalize-space(.),'Nome na')]/following::input[1]"])
     await campo.fill(nome[:50])
     estado["alerta_doc"] = None
-    await clicar(await achar_em_quadros(page, ["#btnSalvar", "button:has-text('Salvar')", "input[value='Salvar']"]))
+    await clicar_para_gravar(await achar_em_quadros(page, ["#btnSalvar", "button:has-text('Salvar')",
+                                                           "input[value='Salvar']"]))
     await asyncio.sleep(4)
     if estado.get("alerta_doc"):
         raise Parou(f"o SEI não salvou: {estado['alerta_doc'][:150]}")
@@ -1376,6 +1398,34 @@ async def iniciar_processo(page, estado, novo, *, arq_novo=None):
                 "mensagem": mensagem}
 
 
+def nome_da_sugestao(texto):
+    """"Fulano de Tal (fulano@mail)" -> "fulano de tal": o que vem entre parênteses no fim é sigla ou e-mail."""
+    return " ".join(_sem_acento(re.sub(r"\s*\([^()]*\)\s*$", "", texto or "")).casefold().split())
+
+
+async def sugestao_do_interessado(page, nome):
+    """(sugestão, motivo). Só aceita uma única sugestão com o nome exato: homônimo ou parecido fica para a pessoa."""
+    seletores = ["#divInfraAjaxtxtInteressadoProcedimento li", "div[id*='Ajax'] li", "ul.infraAjaxAutoCompletar li"]
+    primeira = await procurar(page, seletores, 6)
+    if not primeira:
+        return None, "o interessado não está cadastrado no SEI"
+    for f in page.frames:
+        for sel in seletores:
+            itens = f.locator(sel)
+            try:
+                textos = await itens.all_inner_texts()
+            except Exception:
+                continue
+            if not textos:
+                continue
+            iguais = [k for k, t in enumerate(textos) if nome_da_sugestao(t) == nome_da_sugestao(nome)]
+            if len(iguais) == 1:
+                return itens.nth(iguais[0]), ""
+            return None, (f"há {len(iguais)} interessados com este nome no SEI" if iguais
+                          else "não achei o interessado com o nome exato no SEI")
+    return None, "não consegui ler as sugestões de interessado do SEI"
+
+
 async def _iniciar_processo(page, estado, novo, arq_novo):
     from jasei import anexos
 
@@ -1428,13 +1478,13 @@ async def _iniciar_processo(page, estado, novo, arq_novo):
             await campo.fill("")
             await campo.type(novo["interessado"][:60], delay=60)
             await asyncio.sleep(2.5)
-            opcao = await procurar(page, ["#divInfraAjaxtxtInteressadoProcedimento li", "div[id*='Ajax'] li",
-                                          "ul.infraAjaxAutoCompletar li"], 6)
+            opcao, motivo = await sugestao_do_interessado(page, novo["interessado"])
             if opcao:
                 await clicar(opcao)
                 await asyncio.sleep(1)
             else:
-                avisos.append("o interessado não está cadastrado no SEI: inclua-o no processo")
+                await campo.fill("")
+                avisos.append(f"{motivo}: inclua-o no processo")
         else:
             avisos.append("não achei o campo de interessados: inclua-o no processo")
     if novo.get("assunto"):                      # tipo sem assunto sugerido: o SEI não salva sem ao menos um
@@ -2180,12 +2230,73 @@ async def ver_unidades(page, estado, numeros):
     return {"ok": True, "acao": "ver-unidades", "itens": saida, "mensagem": "lido"}
 
 
+async def _nota_revisao(page, estado, numero, nota):
+    """Acrescenta a proposta aprovada só se a minuta ainda corresponder à prévia."""
+    unidade = sei_unidades.perfis()[sei_unidades.ativa()]["sei"]
+    destino, ref, proposta = re.fullmatch(PADRAO_NOTA, nota).groups()
+    await _abrir_alvo_distribuicao(page, estado, numero)
+    arvore = _quadro(page, "ifrArvore")
+    raiz, docs = await sei_caixa.listar_documentos(arvore, numero)
+    doc = docs[-1] if docs else {}
+    if (not raiz or doc.get("sigla") != unidade or doc.get("situacao") != "normal" or doc.get("riscado")
+            or doc.get("assinado_arvore") is not False or sei_caixa.numero_sei(doc["texto"]) != ref):
+        return "último despacho mudou ou não foi confirmado"
+    await abrir_documento(page, arvore, doc, estado)
+    quadro = _quadro(page, "ifrVisualizacao")
+    if not quadro:
+        return "não foi possível conferir a minuta"
+    from urllib.parse import parse_qs, urlsplit
+    ids = parse_qs(urlsplit(quadro.url).query).get("id_documento")
+    if ids != [str(doc["id"])]:
+        return "documento não confirmado"
+    texto = " ".join((await quadro.locator("body").inner_text()).split())
+    trecho = re.escape(destino + ", " + proposta.removesuffix("…"))
+    if not re.search(r"DESPACHO N[º°] [0-9./]+ (?:À|Ao) " + trecho, texto) or "[DONO]" in texto:
+        return "a proposta não confere com a minuta"
+    tela = await _abrir_tela(page, estado, numero, "anotacao")
+    campo = tela.locator("#txaDescricao")
+    antes = await campo.input_value()
+    if nota.splitlines()[0] in antes:
+        return "já havia nota para esse despacho"
+    novo = (antes + "\n\n" if antes else "") + nota
+    limite = await campo.evaluate("x => x.maxLength")
+    if limite >= 0 and len(novo.encode("utf-16-le")) // 2 > limite:
+        return "sem espaço para a nota"
+    prioridade = await tela.locator("#chkSinPrioridade").is_checked()
+    await campo.fill(novo)
+    if await campo.input_value() != novo or await tela.locator("#chkSinPrioridade").is_checked() != prioridade:
+        return "não foi possível preservar o conteúdo da anotação"
+    await _conferir_raiz(_quadro(page, "ifrArvore"), numero)
+    if await sei_caixa.detectar_unidade(page) != unidade:
+        raise LeituraDistribuicaoInconclusiva("unidade mudou")
+    _autorizar_distribuicao(estado, numero)
+    await tela.locator("button[name='sbmRegistrarAnotacao']").click(timeout=8000)
+    await asyncio.sleep(3)
+    tela = await _abrir_tela(page, estado, numero, "anotacao")
+    if (await _ler_anotacao(tela) != novo.strip()
+            or await tela.locator("#chkSinPrioridade").is_checked() != prioridade):
+        raise RuntimeError("gravação não confirmada na releitura")
+    return "anotação gravada e conferida"
+
+
+PADRAO_NOTA = (r"Revisão com a chefia • ([A-Z0-9]+/[A-Z0-9]+) • SEI (\d{7,9})\n"
+               r"Proposta para avaliação — (.{1,320})")
+
+
 _CONDICOES_DISTRIBUICAO = {"trocar_de": "matricula", "anotacao_de": "anotacao"}
 
 
 def _validar_plano_distribuicao(plano, *, admin=False):
     if not isinstance(plano, list) or not plano:
         raise ValueError("O plano deve conter uma lista de itens.")
+    if any(isinstance(i, dict) and "nota_revisao" in i for i in plano):
+        if not admin or len(plano) > 5 or not all(
+                isinstance(i, dict) and set(i) == {"numero", "nota_revisao"}
+                and isinstance(i["numero"], str) and re.fullmatch(r"\d{2}\.\d{1,2}\.\d{9}-\d", i["numero"])
+                and isinstance(i["nota_revisao"], str) and re.fullmatch(PADRAO_NOTA, i["nota_revisao"])
+                for i in plano):
+            raise ValueError("Lote de revisão inválido ou sem permissão.")
+        return
     acoes = {"marcador", "matricula", "anotacao"}
     campos = {"numero", "responsavel_nota", "base_sugestao"} | acoes | _CONDICOES_DISTRIBUICAO.keys()
     for i, item in enumerate(plano, 1):
@@ -2256,6 +2367,14 @@ async def aplicar_lote(page, estado, plano, *, relatar=None):
         try:
             _autorizar_distribuicao(estado, numero)
             print(f"[{i}/{len(plano)}] {numero}", flush=True)
+            if "nota_revisao" in item:
+                chave = "anotacao"
+                if relatar:
+                    relatar(resultado(False, f"Conferindo nota em {numero}."))
+                r[chave] = await _nota_revisao(page, estado, numero, item["nota_revisao"])
+                if relatar:
+                    relatar(resultado(False, f"Nota conferida em {numero}."))
+                continue
             base = item.get("base_sugestao")
             validar_sugestao = estado.get("validar_sugestao")
             marcadores = await _ler_marcadores(await _abrir_tela(page, estado, numero, "marcador"))
@@ -2387,8 +2506,10 @@ async def principal(args):
             _validar_plano_distribuicao(plano, admin=estado["distribuicao_admin"])
             if not chat:
                 raise ValueError("A distribuição exige confirmação da chefia pelo robô.")
+            revisao = "nota_revisao" in plano[0]
             estado["autorizar_distribuicao"] = lambda num: (
-                usuarios.pode_distribuir(chat, sei_unidades.ativa()) and usuarios.pode_ver_processo(chat, num))
+                (chat == nucleo.CHAT_ID if revisao else usuarios.pode_distribuir(chat, sei_unidades.ativa()))
+                and usuarios.pode_ver_processo(chat, num))
             estado["validar_sugestao"] = lambda item: sugestao_vigente_no_disco(item, chat=chat)
         except (OSError, ValueError) as e:
             resultado.update(mensagem=str(e), itens=[])

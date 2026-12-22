@@ -25,6 +25,43 @@ def linha(documento, numero, tipo, descricao, *, bloco="Implantação", grupo="S
 
 
 class LevantamentoEdificacaoTest(unittest.TestCase):
+    def test_area_de_demolicao_exige_texto_e_vinculo_com_o_servico_na_planta(self):
+        escopo = {"saldo": False, "tipo": "reforma"}
+        fonte = ["DEMOLIR", "A=", "PISO", "12,50m2", "CERÂMICO"]
+        parcela = {"linha": "4", "tipo": "parcela", "descricao": "Demolição de piso cerâmico", "bloco": "A",
+                   "grupo": "Retiradas", "ambiente": "Térreo", "un": "m²", "valor": "12,50",
+                   "memoria": "Demolição de piso", "coluna": "A=", "operacao": "valor", "operandos": ["12,50"]}
+
+        def ler(texto=fonte, dados=parcela, motivo="Demolir piso cerâmico, linha 4", imagens=True):
+            pedido = {"documento": "010", "pagina": 1, "intervencao": "reforma",
+                      "imagens": ["p1.png"] if imagens else [], "texto": L._numerar(texto)}
+            excluidas = [dict(linha=str(i), tipo="excluir", motivo=motivo) for i in (1, 2, 3, 5)]
+            resposta = dict(estado="legivel", linhas_fonte=["4"], linhas=[dados, *excluidas])
+            return L._linhas_da_pagina(resposta, pedido)
+
+        l = ler()
+        L._aplicar_escopo(l, escopo)
+        item, = L.conciliar_linhas(l)["servicos"]
+        self.assertEqual(item["quant"], Decimal("12.50"))
+        self.assertEqual(item["origens"][0]["linhas_da_nota"], [1, 2, 3, 4, 5])
+        for linhas in (ler(motivo="Demolir piso cerâmico, linha 44"), ler(imagens=False),
+                       ler(texto=["MANTER", *fonte[1:]]), ler(texto=["NÃO DEMOLIR", *fonte[1:]]),
+                       ler(texto=[*fonte[:3], "12,50 m2 e 22 m2", fonte[-1]]),
+                       ler(texto=["DEMOLIR", "A=17,20", *fonte[2:]]),
+                       ler(texto=[*fonte[:3], "- 12,50 m2", fonte[-1]]),
+                       ler(texto=[*fonte[:3], "2 x 12,50 m2", fonte[-1]]),
+                       ler(dados=dict(parcela, valor="13")), ler(dados=dict(parcela, operandos=["11"])),
+                       ler(dados=dict(parcela, un="m")), ler(dados=dict(parcela, ambiente="")),
+                       ler(dados=dict(parcela, descricao="Pintura de parede")),
+                       ler(dados=dict(parcela, remanescente=True)), ler(dados=dict(parcela, multiplicador="2")),
+                       ler() + [dict(i, pagina=2) for i in ler()]):
+            L._aplicar_escopo(linhas, escopo)
+            self.assertFalse(L.conciliar_linhas(linhas)["servicos"])
+        for outro in ({"saldo": True}, dict(escopo, infraestrutura=True), dict(escopo, grupo="Estrutura")):
+            linhas = ler()
+            L._aplicar_escopo(linhas, outro)
+            self.assertFalse(L.conciliar_linhas(linhas)["servicos"])
+
     def test_milhar_pt_br_e_numero_decimal_tipado(self):
         self.assertEqual(L._decimal("1.200"), Decimal("1200"))
         self.assertEqual(L._decimal("1.200,25"), Decimal("1200.25"))
@@ -322,6 +359,10 @@ class LevantamentoEdificacaoTest(unittest.TestCase):
             with self.assertRaisesRegex(RuntimeError, "queda"):
                 L.transcrever_remanescentes(PROCESSO, fontes, rev)
             self.assertEqual(chamadas, [1, 2])
+            from jasei.orcamento_automatico import Reagendar
+            with self.assertRaises(Reagendar):
+                L.reler_transcricoes_salvas(PROCESSO, fontes, rev)
+            self.assertEqual(chamadas, [1, 2])
             self.assertFalse((rev / "levantamento.json").exists())
             manifesto = L.etapas.ler(PROCESSO, "levantamento_edificacao")
             ref, = (v["ref"] for v in manifesto["concluidos"].values())
@@ -333,6 +374,9 @@ class LevantamentoEdificacaoTest(unittest.TestCase):
             self.assertEqual(chamadas, [1, 2, 2])
             self.assertEqual(len(list((rev / "_transcricoes_remanescentes").glob("*.json"))), 2)
             resultado = L.transcrever_remanescentes(PROCESSO, fontes, rev)
+            antes = {f: f.stat().st_mtime_ns for f in rev.rglob("*")}
+            self.assertEqual(L.reler_transcricoes_salvas(PROCESSO, fontes, rev), resultado)
+            self.assertEqual(antes, {f: f.stat().st_mtime_ns for f in rev.rglob("*")})
             self.assertEqual(chamadas[2:], [2])
             self.assertEqual(json.loads((rev / "levantamento.json").read_text())["servicos"][0]["quant"], "14")
 

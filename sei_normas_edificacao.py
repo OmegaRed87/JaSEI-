@@ -633,10 +633,11 @@ def escrever_mapa(wb, cotacoes, *, titulo="Mapa", criar_aba=None, escrever_linha
     return linhas
 
 
-def reais_br(valor):
+def reais_br(valor, *, parcial=False):
     if valor is None:
         return "pendente"
-    return "R$ " + f"{valor:,.2f}".replace(",", "_").replace(".", ",").replace("_", ".")
+    moeda = "R$ " + f"{valor:,.2f}".replace(",", "_").replace(".", ",").replace("_", ".")
+    return f"{moeda} (parcial)" if parcial else moeda
 
 
 def rotulos_jpr():
@@ -714,8 +715,10 @@ def rascunho_jpr(r, *, obra_padrao, titulo_grupos, linhas_grupos, fontes_usadas,
             linhas.append(f"- Exceção: {c['justificativa_excecao']}. Aprovação: {c.get('aprovacao_excecao') or 'pendente'}.")
     for extra in r.get("ajustes_jpr") or ():
         linhas.append(extra)
+    parcial = r.get("comparaveis") is False
     linhas += ["", f"## VIII — {rotulos[7]}", "",
-               f"- Onerado: {reais_br(r.get('total_onerado'))}. Desonerado: {reais_br(r.get('total_desonerado'))}.",
+               f"- Onerado: {reais_br(r.get('total_onerado'), parcial=parcial)}. "
+               f"Desonerado: {reais_br(r.get('total_desonerado'), parcial=parcial)}.",
                "- Preço máximo igual ao preço referencial do orçamento aprovado.",
                "- Conferir itens, fontes e decisões pendentes antes de assinar.",
                "", f"## IX — {rotulos[8]}", "", "**Declaração de compatibilidade com o mercado**", "",

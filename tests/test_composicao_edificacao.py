@@ -1,6 +1,7 @@
 import json
 import sqlite3
 from contextlib import closing, contextmanager, nullcontext
+from copy import deepcopy
 from decimal import Decimal
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -12,6 +13,7 @@ import openpyxl
 import sei_composicao_edificacao as C
 from sei_catalogo_edificacao import preparar_catalogo
 from sei_levantamento_edificacao import conciliar_linhas
+import sei_planilha_edificacao as P
 import sei_tabelas as T
 import sei_tabelas_unidade as U
 
@@ -97,6 +99,107 @@ class TestComposicaoEdificacao(unittest.TestCase):
 
     def resolver(self, *servicos):
         return C.resolver_grupo("202600000000001", list(servicos), self.catalogo, self.rev)
+
+    def preparar_demolicao(self):
+        for codigo, descricao, un in (
+                ("131", "Demolição de revestimento cerâmico, de forma manual", "m2"),
+                ("132", "Demolição de revestimento cerâmico, mecanizada", "m2"),
+                ("133", "Demolição de rodapé cerâmico", "m2"),
+                ("134", "Demolição de piso cerâmico, manual", "m")):
+            self.analitico[codigo] = {"d": descricao, "u": un, "itens": [["I", "10", 1]]}
+        self.preparar()
+        servico = self.servico_de("dp", "Demolição e remoção de piso cerâmico existente")
+        servico["origens"][0]["linhas_da_nota"] = [1, 2]
+        return servico
+
+    def test_area_de_demolicao_separa_metodos_sem_assumir_preco(self):
+        grupo = self.resolver(self.preparar_demolicao())
+        d, = grupo["decididos"]
+        self.assertTrue(d["exige_confirmacao"])
+        self.assertEqual({r["codigo"] for r in d["alternativas_sinapi"]}, {"131", "132"})
+        self.assertTrue(all("precos" not in r for r in d["alternativas_sinapi"]))
+        self.assertEqual(grupo["itens"][0]["custos"], dict.fromkeys(REGIMES))
+        self.assertEqual(len(grupo["cotacoes"]), 1)
+        self.ia.assert_not_called()
+        self.executor.assert_not_called()
+
+    def escolha(self, d):
+        info = {"origem_recurso": {"tipo": "uniao"}, "fontes_civis": {"dia1/Projeto.pdf": "hash1"},
+                "escopo_civil": {"tipo": "reforma", "saldo": False}}
+        dec = {"id": d["id"], "decisao": "manter", "codigo_metodo": "131", "rev": 1, "valor_robo": 2,
+               "justificativa": "SINAPI 131 · Conforme memorial", "base_metodo": C.base_metodo(d, info)}
+        return dict(info, decisoes=[dec])
+
+    def test_metodo_confirmado_consulta_precos_dos_dois_regimes_e_preserva_cotacao_do_outro_servico(self):
+        servico = self.preparar_demolicao()
+        outro = dict(servico, id="outro", bloco="B")
+        grupo = self.resolver(servico, outro)
+        cot, = grupo["cotacoes"]
+        self.assertCountEqual(cot["servicos"], ["dp", "outro"])
+        d, = [d for d in grupo["decididos"] if d["servico_id"] == "dp"]
+        info = self.escolha(d)
+        info["fontes_civis"] = {"dia2/Projeto.pdf": "hash1"}
+        for codigo in ("131", "132"):
+            with self.subTest(codigo=codigo):
+                grupos = [deepcopy(grupo)]
+                info["decisoes"][0].update(codigo_metodo=codigo, justificativa=f"SINAPI {codigo} · Memorial")
+                C.aplicar_metodos_demolicao(grupos, info, self.catalogo)
+                itens, _, decisoes, cotacoes, _ = P._preparar({}, grupos, info, {"SINAPI": MES})
+                item, = [i for i in itens if i["id"] == "dp"]
+                self.assertEqual(item["referencia"]["codigo"], codigo)
+                self.assertEqual(item["custos"], dict.fromkeys(REGIMES, Decimal("900")))
+                self.assertFalse(item["cotacoes"])
+                self.assertEqual(decisoes[d["id"]]["decisao"], "manter")
+                self.assertEqual(decisoes[d["id"]]["metodo_aplicado"], codigo)
+                self.assertEqual(cotacoes[cot["id"]]["servicos"], ["outro"])
+                self.assertEqual(next(i for i in itens if i["id"] == "outro")["custos"], dict.fromkeys(REGIMES))
+        self.assertEqual(len(cot["servicos"]), 2)
+        self.ia.assert_not_called()
+
+    def test_metodo_reabre_se_mudar_projeto_escopo_quantidade_catalogo_ou_decisao(self):
+        original = self.resolver(self.preparar_demolicao())
+        d, = original["decididos"]
+        base = self.escolha(d)
+        for caso in ("arquivo", "grupo", "quantidade", "edicao", "descricao", "codigo", "motivo",
+                     "preco", "categoria", "unidade", "insumo", "truncada"):
+            with self.subTest(caso=caso):
+                grupo = deepcopy(original)
+                decisao, = grupo["decididos"]
+                info = deepcopy(base)
+                gravada, = info["decisoes"]
+                ref = C.metodos_demolicao(decisao)["131"]
+                if caso == "arquivo":
+                    info["fontes_civis"]["dia1/Projeto.pdf"] = "hash2"
+                elif caso == "grupo":
+                    info["escopo_civil"]["grupo"] = "Acabamentos"
+                elif caso == "quantidade":
+                    decisao["servico"]["quant"] = "2.01"
+                elif caso == "edicao":
+                    ref["mes"] = "2026-11"
+                elif caso == "descricao":
+                    ref["descricao"] += " com reaproveitamento"
+                elif caso == "codigo":
+                    gravada["codigo_metodo"] = "999"
+                elif caso == "motivo":
+                    gravada["justificativa"] = " "
+                elif caso == "categoria":
+                    ref["categoria"] = "insumo"
+                elif caso == "unidade":
+                    ref["un"] = "m"
+                elif caso == "insumo":
+                    ref["insumo_identificado"] = "10"
+                busca = C.buscar_servico(self.catalogo, C.metodos_demolicao(d)["131"])
+                if caso == "preco":
+                    busca["oficial"]["precos"]["desonerado"] = 0
+                elif caso == "truncada":
+                    busca["oficial"]["descricao_truncada"] = True
+                with patch.object(C, "buscar_servico", return_value=busca):
+                    C.aplicar_metodos_demolicao([grupo], info, self.catalogo)
+                itens, _, decisoes, cotacoes, _ = P._preparar({}, [grupo], info, {"SINAPI": MES})
+                self.assertEqual(decisoes[d["id"]]["decisao"], "a decidir")
+                self.assertEqual(itens[0]["custos"], dict.fromkeys(REGIMES))
+                self.assertEqual(len(cotacoes), 1)
+                self.assertNotIn("metodo_aplicado", decisao)
 
     def test_troca_material_por_dimensoes_preserva_mao_de_obra(self):
         resultado = self.validar(self.adaptacao(self.troca()))

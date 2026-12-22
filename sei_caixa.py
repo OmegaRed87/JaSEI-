@@ -708,6 +708,47 @@ JS_PAGINACAO = r"""(idTabela) => {
 }"""
 
 
+# 21/12/2026: total que o próprio SEI escreve na tabela ("346 registros - 1 a 100"), para saber se faltou página.
+JS_TOTAL_LISTA = r"""(idTabela) => {
+    const t = document.getElementById(idTabela);
+    if (!t) return null;
+    const m = ((t.caption && (t.caption.innerText || t.caption.textContent)) || '').match(/([\d.]+)\s+registro/i);
+    return m ? parseInt(m[1].replace(/\./g, ''), 10) : null;
+}"""
+
+
+# Só a moldura da lista (legenda, seletores e setas de página): serve para ver por que o paginador não foi achado.
+JS_MOLDURA_LISTA = r"""(idTabela) => {
+    const t = document.getElementById(idTabela);
+    if (!t) return '';
+    const partes = [t.caption ? t.caption.outerHTML : '(sem legenda)'];
+    document.querySelectorAll('select, [id*="agina"], [class*="aginacao"]').forEach(e => partes.push(e.outerHTML.slice(0, 1500)));
+    return partes.join('\n').slice(0, 20000);
+}"""
+PAGINA_CHEIA = 100
+
+
+async def conferir_total_da_lista(page, tabela, id_tabela, lidos, tem_paginas):
+    """Lista cortada não pode passar calada: compara com o total do SEI e registra a tela se a 1ª página veio cheia
+    e sem paginador (DIRPPO, 21/12/2026: 100 recebidos em quatro leituras seguidas, contra 346 antes)."""
+    try:
+        total = await avaliar(page, JS_TOTAL_LISTA, id_tabela)
+    except Exception:
+        total = None
+    total = total if type(total) is int else None
+    if total is not None and total - lidos > max(2, total * 0.02):    # a caixa pode mudar um pouco durante a leitura
+        raise ListaIncompleta(f"li {lidos} de {total} processos de {tabela} que o SEI informa")
+    if not tem_paginas and lidos and lidos % PAGINA_CHEIA == 0:
+        print(f"   {tabela}: página cheia e sem paginador (total no SEI: {total if total is not None else 'não informado'})")
+        try:
+            pasta = BASE / "diagnostico"
+            pasta.mkdir(exist_ok=True)
+            gravar_atomico(pasta / f"lista_{sei_unidades.ativa()}_{tabela}.html",
+                           str(await avaliar(page, JS_MOLDURA_LISTA, id_tabela)))
+        except Exception as e:
+            print(f"      não guardei a tela da lista: {type(e).__name__}")
+
+
 async def trocar_pagina(page, seletor, indice):
     """Escolhe a página no seletor e espera o SEI recarregar a lista."""
     try:
@@ -795,6 +836,7 @@ async def listar_caixa(page, estado, tabela, *, exigir_tabela=False):
             it["coluna"] = tabela
             unicos.append(it)
     print(f"   {tabela}: {len(unicos)} processo(s)")
+    await conferir_total_da_lista(page, tabela, id_tabela, len(unicos), bool(pag and pag["total"] > 1))
     return unicos
 
 
@@ -2775,9 +2817,9 @@ def gravar_processo(pasta_proc, reg, imagens_integrais=False, maximo_imagens=Non
         reg["novidades_analise"] = {**nov, "ids_texto_alterado": [d["id"] for d in agora_lidos]}
         bloco = [f"##### ANÁLISE INCREMENTAL: há uma análise anterior (analise_anterior.json, coleta de {nov.get('desde', '')})",
                  "Na rápida ou completa, complemente a análise anterior conforme a regra incremental. "
-                 "Na minuciosa, use a anterior como estrutura e leia o processo inteiro. Só reaproveite a leitura "
-                 "se a anterior for minuciosa com cobertura completa em cobertura (todos os documentos e pranchas, "
-                 "sem itens indisponíveis). Nesse caso, leia por inteiro tudo o que entrou depois."]
+                 "Na minuciosa, use a anterior como base da síntese. Com itens_pendentes.json, o inventário do robô "
+                 "prevalece: leia por inteiro só os itens pendentes do lote e use os confirmados (inclusive os "
+                 "reaproveitados) sem reler as fontes."]
         de = anterior.get("de_outra_unidade")
         if de:
             dd = (de["analisado_em"][8:10] + "/" + de["analisado_em"][5:7]) if len(de.get("analisado_em", "")) >= 10 else "?"
@@ -3881,10 +3923,16 @@ def arq_ordem_conferida():
 
 
 def gravar_ordem_conferida(itens):
-    gravar_atomico(arq_ordem_conferida(), json.dumps(
-        {"em": datetime.now().isoformat(timespec="minutes"),
-         "ordem": [{"numero": it["numero"], "coluna": it.get("coluna", "")} for it in itens]},
-        ensure_ascii=False))
+    arq = arq_ordem_conferida()
+    lista = {"em": datetime.now().isoformat(timespec="minutes"),
+             "ordem": [{"numero": it["numero"], "coluna": it.get("coluna", "")} for it in itens]}
+    try:
+        from jasei.resolucao import registrar
+        registrar(arq.parent, lista)
+    except (OSError, ValueError, KeyError, TypeError) as erro:
+        print(f"(não registrei o histórico da resolução de caixa: {erro})")
+    gravar_atomico(arq, json.dumps(lista, ensure_ascii=False))
+
 
 
 def mudancas_na_ordem(itens, conferida):

@@ -13,11 +13,11 @@ Na GERCON, abra **Orçar projeto**. Se aparecer **Abrir prévia R1**, toque para
 | Preparar um levantamento | No cartão, baixe **Modelo de quantitativos**. Preencha as medições e devolva o arquivo com a legenda. |
 | Envio incompleto | Confira os nomes indicados no cartão e reenvie os arquivos faltantes com os mesmos nomes. |
 
-O processamento em segundo plano salva a prévia localmente. A entrega no Telegram requer um pedido do usuário com acesso. A juntada no SEI exige conferência, resolução dos impedimentos e confirmação expressa.
+O processamento em segundo plano salva a prévia localmente. O administrador recebe um aviso no Telegram, sem arquivos, quando a prévia fica pronta ou quando o orçamento para por pendência ou falha. O aviso só se repete se o resultado mudar. A entrega das planilhas requer um pedido do usuário com acesso. A juntada no SEI exige conferência, resolução dos impedimentos e confirmação expressa.
 
 ### O que entra na fila
 
-O robô consulta a caixa vigente da GERCON, verifica o acesso e exige análise completa ou minuciosa atualizada, classificação de elaboração de orçamento, pedido novo, peça, tipo de obra, escopo e fonte. O atendimento manual permite esclarecer os demais casos. A fila preserva revisões manuais, decisões, devoluções e aprovações.
+O robô consulta a caixa vigente da GERCON, verifica o acesso e exige análise completa ou minuciosa atualizada, classificação de elaboração de orçamento (ou de TR/ETP, somente quando a peça é o orçamento do remanescente), pedido novo, peça, tipo de obra, escopo e fonte. O atendimento manual permite esclarecer os demais casos. A fila preserva revisões manuais, decisões, devoluções e aprovações.
 
 Quando o projeto, os dados da obra ou as referências mudam, a fila reavalia a demanda. Se faltar uma medição, o cartão indica a pendência. Uma tarefa interativa tem prioridade. Se faltar cota de IA, o robô registra quando poderá tentar novamente. Após três falhas técnicas seguidas, consulte o cartão e revise os arquivos. Em caso de queda de energia, a primeira rodada verifica o que foi salvo e recupera uma revisão completa sem duplicá-la.
 
@@ -49,6 +49,28 @@ Preencha quantidades, sem preços, subtotais ou linhas de exemplo. Em células n
 Se o quadro já incluir as medições de todos os demais documentos, informe `levantamento: quadro` em **Dados da obra**. O robô passa a usar os quadros reconhecidos. Em infraestrutura, quando chegam quadros e desenhos juntos, a montagem aguarda essa confirmação para evitar duplicidade. Confira se todas as disciplinas estão no quadro antes de confirmar.
 
 A leitura direta dispensa transcrição por IA nas tabelas reconhecidas. Outros documentos podem exigir transcrição e validação. O robô não deduz serviços omitidos no levantamento. Na aba **Escopo**, confira as condições impostas no processo, inclusive prazo, lotes, revisão, BDI e data-base. Essas condições ficam registradas para conferência e podem exigir ajuste dos dados da obra. Antes de usar os totais, confira preços, composições e pendências. Barravento é uma referência para testar retomadas, sem reaproveitar quantidades ou preços.
+
+### Áreas em plantas de demolição
+
+Para uma obra civil por projeto, o robô também confere notas de demolição de piso cerâmico. A área em m² precisa estar escrita na nota do serviço e vinculada ao ambiente. Quando o desenho distribui as palavras em linhas diferentes, a leitura da imagem precisa identificar quais trechos do texto pertencem à mesma nota. Áreas genéricas de ambientes, medidas divergentes e repetições ficam para conferência. A área de projeto não comprova saldo de uma obra já iniciada.
+
+Na planilha de memória, confira a área de cada ambiente. A aba **Triagem SINAPI** pode apresentar composições para métodos de execução diferentes. Verifique se o serviço será manual ou mecanizado, se há reaproveitamento e se a remoção está coberta. As opções ficam sem preço até a decisão técnica.
+
+Quando o projeto definir o método, abra **Decisões do orçamentista**, escolha o item de demolição e toque em **Conferir SINAPI** no código correspondente. Confira a composição e a competência. Informe o documento ou a orientação técnica que sustenta a escolha. Para sair sem alterar a decisão, escreva `cancelar`.
+
+Toque em **Refazer decisões**. A nova revisão consulta o catálogo, verifica código, descrição, unidade, mês e custos nos dois regimes e registra o motivo em **DECISÕES** e na justificativa do preço referencial. Se o projeto, a medição, o recorte ou as alternativas mudarem, confira o item novamente. A escolha vale apenas para aquele serviço. Se o método estiver indefinido ou a composição cobrir só parte do serviço, mantenha a pendência.
+
+### Como interpretar um orçamento incompleto
+
+**Total pendente** significa que ainda faltam dados para calcular um valor com BDI. **Total parcial** indica que há valores calculados e ainda há itens ou medições para conferir. A planilha preserva as fórmulas de soma. Use o rótulo na aba **Orçamento**, a curva **ABC** e a justificativa para conferir o estado da prévia. O robô aguarda as condições de comparação antes de indicar o regime de menor valor.
+
+### Como resolver medições pendentes
+
+Quando o cartão oferecer **Conferir levantamento**, toque para receber uma planilha com a lista de pendências. A aba **Resumo** mostra as mesmas linhas por origem, grupo e motivo, em ordem decrescente de frequência. Comece pelas páginas com mais dúvidas. Cada linha entra uma vez em cada quadro, então use o total no fim da aba. Na aba **Pendências**, filtre por documento, grupo ou local. Esse relatório também pode estar disponível quando nenhuma quantidade pôde ser confirmada. Ele serve para localizar as dúvidas. Use o modelo de quantitativos ou corrija o arquivo original para informar as medições.
+
+Na prévia por quantitativos, abra **DECISÕES**, filtre a coluna **Decisão** por **a decidir** e confira o motivo. Nas pendências do levantamento, as colunas de **Documento** até **Localização** indicam onde procurar o dado, conforme as informações disponíveis no projeto. A referência de uma imagem pode indicar uma região da página.
+
+Para incluir uma linha sem medição confirmada, corrija o levantamento e refaça o orçamento. Para excluir uma duplicidade ou uma linha fora do escopo, use **Decisões do orçamentista** no cartão, escolha **Retirar**, justifique e toque em **Refazer decisões**. A medição volta para conferência se os arquivos, o recorte ou os dados da linha mudarem. Uma retirada antiga sem dados para conferir o vínculo também volta para revisão.
 
 ## Infraestrutura por desenho ou planilha
 
@@ -93,25 +115,33 @@ Para conferir o Barravento na data-base histórica, use `~/jasei-orcamentos/Barr
 
 ## Operação no equipamento da GERCON
 
-A fila inicia dentro do serviço de usuário `sei-bot.service`. Para carregar a atualização no bot que já estava aberto, consulte `/status` e, quando o robô estiver livre, execute uma vez no terminal do próprio equipamento.
+A fila inicia dentro do serviço de usuário `sei-bot.service`. Consulte `/status` para ver a última conferência. Se o serviço estiver parado ou a fila ainda não tiver iniciado no bot em execução, use o terminal do próprio equipamento quando o robô estiver livre.
 
 ```bash
 ~/sei-venv/bin/python ~/sei_coleta/ferramentas/orcamento_gercon.py --ativar
 ```
 
-O comando consulta a instalação vinculada ao serviço e a atividade atual. Se a fila já estiver ativa no mesmo processo, ele preserva o bot. Se houver trabalho em andamento, ele termina e informa o motivo. Quando inicia ou reinicia o Já SEI!, o bot emite o aviso habitual de inicialização. A ferramenta aguarda até dois minutos pelo registro da fila no processo identificado pelo systemd. Depois de uma queda de energia, o serviço habilitado volta com a sessão de usuário e a fila retoma as revisões locais.
+O comando consulta a instalação vinculada ao serviço e a atividade atual. Se a fila já estiver ativa no mesmo processo, ele preserva o bot. Botões e rotinas novos entram em uso na próxima inicialização do serviço. A passagem local usa a versão já salva no disco. Se houver trabalho em andamento, ele termina e informa o motivo. Quando inicia ou reinicia o Já SEI!, o bot emite o aviso habitual de inicialização. A ferramenta aguarda até dois minutos pelo registro da fila no processo identificado pelo systemd. Depois de uma queda de energia, o serviço habilitado volta com a sessão de usuário e a fila retoma as revisões locais.
 
 ### Conferência e diagnóstico
 
-Como administrador na GERCON, abra `/status` e confira a hora da última rodada ou o início da conferência em curso. No terminal, consulte o estado e as referências disponíveis com o comando abaixo.
+Como administrador na GERCON, abra `/status` e confira a hora da última rodada ou o início da conferência em curso. Durante a leitura de um projeto, o progresso indica quantas páginas ou grupos de serviços foram processados e o horário do último registro. O cartão do processo indica também o motivo de uma espera, quando disponível, a partir de quando a fila poderá tentar novamente e as cotações em aberto de uma prévia. No terminal, consulte o estado e as referências disponíveis com o comando abaixo.
 
 ```bash
 ~/sei-venv/bin/python ~/sei_coleta/ferramentas/orcamento_gercon.py --verificar-servico
 ```
 
-O campo `registro_recente_do_servico` considera apenas a execução do bot. Uma passagem completa vale por dez minutos e uma rodada em curso por até uma hora. O código de saída 3 indica pausa ou ausência de confirmação recente. O código 1 indica falha em algum pedido ou na leitura da fila. O código 0 admite pedidos aguardando dados ou cota de IA. Confira a contagem por estado.
+Confira em `conferencia_das_previas` quantas prévias têm impedimentos, quantas cotações estão abertas e quantas linhas de medição seguem pendentes. O diagnóstico conta somente as revisões vigentes com arquivos conferidos. O número de linhas inclui dúvidas sobre o escopo e possíveis duplicidades. Uma linha pendente pode representar apenas uma anotação do projeto.
 
-Para processar uma vez os documentos locais sem IA, downloads, Telegram ou juntada, use `--uma-vez-local`. A passagem pode salvar revisões e pendências. Arquivos que precisam de transcrição ficam aguardando o atendimento pelo bot. Para apenas consultar os dados, omita os argumentos.
+Compare `versao_instalada` e `versao_do_servico`. Se a versão do serviço aparecer como `null`, verifique a hora da rodada. As versões mais antigas não registravam esse dado. Para carregar os ajustes antes da próxima inicialização normal, o operador pode executar o comando abaixo. Ele consulta a atividade e os pedidos da fila e preserva o processo se a versão em uso já for a instalada. O reinício do bot emite o aviso habitual no Telegram.
+
+```bash
+~/sei-venv/bin/python ~/sei_coleta/ferramentas/orcamento_gercon.py --recarregar
+```
+
+O campo `registro_recente_do_servico` considera apenas a execução do bot. Uma passagem concluída vale por dez minutos. Enquanto houver uma rodada em curso, o diagnóstico considera até uma hora após o início ou o último registro de etapa da rodada atual. O código de saída 3 indica pausa ou ausência de confirmação recente. O código 1 indica falha em algum pedido ou na leitura da fila. O código 0 admite pedidos aguardando dados ou cota de IA. Confira a contagem por estado.
+
+Para processar uma vez os documentos locais sem IA, downloads, Telegram ou juntada, use `--uma-vez-local`. A passagem pode salvar revisões e pendências. Além das planilhas, ela pode reaproveitar as páginas já transcritas quando todos os arquivos, imagens e instruções conferem. Uma página ausente ou alterada volta para atendimento pelo bot. Depois de criar um índice de preços, a fila confere as referências novamente antes de apresentar a prévia. Para apenas consultar os dados, omita os argumentos.
 
 ### Pausa e recuperação
 

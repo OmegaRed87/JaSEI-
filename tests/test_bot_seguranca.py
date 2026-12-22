@@ -193,7 +193,7 @@ class PainelSeguranca(unittest.TestCase):
         self.assertEqual(acesso.situacao_do_pedido(outra["pedido"])["situacao"], "aguardando")
 
     def test_xff_multiplos_cabecalhos_e_retorno_ao_endereco_do_cliente(self):
-        for peer, ultimo, esperado in (("127.0.0.1", "198.51.100.2, 2001:0db8::1", "2001:db8::1"),
+        for peer, ultimo, esperado in (("127.0.0.1", "198.51.100.2, 2001:0db8::1", "2001:db8::/64"),
                                         ("127.0.0.1", "198.51.100.2, lixo", "127.0.0.1"),
                                         ("192.0.2.9", "198.51.100.2", "192.0.2.9")):
             with self.subTest(peer=peer, ultimo=ultimo):

@@ -75,6 +75,8 @@ def formatar(wb, meta, *, copia_pdf=False, descricoes_abc=None):
     """Preserva todas as fórmulas e as posições das células que recebem devoluções."""
     if meta["papel"] not in ANEXOS:
         return
+    orc = wb["Orçamento"] if "Orçamento" in wb else None
+    pendente = orc is not None and orc.cell(orc.max_row, 5).value == "TOTAL PENDENTE"
     for ws in wb:
         nome = ws.title
         if nome not in LARGURAS and nome not in ("Mapa", "Cronograma"):
@@ -107,6 +109,9 @@ def formatar(wb, meta, *, copia_pdf=False, descricoes_abc=None):
                         or nome == "Mapa" and c.column == 6
                         or nome == "Composições" and c.column in (6, 7)):
                     c.number_format = DINHEIRO
+                    if pendente and (nome == "Orçamento" and c.column == 11 or nome in ("ABC", "Cronograma")):
+                        # As fórmulas continuam numéricas para a conferência pelo Calc.
+                        c.number_format = f'{DINHEIRO};-{DINHEIRO};"Pendente"'
                 elif (nome == "Orçamento" and c.column == 9) or (nome == "ABC" and c.column == 4):
                     c.number_format = PERCENTUAL
                 elif nome == "BDI" and c.column == 2 and "%" in c.number_format:

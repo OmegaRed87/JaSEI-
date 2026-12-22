@@ -166,7 +166,10 @@ class Atendente(BaseHTTPRequestHandler):
             if valores:
                 real = valores[-1].rsplit(",", 1)[-1].strip()
                 try:
-                    return str(ipaddress.ip_address(real))
+                    ip = ipaddress.ip_address(real)
+                    ip = getattr(ip, "ipv4_mapped", None) or ip
+                    # Quem tem IPv6 troca de endereço à vontade dentro do /64: o limite vale para o prefixo.
+                    return str(ipaddress.ip_network((int(ip), 64), strict=False) if ip.version == 6 else ip)
                 except ValueError:
                     pass
         return self.client_address[0]

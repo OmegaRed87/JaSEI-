@@ -27,6 +27,23 @@ class TestPlanilhaEdificacao(unittest.TestCase):
                                   for i in (1, 2)]}
         self.grupo = {"itens": [self.item], "composicoes": [], "cotacoes": [], "decididos": []}
 
+    def test_resumo_medicoes_por_fonte_grupo_e_motivo(self):
+        pendencias = [{"origem": {"documento": "006", "pagina": 2, "linha": i},
+                       "linha_transcrita": {"grupo": "=1+2"}, "motivo": "Verificar área"} for i in (1, 2)]
+        pendencias.extend([{"origem": {"arquivo": "/privado/obra.xlsx", "aba": "Piso"}}, {}])
+        arquivo = C.relatorio_medicoes(self.pasta / "relatorio.xlsx", iter(pendencias))
+        with closing(load_workbook(arquivo)) as wb:
+            resumo = wb["Resumo"]
+            linhas = list(resumo.values)
+            self.assertEqual(linhas[5], ("Documento 006 · página 2", 2))
+            self.assertIn(("aba Piso · obra.xlsx", 1), linhas)
+            self.assertIn(("Origem não informada", 1), linhas)
+            self.assertIn(("Grupo não informado", 2), linhas)
+            self.assertEqual(resumo.cell(linhas.index(("=1+2", 2)) + 1, 1).data_type, "s")
+            self.assertIn(("Verificar área", 2), linhas)
+            self.assertEqual(linhas[-1][1], 4)
+            self.assertEqual(wb["Pendências"].max_row, 5)
+
     def montar(self, rev=1, *, grupos=None, **info):
         return C.montar_edificacao(self.pasta / f"R{rev}", {}, grupos or [self.grupo], {**self.info, **info},
                                    self.base, self.bdi)
@@ -42,6 +59,47 @@ class TestPlanilhaEdificacao(unittest.TestCase):
             ("s1", "Placa", "001", "2026-11", cod, "=texto", "m2", "d1") for cod in ("002", "003")])
         self.assertEqual(ws["F2"].data_type, "s")
         self.assertEqual(wb["DECISÕES"].max_row, 2)
+
+    def test_decisoes_mostram_a_origem_da_medicao_sem_comandos_da_planilha(self):
+        registro = {"id": "25:2:4", "motivo": "Quantidade incompleta",
+                    "origem": {"documento": "025", "pagina": 2, "linha": 4,
+                               "aba": "Obra", "arquivo": "/interno/Quadro.xlsx"},
+                    "linha_transcrita": {"grupo": "Pintura", "localizacao": "=sala"}}
+        lev = {"pendencias": ["falta quadro", registro]}
+        _, _, decisoes, _, _ = C._preparar(lev, [self.grupo], {"origem_recurso": {"tipo": "sem_uniao"}}, self.base)
+        with closing(Workbook()) as wb:
+            C._auditoria(wb, lev, decisoes, [], {})
+            ws = wb["DECISÕES"]
+            linha, = [linha for linha in ws.iter_rows() if linha[0].value == "levantamento-25:2:4"]
+            self.assertEqual([c.value for c in linha[10:]], ["025", 2, 4, "Quadro.xlsx", "Obra", "Pintura", "=sala"])
+            self.assertEqual(linha[-1].data_type, "s")
+            self.assertEqual(linha[3].value, "a decidir")
+            self.assertEqual(ws.auto_filter.ref, ws.dimensions)
+
+    def test_retirada_exige_a_mesma_medicao_arquivos_e_recorte(self):
+        registro = {"id": "25:2:4", "motivo": "Quantidade incompleta",
+                    "origem": {"documento": "025", "pagina": 2, "linha": 4, "arquivo": "Quadro.xlsx"},
+                    "linha_transcrita": {"descricao": "Pintura", "localizacao": "Sala A"}}
+        chave = "levantamento-25:2:4"
+
+        def preparar(decisoes, linha=registro, arquivo="v1", saldo=True, pasta="dia-1"):
+            lev = {"pendencias": [linha], "escopo_civil": {"saldo": saldo}}
+            info = {"origem_recurso": {"tipo": "sem_uniao"}, "decisoes": decisoes,
+                    "fontes_civis": {f"{pasta}/Quadro.xlsx": arquivo}}
+            return C._preparar(lev, [self.grupo], info, self.base)[2][chave]
+
+        base = preparar([])["base_levantamento"]
+        gravada = {"id": chave, "decisao": "retirar", "justificativa": "duplicada", "base_levantamento": base}
+        mantida = preparar([gravada])
+        self.assertEqual(mantida["decisao"], "retirar")
+        self.assertEqual(preparar([gravada], pasta="dia-2")["decisao"], "retirar")
+        self.assertFalse(C.decisao_impede_juntada(mantida, set()))
+        nova_linha = dict(registro, linha_transcrita={"descricao": "Forro", "localizacao": "Sala A"})
+        for nova in (preparar([gravada], linha=nova_linha), preparar([gravada], arquivo="v2"),
+                     preparar([gravada], saldo=False), preparar([{**gravada, "base_levantamento": None}])):
+            self.assertEqual(nova["decisao"], "a decidir")
+            self.assertFalse(nova.get("justificativa"))
+            self.assertTrue(C.decisao_impede_juntada(nova, set()))
 
     def test_matriz_reabre_quando_muda_conjunto_de_documentos(self):
         def decisao(matrizes, decisoes):
@@ -403,6 +461,24 @@ class TestPlanilhaEdificacao(unittest.TestCase):
             fornecedor.update(decisao_preco="manter", analise_preco="Escopo e condições conferidos")
         self.assertEqual(avaliar_cotacao(cotacao, "2026-12-09")["preco"], 12)
 
+    def test_orcamento_e_abc_nao_exibem_zero_como_total_final_sem_preco(self):
+        self.item["custos"] = dict.fromkeys(("onerado", "desonerado"))
+        r = self.montar()
+        self.assertFalse(r["comparaveis"])
+        justificativa = Path(r["justificativa_preco_referencial"]).read_text()
+        self.assertIn("onerado pendente · desonerado pendente", justificativa)
+        self.assertIn("Onerado: pendente. Desonerado: pendente.", justificativa)
+        self.assertNotIn("R$ 0,00", justificativa)
+        for papel in ("onerado", "desonerado"):
+            with closing(load_workbook(r["planilhas"][papel])) as wb:
+                for nome, col_titulo, col_total in (("Orçamento", 5, 11), ("ABC", 1, 3)):
+                    aba = wb[nome]
+                    self.assertEqual(aba.cell(aba.max_row, col_titulo).value, "TOTAL PENDENTE")
+                    total = aba.cell(aba.max_row, col_total)
+                    self.assertEqual(total.data_type, "f")
+                    self.assertIn("Pendente", total.number_format)
+            self.assertEqual(C._checagem(r["planilhas"][papel], papel)["sem_preco"], 1)
+
     def test_pendencia_de_escopo_ou_bdi_bloqueia_vantajoso_e_juntada(self):
         self.grupo["decididos"] = [{
             "id": "dec-gen", "servico_id": "s_gen",
@@ -413,6 +489,13 @@ class TestPlanilhaEdificacao(unittest.TestCase):
         self.assertFalse(r["comparaveis"])
         self.assertIsNone(r["vantajoso"])
         self.assertGreater(C.conferir_final_civil(r["planilhas"])["erros"], 0)
+
+        justificativa = Path(r["justificativa_preco_referencial"]).read_text()
+        self.assertIn("(parcial)", justificativa)
+        self.assertNotIn("Onerado: pendente", justificativa)
+        with closing(load_workbook(r["planilhas"]["onerado"], read_only=True)) as wb:
+            self.assertEqual(list(wb["Orçamento"].values)[-1][4], "TOTAL PARCIAL")
+            self.assertEqual(list(wb["ABC"].values)[-1][0], "TOTAL PARCIAL")
 
         r_ret = self.montar(2, decisoes=[{"id": "dec-gen", "decisao": "retirar", "justificativa": "Excluído"}])
         self.assertFalse(r_ret["comparaveis"])

@@ -22,7 +22,8 @@ class RegrasTests(unittest.TestCase):
     def test_a1_minuciosa_de_outra_unidade(self):
         regra = (BASE / ".claude/regras/analise_de_outra_unidade.md").read_text()
         minuciosa = next((linha for linha in regra.splitlines() if linha.startswith("- **Minuciosa.**")), "")
-        self.assertIn("Leia o processo inteiro", minuciosa)
+        self.assertIn("leia o processo inteiro", minuciosa)
+        self.assertIn("inventário prevalece", minuciosa)
         self.assertIn("minuciosa com cobertura completa", minuciosa)
         self.assertIn('"profundidade": "minuciosa"', minuciosa)
         self.assertIn("efetivamente reaproveitou", minuciosa)

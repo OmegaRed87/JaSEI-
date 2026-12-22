@@ -956,6 +956,88 @@ def incorporar_confirmada(catalogo: Path, composicao: dict, decisao: dict) -> No
                       (receita_id, decisao["id"], _json(decisao)))
 
 
+def _demolicao_com_nota(servico):
+    return (not servico.get("referencia_informada") and _un(servico.get("un")) == "m2"
+            and any(o.get("linhas_da_nota") for o in servico.get("origens") or [])
+            and re.search(r"\bdemolicao\b.*\bpiso ceramico\b", _descricao(servico.get("descricao"))))
+
+
+def _opcao_demolicao(ref):
+    return (ref.get("fonte") == "SINAPI" and ref.get("categoria") == "composicao"
+            and not ref.get("insumo_identificado") and not ref.get("descricao_truncada")
+            and re.fullmatch(r"[0-9]{1,12}", _texto(ref.get("codigo")))
+            and re.fullmatch(r"20\d\d-(?:0[1-9]|1[0-2])", _texto(ref.get("mes")))
+            and _un(ref.get("un")) == "m2"
+            and re.match(r"demolicao de (?:revestimento|piso) ceramico\b", _descricao(ref.get("descricao"))))
+
+
+def metodos_demolicao(decisao):
+    """A escolha só se aplica às opções de serviço medido, nunca à triagem por insumo."""
+    servico = decisao.get("servico") or {}
+    if (not decisao.get("alternativas_sinapi") or not servico.get("id")
+            or servico["id"] != decisao.get("servico_id") or not _demolicao_com_nota(servico)):
+        return {}
+    opcoes = {}
+    for ref in decisao["alternativas_sinapi"]:
+        if not _opcao_demolicao(ref) or ref["codigo"] in opcoes:
+            return {}
+        opcoes[ref["codigo"]] = ref
+    return opcoes
+
+
+def base_metodo(decisao, info):
+    from sei_planilha_edificacao import assinatura, base_do_projeto
+    return assinatura([base_do_projeto(info), decisao["servico"], metodos_demolicao(decisao)])
+
+
+def aplicar_metodos_demolicao(grupos, info, catalogo):
+    """Aplica a escolha justificada na nova montagem. A cotação original no cache continua intacta."""
+    gravadas = {d["id"]: d for d in info.get("decisoes") or []}
+    for grupo in grupos:
+        for d in grupo.get("decididos", []):
+            opcoes = metodos_demolicao(d)
+            if not opcoes:
+                continue
+            d["base_metodo"] = base_metodo(d, info)
+            gravada = gravadas.get(d["id"]) or {}
+            opcao = opcoes.get(gravada.get("codigo_metodo"))
+            if (not opcao or gravada.get("decisao") != "manter" or not _texto(gravada.get("justificativa"))
+                    or d["base_metodo"] != gravada.get("base_metodo")):
+                continue
+            busca = buscar_servico(catalogo, opcao, fontes={"SINAPI"})
+            ref = busca["oficial"]
+            if (not ref or _referencia_recortada(ref) != opcao or ref.get("descricao_truncada")
+                    or any(v is None for v in _precos(ref).values())):
+                d["motivo"] = "A referência escolhida mudou ou falta preço. Confira a tabela e a edição."
+                continue
+            sid = d["servico_id"]
+            item = next((i for i in grupo["itens"] if i["id"] == sid and i.get("decisao_id") == d["id"]), None)
+            if not item or item.get("bloqueio_normativo") or item.get("referencia") or item.get("composicao_id"):
+                continue
+            for cot in grupo["cotacoes"]:
+                if cot["id"] in d["cotacoes"] and cot["tipo"] == "servico":
+                    cot["servicos"] = [s for s in cot["servicos"] if s != sid]
+            grupo["cotacoes"] = [c for c in grupo["cotacoes"] if c["servicos"]]
+            item.update(estado="oficial", referencia=ref, custos=_precos(ref), cotacoes=[],
+                        justificativa=gravada["justificativa"])
+            d.update(metodo_aplicado=opcao["codigo"], cotacoes=[], estado="confirmada")
+
+
+def _conferir_demolicao(resultado, servico, candidatos, mes):
+    """A área da nota da planta não estabelece o método nem o reaproveitamento."""
+    if not _demolicao_com_nota(servico):
+        return False
+    opcoes = [_referencia_recortada(ref) for ref in candidatos
+              if ref.get("mes") == mes and _opcao_demolicao(ref)]
+    motivo = ("A planta indica a área de demolição. Confira o método de execução, o reaproveitamento "
+              "e se a composição inclui a remoção prevista no projeto.")
+    if opcoes:
+        motivo += f" Compare as opções SINAPI {', '.join(str(o['codigo']) for o in opcoes)} em Triagem SINAPI."
+    resultado.cotar_servico(servico, motivo)
+    resultado.decididos[-1].update(exige_confirmacao=True, alternativas_sinapi=opcoes)
+    return True
+
+
 def resolver_grupo(numero: str, grupo: list[dict], catalogo: Path, dir_rev: Path, *, origem_recurso=None) -> dict:
     """Resolve equivalências, registra decisões e abre cotações no recorte de um grupo."""
     pendentes = []
@@ -1026,6 +1108,8 @@ def resolver_grupo(numero: str, grupo: list[dict], catalogo: Path, dir_rev: Path
             busca, proibida = buscar(servico)
             if proibida:
                 proibidas[id_] = proibida
+            if _conferir_demolicao(resultado, servico, busca["candidatos"], contexto.edicoes.get("SINAPI")):
+                continue
             if busca["oficial"]:
                 resultado.oficial(servico, busca["oficial"])
                 continue

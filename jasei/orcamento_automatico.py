@@ -1,4 +1,4 @@
-"""Prévias locais de elaboração de orçamento na GERCON. Sem envio ou juntada em segundo plano."""
+"""Prévias locais de elaboração de orçamento na GERCON. Em segundo plano só avisa o administrador, sem arquivos ou juntada."""
 from collections import Counter
 from datetime import datetime
 import fcntl
@@ -13,7 +13,7 @@ import time
 
 import sei_unidades as U
 from sei_levantamento import LevantamentoInfraIncompleto, norm_rotulo
-from sei_normas_edificacao import MODALIDADE_QUADRO_INFRA, VERSAO_REGRAS_MONTAGEM
+from sei_normas_edificacao import MODALIDADE_QUADRO_INFRA, MODALIDADES_TABULARES, VERSAO_REGRAS_MONTAGEM
 from sei_texto import so_digitos
 from jasei import analise as AN, fila_pedidos as FP, nucleo as N, usuarios as US
 from jasei.validacao_analise import validar_analise
@@ -25,6 +25,15 @@ MAX_FALHAS = 3
 
 class Pendente(ValueError):
     """O pedido precisa de um novo dado, em vez de repetição da mesma tentativa."""
+
+
+class MedicoesPendentes(Pendente):
+    """Vincula apenas o levantamento desta tentativa ao aviso da fila."""
+
+    def __init__(self, motivo, levantamento):
+        from sei_planilha_edificacao import assinatura
+        super().__init__(motivo)
+        self.selo_levantamento = assinatura(levantamento)
 
 
 class Reagendar(Exception):
@@ -64,17 +73,72 @@ def registro(digitos):
     return _ler(pasta_fila() / f"{digitos}.json")
 
 
+def _progresso_em_curso(inicio, agora, digitos=None):
+    """Usa o último avanço da rodada atual. Expõe só contagens e horários."""
+    from jasei.ia import etapas
+
+    if U.ativa() != "GERCON":
+        return None
+    mais_recente, progresso = inicio, None
+    for caminho in pasta_fila().glob("[0-9]*.json"):
+        if digitos is not None and caminho.stem != digitos:
+            continue
+        if not re.fullmatch(r"[0-9]{14}", caminho.stem) or caminho.is_symlink():
+            continue
+        item = _ler(caminho)
+        if item.get("estado") != "executando":
+            continue
+        try:
+            desde = datetime.fromisoformat(item.get("atualizado"))
+            if not inicio <= desde <= agora:
+                continue
+        except (TypeError, ValueError):
+            continue
+        for tarefa, nome in (("levantamento_edificacao", "páginas"), ("grupos_edificacao", "grupos")):
+            m = etapas.ler(caminho.stem, tarefa) or {}
+            concluidos, pendentes = m.get("concluidos"), m.get("pendentes")
+            if (m.get("unidade") != "GERCON" or m.get("tarefa") != tarefa
+                    or so_digitos(str(m.get("processo") or "")) != caminho.stem
+                    or not isinstance(concluidos, dict) or not isinstance(pendentes, list)
+                    or not all(isinstance(k, str) for k in pendentes)
+                    or not (concluidos or pendentes)
+                    or len(set(pendentes)) != len(pendentes) or not set(pendentes).isdisjoint(concluidos)):
+                continue
+            try:
+                data = datetime.fromisoformat(m.get("ultima_tentativa"))
+                if not max(mais_recente, desde) <= data <= agora:
+                    continue
+            except (TypeError, ValueError):
+                continue
+            mais_recente = data
+            progresso = {"etapa": nome, "concluidos": len(concluidos), "total": len(concluidos) + len(pendentes),
+                         "atualizado": data.isoformat(timespec="seconds")}
+    return progresso
+
+
+def texto_progresso(p):
+    ultima = datetime.fromisoformat(p["atualizado"])
+    nome = p["etapa"] if p["total"] != 1 else p["etapa"].removesuffix("s")
+    return f"{p['concluidos']} de {p['total']} {nome} · atualizado às {ultima:%H:%M}"
+
+
 def atividade_servico(agora=None):
     """A passagem avulsa não indica que o bot iniciou a fila."""
     servico = _ler(pasta_fila() / "_servico.json")
+    servico.pop("progresso", None)
     if type(servico.get("em_curso")) is not bool:
         return servico, False
     instante = servico.get("inicio" if servico["em_curso"] else "ultima_conferencia")
+    agora = agora or datetime.now()
     try:
         data = datetime.fromisoformat(instante)
-        idade = ((agora or datetime.now()) - data).total_seconds()
+        idade = (agora - data).total_seconds()
     except (TypeError, ValueError):
         return servico, False
+    if servico["em_curso"] and idade >= 0:
+        if progresso := _progresso_em_curso(data, agora):
+            servico["progresso"] = progresso
+            idade = (agora - datetime.fromisoformat(progresso["atualizado"])).total_seconds()
     return servico, 0 <= idade <= (3600 if servico.get("em_curso") else 2 * INTERVALO)
 
 
@@ -86,7 +150,10 @@ def resumo_servico(agora=None):
         return "Orçamentos automáticos sem registro recente do serviço"
     if servico.get("em_curso"):
         hora = datetime.fromisoformat(servico["inicio"])
-        return f"Orçamentos em conferência desde {hora:%d/%m %H:%M}"
+        resumo = f"Orçamentos em conferência desde {hora:%d/%m %H:%M}"
+        if p := servico.get("progresso"):
+            resumo += " · " + texto_progresso(p)
+        return resumo
     estados = servico.get("estados")
     estados = estados if isinstance(estados, dict) else {}
     rotulos = {"previa": "prévia" if estados.get("previa") == 1 else "prévias",
@@ -106,7 +173,10 @@ def demanda_elegivel(a):
                  r"nova (?:demanda|solicitacao)|(?:demanda|solicitacao) nova)\b", pedido):
         return False
     d = a.get("demanda")
-    if (not isinstance(d, dict) or a.get("classificacao") != N.CLASSES_GERCON_ORCAMENTO[0]
+    elaboracao, instrucao = N.CLASSES_GERCON_ORCAMENTO[0], N.CLASSES_GERCON_ORCAMENTO[-1]
+    if (not isinstance(d, dict) or a.get("classificacao") not in (elaboracao, instrucao)
+            # Na instrução da licitação (TR/ETP), só o remanescente pede orçamento novo.
+            or a["classificacao"] == instrucao and d.get("escopo") != "remanescente"
             or a.get("profundidade") not in ("completa", "minuciosa") or a.get("_anterior")
             or norm_rotulo(d.get("peca")) not in PECAS or not str(d.get("fonte") or "").strip()
             or d.get("obra") not in ("civil", "infraestrutura")
@@ -247,6 +317,10 @@ def _gravar(caso, estado, **campos):
     dig = so_digitos(caso["numero"])
     item = dict(estado=estado, obra=caso["obra"], chave=caso["chave"],
                 atualizado=datetime.now().isoformat(timespec="seconds"), **campos)
+    if estado == "pendente":
+        item["leitura_conferida"] = True
+    if avisado := registro(dig).get("avisado"):
+        item["avisado"] = avisado
     N._gravar_json_atomico(pasta_fila() / f"{dig}.json", item)
     return item
 
@@ -268,9 +342,22 @@ def _selo(dig, rev, obra):
         return None
 
 
+def _rascunho_desatualizado(resultado):
+    """As primeiras prévias incompletas podiam mostrar soma zero como preço na justificativa."""
+    return (resultado.get("modalidade") in MODALIDADES_TABULARES
+            and resultado.get("comparaveis") is False and not resultado.get("versao_planilha")
+            and any(resultado.get("total_" + regime) == 0 for regime in ("onerado", "desonerado")))
+
+
 def _precisa(caso, anterior):
     if anterior.get("chave") != caso["chave"]:
         return True
+    if (anterior.get("estado") == "pendente" and caso["obra"] == "civil"
+            and not anterior.get("leitura_conferida")):
+        # Uma única reavaliação para leituras antigas sem a conferência das notas de planta.
+        import sei_montagem as M
+        if (M.pasta_obra(so_digitos(caso["numero"])) / "_civil/levantamento.json").is_file():
+            return True
     if anterior.get("estado") in ("aguardando", "erro_temporario"):
         return time.time() >= anterior.get("retomar_em", 0)
     if anterior.get("estado") == "previa":
@@ -279,9 +366,13 @@ def _precisa(caso, anterior):
         est = M.estado_obra(dig)
         rev = est.get("rev")
         marca = est.get("previa_automatica") or {}
-        return (not rev or rev != anterior.get("rev") or marca.get("rev") != rev
+        if (not rev or rev != anterior.get("rev") or marca.get("rev") != rev
                 or marca.get("chave") != caso["chave"] or not marca.get("selo")
-                or marca["selo"] != _selo(dig, rev, caso["obra"]))
+                or marca["selo"] != _selo(dig, rev, caso["obra"])):
+            return True
+        if not anterior.get("versao_planilha") and est.get("modalidade") in MODALIDADES_TABULARES:
+            return _rascunho_desatualizado(_ler(M.pasta_obra(dig) / f"R{rev}" / "resultado.json"))
+        return False
     return anterior.get("estado") not in ("pendente", "falha")
 
 
@@ -317,9 +408,39 @@ def situacao(dig):
             return {}
         if reg.get("estado") == "previa" and _precisa(caso, reg):
             return {}
+        if reg.get("estado") == "executando":
+            inicio = datetime.fromisoformat(reg.get("atualizado"))
+            reg["progresso"] = _progresso_em_curso(inicio, datetime.now(), digitos=dig)
         return reg
     except (OSError, ValueError, TypeError):
         return {}
+
+
+def medicoes_para_conferencia(dig):
+    """O relatório usa a revisão publicada ou o levantamento conferido quando a montagem parou."""
+    import sei_montagem as M
+    from sei_planilha_edificacao import assinatura
+
+    reg = situacao(dig)
+    if not reg.get("chave"):
+        return "", []
+    if reg.get("estado") == "previa" and M.estado_obra(dig).get("modalidade") in MODALIDADES_TABULARES:
+        pasta = f"R{reg['rev']}"
+    elif reg.get("estado") == "pendente" and reg.get("selo_levantamento"):
+        pasta = "_civil"
+    else:
+        return "", []
+    caminho = M.pasta_obra(dig) / pasta / "levantamento.json"
+    if caminho.resolve() != caminho.absolute():
+        return "", []
+    levantamento = _ler(caminho)
+    pendencias = [p for p in levantamento.get("pendencias") or [] if isinstance(p, dict) and p.get("id")]
+    if not pendencias:
+        return "", []
+    selo = assinatura(levantamento)
+    if pasta == "_civil" and selo != reg["selo_levantamento"]:
+        return "", []
+    return _chave([dig, reg["chave"], pasta, selo])[:20], pendencias
 
 
 def previa_vigente(dig, rev=None):
@@ -354,7 +475,7 @@ def _recuperar(caso, dig):
             and marca["selo"] == _selo(dig, rev, caso["obra"])):
         resultado = _ler(M.pasta_obra(dig) / f"R{rev}" / "resultado.json")
         if (resultado.get("rev") == rev and resultado.get("planilhas") == est.get("ultima")
-                and _conferir(caso, resultado) == marca):
+                and _conferir(caso, resultado) == marca and not _rascunho_desatualizado(resultado)):
             return resultado
     return None
 
@@ -383,9 +504,6 @@ def _gerar(caso):
     if fontes is not None:
         if not fontes:
             raise Pendente("Faltam os quantitativos ou o projeto da edificação.")
-        if getattr(N.ATUAL, "orcamento_local", False) and any(
-                p.suffix.lower() not in {".csv", ".tsv", ".xls", ".xlsx", ".xlsm"} for p in fontes):
-            raise Reagendar("Há páginas de projeto para transcrever pelo Já SEI!. A passagem local usa planilhas.")
         detector = G._recursos_processo if quadro else G._recursos_civis
         est["_origem_recurso"] = G._origem_do_orcamento(numero, est.get("info"), detector)
         modelos = [] if quadro else G._modelos_civis()
@@ -433,7 +551,10 @@ def executar(caso):
                 quando = datetime.fromisoformat(str(ate)).timestamp() if not isinstance(ate, (int, float)) else ate
             except ValueError:
                 quando = 0
-            return _gravar(caso, "aguardando", retomar_em=max(time.time() + INTERVALO, quando))
+            return _gravar(caso, "aguardando", retomar_em=max(time.time() + INTERVALO, quando),
+                           motivo="Aguardando disponibilidade da IA.")
+        except MedicoesPendentes as erro:
+            return _gravar(caso, "pendente", motivo=str(erro)[:230], selo_levantamento=erro.selo_levantamento)
         except (Pendente, LevantamentoInfraIncompleto) as erro:
             return _gravar(caso, "pendente", motivo=str(erro)[:230])
         except (InterruptedError, Reagendar) as erro:
@@ -444,11 +565,34 @@ def executar(caso):
             N.evento("erro", onde="prévia automática de orçamento", erro=type(erro).__name__)
             return _gravar(caso, "falha" if falhas >= MAX_FALHAS else "erro_temporario",
                            falhas=falhas, erro=type(erro).__name__, retomar_em=time.time()+INTERVALO*2**falhas)
-        return _gravar(caso, "previa", rev=r["rev"], cotacoes=r.get("cotacoes_abertas", 0))
+        return _gravar(caso, "previa", rev=r["rev"], cotacoes=r.get("cotacoes_abertas", 0),
+                       versao_planilha=r.get("versao_planilha"))
     finally:
         N.ATUAL.orcamento_automatico = anterior
         with G._TRAVA_ORCANDO:
             G.ORCANDO.discard(dig)
+
+
+def _avisar(caso):
+    """Um aviso ao administrador por resultado. O registro só muda depois que o Telegram aceita."""
+    dig = so_digitos(caso["numero"])
+    reg = registro(dig)
+    estado = reg.get("estado")
+    if not N.CHAT_ID or estado not in ("previa", "pendente", "falha") or reg.get("chave") != caso["chave"]:
+        return
+    marca = [estado, reg.get("rev"), reg.get("motivo")]
+    if reg.get("avisado") == marca:
+        return
+    if estado == "previa":
+        texto = f"📂 Prévia R{reg['rev']} do orçamento pronta para conferência."
+        if abertas := reg.get("cotacoes"):
+            texto += " " + N.plural(abertas, "cotação aberta", "cotações abertas") + "."
+    elif estado == "pendente":
+        texto = "⚠️ Orçamento automático parado. " + N.esc(reg.get("motivo") or "Faltam dados para montar a prévia.")
+    else:
+        texto = "⚠️ Orçamento automático parado após tentativas repetidas. Confira os arquivos."
+    if N.enviar(f"📐 GERCON · {caso['numero']}\n{texto}\nNa caixa da GERCON, abra Orçar projeto.", chat=N.CHAT_ID, html=True):
+        N._gravar_json_atomico(pasta_fila() / f"{dig}.json", {**reg, "avisado": marca})
 
 
 def ciclo(*, local=False):
@@ -472,7 +616,7 @@ def ciclo(*, local=False):
                 N.ATUAL.orcamento_local = anterior
 
         inicio = datetime.now().isoformat(timespec="seconds")
-        registro_ciclo = {"inicio": inicio}
+        registro_ciclo = {"inicio": inicio, "versao": N.VERSAO}
         if not local:
             registro_ciclo["pid"] = os.getpid()
             N._gravar_json_atomico(raiz / "_servico.json", {**registro_ciclo, "em_curso": True})
@@ -489,6 +633,8 @@ def ciclo(*, local=False):
                     trabalho = N.com_atividade("📐 Prévia automática de orçamento", preparar)
                     reg = FP.rodar_automatico(trabalho, caso, aguardar=False) or {}
                 totais[reg.get("estado", "ocupado")] += 1
+                if not local:
+                    _avisar(caso)
             except Exception as erro:
                 totais["erro"] += 1
                 N.evento("erro", onde="fila de orçamentos", erro=type(erro).__name__)

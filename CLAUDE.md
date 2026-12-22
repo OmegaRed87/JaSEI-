@@ -75,7 +75,7 @@ Consulte as siglas conhecidas no perfil. As demais estão em `siglas.md` (grep p
 
 A análise econômica segue o roteiro da completa. Use `profundidade: completa`. O robô identifica a execução econômica no cartão.
 
-**Incremental na rápida e na completa.** Com `analise_anterior.json` na pasta ("ANÁLISE INCREMENTAL" no `para_analise.txt`), não refaça tudo: siga `.claude/regras/incremental.md`. Ela mantém a profundidade da anterior, salvo triagem: depois de uma triagem, grave "completa" e conclua normalmente. Na minuciosa, a análise anterior serve de base para a estrutura e a leitura é integral. Só use a leitura incremental se a anterior for minuciosa com cobertura completa em `cobertura` (todos os documentos lidos e todas as pranchas conferidas, sem itens indisponíveis). Nesse caso, leia por inteiro tudo o que entrou depois.
+**Incremental na rápida e na completa.** Com `analise_anterior.json` na pasta ("ANÁLISE INCREMENTAL" no `para_analise.txt`), não refaça tudo: siga `.claude/regras/incremental.md`. Ela mantém a profundidade da anterior, salvo triagem: depois de uma triagem, grave "completa" e conclua normalmente. Na minuciosa por etapas, use a análise publicada anterior como base da síntese e leia por inteiro somente os itens pendentes do lote do robô. Os achados confirmados, inclusive os marcados `reaproveitado`, entram na síntese sem releitura da fonte.
 
 **Profundidade** (sempre com `"analisado_em"`, data de hoje; o robô grava a hora):
 - "completa": o padrão, com o roteiro inteiro.

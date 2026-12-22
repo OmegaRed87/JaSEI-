@@ -128,7 +128,7 @@ class Publicacao(BaseF4):
     def test_sucesso_sem_cartao_suficiente_nao_remove_inscricao(self):
         self.fila()
         for entrega in (None, cartao(profundidade="triagem"), cartao(versoes_texto={"7": "antiga"}),
-                        cartao(confianca="baixa — documento não foi lido"), cartao(_anterior=True),
+                        cartao(_anterior=True),
                         cartao(pendencias=None), cartao(profundidade="minuciosa parcial")):
             def publicar(*_):
                 if entrega:
@@ -138,6 +138,18 @@ class Publicacao(BaseF4):
             with self.subTest(entrega=entrega), patch.object(AN, "analisar_processo_agora", side_effect=publicar):
                 self.executar()
                 self.assertEqual(AN.ler_fila_da_noite(), {NUMERO: INICIO})
+
+    def test_lacuna_de_leitura_conclui_a_inscricao(self):
+        # 21/12/2026 (dono): só um documento novo reabre a análise concluída com lacuna.
+        self.fila()
+
+        def publicar(*_):
+            self.gravar("analise.json", cartao(confianca="baixa — documento não foi lido"))
+            return True, ""
+
+        with patch.object(AN, "analisar_processo_agora", side_effect=publicar):
+            self.executar()
+        self.assertEqual(AN.ler_fila_da_noite(), {})
 
     def test_reinscricao_durante_execucao_preserva_a_nova_movimentacao(self):
         self.fila()

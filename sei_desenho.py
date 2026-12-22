@@ -395,7 +395,7 @@ def desenho_automatico(texto, entrada):
     """Desenho de apoio de uma justificativa, a partir dos dados de cálculo do processo (calculos_entrada.json), sem
     depender do modelo: rede (PV) → perfil da rede; via citada com corte/aterro/greide → perfil de terraplenagem; via
     com rampa/curva vertical → rampas e K; camadas/revestimento/base → seção do pavimento. None se nada servir."""
-    entrada = entrada or {}
+    entrada = sei_calculos.nas_unidades(entrada or {})
     rede = entrada.get("rede") if isinstance(entrada.get("rede"), list) else (entrada.get("rede") or {}).get("trechos")
     d = desenho_da_rede(texto, rede) if rede else None
     if d:

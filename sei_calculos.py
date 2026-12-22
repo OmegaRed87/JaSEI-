@@ -39,7 +39,8 @@ from pathlib import Path
 
 # 2026-11-09.1: auditoria T16 (rampa 9% exata, Reforço do subleito, unidades por sufixo, milhar, diverge 0, guardas e try por seção)
 # 2026-11-09.2: auditoria T32 (ábaco tabelado, 0,8×H20, recobrimento com uma parede e fora da via, n retrocalculado, soma das parciais, sarjeta 15 cm, unidades, tc inicial, textos)
-VERSAO = "2026-11-23.12"
+# 2026-12-22.1: unidade escrita diferente da do campo é convertida ("17576,84 m²" em area_ha virava 17.576 ha)
+VERSAO = "2026-12-22.1"
 G = 9.81
 
 # ------------------------------------------------------------------ parâmetros normativos de Goiânia
@@ -112,6 +113,39 @@ def num_unidade(v, padrao=None, *, manter_unidade=False):
 def num(v, padrao=None):
     """Número de um campo do JSON (aceita "1,25", "1.250,5", "125 mm" → 125)."""
     return num_unidade(v, padrao)[0]
+
+
+# Fator de cada unidade para a unidade base da grandeza.
+_UNIDADES = {"mm": ("m", 0.001), "cm": ("m", 0.01), "m": ("m", 1), "km": ("m", 1000),
+             "m2": ("m2", 1), "ha": ("m2", 1e4), "km2": ("m2", 1e6), "m3": ("m3", 1)}
+_CAMPOS_M = {"extensao", "profundidade_util", "comprimento_proj", "vertedouro_largura", "vertedouro_carga"}
+
+
+def _unidade_do_campo(chave):
+    if chave in _CAMPOS_M or chave.startswith(("cota_", "largura_")):
+        return "m"
+    fim = chave.rsplit("_", 1)[-1] if "_" in chave and not chave.endswith("_m_m") else ""
+    return fim if fim in _UNIDADES else "m3" if chave == "volume_proj" else None
+
+
+def nas_unidades(dado, chave=""):
+    """Cópia da entrada com cada medida na unidade do campo: "17576,84 m²" em area_ha → "1,757684 ha", "50 cm" em
+    largura_m → "0,5 m". Unidade de outra grandeza ("200 m" em area_ha) vira None, como dado não informado."""
+    if isinstance(dado, dict):
+        return {k: nas_unidades(v, str(k)) for k, v in dado.items()}
+    if isinstance(dado, list):
+        return [nas_unidades(v, chave) for v in dado]
+    destino = _unidade_do_campo(chave) if isinstance(dado, str) else None
+    if not destino:
+        return dado
+    v, un = num_unidade(dado, manter_unidade=True)
+    un = un.lower().replace("²", "2").replace("³", "3")
+    if v is None or un in ("", destino):
+        return dado
+    if un not in _UNIDADES or _UNIDADES[un][0] != _UNIDADES[destino][0]:
+        return None
+    # Vírgula decimal: "1.250 m" seria lido como milhar.
+    return f"{v * _UNIDADES[un][1] / _UNIDADES[destino][1]:.12g} {destino}".replace(".", ",")
 
 
 def espessura_cm(v):
@@ -2231,6 +2265,7 @@ def gravar_xlsx(conf, arq, entrada):
 
 
 def conferir(entrada):
+    entrada = nas_unidades(entrada)
     conf = Conferencia()
     pranchas = entrada.get("pranchas")
     if isinstance(pranchas, list):

@@ -668,7 +668,10 @@ def lista_incompleta(ultimas, sigla=None):
     if time.time() - _AVISOU_LISTA.get(sigla, 0) > 6 * 3600:
         _AVISOU_LISTA[sigla] = time.time()
         N.evento("erro", onde="lista da caixa incompleta", unidade=sigla)
-        N.enviar(f"⚠️ <b>Lista da caixa {sigla} incompleta</b>\n{MSG_LISTA_INCOMPLETA}\nTento de novo na próxima "
+        motivo = next(l for l in ultimas if "LISTA INCOMPLETA:" in (l or "")).split("LISTA INCOMPLETA:", 1)[1]
+        motivo = motivo.split(". Varredura", 1)[0].strip()
+        N.enviar(f"⚠️ <b>Lista da caixa {sigla} incompleta</b>\n{MSG_LISTA_INCOMPLETA}\n"
+               + (f"Motivo: {N.h_(motivo[:200])}.\n" if motivo else "") + "Tento de novo na próxima "
                "verificação. Se a caixa diminuiu mesmo (muitos processos redistribuídos de uma vez), confira no SEI e "
                "mande <code>/varrer aceitar</code> com essa caixa escolhida.", html=True, chat=N.CHAT_ID)
     return True

@@ -783,8 +783,10 @@ def instrucao_de(arquivo_comando, argumento, pasta=None, *, recorte=False, decis
                          + ". Confira a lacuna e " + registro)
             if "IMAGENS:" in (r_img.stdout or ""):       # 2026-11-13: todas as pranchas são conferidas (regra do dono)
                 resumo = "no resumo do serviço" if avulsa else 'em "confianca"'
+                abrir = ("Abra e confira todas as pranchas do lote pendente, uma a uma" if por_etapas else
+                         "Abra e confira TODAS as pranchas, uma a uma")
                 onde += ("\nConsulte a lista de imagens disponíveis no para_analise.txt. "
-                         "Abra e confira TODAS as pranchas, uma a uma, conforme `.claude/regras/pranchas.md`: uma linha "
+                         f"{abrir}, conforme `.claude/regras/pranchas.md`: uma linha "
                          f'por prancha no campo "pranchas", nenhuma de fora; diga {resumo} quantas o '
                          "processo tem e quantas foram conferidas.")
         except EsperaIA:
@@ -798,8 +800,9 @@ def instrucao_de(arquivo_comando, argumento, pasta=None, *, recorte=False, decis
         if continuacao:
             onde += instrucao_continuacao_minuciosa(pasta)
         teto_min = teto_profunda_min(pasta)
-        onde += (f"\nTempo desta rodada: até {teto_min} min. Termine nesta rodada a leitura de tudo o que falta, "
-                 "documentos e pranchas; volume não é motivo para deixar item de fora.")
+        leitura = "de todos os itens do lote pendente" if por_etapas else "de tudo o que falta, documentos e pranchas"
+        onde += (f"\nTempo desta rodada: até {teto_min} min. Termine nesta rodada a leitura {leitura}; "
+                 "volume não é motivo para deixar item de fora.")
         novos = RT.projeto_novo(reg_p, RT.ler_profundas()) if reg_p else []
         if novos:
             onde += ("\nDesde a análise profunda anterior entraram estes documentos de projeto: "
@@ -1689,9 +1692,13 @@ def _rodar_etapas_minuciosa(trabalho, instrucao, painel, decisao, *, manual):
     numero, pasta, area = trabalho.numero, trabalho.pasta, trabalho.area
     conta = decisao["conta"]
     claude = decisao["fabricante"] == "claude"
-    entradas = entradas_processo_avulso(numero, pasta)
+    # 21/12/2026 (dono): a base da síntese é a mesma publicação usada para reaproveitar itens.
+    entradas = [entrada for entrada in entradas_processo_avulso(numero, pasta)
+                if entrada[0].name not in ("analise.json", "analise_anterior.json")]
     for nome in ("correcao.json", "relacionados_contexto.md", "pranchas_conferidas.md"):
         entradas.append((pasta / nome, Path("processo") / nome))
+    if trabalho.analise_anterior:
+        entradas.append((pasta / "calculos_entrada.json", Path("processo/calculos_entrada.json")))
     nomes = ("normas", "CLAUDE.md", ".claude/regras", ".claude/roteiros", "siglas.md", "aprendizados.md")
     entradas.extend((N.BASE / nome, nome, N.BASE) for nome in nomes)
     entradas.append((sei_unidades.PERFIS_DIR / sei_unidades.ativa() / "perfil.md", "perfil.md", sei_unidades.PERFIS_DIR))
@@ -1712,17 +1719,20 @@ def _rodar_etapas_minuciosa(trabalho, instrucao, painel, decisao, *, manual):
         # Mount somente leitura também para os dados que o robô entregou sobre a retomada.
         destino.mkdir(exist_ok=True)
         for nome in ("itens_pendentes.json", "itens_confirmados.json", "itens_confirmados",
-                     "pranchas_conferidas.md", "minuciosa_parcial.json", "calculos_parciais.json"):
+                     "pranchas_conferidas.md", "analise_anterior.json", "minuciosa_parcial.json", "calculos_parciais.json"):
             if (area / nome).exists():
                 (area / nome).rename(destino / nome)
     prompt = instrucao + (
         "\n\nLeia CLAUDE.md e perfil.md no recorte. Use somente esta área. "
         "Esta rodada segue o inventário do robô. Leia itens_pendentes.json para as chaves, fontes e destinos de saída. "
-        "Use itens_confirmados.json, pranchas_conferidas.md, processo/analise.json e minuciosa_parcial.json, quando "
-        "existirem, como contexto. Consulte o arquivo em ref para ler o achado integral e calculos_parciais.json "
-        "para retomar os cálculos, se houver. O inventário define os itens de leitura integral desta rodada, inclusive "
+        "Use analise_anterior.json, quando existir, como base da síntese completa e incorpore os achados novos. "
+        "Use itens_confirmados.json, pranchas_conferidas.md e minuciosa_parcial.json para acumular o trabalho. "
+        "Consulte o arquivo em ref para ler o achado integral. Para cálculos, use processo/calculos_entrada.json como "
+        "base, quando disponível, e retome o trabalho de calculos_parciais.json, se houver. "
+        "O inventário define os itens de leitura integral desta rodada, inclusive "
         "nos passos 1 a 4 do roteiro. Itens pendentes fora desta lista ficam para rodadas posteriores. "
-        "Reaproveite os itens confirmados sem reabrir suas fontes. "
+        "Use os achados dos itens confirmados, inclusive os marcados como reaproveitado. "
+        "Abra e leia por inteiro apenas as fontes dos itens pendentes do lote. "
         "Ao concluir cada item pendente, grave imediatamente o JSON no caminho indicado em saida. "
         "Inclua chave (idêntica à indicada) e achado (uma conclusão específica ou a lacuna encontrada). "
         "Para documento, evidencia é um objeto com fonte (caminho relativo, como processo/documentos/001.txt, "
@@ -1808,14 +1818,14 @@ def _minuciosa_por_etapas(numero, pasta, painel, pedido, dados, *, manual, inter
         nonlocal coleta
         coleta = _ler_dados_da_pasta(pasta)
         atual = RT.EtapasMinuciosa(numero, pasta)
-        if queima_diurna and any("folha" in item and not item["versoes"].get(item["fonte"])
-                                 for item in atual.itens.values()):
+        if queima_diurna and any("folha" in (item := atual.itens[chave]) and not item["versoes"].get(item["fonte"])
+                                 for chave in atual.faltam()):
             raise EsperaIA({"motivo": "Há folhas de desenho sem imagem na coleta local."}, item=numero, tarefa=tarefa)
         return atual
 
     def publicar():
         parcial = trabalho.parcial()
-        if not parcial.get("completa") or N.tarefa_interrompida():
+        if not parcial.get("completa") or N.tarefa_interrompida() or trabalho.faltam():
             return None
         if not acesso_processo_avulso(numero):
             return False, US.NEGADO_RESTRITO
@@ -3582,6 +3592,15 @@ def _triagens_antigas_fora_da_fila(fila):
             if not digitos or digitos in na_fila or not _coleta_apta_triagem_antiga(dados):
                 continue
             analise = ler_json_objeto(pasta / "analise.json", opcional=True)
+            if resumo.profundidade_de(analise) != "triagem":
+                continue
+            # 21/12/2026: a análise nova é publicada na pasta recente; a triagem da coleta antiga reinscrevia o processo.
+            recente = pasta_do_processo(numero)
+            if recente and recente != pasta:
+                dados = ler_json_objeto(recente / "dados.json")
+                analise = ler_json_objeto(recente / "analise.json", opcional=True) or analise
+                if not _coleta_apta_triagem_antiga(dados):
+                    continue
             if resumo.profundidade_de(analise) == "triagem" and not resumo.fora_da_competencia(analise):
                 prioridade = chave_fila(analise, dados)
                 na_fila.add(digitos)
@@ -3721,8 +3740,9 @@ def _analise_atende_fila(pasta, analise, quando, *, dados=None):
         validar_analise(analise, numero=dados.get("numero"), unidade=sei_unidades.ativa(), legado=True, dados=dados)
     except ValueError:
         return False
-    resumo = N.modulo_resumo()
-    return resumo.leitura_de(analise) == "completa" and not resumo._anterior(pasta, analise, dados)
+    # 21/12/2026 (dono): análise concluída com lacuna só é refeita com documento novo. A validação acima já recusa
+    # a triagem e a aprofundada pela metade.
+    return not N.modulo_resumo()._anterior(pasta, analise, dados)
 
 
 def pendentes_da_noite():
