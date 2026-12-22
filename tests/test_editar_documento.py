@@ -1,5 +1,6 @@
 """2026-11-12.9: editar o conteúdo de documento sem assinatura por trocas exatas (sei_preparar.aplicar_trocas)."""
 import unittest
+from unittest.mock import AsyncMock, patch
 
 import sei_preparar as P
 
@@ -29,6 +30,38 @@ class LinksNasTrocasTests(unittest.TestCase):
         self.assertTrue(t[0]["para"].endswith("; 12265122 fica"))
         with self.assertRaises(P.Parou):
             P.links_nas_trocas([{"de": "x", "para": "{SEI:99999999}"}], {})
+
+    def test_numero_e_processo_citados_sem_marca_ganham_o_link(self):
+        ids = {"12306903": "1", "23.18.000004264-1": "2"}
+        novas = P.links_nas_trocas([{"de": "x", "para": "Despacho (12306903), processo 23.18.000004264-1 e {SEI:23.18.000004264-1}"},
+                                    {"de": "12265122", "para": "12306903"}], ids)
+        self.assertEqual((novas[0]["para"].count('id="lnkSei1"'), novas[0]["para"].count('id="lnkSei2"')), (1, 2))
+        self.assertEqual(novas[1]["para"], "12306903")      # o "de" pode estar dentro de um link
+
+
+class CompletarLinksTests(unittest.IsolatedAsyncioTestCase):
+    TEXTO = ("Fulano, matrícula nº 1560782, CEP 74075010, tel. 62998020123, citou o Despacho nº 216/2024 (3535785), "
+             "o Ofício SEI nº 12306903 e 12306904, a Nota (1111111) e os processos 23.18.000004264-1 e 26.18.000003628-1.")
+
+    def test_so_procura_o_que_o_texto_trata_como_documento_ou_processo(self):
+        self.assertEqual(P.citados_sem_link(self.TEXTO, {"1111111": "9"}),
+                         ["3535785", "12306903", "12306904", "23.18.000004264-1", "26.18.000003628-1"])
+        self.assertEqual(P.citados_sem_link("servidor (matrícula 1560782)", {}), [])
+
+    async def test_documento_de_outro_processo_e_processo_inteiro_ganham_marcacao(self):
+        sei = {"3535785": "4074706", "23.18.000004264-1": "3720995"}
+        with patch.object(P.sei_caixa, "avaliar", AsyncMock(return_value=sei)):
+            docs, faltam = await P.completar_links(None, self.TEXTO, {"1111111": "9"})
+        html = P.html_do_texto(self.TEXTO, docs=docs)
+        for ident in ("4074706", "3720995", "9"):
+            self.assertIn(f'<a class="ancora_sei" id="lnkSei{ident}"', html)
+        self.assertEqual(faltam, ["12306903", "12306904", "26.18.000003628-1"])
+        self.assertIn("12306903", P.aviso_sem_link(faltam))
+        self.assertIn("matrícula nº 1560782,", html)
+
+    async def test_consulta_fora_do_ar_nao_impede_o_documento(self):
+        with patch.object(P.sei_caixa, "avaliar", AsyncMock(side_effect=RuntimeError("fora"))):
+            self.assertEqual(await P.completar_links(None, "Despacho (3535785)", {}), ({}, ["3535785"]))
 
 
 class PadroesSeinfraTests(unittest.TestCase):

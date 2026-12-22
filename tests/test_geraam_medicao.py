@@ -56,7 +56,7 @@ class LinkProcessoTests(unittest.TestCase):
     def test_processo_citado_vira_link_e_partes_dele_nao(self):
         docs = {"23.18.000004264-1": "3720995", "4264": "9", "3535785": "77"}
         saida = P.link_sei("medições (23.18.000004264-1) e Despacho 216/2024 (3535785)", docs)
-        self.assertIn('id="lnkSei3720995" style="text-indent:0px;">23.18.000004264-1</a>', saida)
+        self.assertIn('id="lnkSei3720995" style="text-indent:0;">23.18.000004264-1</a>', saida)
         self.assertIn('id="lnkSei77"', saida)
         self.assertNotIn('lnkSei9"', saida)
 

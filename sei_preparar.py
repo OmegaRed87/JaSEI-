@@ -518,16 +518,69 @@ NUM_DOC_CITADO = re.compile(r"(?<![\d.\-/])(\d{7,9})(?![\d.\-/])")
 NUM_CITADO = re.compile(r"\b\d{2}\.\d{1,2}\.\d{9}-\d\b|(?<![\d.\-/])\d{7,9}(?![\d.\-/])")
 
 
+# Número que não é da árvore só é procurado no SEI se o texto o trata como documento: matrícula, CEP e telefone
+# têm os mesmos 7 a 9 dígitos e ganhariam o link de um documento qualquer.
+ANTES_DE_DOC = re.compile(r"(?:\(\s*|\bSEI\b[^.;\n]{0,60}|\b(?:documentos?|docs?\.?|eventos?)\b[^.;\n]{0,30})$", re.I)
+ANTES_DE_OUTRO = re.compile(r"\b(?:matr[íi]?(?:cula)?s?|cpf|cnpj|cep|crea|cau|art|rrt|rg|iptu|inscri[çc][ãa]o|telefones?|tel|fone|"
+                            r"celular|protocolo|cadastro|nota fiscal|nf)\b[\s.:]*(?:n[º°o.]*)?\s*$", re.I)
+JS_PROTOCOLO = """(nums) => {
+        // a mesma consulta do botão "Inserir um Link para processo ou documento do SEI!" do editor
+        if (typeof objAjax === 'undefined' || typeof objAjax.executar !== 'function') return null;
+        const alerta = window.alert, r = {};
+        window.alert = () => {};                       // "Protocolo não encontrado" travaria a página
+        try { for (const n of nums) {
+            window._procedimento = n; window._idProtocolo = ''; window._protocoloFormatado = '';
+            try { objAjax.executar(); } catch (e) { continue; }
+            if (/^\\d+$/.test(window._idProtocolo || '') && (window._protocoloFormatado || '').trim() === n)
+                r[n] = window._idProtocolo;
+        } } finally { window.alert = alerta; }
+        return r; }"""
+
+
+def citados_sem_link(texto, docs):
+    """Processos e documentos citados que ainda não têm o id interno conhecido, na ordem do texto."""
+    import html as _html
+    texto = _html.unescape(re.sub(r"<[^>]*>", " ", texto or ""))
+    saida = []
+    for m in NUM_CITADO.finditer(texto):
+        antes = texto[max(0, m.start() - 70):m.start()]
+        if m[0] not in docs and m[0] not in saida and (
+                "." in m[0] or ANTES_DE_DOC.search(antes) and not ANTES_DE_OUTRO.search(antes)):
+            saida.append(m[0])
+    return saida
+
+
+async def completar_links(editor, texto, docs):
+    """22/12/2026 (dono): todo documento ou processo citado leva a marcação do SEI, mesmo de outro processo.
+    Devolve (docs com os que o SEI achou, os que ficaram sem marcação)."""
+    faltam = citados_sem_link(texto, docs)
+    if not faltam:
+        return docs, []
+    try:
+        achados = await sei_caixa.avaliar(editor, JS_PROTOCOLO, faltam, t=90) or {}
+    except Exception as e:                            # a marcação não pode impedir o documento de ser gravado
+        print(f"      consulta de links indisponível: {e}")
+        achados = {}
+    return {**achados, **docs}, [n for n in faltam if n not in achados]
+
+
+def aviso_sem_link(faltam):
+    return f" ⚠️ Sem marcação do SEI (não achei no SEI): {', '.join(faltam)}." if faltam else ""
+
+
+def ancora_sei(ident, numero):
+    """A forma que o próprio editor grava ao inserir o link."""
+    return (f'<span contenteditable="false" style="text-indent:0;"><a class="ancora_sei" id="lnkSei{ident}" '
+            f'style="text-indent:0;">{numero}</a></span>')
+
+
 def link_sei(linha, docs):
-    """Números SEI citados no texto viram o "Link para documento" do editor do SEI (classe ancoraSei).
-    Só documentos das árvores lidas, pelo id interno (anchor<id>)."""
+    """Números de documentos e processos citados viram o link do editor do SEI, pelo id interno em `docs`."""
     if not docs:
         return linha
 
     def ligar(trecho):
-        return NUM_CITADO.sub(
-            lambda m: (f'<a class="ancoraSei" id="lnkSei{docs[m[0]]}" style="text-indent:0px;">{m[0]}</a>'
-                       if m[0] in docs else m[0]), trecho)
+        return NUM_CITADO.sub(lambda m: ancora_sei(docs[m[0]], m[0]) if m[0] in docs else m[0], trecho)
 
     # 2026-12-06.9 (dono): preserva atributos e links existentes.
     partes = re.split(r"""(<!--.*?-->|<(?:[^>"']|"[^"]*"|'[^']*')*>|&(?:#\d+|#x[\da-fA-F]+|[a-zA-Z][\w]*);)""",
@@ -563,9 +616,9 @@ def html_do_texto(texto, com_titulos=True, docs=None):
         linha = NEGRITO.sub(r"<strong>\1</strong>", linha)   # **…** do modelo (padrão do servidor, Termo 127/2026)
         linha = EMAIL.sub(r'<a href="mailto:\1" target="_blank">\1</a>', linha)
         if com_titulos and not partes and re.match(r"^AN[AÁ]LISE T[EÉ]CNICA\b", x.strip(), re.I):
-            partes.append(f"<p class=\"Texto_Centralizado\"><b>{linha}</b></p>")
+            partes.append(f"<p class=\"Texto_Centralizado\"><b>{link_sei(linha, docs)}</b></p>")
         elif com_titulos and eh_titulo(x):
-            partes.append(f"<p class=\"Texto_Alinhado_Esquerda\"><b>{linha}</b></p>")
+            partes.append(f"<p class=\"Texto_Alinhado_Esquerda\"><b>{link_sei(linha, docs)}</b></p>")
         else:
             partes.append(f"<p class=\"Texto_Justificado_Recuo_Primeira_Linha\">{link_sei(linha, docs)}</p>")
     return LINHAS_ANTES * ESPACO + ESPACO.join(partes)     # o texto não fica colado no cabeçalho do SEI
@@ -976,6 +1029,7 @@ async def criar_documento(page, estado, numero, minuta, *, criacao=None):
     titulo_editor = await editor.title()
     numero_doc = numero_criado(antes, await _arvore_externos(page, estado, numero), titulo_editor)
     etapa("Colocando o texto no corpo do documento")
+    docs_arvore, sem_link = await completar_links(editor, texto, docs_arvore)
     html = html_da_minuta(minuta, texto, docs_arvore)
     ok = await sei_caixa.avaliar(editor, JS_COLOCAR_TEXTO, [html, tipo], t=90)
     datas_removidas, data_fixa = (int(ok.split(":")[1]), int(ok.split(":")[2])) if ok.startswith("ok:") else (0, 0)
@@ -1011,7 +1065,7 @@ async def criar_documento(page, estado, numero, minuta, *, criacao=None):
     return {"ok": True, "acao": "criar", "documento": f"{tipo} {numero_doc}".strip(), "numero_sei": numero_doc,
             "nome_gravado": bool(aviso_nome and "⚠️" not in aviso_nome), "nivel_acesso": nivel,
             "mensagem": f"{tipo} {numero_doc} criado no processo {numero} com o texto salvo, pronto para assinar "
-                        f"(ainda sem assinatura). {acesso}{aviso_nome} O editor ficou aberto no navegador do SEI: "
+                        f"(ainda sem assinatura). {acesso}{aviso_nome}{aviso_sem_link(sem_link)} O editor ficou aberto no navegador do SEI: "
                         "assine com a sua senha."}
 
 
@@ -1039,7 +1093,7 @@ def aplicar_trocas(secoes, trocas):
     return novas
 
 
-MARCA_LINK = re.compile(r"\{SEI:(\d{7,9})\}")
+MARCA_LINK = re.compile(r"\{SEI:(\d{7,9}|\d{2}\.\d{1,2}\.\d{9}-\d)\}")
 
 
 def mesmo_conteudo(x, y):
@@ -1055,13 +1109,19 @@ def mesmo_conteudo(x, y):
 
 def links_nas_trocas(trocas, ids):
     """2026-12-03.7: "{SEI:12306903}" no "para" vira o Link SEI do documento, na forma que o editor grava (span
-    não editável + ancora_sei), para a conferência pós-troca bater. Documento fora da árvore: Parou, nada muda."""
+    não editável + ancora_sei), para a conferência pós-troca bater. Marca que o SEI não acha: Parou, nada muda.
+    22/12/2026 (dono): número citado sem a marca também ganha o link, se for conhecido."""
     def link(m):
         if m.group(1) not in ids:
-            raise Parou(f"o documento {m.group(1)} não está na árvore do processo: não dá para linká-lo")
-        return (f'<span contenteditable="false" style="text-indent:0;"><a class="ancora_sei" id="lnkSei{ids[m.group(1)]}" '
-                f'style="text-indent:0;">{m.group(1)}</a></span>')
-    return [{**t, "para": MARCA_LINK.sub(link, t.get("para", ""))} for t in trocas or []]
+            raise Parou(f"não achei no SEI o número {m.group(1)}: não dá para linká-lo")
+        return ancora_sei(ids[m.group(1)], m.group(1))
+
+    def trocar(t):
+        para = MARCA_LINK.sub(link, t.get("para", ""))
+        # "de" só com o número pode estar dentro de um link: o texto do link muda, sem pôr um link dentro do outro
+        so_numero = NUM_CITADO.fullmatch(t.get("de", "").strip())
+        return {**t, "para": para if so_numero else link_sei(para, ids)}
+    return [trocar(t) for t in trocas or []]
 
 
 JS_SECOES = "() => Object.values(CKEDITOR.instances).filter(i => !i.readOnly).map(i => ({nome: i.name, html: i.getData()}))"
@@ -1146,7 +1206,10 @@ async def editar_documento(page, estado, numero, doc_ref, trocas=None):
         if trocas is None:
             return {"ok": True, "acao": "editar", "documento": doc["texto"], "arquivo": str(arq),
                     "mensagem": f"Li {doc['texto']} ({len(secoes)} seções editáveis) sem alterar nada. Conteúdo em {arq}."}
-        trocas = links_nas_trocas(trocas, {numero_sei(d["texto"]): d["id"] for d in docs if numero_sei(d["texto"])})
+        novos = "\n".join(MARCA_LINK.sub(r"SEI \1", t.get("para", "")) for t in trocas)
+        ids, sem_link = await completar_links(
+            editor, novos, {numero_sei(d["texto"]): d["id"] for d in docs if numero_sei(d["texto"])})
+        trocas = links_nas_trocas(trocas, ids)
         novas = aplicar_trocas(secoes, trocas)
         etapa(f"Fazendo {sum(int(t.get('vezes', 1)) for t in trocas if t.get('de'))} trocas no texto")
         for nome, html in novas.items():
@@ -1167,7 +1230,8 @@ async def editar_documento(page, estado, numero, doc_ref, trocas=None):
         if not salvo:
             raise Parou(f"as trocas estão no editor, mas {como}: confira no SEI se o documento foi salvo")
         return {"ok": True, "acao": "editar", "documento": doc["texto"], "arquivo": str(arq), "trocas": len(trocas),
-                "mensagem": f"{doc['texto']} editado e salvo, ainda sem assinatura. O conteúdo de antes ficou em {arq}. "
+                "mensagem": f"{doc['texto']} editado e salvo, ainda sem assinatura.{aviso_sem_link(sem_link)} "
+                            f"O conteúdo de antes ficou em {arq}. "
                             "O editor ficou aberto no navegador do SEI."}
     finally:
         pass                                         # o editor fica aberto, como no "criar" (não se fecha janela pelo robô)
