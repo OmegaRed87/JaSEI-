@@ -724,6 +724,16 @@ JS_TOTAL_LISTA = r"""(idTabela) => {
 }"""
 
 
+# 22/12/2026: a caixa inteira está na tela? "Ver atribuídos a mim" só aparece quando esse filtro está desligado; os
+# campos escondidos guardam o marcador, o tipo ou a prioridade escolhidos.
+JS_SEM_FILTRO = r"""() => {
+    const mim = document.getElementById('lnkAtribuidosMim');
+    const campos = [...document.querySelectorAll('input[type=hidden]')]
+        .filter(e => /^hdnId(Marcador|TipoProcedimento|TipoPrioridade)\d+$/.test(e.id));
+    return !!mim && /atribu[ií]dos a mim/i.test(mim.innerText || '') && campos.length > 0 && campos.every(e => !e.value);
+}"""
+
+
 # Só a moldura da lista (legenda, seletores e setas de página): serve para ver por que o paginador não foi achado.
 JS_MOLDURA_LISTA = r"""(idTabela) => {
     const t = document.getElementById(idTabela);
@@ -737,7 +747,8 @@ PAGINA_CHEIA = 100
 
 async def conferir_total_da_lista(page, tabela, id_tabela, lidos, tem_paginas):
     """Lista cortada não pode passar calada: compara com o total do SEI e registra a tela se a 1ª página veio cheia
-    e sem paginador (DIRPPO, 21/12/2026: 100 recebidos em quatro leituras seguidas, contra 346 antes)."""
+    e sem paginador (DIRPPO, 21/12/2026: 100 recebidos em quatro leituras seguidas, contra 346 antes).
+    Devolve True se o total do SEI confirma a lista lida e a tela está sem filtro."""
     try:
         total = await avaliar(page, JS_TOTAL_LISTA, id_tabela)
     except Exception:
@@ -754,6 +765,12 @@ async def conferir_total_da_lista(page, tabela, id_tabela, lidos, tem_paginas):
             print(f"      não guardei a tela da lista: {type(e).__name__}")
     if total is not None and total - lidos > max(2, total * 0.02):    # a caixa pode mudar um pouco durante a leitura
         raise ListaIncompleta(f"li {lidos} de {total} processos de {tabela} que o SEI informa")
+    if abs((total or 0) - lidos) > 2 or (total is None and (lidos or tabela != "Gerados")):
+        return False
+    try:
+        return await avaliar(page, JS_SEM_FILTRO) is True
+    except Exception:
+        return False
 
 
 async def trocar_pagina(page, seletor, indice):
@@ -846,7 +863,8 @@ async def listar_caixa(page, estado, tabela, *, exigir_tabela=False):
             it["coluna"] = tabela
             unicos.append(it)
     print(f"   {tabela}: {len(unicos)} processo(s)")
-    await conferir_total_da_lista(page, tabela, id_tabela, len(unicos), bool(pag and pag["total"] > 1))
+    confirmada = await conferir_total_da_lista(page, tabela, id_tabela, len(unicos), bool(pag and pag["total"] > 1))
+    estado.setdefault("lista_confirmada", {})[tabela] = confirmada
     return unicos
 
 
@@ -855,11 +873,15 @@ LISTA_PISO = 10
 LISTA_METADE = 0.5    # a lista menor repetida só vale com pelo menos metade da anterior (não é só a 1ª página)
 
 
-def lista_confiavel(n_nova, conferida, recusada=None):
+def lista_confiavel(n_nova, conferida, recusada=None, *, confirmada=False):
     """A lista da caixa lida agora pode marcar saídas e virar a nova ordem? Lista bem menor que a da última
     conferência quase sempre é leitura pela metade (SEI lento, paginador). Redistribuição real em massa: o
     administrador roda com SEI_ACEITAR_LISTA_MENOR=1, ou a mesma lista menor se repete (recusada = tamanho da
-    última lista recusada)."""
+    última lista recusada).
+    22/12/2026 (dono): confirmada = o total do SEI bate e não há filtro na tela; vale mesmo com queda grande (a
+    limpeza da DIRPPO levou de 353 para 170 e a caixa ficou dois dias sem leitura)."""
+    if confirmada and n_nova:
+        return True
     n_ant = len((conferida or {}).get("ordem") or [])
     # 17/12/2026 (dono): a DIRPPO esvaziou (621 → 503) e a leitura travou de vez, porque a ordem só muda quando
     # a lista é aceita. Duas leituras seguidas do mesmo tamanho (±2 %) e com pelo menos metade da anterior valem.
@@ -5153,7 +5175,9 @@ async def main():
                 recusada = json.loads(arq_lista_recusada().read_text(encoding="utf-8")).get("n")
             except Exception:
                 recusada = None
-            if not sem_trocar and not lista_confiavel(len(itens), conferida, recusada):
+            if not sem_trocar and not lista_confiavel(
+                    len(itens), conferida, recusada,
+                    confirmada=all((estado.get("lista_confirmada") or {}).get(tab) for tab in abas)):
                 try:
                     gravar_atomico(arq_lista_recusada(), json.dumps(
                         {"n": len(itens), "em": datetime.now().isoformat(timespec="minutes")}))

@@ -131,6 +131,22 @@ class ListaConfiavelTests(unittest.TestCase):
             self.assertFalse(c.lista_confiavel(503, self.conferida(621)))                # 1ª vez recusa
             self.assertFalse(c.lista_confiavel(100, self.conferida(400), recusada=100))  # só a 1ª página, repetida
 
+    def test_total_do_sei_sem_filtro_confirma_queda_grande(self):
+        with patch.dict(os.environ, {}, clear=False):
+            os.environ.pop("SEI_ACEITAR_LISTA_MENOR", None)
+            self.assertTrue(c.lista_confiavel(170, self.conferida(353), confirmada=True))   # DIRPPO 22/12
+            self.assertFalse(c.lista_confiavel(170, self.conferida(353)))
+            self.assertFalse(c.lista_confiavel(0, self.conferida(353), confirmada=True))
+
+    def test_confirma_so_com_total_igual_e_sem_filtro(self):
+        for total, lidos, tabela, sem_filtro, esperado in (
+                (165, 165, "Recebidos", True, True), (165, 165, "Recebidos", False, False),
+                (None, 90, "Recebidos", True, False), (None, 0, "Gerados", True, True), (None, 5, "Gerados", True, False)):
+            async def avaliar(page, js, *a, **k):
+                return total if js is c.JS_TOTAL_LISTA else sem_filtro
+            with self.subTest(total=total, tabela=tabela, sem_filtro=sem_filtro), patch.object(c, "avaliar", avaliar):
+                self.assertIs(asyncio.run(c.conferir_total_da_lista(None, tabela, "t", lidos, False)), esperado)
+
     def test_administrador_forca(self):
         with patch.dict(os.environ, {"SEI_ACEITAR_LISTA_MENOR": "1"}):
             self.assertTrue(c.lista_confiavel(100, self.conferida(400)))
