@@ -187,6 +187,21 @@ class PararStatusTests(unittest.TestCase):
             self.assertEqual(status.call_count, 2)
             confirmar.assert_called_with("pedir")
 
+    def test_lote_mostra_o_processo_atual_e_o_tempo_dele(self):
+        # 23/12/2026 (dono): "análise da GEREST há 4 horas" era o lote inteiro
+        painel = N.Painel("Análise das novidades · GEREST", "🧠")
+        painel.inicio -= 4 * 3600
+        painel.atualizar(None, etapa="🧠 A IA está lendo")
+        for i, (numero, _) in N.percorrer_lote(painel, [("A", 1), ("B", 2)]):
+            if i:
+                painel.item = (*painel.item[:3], painel.item[3] - 180)
+                painel.atualizar(None, etapa="🧠 outra etapa")
+                self.assertIn(f"<b>2 de 2</b> · B · há {N.duracao(180)}", painel.montar())
+                self.assertIn(f"Tempo do lote: {N.duracao(4 * 3600)}", painel.montar())
+                break
+        self.assertNotIn("do lote", painel.montar())
+        self.assertEqual([0], [i for i, _ in N.percorrer_lote(None, [("A", 1)])])
+
     def test_teclado_antigo_ainda_abre_status(self):
         with patch.object(CM, "cmd_status") as status:
             for texto in ("⏳ Situação", "⏳ Status"):

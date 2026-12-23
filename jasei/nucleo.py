@@ -989,22 +989,27 @@ class Painel:
         self.trava = threading.Lock()
         self.inicio, self.ultima_edicao = time.time(), 0.0
         self.frac, self.etapa, self.detalhe, self.texto = 0.0, "", "", ""
+        self.item = None                        # no lote: (posição, total, processo, início dele)
 
     def montar(self):
         decorrido = time.time() - self.inicio
         linhas = [f"{self.icone} <b>{self.titulo}</b>"]
         if self.etapa:
             linhas.append(self.etapa)
+        rotulo = "Tempo"
+        if item := self.item:                   # 23/12/2026 (dono): o tempo do lote parecia o de uma análise só
+            linhas.append(f"📍 <b>{item[0]} de {item[1]}</b> · {item[2]} · há {duracao(time.time() - item[3])}")
+            rotulo = "Tempo do lote"
         if self.frac is None:
             passo = int(decorrido / INTERVALO_EDICAO_S) % 10
-            linhas.append("▱" * passo + "▰▰▰" + "▱" * (9 - passo) + f"  Tempo: {duracao(decorrido)}")
+            linhas.append("▱" * passo + "▰▰▰" + "▱" * (9 - passo) + f"  {rotulo}: {duracao(decorrido)}")
         else:
             pct = int(self.frac * 100)
             resto = ""
             if 0.02 < self.frac < 1:
                 resto = f" · faltam cerca de {duracao(decorrido / self.frac * (1 - self.frac))}"
             linhas.append(f"{barra(self.frac)} <b>{pct} %</b>")
-            linhas.append(f"Tempo: {duracao(decorrido)}{resto}")
+            linhas.append(f"{rotulo}: {duracao(decorrido)}{resto}")
         if self.detalhe:
             linhas.append(f"<i>{self.detalhe}</i>")
         self.texto = "\n".join(linhas)
@@ -1042,6 +1047,18 @@ class Painel:
                 if getattr(EDICAO, "ok", True):
                     break
                 time.sleep(5)
+
+
+def percorrer_lote(painel, pares):
+    """enumerate dos (número, pasta) de um lote, marcando o processo atual na barra e no /status."""
+    try:
+        for i, par in enumerate(pares):
+            if painel:
+                painel.item = (i + 1, len(pares), par[0], time.time())
+            yield i, par
+    finally:
+        if painel:
+            painel.item = None
 
 
 class Tarefa:

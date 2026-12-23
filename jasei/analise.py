@@ -3894,7 +3894,7 @@ def _executar_lote(tipo, argumento, alvos, painel, pode_continuar, *, somente_gr
     recusas, coube = [], False
     pendentes = RT.priorizar_item_ia(pendentes, etapa, lambda item: item[0])
     tarefa = N.tarefa_atual()
-    for i, (numero, pasta) in enumerate(pendentes):
+    for i, (numero, pasta) in N.percorrer_lote(painel, pendentes):
         if not pode_continuar():
             return -3, "Análise interrompida ou fora do horário da rotina."
         # 2026-12-09 (dono): entre processos do piloto, a caixa cede a vaga aos pedidos interativos.
@@ -4102,15 +4102,14 @@ def analisar_fila_da_noite(*, tarefa_ocupada=False, recuperacao_diurna=False, pr
         tarefa.painel = painel
         if not recuperacao_diurna:
             tarefa.prazo_claude = fim_da_noite().timestamp()
-        for i, n in enumerate(fila, 1):
+        for i, (n,) in N.percorrer_lote(painel, [(n,) for n in fila]):
             if (tarefa is N.analise_da_fila or tarefa.grupo == "rotina") and not FP.ceder(tarefa, lambda: N.KILL["ativo"]):
                 break
             if (N.tarefa_atual().parar or N.KILL["ativo"]
                     or not recuperacao_diurna and not dentro_da_rotina(margem_min=5)):
                 break
             try:
-                painel.atualizar((i - 1) / len(fila), etapa=f"🧠 Analisando {i} de {len(fila)}", detalhe=n,
-                                 forcar=True)
+                painel.atualizar(i / len(fila), etapa="🧠 Análise da fila", detalhe="", forcar=True)
                 chave = unidade, n
                 with FILA_NOITE_TRAVA:
                     if (sei_unidades.ativa() != unidade or chave in _FILA_EM_ANALISE
