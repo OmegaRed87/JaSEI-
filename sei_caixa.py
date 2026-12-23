@@ -2330,6 +2330,7 @@ async def ler_andamentos(page, arvore, estado, anteriores=None, repetidas_antes=
     estado["alerta_doc"] = None
     estado["historico_parada"] = None
     estado["historico_repetidas"] = 0
+    estado["historico_confirmado"] = False
     link = arvore.locator("a:has-text('Consultar Andamento')").first
     if not await contar_na_tela(link):
         return []
@@ -2350,6 +2351,8 @@ async def ler_andamentos(page, arvore, estado, anteriores=None, repetidas_antes=
             checar_sessao(page, estado)
             linhas = await historico_nos_quadros(page)
     tentar_parada = bool(PARAR_NO_CONHECIDO and anteriores)
+    # 22/12/2026: lido já na 1ª página. No fim, com o SEI lento, a tela em branco não traz o total e o corte passava calado
+    total_inicial = await total_do_historico(page)
 
     async def parar_aqui(pagina):
         nonlocal tentar_parada
@@ -2368,6 +2371,7 @@ async def ler_andamentos(page, arvore, estado, anteriores=None, repetidas_antes=
             return None
         estado["historico_parada"] = {"pagina": pagina, "novas": novas, "total_sei": total}
         estado["historico_repetidas"] = repetidas_antes
+        estado["historico_confirmado"] = total is not None
         if pagina > 1 or len(emendado) > 100:
             print(f"      histórico: {novas} andamento(s) novo(s); parou na página {pagina} "
                   f"(o resto, {len(emendado) - novas}, veio da coleta anterior)")
@@ -2389,7 +2393,7 @@ async def ler_andamentos(page, arvore, estado, anteriores=None, repetidas_antes=
             primeira = chave(linhas[-1])
             await clicar(prox)
             novas = []
-            fim = time.time() + 20
+            fim = time.time() + 60               # 22/12/2026: com 20 s, 62 processos ficaram sem os andamentos mais antigos
             while time.time() < fim:
                 await asyncio.sleep(1)
                 checar_sessao(page, estado)
@@ -2411,11 +2415,12 @@ async def ler_andamentos(page, arvore, estado, anteriores=None, repetidas_antes=
             print(f"      histórico com {len(linhas)} andamentos (várias páginas)")
     # 2026-11-15 (revisão 2): "histórico completo" que não abriu ou página seguinte que não veio davam histórico parcial
     # em silêncio; com o total do SEI na legenda, menos linhas que ele vira erro do processo (fica a coleta anterior)
-    total = await total_do_historico(page)
+    total = await total_do_historico(page) or total_inicial
     if total and len(linhas) + repetidas < total:
         raise RuntimeError(f"histórico incompleto: {len(linhas)} de {total} andamentos lidos")
     if total == len(linhas) + repetidas:
         estado["historico_repetidas"] = repetidas
+        estado["historico_confirmado"] = True
     return linhas
 
 
@@ -4100,6 +4105,13 @@ def antigos_para_conferir(itens, mudaram, lidos, *, agora=None):
     return {n for _, n in sorted(candidatos)[:RECONFERIR_ANTIGOS]}
 
 
+def historico_cortado(dados):
+    """Parou no fim de uma página de 100, sem chegar à abertura do processo e sem o total do SEI confirmando."""
+    a = dados.get("andamentos") or []
+    return (len(a) >= 100 and len(a) % 100 == 0 and not dados.get("historico_confirmado")
+            and not re.search(r"\b(?:gerado|autuado|criado)\b", a[-1].get("descricao", ""), re.I))
+
+
 def ids_conferem(estado, dados):
     return "ids" not in estado or estado["ids"] == [d.get("id") for d in dados.get("documentos", [])]
 
@@ -4117,7 +4129,7 @@ def pular_pela_ordem(numero):
     if not (pasta / "dados.json").exists() or not _data_de_coleta(conferido) or not (pasta / "documentos").exists():
         return None
     prev = _json_de_coleta(pasta / "dados.json")
-    if (prev is None or not ids_conferem(e, prev) or prev.get("leitura_pendente")
+    if (prev is None or not ids_conferem(e, prev) or prev.get("leitura_pendente") or historico_cortado(prev)
             or any(map(documento_editavel, prev.get("documentos", [])))):
         return None
     releitura = _data_de_coleta(e.get("releitura_em"))
@@ -4155,7 +4167,7 @@ def pode_pular(numero):
     if not _data_de_coleta(conferido) or datetime.now() - _data_de_coleta(conferido) > timedelta(days=VERIFICAR_PARADOS_A_CADA_DIAS):
         return None
     prev = _json_de_coleta(pasta / "dados.json")
-    if (prev is None or not ids_conferem(e, prev) or prev.get("leitura_pendente")
+    if (prev is None or not ids_conferem(e, prev) or prev.get("leitura_pendente") or historico_cortado(prev)
             or any(map(documento_editavel, prev.get("documentos", [])))):
         return None
     releitura = _data_de_coleta(e.get("releitura_em"))
@@ -4528,6 +4540,8 @@ async def coletar_processo(page, reg, estado, pasta_proc, usar_pdf, *, leve=Fals
                                              repetidas_antes=max(0, repetidas_antes) if type(repetidas_antes) is int else 0)
     if estado.get("historico_repetidas"):
         reg["historico_repetidas"] = estado["historico_repetidas"]
+    if estado.get("historico_confirmado"):
+        reg["historico_confirmado"] = True
     if not reg["andamentos"] and anterior and anterior.get("chaves"):
         # 2026-11-15 (revisão 2): todo processo tem andamento; vazio é falha ao abrir o histórico. Vira erro deste
         # processo (o laço mantém o estado e a coleta anterior) em vez de "sem andamento" com as chaves apagadas.
@@ -4535,6 +4549,10 @@ async def coletar_processo(page, reg, estado, pasta_proc, usar_pdf, *, leve=Fals
     reg.update(calcular_datas(reg["andamentos"], reg["unidade"]))
     print(f"      {len(reg['andamentos'])} andamentos, {len(docs)} documentos")
     chaves = chaves_andamentos(reg["andamentos"])
+    if anterior and historico_cortado(prev_dados) and (corte := ler_data(prev_dados["andamentos"][-1].get("data"))):
+        # o pedaço antigo que faltava não é novidade: não pede análise nova
+        anterior["chaves"] = anterior.get("chaves", []) + chaves_andamentos(
+            [a for a in reg["andamentos"] if (d := ler_data(a["data"])) and d <= corte])
     marcar_pulos(docs, prev_dados.get("documentos", []), reg["andamentos"],
                  set(anterior.get("chaves", [])) if anterior else set(), reg.get("unidade", ""))
     ids = [d["id"] for d in docs]

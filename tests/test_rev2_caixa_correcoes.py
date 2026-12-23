@@ -120,6 +120,24 @@ class HistoricoParcialTests(Base):
         self.assertEqual(30, len(self.ler(30, 30)))
         self.assertEqual(100, len(self.ler(100, None)))
 
+    def test_pagina_seguinte_que_nao_veio_e_erro_mesmo_sem_o_total_no_fim(self):
+        # 22/12/2026: 23.17.000001578-7 tinha 161 andamentos e ficou com 100, sem aviso
+        estado = {}
+        with patch.object(c, "clicar", AsyncMock()), patch.object(c, "urls_vis", lambda p: ()), \
+                patch.object(c, "esperar_troca", AsyncMock(return_value=True)), \
+                patch.object(c, "procurar", AsyncMock(side_effect=[None, None])), \
+                patch.object(c, "historico_nos_quadros", AsyncMock(return_value=linhas(100))), \
+                patch.object(c, "total_do_historico", AsyncMock(side_effect=[161, None])):
+            with self.assertRaisesRegex(RuntimeError, "100 de 161"):
+                asyncio.run(c.ler_andamentos(None, Arvore(), estado))
+
+    def test_historico_cortado_e_relido(self):
+        cortado = {"andamentos": linhas(200)}
+        self.assertTrue(c.historico_cortado(cortado))
+        self.assertFalse(c.historico_cortado({**cortado, "historico_confirmado": True}))
+        self.assertFalse(c.historico_cortado({"andamentos": linhas(199)}))
+        self.assertFalse(c.historico_cortado({"andamentos": linhas(99) + [{"descricao": "Processo público gerado"}]}))
+
     def test_historico_completo_lento_espera_carregar(self):
         # 2026-11-30.5: 26.18.000002235-3 (415 andamentos) saía com os 15 do resumo; espera a página completa
         completo = AsyncMock()
