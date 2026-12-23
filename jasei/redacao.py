@@ -1947,14 +1947,33 @@ def menu_produzir(digitos, msg_id=None):
         N.enviar(texto, html=True, botoes=teclado)
 
 
+def ressalva_da_leitura(a):
+    """23/12/2026 (dono): todos os documentos foram examinados e só falta o que a coleta não traz (foto, croqui) ou o que a
+    IA anotou na confiança. Refazer daria o mesmo: a peça é liberada com a ressalva à vista. "" = sem ressalva; None = parcial."""
+    from sei_resumo import leitura_de
+    if leitura_de(a) == "completa":
+        return ""
+    c = a.get("cobertura") if isinstance(a.get("cobertura"), dict) else {}
+    total, conferidos, faltam = c.get("documentos_total"), c.get("documentos_conferidos"), c.get("nao_lidos") or []
+    if (a.get("_anterior") or a.get("profundidade") not in ("completa", "minuciosa") or type(total) is not int or total < 1
+            or not (c.get("documentos_lidos") == total or isinstance(conferidos, list) and len(conferidos) >= total)
+            or not all(isinstance(x, dict) and re.match(r"indispon[ií]vel:\s*\S", str(x.get("motivo") or ""), re.I) for x in faltam)
+            or not faltam and c.get("pranchas_conferidas") != c.get("pranchas_total")):
+        return None
+    nomes = "; ".join(str(x.get("documento") or "")[:60] for x in faltam[:3])
+    return " ".join(x for x in (
+        f"{N.plural(len(faltam), 'item sem conferência', 'itens sem conferência')} por falta na coleta: {nomes}"
+        + ("…" if len(faltam) > 3 else ".") if faltam else "", str(a.get("confianca") or "")[:400]) if x)
+
+
 def pendencias_da_analise(pasta, numero=None):
-    from sei_resumo import leitura_de, tem_analise
+    from sei_resumo import tem_analise
     a = json.loads((pasta / "analise.json").read_text(encoding="utf-8"))
     dados = _evidencias_documentos(pasta)
     if numero and dados.get("numero") and so_digitos(dados["numero"]) != so_digitos(numero):
         raise ValueError("Coleta de outro processo.")
     validar_analise(a, numero=numero, unidade=sei_unidades.ativa(), legado=True, dados=dados)
-    if not tem_analise(pasta) or leitura_de(a) != "completa":
+    if not tem_analise(pasta) or ressalva_da_leitura(a) is None:
         raise ValueError("A análise está parcial ou desatualizada.")
     pend = [x.strip() for x in a["pendencias"]]
     base = [sei_unidades.ativa(), so_digitos(numero or dados.get("numero", "")), a, dados.get("documentos")]
@@ -2052,6 +2071,8 @@ def _produzir_analise(digitos, nid):
         r.update(pendencias_hash=pendencias_hash, cartao_id=uuid.uuid4().hex[:12])
         gravar_revisao(digitos, r)
     tipo = " aprofundada" if r.get("profundidade") == "minuciosa" else ""
+    if ressalva := ressalva_da_leitura(a):
+        N.enviar(f"⚠️ <b>Confira antes de usar</b>\n\nA leitura tem uma ressalva: {N.h_(ressalva)}", html=True)
     n = len(r["itens"])
     if not n:
         N.enviar(f"📝 <b>Produzir análise técnica</b>\n\n{N.identificacao_processo(numero)}\n\nA análise{tipo} não apontou pendências.", html=True)

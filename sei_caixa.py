@@ -141,6 +141,7 @@ DIAS_PARADO = 30                # processo sem andamento há mais que isto é "p
 VERIFICAR_PARADOS_A_CADA_DIAS = 3   # parados conferidos há menos que isto não são reabertos na varredura rápida
 COMPLETA_A_CADA_DIAS = 7        # a cada N dias a varredura vira completa
 RECONFERIR_ANTIGOS = 3          # teto adicional por completa, só entre os parados há mais de uma semana
+RASCUNHO_RECENTE_DIAS = 3       # documento sem assinatura mais novo que isto é conferido em toda varredura
 RELER_PENDENTES_HORAS = 168     # processo SEM andamento: documentos que não abriram são tentados de novo 1x por semana
 # (com andamento, são tentados sempre; documento de outra unidade que é assinado gera o andamento "Assinado Documento")
 MAX_PAGINAS_HISTORICO = 40      # páginas do histórico completo (100 andamentos cada)
@@ -2305,6 +2306,19 @@ def emendar_historico(linhas, anteriores, k=ANCORA_ANDAMENTOS):
     return None
 
 
+async def historico_com_erro_do_sei(page):
+    """23/12/2026: em alguns processos o próprio SEI responde "Erro aplicando histórico." numa página; esperar não adianta."""
+    for n in FRAMES_VIS:
+        f = achar_frame(page, n)
+        for fr in descendentes(f) if f else ():
+            try:
+                if await avaliar(fr, "() => /Erro aplicando hist[óo]rico/i.test((document.body || {}).innerText || '')"):
+                    return True
+            except Exception:
+                pass
+    return False
+
+
 async def total_do_historico(page):
     """Total de andamentos que o SEI informa na legenda da tabela ("N registros"), se houver."""
     total = None
@@ -2351,6 +2365,10 @@ async def ler_andamentos(page, arvore, estado, anteriores=None, repetidas_antes=
             await asyncio.sleep(2)
             checar_sessao(page, estado)
             linhas = await historico_nos_quadros(page)
+    if not linhas and anteriores and await historico_com_erro_do_sei(page):
+        print(f"      o SEI deu erro ao abrir o histórico: mantidos os {len(anteriores)} andamentos da coleta anterior")
+        estado["historico_incompleto"] = datetime.now().isoformat(timespec="seconds")
+        return list(anteriores)
     tentar_parada = bool(PARAR_NO_CONHECIDO and anteriores)
     # 22/12/2026: lido já na 1ª página. No fim, com o SEI lento, a tela em branco não traz o total e o corte passava calado
     total_inicial = await total_do_historico(page)
@@ -2400,6 +2418,9 @@ async def ler_andamentos(page, arvore, estado, anteriores=None, repetidas_antes=
                 checar_sessao(page, estado)
                 novas = await historico_nos_quadros(page)
                 if novas and chave(novas[-1]) != primeira and chave(novas[0]) not in vistas:
+                    break
+                if not novas and await historico_com_erro_do_sei(page):
+                    print("      o SEI deu erro ao abrir a página seguinte do histórico")
                     break
             bruto = len(novas)
             novas = [l for l in novas if chave(l) not in vistas]
@@ -4153,6 +4174,17 @@ def reler_cortado(dados):
     return historico_cortado(dados) and (not tentado or datetime.now() - tentado > timedelta(hours=RELER_PENDENTES_HORAS))
 
 
+def conferir_rascunho(dados, conferido):
+    """Documento sem assinatura pode ser editado sem mexer na ordem da caixa. 23/12/2026 (dono): toda noite só o recente;
+    o antigo, 1x por semana (os despachos da limpeza faziam a DIRPPO reabrir 83 processos por noite)."""
+    datas = [ler_data(str(d.get("data") or "")) for d in dados.get("documentos", []) if documento_editavel(d)]
+    if not datas:
+        return False
+    agora, visto = datetime.now(), _data_de_coleta(conferido)
+    return (not visto or agora - visto > timedelta(hours=RELER_PENDENTES_HORAS)
+            or any(not x or agora - x < timedelta(days=RASCUNHO_RECENTE_DIAS) for x in datas))
+
+
 def ids_conferem(estado, dados):
     return "ids" not in estado or estado["ids"] == [d.get("id") for d in dados.get("documentos", [])]
 
@@ -4171,7 +4203,7 @@ def pular_pela_ordem(numero):
         return None
     prev = _json_de_coleta(pasta / "dados.json")
     if (prev is None or not ids_conferem(e, prev) or prev.get("leitura_pendente") or reler_cortado(prev)
-            or any(map(documento_editavel, prev.get("documentos", [])))):
+            or conferir_rascunho(prev, conferido)):
         return None
     releitura = _data_de_coleta(e.get("releitura_em"))
     if any(d.get("tipo") in ("fora_do_pdf", "sem_acesso", "nao_abriu") and not d.get("pulado")
@@ -4209,7 +4241,7 @@ def pode_pular(numero):
         return None
     prev = _json_de_coleta(pasta / "dados.json")
     if (prev is None or not ids_conferem(e, prev) or prev.get("leitura_pendente") or reler_cortado(prev)
-            or any(map(documento_editavel, prev.get("documentos", [])))):
+            or conferir_rascunho(prev, conferido)):
         return None
     releitura = _data_de_coleta(e.get("releitura_em"))
     if any(d.get("tipo") in ("fora_do_pdf", "sem_acesso", "nao_abriu") and not d.get("pulado")

@@ -266,7 +266,10 @@ def mensagem_do_dia_relogio(agora):
             or not N._hm(N.MENSAGEM_DO_DIA_HORA) <= agora.time() < N._hm(N.ROTINA_DIURNA_INICIO)
             or not N.dia_com_expediente(agora.date())):
         return
-    if N.RELATORIO_DIARIO_ATIVO and (R.RELATORIO_DIARIO_TRAVA.locked() or R.varredura_em_curso()):
+    if N.RELATORIO_DIARIO_ATIVO and (
+            R.RELATORIO_DIARIO_TRAVA.locked()
+            # 23/12/2026 (dono): a rotina vai até as 7h e pode passar disso; o bom dia sai na hora, com o que já foi lido
+            or R.varredura_em_curso() and not R.RT.ROTINA.get("em_curso")):
         return
     if not R._espera("mensagem_do_dia"):
         N.em_thread(enviar_mensagens, agora)

@@ -87,7 +87,7 @@ class Publicacao(BaseF4):
                     antes = len(self.historico)
                     self.simular(motor, resposta)
                     self.executar()
-                    self.assertEqual(len(self.historico), antes + 1)
+                    self.assertEqual(len(self.historico), antes + 2)   # 23/12/2026: a que falha é tentada mais uma vez
                     self.assertEqual(self.historico[-1]["resultado"], "erro")
                     self.assertEqual(json.loads(analise.read_text()), anterior)
                     self.assertEqual(json.loads(entrada.read_text()), {"anterior": True})

@@ -2056,10 +2056,23 @@ def _analisar_e_registrar(numero, painel, comando, manual, *, processo_travado, 
     inicio = time.monotonic()
     ok, erro = False, ""
     try:
-        ok, erro = _analisar_processo_agora(numero, painel, comando, manual, processo_travado, pedido_ia, dados,
-                                           **({"restricoes": restricoes} if restricoes is not None else {}),
-                                           **({"decisao_piloto": decisao_piloto} if decisao_piloto else {}),
-                                           **({"interativo": interativo} if interativo is not None else {}))
+        def tentar(limites):
+            return _analisar_processo_agora(numero, painel, comando, manual, processo_travado, pedido_ia, dados,
+                                            **({"restricoes": limites} if limites is not None else {}),
+                                            **({"decisao_piloto": decisao_piloto} if decisao_piloto else {}),
+                                            **({"interativo": interativo} if interativo is not None else {}))
+
+        ok, erro = tentar(restricoes)
+        # 23/12/2026 (dono): em processo longo, o modelo leve lia pouco e desistia sem gravar. Uma nova chance, com a ponta.
+        if (not ok and comando == "analisar-processo.md" and not pedido_ia and not decisao_piloto
+                and dados.get("motivo") and dados["motivo"] not in ("coleta alterada", "publicação inválida")
+                and not (N.tarefa_atual().parar or N.KILL["ativo"])):
+            motivo = dados.pop("motivo")
+            N.evento("nova_tentativa_ia", processo=numero, conta=dados.get("conta"), motivo=motivo)
+            try:
+                ok, erro = tentar({**(restricoes or {}), "camada": "ponta"})
+            except EsperaIA:                             # sem conta da ponta agora: vale o resultado da 1ª
+                dados["motivo"] = motivo
         return ok, erro
     except EsperaIA as espera:
         erro = espera
@@ -2401,6 +2414,9 @@ def cmd_analisar(texto):
         numero = numeros[0]
         if not pasta_do_processo(numero):
             N.enviar(aviso_processo_nao_lido(numero), html=True)
+            return
+        if nao_aberto(pasta_do_processo(numero)):       # 23/12/2026 (dono): pedida à mão, abre no SEI e analisa
+            CM.cmd_varrer.__wrapped__(f"/varrer {numero} visualizar")   # já saiu da fila de pedidos: não entra de novo
             return
         painel = N.Painel(f"Análise de {numero}", "🧠")
         painel.atualizar(None, etapa="🧠 Preparando a análise dos documentos e das normas",
@@ -3875,11 +3891,19 @@ def pasta_em_caixa(numero):
 CARTOES_DA_LEVE_MAX = 6         # cartões no índice da verificação de movimentações
 
 
+def nao_aberto(pasta):
+    """Só listado na caixa (em vermelho no SEI): sem autos para ler. A rotina não abre, porque abrir registra o recebimento."""
+    dados = _ler_dados_da_pasta(pasta)
+    return bool(dados.get("nao_visualizado") and not dados.get("andamentos"))
+
+
 def _executar_lote(tipo, argumento, alvos, painel, pode_continuar, *, somente_gravadas=False, progresso=None, na_rotina=False):
     pendentes = [(numero, pasta) for numero, pasta in alvos if pasta]
     if tipo != "triagem":
         ordenados = []
         for numero, pasta in pendentes:
+            if nao_aberto(pasta):
+                continue
             try:
                 ordenados.append((_chave_fila_da_pasta(pasta), numero, pasta))
             except (OSError, ValueError) as falha:
