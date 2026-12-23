@@ -203,8 +203,10 @@ def ler_uso(conta, grupo=None, *, forcar=False):
         # 2026-12-09 (dono): a admissão pode precisar sondar mesmo dentro do cache de 15 minutos.
         if mudou_login or forcar or not uso or datetime.fromisoformat(uso["lido_em"]) < agora - timedelta(minutes=15):
             inicio = agora.replace(microsecond=0)
-            _chamada_minima_codex(conta)            # como no Claude: uma chamada curta grava a cota atual
-            uso = _uso_codex(conta, _hora_local(datetime.now(FUSO))) or uso
+            direto = _cota_direta_codex(conta)
+            if not direto:                          # reserva: uma chamada curta ao modelo grava a cota atual
+                _chamada_minima_codex(conta)
+            uso = direto or _uso_codex(conta, _hora_local(datetime.now(FUSO))) or uso
             if mudou_login and (not uso or datetime.fromisoformat(uso["lido_em"]) < inicio):
                 return None
         if uso:
@@ -233,6 +235,57 @@ def ler_uso(conta, grupo=None, *, forcar=False):
                     CC.guardar_uso(conta, {**uso_extra, "grupo": outro_grupo},
                                    apenas_grupo=outro_grupo != grupo_padrao)
     return uso
+
+
+def _cota_direta_codex(conta):
+    """23/12/2026 (dono): pede a cota ao próprio Codex (app-server), sem chamar modelo: ~2 s no lugar de ~36 s.
+    Devolve None em qualquer falha, e quem chama usa a chamada mínima."""
+    import select
+    import tempfile
+    from jasei.ia import saude
+
+    perfil = CONTAS[conta]
+    env = {k: os.environ[k] for k in ("PATH", "LANG") if k in os.environ}
+    pedidos = ({"id": 1, "method": "initialize", "params": {"clientInfo": {"name": "leitor", "version": "1"}}},
+               {"method": "initialized"}, {"id": 2, "method": "account/rateLimits/read"})
+    with tempfile.TemporaryDirectory(prefix="cota-codex-") as tmp:
+        env.update(HOME=str(perfil["home"]), CODEX_HOME=str(perfil["estado_cli"]), CODEX_SQLITE_HOME=tmp)
+        try:
+            proc = subprocess.Popen([str(perfil["bin"]), "app-server"], env=env, cwd=tmp, stdin=subprocess.PIPE,
+                                    stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
+        except OSError:
+            return None
+        resposta, sobra, fim = None, b"", time.monotonic() + 20
+        try:
+            proc.stdin.write(b"".join(json.dumps(p).encode() + b"\n" for p in pedidos))
+            proc.stdin.flush()
+            while resposta is None and (resta := fim - time.monotonic()) > 0:
+                if not select.select([proc.stdout], [], [], resta)[0]:
+                    break
+                bloco = os.read(proc.stdout.fileno(), 65536)
+                if not bloco:
+                    break
+                *linhas, sobra = (sobra + bloco).split(b"\n")
+                resposta = next((d for d in map(json.loads, filter(None, linhas)) if d.get("id") == 2), None)
+        except (OSError, ValueError, AttributeError):
+            return None
+        finally:
+            proc.kill()
+            proc.communicate()
+    if not resposta:
+        return None
+    if resposta.get("error"):
+        if motivo := saude.motivo_autenticacao(json.dumps(resposta["error"])):
+            raise AcessoRevogado(motivo)
+        return None
+    try:
+        limites = resposta["result"]["rateLimits"]
+        limites = {j: {"used_percent": limites[j]["usedPercent"], "window_minutes": limites[j]["windowDurationMins"],
+                       "resets_at": limites[j]["resetsAt"]} for j in ("primary", "secondary")}
+    except (KeyError, TypeError):
+        return None
+    agora = datetime.now(FUSO)
+    return interpretar_uso_codex(limites, agora.isoformat(), _hora_local(agora))
 
 
 MODELO_SONDA_CODEX = "gpt-6-luna"

@@ -1417,6 +1417,7 @@ class RevisaoF4Tests(BaseF4Tests):
         self.mock(AG, "_uso_codex", return_value=uso)
         self.mock(CC, "ler", return_value={"uso": {"codex": uso}})
         self.mock(CC, "guardar_uso")
+        self.mock(AG, "_cota_direta_codex", return_value=None)
         sonda = self.mock(AG, "_chamada_minima_codex")
         self.assertFalse(piloto.decidir("minuciosa", interativo=False, agora=AGORA)["ok"])
         sonda.assert_called_once_with("codex")

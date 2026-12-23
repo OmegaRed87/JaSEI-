@@ -210,9 +210,38 @@ class RodizioTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as d:
             raiz = Path(d)
             with patch.dict(AG.CONTAS, codex=dict(AG.CONTAS["codex"], estado_cli=raiz)), \
+                    patch.object(AG, "_cota_direta_codex", return_value=None), \
                     patch.object(AG, "_chamada_minima_codex") as minima:
                 self.assertIsNone(AG.ler_uso("codex"))       # sem sessão nenhuma: tenta uma chamada e segue sem uso
             minima.assert_called_once_with("codex")
+
+    def test_cota_direta_do_codex(self):
+        vira = int((datetime.now() + timedelta(hours=2)).timestamp())
+        ok = {"id": 2, "result": {"rateLimits": {
+            "primary": {"usedPercent": 8, "windowDurationMins": 300, "resetsAt": vira},
+            "secondary": {"usedPercent": 42, "windowDurationMins": 10080, "resetsAt": vira}}}}
+        casos = {"certo": (ok, 0.42), "sem janela": ({"id": 2, "result": {"rateLimits": {"primary": None}}}, None),
+                 "erro": ({"id": 2, "error": {"message": "timeout"}}, None), "mudo": (None, None)}
+        with tempfile.TemporaryDirectory() as d:
+            falso = Path(d) / "codex"
+            with patch.dict(AG.CONTAS, codex=dict(AG.CONTAS["codex"], bin=falso, home=Path(d), estado_cli=Path(d))):
+                def responder(resposta):
+                    linhas = json.dumps({"id": 1, "result": {}}) + "\n" + (json.dumps(resposta) + "\n" if resposta else "")
+                    (Path(d) / "saida").write_text(linhas)
+                    falso.write_text(f"#!/bin/sh\nhead -n 3 >/dev/null\ncat {d}/saida\n")
+                    falso.chmod(0o755)
+                for nome, (resposta, semana) in casos.items():
+                    with self.subTest(nome):
+                        responder(resposta)
+                        uso = AG._cota_direta_codex("codex")
+                        self.assertEqual(uso and uso["semana_pct"], semana)
+                responder({"id": 2, "error": {"message": "401 Unauthorized"}})
+                with self.assertRaises(AG.AcessoRevogado):
+                    AG._cota_direta_codex("codex")
+                with patch.object(AG, "_chamada_minima_codex") as minima:
+                    responder(ok)
+                    self.assertEqual(AG.ler_uso("codex")["sessao_pct"], 0.08)
+                minima.assert_not_called()
 
     def test_codex_esgotado_vale_ate_a_virada_sem_reler(self):
         agora = datetime(2026, 12, 8, 5, 0)
