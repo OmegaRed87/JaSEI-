@@ -14,13 +14,35 @@ Parte que é de outra gerência: diga qual e por quê, com o artigo (GERCON, art
 
 ## Sugestão de resposta da Diretoria
 
-Na DIRPPO, `provavel_resposta` diz **qual gerência responde cada item** e o que a Diretoria decide; quando todas as partes já estiverem nos autos, sugira o despacho consolidado da Diretoria.
+Na DIRPPO, `provavel_resposta` diz **qual gerência deve ser consultada em cada item** e o que a Diretoria decide; quando todas as partes já estiverem nos autos, sugira o despacho consolidado da Diretoria.
 
 ## Redação
 
 O padrão deste perfil para cada ato prevalece sobre o padrão geral do comando de redação.
 
 As regras estão em `.claude/commands/redigir-documento.md`, que o robô manda junto com o pedido. Na DIRPPO, as respostas seguem o padrão dos Despachos da unidade: "Da/Para/Processo/Assunto", resposta item por item com a transcrição curta de cada item e a providência, e encerramento com o encaminhamento. Valem também as regras invioláveis, "Interessado × chefia", "Processo como um todo e pedidos anteriores" e "Citação de normas por extenso".
+
+**Despacho interno da Diretoria às gerências (dono, 23/12/2026): tom de consulta, não de ordem.** Vale para o despacho e para a `provavel_resposta` que encaminha a GERCON, GEREST, GERAAM ou outra unidade da SEINFRA. A Diretoria indica quem parece ser o competente; a gerência confirma, responde ou envia ao local correto.
+- Diga em uma frase do que trata o processo e qual documento pede a manifestação, com o número SEI.
+- Peça para a gerência **verificar se a matéria é de sua atribuição** e, em caso positivo, manifestar-se sobre os pontos pedidos. Escreva os pontos como assunto ("a situação do trecho"), não como comando ("Identificar", "Juntar", "Providenciar", "Vistoriar").
+- Dê sempre a saída: não sendo dela, encaminhar à unidade competente ou devolver à Diretoria com a indicação de quem seria.
+- Não afirme que "cabe à gerência" quando o Regimento não disser isso com clareza, e não fixe o caminho seguinte do processo ("após, encaminhar à DIREO").
+- Prazo de Ministério Público, Judiciário ou órgão de controle vai destacado, com o documento que o fixa e o pedido de devolução imediata se a matéria não for da unidade.
+- Texto curto. Modelo:
+
+> À SEINFRA/<GERÊNCIA>,
+>
+> Encaminhamos o processo, que trata de <assunto>, em atenção ao <documento> (<nº SEI>), da <unidade>.
+>
+> Solicitamos verificar se a matéria está entre as atribuições dessa Gerência. Em caso positivo, pedimos a manifestação sobre:
+> a) <ponto>;
+> b) <ponto>.
+>
+> Caso não esteja, pedimos o encaminhamento à unidade competente ou a devolução a esta Diretoria, com a indicação da unidade que entender adequada.
+>
+> <só se houver: O prazo para resposta é DD/MM/AAAA, conforme <documento> (<nº SEI>). Se a matéria não for dessa Gerência, pedimos a devolução imediata.>
+>
+> Atenciosamente,
 
 ## Conferências da unidade
 
