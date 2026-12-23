@@ -4127,45 +4127,15 @@ def semana_iso(dia):
 
 
 def melhoria_relogio(agora):
-    """Agenda a avaliação após uma virada semanal de conta acompanhada pelo carrossel."""
-    if not N.MELHORIA_ATIVA:
+    """Agenda uma avaliação por fim de semana: sábado na MELHORIA_HORA; se não deu, no domingo."""
+    # 23/12/2026 (dono): antes disparava na virada semanal de cada conta, e com 14 contas saíam várias por semana.
+    if not N.MELHORIA_ATIVA or agora.weekday() not in (N.MELHORIA_DIA, N.MELHORIA_DIA + 1):
         return
-    from jasei.ia import catalogo, cotas
-
+    if not N._hm(N.MELHORIA_HORA) <= agora.time() < N._hm(N.MELHORIA_ATE):
+        return
+    base = agora.date() - timedelta(days=agora.weekday() - N.MELHORIA_DIA)
+    chave = base.isoformat()
     d = ler_melhoria()
-    cfg = catalogo.ler_piloto()
-    contas = AN.piloto.contas_com_login(cfg)
-    leituras = AN.piloto.leituras_com_login(contas, agora)
-    if any(l.get("semana_vira") is not None for l in leituras.values()):
-        viradas = {}
-        anteriores = d.get("viradas_por_conta") or {}
-        confirmadas = []
-        for conta, leitura in leituras.items():
-            virada = cotas.proxima_virada_semanal(leitura.get("semana_vira"), agora)
-            if virada is None:
-                continue
-            viradas[conta] = virada.isoformat()
-            anterior = _hora_local(anteriores.get(conta))
-            if anterior and anterior <= agora and anterior + timedelta(days=7) == virada:
-                confirmadas.append(anterior)
-        if viradas != anteriores:
-            d["viradas_por_conta"] = viradas
-            if confirmadas:
-                d["ultimo_reset"] = max(confirmadas).isoformat()
-            gravar_melhoria(d)
-        reset = _hora_local(d.get("ultimo_reset"))
-        if reset is None:
-            return
-        inicio = reset + timedelta(minutes=N.MELHORIA_APOS_RESET_MIN)
-        chave = reset.isoformat()
-    else:
-        base = agora.date() - timedelta(days=(agora.weekday() - N.MELHORIA_DIA) % 7)
-        inicio = datetime.combine(base, N._hm(N.MELHORIA_HORA))
-        chave = semana_iso(base)
-        if agora.time() < N._hm(N.MELHORIA_HORA):
-            return
-    if not inicio <= agora < inicio + timedelta(days=3) or agora.time() >= N._hm(N.MELHORIA_ATE):
-        return
     if ROTINA.get("em_curso") or N.tarefa.ocupada() or R.varredura_em_curso() or noite_pendente(agora):
         return
     if chave in d.get("feitas", []):
@@ -4177,7 +4147,7 @@ def melhoria_relogio(agora):
         pass
     d["tentativa"] = agora.isoformat(timespec="seconds")
     gravar_melhoria(d)
-    N.em_thread(avaliar_agentes, False, semana_iso(inicio.date()), chave)
+    N.em_thread(avaliar_agentes, False, semana_iso(base), chave)
 
 
 _CONTATO_DOSSIE = re.compile(

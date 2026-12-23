@@ -200,11 +200,10 @@ MENSAGEM_DO_DIA_ATIVA = True        # aprovada pelo dono em 29/11 (com gênero d
 MENSAGEM_DO_DIA_HORA = "07:00"
 MIDIA_JUNTO_NO_DIA = "2026-11-30"   # dono (29/11): só nesse dia, vídeo institucional + figurinha depois da mensagem
 
-# 🧭 Avaliação semanal dos agentes (2026-10-26.2): no dia do reinício do plano, no início de uma janela nova,
+# 🧭 Avaliação semanal dos agentes (2026-10-26.2): uma por fim de semana,
 # um agente de planejamento lê os logs da semana e sugere melhorias (só sugere; /melhorias roda na hora)
 MELHORIA_ATIVA = True
-MELHORIA_APOS_RESET_MIN = 5
-MELHORIA_DIA = 5                # sábado, quando não há leitura com limite semanal
+MELHORIA_DIA = 5                # sábado; se não der, no domingo
 MELHORIA_HORA = "13:15"
 MELHORIA_ATE = "23:30"          # horário limite para começar a avaliação
 TIMEOUT_MELHORIA_MIN = 60
