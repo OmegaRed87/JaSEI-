@@ -197,7 +197,10 @@ class PararStatusTests(unittest.TestCase):
                 painel.item = (*painel.item[:3], painel.item[3] - 180)
                 painel.atualizar(None, etapa="🧠 outra etapa")
                 self.assertIn(f"<b>2 de 2</b> · B · há {N.duracao(180)}", painel.montar())
-                self.assertIn(f"Tempo do lote: {N.duracao(4 * 3600)}", painel.montar())
+                self.assertIn(f"Tempo do lote: {N.duracao(4 * 3600)} · faltam cerca de", painel.montar())
+                self.assertIn("<b>50 %</b>", painel.montar())
+                painel.faixa = (0.5, 0.2)                 # 2º lote das triagens: a barra segue de onde estava
+                self.assertIn("<b>60 %</b>", painel.montar())
                 break
         self.assertNotIn("do lote", painel.montar())
         self.assertEqual([0], [i for i, _ in N.percorrer_lote(None, [("A", 1)])])

@@ -4228,6 +4228,7 @@ def _analisar_caixa_em_lotes(so_novidades=False, lotes_max=None, lote=None, pula
                 break
             # 13/12/2026 (dono): um lote recusado não esconde os próximos lotes da passagem.
             tentados.update(numero for numero, _ in alvos)
+            painel.faixa = (feitos_ate_agora / inicial, len(alvos) / inicial)
             codigo, saida = _executar_lote("triagem", f"pendentes {lote}", alvos, painel, pode_continuar,
                                           progresso=progresso, na_rotina=na_rotina)
             if isinstance(saida, EsperaIA):

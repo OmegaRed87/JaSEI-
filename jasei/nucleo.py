@@ -990,25 +990,27 @@ class Painel:
         self.inicio, self.ultima_edicao = time.time(), 0.0
         self.frac, self.etapa, self.detalhe, self.texto = 0.0, "", "", ""
         self.item = None                        # no lote: (posição, total, processo, início dele)
+        self.faixa = (0.0, 1.0)                 # onde o lote começa na barra e quanto dela ele ocupa
 
     def montar(self):
         decorrido = time.time() - self.inicio
         linhas = [f"{self.icone} <b>{self.titulo}</b>"]
         if self.etapa:
             linhas.append(self.etapa)
-        rotulo = "Tempo"
+        rotulo, frac = "Tempo", self.frac
         if item := self.item:                   # 23/12/2026 (dono): o tempo do lote parecia o de uma análise só
             linhas.append(f"📍 <b>{item[0]} de {item[1]}</b> · {item[2]} · há {duracao(time.time() - item[3])}")
             rotulo = "Tempo do lote"
-        if self.frac is None:
+            frac = min(1.0, self.faixa[0] + self.faixa[1] * (item[0] - 1) / item[1])   # antes ficava em 0 % até o fim do lote
+        if frac is None:
             passo = int(decorrido / INTERVALO_EDICAO_S) % 10
             linhas.append("▱" * passo + "▰▰▰" + "▱" * (9 - passo) + f"  {rotulo}: {duracao(decorrido)}")
         else:
-            pct = int(self.frac * 100)
+            pct = int(frac * 100)
             resto = ""
-            if 0.02 < self.frac < 1:
-                resto = f" · faltam cerca de {duracao(decorrido / self.frac * (1 - self.frac))}"
-            linhas.append(f"{barra(self.frac)} <b>{pct} %</b>")
+            if 0.02 < frac < 1:
+                resto = f" · faltam cerca de {duracao(decorrido / frac * (1 - frac))}"
+            linhas.append(f"{barra(frac)} <b>{pct} %</b>")
             linhas.append(f"{rotulo}: {duracao(decorrido)}{resto}")
         if self.detalhe:
             linhas.append(f"<i>{self.detalhe}</i>")
