@@ -1512,6 +1512,7 @@ def triagem_prioritaria(pend, motivo_virada=""):
     N.evento("cota", etapa="triagem_prioritaria", pendentes=pend, motivo=(motivo_virada or "fundo")[:160])
     if not N.tarefa.ocupar(f"análise de {N.plural(qtd, 'processo')} sem análise"):
         return False
+    N.tarefa.grupo = "fundo"                        # 23/12/2026: cede a vez aos pedidos das pessoas entre um processo e outro
     AN.analisar_caixa_em_lotes(lotes_max=1, lote=qtd, pular_novidades=True, planilha=False)
     return True
 

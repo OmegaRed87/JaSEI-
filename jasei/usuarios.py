@@ -55,11 +55,11 @@ def rotulo_nivel(nivel, cadastro):
 
 
 NIVEIS_ANTIGOS = {"consulta": "observador", "completo": "servidor", "colaborador": "servidor"}
-DESCR_NIVEL = {"diretor": "relatórios da unidade e das gerências que chefia; lê processos, pede análises (com aprovação "
-                          "do administrador), cria documentos e assina com a sua matrícula e senha",
-               "gerente": "relatórios da sua gerência; lê processos, pede análises (com aprovação do administrador), "
+DESCR_NIVEL = {"diretor": "relatórios da unidade e das gerências que chefia; lê processos, pede análises (a aprofundada, com "
+                          "aprovação do administrador), cria documentos e assina com a sua matrícula e senha",
+               "gerente": "relatórios da sua gerência; lê processos, pede análises (a aprofundada, com aprovação do administrador), "
                           "cria documentos e assina com a sua matrícula e senha",
-               "servidor": "lê processos, pede análises (com aprovação do administrador), cria documentos e assina com "
+               "servidor": "lê processos, pede análises (a aprofundada, com aprovação do administrador), cria documentos e assina com "
                            "a sua matrícula e senha",
                "observador": "só observa: consulta a caixa, os processos, a busca e as novidades"}
 TRABALHAM = ("diretor", "gerente", "servidor")   # pedem análise, criam e assinam documentos
@@ -152,21 +152,21 @@ SO_ADMIN = {"/varrer", "/tokens", "/domteste", "/agy", "/usuarios", "/convidar",
             "/ia", "/nova_conta"}
 BOTOES_COMPLETO = ("anl:", "var:", "nv:", "ok:", "cf:", "da:", "ca:", "am:", "ao:", "aq:", "aqm:", "aqe:", "ask:analisar", "rv:", "pq:", "sg:", "sk:",
                    "rd:", "rt:", "ro:", "mg:", "mj:", "ma:", "mu:", "mx:", "mxs:", "mt:", "mf:", "mm:", "mc:", "mcx:", "mcf:", "px:", "go:minutas", "pz:", "gs:", "ge:", "gr:", "gu:", "gob:", "pt:", "pp:", "pn:", "pnx:", "pa:", "ps:", "ar:", "cc:", "mdc:", "dmr:",
+                   "ms:", "mk:", "mv:", "mds:", "pnm:", "rs:",   # 23/12/2026 (dono): criar o rascunho no SEI é de quem trabalha
                    "lp:", "lm:", "lq:", "lx:", "op:", "pj:", "pjs:", "pjn:", "pjo:", "pjd:",
                    "od:m:", "od:r:", "od:a:", "od:j:", "od:sin:", "od:gen:")   # 🧑‍💼 decidir: quem orça; a lista (od:lst, od:it) é aberta
-# Escrever no SEI (criar rascunho, preparar envio) e abrir o Chrome: só você.
+# Preparar envio, juntar arquivo e abrir o Chrome: só você. Criar rascunho é livre: o cuidado fica na assinatura e no envio.
 # comparação entre servidores: só o administrador. 📊 Estatísticas (aj:estatisticas, md:, du:, go:meudes) é de todos com caixa (30/11)
 BOTOES_DESEMPENHO = ("ds:", "dp:", "dr:", "dq:", "go:desempenho", "aj:desempenho")
 # 2026-12-04.11 (dono): go:parar cobre os painéis com id e ks: cobre a confirmação global.
 BOTOES_ADMIN = ("ccl:", "gia:", "go:contas_claude", "go:parar", "go:fundo_retomar", "ask:varrer", "aj:acoes", "apv:", "ptl:", "uh:", "ua:", "ut:", "uv:", "ug:", "ur:", "um:", "uy:", "un:", "ux:", "uxs:", "uc:", "at:", "uq:", "ud:", "rl:", "ds:", "dp:", "go:usuarios", "go:desempenho",
-                "ms:", "mk:", "mv:", "mds:", "pe:", "pd:", "pk:", "ask:destino", "go:chrome", "go:entrar", "uz:", "uw:", "ue:",
+                "pe:", "pd:", "pk:", "ask:destino", "go:chrome", "go:entrar", "uz:", "uw:", "ue:",
                 "ub:", "up:", "ask:msg_usuario", "ask:aviso_todos", "rv:", "rr:", "go:revisoes", "go:revsaidas", "go:log", "go:rotina", "aj:admin", "aj:sistema", "ufi:",
                 "go:plano", "go:fundo_dia", "go:claude_login", "go:cota", "go:claude_deck", "go:claude_pronto",
                 "cf:minuciosa", "go:parar_minuc", "pjv:",
-                "ac:", "ask:acompanhar", "ask:desacompanhar", "ask:marcar", "rn:", "np:", "pnm:", "rz:", "rq:", "ks:",
+                "ac:", "ask:acompanhar", "ask:desacompanhar", "ask:marcar", "rn:", "np:", "rz:", "rq:", "ks:",
                 # "dmp:" saiu daqui em 2026-11-11: as palavras-chave do Diário Oficial são de cada usuário
                 # (dom_palavras_gravar grava no cadastro de quem pede), não do administrador
-                "rs:",                          # 2026-10-24.8: ✍️ Responder automático
                 "oj:",                          # 📎 juntar o orçamento ao SEI (navegador do robô)
                 "pg:",                          # painel do gestor: convites e acessos
                 "cx:continuar", "cx:encerrar") + BOTOES_DESEMPENHO  # decisão depois da queda de conexão (a pergunta só vai ao admin)
@@ -1305,7 +1305,8 @@ def tratar_botao_admin(acao, resto, msg_id):
 
 
 # 2026-10-30.1: pedidos de análise de quem não é o administrador chegam a ele para aprovar ou recusar.
-PEDEM_APROVACAO = ("anl", "am", "ao", "aq", "aqm", "aqe", "da", "rv", "ar", "mdc")   # mdc: decisão do dono 26/11
+# 23/12/2026 (dono): análise, documento, revisão e medição de um processo vão direto. Só a aprofundada (horas de IA) pede.
+PEDEM_APROVACAO = ("am", "ao", "aq", "aqm", "aqe")
 ARQ_APROVACOES = N.BASE / "estado" / "_aprovacoes.json"
 APROVACOES_TRAVA = threading.Lock()
 
@@ -1381,9 +1382,9 @@ def decidir_aprovacao(resto, msg_id):
         N.ATUAL.chat = N.CHAT_ID
 
 
-def precisa_aprovacao(nivel, acao="", comando=""):
+def precisa_aprovacao(nivel, acao="", comando="", texto=""):
     return (nivel != "admin" and not getattr(N.ATUAL, "aprovado", False)
-            and (acao in PEDEM_APROVACAO or comando == "/analisar"))
+            and (acao in PEDEM_APROVACAO or comando == "/analisar" and len(N.numeros_do_texto(texto)) != 1))
 
 
 # --- importações em ciclo, no fim de propósito: só são usadas dentro das funções ---

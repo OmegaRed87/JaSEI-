@@ -95,11 +95,13 @@ class Minutas(unittest.TestCase):
         self.rodar.assert_not_called()
         self.assertIn("já foi criado", self.enviar.call_args.args[0])
 
-    def test_nivel_e_cancelamento_invalidam_confirmacao(self):
+    def test_nivel_cria_uma_vez_e_invalida_a_confirmacao_antiga(self):
         m, token = self.aprovar()
         RD.tratar_botao_conferir("mv", MID + ":" + MI.referencia(m) + ":S", 1)
         nova = RD.ler_minuta(MID)
         self.assertEqual(nova["nivel_acesso"], "Sigiloso")
+        self.rodar.assert_called_once()                       # 23/12/2026 (dono): escolher o nível já cria
+        self.rodar.reset_mock()
         RD.tratar_botao_minuta("mk", MID + ":" + token, 1)
         outro = nova["confirmacao_criar"]["token"]
         RD.tratar_botao_minuta("mm", MID + ":" + outro, 1)

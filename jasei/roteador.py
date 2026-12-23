@@ -147,13 +147,13 @@ def tratar(msg):
     if any(not US.pode_ver_processo(chat, n) for n in numeros):   # portão único de processo restrito (texto digitado)
         N.enviar(US.NEGADO_RESTRITO)
         return
-    if US.precisa_aprovacao(nivel, comando=comando):
+    if US.precisa_aprovacao(nivel, comando=comando, texto=texto):
         US.pedir_aprovacao(chat, texto=texto)
         return
     if comando.startswith("/"):
         texto_permissao = texto if comando == "/varrer" else ""
         FP.entrada.set(lambda atual: (US.permitido(atual, comando, texto_permissao)
-                                      and not (nivel == "admin" and US.precisa_aprovacao(atual, comando=comando))))
+                                      and not (nivel == "admin" and US.precisa_aprovacao(atual, comando=comando, texto=texto))))
     pedido = re.fullmatch(r"or[çc]ar\s+autom[aá]tico\s+([0-9]{2}\.[0-9]{2}\.[0-9]{9}-[0-9]|[0-9]{14})",
                           texto, re.I)
     if pedido and not msg.get("document") and not msg.get("photo") and not (espera and espera["ate"] >= time.time()):

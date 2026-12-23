@@ -126,7 +126,7 @@ def coerencia(m):
 def aprovar(m):
     if vinculada(m) or m.get("criacao_incerta"):
         raise ValueError("Esta minuta já está vinculada a uma criação no SEI.")
-    if not str(m.get("texto") or "").strip() or re.search(r"\[\s*CONFERIR", m["texto"], re.I):
+    if not str(m.get("texto") or "").strip():
         raise ValueError("Confira o texto da minuta antes de aprovar.")
     if not html_compativel(m["texto"], m.get("html")):
         raise ValueError("O texto e o HTML da minuta são diferentes.")

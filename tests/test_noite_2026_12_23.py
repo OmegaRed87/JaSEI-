@@ -104,21 +104,74 @@ class NovaTentativa(unittest.TestCase):
 
 
 class RessalvaDaLeitura(unittest.TestCase):
-    def test_libera_so_o_que_refazer_nao_resolve(self):
+    def test_leitura_incompleta_avisa_mas_nao_impede(self):
         from jasei.redacao import ressalva_da_leitura as ressalva
-        cheia = {"documentos_total": 2, "documentos_lidos": 2, "documentos_conferidos": ["a", "b"],
-                 "pranchas_total": 0, "pranchas_conferidas": 0, "nao_lidos": []}
-        a = {"pedido": "P", "profundidade": "minuciosa", "confianca": "média: linhas não foram lidas uma a uma", "cobertura": cheia}
+        a = {"pedido": "P", "profundidade": "minuciosa", "confianca": "média: linhas não foram lidas uma a uma"}
         self.assertIn("linhas não foram lidas", ressalva(a))
         self.assertEqual("", ressalva({**a, "confianca": "alta"}))
-        fotos = {**cheia, "documentos_lidos": 1, "nao_lidos": [{"documento": "Croqui 1", "motivo": "indisponível: sem imagem"}]}
-        self.assertIn("Croqui 1", ressalva({**a, "cobertura": fotos}))
-        for campos in ({"cobertura": {**fotos, "nao_lidos": [{"documento": "b", "motivo": "não deu tempo"}]}},
-                       {"cobertura": {**fotos, "documentos_conferidos": ["a"]}}, {"cobertura": {}},
-                       {"cobertura": {**cheia, "pranchas_total": 3}},
-                       {"profundidade": "minuciosa parcial"}, {"profundidade": "triagem"}, {"_anterior": True}):
-            with self.subTest(campos=campos):
-                self.assertIsNone(ressalva({**a, **campos}))
+        self.assertIn("Croqui 1", ressalva({**a, "cobertura": {"nao_lidos": [{"documento": "Croqui 1", "motivo": "x"}]}}))
+        self.assertIn("mais novo", ressalva({**a, "_anterior": True}))
+        self.assertIn("não terminou", ressalva({**a, "profundidade": "minuciosa parcial"}))
+        self.assertIsNone(ressalva({**a, "profundidade": "triagem"}))
+
+
+class FluxoMaisSimples(unittest.TestCase):
+    """23/12/2026 (dono): livre até criar o rascunho no SEI; o cuidado é com assinatura e envio."""
+
+    def test_quem_trabalha_cria_no_sei_mas_nao_envia(self):
+        from jasei import usuarios as US
+        with patch.object(US, "sem_caixa", return_value=False), patch.object(US, "ferramenta_bloqueada", return_value=False):
+            for botao in ("ms:x", "mv:x", "mk:x", "mds:x", "rs:1"):
+                self.assertTrue(US.permitido("servidor", botao=botao), botao)
+                self.assertFalse(US.permitido("observador", botao=botao), botao)
+            for botao in ("pe:1", "pd:1", "pk:1", "ask:destino:1", "go:chrome", "oj:1"):
+                self.assertFalse(US.permitido("servidor", botao=botao), botao)
+
+    def test_so_a_aprofundada_e_a_caixa_inteira_pedem_aprovacao(self):
+        from jasei import usuarios as US
+        with patch.object(N.ATUAL, "aprovado", False, create=True):
+            for acao in ("anl", "da", "rv", "mdc", "ar"):
+                self.assertFalse(US.precisa_aprovacao("servidor", acao=acao), acao)
+            self.assertTrue(US.precisa_aprovacao("servidor", acao="am"))
+            self.assertFalse(US.precisa_aprovacao("servidor", comando="/analisar", texto=f"/analisar {NUMERO}"))
+            self.assertTrue(US.precisa_aprovacao("servidor", comando="/analisar", texto="/analisar novidades"))
+
+    def test_aprovar_escrito_nao_vira_reescrita(self):
+        from jasei import menu as MN, redacao as RD
+        for texto, cria in (("Aprovar", True), ("pode criar no SEI!", True), ("ok", True),
+                            ("aprovar só o item 2", False), ("mais curto", False)):
+            with self.subTest(texto), patch.object(RD, "ler_minuta", return_value={"id": "1_0_a"}), \
+                    patch.object(RD, "gravar_minuta"), patch.object(RD, "processar_minuta") as ia, \
+                    patch.object(RD, "perguntar_nivel_acesso") as criar, \
+                    patch.dict(N.ESPERAS, {1: {"acao": "ajuste_minuta", "extra": "1_0_a", "ate": 9e12}}, clear=True), \
+                    patch.object(N, "chat_atual", return_value=1), \
+                    patch.object(MN.US, "pode_ver_processo", return_value=True):
+                MN.responder_pergunta(texto)
+                self.assertEqual((cria, not cria), (criar.called, ia.called))
+
+    def test_nivel_escolhido_ja_cria_mesmo_com_marca(self):
+        from jasei import minutas as MI, redacao as RD
+        m = {"id": "1_0_a", "numero": NUMERO, "tipo": "Despacho", "tipo_sei": "Despacho", "status": "rascunho",
+             "texto": "Valor [CONFERIR] a definir."}
+        with patch.object(RD, "ler_minuta", return_value=m), patch.object(RD, "gravar_minuta"), \
+                patch.object(N, "editar"), patch.object(N, "chat_atual", return_value=7), \
+                patch.object(RD, "preparar_no_sei") as preparar:
+            RD.tratar_botao_conferir("mv", f"1_0_a:{MI.referencia(m)}:P", 5)
+        self.assertEqual(("criar", "1", "1_0_a"), preparar.call_args.args[:3])
+        MI.conferir(m, NUMERO, preparar.call_args.args[3], 7)          # a confirmação vale para esta versão e esta pessoa
+        self.assertEqual("Público", m["nivel_acesso"])
+
+    def test_assinatura_recusa_trecho_a_conferir(self):
+        import sei_preparar as P
+        quadro = Mock(url="https://sei/?id_documento=9")
+        for texto, passa in (("Texto final.", True), ("Valor [CONFERIR] aqui.", False)):
+            with self.subTest(texto), patch.object(P.sei_caixa, "achar_frame", return_value=quadro), \
+                    patch.object(P.sei_caixa, "avaliar", AsyncMock(return_value=texto)):
+                if passa:
+                    self.assertEqual(texto, asyncio.run(P.texto_para_assinatura(None, {"id": "9"})))
+                else:
+                    with self.assertRaisesRegex(P.Parou, "CONFERIR"):
+                        asyncio.run(P.texto_para_assinatura(None, {"id": "9"}))
 
 
 class ProcessoNaoAberto(unittest.TestCase):

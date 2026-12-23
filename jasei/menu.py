@@ -637,6 +637,10 @@ def _responder_pergunta(texto):
         return True
     if acao == "ajuste_minuta":
         m = RD.ler_minuta(extra)
+        if m and re.fullmatch(r"(?:aprov\w*|ok(?:ay)?|sim|pode (?:criar|aprovar|mandar)|cri(?:ar|e|a)|est[aá] (?:bom|ótimo|certo)|"
+                              r"sem ajustes?)(?: no sei)?[\s.!]*", texto.strip(), re.I):
+            RD.perguntar_nivel_acesso(extra, None)       # 23/12/2026: "Aprovar" virava pedido de reescrita à IA
+            return True
         if m:
             m["modo"], m["ajuste"] = "ajustar", texto
             RD.gravar_minuta(m)

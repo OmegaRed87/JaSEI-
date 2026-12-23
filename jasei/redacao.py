@@ -648,7 +648,7 @@ def responder_depois_de_redigir(mid):
     if not MI.conforme(m):
         falta.append("a avaliação da normativa da SEINFRA para esta versão (📝 Revisar o texto)")
     if falta:
-        N.enviar("⚠️ Antes de criar no SEI, resolva " + " e ".join(falta) + ". Depois, toque em 📤 Criar no SEI.")
+        N.enviar("ℹ️ Não criei sozinho porque vale conferir: " + "; ".join(falta) + ". Se preferir revisar no SEI, toque em 📤 Criar no SEI.")
         return
     MI.aprovar(m)
     token = MI.preparar_confirmacao(m, N.chat_atual())
@@ -1008,21 +1008,17 @@ def mostrar_minuta(mid, msg_id=None):
         t = "⚠️ " + MI.INCERTA + "\n\n" + t
     elif m["modo"] == "revisar" and m.get("texto_usuario") and m["status"] == "rascunho":
         teclado.append([N.b("✅ Usar revisado", f"ma:{ref}"), N.b("✅ Manter o meu", f"mu:{ref}")])
-    elif marcas and m["status"] != "no_sei":
-        teclado.append([N.b(f"🔎 Conferir ({len(marcas)})", f"mc:{mid}"),
-                        N.b("✏️ Revisar", f"mj:{mid}")])
-    elif m["status"] == "rascunho":
-        teclado.append([N.b("✅ Aprovar", f"ma:{ref}"), N.b("✏️ Revisar", f"mj:{mid}")])
+    elif m["status"] != "no_sei":                   # 23/12/2026 (dono): sem etapa de aprovar; criar é um passo só
+        teclado.append([N.b("📤 Criar no SEI", f"ms:{ref}"), N.b("✏️ Revisar", f"mj:{mid}")])
+        if marcas:
+            teclado.append([N.b(f"🔎 Conferir ({len(marcas)})", f"mc:{mid}")])
     if m.get("numerada"):
         linha_num = [N.b(f"🔢 Nº {m['numero_peca']}" if m.get("numero_peca") else "🔢 Informar nº", f"pnx:{mid}")]
         if m["status"] == "no_sei" and not m.get("nome_gravado"):
             linha_num.append(N.b("🏷️ Nome árvore", f"pnm:{mid}:{MI.referencia(m)}"))
         teclado.append(linha_num)
-    if m["status"] in ("aprovada", "no_sei") and not marcas:
-        if m["status"] == "aprovada":             # já criado: o botão criava um 2º rascunho no mesmo processo
-            teclado.append([N.b("📤 Criar no SEI", f"ms:{ref}"), N.b("✏️ Revisar", f"mj:{mid}")])
-        elif m.get("justificativas"):
-            teclado.append([N.b("✏️ Revisar", f"mj:{mid}"), N.b("⚖️ Justificativas", f"mf:{mid}")])
+    if m["status"] == "no_sei" and not marcas and m.get("justificativas"):
+        teclado.append([N.b("✏️ Revisar", f"mj:{mid}"), N.b("⚖️ Justificativas", f"mf:{mid}")])
     if m["status"] == "no_sei" and not marcas and not m.get("justificativas"):
         teclado.append([N.b("✏️ Revisar", f"mj:{mid}"), N.b("📎 Baixar", f"mt:{mid}")])
     else:
@@ -1317,41 +1313,44 @@ def aplicar_conferencia(mid, versao, como, valor="", msg_id=None):
 
 
 def perguntar_nivel_acesso(mid, msg_id):
+    """23/12/2026 (dono): uma tela só. O nível escolhido já cria o rascunho; o cuidado fica na assinatura e no envio."""
     m = ler_minuta(mid)
     if not m:
         return
     if ja_criada_no_sei(m):
         return
-    if m.get("modo") != "medicao" and (m.get("status") != "aprovada" or m.get("versao_aprovada") != MI.versao(m)):
-        return N.enviar(MI.EXPIRADA)
     nome = nome_arvore_da_minuta(m)
     ref = f"{mid}:{MI.referencia(m)}"
-    N.editar(msg_id, f"📤 <b>Criar no SEI: {m['tipo']}</b>" + (f" (na árvore: {m.get('tipo_sei') or m['tipo']} {nome})" if nome else "")
-           + "\n🔒 <b>Qual é o nível de acesso do documento?</b>",
-           botoes={"inline_keyboard": [[N.b("Público", f"mv:{ref}:P"), N.b("🔒 Restrito", f"mv:{ref}:R"),
-                                        N.b("🔒 Sigiloso", f"mv:{ref}:S")],
-                                       [N.b("✖️ Cancelar", f"mm:{mid}")]]})
+    avisos = []
+    if n := len(marcas_conferir(m.get("texto"))):
+        avisos.append(f"🔎 {N.plural(n, 'trecho marcado', 'trechos marcados')} com [CONFERIR]: resolva no SEI antes de assinar.")
+    if m.get("numerada") and not m.get("numero_peca"):
+        avisos.append("🔢 O número da peça não foi informado.")
+    texto = (f"📤 <b>Criar no SEI: {m['tipo']}</b>" + (f" (na árvore: {m.get('tipo_sei') or m['tipo']} {nome})" if nome else "")
+             + "".join("\n" + a for a in avisos)
+             + "\n\n🔒 <b>Escolha o nível de acesso e eu crio o rascunho.</b> Não assino e não envio.")
+    botoes = {"inline_keyboard": [[N.b("✅ Público", f"mv:{ref}:P"), N.b("🔒 Restrito", f"mv:{ref}:R"),
+                                   N.b("🔒 Sigiloso", f"mv:{ref}:S")],
+                                  [N.b("✖️ Cancelar", f"mm:{mid}")]]}
+    if msg_id:
+        N.editar(msg_id, texto, botoes=botoes)
+    else:
+        N.enviar(texto, html=True, botoes=botoes)
 
 
-def confirmar_criar(mid, msg_id):
+def criar_no_nivel(mid, qual, msg_id):
     m = ler_minuta(mid)
-    if not m:
-        return
-    if ja_criada_no_sei(m):
-        return
     try:
+        MI.aprovar(m)
+        m["nivel_acesso"] = MI.NIVEIS[qual]
+        m.pop("hipotese_legal", None)
+        gravar_minuta(m)
         token = MI.preparar_confirmacao(m, N.chat_atual())
         gravar_minuta(m)
     except ValueError as erro:
         return N.enviar(str(erro))
-    acesso = m["nivel_acesso"]
-    nome = nome_arvore_da_minuta(m)
-    N.editar(msg_id, f"📤 <b>Criar no SEI: {m['tipo']}?</b>\n🔒 Nível de acesso: <b>{acesso}</b>"
-                   + (f"\n📝 Nome na árvore: <b>{m.get('tipo_sei') or m['tipo']} {nome}</b>" if nome else "")
-                   + "\nAbro o processo no navegador do SEI, crio o documento, colo o texto conferido e salvo: ele fica "
-                     "<b>pronto para assinar</b>. <b>Não assino e não envio.</b>",
-           botoes={"inline_keyboard": [[N.b("🔒 Trocar nível", f"ms:{mid}:{MI.referencia(m)}")],
-                                       [N.b("✅ Sim, criar", f"mk:{mid}:{token}"), N.b("✖️ Cancelar", f"mm:{mid}:{token}")]]})
+    N.editar(msg_id, f"✅ Pedido recebido (nível de acesso: {m['nivel_acesso']}). O andamento aparece na próxima mensagem.")
+    preparar_no_sei("criar", mid.split("_")[0], mid, token)
 
 
 def tratar_botao_conferir(acao, resto, msg_id):
@@ -1368,14 +1367,7 @@ def tratar_botao_conferir(acao, resto, msg_id):
             return N.enviar(MI.EXPIRADA)
         if ja_criada_no_sei(m):
             return
-        if m.get("modo") == "medicao":
-            MI.aprovar(m)
-        elif m.get("status") != "aprovada" or m.get("versao_aprovada") != MI.versao(m):
-            return N.enviar(MI.EXPIRADA)
-        m["nivel_acesso"] = MI.NIVEIS[qual]
-        m.pop("hipotese_legal", None)
-        gravar_minuta(m)
-        confirmar_criar(mid, msg_id)
+        criar_no_nivel(mid, qual, msg_id)
 
 
 def tratar_botao_minuta(acao, resto, msg_id):
@@ -1496,8 +1488,6 @@ def tratar_botao_minuta(acao, resto, msg_id):
                            f"{extras}\n", encoding="utf-8")
             N.enviar_arquivo(arq, f"{m['tipo']} · {m['numero']}")
     elif acao == "ms":
-        if marcas_conferir(m.get("texto")):
-            return mostrar_conferencia(resto, msg_id)
         if m.pop("confirmacao_criar", None):
             gravar_minuta(m)
         perguntar_nivel_acesso(resto, msg_id)
@@ -1519,8 +1509,6 @@ def tratar_botao_minuta(acao, resto, msg_id):
             return
         if ja_criada_no_sei(m):
             return
-        if marcas_conferir(m.get("texto")):
-            return mostrar_conferencia(mid, msg_id)
         try:
             MI.conferir(m, mid.split("_")[0], token, N.chat_atual())
         except ValueError as erro:
@@ -1940,7 +1928,7 @@ def menu_produzir(digitos, msg_id=None):
              "você digitar): não tem modelo. A IA redige a partir da leitura do processo ou revisa o seu texto.\n"
              "🧠 <b>Resposta automática</b>: a IA escolhe e redige a resposta do processo sozinho.\n"
              f"Os demais botões são os modelos da {sei_unidades.ativa()}.\n"
-             "<i>Em todos, você confere os trechos marcados [CONFERIR] e escolhe o nível de acesso antes de ir ao SEI.</i>")
+             "<i>Em todos, dá para criar o rascunho no SEI e revisar lá. Trecho com [CONFERIR] precisa ser resolvido antes de assinar.</i>")
     if msg_id:
         N.editar(msg_id, texto, botoes=teclado)
     else:
@@ -1948,22 +1936,22 @@ def menu_produzir(digitos, msg_id=None):
 
 
 def ressalva_da_leitura(a):
-    """23/12/2026 (dono): todos os documentos foram examinados e só falta o que a coleta não traz (foto, croqui) ou o que a
-    IA anotou na confiança. Refazer daria o mesmo: a peça é liberada com a ressalva à vista. "" = sem ressalva; None = parcial."""
+    """23/12/2026 (dono): leitura incompleta não impede a peça, que nasce rascunho: a ressalva vai à vista de quem revisa.
+    "" = sem ressalva; None = só há triagem, que não traz pendências para a peça."""
     from sei_resumo import leitura_de
-    if leitura_de(a) == "completa":
+    leitura = leitura_de(a)
+    if leitura == "completa":
         return ""
-    c = a.get("cobertura") if isinstance(a.get("cobertura"), dict) else {}
-    total, conferidos, faltam = c.get("documentos_total"), c.get("documentos_conferidos"), c.get("nao_lidos") or []
-    if (a.get("_anterior") or a.get("profundidade") not in ("completa", "minuciosa") or type(total) is not int or total < 1
-            or not (c.get("documentos_lidos") == total or isinstance(conferidos, list) and len(conferidos) >= total)
-            or not all(isinstance(x, dict) and re.match(r"indispon[ií]vel:\s*\S", str(x.get("motivo") or ""), re.I) for x in faltam)
-            or not faltam and c.get("pranchas_conferidas") != c.get("pranchas_total")):
+    if leitura != "parcial":
         return None
+    c = a.get("cobertura") if isinstance(a.get("cobertura"), dict) else {}
+    faltam = [x for x in c.get("nao_lidos") or [] if isinstance(x, dict)]
     nomes = "; ".join(str(x.get("documento") or "")[:60] for x in faltam[:3])
     return " ".join(x for x in (
-        f"{N.plural(len(faltam), 'item sem conferência', 'itens sem conferência')} por falta na coleta: {nomes}"
-        + ("…" if len(faltam) > 3 else ".") if faltam else "", str(a.get("confianca") or "")[:400]) if x)
+        "Há documento ou andamento mais novo que esta análise." if a.get("_anterior") else "",
+        "A análise aprofundada ainda não terminou." if "parcial" in str(a.get("profundidade") or "") else "",
+        f"{N.plural(len(faltam), 'item sem leitura', 'itens sem leitura')}: {nomes}" + ("…" if len(faltam) > 3 else ".") if faltam else "",
+        str(a.get("confianca") or "")[:400]) if x) or "A leitura ficou parcial."
 
 
 def pendencias_da_analise(pasta, numero=None):
@@ -1972,7 +1960,9 @@ def pendencias_da_analise(pasta, numero=None):
     dados = _evidencias_documentos(pasta)
     if numero and dados.get("numero") and so_digitos(dados["numero"]) != so_digitos(numero):
         raise ValueError("Coleta de outro processo.")
-    validar_analise(a, numero=numero, unidade=sei_unidades.ativa(), legado=True, dados=dados)
+    parcial = a.get("profundidade") == "minuciosa parcial"
+    validar_analise({**a, "profundidade": "minuciosa"} if parcial else a, numero=numero, unidade=sei_unidades.ativa(),
+                    legado=True, dados=dados)
     if not tem_analise(pasta) or ressalva_da_leitura(a) is None:
         raise ValueError("A análise está parcial ou desatualizada.")
     pend = [x.strip() for x in a["pendencias"]]
@@ -2039,6 +2029,8 @@ def produzir_analise(digitos, nid=""):
 def _produzir_analise(digitos, nid):
     numero = N.modulo_resumo().formatar_numero(digitos)
     pasta = AN.pasta_do_processo(digitos)
+    if pasta and sei_unidades.ativa() == "GERAAM" and AN.e_medicao(pasta):   # 23/12/2026 (dono): medição sai no despacho aprovado
+        return AN.responder_medicao(digitos)
     if not pasta:
         if US.nivel_de(N.chat_atual()) == "admin":
             PN.processo_montado(numero)

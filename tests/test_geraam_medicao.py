@@ -129,14 +129,14 @@ class DespachoTests(unittest.TestCase):
             mid = A._id_minuta_medicao("26180000031360", medicao())
             with U.usar("GERAAM"), patch.object(A, "pasta_do_processo", return_value=pasta), \
                     patch.object(A.RD, "ler_minuta", return_value=None), patch.object(A.US, "nome_de", return_value="Teste"), \
-                    patch.object(A.RD, "gravar_minuta") as gravar, patch.object(A.RD, "tratar_botao_minuta") as tratar:
+                    patch.object(A.RD, "gravar_minuta") as gravar, patch.object(A.RD, "mostrar_minuta") as mostrar:
                 A.minuta_da_medicao(mid, 42)
             minuta = gravar.call_args.args[0]
-            self.assertEqual(minuta["tipo"], "Minuta")
+            self.assertEqual(minuta["tipo"], "Despacho")
             self.assertEqual(minuta["processos_link"], [BASE])
             self.assertIn("<table ", minuta["html"])
             self.assertIn("5.1.", minuta["texto"])
-            tratar.assert_called_once_with("ms", mid, 42)
+            mostrar.assert_called_once_with(mid, 42)      # o texto antes do botão de criar
 
 
 class ContextoTests(unittest.TestCase):

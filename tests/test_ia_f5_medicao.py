@@ -241,7 +241,7 @@ class MedicaoF5(BaseF4):
         self.mock(AN.FP, "pedir", side_effect=lambda _, executar, *args, **kw: executar(*args))
         self.mock(AN.RD, "ler_minuta", return_value=None)
         salvar = self.mock(AN.RD, "gravar_minuta")
-        tratar = self.mock(AN.RD, "tratar_botao_minuta")
+        mostrar = self.mock(AN.RD, "mostrar_minuta")
         final = {**resultado("Final"), "situacao": "CONFORME", "encaminhamento": "Prosseguir.",
                  **{campo: [] for campo in
                     ("valores", "cronologia", "signatarios", "certidoes", "art19", "pecas_contrato", "achados")}}
@@ -261,7 +261,7 @@ class MedicaoF5(BaseF4):
         self.mock(AN, "minuta_da_medicao", side_effect=abrir)
         AN.responder_medicao(DIGITOS)
         salvar.assert_called_once()
-        tratar.assert_called_once()
+        mostrar.assert_called_once()
 
     def test_busca_aguarda_sessao_e_so_baixa_depois_do_coletor(self):
         executar = self.simular_passadas(resultado("Primeira", [ANTERIOR]), resultado("Final"))

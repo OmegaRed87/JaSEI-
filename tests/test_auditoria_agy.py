@@ -486,10 +486,10 @@ if __name__ == "__main__":
     unittest.main()
 
 
-class MedicaoPedeAprovacaoTests(_Base):
-    def test_conferir_medicao_pede_aprovacao(self):
-        """Decisão do dono (26/11, r2 A25): 📏 Conferir medição usa o Claude e pede aprovação como as análises."""
-        self.assertTrue(US.precisa_aprovacao("servidor", acao="mdc"))
+class MedicaoSemAprovacaoTests(_Base):
+    def test_conferir_medicao_vai_direto(self):
+        """23/12/2026 (dono): fluxo sem restrição até criar no SEI; substitui a decisão de 26/11 (r2 A25)."""
+        self.assertFalse(US.precisa_aprovacao("servidor", acao="mdc"))
         self.assertFalse(US.precisa_aprovacao("admin", acao="mdc"))
         self.assertIn("medição", US.descrever_acao("mdc:2518000003980"))
 

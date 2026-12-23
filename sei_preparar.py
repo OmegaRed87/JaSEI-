@@ -371,6 +371,9 @@ async def texto_para_assinatura(page, doc):
     }""")
     if not isinstance(texto, str) or not texto.strip():
         raise Parou("texto indisponível para conferir a assinatura. Confira no SEI")
+    # 23/12/2026 (dono): o rascunho pode ir ao SEI com itens a conferir; a trava fica aqui, na assinatura
+    if re.search(r"\[\s*CONFERIR", texto, re.I):
+        raise Parou("o documento ainda tem trecho marcado com [CONFERIR]. Resolva no SEI antes de assinar")
     return texto.strip()
 
 
@@ -934,8 +937,6 @@ async def criar_documento(page, estado, numero, minuta, *, criacao=None):
     texto = minuta.get("texto", "").strip()
     if not texto:
         raise Parou("a minuta está sem texto")
-    if re.search(r"\[\s*CONFERIR", texto, re.I):
-        raise Parou("o texto ainda tem [CONFERIR]: confira os itens no Telegram antes de criar no SEI")
     if not criacao or MI.vinculada(minuta):
         raise Parou("a criação exige uma confirmação vigente de uma minuta ainda não criada")
     nivel = minuta.get("nivel_acesso")

@@ -2704,13 +2704,13 @@ def minuta_da_medicao(mid, msg_id):
         if not RD.ler_minuta(mid):
             html = corpo_html(numero, medicao)
             base = medicao.get("processo_base")
-            RD.gravar_minuta({"id": mid, "numero": numero, "tipo": "Minuta", "tipo_sei": "Minuta",
+            RD.gravar_minuta({"id": mid, "numero": numero, "tipo": "Despacho", "tipo_sei": "Despacho",
                              "modo": "medicao", "status": "rascunho", "html": html,
                              "versao_evidencias": RD._versao_evidencias(pasta_do_processo(numero)),
                              "texto": texto_do_corpo(html), "processos_link": [base] if base else [],
                              "criado_em": datetime.now().isoformat(timespec="minutes"),
                              "por": US.nome_de(N.chat_atual()), "versoes": []})
-    RD.tratar_botao_minuta("ms", mid, msg_id)
+    RD.mostrar_minuta(mid, msg_id)                  # 23/12/2026: o texto primeiro; o 📤 Criar no SEI está nele
 
 
 def mostrar_medicao(digitos):
@@ -3922,7 +3922,7 @@ def _executar_lote(tipo, argumento, alvos, painel, pode_continuar, *, somente_gr
         if not pode_continuar():
             return -3, "Análise interrompida ou fora do horário da rotina."
         # 2026-12-09 (dono): entre processos do piloto, a caixa cede a vaga aos pedidos interativos.
-        if (i and (tarefa is N.analise_da_fila or tarefa.grupo == "rotina") and not FP.ceder(tarefa, lambda: not pode_continuar())):
+        if (i and (tarefa is N.analise_da_fila or tarefa.grupo in ("rotina", "fundo")) and not FP.ceder(tarefa, lambda: not pode_continuar())):
             return -3, "Análise interrompida ou fora do horário da rotina."
         try:
             if tipo == "triagem":
@@ -4239,7 +4239,7 @@ def _analisar_caixa_em_lotes(so_novidades=False, lotes_max=None, lote=None, pula
         n_lote = 0
         tentados = set()
         while antes and pode_continuar() and (lotes_max is None or n_lote < lotes_max):
-            if (tarefa is N.analise_da_fila or tarefa.grupo == "rotina") and not FP.ceder(
+            if (tarefa is N.analise_da_fila or tarefa.grupo in ("rotina", "fundo")) and not FP.ceder(
                     tarefa, lambda: N.KILL["ativo"] or (na_rotina and not dentro_da_rotina(margem_min=5))):
                 break
             n_lote += 1
