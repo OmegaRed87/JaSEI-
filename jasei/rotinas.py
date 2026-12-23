@@ -668,7 +668,7 @@ def _documentos_minuciosa(pasta):
 def _folhas_minuciosa(falta):
     # O relatório agrupa PDF e DWG equivalentes. As fontes mais completas dão a numeração.
     doc, folhas = max(falta.get("fontes", []),
-                      key=lambda fonte: (len(fonte[1]), any("_img_p" in f for f in fonte[1].values())),
+                      key=lambda fonte: (len(fonte[1]), any("_img_p" in (f or "") for f in fonte[1].values())),
                       default=(falta["desenho"], {}))
     folhas = {folha.removeprefix("folha "): fonte for folha, fonte in folhas.items()}
     for n in range(len(folhas) + 1, falta["esperado"] + 1):
@@ -823,11 +823,46 @@ class EtapasMinuciosa:
             self.registrar(True)
 
     def _achados_reaproveitaveis(self):
+        reg = _documentos_da_pasta(self.pasta)[0] or {}
+        achados = self._achados_da_propria_caixa(reg)
+        if achados.keys() != self.itens.keys():
+            for anterior, versoes in self._aprofundadas_de_outras_caixas(reg):
+                atuais = versoes_dos_textos(self.pasta, reg)
+                docs = {chave: v for chave, item in self.itens.items() if "folha" not in item
+                        and (v := atuais.get(str(item.get("id")))) and versoes.get(str(item["id"])) == v}
+                achados = {**self._achados_dos_documentos(anterior, docs), **achados}
+        return achados
+
+    def _aprofundadas_de_outras_caixas(self, reg):
+        """23/12/2026 (dono): (análise, versões lidas) da aprofundada concluída deste processo em cada outra caixa, a mais
+        nova primeiro. O documento só é aproveitado se esta caixa tem o mesmo texto: sem acesso, não há versão igual."""
+        resumo, numero, saida = N.modulo_resumo(), so_digitos(reg.get("numero", "") or self.numero), []
+        for raiz in (sei_unidades.BASE, *(sei_unidades.BASE / "unidades").glob("*")):
+            if raiz.resolve() == sei_unidades.raiz().resolve():
+                continue
+            vista = _ler_objeto(raiz / "estado" / "_profundas.json", limite=64 * 1024 * 1024).get(numero)
+            versoes = vista.get("versoes") if isinstance(vista, dict) else None
+            if not isinstance(versoes, dict) or not versoes:
+                continue
+            feitas = []
+            for arq in (raiz / "caixa").glob(f"????-??-??/{self.pasta.name}/analise*.json"):
+                if arq.name not in ("analise.json", "analise_anterior.json") or arq.is_symlink():
+                    continue
+                a = resumo.ler_analise_publica(arq)
+                # A rápida herda "minuciosa", mas não traz a cobertura: sem ela não se sabe o que ficou sem ler.
+                if (resumo._tem_conteudo(a) and resumo.profundidade_de(a) == "minuciosa"
+                        and isinstance(a.get("cobertura"), dict) and a["cobertura"].get("documentos_lidos")
+                        and str(a.get("analisado_em") or "")[:16] <= str(vista.get("em") or "")):
+                    feitas.append(a)
+            if feitas:
+                saida.append((max(feitas, key=lambda a: str(a.get("analisado_em") or "")), versoes))
+        return sorted(saida, key=lambda x: str(x[0].get("analisado_em") or ""), reverse=True)
+
+    def _achados_da_propria_caixa(self, reg):
         # 21/12/2026 (dono): ID e versão iguais comprovam a leitura anterior. Cada folha exige seu próprio registro.
         anterior = self.analise_anterior
         if not anterior:
             return {}
-        reg = _documentos_da_pasta(self.pasta)[0] or {}
         # Coleta antiga não traz a versão: vale a do registro da última aprofundada, calculada do texto salvo.
         vista = ler_profundas().get(so_digitos(reg.get("numero", "") or self.numero))
         lidas = [v for v in (anterior.get("versoes_texto"), vista.get("versoes") if isinstance(vista, dict) else None)
@@ -840,9 +875,11 @@ class EtapasMinuciosa:
                 and (ident := item.get("id")) and str(ident) in atuais
                 and any(v.get(str(ident)) == atuais[str(ident)] for v in lidas)
                 and novos is not None and str(ident) not in novos}
+        return self._achados_dos_documentos(anterior, docs)
+
+    def _achados_dos_documentos(self, anterior, docs):
         if not docs:
             return {}
-
         linhas = anterior.get("pranchas")
         linhas = linhas if isinstance(linhas, list) else []
         reabrir = {chave_item_minuciosa(nome) for nome in

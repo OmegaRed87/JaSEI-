@@ -2652,6 +2652,23 @@ def paginas_para_imagem(indices, corpo, maximo=None):
     return sorted(indices, key=lambda i: i not in marcadas)[:maximo or MAX_PAGINAS_IMAGEM]
 
 
+def folhas_de_desenho(pdf, todas, corpo):
+    """Páginas (a 1ª do documento é 1) que são prancha num PDF que mistura texto e desenho: maiores que a folha de texto
+    (área > 1,5x a menor página, no mínimo a A4) ou sem texto nenhum. Devolve (pranchas, páginas sem texto), ou None se a
+    coleta não o marcou como misto. Com o OCR pela metade, página sem texto é digitalização na fila, não desenho."""
+    m = re.search(r"^\[Desenho/prancha: (\d+) de (\d+) folha", corpo[:600], re.M)
+    if not m or int(m[1]) >= int(m[2]) or int(m[2]) != len(todas):
+        return None
+    ocr_pendente = OCR_ADIADO in corpo or OCR_SEM_SALDO in corpo or "[OCR parou" in corpo
+    partes = re.split(r"^--- página (\d+)[^\n]*---[ \t]*$", corpo, flags=re.M)
+    com_texto = {int(n) for n, t in zip(partes[1::2], partes[2::2]) if t.strip() and not t.strip().startswith(SEM_TEXTO)}
+    areas = {i - todas.start + 1: pdf[i].rect.width * pdf[i].rect.height for i in todas}
+    texto = max(min(areas.values()), 595 * 842)
+    sem_texto = areas.keys() - com_texto
+    folhas = {n for n, v in areas.items() if v > 1.5 * texto} | (set() if ocr_pendente else sem_texto)
+    return (sorted(folhas), sem_texto) if len(folhas) >= int(m[1]) else None
+
+
 def recortes_quadrantes(pg, destino):
     """Prancha > A3: 4 recortes (q1 NO, q2 SO, q3 NE, q4 SE, com 4% de sobra como em sei_dwg.quadrantes), lado maior
     até 1568 px (o que o modelo enxerga sem reduzir). Salva destino_q1.png ... e devolve os nomes."""
@@ -2720,6 +2737,7 @@ def gerar_imagens(reg, pasta_proc, maximo=None, integral=False):
         chave = str(d["ordem"])
         nomes, ampliadas = [], []
         d["imagens"] = []
+        d.pop("folhas_desenho", None)
         try:
             fonte, paginas = (original, None) if eh_imagem else fonte_pdf_imagens(d, pdf_proc)
             if not fonte:
@@ -2737,6 +2755,12 @@ def gerar_imagens(reg, pasta_proc, maximo=None, integral=False):
                     registro[chave] = identidade
                 todas = range(len(pdf)) if paginas is None else range(paginas.start, min(paginas.stop, len(pdf)))
                 indices = paginas_para_imagem(todas, corpo, len(todas) if integral else teto)
+                if d.get("desenho") and not eh_imagem and (misto := folhas_de_desenho(pdf, todas, corpo)):
+                    d["folhas_desenho"], sem_texto = misto
+                    if integral:      # 23/12/2026 (dono): relatório de 562 págs. com 14 pranchas gerava 562 imagens e estourava o tempo
+                        quer = ({todas.start + n - 1 for n in {*d["folhas_desenho"], *sem_texto}} | paginas_escaneadas(corpo)
+                                | set(paginas_para_imagem(todas, corpo)))
+                        indices = [i for i in indices if i in quer]
                 for i in indices:
                     folha = i - todas.start + 1
                     destino = pasta_docs / f"{base_nome}_p{folha}"

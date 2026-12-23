@@ -120,6 +120,11 @@ def _folhas_de_desenho_do_pdf(pasta, d, *, paginas=None):
     m = re.search(r"^\[Desenho/prancha: (\d+) de (\d+) folha", corpo[:600], re.M)
     if not m or int(m[1]) >= int(m[2]) or not imgs:
         return len(imgs)
+    if d.get("folhas_desenho"):           # medidas no PDF, na coleta
+        folhas = imgs.keys() & set(d["folhas_desenho"])
+        if paginas is not None:
+            paginas.intersection_update(folhas)
+        return len(folhas)
     com_texto = {int(n) for n in re.findall(r"^--- página (\d+)", corpo, re.M)}
     areas = {}
     for n, x in imgs.items():
@@ -197,7 +202,16 @@ def pranchas_faltando(pasta, a=None, *, conferir_fonte=False, detalhar=False, co
             if contar_folhas_sem_imagem and not conferir_fonte:
                 renderizadas = {int(m[1]) for arquivo in d.get("imagens") or []
                                 if (m := re.search(r"_img_p(\d+)\.png$", arquivo))}
-                folhas += max(0, total_fonte - len(renderizadas))
+                misto = txt.is_file() and re.search(r"^\[Desenho/prancha: (\d+) de (\d+) folha", corpo[:600], re.M)
+                if d.get("folhas_desenho"):
+                    folhas = len(d["folhas_desenho"])
+                    if detalhar:                         # a folha ainda sem imagem já entra com o número da página
+                        fontes = {f"pág. {n}": fontes.get(f"pág. {n}") for n in d["folhas_desenho"]}
+                elif misto and int(misto[1]) < int(misto[2]):    # 23/12/2026: página de texto sem imagem não é prancha
+                    vistas = renderizadas | {int(n) for n in re.findall(r"^--- página (\d+)", corpo, re.M)}
+                    folhas = max(folhas + len(set(range(1, total_fonte + 1)) - vistas), int(misto[1]))   # a que a coleta não viu conta
+                else:
+                    folhas += max(0, total_fonte - len(renderizadas))
                 total_fonte = 0
         if not (folhas or total_fonte):
             continue

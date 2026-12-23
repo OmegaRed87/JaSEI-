@@ -135,6 +135,57 @@ class MinuciosaIncremental(unittest.TestCase):
             self.assertEqual(atual["cobertura"]["pranchas_conferidas"], 1)
             self.assertEqual(atual["achados_por_item"][FOLHA]["achado"], "O sentido da rede confere.")
 
+    def test_aproveita_a_aprofundada_de_outra_caixa_so_com_o_mesmo_texto(self):
+        # 23/12/2026 (dono): 22.6.000000065-2, lido inteiro pela DIRPPO, foi relido do zero pela GEREST
+        casos = {"igual": {},
+                 "sem cobertura": {"cobertura": {}},
+                 "rápida": {"profundidade": "completa"},
+                 "posterior ao registro": {"analisado_em": "2026-12-22 08:00"}}
+        for caso, campos in casos.items():
+            with self.subTest(caso), nova_pasta() as pasta:
+                gravar(pasta, "dados.json", {"numero": NUMERO, "documentos": [
+                    doc("1234567"), doc("1234568", "v2"), doc("1234569", None)]})
+                outra = N.BASE / "unidades" / "DIRPPO"
+                feita = outra / "caixa" / "2026-12-21" / pasta.name
+                feita.mkdir(parents=True)
+                (outra / "estado").mkdir()
+                gravar(feita, "analise_anterior.json", anterior(**{
+                    "cobertura": {"documentos_lidos": 3}, "achados_por_item": {"doc/1234567": {"achado": "Pede a galeria."}},
+                    **campos}))
+                gravar(outra / "estado", "_profundas.json", {RT.so_digitos(NUMERO): {
+                    "em": "2026-12-20 12:30", "ids": ["1234567", "1234568", "1234569"],
+                    "versoes": dict.fromkeys(["1234567", "1234568", "1234569"], "v1")}})
+                trabalho = RT.EtapasMinuciosa(NUMERO, pasta)
+                if caso == "igual":
+                    self.assertEqual(trabalho.faltam(), ["doc/1234568", "doc/1234569"])
+                    self.assertEqual(trabalho.confirmados()["doc/1234567"]["achado"], "Pede a galeria.")
+                else:
+                    self.assertEqual(trabalho.confirmados(), {})
+
+    def test_relatorio_longo_so_conta_as_pranchas(self):
+        # 23/12/2026 (dono): 14 pranchas num relatório de 562 páginas viravam 562 itens
+        with nova_pasta() as pasta:
+            (pasta / "documentos" / "001.txt").write_text(
+                "[Desenho/prancha: 2 de 9 folha(s) maiores que A3; texto]\n"
+                + "".join(f"--- página {n} ---\ntexto\n" for n in range(1, 10)), encoding="utf-8")
+            d = doc("1234567", nome=DESENHO, desenho=True, formato="pdf", arquivo="001.txt", imagens=[])
+            gravar(pasta, "dados.json", {"documentos": [d]})
+            self.assertEqual(3, len(RT.inventario_minuciosa(pasta)))             # coleta antiga: a conta do aviso
+            gravar(pasta, "dados.json", {"documentos": [{**d, "folhas_desenho": [4, 7, 8]}]})
+            self.assertEqual(["doc/1234567", *(f"doc/1234567/pág. {n}" for n in (4, 7, 8))],
+                             list(RT.inventario_minuciosa(pasta)))
+
+    def test_paginas_de_prancha_medidas_no_pdf(self):
+        import sei_caixa as C
+        with C.fitz.open() as pdf:
+            for lado in ((595, 842), (842, 1191), (595, 842), (2384, 1684), (595, 842)):
+                pdf.new_page(width=lado[0], height=lado[1])
+            corpo = "[Desenho/prancha: 1 de 5 folha(s)]\n" + "".join(
+                f"--- página {n} ---\n{'' if n == 5 else 'texto'}\n" for n in range(1, 6))
+            self.assertEqual(([2, 4, 5], {5}), C.folhas_de_desenho(pdf, range(5), corpo))
+            self.assertEqual(([2, 4], {5}), C.folhas_de_desenho(pdf, range(5), corpo.replace("\n", "\n[OCR parou na página 5 de 5]\n", 1)))
+            self.assertIsNone(C.folhas_de_desenho(pdf, range(5), corpo.replace("1 de 5", "5 de 5")))
+
     def test_sem_mapa_publicado_todos_ficam_pendentes(self):
         for publicada in (None, {"pedido": "Análise sem mapa de versões"}):
             with self.subTest(publicada=publicada), nova_pasta() as pasta:
