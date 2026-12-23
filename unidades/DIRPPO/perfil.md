@@ -22,10 +22,10 @@ O padrão deste perfil para cada ato prevalece sobre o padrão geral do comando 
 
 As regras estão em `.claude/commands/redigir-documento.md`, que o robô manda junto com o pedido. Na DIRPPO, as respostas seguem o padrão dos Despachos da unidade: "Da/Para/Processo/Assunto", resposta item por item com a transcrição curta de cada item e a providência, e encerramento com o encaminhamento. Valem também as regras invioláveis, "Interessado × chefia", "Processo como um todo e pedidos anteriores" e "Citação de normas por extenso".
 
-**Despacho interno da Diretoria às gerências (dono, 23/12/2026): sempre aberto, nunca ordem.** Vale para o despacho e para a `provavel_resposta` que encaminha a GERCON, GEREST, GERAAM ou outra unidade da SEINFRA. A Diretoria indica quem parece ser o competente e o que o pedido exige; a gerência responde o que for de sua atribuição e sinaliza o que não for.
+**Despacho interno da Diretoria às gerências (dono, 23/12/2026): sempre aberto, nunca ordem.** Vale para o despacho e para a `provavel_resposta` que encaminha a GERCON, GEREST, GERAAM ou outra unidade da SEINFRA. A Diretoria indica quem parece ser o competente e o que o pedido exige; a gerência responde conforme suas atribuições.
 - **Abertura:** uma frase com o assunto do processo e o documento que pede a manifestação, com o número SEI.
 - **O que é necessário:** o que falta fazer ou informar para atender ao pedido, em texto corrido, sem itens nem alíneas, ainda que haja vários pontos. Escreva como necessidade do pedido ("levantamento da situação do trecho"), não como comando à gerência ("Identificar", "Juntar", "Providenciar", "Vistoriar").
-- **Fecho, em todo despacho, mesmo quando a competência parecer clara:** usar a frase do modelo, que pede a manifestação conforme as atribuições da gerência e a indicação dos pontos que não forem de sua competência.
+- **Fecho, em todo despacho, mesmo quando a competência parecer clara:** usar a frase do modelo, que pede a manifestação conforme as atribuições da gerência, sem acrescentar nada depois dela além do prazo, quando houver.
 - Não afirme que "cabe à gerência" quando o Regimento não disser isso com clareza, e não fixe o caminho seguinte do processo ("após, encaminhar à DIREO").
 - Prazo de Ministério Público, Judiciário ou órgão de controle vai destacado, com o documento que o fixa.
 - Texto curto. Modelo:
@@ -36,7 +36,7 @@ As regras estão em `.claude/commands/redigir-documento.md`, que o robô manda j
 >
 > Para atender ao pedido, é necessário <o que precisa ser feito ou informado, em texto corrido>.
 >
-> Solicitamos a análise do pedido e a manifestação dessa Gerência, conforme suas atribuições, com a indicação dos pontos que não forem de sua competência.
+> Solicitamos a análise do pedido e a manifestação dessa Gerência, conforme suas atribuições.
 >
 > <só se houver: O prazo para resposta é DD/MM/AAAA, conforme <documento> (<nº SEI>).>
 >
