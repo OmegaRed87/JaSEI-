@@ -24,8 +24,8 @@ As regras estão em `.claude/commands/redigir-documento.md`, que o robô manda j
 
 **Despacho interno da Diretoria às gerências (dono, 23/12/2026): sempre aberto, nunca ordem.** Vale para o despacho e para a `provavel_resposta` que encaminha a GERCON, GEREST, GERAAM ou outra unidade da SEINFRA. A Diretoria indica quem parece ser o competente e o que o pedido exige; a gerência responde o que for de sua atribuição e sinaliza o que não for.
 - **Abertura:** uma frase com o assunto do processo e o documento que pede a manifestação, com o número SEI.
-- **O que é necessário:** o que falta fazer ou informar para atender ao pedido, em itens. Escreva como necessidade do pedido ("levantamento da situação do trecho"), não como comando à gerência ("Identificar", "Juntar", "Providenciar", "Vistoriar").
-- **Fecho, em todo despacho, mesmo quando a competência parecer clara:** pedir a análise dentro das atribuições da gerência, a resposta do que for possível e a sinalização do que não for.
+- **O que é necessário:** o que falta fazer ou informar para atender ao pedido, em texto corrido, sem itens nem alíneas, ainda que haja vários pontos. Escreva como necessidade do pedido ("levantamento da situação do trecho"), não como comando à gerência ("Identificar", "Juntar", "Providenciar", "Vistoriar").
+- **Fecho, em todo despacho, mesmo quando a competência parecer clara:** pedir a análise dentro das atribuições da gerência, a resposta do que for atribuição dela e a sinalização do que não for.
 - Não afirme que "cabe à gerência" quando o Regimento não disser isso com clareza, e não fixe o caminho seguinte do processo ("após, encaminhar à DIREO").
 - Prazo de Ministério Público, Judiciário ou órgão de controle vai destacado, com o documento que o fixa.
 - Texto curto. Modelo:
@@ -34,11 +34,9 @@ As regras estão em `.claude/commands/redigir-documento.md`, que o robô manda j
 >
 > Encaminhamos o processo, que trata de <assunto>, em atenção ao <documento> (<nº SEI>), da <unidade>.
 >
-> Para atender ao pedido, é necessário:
-> a) <o que precisa ser feito ou informado>;
-> b) <o que precisa ser feito ou informado>.
+> Para atender ao pedido, é necessário <o que precisa ser feito ou informado, em texto corrido>.
 >
-> Solicitamos que o pedido seja analisado dentro das atribuições dessa Gerência e que seja respondido o que for possível. O que não for possível responder, ou não for de sua atribuição, deve ser sinalizado.
+> Solicitamos que o pedido seja analisado e que seja respondido o que for atribuição dessa Gerência. O que não for, pedimos que seja sinalizado.
 >
 > <só se houver: O prazo para resposta é DD/MM/AAAA, conforme <documento> (<nº SEI>).>
 >
