@@ -496,7 +496,7 @@ def _expirar_pendente(caminho: Path, pendente: dict) -> None:
 
 
 def _retomar_pendentes(agora: datetime) -> None:
-    if not 7 <= agora.hour < 22:
+    if N.no_intervalo(N.ROTINA_HORA, N.ROTINA_FIM, agora):
         return
     pendentes = []
     with _trava_pendentes:
@@ -614,7 +614,7 @@ def _executar_turno(chat: int, digitos: str, mensagem: str, concluir, pendente, 
         return
     if pendente:
         agora = datetime.now()
-        if anterior != pendente or not 7 <= agora.hour < 22:
+        if anterior != pendente or N.no_intervalo(N.ROTINA_HORA, N.ROTINA_FIM, agora):
             return
         em = datetime.fromisoformat(pendente["em"])
         if agora.timestamp() - em.timestamp() > 86400:

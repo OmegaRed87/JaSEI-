@@ -242,7 +242,9 @@ def noite(agora):
 def virada_da_queima_diurna(leitura, agora):
     # 13/12/2026 (dono): só vale na reta final de uma virada semanal fora do horário noturno.
     vira = leitura.get("semana_vira")
-    if vira is not None and Q.inicio_reta_final(vira) <= agora < vira and not (noite(agora) or noite(vira)):
+    # 23/12/2026: virada logo na abertura da rotina (menos de 2 h de noite antes dela) também se aproveita de dia.
+    vira_de_noite = vira is not None and noite(vira) and noite(vira - timedelta(hours=2))
+    if vira is not None and Q.inicio_reta_final(vira) <= agora < vira and not (noite(agora) or vira_de_noite):
         return vira
     return None
 

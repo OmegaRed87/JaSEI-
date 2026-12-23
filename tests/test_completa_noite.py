@@ -10,7 +10,7 @@ N, RT, AN = sei_bot.N, sei_bot.RT, sei_bot.AN
 
 class CompletaTests(unittest.TestCase):
     @patch.multiple("jasei.nucleo", ROTINA_DIAS=(6, 0, 1, 2, 3), ROTINA_FERIADOS=False)   # calendário antigo (dom–qui)
-    def test_dispara_as_22h_uma_vez_na_mesma_noite(self):
+    def test_dispara_as_20h_uma_vez_na_mesma_noite(self):
         with (patch.dict(RT.ROTINA, ultima="", em_curso=False),
               patch.dict(N.KILL, ativo=False),
               patch.object(N, "ROTINA_ATIVA", True),
@@ -19,13 +19,13 @@ class CompletaTests(unittest.TestCase):
               patch.object(N, "em_thread") as disparar,
               patch.object(RT, "gravar_rotina", side_effect=lambda **dados: RT.ROTINA.update(dados)),
               patch.object(AN, "datetime", wraps=datetime) as relogio):
-            for agora in (datetime(2026, 11, 27, 22),   # sexta
-                          datetime(2026, 11, 28, 22),   # sábado
-                          datetime(2026, 11, 29, 21, 59)):
+            for agora in (datetime(2026, 11, 27, 20),   # sexta
+                          datetime(2026, 11, 28, 20),   # sábado
+                          datetime(2026, 11, 29, 19, 59)):
                 relogio.now.return_value = agora
                 RT.noturna_relogio(agora)
             disparar.assert_not_called()
-            for agora in (datetime(2026, 11, 29, 22),   # domingo
+            for agora in (datetime(2026, 11, 29, 20),   # domingo
                           datetime(2026, 11, 30, 0),
                           datetime(2026, 11, 30, 1)):
                 relogio.now.return_value = agora

@@ -83,8 +83,8 @@ class SeletorTests(unittest.TestCase):
         self.assertEqual("conta3", self.escolher()["conta"])
 
     def test_espera_termina_na_abertura_da_rotina_antes_da_janela(self):
-        self.agora = AGORA.replace(hour=21, minute=59)
-        self.leitura("conta1", .50, janela_vira=self.agora.replace(hour=23, minute=0))
+        self.agora = AGORA.replace(hour=19, minute=59)
+        self.leitura("conta1", .50, janela_vira=self.agora.replace(hour=21, minute=0))
         escolha = self.escolher(interativo=False)
         self.assertFalse(escolha["ok"])
         self.assertEqual(escolha["espera_ate"], self.agora + timedelta(minutes=1))
@@ -181,8 +181,16 @@ class SeletorTests(unittest.TestCase):
         self.agora += timedelta(minutes=1)
         self.assertFalse(self.escolher(interativo=False)["ok"])
         self.assertFalse(cotas.noite(sexta.replace(hour=23)))
-        self.assertFalse(cotas.noite(datetime(2026, 12, 13, 21, 59)))
-        self.assertTrue(cotas.noite(datetime(2026, 12, 13, 22)))
+        self.assertFalse(cotas.noite(datetime(2026, 12, 13, 19, 59)))
+        self.assertTrue(cotas.noite(datetime(2026, 12, 13, 20)))
+
+    def test_virada_na_abertura_da_rotina_ainda_queima_de_dia(self):
+        tarde = datetime(2026, 12, 20, 15)
+        for hora, minuto, queima in ((20, 0, True), (21, 59, True), (22, 0, False), (23, 0, False)):
+            vira = tarde.replace(hour=hora, minute=minuto)
+            self.assertEqual(cotas.virada_da_queima_diurna({"semana_vira": vira}, tarde), vira if queima else None)
+        cedo = datetime(2026, 12, 20, 7, 30)
+        self.assertIsNotNone(cotas.virada_da_queima_diurna({"semana_vira": cedo.replace(hour=8, minute=0)}, cedo))
 
     def test_modelo_e_conta_desligados(self):
         self.leitura("conta1", 0.40)
