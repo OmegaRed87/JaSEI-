@@ -174,6 +174,21 @@ class FluxoMaisSimples(unittest.TestCase):
                         asyncio.run(P.texto_para_assinatura(None, {"id": "9"}))
 
 
+class VersaoDaColeta(unittest.TestCase):
+    def test_hardlink_nao_e_mudanca_mas_arquivo_novo_e(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            pasta = Path(tmp) / "p"
+            (pasta / "documentos").mkdir(parents=True)
+            arq = pasta / "resumo.txt"
+            arq.write_text("a")
+            antes = AN._versao_da_coleta(pasta)
+            (Path(tmp) / "copia").hardlink_to(arq)
+            (Path(tmp) / "copia").unlink()
+            self.assertEqual(antes, AN._versao_da_coleta(pasta))
+            N._gravar_texto_atomico(arq, "b")
+            self.assertNotEqual(antes, AN._versao_da_coleta(pasta))
+
+
 class ProcessoNaoAberto(unittest.TestCase):
     def setUp(self):
         tmp = tempfile.TemporaryDirectory()

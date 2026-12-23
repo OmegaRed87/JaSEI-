@@ -2112,7 +2112,9 @@ def _versao_da_coleta(pasta):
             st = arquivo.lstat()
         except FileNotFoundError:
             continue
-        versoes.append((arquivo, st.st_dev, st.st_ino, st.st_mtime_ns, st.st_ctime_ns, st.st_size))
+        # sem o ctime (23/12/2026): criar ou apagar um hardlink (área de outra tentativa, coleta de outro dia) o muda sem mexer
+        # no conteúdo, e a análise pronta era descartada. A coleta grava arquivo novo: o inode e o mtime bastam.
+        versoes.append((arquivo, st.st_dev, st.st_ino, st.st_mtime_ns, st.st_size))
     return versoes
 
 
