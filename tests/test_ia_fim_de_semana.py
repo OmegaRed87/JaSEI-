@@ -36,6 +36,19 @@ class TetosTest(unittest.TestCase):
             self.assertEqual(tetos(agora, conta=conta, janela_vira=fim)["janela"], 0.40)
         self.assertEqual(tetos(agora)["janela"], 0.40)  # janela nova abriria até as 09:00
 
+    def test_uso_maximo_so_no_claude_e_vence_sozinho(self):
+        dia = datetime(2026, 12, 24, 12)
+        vira = datetime(2026, 12, 26, 17)
+        with patch.object(cotas.N, "USO_MAXIMO_CLAUDE", ("2026-12-23T18:00", "2026-12-25T05:00")):
+            for conta in ("conta1", "conta2"):
+                self.assertEqual(tetos(dia, conta=conta, vira=vira), {"janela": 0.99, "semana": 0.99, "reta": True})
+            self.assertEqual(tetos(dia, conta="codex2", vira=vira)["janela"], 0.40)
+            depois = tetos(datetime(2026, 12, 25, 5), conta="conta2", vira=vira)
+            self.assertLessEqual(depois["semana"], 0.65)
+            self.assertFalse(depois["reta"])
+        with patch.object(cotas.N, "USO_MAXIMO_CLAUDE", None):
+            self.assertEqual(tetos(dia, vira=vira)["janela"], 0.40)
+
     def test_rampa_semanal(self):
         inicio = VIRA - timedelta(days=7)
         self.assertEqual(tetos(inicio)["semana"], 0.15)

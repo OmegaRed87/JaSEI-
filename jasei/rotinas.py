@@ -1734,7 +1734,8 @@ def laco_fundo():
                 _fundo_pelo_piloto(falhas)
                 espera = ROTINA.get("espera_fundo_ia")
                 prazo = (_hora_espera(espera) - datetime.now()).total_seconds() if espera else 300
-                time.sleep(max(20, min(300, prazo)))
+                pausa = 20 if not espera and cotas.uso_maximo_claude(datetime.now()) else 300
+                time.sleep(max(20, min(pausa, prazo)))
                 continue
         except Exception:
             N.evento("erro", onde="laco_fundo", erro="falha_minuciosa")

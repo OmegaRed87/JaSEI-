@@ -256,6 +256,14 @@ def proxima_virada_semanal(vira, agora):
     return vira
 
 
+def uso_maximo_claude(agora):
+    """Período temporário em que o dono mandou gastar as contas Claude até o limite real."""
+    if not N.USO_MAXIMO_CLAUDE:
+        return False
+    inicio, fim = map(datetime.fromisoformat, N.USO_MAXIMO_CLAUDE)
+    return inicio <= agora < fim
+
+
 def tetos(leitura, agora, *, noite, interativo, lote_dia=None, margem=0.0, queima_diurna=False):
     """Calcula os tetos do piloto. A chave opcional conta identifica o slot da oferta.
 
@@ -267,6 +275,8 @@ def tetos(leitura, agora, *, noite, interativo, lote_dia=None, margem=0.0, queim
     semana = LIMITE_REAL
     if interativo:
         janela = N.TETO_JANELA_HUMANO
+    elif str(leitura.get("conta") or "").startswith("conta") and uso_maximo_claude(agora):
+        janela, reta = LIMITE_REAL, True        # reta dá a preferência na escolha da conta
     elif reta:
         if vira - agora <= timedelta(hours=N.JANELA_CLAUDE_H):
             janela = LIMITE_REAL
