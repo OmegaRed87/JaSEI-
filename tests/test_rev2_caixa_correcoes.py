@@ -131,6 +131,27 @@ class HistoricoParcialTests(Base):
             with self.assertRaisesRegex(RuntimeError, "100 de 161"):
                 asyncio.run(c.ler_andamentos(None, Arvore(), estado))
 
+    def test_pagina_que_o_sei_nao_entrega_guarda_os_andamentos_novos(self):
+        # 23/12/2026: 22.16.000000289-5 (100 de 575) perdia também os andamentos novos da 1ª página
+        def ler(anteriores, estado):
+            with patch.object(c, "clicar", AsyncMock()), patch.object(c, "urls_vis", lambda p: ()), \
+                    patch.object(c, "esperar_troca", AsyncMock(return_value=True)), \
+                    patch.object(c, "procurar", AsyncMock(return_value=None)), \
+                    patch.object(c, "historico_nos_quadros", AsyncMock(return_value=linhas(100))), \
+                    patch.object(c, "total_do_historico", AsyncMock(return_value=575)):
+                return asyncio.run(c.ler_andamentos(None, Arvore(), estado, anteriores=anteriores))
+        antigos = [{"data": "01/01/2020 10:00", "unidade": "U", "usuario": "u", "descricao": f"antigo {i}"} for i in range(50)]
+        estado = {}
+        juntos = ler(linhas(100)[3:] + antigos, estado)
+        self.assertEqual(linhas(100) + antigos, juntos)
+        self.assertFalse(estado["historico_confirmado"])
+        agora = {"andamentos": juntos, "historico_incompleto": estado["historico_incompleto"]}
+        self.assertTrue(c.historico_cortado(agora))
+        self.assertFalse(c.reler_cortado(agora))
+        self.assertTrue(c.reler_cortado({**agora, "historico_incompleto": "2026-12-01T10:00:00"}))
+        with self.assertRaisesRegex(RuntimeError, "100 de 575"):      # sem ligação com a coleta anterior: não troca
+            ler(antigos, {})
+
     def test_historico_cortado_e_relido(self):
         cortado = {"andamentos": linhas(200)}
         self.assertTrue(c.historico_cortado(cortado))

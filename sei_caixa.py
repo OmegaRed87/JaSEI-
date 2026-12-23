@@ -2331,6 +2331,7 @@ async def ler_andamentos(page, arvore, estado, anteriores=None, repetidas_antes=
     estado["historico_parada"] = None
     estado["historico_repetidas"] = 0
     estado["historico_confirmado"] = False
+    estado["historico_incompleto"] = None
     link = arvore.locator("a:has-text('Consultar Andamento')").first
     if not await contar_na_tela(link):
         return []
@@ -2417,6 +2418,14 @@ async def ler_andamentos(page, arvore, estado, anteriores=None, repetidas_antes=
     # em silêncio; com o total do SEI na legenda, menos linhas que ele vira erro do processo (fica a coleta anterior)
     total = await total_do_historico(page) or total_inicial
     if total and len(linhas) + repetidas < total:
+        # 23/12/2026: página seguinte que o SEI não entrega nem em 60 s. Os andamentos novos vêm na 1ª: junta com a coleta anterior
+        emenda = emendar_historico(linhas, anteriores) if len(linhas) >= 100 else None
+        if emenda:
+            juntos = max(emenda[0], linhas, key=len)
+            print(f"      histórico incompleto: {len(juntos)} de {total} andamentos; {emenda[1]} novo(s), "
+                  "os mais antigos ficam para outra leitura")
+            estado["historico_incompleto"] = datetime.now().isoformat(timespec="seconds")
+            return juntos
         raise RuntimeError(f"histórico incompleto: {len(linhas)} de {total} andamentos lidos")
     if total == len(linhas) + repetidas:
         estado["historico_repetidas"] = repetidas
@@ -4107,9 +4116,17 @@ def antigos_para_conferir(itens, mudaram, lidos, *, agora=None):
 
 def historico_cortado(dados):
     """Parou no fim de uma página de 100, sem chegar à abertura do processo e sem o total do SEI confirmando."""
+    if dados.get("historico_incompleto"):
+        return True
     a = dados.get("andamentos") or []
     return (len(a) >= 100 and len(a) % 100 == 0 and not dados.get("historico_confirmado")
             and not re.search(r"\b(?:gerado|autuado|criado)\b", a[-1].get("descricao", ""), re.I))
+
+
+def reler_cortado(dados):
+    """Histórico cortado volta a ser aberto; o que o SEI já não entregou inteiro, só 1x por semana."""
+    tentado = _data_de_coleta(dados.get("historico_incompleto"))
+    return historico_cortado(dados) and (not tentado or datetime.now() - tentado > timedelta(hours=RELER_PENDENTES_HORAS))
 
 
 def ids_conferem(estado, dados):
@@ -4129,7 +4146,7 @@ def pular_pela_ordem(numero):
     if not (pasta / "dados.json").exists() or not _data_de_coleta(conferido) or not (pasta / "documentos").exists():
         return None
     prev = _json_de_coleta(pasta / "dados.json")
-    if (prev is None or not ids_conferem(e, prev) or prev.get("leitura_pendente") or historico_cortado(prev)
+    if (prev is None or not ids_conferem(e, prev) or prev.get("leitura_pendente") or reler_cortado(prev)
             or any(map(documento_editavel, prev.get("documentos", [])))):
         return None
     releitura = _data_de_coleta(e.get("releitura_em"))
@@ -4167,7 +4184,7 @@ def pode_pular(numero):
     if not _data_de_coleta(conferido) or datetime.now() - _data_de_coleta(conferido) > timedelta(days=VERIFICAR_PARADOS_A_CADA_DIAS):
         return None
     prev = _json_de_coleta(pasta / "dados.json")
-    if (prev is None or not ids_conferem(e, prev) or prev.get("leitura_pendente") or historico_cortado(prev)
+    if (prev is None or not ids_conferem(e, prev) or prev.get("leitura_pendente") or reler_cortado(prev)
             or any(map(documento_editavel, prev.get("documentos", [])))):
         return None
     releitura = _data_de_coleta(e.get("releitura_em"))
@@ -4542,6 +4559,8 @@ async def coletar_processo(page, reg, estado, pasta_proc, usar_pdf, *, leve=Fals
         reg["historico_repetidas"] = estado["historico_repetidas"]
     if estado.get("historico_confirmado"):
         reg["historico_confirmado"] = True
+    if estado.get("historico_incompleto"):
+        reg["historico_incompleto"] = estado["historico_incompleto"]
     if not reg["andamentos"] and anterior and anterior.get("chaves"):
         # 2026-11-15 (revisão 2): todo processo tem andamento; vazio é falha ao abrir o histórico. Vira erro deste
         # processo (o laço mantém o estado e a coleta anterior) em vez de "sem andamento" com as chaves apagadas.
