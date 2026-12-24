@@ -175,9 +175,10 @@ CLASSES_PROFUNDA_AUTO = (
     "Diligência de órgão de controle", "Aditivo / reprogramação contratual",
     *CLASSES_GERCON_ORCAMENTO, "Elaboração de estudo, projeto ou termo de referência",
 )
-# 24/12/2026 (dono): análises a mais, ao mesmo tempo que a principal, na rotina da noite, cada uma em outra conta.
+# 24/12/2026 (dono): análises a mais, ao mesmo tempo que a principal, de noite e de dia, cada uma em outra conta.
 # Medido em 24/12: 200 a 675 MB por análise e 3,9 GB livres no pior momento da varredura. 0 desliga.
-ANALISES_EXTRAS = 3
+ANALISES_EXTRAS = 4                    # 24/12/2026 (dono): até 5 contas ao mesmo tempo; com a principal, à noite
+ANALISES_EXTRAS_DIA = 3                # de dia: com a de fundo são 4, e a quinta conta fica para os pedidos das pessoas
 ANALISES_EXTRAS_MEMORIA_MB = 2000   # memória livre exigida para começar cada uma
 INTERNET_NA_PROFUNDA = True     # 🔬 WebFetch de domínios oficiais na análise profunda
 RETA_FINAL_H = 10
@@ -1020,6 +1021,8 @@ class Painel:
             linhas.append(f"{rotulo}: {duracao(decorrido)}{resto}")
         if self.detalhe:
             linhas.append(f"<i>{self.detalhe}</i>")
+        if self.chat == CHAT_ID and len(contas := RT.CM.linhas_contas()) > 1:   # só o administrador vê os outros processos
+            linhas += ["", *contas]
         self.texto = "\n".join(linhas)
         return self.texto
 
@@ -1173,12 +1176,17 @@ TRAVA_CLAUDE = threading.Lock()
 def tarefa_interrompida():
     atual = tarefa_atual()
     return (KILL["ativo"] or (atual.ocupada() and atual.parar)
-            or (atual is not tarefa and tarefa.ocupada() and tarefa.parar and not tarefa.parada_local
+            or (atual is not tarefa and not em_paralelo() and tarefa.ocupada() and tarefa.parar and not tarefa.parada_local
                 and (tarefa.grupo is None or tarefa.grupo == atual.grupo)))
 
 
 def tarefa_atual():
     return getattr(_TAREFA_LOCAL, "tarefa", tarefa)
+
+
+def em_paralelo():
+    """24/12/2026 (dono): análise de fundo ou extra, que roda junto com os pedidos das pessoas, em outra conta."""
+    return tarefa_atual() in (analise_de_fundo, *analises_extras)
 
 
 @contextmanager
@@ -1197,7 +1205,7 @@ def usar_tarefa(tarefa_local):
 @contextmanager
 def vez_do_claude(parar, *, aguardar=True):
     atual = tarefa_atual()
-    trava = atual.vez_ia if atual in analises_extras else TRAVA_CLAUDE   # a extra não disputa a vez da principal
+    trava = atual.vez_ia if em_paralelo() else TRAVA_CLAUDE   # a paralela não disputa a vez da principal
     while not parar() and not KILL["ativo"]:
         with FP.trava:
             em_tarefa = tarefa_atual().dono is threading.current_thread()

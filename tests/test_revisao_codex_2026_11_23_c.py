@@ -43,7 +43,7 @@ class RevisaoTests(unittest.TestCase):
                         self.assertEqual(arq.read_text(), publicado)
                         self.assertEqual(parcial.read_text(), '{"ids":["A"],"continuada":false}')
 
-    def test_b2_pedidos_em_outros_processos_entram_na_fila_durante_a_espera(self):
+    def test_b2_pedidos_em_outros_processos_comecam_durante_a_espera_do_fundo(self):
         entrou, liberar = threading.Event(), threading.Event()
 
         def aguardar(_):
@@ -87,18 +87,13 @@ class RevisaoTests(unittest.TestCase):
                         pedido.start()
                         pedido.join(1)
                         self.assertFalse(pedido.is_alive())
-                    analisar.assert_not_called()
-                    with AN.FP.trava:
-                        self.assertEqual([p.unidade for p in AN.FP.pendentes], ["GERCON", "GEREST"])
-                        worker = AN.FP.worker
+                    # 24/12/2026 (dono): a análise de fundo não põe mais ninguém na fila.
+                    self.assertFalse(AN.FP.pendentes)
+                    self.assertEqual([c.args[0] for c in analisar.call_args_list],
+                                     [NUMERO, "26.18.000000002-1"])
                     with sei_unidades.usar("GEREST"):
                         self.assertTrue(RT.trava_processo(NUMERO).locked())
                     self.assertTrue(RT.FUNDO_TRAVA.locked())
-                    liberar.set()
-                    worker.join(timeout=3)
-                    self.assertFalse(worker.is_alive())
-                    self.assertEqual([c.args[0] for c in analisar.call_args_list],
-                                     [NUMERO, "26.18.000000002-1"])
                 finally:
                     liberar.set()
                     thread.join(timeout=5)

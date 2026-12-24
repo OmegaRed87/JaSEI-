@@ -754,11 +754,10 @@ def instrucao_de(arquivo_comando, argumento, pasta=None, *, recorte=False, decis
     if arquivo_comando in ("analisar-minucioso.md", "conferir-calculos.md") and pasta:
         try:                                             # 2026-11-12.13: todas as folhas dos desenhos em PDF como imagem
             cmd_img = [N.PY, "sei_caixa.py", "--mais-imagens", argumento, "--integral"]
-            r_img = subprocess.run(cmd_img, cwd=N.BASE, env=N.env_unidade(),
-                                   capture_output=True, text=True, timeout=600)
+            r_img = _rodar_preparo(cmd_img, 600)
             cortadas = re.findall(r"^CORTADAS: (.+)$", r_img.stdout or "", re.M)
             if cortadas and so_local:
-                raise EsperaIA({"motivo": "A fonte local tem páginas faltando nos anexos SEI "
+                raise EsperaIA({"falta_arquivo": True, "motivo": "A fonte local tem páginas faltando nos anexos SEI "
                                           + ", ".join(" ".join(cortadas).split())},
                                item=argumento, tarefa=RT.TAREFA_MINUCIOSA)
             if so_local:
@@ -789,12 +788,12 @@ def instrucao_de(arquivo_comando, argumento, pasta=None, *, recorte=False, decis
                          f"{abrir}, conforme `.claude/regras/pranchas.md`: uma linha "
                          f'por prancha no campo "pranchas", nenhuma de fora; diga {resumo} quantas o '
                          "processo tem e quantas foram conferidas.")
-        except EsperaIA:
+        except (EsperaIA, InterruptedError):
             raise
         except Exception as e:
             print(f"(mais imagens de {argumento}: {e})")
             if so_local:
-                raise EsperaIA({"motivo": "Não consegui conferir as folhas da fonte local."},
+                raise EsperaIA({"falta_arquivo": True, "motivo": "Não consegui conferir as folhas da fonte local."},
                                item=argumento, tarefa=RT.TAREFA_MINUCIOSA) from e
     if arquivo_comando == "analisar-minucioso.md" and pasta:
         if continuacao:
@@ -853,6 +852,11 @@ def preparar_cad(pasta, numero, *, so_local=False):
         N.evento("cad", processo=numero, total=r["total"], lidos=len(r["lidos"]), sem_arquivo=len(r["sem_arquivo"]),
                **formatos,
                falhas=len(r["falhas"]), tempo=len(r["pendentes_tempo"]))
+        if so_local and (r["sem_arquivo"] or r["incertos"]):   # só a análise que abre o SEI baixa o desenho
+            raise EsperaIA({"falta_arquivo": True, "motivo": "Há desenho do processo que ainda não foi baixado do SEI."},
+                           item=numero, tarefa=RT.TAREFA_MINUCIOSA)
+    except EsperaIA:
+        raise
     except Exception as e:
         print(f"(DWG de {numero}: {e})", flush=True)
         return ""
@@ -1415,6 +1419,7 @@ class EsperaIA(ValueError):
     # 2026-12-09 (dono): a mesma recusa serve ao aviso do servidor e à retomada da noite.
     def __init__(self, decisao, *, item="", etapa="", tarefa=None, tamanho=None):
         self.motivo = decisao["motivo"]
+        self.falta_arquivo = decisao.get("falta_arquivo", False)   # não é cota: só a análise com SEI resolve
         self.espera_ate = decisao.get("espera_ate")
         self.descartes = decisao.get("descartes") or {}
         self.proxima_tentativa = decisao.get("proxima_tentativa")
@@ -1795,7 +1800,32 @@ def _rodar_etapas_minuciosa(trabalho, instrucao, painel, decisao, *, manual):
         TETO_DA_INSTRUCAO.pop(prompt, None)
 
 
-PREPARO_EXTRA = threading.Lock()
+PREPARO_PARALELO = threading.Lock()
+
+
+@contextmanager
+def _vez_do_preparo():
+    """A leitura de DWG pesa: uma análise paralela por vez. A espera acaba se alguém pedir o processo."""
+    while not PREPARO_PARALELO.acquire(timeout=0.5):
+        if N.tarefa_interrompida():
+            raise InterruptedError("Análise interrompida.")
+    try:
+        if N.tarefa_interrompida():
+            raise InterruptedError("Análise interrompida.")
+        yield
+    finally:
+        PREPARO_PARALELO.release()
+
+
+def _rodar_preparo(cmd, timeout):
+    if not N.em_paralelo():
+        return subprocess.run(cmd, cwd=N.BASE, env=N.env_unidade(), capture_output=True, text=True, timeout=timeout)
+    with subprocess.Popen(cmd, cwd=N.BASE, env=N.env_unidade(), stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
+                          text=True) as proc, N.acompanhar_subprocesso(proc):
+        saida, _ = proc.communicate(timeout=timeout)
+    if N.tarefa_interrompida():
+        raise InterruptedError("Análise interrompida.")
+    return subprocess.CompletedProcess(cmd, proc.returncode, saida, "")
 
 
 def _minuciosa_por_etapas(numero, pasta, painel, pedido, dados, *, manual, interativo, decisao=None, restricoes=None):
@@ -1818,8 +1848,8 @@ def _minuciosa_por_etapas(numero, pasta, painel, pedido, dados, *, manual, inter
     if not acesso_processo_avulso(numero):
         return False, US.NEGADO_RESTRITO
     queima_diurna = bool((restricoes or {}).get("queima_diurna"))
-    # 24/12/2026: a análise extra só usa o que já foi coletado, para não disputar o Chrome com a varredura.
-    extra = N.tarefa_atual() in N.analises_extras
+    # 24/12/2026: a análise paralela só usa o que já foi coletado, para não disputar o Chrome com quem usa o SEI.
+    paralela, extra = N.em_paralelo(), N.tarefa_atual() in N.analises_extras
     restricoes_contexto = restricoes
     if queima_diurna:
         interativo = False
@@ -1838,17 +1868,18 @@ def _minuciosa_por_etapas(numero, pasta, painel, pedido, dados, *, manual, inter
                 restricoes["esforco"] = restricoes_pedido["esforco"]
 
     def preparar_instrucao():
-        with PREPARO_EXTRA if extra else nullcontext():   # a leitura de DWG pesa: uma extra por vez
+        with _vez_do_preparo() if paralela else nullcontext():
             return instrucao_de("analisar-minucioso.md", numero, pasta, recorte=True, por_etapas=True,
-                                **({"so_local": True} if queima_diurna or extra else {}))
+                                **({"so_local": True} if queima_diurna or paralela else {}))
 
     def abrir_trabalho():
         nonlocal coleta
         coleta = _ler_dados_da_pasta(pasta)
         atual = RT.EtapasMinuciosa(numero, pasta)
-        if (queima_diurna or extra) and any("folha" in (item := atual.itens[chave]) and not item["versoes"].get(item["fonte"])
+        if (queima_diurna or paralela) and any("folha" in (item := atual.itens[chave]) and not item["versoes"].get(item["fonte"])
                                  for chave in atual.faltam()):
-            raise EsperaIA({"motivo": "Há folhas de desenho sem imagem na coleta local."}, item=numero, tarefa=tarefa)
+            raise EsperaIA({"falta_arquivo": True, "motivo": "Há folhas de desenho sem imagem na coleta local."},
+                           item=numero, tarefa=tarefa)
         return atual
 
     def publicar():
@@ -3478,13 +3509,14 @@ def analisar_caixa_em_lotes(so_novidades=False, lotes_max=None, lote=None, pular
     if not manter_tarefa and tarefa.dono is not threading.current_thread():
         if not FP.aguardar_vaga(tarefa, "análise da caixa", lambda: N.KILL["ativo"]):
             return
-    acompanha_rotina = not RT.ROTINA.get("analisando_caixas")
+    acompanha_rotina = not RT.ROTINA.get("analisando_caixas") and not N.em_paralelo()
     progresso = set()
     try:
         try:
             if acompanha_rotina and RT.ROTINA["em_curso"]:
                 RT.gravar_rotina(etapa="analise")
-            ULTIMO_LOTE["parado"] = False
+            if acompanha_rotina:
+                ULTIMO_LOTE["parado"] = False
             resultado = _analisar_caixa_em_lotes(so_novidades, lotes_max, lote, pular_novidades, planilha,
                                                  manter_tarefa=manter_tarefa, progresso=progresso)
         finally:
@@ -3946,6 +3978,8 @@ def _executar_lote(tipo, argumento, alvos, painel, pode_continuar, *, somente_gr
                 coleta, analise = pasta / "dados.json", pasta / "analise.json"
                 if coleta.exists() and tem_analise(pasta) and analise.stat().st_mtime_ns >= coleta.stat().st_mtime_ns:
                     continue
+            if N.em_paralelo():
+                tarefa.chave_analise = RT._chave_processo(numero)
             if tipo == "triagem":
                 with RT.trava_processo(numero):
                     if tem_analise(pasta) or not _pode_analisar_automaticamente(numero, pasta):
@@ -4296,7 +4330,8 @@ def _analisar_caixa_em_lotes(so_novidades=False, lotes_max=None, lote=None, pula
         painel.concluir(resumo_final or "Concluído.", icone)
         parou = tarefa.parar
         # 2026-12-04.11 (dono): terminar este lote a pedido não encerra a rodada da noite.
-        ULTIMO_LOTE["parado"] = parou and not tarefa.parada_local
+        if not N.em_paralelo():
+            ULTIMO_LOTE["parado"] = parou and not tarefa.parada_local
         if not manter_tarefa:
             tarefa.parar = False
             tarefa.liberar()

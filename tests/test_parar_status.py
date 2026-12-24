@@ -1,5 +1,6 @@
 """Paradas locais e confirmação global, com Telegram e SEI simulados."""
 import threading
+import time
 import unittest
 from uuid import UUID
 from contextlib import ExitStack
@@ -63,6 +64,28 @@ class PararStatusTests(unittest.TestCase):
         self.assertLess(texto.index("Login no SEI"), texto.index("Fila de pedidos"))
         self.assertRegex(texto.splitlines()[-1],
                          r"<i>Versão 2026-12-06\.1 · Atualizado em \d{2}/\d{2}/\d{4} às \d{2}:\d{2}</i>")
+
+    def test_mostra_cada_conta_trabalhando_so_ao_administrador(self):
+        painel = self.trabalho(N.tarefa, "Varredura")
+        painel.chat = N.CHAT_ID
+        N.analise_da_fila.ocupar("análise de 26.18.000000001-1")
+        N.analise_de_fundo.ocupar("análise da caixa")
+        self.addCleanup(N.analise_da_fila.liberar)
+        self.addCleanup(N.analise_de_fundo.liberar)
+        agora = time.time()
+        uso = {"b": {"conta": "conta3", "vaga": N.analise_de_fundo, "unidade": "GERCON", "desde": agora - 60},
+               "a": {"conta": "conta1", "vaga": N.analise_da_fila, "unidade": "GEREST", "desde": agora - 180}}
+        resumo = Mock(formatar_numero=lambda n: "26.18.000000001-1")
+        with patch.object(CM.AN.piloto, "_POR_IDENT", uso), patch.object(N, "modulo_resumo", return_value=resumo):
+            texto = painel.montar()
+            self.assertIn("2 análises ao mesmo tempo", texto)
+            self.assertIn(f"<b>Claude 1</b> · 26.18.000000001-1 · GEREST · há {N.duracao(180)}", texto)
+            self.assertLess(texto.index("Claude 1"), texto.index("Claude 3"))
+            painel.chat = -1
+            self.assertNotIn("Claude", painel.montar())
+            uso.pop("b")
+            painel.chat = N.CHAT_ID
+            self.assertNotIn("Claude", painel.montar())
 
     def test_painel_para_so_a_propria_analise(self):
         painel = self.trabalho(N.tarefa, "Análise A")

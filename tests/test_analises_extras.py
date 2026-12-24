@@ -26,7 +26,10 @@ class AnalisesExtrasTests(unittest.TestCase):
         self.enterContext(sei_unidades.usar("GEREST"))
         self.trocar(N, "tarefa", N.Tarefa())
         self.trocar(N, "analise_da_fila", N.Tarefa())
+        self.trocar(N, "analise_de_fundo", N.Tarefa())
         self.trocar(N, "analises_extras", (N.Tarefa(), N.Tarefa()))
+        self.trocar(N, "ANALISES_EXTRAS_DIA", 1)
+        self.trocar(RT.CM, "fundo_pausado_ate", return_value=0)
         self.trocar(N, "TRAVA_CLAUDE", threading.Lock())
         self.trocar(N, "ANALISE_ATIVA", True)
         self.trocar(N, "KILL", {"ativo": False})
@@ -45,6 +48,76 @@ class AnalisesExtrasTests(unittest.TestCase):
         self.trocar(AN, "fim_da_noite", return_value=datetime.now() + timedelta(hours=5))
         self.analisar = self.trocar(AN, "analisar_processo_agora", return_value=(True, ""))
 
+    def test_de_dia_deixa_uma_vaga_para_as_pessoas(self):
+        self.rotina["em_curso"] = False
+        primeira, segunda = N.analises_extras
+        self.assertFalse(RT.analise_extra(segunda))
+        self.analisar.assert_not_called()
+        self.assertTrue(RT.analise_extra(primeira))
+        self.assertEqual(0, RT._EXTRAS["feitas"])
+        with patch.object(RT.CM, "fundo_pausado_ate", return_value=datetime.now().timestamp() + 60):
+            self.assertFalse(RT.analise_extra(primeira))
+
+    def test_total_de_cinco_ao_mesmo_tempo(self):
+        self.assertEqual(4, N.ANALISES_EXTRAS)                  # e a principal, à noite
+
+    def test_fundo_que_veio_do_dia_conta_entre_as_cinco(self):
+        N.analise_de_fundo.ocupar("análise de fundo")
+        self.assertTrue(RT._pode_extra(N.analises_extras[0]))
+        self.assertFalse(RT._pode_extra(N.analises_extras[-1]))
+
+    def test_desenho_nao_baixado_fica_para_quem_abre_o_sei(self):
+        import sei_dwg
+        lido = dict(total=1, lidos=[], sem_arquivo=["x"], falhas=[], pendentes_tempo=[], incertos=[])
+        self.trocar(N, "_recarregar", side_effect=lambda modulo: modulo)
+        self.trocar(sei_dwg, "preparar", return_value=lido)
+        with self.assertRaises(AN.EsperaIA) as recusa:
+            AN.preparar_cad(N.BASE, A, so_local=True)
+        self.assertTrue(recusa.exception.falta_arquivo)
+        self.assertIn("1 DWG/DXF", AN.preparar_cad(N.BASE, A))
+
+    def test_pedido_solta_a_espera_do_preparo(self):
+        vaga = N.analises_extras[0]
+        vaga.ocupar(f"análise de {A}")
+        with N.usar_tarefa(vaga), AN.PREPARO_PARALELO:
+            vaga.interromper(local=True)
+            with self.assertRaises(InterruptedError), AN._vez_do_preparo():
+                pass
+        self.assertFalse(AN.PREPARO_PARALELO.locked())
+
+    def test_triagem_do_fundo_nao_retoma_a_rotina(self):
+        fundo = N.analise_de_fundo
+        fundo.ocupar("análise de 1 processo sem análise")
+        with (N.usar_tarefa(fundo), patch.object(AN, "_analisar_caixa_em_lotes", return_value=None),
+              patch.object(AN, "analisar_fila_da_noite") as fila, patch.object(N, "em_thread") as thread):
+            AN.analisar_caixa_em_lotes(lotes_max=1)
+        fila.assert_not_called()
+        thread.assert_not_called()
+        self.assertFalse(fundo.ocupada())
+
+    def test_analise_de_fundo_nao_poe_o_pedido_na_fila(self):
+        with patch.object(N, "analise_de_fundo", N.Tarefa()) as fundo:
+            fundo.ocupar("análise de fundo")
+            with N.usar_tarefa(fundo), N.vez_do_claude(lambda: False, aguardar=False) as vez:
+                self.assertTrue(vez)
+                self.assertTrue(N.FP._livre())
+                N.tarefa.parar = True                           # a pessoa parou o próprio pedido
+                N.tarefa._nome = "pedido"
+                self.assertFalse(N.tarefa_interrompida())
+
+    def test_pedido_do_mesmo_processo_passa_a_frente(self):
+        fundo, extra = N.analise_de_fundo, N.analises_extras[0]
+        extra.ocupar(f"análise de {A}")
+        fundo.ocupar("análise aprofundada automática")
+        with patch.dict(RT.FUNDO, chave=("GEREST", AN.so_digitos(B))):
+            N.FP._abrir_caminho((AN.so_digitos(C),))
+            self.assertFalse(extra.parar or fundo.parar)
+            N.FP._abrir_caminho((AN.so_digitos(A),))
+            self.assertTrue(extra.parar)
+            self.assertFalse(fundo.parar)
+            N.FP._abrir_caminho((AN.so_digitos(B),))
+            self.assertTrue(fundo.parar)
+
     def test_pula_a_caixa_em_varredura_e_nao_repete_processo(self):
         N.tarefa._nome = "[GEREST] varredura completa da caixa"
         self.varrendo.return_value = True
@@ -60,11 +133,8 @@ class AnalisesExtrasTests(unittest.TestCase):
 
     def test_so_roda_na_rotina_com_memoria_e_libera_a_vaga(self):
         vaga = N.analises_extras[0]
-        self.rotina["em_curso"] = False
-        self.assertFalse(RT.analise_extra_da_noite(vaga))
-        self.rotina["em_curso"] = True
         with patch.object(RT, "_memoria_livre_mb", return_value=1999):
-            self.assertFalse(RT.analise_extra_da_noite(vaga))
+            self.assertFalse(RT.analise_extra(vaga))
         self.analisar.assert_not_called()
 
         def analisar(numero, **kwargs):
@@ -73,7 +143,7 @@ class AnalisesExtrasTests(unittest.TestCase):
             self.assertTrue(AN.PROFUNDA_AUTO.ativa)
             return True, ""
         self.analisar.side_effect = analisar
-        self.assertTrue(RT.analise_extra_da_noite(vaga))
+        self.assertTrue(RT.analise_extra(vaga))
         self.assertFalse(vaga.ocupada())
         self.assertFalse(AN.PROFUNDA_AUTO.ativa)
         self.assertFalse(RT.trava_processo(A).locked())
@@ -81,7 +151,7 @@ class AnalisesExtrasTests(unittest.TestCase):
     def test_erro_na_analise_libera_tudo(self):
         self.analisar.side_effect = RuntimeError("falhou")
         with self.assertRaises(RuntimeError):
-            RT.analise_extra_da_noite(N.analises_extras[0])
+            RT.analise_extra(N.analises_extras[0])
         self.assertFalse(N.analises_extras[0].ocupada())
         self.assertFalse(RT.trava_processo(A).locked())
 
@@ -95,7 +165,7 @@ class AnalisesExtrasTests(unittest.TestCase):
             self.assertTrue(N.tarefa_interrompida())
             return False, "Análise interrompida."
         self.analisar.side_effect = analisar
-        self.assertFalse(RT.analise_extra_da_noite(vaga))
+        self.assertFalse(RT.analise_extra(vaga))
 
     def test_parar_sem_inicio_tambem_para_a_extra(self):
         vaga = N.analises_extras[0]
@@ -115,12 +185,12 @@ class AnalisesExtrasTests(unittest.TestCase):
             RT._EXTRAS["feitas"] = 2
             self.assertEqual(2, RT.aguardar_analises_extras())
         self.assertFalse(vaga.ocupada())
-        self.assertFalse(RT.analise_extra_da_noite(vaga))
+        self.assertFalse(RT.analise_extra(vaga))
         self.analisar.assert_not_called()
 
-    def test_recusa_sem_horario_nao_volta_na_mesma_noite(self):
-        self.analisar.side_effect = AN.EsperaIA({"motivo": "Há folhas sem imagem."}, item=A, tarefa="minuciosa")
-        self.assertFalse(RT.analise_extra_da_noite(N.analises_extras[0]))
+    def test_falta_de_arquivo_nao_volta_na_mesma_noite(self):
+        self.analisar.side_effect = AN.EsperaIA({"motivo": "Há folhas sem imagem.", "falta_arquivo": True}, item=A, tarefa="minuciosa")
+        self.assertFalse(RT.analise_extra(N.analises_extras[0]))
         self.assertGreater(RT._EXTRAS_ADIADAS["GEREST", A], datetime.now().timestamp() + 3600)
 
     def test_a_vez_da_extra_nao_espera_a_principal(self):
@@ -151,7 +221,27 @@ class AnalisesExtrasTests(unittest.TestCase):
         self.assertEqual(["conta1", "conta2", "agy"], contas())
         with N.usar_tarefa(N.analises_extras[0]):
             self.assertEqual(["conta2"], contas())
-            self.assertEqual(["conta1"], contas(("x", "conta1", None)))   # a própria chamada, ao revalidar
+            self.assertEqual([], contas(("x", "conta1", None)))   # ao repetir, a conta já é de outra análise
+
+    def test_pedido_da_pessoa_vai_para_outra_conta_e_so_divide_sem_opcao(self):
+        self.trocar(piloto, "_POR_IDENT", {"i": {"conta": "conta1", "chave_cota": ("claude", "conta1", None),
+                                                 "previsto": {"janela": 0.0, "semana": 0.0}}})
+        self.trocar(piloto, "contas_com_login", return_value={"conta1", "conta2"})
+        self.trocar(piloto, "leituras_com_login", return_value={})
+        self.trocar(piloto, "_precisa_renovar", return_value=False)
+        self.trocar(piloto, "_ofertas_candidatas", return_value=[
+            ("conta1", "opus", ("claude", "conta1", None)), ("conta2", "opus", ("claude", "conta2", None))])
+        cabe, vistas = {"conta2"}, []
+
+        def escolher(tarefa, *, ofertas, **_):
+            vistas.append({conta for conta, _ in ofertas})
+            return {"ok": bool(vistas[-1] & cabe), "motivo": "", "conta": "conta2", "modelo": "opus"}
+        self.trocar(piloto.seletor, "escolher", side_effect=escolher)
+        self.assertTrue(piloto.consultar("analise", interativo=True)["ok"])
+        self.assertEqual([{"conta2"}], vistas)
+        cabe.clear()
+        self.assertFalse(piloto.consultar("analise", interativo=True)["ok"])
+        self.assertEqual([{"conta2"}, {"conta1", "conta2"}], vistas[1:])
 
 
 class NomeDasContasTests(unittest.TestCase):

@@ -6,6 +6,7 @@ from contextlib import contextmanager
 from datetime import datetime, timedelta
 from uuid import uuid4
 
+import sei_unidades
 from jasei import antigravity as AG
 from jasei import contas_claude as CC
 from jasei import cota_claude as Q
@@ -192,7 +193,7 @@ def _ofertas_candidatas(cfg, tarefa, inventario, restricoes, agora, grupo_exigid
     contas_ok = set(restricoes["contas"]) if restricoes and restricoes.get("contas") is not None else None
     modelos_ok = set(restricoes["modelos"]) if restricoes and restricoes.get("modelos") is not None else None
     extra = N.tarefa_atual() in N.analises_extras
-    em_uso = {item["conta"] for item in _POR_IDENT.values()} if extra else set()
+    em_uso = _contas_em_uso()
     candidatas = []
     for camada in catalogo.camadas_da_tarefa(cfg, tarefa):
         for conta, modelo in catalogo._ofertas_da_camada(cfg, camada, inventario, agora=agora, tarefa=tarefa):
@@ -203,14 +204,20 @@ def _ofertas_candidatas(cfg, tarefa, inventario, restricoes, agora, grupo_exigid
             id_cli = cfg["modelos"][modelo]["id_cli"]
             if modelos_ok is not None and modelo not in modelos_ok and id_cli not in modelos_ok:
                 continue
-            # 24/12/2026 (dono): a análise extra nunca divide a conta com outra em andamento.
-            # shortcut: sem Gemini, porque dois agy no mesmo perfil não foram testados; liberar depois de um ensaio.
-            if extra and grupo_exigido is None and (conta in em_uso or cfg["contas"][conta]["fabricante"] == "gemini"):
+            # 24/12/2026 (dono): a análise paralela nunca divide a conta com outra em andamento.
+            # shortcut: dois agy no mesmo perfil não foram testados; liberar o Gemini depois de um ensaio.
+            gemini = cfg["contas"][conta]["fabricante"] == "gemini"
+            # A repetição (grupo_exigido) já devolveu a própria reserva: a conta em uso ali é de outra análise.
+            if conta in em_uso and (gemini or N.em_paralelo()) or extra and gemini:
                 continue
             chave_g = cotas.chave_grupo(cfg, conta, modelo)
             if grupo_exigido is None or chave_g == grupo_exigido:
                 candidatas.append((conta, modelo, chave_g))
     return candidatas
+
+
+def _contas_em_uso():
+    return {item["conta"] for item in _POR_IDENT.values()}
 
 
 def _reservas_por_grupo():
@@ -429,11 +436,20 @@ def _decidir(tarefa, *, interativo, agora, tamanho, restricoes, reservar,
 
         reservas_g = _reservas_por_grupo()
         with historico.usar_metadados(cfg):
-            d = seletor.escolher(tarefa, interativo=interativo, agora=agora, cfg=cfg, leituras=reconciliadas,
-                                 inventario=inv_efetivo, custo=custo,
-                                 restricoes=restricoes,
-                                 reservas={c: r.copy() for c, r in _RESERVAS.items()}, reservas_grupo=reservas_g,
-                                 ofertas={(conta, modelo) for conta, modelo, _ in candidatas}, contas_problema=problemas)
+            def escolher(ofertas):
+                return seletor.escolher(tarefa, interativo=interativo, agora=agora, cfg=cfg, leituras=reconciliadas,
+                                        inventario=inv_efetivo, custo=custo,
+                                        restricoes=restricoes,
+                                        reservas={c: r.copy() for c, r in _RESERVAS.items()}, reservas_grupo=reservas_g,
+                                        ofertas=ofertas, contas_problema=problemas)
+
+            ofertas = {(conta, modelo) for conta, modelo, _ in candidatas}
+            # 24/12/2026 (dono): prefere uma conta sem análise em andamento; divide só quando não há outra que caiba.
+            em_uso = _contas_em_uso()
+            livres = {oferta for oferta in ofertas if oferta[0] not in em_uso}
+            d = escolher(livres or ofertas)
+            if not d["ok"] and livres and livres != ofertas:
+                d = escolher(ofertas)
             if not d["ok"]:
                 return d
             if not reservar:
@@ -455,6 +471,7 @@ def _decidir(tarefa, *, interativo, agora, tamanho, restricoes, reservar,
         _POR_IDENT[ident] = {
             "conta": conta, "previsto": previsto,
             "chave_cota": chave_cota, "concorrente": concorrente,
+            "vaga": N.tarefa_atual(), "unidade": sei_unidades.ativa(), "desde": time.time(),
         }
         total = _RESERVAS.setdefault(conta, dict.fromkeys(_PERIODOS, 0.0))
         for periodo in _PERIODOS:

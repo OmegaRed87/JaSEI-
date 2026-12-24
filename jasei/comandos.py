@@ -1529,6 +1529,26 @@ def parar_trabalho(identificador=""):
     N.enviar(texto, botoes={"inline_keyboard": [[N.b("⏳ Situação", "go:status")]]})
 
 
+def linhas_contas():
+    """24/12/2026 (dono): cada conta de IA trabalhando agora, com o processo e há quanto tempo."""
+    linhas = []
+    for item in sorted(list(AN.piloto._POR_IDENT.values()), key=lambda i: sei_tokens.ordem_conta(i["conta"])):
+        if not (vaga := item.get("vaga")):
+            continue
+        fundo = RT.FUNDO["chave"] if vaga is N.analise_de_fundo else None
+        if chave := fundo or vaga.chave_analise:
+            o_que = N.modulo_resumo().formatar_numero(chave[1])
+        elif vaga.painel and vaga.painel.item:
+            o_que = vaga.painel.item[2]
+        else:
+            o_que = re.sub(r"^\[[^\]]+\] ", "", vaga.nome) or "pedido"
+        linhas.append(f"• <b>{N.h_(AN.CC.nome(item['conta']))}</b> · {N.h_(o_que)} · {N.h_(item['unidade'])}"
+                      f" · há {N.duracao(time.time() - item['desde'])}")
+    if len(linhas) > 1:
+        linhas.insert(0, f"🤖 <b>{len(linhas)} análises ao mesmo tempo</b>")
+    return linhas
+
+
 def cmd_status(_="", msg_id=None):
     nivel = US.nivel_de(N.chat_atual())
     admin = nivel == "admin"
@@ -1542,7 +1562,9 @@ def cmd_status(_="", msg_id=None):
                     for rotulo, detalhe, _ in trabalhos.values()]
     contas = sorted(AG.EM_USO.copy(), key=sei_tokens.ordem_conta)
     if admin:
-        em_andamento += [f"• {N.h_(AN.CC.nome(conta))} em uso" for conta in contas]
+        trabalhando = linhas_contas()
+        em_andamento += ([""] if len(trabalhando) > 1 else []) + (
+            trabalhando or [f"• {N.h_(AN.CC.nome(conta))} em uso" for conta in contas])
     elif contas:
         em_andamento.append("• Uma análise de IA em andamento")
     linhas = ["⏳ <b>Situação do Já SEI!</b>", "", "📋 <b>O que estou fazendo agora</b>",
@@ -1558,6 +1580,8 @@ def cmd_status(_="", msg_id=None):
         for vaga in N.analises_extras:
             if vaga.ocupada():
                 linhas.insert(-1, vaga.resumo())
+        if N.analise_de_fundo.ocupada() and not RT.FUNDO.get("atual"):
+            linhas.insert(-1, N.analise_de_fundo.resumo())
         if RT.FUNDO.get("atual"):                       # profunda automática fora da fila (não ocupa o robô)
             de_onde = {"virada": "do fim do limite de 5 h", "continua": "das análises aprofundadas em sequência"}.get(
                 RT.FUNDO.get("origem"), "da rotina da noite" if Q.periodo_atual(agora) == "noturna" else "com limite disponível")

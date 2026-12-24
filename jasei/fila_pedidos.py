@@ -124,8 +124,19 @@ def tem_preferencia():
 
 
 def _livre():
+    # 24/12/2026 (dono): a análise de fundo roda em outra conta e não põe ninguém na fila.
     return (reserva is None and not N.tarefa.ocupada() and not N.analise_da_fila.ocupada()
-            and not N.analise_de_fundo.ocupada() and not N.TRAVA_CLAUDE.locked())
+            and not N.TRAVA_CLAUDE.locked())
+
+
+def _abrir_caminho(processos):
+    """O pedido da pessoa passa à frente da análise paralela do mesmo processo; o que ela já leu fica salvo."""
+    from jasei import rotinas as RT
+
+    for vaga in (N.analise_de_fundo, *N.analises_extras):
+        chave = (RT.FUNDO["chave"] if vaga is N.analise_de_fundo else None) or vaga.chave_analise
+        if chave and chave[1] in processos and chave[0] == sei_unidades.ativa():
+            vaga.interromper(local=True, inicio=vaga.inicio)
 
 
 def _soltar():
@@ -177,6 +188,7 @@ def _trabalhar():
                     _medir_espera(pedido, True)
                     _avisar(pedido.chat, f"▶️ Começando seu pedido: {pedido.rotulo}.")
                     if not N.KILL["ativo"]:
+                        _abrir_caminho(pedido.processos)
                         pedido.executar()
         except Exception as erro:
             if N.tarefa.dono is threading.current_thread():
@@ -245,6 +257,7 @@ def pedir(rotulo, funcao, *args, processos=(), chave=None, permissao=None, ao_sa
         try:
             if not N.KILL["ativo"]:
                 _medir_espera(pedido, False)
+                _abrir_caminho(processos)
                 return pedido.executar()
         finally:
             _soltar()

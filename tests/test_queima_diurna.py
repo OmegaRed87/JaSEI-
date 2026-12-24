@@ -255,7 +255,7 @@ class QueimaDiurnaTests(unittest.TestCase):
         vistos = []
 
         def rodada(trabalho, instrucao, painel, decisao, *, manual):
-            self.assertTrue(N.analise_da_fila.ocupada())
+            self.assertTrue(N.analise_de_fundo.ocupada())
             self.assertEqual(decisao["conta"], "conta1")
             vistos.append(list(trabalho.lote()))
             trabalho.iniciar(json.loads((trabalho.rodada / "tentativa.json").read_text()))
@@ -270,7 +270,7 @@ class QueimaDiurnaTests(unittest.TestCase):
         rodar = self.trocar(AN, "_rodar_etapas_minuciosa", side_effect=rodada)
         self.assertTrue(RT.queima_diurna(CONTAS))   # 13/12 (Astra): lote com progresso conta como feito (volta em 20 s)
         rodar.assert_called_once()
-        self.assertFalse(N.analise_da_fila.ocupada())
+        self.assertFalse(N.analise_de_fundo.ocupada())
         trava = RT.trava_processo(NUMERO)
         self.assertTrue(trava.acquire(blocking=False))
         trava.release()
@@ -279,7 +279,7 @@ class QueimaDiurnaTests(unittest.TestCase):
         self.assertEqual(len(manifesto["pendentes"]), 1)
         self.assertTrue(RT.queima_diurna(CONTAS))
         self.assertEqual(vistos[1], manifesto["pendentes"])
-        self.assertFalse(N.analise_da_fila.ocupada())
+        self.assertFalse(N.analise_de_fundo.ocupada())
 
     def test_recusa_pula_candidato_e_avanca_para_outra_caixa_ate_o_prazo(self):
         self.trocar(RT.CM, "unidades_coletadas", return_value=["GEREST", "GERCON"])
@@ -345,8 +345,8 @@ class QueimaDiurnaTests(unittest.TestCase):
         self.trocar(resumo, "gerar_mapa")
         self.trocar(resumo, "relacionados_auto", return_value=[])
         self.trocar(AN, "aviso_roteiro", return_value="")
-        cad = self.trocar(sei_dwg, "preparar", return_value={"total": 1, "lidos": [], "sem_arquivo": ["001"],
-                                                            "falhas": [], "pendentes_tempo": []})
+        cad = self.trocar(sei_dwg, "preparar", return_value={"total": 1, "lidos": ["001"], "sem_arquivo": [],
+                                                            "falhas": [], "pendentes_tempo": [], "incertos": []})
         self.trocar(N, "_recarregar", side_effect=lambda modulo: modulo)
         cortada = AN.subprocess.CompletedProcess([], 0, stdout="CORTADAS: 123")
         subprocesso = self.trocar(AN.subprocess, "run", return_value=cortada)

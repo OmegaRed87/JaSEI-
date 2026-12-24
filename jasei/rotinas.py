@@ -1414,9 +1414,12 @@ def minuciosa_de_fundo(numero, origem="fundo"):
                             lambda: N.KILL["ativo"] or (origem == "continua" and MINUC["parar"])):
         return "parado"
     try:
+        if origem == "fundo":
+            vaga.prazo_claude = _limite_extra().timestamp()
         with N.usar_tarefa(vaga):
             return _minuciosa_de_fundo_com_vaga(numero, origem)
     finally:
+        vaga.prazo_claude = None
         vaga.liberar()
 
 
@@ -1505,16 +1508,21 @@ def _minuciosa_de_fundo_comum(numero, origem):
 
 def triagem_prioritaria(pend, motivo_virada=""):
     """Processos sem análise vêm antes das profundas no fundo, nas viradas e na reta final: um lote de análise
-    padrão (Sonnet), na vaga de tarefas, para que cheguem analisados ao reinício do limite."""
+    padrão (Sonnet), na vaga de fundo, para que cheguem analisados ao reinício do limite."""
     if N.tarefa.ocupada():
         return
+    vaga = N.analise_de_fundo                       # 24/12/2026 (dono): roda junto com os pedidos das pessoas
     qtd = min(pend, N.LOTE_ANALISE)
     N.ATUAL.chat = N.CHAT_ID
     N.evento("cota", etapa="triagem_prioritaria", pendentes=pend, motivo=(motivo_virada or "fundo")[:160])
-    if not N.tarefa.ocupar(f"análise de {N.plural(qtd, 'processo')} sem análise"):
+    if not vaga.ocupar(f"análise de {N.plural(qtd, 'processo')} sem análise"):
         return False
-    N.tarefa.grupo = "fundo"                        # 23/12/2026: cede a vez aos pedidos das pessoas entre um processo e outro
-    AN.analisar_caixa_em_lotes(lotes_max=1, lote=qtd, pular_novidades=True, planilha=False)
+    vaga.prazo_claude = _limite_extra().timestamp()
+    try:
+        with N.usar_tarefa(vaga):
+            AN.analisar_caixa_em_lotes(lotes_max=1, lote=qtd, pular_novidades=True, planilha=False)
+    finally:
+        vaga.prazo_claude = None
     return True
 
 
@@ -1676,17 +1684,16 @@ def _analisar_na_queima(unidade, numero, comando, restricoes):
 
 
 def queima_diurna(contas):
-    # 13/12/2026 (dono): só uma análise local por passagem, na vaga que cede a pedidos dos servidores.
+    # 13/12/2026 (dono): só uma análise local por passagem. 24/12: na vaga de fundo, que não segura os pedidos.
     alvo = _alvo_da_queima_diurna()
     if not alvo:
         return False
     unidade, numero, comando = alvo
     restricoes = {"contas": list(contas), "queima_diurna": True}
-    vaga = N.analise_da_fila
+    vaga = N.analise_de_fundo
     with sei_unidades.usar(unidade), N.usar_tarefa(vaga):
         with FP.trava:
-            if (N.tarefa.ocupada() or N.analise_de_fundo.ocupada()
-                    or not vaga.ocupar(f"análise de {numero}")):
+            if N.tarefa.ocupada() or not vaga.ocupar(f"análise de {numero}"):
                 return False
         prazo_anterior = vaga.prazo_claude
         try:
@@ -1753,6 +1760,22 @@ _EXTRAS = {"fechadas": False, "feitas": 0}
 _EXTRAS_ADIADAS = {}                            # (unidade, número) -> até quando não tentar de novo
 
 
+def _limite_extra():
+    """Fim da rotina, à noite; de dia, a abertura da próxima."""
+    return AN.fim_da_noite() if ROTINA.get("em_curso") else Q.proxima(N.ROTINA_HORA, datetime.now())
+
+
+def _pode_extra(vaga):
+    if (not N.ANALISE_ATIVA or N.KILL["ativo"] or MINUC["ativa"] or _EXTRAS["fechadas"]
+            or _memoria_livre_mb() < N.ANALISES_EXTRAS_MEMORIA_MB):
+        return False
+    if ROTINA.get("em_curso"):
+        ultima = vaga is N.analises_extras[-1]     # a análise de fundo que veio do dia ainda conta entre as cinco
+        return AN.dentro_da_rotina(margem_min=5) and not (ultima and N.analise_de_fundo.ocupada())
+    return (N.analises_extras.index(vaga) < N.ANALISES_EXTRAS_DIA and time.time() >= CM.fundo_pausado_ate()
+            and not (espera_rotina_ativa(ROTINA.get("espera_ia")) and AN.dentro_da_rotina()))
+
+
 def _alvo_extra():
     """Próximo aprofundamento que não disputa processo com a rotina nem está na caixa em varredura."""
     with _ALVO_EXTRA_TRAVA:
@@ -1767,8 +1790,8 @@ def _alvo_extra():
                 if unidade not in filas:
                     filas[unidade] = {so_digitos(n) for n in AN.ler_fila_da_noite()}
                 if so_digitos(numero) not in filas[unidade] and AN.pasta_em_caixa(numero):
-                    # uma vez por noite, inclusive se falhar; as outras vagas escolhem o próximo
-                    _EXTRAS_ADIADAS[unidade, numero] = AN.fim_da_noite().timestamp()
+                    # uma vez por período, inclusive se falhar; as outras vagas escolhem o próximo
+                    _EXTRAS_ADIADAS[unidade, numero] = _limite_extra().timestamp()
                     return unidade, numero
     return None
 
@@ -1781,12 +1804,12 @@ def aguardar_analises_extras():
     return _EXTRAS["feitas"]
 
 
-def analise_extra_da_noite(vaga):
-    """24/12/2026 (dono): um aprofundamento ao mesmo tempo que a análise principal, em outra conta. Devolve se avançou."""
-    if not (N.ANALISE_ATIVA and ROTINA.get("em_curso") and not _EXTRAS["fechadas"] and not N.KILL["ativo"]
-            and AN.dentro_da_rotina(margem_min=5) and not MINUC["ativa"]
-            and _memoria_livre_mb() >= N.ANALISES_EXTRAS_MEMORIA_MB):
+def analise_extra(vaga):
+    """24/12/2026 (dono): um aprofundamento ao mesmo tempo que os outros, em outra conta, de noite e de dia.
+    Devolve se avançou."""
+    if not _pode_extra(vaga):
         return False
+    na_rotina = bool(ROTINA.get("em_curso"))
     alvo = _alvo_extra()
     if not alvo:
         return False
@@ -1802,11 +1825,11 @@ def analise_extra_da_noite(vaga):
             if not vaga.ocupar(f"análise de {numero}"):    # há pedido de alguém esperando
                 _EXTRAS_ADIADAS.pop(alvo, None)
                 return False
-            vaga.grupo = "rotina"                  # parar a rotina para também esta
-            vaga.prazo_claude = AN.fim_da_noite().timestamp()
+            vaga.grupo = "rotina" if na_rotina else "fundo"   # parar a rotina para também a extra da noite
+            vaga.prazo_claude = _limite_extra().timestamp()
             AN.PROFUNDA_AUTO.ativa = True
             try:
-                if not ROTINA.get("em_curso") or _EXTRAS["fechadas"]:
+                if bool(ROTINA.get("em_curso")) != na_rotina or _EXTRAS["fechadas"]:
                     return False
                 ok, erro = AN.analisar_processo_agora(numero, comando="analisar-minucioso.md", processo_travado=True)
             except AN.EsperaIA as recusa:
@@ -1816,9 +1839,9 @@ def analise_extra_da_noite(vaga):
                 vaga.prazo_claude = None
                 vaga.liberar()
             espera = isinstance(erro, AN.EsperaIA)
-            if erro == "parcial" or espera and erro.espera_ate:   # sem horário: falta arquivo, fica para a principal
+            if erro == "parcial" or espera and not erro.falta_arquivo:   # falta arquivo: fica para a principal
                 _EXTRAS_ADIADAS[alvo] = time.time() + 1800
-            if ok:
+            if ok and na_rotina:
                 _EXTRAS["feitas"] += 1
             N.evento("analise_extra", processo=numero, vaga=N.analises_extras.index(vaga) + 1,
                      resultado="ok" if ok else "espera" if espera else "parcial" if erro == "parcial" else "erro")
@@ -1833,7 +1856,7 @@ def laco_analise_extra(vaga):
     while True:
         avancou = False
         try:
-            avancou = analise_extra_da_noite(vaga)
+            avancou = analise_extra(vaga)
         except Exception as erro:
             N.evento("erro", onde="laco_analise_extra", erro=repr(erro)[:300])
         time.sleep(5 if avancou else 60)
@@ -1864,12 +1887,17 @@ def _fundo_pelo_piloto(falhas):
                     return
     recusas = []
     for unidade, numero in candidatos_minuciosa():
-        if falhas.get((unidade, numero), 0) >= 2:
+        if falhas.get((unidade, numero), 0) >= 2 or falhas.get(("_falta_arquivo_ate", unidade, numero), 0) > time.time():
             continue
         with sei_unidades.usar(unidade):
+            if trava_processo(numero).locked():     # uma análise extra ou o pedido de alguém está com ele
+                continue
             res = minuciosa_de_fundo(numero, origem)
-        if isinstance(res, AN.EsperaIA):
+        if isinstance(res, AN.EsperaIA) and not res.falta_arquivo:
             recusas.append(res)
+            continue
+        if isinstance(res, AN.EsperaIA):            # falta arquivo na coleta: fica para a rotina da noite
+            falhas["_falta_arquivo_ate", unidade, numero] = Q.proxima(N.ROTINA_HORA, datetime.now()).timestamp()
             continue
         if res == "pulado":
             falhas[unidade, numero] = 2
@@ -1955,6 +1983,8 @@ def _minuciosa_continua():
             inicio_p = time.time()
             with sei_unidades.usar(unidade):
                 res = minuciosa_de_fundo(numero, origem="continua")
+            if isinstance(res, AN.EsperaIA) and res.falta_arquivo:
+                res = "pulado"                       # falta arquivo na coleta: fica para a rotina da noite
             if isinstance(res, AN.EsperaIA):
                 recusas[candidato] = res
                 if espera:
@@ -3686,7 +3716,7 @@ def _reservar_manutencao(estado):
         if len(partes) != 2 or partes[0] != str(os.getpid()):
             return
         with FP.trava, N.tarefa.trava, N.analise_da_fila.trava, N.analise_de_fundo.trava:
-            livre = (FP._livre() and not any(vaga.ocupada() for vaga in N.analises_extras) and not FP.pendentes and not ROTINA.get("em_curso")
+            livre = (FP._livre() and not any(vaga.ocupada() for vaga in (N.analise_de_fundo, *N.analises_extras)) and not FP.pendentes and not ROTINA.get("em_curso")
                      and not ROTINA.get("recuperacao_em_curso") and not MINUC.get("ativa"))
             N._gravar_json_atomico(estado / "_manutencao.json", {"senha": partes[1], "livre": livre})
             if livre:
