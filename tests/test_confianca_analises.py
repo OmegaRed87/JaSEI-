@@ -133,8 +133,8 @@ class ConfiancaAnalisesTests(unittest.TestCase):
         self.assertEqual(v["_leitura"], "parcial")
         self.assertIn("🎯 Confiança da análise: 🔴⚪⚪ baixa\n📖 Leitura: parcial", R.linha_da_lista(v))
         self.assertIn("Confiança baixa: confira antes de usar</i>\n📖 Leitura: parcial", cartao)
-        self.assertEqual(R.leitura_de({"profundidade": "triagem"}), "só a triagem")
-        self.assertEqual(R.leitura_de({"confianca": "baixa — triagem"}), "só a triagem")
+        self.assertEqual(R.leitura_de({"profundidade": "triagem"}), "análise geral pendente")
+        self.assertEqual(R.leitura_de({"confianca": "baixa — triagem"}), "análise geral pendente")
         self.assertEqual(R.leitura_de({"profundidade": "minuciosa parcial"}), "parcial")
         self.assertEqual(R.leitura_de({"profundidade": "completa",
                                       "cobertura": {"pranchas_total": 2, "pranchas_conferidas": 1}}), "parcial")

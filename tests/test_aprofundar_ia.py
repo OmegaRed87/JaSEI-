@@ -120,5 +120,5 @@ class AprofundarIATests(unittest.TestCase):
                                (dict(motor="agy", modelo="Claude Sonnet (Thinking)", esforco=None), "Gemini 1 · Claude Sonnet (Thinking)")):
             with patch.object(sei_resumo, "carregar", return_value=(self.raiz, reg, dict(gravada, **campos), "")):
                 texto = sei_resumo.cartao_processo(NUMERO)["texto"]
-            tipo = "aprofundada"
+            tipo = "detalhada"
             self.assertIn(f"Tipo de análise:</b> {tipo} ({rotulo}) · 04/12", texto)

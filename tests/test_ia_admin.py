@@ -71,6 +71,21 @@ class AdminIATests(unittest.TestCase):
 
     @patch.multiple("jasei.nucleo", ROTINA_DIAS=(6, 0, 1, 2, 3), ROTINA_FERIADOS=False)   # calendário antigo (dom–qui)
 
+    def test_situacao_mostra_uso_e_viradas_em_linhas_proprias(self):
+        from jasei import cota_claude as Q
+
+        def uso(janela, semana):
+            return {"janela": janela, "janela_vira": AGORA + timedelta(hours=2), "semana": semana,
+                    "semana_vira": AGORA + timedelta(days=2), "valida": True}
+
+        with patch.object(cotas, "leituras", return_value={"conta1": uso(.34, .11), "conta2": uso(.5, .49), "conta3": uso(.89, .9)}):
+            linhas = [N.sem_tags(l) for l in Q.linhas_uso_por_conta(AGORA)]
+        i = linhas.index("Claude 1")
+        self.assertEqual(["🟢 34% 5 horas / 🟢 11% semana", "🕒 16:00 / 10/12 14:00", ""], linhas[i + 1:i + 4])
+        self.assertIn("🟡 50% 5 horas / 🟢 49% semana", linhas)
+        self.assertIn("🟡 89% 5 horas / 🔴 90% semana", linhas)
+        self.assertTrue(any("sem leitura" in l for l in linhas))
+
     def test_quadro_com_as_7_contas_mostrando_pct_e_virada(self):
         leituras_sim = {}
         for idx, conta in enumerate(("conta1", "conta2", "conta3", "agy", "agy2", "codex", "codex2")):

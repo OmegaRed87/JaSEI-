@@ -108,8 +108,8 @@ class DoQueSeTrata(unittest.TestCase):
     def test_linha_por_contexto(self):
         prof = [{"tipo": "minuciosa"}]
         self.assertEqual(Q._do_que_se_trata("AUTOMÁTICA", prof),
-                         "🔬 Análise aprofundada automática (não é pedido de ninguém)")
-        self.assertIn("triagem", Q._do_que_se_trata("AUTOMÁTICA", [{"tipo": "triagem"}, {"tipo": "minuciosa"}]))
+                         "🔬 Análise detalhada automática (não é pedido de ninguém)")
+        self.assertIn("análise geral", Q._do_que_se_trata("AUTOMÁTICA", [{"tipo": "triagem"}, {"tipo": "minuciosa"}]))
         self.assertTrue(Q._do_que_se_trata("ROTINA NOTURNA", [{"tipo": "analise"}]).startswith("🌙 Rotina da noite"))
         self.assertTrue(Q._do_que_se_trata("PEDIDO DE MARIA", [{"tipo": "pergunta"}]).startswith("🙋"))
         self.assertEqual(Q._do_que_se_trata("DIÁRIO OFICIAL", [{"tipo": "dom"}]), "")

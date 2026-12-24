@@ -9,8 +9,8 @@ from jasei.ia import catalogo, cotas
 from sei_resumo import formatar_numero
 from sei_texto import so_digitos
 
-TIPOS = {"triagem": "triagem", "completa": "completa", "minuciosa": "aprofundada",
-         "aprofundada": "aprofundada", "continuação": "continuação", "caixa": "análise da caixa"}
+TIPOS = {"triagem": "geral", "completa": "geral", "minuciosa": "detalhada",
+         "aprofundada": "detalhada", "continuação": "continuação", "caixa": "análise da caixa"}
 RESULTADOS = {"ok": "✅", "parcial": "🟡", "erro": "❌", "indefinido": "❔"}
 RESULTADOS_PROCESSO = {"analise_noite", "analise_processo"}
 FUNDOS = {"minuciosa_fundo", "minuciosa_continua", "minuciosa_virada"}
@@ -83,13 +83,13 @@ def _resultado(e):
 
 
 FINALIDADES = {
-    "analise": "🧠 Análises", "triagem": "📥 Triagens de entrada",
+    "analise": "🧠 Análises gerais", "triagem": "🧠 Análises gerais",
     "pergunta": "💬 Pergunte", "pensar": "💬 Pensar junto", "dom": "📰 Diário Oficial",
     "redacao": "📝 Redação de documentos", "revisao": "🔎 Revisões",
     "conferencia": "📐 Conferências",
     "janela": "⏳ Início do período de 5 h", "melhoria": "🔎 Avaliação e melhorias",
     "leitura_plano": "📋 Consulta aos limites de uso", "pedido_curto": "📝 Pedidos curtos",
-    "contexto": "🔗 Contexto de relacionados", "medicao": "📏 Medições", "minuciosa": "🔬 Análises aprofundadas",
+    "contexto": "🔗 Contexto de relacionados", "medicao": "📏 Medições", "minuciosa": "🔬 Análises detalhadas",
     "orcamento": "📐 Sugestões de orçamento", "parecer_pensar": "💬 Pareceres do Pensar junto",
     "outros": "Outros",
 }

@@ -102,9 +102,9 @@ class TriagemInicialTests(unittest.TestCase):
                     patch.object(sei_bot.AN, "analisar_processo_agora", side_effect=analisar) as executar:
                 linhas, triados = sei_bot.AN.triagem_inicial(["1", "2", "3"])
             self.assertEqual(executar.call_args.args[0], "1")
-            self.assertEqual(executar.call_args.kwargs["comando"], "triar-processo.md")
+            self.assertEqual(executar.call_args.kwargs["comando"], "analisar-processo.md")
             self.assertEqual(["1"], triados)
-            self.assertIn("triagem inicial de 1 processo", linhas[0])
+            self.assertIn("análise geral de 1 processo", linhas[0])
             self.assertEqual(json.dumps(cartao()), (pastas["2"] / "analise.json").read_text(encoding="utf-8"))
 
     def test_sem_cota_avisa_e_nao_quebra(self):

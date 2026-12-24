@@ -112,7 +112,7 @@ def _queda_perguntar(qid):
         f"⚠️ <b>A internet caiu no meio das análises</b>\n\nCaiu às {desde:%H:%M} e voltou às "
         f"{voltou:%H:%M}. Estas tarefas pararam e esperam a sua decisão:\n{lista}\n\n"
         "O que já foi gravado ficou salvo. A análise da caixa continua nos processos que faltam; uma análise "
-        "aprofundada interrompida recomeça aquele processo.\n\n"
+        "detalhada interrompida recomeça aquele processo.\n\n"
         "Continuo de onde parei?"
         + (f" Sem resposta em {CONEXAO_AUTO_MIN} min, continuo sozinho." if CONEXAO_AUTO_MIN else ""),
         html=True, chat=N.CHAT_ID,
@@ -156,8 +156,8 @@ ROTINA = {"em_curso": False, "ultima": "", "etapa": "", "inicio": ""}
 ROTINA_TRAVA = threading.RLock()
 RETOMANDO_IA = threading.Lock()
 ETAPAS_ROTINA = {"varredura": "1. varredura completa das caixas", "analise": "2. análise dos processos novos e alterados",
-                 "saidas": "3. conferência das saídas", "profundas": "4. análises aprofundadas",
-                 "triagens_antigas": "5. triagens antigas", "pontos": "6. conferência dos pontos"}
+                 "saidas": "3. conferência das saídas", "profundas": "4. análises detalhadas",
+                 "triagens_antigas": "5. análises gerais pendentes", "pontos": "6. conferência dos pontos"}
 RETOMADA = {"id": 0, "msg": None, "escolhido": False}
 
 
@@ -450,13 +450,13 @@ def trava_campos_da_analise(numero):
 def _status_minuc():
     if not MINUC["ativa"]:
         return ""
-    return (f"🔬 Análises aprofundadas em sequência: {N.plural(MINUC['feitos'], 'feita')}, {MINUC['fila']} na fila"
+    return (f"🔬 Análises detalhadas em sequência: {N.plural(MINUC['feitos'], 'feita')}, {MINUC['fila']} na fila"
             + (f" · agora: {MINUC['atual']}" if MINUC["atual"] else "")
             + (f"\n   {MINUC['situacao']}" if MINUC["situacao"] else ""))
 
 
 def _painel_minuc(final=False):
-    texto = ("🔬 <b>Análises aprofundadas em sequência</b>\n" + ("🏁 Terminou" if final else "▶️ Em andamento") + "\n\n"
+    texto = ("🔬 <b>Análises detalhadas em sequência</b>\n" + ("🏁 Terminou" if final else "▶️ Em andamento") + "\n\n"
              f"✅ {N.plural(MINUC['feitos'], 'feita')}\n❌ {MINUC['falhas']} com erro\n⏳ {MINUC['fila']} na fila\n"
              + (f"\n🔎 Agora: {MINUC['atual']}\n" if MINUC["atual"] and not final else "")
              + (f"💬 {MINUC['situacao']}\n" if MINUC["situacao"] and not final else "")
@@ -1093,7 +1093,7 @@ class EtapasMinuciosa:
         return achados
 
     def diario(self, confirmados):
-        linhas = ["# Pranchas conferidas na análise aprofundada"]
+        linhas = ["# Pranchas conferidas na análise detalhada"]
         for chave, dado in confirmados.items():
             item = self.itens[chave]
             if "folha" in item:
@@ -1386,7 +1386,7 @@ def resultado_minuciosa(vigente, numero, estado, ids, codigo, *, interrompida=Fa
         raise
     invalidar_fila_profundas()
     if sem_avanco >= CONTINUACOES_SEM_AVANCO:
-        N.enviar(f"⚠️ A análise aprofundada de {numero} parou parcial: {sem_avanco} rodadas seguidas sem reduzir as pendências "
+        N.enviar(f"⚠️ A análise detalhada de {numero} parou parcial: {sem_avanco} rodadas seguidas sem reduzir as pendências "
                  f"({continuada} continuações ao todo).", chat=N.CHAT_ID)
     return "parcial"
 
@@ -1399,7 +1399,7 @@ def minuciosa_de_fundo(numero, origem="fundo"):
     """Uma análise profunda fora da fila de tarefas (não ocupa o robô). Confere antes se o processo ainda
     precisa dela. Devolve "ok", "limite", "pulado" ou "erro"."""
     vaga = N.analise_de_fundo
-    if not FP.aguardar_vaga(vaga, "análise aprofundada automática",
+    if not FP.aguardar_vaga(vaga, "análise detalhada automática",
                             lambda: N.KILL["ativo"] or (origem == "continua" and MINUC["parar"])):
         return "parado"
     try:
@@ -1437,7 +1437,7 @@ def _minuciosa_de_fundo_com_vaga(numero, origem):
                 if res != "conexao":
                     return res
                 opcoes = {"parar": lambda: MINUC["parar"]} if origem == "continua" else {}
-                if not aguardar_conexao(f"análise aprofundada de {numero}", **opcoes):
+                if not aguardar_conexao(f"análise detalhada de {numero}", **opcoes):
                     if origem == "continua" and N.tarefa_atual().parada_local and not MINUC["parar"]:
                         return "pulado"
                     return "parado"               # a queda conta como parada, não como falha
@@ -1921,7 +1921,7 @@ def minuciosa_continua():
     (bloqueado_ate) ou, se o Claude responder que o limite acabou, ROTINA_ESPERA_LIMITE_MIN antes de tentar de novo.
     A fila é recalculada a cada processo (nada é refeito). Para com ⏹️ ou quando não houver mais o que aprofundar."""
     if not MINUC_TRAVA.acquire(blocking=False):
-        N.enviar("🔬 As análises aprofundadas em sequência já estão rodando.", chat=N.CHAT_ID)
+        N.enviar("🔬 As análises detalhadas em sequência já estão rodando.", chat=N.CHAT_ID)
         return
     try:
         return _minuciosa_continua()
@@ -1934,7 +1934,7 @@ def _minuciosa_continua():
         N.enviar(Q.explicar_claude(-3, CM.TRAVADO), html=True, chat=N.CHAT_ID)
         return
     N.ATUAL.chat = N.CHAT_ID
-    painel = N.Painel("Análises aprofundadas em sequência", "🔬")
+    painel = N.Painel("Análises detalhadas em sequência", "🔬")
     with FUNDO_ESTADO:
         MINUC.update(ativa=True, parar=False, feitos=0, falhas=0, atual="", situacao="", inicio=time.time(),
                      msg=None, painel=painel)
@@ -1990,7 +1990,7 @@ def _minuciosa_continua():
             corte = AN.corte_de_memoria(inicio_p) if res in ("erro", "erro_vazio") and not MINUC["parar"] else None
             if corte and falhas.get(candidato, 0) > -AN.TENTATIVAS_MEMORIA:   # 2026-11-14.4: não é falha do processo
                 falhas[candidato] = falhas.get(candidato, 0) - 1
-                if not AN.aguardar_memoria(corte, nome=f"análise aprofundada de {numero}",
+                if not AN.aguardar_memoria(corte, nome=f"análise detalhada de {numero}",
                                            parar=lambda: MINUC["parar"]):
                     break
                 continue
@@ -2015,7 +2015,7 @@ def _minuciosa_continua():
                 vazias += 1                       # não conta contra o processo: o problema é do ambiente
                 if vazias >= DISJUNTOR_FALHAS:
                     N.evento("minuciosa_continua", etapa="disjuntor", falhas=vazias)
-                    N.enviar(f"⚠️ <b>Análises aprofundadas em sequência paradas</b>: {DISJUNTOR_FALHAS} tentativas seguidas sem resultado.\n"
+                    N.enviar(f"⚠️ <b>Análises detalhadas em sequência paradas</b>: {DISJUNTOR_FALHAS} tentativas seguidas sem resultado.\n"
                            f"Confira o registro e peça de novo com /profunda.\nÚltimo erro: <code>{N.h_(FUNDO.get('ultimo_erro', '')[:250])}</code>",
                            chat=N.CHAT_ID, html=True)
                     break
@@ -2026,7 +2026,7 @@ def _minuciosa_continua():
             MINUC["atual"] = ""
     except Exception as e:
         N.evento("erro", onde="minuciosa_continua", erro="falha_minuciosa")
-        N.enviar(f"⚠️ As análises aprofundadas em sequência pararam por erro. Peça de novo com /profunda.\n{e}", chat=N.CHAT_ID)
+        N.enviar(f"⚠️ As análises detalhadas em sequência pararam por erro. Peça de novo com /profunda.\n{e}", chat=N.CHAT_ID)
     finally:
         with FUNDO_ESTADO:
             MINUC.update(ativa=False, atual="", situacao="")
@@ -2039,7 +2039,7 @@ def _minuciosa_continua():
             MINUC.pop("painel", None)
             N.PAINEIS.pop(painel.id, None)
         N.evento("minuciosa_continua", etapa="fim", feitos=MINUC["feitos"], falhas=MINUC["falhas"])
-        N.enviar(f"🔬 Análises aprofundadas em sequência {'paradas' if MINUC['parar'] else 'concluídas'}: "
+        N.enviar(f"🔬 Análises detalhadas em sequência {'paradas' if MINUC['parar'] else 'concluídas'}: "
                f"{N.plural(MINUC['feitos'], 'processo analisado', 'processos analisados')}"
                + (f", {MINUC['falhas']} com erro" if MINUC["falhas"] else "") + ".",
                chat=N.CHAT_ID, botoes={"inline_keyboard": [[N.b("📥 Caixa", "go:caixa"), N.b("🏠 Início", "aj:inicio")]]})
@@ -2064,9 +2064,9 @@ def interromper_minuciosa(painel=None):
 
 def parar_minuciosa():
     if interromper_minuciosa():
-        N.enviar("🛑 Parando as análises aprofundadas em sequência. O que já foi feito fica salvo.")
+        N.enviar("🛑 Parando as análises detalhadas em sequência. O que já foi feito fica salvo.")
     else:
-        N.enviar("ℹ️ As análises aprofundadas em sequência não estão rodando; nada a parar.")
+        N.enviar("ℹ️ As análises detalhadas em sequência não estão rodando; nada a parar.")
 
 
 # 2026-12-04.11 (dono): a profunda avulsa tem seu próprio processo e o pedido vale só para ele.
@@ -2335,12 +2335,17 @@ def _chave_candidato_profunda(pasta, recente, corrigidos, profundas, interrompid
         profundidade in ("triagem", "minuciosa") and bool(projeto_novo(reg_recente, profundas)))
     if (profunda or digitos in interrompidas) and not volta:
         return None
-    # 13/12/2026 (dono): "aprofundar todos quando possível": só o estoque de antigas fica fora (acima)
     if not volta and (a.get("economica") or AN.somente_registros_distribuicao(a)):
         return None
-    grupo, prazo, dias = AN.chave_fila(a, reg_recente)
-    tecnica = a.get("classificacao") in N.CLASSES_PROFUNDA_AUTO
-    return (grupo, not tecnica, prazo, dias), reg["numero"]
+    # 24/12/2026 (dono): sozinha, a detalhada roda só nas classes técnicas; nas outras, pelo botão do cartão.
+    if a.get("classificacao") not in N.CLASSES_PROFUNDA_AUTO:
+        manifesto = AN.etapas.ler(numero, TAREFA_MINUCIOSA) if estado == "continuar" else None
+        # só preparada: a IA recusou por falta de conta antes de ler qualquer documento
+        so_preparada = (manifesto and "concluidos" in manifesto and not manifesto["concluidos"]
+                        and profundidade != "minuciosa parcial")
+        if not volta or so_preparada and digitos not in corrigidos and not projeto_novo(reg_recente, profundas):
+            return None
+    return AN.chave_fila(a, reg_recente), reg["numero"]
 
 
 def _candidatos_da_unidade(*, com_chave=False, em_andamento=None, incluir_em_curso=False):
@@ -2427,7 +2432,7 @@ def evento_falha_item_noite(etapa, numero, erro, **dados):
 
 def aprofundar_ate_o_fim(painel):
     """Analisa os candidatos desta passagem até o fim do horário ou da fila."""
-    feitos, motivo = 0, "não há mais processos para a análise aprofundada"
+    feitos, motivo = 0, "não há mais processos para a análise detalhada"
     recusas, coube = [], False
     fila = candidatos_minuciosa()
     total = len(fila)
@@ -2440,7 +2445,7 @@ def aprofundar_ate_o_fim(painel):
             break
         try:
             with sei_unidades.usar(unidade):
-                painel.atualizar(None, etapa=f"Análise aprofundada: {numero} ({feitos + 1}ª desta noite)…",
+                painel.atualizar(None, etapa=f"Análise detalhada: {numero} ({feitos + 1}ª desta noite)…",
                                  detalhe=f"até as {N.ROTINA_FIM} · {total - i} na fila", forcar=True)
                 inicio = time.time()
                 if trava_processo(numero).locked():
@@ -2460,7 +2465,7 @@ def aprofundar_ate_o_fim(painel):
                                                               processo_travado=True)
                         corte = (None if ok or isinstance(erro, AN.EsperaIA) or erro == "parcial" or N.tarefa.parar
                                  else AN.corte_de_memoria(inicio))
-                        if corte and AN.aguardar_memoria(corte, painel, f"análise aprofundada de {numero}"):
+                        if corte and AN.aguardar_memoria(corte, painel, f"análise detalhada de {numero}"):
                             ok, erro = AN.analisar_processo_agora(numero, painel, comando="analisar-minucioso.md",
                                                                   processo_travado=True)
                     except AN.EsperaIA as recusa:
@@ -2514,7 +2519,7 @@ def analisar_triagens_antigas():
     if espera := AN.checar_cota_fila("triagens_antigas", itens):
         pausar_rotina_ia(espera)
         return
-    painel = N.Painel("Rotina da noite · triagens antigas", "🌙")
+    painel = N.Painel("Rotina da noite · análises gerais pendentes", "🌙")
     N.tarefa.painel = painel
     feitos = 0
 
@@ -2536,7 +2541,7 @@ def analisar_triagens_antigas():
                             or not AN.pasta_em_caixa(numero) or AN._fila_noite_validada(numero, inscricao)):
                         continue
                     gravar_rotina(ultima_caixa_triagem_antiga=unidade)
-                    painel.atualizar(None, etapa="Analisando triagens antigas", detalhe=f"{unidade} · {numero}",
+                    painel.atualizar(None, etapa="Fazendo as análises gerais pendentes", detalhe=f"{unidade} · {numero}",
                                      forcar=True)
                     fila_anterior = getattr(N.ATUAL, "fila_da_noite", False)
                     N.ATUAL.fila_da_noite = True
@@ -2560,7 +2565,7 @@ def analisar_triagens_antigas():
                 evento_falha_item_noite("triagens_antigas", numero, falha)
             finally:
                 N.tarefa.consumir_parada_local()
-    painel.concluir(f"Análises de triagens antigas concluídas: {feitos}.")
+    painel.concluir(f"Análises gerais pendentes concluídas: {feitos}.")
 
 
 def ocupar_na_rotina(nome):
@@ -2632,8 +2637,8 @@ def _rotina_noturna():
            f"1. Varredura completa na ordem {' → '.join(CM.unidades_da_rotina())}, uma caixa por vez.\n"
            "2. Analiso cada caixa enquanto leio a próxima. Incluo novidades, pendências do dia e processos sem análise.\n"
            "3. Conferência dos processos que saíram da caixa\n"
-           "4. Análises aprofundadas\n"
-           "5. Análise dos processos antigos que só passaram pela triagem inicial, alternando as caixas\n"
+           "4. Análises detalhadas\n"
+           "5. Análises gerais pendentes dos processos antigos, alternando as caixas\n"
            "6. Conferência dos pontos levantados no Pensar junto\n"
            "7. Autodiagnóstico e limpeza de arquivos (resultado no resumo final)\n\n"
            + texto_limites, html=True)
@@ -2856,8 +2861,8 @@ def eventos_da_noite(inicio, fim, arq=None, *, anteriores=None):
     return eventos
 
 
-TIPOS_RESUMO_NOITE = {"triagem": "Triagem", "completa": "Análise completa",
-                      "aprofundada": "Análise aprofundada", "continuação": "Continuação"}
+TIPOS_RESUMO_NOITE = {"completa": "Análise geral",
+                      "aprofundada": "Análise detalhada", "continuação": "Continuação"}
 
 
 def _partes_resumo_noite(blocos):
@@ -2883,7 +2888,7 @@ def montar_resumo_noite(inicio, fim, eventos, registro, uso_inicio, *, saidas, p
     if not analises:  # rotina iniciada antes da atualização
         analises = [{**e, "analise": "aprofundada"} for e in eventos_rotina
                     if e.get("tipo") == "rotina" and e.get("etapa") == "minuciosa" and e.get("processo")]
-    totais = Counter(e.get("analise") for e in analises)
+    totais = Counter("completa" if e.get("analise") == "triagem" else e.get("analise") for e in analises)
     resultados = Counter(e.get("resultado") for e in analises)
     instrumentada = any(e.get("tipo") == "rotina" and e.get("etapa") == "inicio" and e.get("resumo_por_conta")
                         for e in eventos_rotina)
@@ -2896,7 +2901,7 @@ def montar_resumo_noite(inicio, fim, eventos, registro, uso_inicio, *, saidas, p
     antigas = Counter(e["unidade"] for e in eventos_rotina if e.get("tipo") == "rotina"
                       and e.get("etapa") == "triagem_antiga_concluida" and e.get("unidade"))
     if antigas:
-        cab += ["", "Triagens antigas concluídas por unidade",
+        cab += ["", "Análises gerais pendentes concluídas por unidade",
                 *(f"• {N.esc(unidade)}: {qtd}" for unidade, qtd in sorted(antigas.items()))]
     cab += ["", f"📤 Saídas conferidas: {saidas}", f"⚠️ Com ponto de atenção: {problemas}",
             f"⏳ Na fila para as próximas noites: {fila}"]
@@ -2983,7 +2988,7 @@ def rotina_continuar(pular_saidas=False, *, da_fila=False, pular_profundas=False
         if N.tarefa_interrompida() or not ROTINA.get("em_curso"):
             return
         if not pular_profundas:
-            painel = N.Painel("Rotina da noite · análises aprofundadas", "🔬")
+            painel = N.Painel("Rotina da noite · análises detalhadas", "🔬")
             N.tarefa.painel = painel
             gravar_rotina(etapa="profundas")
             N.evento("rotina", etapa="minuciosas")
@@ -2997,11 +3002,11 @@ def rotina_continuar(pular_saidas=False, *, da_fila=False, pular_profundas=False
             parada_local = N.tarefa.consumir_parada_local()
             if parada_local or N.tarefa_interrompida() or not ROTINA.get("em_curso"):
                 if painel.msg or parada_local:
-                    painel.concluir("Análises aprofundadas interrompidas.", "🛑")
+                    painel.concluir("Análises detalhadas interrompidas.", "🛑")
                 if not parada_local:
                     return
             else:
-                painel.concluir(f"{N.plural(minuc, 'análise aprofundada feita', 'análises aprofundadas feitas')}; "
+                painel.concluir(f"{N.plural(minuc, 'análise detalhada feita', 'análises detalhadas feitas')}; "
                                 f"{max(total - minuc, 0)} na fila para as próximas noites.{aviso}")
             _repescar_sem_ia()
             gravar_rotina(progresso_profundas=[minuc, total])
@@ -3239,9 +3244,9 @@ def _conferencia_leve_unidade(sigla, hm, tentativa=1):
                 N.evento("erro", onde="guardar_para_a_noite", unidade=sigla,
                          pendentes=faltam, erro=erro_inscricao)
             if N.TRIAGEM_NA_LEVE and not N.tarefa.parar:                    # 2026-11-12.4: quem chegou sem análise ganha a triagem inicial já
-                painel.atualizar(0.7, etapa="🧠 Triagem inicial do que chegou", forcar=True,
-                                 detalhe="Identifico o pedido e a prioridade. A análise vem depois.")
-                N.tarefa.nome = "triagem inicial"   # o Chrome fica reservado para a próxima caixa
+                painel.atualizar(0.7, etapa="🧠 Análise geral do que chegou", forcar=True,
+                                 detalhe="Leio o processo e sugiro a resposta.")
+                N.tarefa.nome = "análise geral do que chegou"   # o Chrome fica reservado para a próxima caixa
                 try:
                     triagem, triados = AN.triagem_inicial(analisar, painel)
                 except Exception as e:
@@ -3256,10 +3261,10 @@ def _conferencia_leve_unidade(sigla, hm, tentativa=1):
                                       separador=resumo.ENTRE_ITENS)
                   for titulo, itens in grupos if itens]
         if triados:
-            linhas.append("<i>Triagem inicial concluída. A análise vem depois.</i>")
+            linhas.append("<i>Análise geral concluída.</i>")
         elif triagem:
             linhas.extend(triagem)
-        if inscritos:
+        if (inscritos := inscritos - len(triados)) > 0:   # quem já recebeu a análise geral sai sozinho da fila
             linhas.append(f"🌙 {N.plural(inscritos, 'processo vai', 'processos vão')} para a fila de análise da noite.")
         if faltam:
             processos = N.plural(faltam, 'processo')
@@ -3274,7 +3279,7 @@ def _conferencia_leve_unidade(sigla, hm, tentativa=1):
         except Exception as e:
             N.evento("erro", onde="cartoes_da_leve", erro=repr(e)[:300])
         N.evento("conferencia_leve", unidade=sigla, codigo=0, novos=len(novos), subiram=len(subiram), sairam=len(sairam),
-               para_a_noite=inscritos, triagem=len(triados))
+               para_a_noite=max(inscritos, 0), triagem=len(triados))
         if not N.tarefa_interrompida():
             CM.gerar_planilha_silenciosa()
 
@@ -3842,7 +3847,7 @@ def retomar_depois_de_reiniciar(ex, rot):
         return                                  # fora do horário: a recuperação (relógio da rotina) cuida dela
     linhas = []
     if ex.get("continua"):
-        linhas.append("🔬 As <b>análises aprofundadas em sequência</b> estavam ligadas.")
+        linhas.append("🔬 As <b>análises detalhadas em sequência</b> estavam ligadas.")
     if tarefa_antes:
         linhas.append(f"⏳ Estava em andamento: <b>{N.h_(tarefa_antes)}</b>"
                       + (f" (desde {ex['tarefa_desde'][11:16]})" if ex.get("tarefa_desde") else "") + ".")
@@ -3853,7 +3858,7 @@ def retomar_depois_de_reiniciar(ex, rot):
         bts.append(N.b("🔬 Retomar fila", "rz:continua"))
     if re.search(r"varredura", tarefa_antes, re.I):
         bts.append(N.b("🔄 Revarrer", "rz:varrer"))
-    elif re.search(r"análise da caixa|triagem", tarefa_antes, re.I):
+    elif re.search(r"análise da caixa|análise geral de \d+ pendentes|triagem", tarefa_antes, re.I):
         bts.append(N.b("🧠 Continuar", "rz:analise_avulsa"))   # "rz:analise" é o da rotina (agy r4 A1)
     bts.append(N.b("✖️ Deixar assim", "rz:nada"))
     botoes = [bts[i:i + 2] for i in range(0, len(bts), 2)]
@@ -3861,7 +3866,7 @@ def retomar_depois_de_reiniciar(ex, rot):
     rid = RETOMADA["id"]
     auto = ex.get("continua")              # 2026-11-28.7: o dono ligou a fila; retoma sozinha em qualquer horário
     RETOMADA["msg"] = N.enviar(
-        f"🔄 <b>O Já SEI! reiniciou</b>{parou}.\n" + "\n".join(linhas) + (f"\n\nSem resposta em {N.RETOMAR_AUTO_MIN} min, retomo as análises aprofundadas em sequência." if auto else ""),
+        f"🔄 <b>O Já SEI! reiniciou</b>{parou}.\n" + "\n".join(linhas) + (f"\n\nSem resposta em {N.RETOMAR_AUTO_MIN} min, retomo as análises detalhadas em sequência." if auto else ""),
         html=True, botoes={"inline_keyboard": botoes})
     if auto:
         N.em_thread(retomada_automatica, rid, "continua")
@@ -3869,8 +3874,8 @@ def retomar_depois_de_reiniciar(ex, rot):
 
 def botoes_retomada(etapa):
     ordem = list(ETAPAS_ROTINA)
-    curto = {"varredura": "varredura", "analise": "análise", "saidas": "saídas", "profundas": "aprofund.",
-             "triagens_antigas": "triagens antigas", "pontos": "pontos"}
+    curto = {"varredura": "varredura", "analise": "análise", "saidas": "saídas", "profundas": "detalhada",
+             "triagens_antigas": "gerais pend.", "pontos": "pontos"}
     linhas = [[N.b("▶️ Continuar", f"rz:{etapa}"), N.b("🔄 Recomeçar", "rz:inicio")]]
     depois = [e for e in ordem[ordem.index(etapa) + 1:]]
     if depois:
@@ -3910,7 +3915,7 @@ def escolher_retomada(opcao, automatico=False):
         N.enviar("✅ Combinado: deixei como está.")
         return
     if opcao == "continua":
-        N.enviar("🔬 " + frase("retomando as análises aprofundadas em sequência."))
+        N.enviar("🔬 " + frase("retomando as análises detalhadas em sequência."))
         N.em_thread(minuciosa_continua)
         return
     if opcao in ("varrer", "analise_avulsa"):

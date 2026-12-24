@@ -654,14 +654,14 @@ def servidores_na_janela(ini, fim):
 
 def linhas_gestao_ia(gestao):
     fila = gestao["fila"]
-    linhas = ["Fila de aprofundamento indisponível"]
+    linhas = ["Fila da análise detalhada indisponível"]
     if fila is not None:
         por_caixa = fila["por_caixa"]
         total = sum(por_caixa.values())
         caixas = " · ".join(f"{sigla} {quantidade}" for sigla, quantidade in por_caixa.items())
         detalhe = f" ({caixas})" if caixas else ""
         hora = f" às {fila['as']}" if fila.get("as") else ""
-        linhas = [f"Fila de aprofundamento: {plural(total, 'processo', 'processos')}{detalhe}, "
+        linhas = [f"Fila da análise detalhada: {plural(total, 'processo', 'processos')}{detalhe}, "
                   f"{fila['em_andamento']} em andamento{hora}"]
     problemas = gestao["problemas"]
     if problemas:
@@ -738,7 +738,7 @@ def tex_resposta(x):
     txt = rf"{marca}\ \textbf{{{S.esc(r.get('rotulo', 'resposta não revisada'))}}}"
     if r.get("fonte") == "análise":
         tipo = r.get("tipo_leitura_inicial")
-        origem = {"📋 Triagem inicial": "triagem inicial", "🪙 Análise econômica": "análise econômica"}
+        origem = {"🧠 Análise geral pendente": "resumo do pedido"}
         txt += rf" {{\scriptsize(pela {origem.get(tipo, 'análise')})}}"
     if r.get("ponto"):
         txt += rf"\newline{{\scriptsize {S.esc(r['ponto'], 260)}}}"

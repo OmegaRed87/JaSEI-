@@ -225,7 +225,7 @@ def tratar(msg):
         if not US.tem_ferramenta("projeto"):        # 📐 relatório técnico = ferramenta de projeto (como o ctr:)
             US.avisar_bloqueio("ctr:")
         elif not nums:
-            N.enviar("📐 Mande o número do processo junto: /conferencia 26.18.000002758-4. Mando o relatório técnico (PDF) da análise aprofundada do projeto.")
+            N.enviar("📐 Mande o número do processo junto: /conferencia 26.18.000002758-4. Mando o relatório técnico (PDF) da análise detalhada do projeto.")
         else:
             aviso = N.enviar("📐 Gerando o relatório técnico em PDF…")
             N.em_thread(CM.enviar_relatorio_conferencia, nums[0], True, aviso)
@@ -234,7 +234,7 @@ def tratar(msg):
         if "parar" in texto.lower():
             RT.parar_minuciosa()
         else:
-            FP.pedir("análises aprofundadas em sequência", N.em_thread, RT.minuciosa_continua,
+            FP.pedir("análises detalhadas em sequência", N.em_thread, RT.minuciosa_continua,
                      chave=RT.minuciosa_continua, permissao=lambda atual: atual == "admin")
         return
     if comando == "/pergunta":
@@ -262,14 +262,14 @@ def tratar(msg):
                    f"({Q.dias_da_rotina()}). Última: {RT.ROTINA['ultima'] or 'nunca'}.\n"
                    f"Começa com a varredura completa das caixas. Enquanto a caixa seguinte é lida, analisa as novidades, "
                    f"os pendentes do dia e os processos sem análise da caixa anterior. Depois vêm a "
-                   f"conferência de {AN.qtd_saidas_noite()} e as análises aprofundadas "
+                   f"conferência de {AN.qtd_saidas_noite()} e as análises detalhadas "
                    f"(as mais urgentes primeiro).\n"
                    + ("🎠 Confiro os limites de cada conta antes de cada tarefa. Detalhes em /ia.\n"
                       "Para rodar agora: /rotina agora" if nivel == "admin" else "")
                    + (f"\n🔄 Verificação de movimentações nos dias úteis, às {', '.join(N.CONFERENCIA_LEVE_HORARIOS)}: "
                       "confere a lista de cada caixa no SEI e coleta os processos que chegaram, subiram na lista "
                       "(andamento na unidade) ou saíram." if N.CONFERENCIA_LEVE_HORARIOS else "")
-                   + ("\n📋 Nas chegadas, faço a triagem quando possível." if N.TRIAGEM_NA_LEVE else ""),
+                   + ("\n📋 Nas chegadas, faço a análise geral quando possível." if N.TRIAGEM_NA_LEVE else ""),
                    html=True)
         return
     if comando == "/minutas":
@@ -744,7 +744,7 @@ def tratar_botao(cq):
             if resto == "fundo_retomar":
                 CM.pausar_fundo(0)
                 N.registrar("/parar", "profundas de fundo retomadas")
-                N.enviar("🔬 As análises aprofundadas automáticas voltam a rodar quando o limite das contas de IA permitir.")
+                N.enviar("🔬 As análises detalhadas automáticas voltam a rodar quando o limite das contas de IA permitir.")
                 return
             if resto in ("chrome_oculto", "chrome_visivel"):
                 # 2026-12-06.1 (dono): atualiza o alternador quando o toque veio do Sistema.

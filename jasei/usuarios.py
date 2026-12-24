@@ -55,11 +55,11 @@ def rotulo_nivel(nivel, cadastro):
 
 
 NIVEIS_ANTIGOS = {"consulta": "observador", "completo": "servidor", "colaborador": "servidor"}
-DESCR_NIVEL = {"diretor": "relatórios da unidade e das gerências que chefia; lê processos, pede análises (a aprofundada, com "
+DESCR_NIVEL = {"diretor": "relatórios da unidade e das gerências que chefia; lê processos, pede análises (a detalhada, com "
                           "aprovação do administrador), cria documentos e assina com a sua matrícula e senha",
-               "gerente": "relatórios da sua gerência; lê processos, pede análises (a aprofundada, com aprovação do administrador), "
+               "gerente": "relatórios da sua gerência; lê processos, pede análises (a detalhada, com aprovação do administrador), "
                           "cria documentos e assina com a sua matrícula e senha",
-               "servidor": "lê processos, pede análises (a aprofundada, com aprovação do administrador), cria documentos e assina com "
+               "servidor": "lê processos, pede análises (a detalhada, com aprovação do administrador), cria documentos e assina com "
                            "a sua matrícula e senha",
                "observador": "só observa: consulta a caixa, os processos, a busca e as novidades"}
 TRABALHAM = ("diretor", "gerente", "servidor")   # pedem análise, criam e assinam documentos
@@ -498,14 +498,14 @@ def _descrever_ia_aprofundar(acao, resto, digitos):
     pedido = AN.pedido_aprofundar(acao, resto)
     processo = _proc(digitos)
     if pedido is None:
-        return f"selecionou IA para a análise aprofundada do processo {processo}"
+        return f"selecionou IA para a análise detalhada do processo {processo}"
     slot = pedido["slot"]
     modelo = AN.nome_ia_aprofundar(slot, pedido["modelo"])
     if acao == "aqm" and AN.permite_esforco(pedido["conta"]):
-        return f"selecionou {modelo} para a análise aprofundada do processo {processo}"
+        return f"selecionou {modelo} para a análise detalhada do processo {processo}"
     esforco = dict(AN.ESFORCOS_APROFUNDAR)[pedido["esforco"]]
     detalhe = f" · esforço {esforco.lower()}" if AN.permite_esforco(pedido["conta"]) else ""
-    return f"pediu a análise aprofundada do processo {processo} com {modelo} ({AN.CC.nome(slot)}{detalhe})"
+    return f"pediu a análise detalhada do processo {processo} com {modelo} ({AN.CC.nome(slot)}{detalhe})"
 
 
 def descrever_acao(dado):
@@ -527,9 +527,9 @@ def descrever_acao(dado):
             "sk": lambda: f"usou a confirmação de assinatura do processo {_proc(d)}",
             "anl": lambda: f"pediu a análise do processo {_proc(d)}",
             "mdc": lambda: f"pediu a conferência da medição do processo {_proc(d)}",
-            "am": lambda: f"pediu a análise aprofundada do processo {_proc(d)}",
-            "ao": lambda: f"pediu Opus para a análise aprofundada do processo {_proc(d)}",
-            "aq": lambda: f"abriu a escolha de IA para a análise aprofundada do processo {_proc(d)}",
+            "am": lambda: f"pediu a análise detalhada do processo {_proc(d)}",
+            "ao": lambda: f"pediu Opus para a análise detalhada do processo {_proc(d)}",
+            "aq": lambda: f"abriu a escolha de IA para a análise detalhada do processo {_proc(d)}",
             "aqm": lambda: _descrever_ia_aprofundar(acao, resto, d),
             "aqe": lambda: _descrever_ia_aprofundar(acao, resto, d),
             "rv": lambda: f"pediu a revisão processual do processo {_proc(d)}",
@@ -1353,7 +1353,7 @@ def decidir_aprovacao(resto, msg_id):
     acao, _, resto_botao = p.get("botao", "").partition(":")
     nivel = nivel_de(p["chat"])
     if nivel != "admin" and acao in ("aqm", "aqe"):
-        descricao = f"análise aprofundada do processo {_proc(resto_botao.split(':', 1)[0])}"
+        descricao = f"análise detalhada do processo {_proc(resto_botao.split(':', 1)[0])}"
     pedido = re.sub(r"^pediu (?:a |o )?", "", descricao)
     if not aprovado:
         N.enviar(f"❌ O administrador não aprovou o seu pedido ({pedido}).",

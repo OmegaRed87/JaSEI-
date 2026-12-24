@@ -22,7 +22,6 @@ METRICAS = {
     "pendencias": "⚠️ Processos com pendências",
     "assinatura": "✍️ Aguardando assinatura",
     "analise": "🧠 Sem análise",
-    "economicas": "🪙 Com análise econômica",
     "atribuicao": "⭕ Sem atribuição",
 }
 MOVIMENTO = ("entradas", "saidas", "documentos")   # 1º grupo; o estado da caixa vem depois de uma linha em branco
@@ -124,9 +123,6 @@ def secao_unidade(chat, unidade, resumo, filtro, agora):
         for chave, filtro_painel in (("assinatura", "@assinar"), ("analise", "@sem_analise"),
                                     ("atribuicao", "@sem_atribuicao")):
             contagens[chave] = len(resumo.filtrar_caixa(caixa, filtro_painel)[0])
-        economicas = sum(v.get("_tipo_leitura_inicial") == "🪙 Análise econômica" for v in caixa)
-        if economicas:
-            contagens["economicas"] = economicas
         if dados:
             contagens.update(entradas=len(dados["chegadas"]), saidas=len(dados["saidas"]),
                              documentos=dados["totais"].get("gerados", 0))

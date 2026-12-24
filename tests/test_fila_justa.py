@@ -42,13 +42,15 @@ class FilaJustaTests(BaseF4):
         self.mock(RT.PZ, "conferir_pontos_da_noite", side_effect=lambda: self.passos.append("pontos"))
         self.mock(AN, "analisar_processo_agora", side_effect=self.analisar)
 
-    def processo(self, unidade, n, *, motivo="normal", dias=10, profundidade="triagem"):
+    def processo(self, unidade, n, *, motivo="normal", dias=10, profundidade="triagem",
+                 classe=""):
         numero = f"26.18.{n:09d}-1"
         pasta = U.raiz(unidade) / "caixa" / "2026-12-13" / numero
         self.pastas[unidade, numero] = pasta
         N._gravar_json_atomico(pasta / "dados.json", {"numero": numero, "dias_na_unidade": dias, "em_caixa": True})
         if profundidade:
             N._gravar_json_atomico(pasta / "analise.json", {"profundidade": profundidade, "pedido": "Projeto",
+                                                            "classificacao": classe,
                                                             "prioridade_motivo": motivo})
         with U.usar(unidade):
             N._gravar_json_atomico(N.modulo_resumo()._arquivo_estado_processo(numero),
@@ -61,7 +63,8 @@ class FilaJustaTests(BaseF4):
         self.passos.append((*passo, "profunda") if profunda else passo)
         pasta = self.pastas[U.ativa(), numero]
         N._gravar_json_atomico(pasta / "analise.json", cartao(
-            profundidade="minuciosa" if profunda else "completa", pedido="Projeto"))
+            profundidade="minuciosa" if profunda else "completa", pedido="Projeto",
+            classificacao="Análise/aprovação de projeto"))
         return True, ""
 
     def test_caixas_e_judicial_depois_profundas_e_rodizio_por_prioridade(self):
@@ -102,12 +105,15 @@ class FilaJustaTests(BaseF4):
 
     def test_profundas_reais_ignoram_so_o_estoque(self):
         estoque = self.processo("DIRPPO", 1)
-        solta = self.processo("DIRPPO", 2)
+        solta = self.processo("DIRPPO", 2, classe="Análise/aprovação de projeto")
         corrigida = self.processo("DIRPPO", 3)
         retomada = self.processo("DIRPPO", 4)
         reapresentada = self.processo("DIRPPO", 5)
-        completa = self.processo("DIRPPO", 6, profundidade="completa")
+        completa = self.processo("DIRPPO", 6, profundidade="completa", classe="Análise/aprovação de projeto")
         completa_no_estoque = self.processo("DIRPPO", 7, profundidade="completa")
+        # 24/12/2026 (dono): fora das classes técnicas, só o que alguém corrigiu, reapresentou ou deixou pela metade
+        self.processo("DIRPPO", 8, profundidade="completa", classe="Ciência / arquivamento")
+        self.processo("DIRPPO", 9, classe="Manifestação técnica / informação")
         with U.usar("DIRPPO"):
             N._gravar_json_atomico(AN.arq_triagens_antigas(), {
                 "processos": {estoque: INICIO, completa_no_estoque: INICIO},
@@ -124,7 +130,9 @@ class FilaJustaTests(BaseF4):
                 "documentos": [{"id": "novo", "nome": "Projeto geométrico", "categoria": "desenho", "tipo": "pdf"}],
             })
             N._gravar_json_atomico(RT.arq_profundas(), {RT.so_digitos(reapresentada): {"ids": ["velho"]}})
-        self.mock(AN.etapas, "ler", side_effect=lambda n, _: {"versao": 1} if n == retomada else {})
+        so_preparada = self.processo("DIRPPO", 10, profundidade="completa", classe="Outros")
+        manifestos = {retomada: {"concluidos": {"doc": {}}}, so_preparada: {"concluidos": {}}}
+        self.mock(AN.etapas, "ler", side_effect=lambda n, _: manifestos.get(n, {}))
         esperadas = {solta, corrigida, retomada, reapresentada, completa}   # 13/12 dono: triagem comum aprofunda
         RT.invalidar_fila_profundas()
         self.addCleanup(RT.invalidar_fila_profundas)

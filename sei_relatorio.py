@@ -1525,7 +1525,7 @@ def gerar_tex(d, *, pode_ver=None):
         a(r"\end{itemize}")
     rob = d["robo"]
     a(rf"\marginnote{{\footnotesize Apoio do Já SEI! na semana: {rob['varreduras']} varreduras, {rob['analises']} análises, "
-      rf"{rob['profundas']} análises aprofundadas e {rob['revisoes']} revisões de saída — rascunhos para o servidor conferir.}}")
+      rf"{rob['profundas']} análises detalhadas e {rob['revisoes']} revisões de saída — rascunhos para o servidor conferir.}}")
 
     # ---------- Anexo: movimentação
     a(r"\section{Anexo: movimentação da semana}")

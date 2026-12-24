@@ -186,12 +186,12 @@ class Mensagens(unittest.TestCase):
                 self.assertEqual(ordem.anexo.call_count, 0)
                 if chat == 456:
                     texto = "\n".join(c.args[0] for c in ordem.enviar.call_args_list)
-                    self.assertIn("🔬 Fila de aprofundamento: 3 processos (GEREST 2 · GERCON 1 · DIRPPO 0), 1 em andamento",
+                    self.assertIn("🔬 Fila da análise detalhada: 3 processos (GEREST 2 · GERCON 1 · DIRPPO 0), 1 em andamento",
                                   texto)
                     self.assertIn("codex6: login revogado", texto)
                     self.assertEqual(listar.call_count, 3)
                 else:
-                    self.assertNotIn("Fila de aprofundamento", relatorio)
+                    self.assertNotIn("Fila da análise detalhada", relatorio)
                     self.assertNotIn("login revogado", relatorio)
                     listar.assert_not_called()
 

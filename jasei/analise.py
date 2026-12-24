@@ -2444,7 +2444,7 @@ def cmd_analisar(texto):
     m_pend = re.search(r"pendentes?\s*(\d+)?", texto, re.I)
     if m_pend:
         qtd = int(m_pend.group(1) or 20)
-        if not N.tarefa_atual().ocupar(f"triagem de {qtd} pendentes"):
+        if not N.tarefa_atual().ocupar(f"análise geral de {qtd} pendentes"):
             return
         N.em_thread(analisar_caixa_em_lotes, _entregar_tarefa=True, lotes_max=1, lote=qtd, pular_novidades=True)
         return
@@ -3284,7 +3284,7 @@ def tarefa_claude(titulo, icone, numero, comando, arquivo_saida, depois, detalhe
                 escolha["interativo"] = True
                 ok, erro = analisar_processo_agora(arg, painel, comando=comando, manual=manual, **escolha)
                 if not ok:
-                    painel.concluir("Análise aprofundada parcial." if erro == "parcial" else str(erro), "⚠️")
+                    painel.concluir("Análise detalhada parcial." if erro == "parcial" else str(erro), "⚠️")
                     if erro == "parcial":
                         CM.enviar_resumo(arg)
                     return
@@ -3356,7 +3356,7 @@ def escolher_ia_aprofundar(digitos):
     for slot, chave in catalogo.ofertas(cfg, "minuciosa", descoberta.ler_inventario()):
         ofertas_por_conta.setdefault(slot, []).append(cfg["modelos"][chave]["id_cli"])
     admin = US.nivel_de(N.chat_atual()) == "admin"
-    linhas, botoes = ["🧠 <b>Escolha a IA da análise aprofundada</b>"], []
+    linhas, botoes = ["🧠 <b>Escolha a IA da análise detalhada</b>"], []
     for i, slot in enumerate(CC._slots(registro)):
         titulo = f"Slot {i + 1} · {CC.nome(slot)}"
         motivo = ""
@@ -3422,7 +3422,7 @@ def escolher_esforco_aprofundar(resto, pedido):
              botoes={"inline_keyboard": [botoes[i:i + 2] for i in range(0, len(botoes), 2)]})
 
 
-@FP.pesado("análise aprofundada", processo=lambda digitos, *args, **kwargs: digitos, botao="am:")
+@FP.pesado("análise detalhada", processo=lambda digitos, *args, **kwargs: digitos, botao="am:")
 def analise_minuciosa(digitos, opus=False, *, pedido_ia=None):
     """Análise aprofundada a pedido, sujeita aos limites da conta escolhida.
 
@@ -3434,7 +3434,7 @@ def analise_minuciosa(digitos, opus=False, *, pedido_ia=None):
         pedido_ia = {"restricoes": {"modelos": ["opus"]}}
     # O pedido acompanha esta chamada da fila até o início da análise, sem sobrar para a próxima.
     escolha = {"pedido_ia": pedido_ia} if pedido_ia else {}
-    tarefa_claude(f"Análise aprofundada de {numero}" + (" com Opus" if opus and US.nivel_de(N.chat_atual()) == "admin" else ""), "🔬", numero,
+    tarefa_claude(f"Análise detalhada de {numero}" + (" com Opus" if opus and US.nivel_de(N.chat_atual()) == "admin" else ""), "🔬", numero,
                   "analisar-minucioso.md", "analise.json",
                   lambda: (CM.enviar_resumo(numero), CM.enviar_relatorio_conferencia(numero, avisar_sem=False),
                            CM.avisar_pranchas(numero)),
@@ -3951,7 +3951,7 @@ def _executar_lote(tipo, argumento, alvos, painel, pode_continuar, *, somente_gr
         ordenados.sort(key=lambda item: item[0])
         pendentes = [(numero, pasta) for _, numero, pasta in ordenados]
     # 2026-12-08 (dono): cada processo elegível recebe sua própria oferta no piloto.
-    comando = "triar-processo.md" if tipo == "triagem" else "analisar-processo.md"
+    comando = "analisar-processo.md"       # 24/12/2026 (dono): quem chega já recebe a análise geral, não a triagem leve
 
     erro = ""
     etapa = "triagem" if tipo == "triagem" else "novidades"
@@ -3972,7 +3972,7 @@ def _executar_lote(tipo, argumento, alvos, painel, pode_continuar, *, somente_gr
                 except (OSError, ValueError) as falha:
                     RT.evento_falha_item_noite(etapa, numero, falha)
                     continue
-                if tem_analise(pasta):
+                if tem_analise(pasta) or nao_aberto(pasta):
                     continue
             if tipo != "triagem" and somente_gravadas:
                 coleta, analise = pasta / "dados.json", pasta / "analise.json"
@@ -3984,7 +3984,7 @@ def _executar_lote(tipo, argumento, alvos, painel, pode_continuar, *, somente_gr
                 with RT.trava_processo(numero):
                     if tem_analise(pasta) or not _pode_analisar_automaticamente(numero, pasta):
                         continue
-                    with admitir_ia("triagem", interativo=False, pasta=pasta, item=numero, etapa=etapa) as d:
+                    with admitir_ia("analise", interativo=False, pasta=pasta, item=numero, etapa=etapa) as d:
                         ok, detalhe = analisar_processo_agora(
                             numero, painel, comando=comando, processo_travado=True,
                             pedido_ia=pedido_do_piloto(d), decisao_piloto=d)
@@ -4067,13 +4067,13 @@ def triagem_inicial(numeros, painel=None):
     if isinstance(saida, EsperaIA):
         return [str(saida)], feitos
     if not feitos:
-        return ["🧠 Não fiz a triagem inicial agora. "
-                + (saida if codigo else "A IA terminou sem gravar a triagem.")
-                + " A análise fica para a rotina da noite."], []
-    linhas = [f"🧠 Fiz a triagem inicial de {N.plural(len(feitos), 'processo')} (primeira leitura, sem decidir): "
+        return ["🧠 Não fiz a análise geral agora. "
+                + (saida if codigo else "A IA terminou sem gravar a análise.")
+                + " Fica para a rotina da noite."], []
+    linhas = [f"🧠 Fiz a análise geral de {N.plural(len(feitos), 'processo')}: "
               "o cartão de cada um vem a seguir."]
     if len(feitos) < len(alvos):
-        linhas.append(f"{N.plural(len(alvos) - len(feitos), 'processo ficou', 'processos ficaram')} sem triagem; "
+        linhas.append(f"{N.plural(len(alvos) - len(feitos), 'processo ficou', 'processos ficaram')} sem análise; "
                       "a rotina da noite analisa.")
     return linhas, feitos
 
@@ -4234,7 +4234,7 @@ def _analisar_caixa_em_lotes(so_novidades=False, lotes_max=None, lote=None, pula
     (ex.: limite do plano esgotado)."""
     lote = lote or N.LOTE_ANALISE
     titulo = ("Análise das novidades" if so_novidades else
-              f"Triagem de {lote} pendentes" if lotes_max == 1 else "Análise da caixa")
+              f"Análise geral de {lote} pendentes" if lotes_max == 1 else "Análise da caixa")
     if manter_tarefa:
         titulo += f" · {sei_unidades.ativa()}"
     painel = N.Painel(titulo, "🧠")

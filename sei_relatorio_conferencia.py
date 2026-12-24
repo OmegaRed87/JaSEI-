@@ -417,7 +417,7 @@ def dados(numero):
     a = R.ler_json(pasta / "analise.json")
     ct = a.get("conferencia_tecnica")
     if not isinstance(ct, dict):
-        raise ValueError("a análise não tem conferência técnica (faça a análise aprofundada do processo)")
+        raise ValueError("a análise não tem conferência técnica (faça a análise detalhada do processo)")
     reg = R.ler_json(pasta / "dados.json")
     itens = []
     for chave, rotulo, prefixo in EIXOS:
@@ -607,10 +607,10 @@ def gerar_tex(d):
         add(r"{\small\begin{enumerate}" + "".join(rf"\item {esc(re.sub(r'^[^A-Za-zÀ-ú0-9]+', '', p), 600)}" for p in pend)
             + r"\end{enumerate}}")
     add(r"\notarodape{Rascunho para conferência do servidor. Texto dos dispositivos consultado na biblioteca de normas do "
-        r"Já SEI!; valores do projeto lidos dos documentos do processo pela análise aprofundada.}")
+        r"Já SEI!; valores do projeto lidos dos documentos do processo pela análise detalhada.}")
 
     reg = d["reg"]
-    sub = " · ".join(x for x in (esc(f"análise aprofundada de {a.get('analisado_em', '')}") if a.get("analisado_em") else "",
+    sub = " · ".join(x for x in (esc(f"análise detalhada de {a.get('analisado_em', '')}") if a.get("analisado_em") else "",
                                  esc(a.get("modelo", ""))) if x)
     identificacao = S.num_tex(d["numero"], dados=reg, analise=a)
     capa = identificacao + (r"\par " + sub if sub else "")

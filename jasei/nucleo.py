@@ -171,10 +171,10 @@ TETO_JANELA_CONTA = {"conta3": (0.90, "2026-12-24T10:00", "2026-12-24T20:00")}  
 CLASSES_GERCON_ORCAMENTO = ("Orçamento: elaboração a partir de projeto", "Orçamento: análise/aprovação",
                             "Orçamento: atualização de data-base / revisão",
                             "TR / ETP / ECO / Projeto Básico / instrução de licitação")   # 2026-11-11: é dinheiro público
-# Classes técnicas têm preferência dentro do mesmo grupo da fila de aprofundamento.
+# 24/12/2026 (dono): só estas classes recebem a análise detalhada automática.
 CLASSES_PROFUNDA_AUTO = (
     "Análise/aprovação de projeto", "Vistoria / laudo técnico",
-    "Diligência de órgão de controle", "Aditivo / reprogramação contratual",
+    "Diligência de órgão de controle", "Órgão de controle (TCU, CGM, CGU, TCM-GO, Câmara)", "Aditivo / reprogramação contratual",
     *CLASSES_GERCON_ORCAMENTO, "Elaboração de estudo, projeto ou termo de referência",
 )
 # 24/12/2026 (dono): análises a mais, ao mesmo tempo que a principal, de noite e de dia, cada uma em outra conta.

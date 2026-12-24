@@ -178,7 +178,7 @@ def processo_montado(numero):
         if tem_analise(pasta):                       # já analisado: direto às pendências (refazer fica no botão)
             N.enviar("Este processo já tem análise. Quer refazer antes ou seguir com ela?",
                    botoes={"inline_keyboard": [[N.b("▶️ Escolher doc", f"px:{so_digitos(numero)}")],
-                                               [N.b("🔬 Aprofundada", f"np:ap:{nid}"), N.b("🧠 Reanalisar", f"np:as:{nid}")]]})
+                                               [N.b("🔬 Detalhada", f"np:ap:{nid}"), N.b("🧠 Reanalisar", f"np:as:{nid}")]]})
         else:
             perguntar_analise_novo(nid)
 
@@ -919,12 +919,12 @@ def perguntar_analise_novo(nid):
     n = ler_novo(nid) or {}
     if not n.get("numero"):
         return
-    N.enviar(f"🧠 <b>Analisar o processo {n['numero']} agora?</b>\n🔬 <b>Análise aprofundada</b>: lê todos os documentos "
+    N.enviar(f"🧠 <b>Analisar o processo {n['numero']} agora?</b>\n🔬 <b>Análise detalhada</b>: lê todos os documentos "
            "e confere cada ponto nas normas (5 a 15 min" + ("; usa mais do limite da conta escolhida" if US.nivel_de(N.chat_atual()) == "admin" else "")
-           + ").\n🧠 <b>Análise</b>: leitura "
-           "completa, mais rápida (2 a 6 min).\nDepois, mostro as pendências para você manter, justificar ou descartar, "
+           + ").\n🧠 <b>Análise geral</b>: lê o "
+           "processo e sugere a resposta (2 a 6 min).\nDepois, mostro as pendências para você manter, justificar ou descartar, "
            "e redijo a análise técnica.", html=True,
-           botoes={"inline_keyboard": [[N.b("🔬 Aprofundada", f"np:ap:{nid}"), N.b("🧠 Análise", f"np:as:{nid}")],
+           botoes={"inline_keyboard": [[N.b("🔬 Detalhada", f"np:ap:{nid}"), N.b("🧠 Geral", f"np:as:{nid}")],
                                        [N.b("▶️ Agora não", f"np:an:{nid}")]]})
 
 
@@ -946,7 +946,7 @@ def analisar_novo(nid, profunda):
         RD.produzir_analise(so_digitos(numero), nid)
 
     if profunda:
-        AN.tarefa_claude(f"Análise aprofundada de {numero}", "🔬", numero, "analisar-minucioso.md", "analise.json", depois,
+        AN.tarefa_claude(f"Análise detalhada de {numero}", "🔬", numero, "analisar-minucioso.md", "analise.json", depois,
                       "lê todos os documentos e confere cada ponto nas normas; 5 a 15 min", manual=True)
     else:
         AN.tarefa_claude(f"Análise de {numero}", "🧠", numero, "analisar-processo.md", "analise.json", depois,

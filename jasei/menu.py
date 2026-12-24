@@ -204,7 +204,7 @@ MENUS = {
     "acoes": ("🔄 <b>Atualizar</b>\n\nEscolha uma tarefa para a caixa ou para um processo.",
               [[N.b("🔄 Atualizar caixa", "cf:varrer"), N.b("🔄 Varredura completa", "cf:varrer_completa")],
                [N.b("🧠 Analisar a caixa", "cf:analisar"), N.b("🧠 Analisar novidades", "cf:analisar_nov")],
-               [N.b("🔄 Atualizar 1 processo", "ask:varrer"), N.b("🔬 Aprofundar todas", "cf:minuciosa")],
+               [N.b("🔄 Atualizar 1 processo", "ask:varrer"), N.b("🔬 Detalhar todas", "cf:minuciosa")],
                [N.b("🧠 Analisar 1 processo", "ask:analisar")],
                [N.b("🏠 Início", "aj:inicio")]]),
     # 2026-12-06.6 (dono): Prazo no cartão e Completo em Mais ações.
@@ -215,15 +215,15 @@ MENUS = {
               "Botões do cartão:\n"
               "📎 <b>Documentos</b> · consultar a análise e baixar cada documento\n"
               "📅 <b>Prazo</b> · registrar o prazo do processo\n"
-              "🧠 <b>Analisar</b> · ler o processo e sugerir uma resposta\n"
-              "🔬 <b>Análise aprofundada</b> · confere também os pontos técnicos nas normas\n"
+              "🧠 <b>Analisar</b> · análise geral: lê o processo inteiro e sugere uma resposta\n"
+              "🔬 <b>Análise detalhada</b> · confere também pranchas, cálculos e cada ponto nas normas\n"
               "🔄 <b>Atualizar do SEI</b> · lê o processo de novo no SEI\n"
               "📝 <b>Produzir documento</b> · análise técnica, termo, despacho e outros\n"
               "<b>💬 Pensar junto</b> · converse comigo sobre o processo\n"
               "<b>▶️ Mais ações</b> · acesso a 📋 Completo, correção da análise, revisão processual, envio e acompanhamento\n\n"
               "As ações disponíveis dependem da sua caixa e do seu nível de acesso. "
-              "\nQuando possível, faço a triagem inicial dos processos novos. Identifico o pedido, a prioridade, a unidade responsável e a classificação.\n"
-              "O processo continua na fila da noite.\n\n"
+              "\nQuando possível, faço a análise geral dos processos novos assim que chegam. Os que faltarem ficam na fila da noite.\n"
+              "A análise detalhada roda sozinha nos processos técnicos. Nos demais, peça pelo botão 🔬.\n\n"
               "Nas listas, toque no <b>número do processo</b> para abrir o cartão e em <b>/d_…</b> para receber um documento.",
               [[N.b("▶️ Próximo", "aj:guia2")],
                [N.b("◀️ Ajuda", "aj:ajuda"), N.b("🏠 Início", "aj:inicio")]]),
@@ -276,7 +276,7 @@ MENUS = {
 AVISO_COTA_ANALISE = "\nAs análises usam o limite das contas de IA."
 
 CONFIRMAR_MINUCIOSA_COM_IA = (
-    "🔬 <b>Fazer as análises aprofundadas em sequência?</b>\n"
+    "🔬 <b>Fazer as análises detalhadas em sequência?</b>\n"
     "Antes de cada análise, confiro o uso das contas.\n"
     "Se a próxima análise precisar esperar, guardo o lugar na fila.\n"
     "Você pode parar pelo painel."
@@ -286,9 +286,9 @@ CONFIRMAR = {
     "varrer": ("🔄 <b>Atualizar a caixa?</b>\n\nAbro no SEI os processos novos e os que tiveram andamento.\n"
                "Se um processo está parado há mais de 30 dias e já o conferi nos últimos 3 dias, mantenho a leitura anterior.\n"
                "Uma vez por semana, faço a varredura completa automaticamente.", "/varrer"),
-    "minuciosa": ("🔬 <b>Fazer agora as análises aprofundadas?</b>\nElas já rodam sozinhas, aos poucos, à noite. "
+    "minuciosa": ("🔬 <b>Fazer agora as análises detalhadas?</b>\nElas já rodam sozinhas, aos poucos, à noite. "
                   "Vou fazê-las em sequência e conferir a cota a cada análise. "
-                  "A sequência termina quando você tocar em 🛑 Parar no painel dela ou quando não houver mais o que aprofundar.", "/minuciosa"),
+                  "A sequência termina quando você tocar em 🛑 Parar no painel dela ou quando não houver mais o que analisar.", "/minuciosa"),
     "varrer_completa": ("🔄 <b>Varredura completa?</b>\nAbro no SEI <b>todos</b> os processos da caixa, inclusive os "
                         "parados.\nTempo estimado para 410 processos: 4 h.\nNa madrugada, abro só os processos com mudanças.", "/varrer completa todos"),
     "analisar": ("🧠 <b>Analisar a caixa?</b>\n\nComeço pelas novidades.\nDepois, analiso os processos que ainda não têm análise, "

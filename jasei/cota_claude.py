@@ -406,10 +406,10 @@ AVISO_CLAUDE_MAX_CHARS = 3400
 AVISO_CLAUDE = {"msg": None, "contexto": "", "data": None, "inicio_iso": "", "itens": [], "ts": 0.0,
                 "custo_por_conta": {}, "tk": 0}
 AVISO_CLAUDE_TRAVA = threading.Lock()
-ROTULO_CHAMADA = {"minuciosa": "análise aprofundada", "analise": "análise", "caixa": "análise da caixa",
+ROTULO_CHAMADA = {"minuciosa": "análise detalhada", "analise": "análise geral", "caixa": "análise da caixa",
                   "revisao": "revisão", "redacao": "redação", "documento": "documento",
                   "melhoria": "avaliação dos agentes", "dom": "Diário Oficial", "pergunta": "pergunta",
-                  "janela": "abertura do limite de 5 h", "triagem": "triagem", "conferencia": "conferência",
+                  "janela": "abertura do limite de 5 h", "triagem": "análise geral", "conferencia": "conferência",
                   "outro": "outra chamada"}   # 1 emoji por linha: o do título
 _TITULO_SEM_PROCESSO = {
     "dom": "📰 <b>Diário Oficial</b>",
@@ -418,7 +418,7 @@ _TITULO_SEM_PROCESSO = {
     "janela": "🔑 <b>Abertura do limite de 5 h</b>",
     "caixa": "📥 <b>Análise da caixa</b>",
     "analise": "🧠 <b>Análise de processos</b>",
-    "minuciosa": "🔬 <b>Análise aprofundada</b>",
+    "minuciosa": "🔬 <b>Análise detalhada</b>",
     "revisao": "🔎 <b>Revisão processual</b>",
     "redacao": "✍️ <b>Redação</b>",
     "documento": "📄 <b>Documento</b>",
@@ -598,14 +598,14 @@ def _do_que_se_trata(contexto, itens):
     tipos = list(dict.fromkeys(it.get("tipo") for it in itens))
     if contexto == "AUTOMÁTICA":
         if tipos == ["minuciosa"]:
-            return "🔬 Análise aprofundada automática (não é pedido de ninguém)"
+            return "🔬 Análise detalhada automática (não é pedido de ninguém)"
         nomes = ", ".join(ROTULO_CHAMADA.get(t, t or "outra chamada") for t in tipos)
         return f"⚙️ Trabalho automático: {nomes} (não é pedido de ninguém)"
     if contexto == "ROTINA NOTURNA":
         nomes = ", ".join(ROTULO_CHAMADA.get(t, t or "outra chamada") for t in tipos)
         return f"🌙 Rotina da noite: {nomes}"
     if contexto == "APROFUNDAR TODAS":
-        return "🔬 Aprofundar todas, a pedido do administrador"
+        return "🔬 Análises detalhadas em sequência, a pedido do administrador"
     if contexto.startswith("PEDIDO DE"):
         nomes = ", ".join(ROTULO_CHAMADA.get(t, t or "outra chamada") for t in tipos)
         return f"🙋 Pedido no Telegram: {nomes}"
@@ -1351,6 +1351,31 @@ def linhas_tetos_por_conta(agora=None):
     leituras = cotas.leituras(agora)
     return [linha for pid, dados in sorted(cfg["contas"].items(), key=lambda par: sei_tokens.ordem_conta(par[0]))
             for linha in admin._linha_conta(pid, dados, leituras.get(pid), agora)]
+
+
+def linhas_uso_por_conta(agora=None):
+    """24/12/2026 (dono): na Situação, o uso de cada conta ligada e quando cada limite vira."""
+    from jasei.ia import catalogo, cotas
+
+    agora = agora or datetime.now()
+    cfg, leituras, linhas = catalogo.ler_piloto(), cotas.leituras(agora), []
+    for pid, dados in sorted(cfg["contas"].items(), key=lambda par: sei_tokens.ordem_conta(par[0])):
+        if not dados.get("ligada"):
+            continue
+        if linhas:
+            linhas.append("")
+        uso, nome = leituras.get(pid) or {}, N.esc(CC.nome(pid))
+        janela, semana = uso.get("janela"), uso.get("semana")
+        if janela is None or semana is None:
+            linhas += [f"<b>{nome}</b>", "⚪ sem leitura do uso"]
+            continue
+        em_5h, na_semana = (f"{'🔴' if p >= 90 else '🟡' if p >= 50 else '🟢'} {p}%"
+                            for p in (round(janela * 100), round(semana * 100)))
+        vira_5h, vira_semana = uso.get("janela_vira"), uso.get("semana_vira")
+        linhas += [f"<b>{nome}</b>", f"{em_5h} 5 horas / {na_semana} semana",
+                   f"🕒 {f'{vira_5h:%H:%M}' if vira_5h and vira_5h > agora else '--:--'} / "
+                   f"{f'{vira_semana:%d/%m %H:%M}' if vira_semana else '--'}"]
+    return linhas
 
 
 def limite_do_plano(saida):

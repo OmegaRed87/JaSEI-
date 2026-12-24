@@ -106,7 +106,7 @@ def trocar_modo_chrome(modo, msg_id=None):
         N.enviar(f"⏳ {N.MSG_NAVEGADOR_OCUPADO} Troque o modo quando ela terminar ({N.tarefa.nome}).")
         return
     if RT.FUNDO.get("proc"):                      # a profunda de fundo também usa o Chrome (DWG) e não marca a tarefa
-        N.enviar(f"⏳ {N.MSG_NAVEGADOR_OCUPADO} Uma análise aprofundada automática pode estar usando o navegador. Troque o modo quando ela terminar.")
+        N.enviar(f"⏳ {N.MSG_NAVEGADOR_OCUPADO} Uma análise detalhada automática pode estar usando o navegador. Troque o modo quando ela terminar.")
         return
     with _reservar_chrome() as livre:
         if not livre:                        # leitura de desenhos antes da análise aprofundada: não marca a tarefa
@@ -164,7 +164,7 @@ def abrir_chrome():
         N.enviar("❌ Falta o arquivo que abre o navegador do SEI (abrir_chrome_sei.sh). Reinstale o pacote.")
         return
     if RT.FUNDO.get("proc") and chrome_na_porta():  # não reinicia um Chrome vivo sob a profunda de fundo
-        N.enviar("✅ O navegador do SEI já está aberto (em uso por uma análise aprofundada automática).")
+        N.enviar("✅ O navegador do SEI já está aberto (em uso por uma análise detalhada automática).")
         return
     N.enviar(f"🔑 Abrindo o navegador do SEI ({ROTULO_MODO[modo_chrome()]})…")
     import os
@@ -354,10 +354,10 @@ def perguntar_analise_achado(numero):
     pasta = AN.pasta_do_processo(numero)
     ja = (pasta / "analise.json").exists() if pasta else False
     N.enviar(f"🧠 <b>Analisar o processo {numero}?</b>" + (" <i>(já há uma análise anterior)</i>" if ja else "")
-           + "\n🧠 <b>Análise</b>: leitura completa, mais rápida (2 a 6 min)."
-           "\n🔬 <b>Análise aprofundada</b>: lê todos os documentos e confere cada ponto nas normas (5 a 15 min"
+           + "\n🧠 <b>Análise geral</b>: lê o processo e sugere a resposta (2 a 6 min)."
+           "\n🔬 <b>Análise detalhada</b>: lê todos os documentos e confere cada ponto nas normas (5 a 15 min"
            + ("; usa mais do limite da conta escolhida" if US.nivel_de(N.chat_atual()) == "admin" else "") + ").",
-           html=True, botoes=CM._filtrar([[N.b("🧠 Análise", f"anl:{d}"), N.b("🔬 Análise aprofundada", f"am:{d}")],
+           html=True, botoes=CM._filtrar([[N.b("🧠 Análise geral", f"anl:{d}"), N.b("🔬 Análise detalhada", f"am:{d}")],
                                        [N.b("▶️ Agora não", f"sa:{d}")]]))
 
 

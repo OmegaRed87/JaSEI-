@@ -241,7 +241,7 @@ def botoes_processo(digitos, tem_analise, desenhos=0, profundidade="", tem_revis
     elif profundidade == "minuciosa":
         analise = N.b("🔬 Refazer análise", f"am:{digitos}")
     else:
-        analise = N.b("🔬 Análise aprofundada", f"am:{digitos}")
+        analise = N.b("🔬 Análise detalhada", f"am:{digitos}")
     # 2026-11-14.2 (cartão em 2 colunas, 3–4 linhas): ler · analisar · produzir · mais. 📐 Desenhos fica no filtro da aba
     # 📎 Documentos; 📐 Relatório técnico foi para Mais ações e ✍️ Resposta automática para 📝 Produzir documento;
     # 📥 Caixa sempre no fim (🏠 Início completa a linha quando sobra um botão).
@@ -287,7 +287,7 @@ def justificativas_da_analise(digitos):
         return None
     if not a.get("justificativas"):
         return None
-    return {"id": f"analise_{so_digitos(digitos)}", "numero": numero, "tipo": "Análise aprofundada",
+    return {"id": f"analise_{so_digitos(digitos)}", "numero": numero, "tipo": "Análise detalhada",
             "justificativas": a["justificativas"], "alertas": []}
 
 
@@ -314,7 +314,7 @@ def avisar_pranchas(numero):
         return
     if avisos:
         import html as _html
-        N.enviar(f"⚠️ <b>Conferir nesta análise aprofundada</b>\n\n{N.identificacao_processo(numero)}\n\n"
+        N.enviar(f"⚠️ <b>Conferir nesta análise detalhada</b>\n\n{N.identificacao_processo(numero)}\n\n"
                + "\n".join(f"• {_html.escape(x, quote=False)}." for x in avisos), html=True)
 
 
@@ -339,8 +339,8 @@ def enviar_relatorio_conferencia(numero, avisar_sem=True, aviso=None):
     if not tem_conferencia(numero):
         if avisar_sem:
             informar(f"📐 <b>Conferência técnica</b>\n\n{N.identificacao_processo(numero)}\n\n"
-                     "A conferência técnica é feita na análise aprofundada de projetos de empreendimento.\n"
-                     "Toque em 🔬 Análise aprofundada no cartão.")
+                     "A conferência técnica é feita na análise detalhada de projetos de empreendimento.\n"
+                     "Toque em 🔬 Análise detalhada no cartão.")
         return False
     try:
         caminho, erro, r = modulo_conferencia().gerar(numero)
@@ -366,7 +366,7 @@ def botoes_mais_acoes(digitos, tem_analise, profundidade="", tem_revisao=False):
     fecha a última linha."""
     # 2026-12-06.1 (dono): escolha de IA em Mais ações e orçamento agrupado.
     # 2026-12-06.3 (dono): rótulos dos seletores sem reticências.
-    bt = [N.b("🔬 Escolher IA", f"aq:{digitos}"), N.b("✨ Profunda com Opus", f"ao:{digitos}")]
+    bt = [N.b("🔬 Escolher IA", f"aq:{digitos}"), N.b("✨ Detalhada com Opus", f"ao:{digitos}")]
     if tem_analise and profundidade != "minuciosa":
         bt.append(N.b("🧠 Reanálise padrão", f"anl:{digitos}"))
     if tem_analise:
@@ -1341,7 +1341,7 @@ NOMES_SCRIPT = {"sei_caixa.py": "🔄 leitura do SEI", "sei_plano.py": "📊 lei
                 "sei_relatorio_diario.py": "📊 relatório diário", "sei_relatorio_periodo.py": "📊 relatório do período",
                 "sei_relatorio_conferencia.py": "📊 relatório de conferência", "sei_manutencao.py": "🔄 manutenção",
                 "sei_dom.py": "📰 Diário Oficial", "sei_dwg.py": "📐 lendo desenho DWG", "sei_calculos.py": "🧮 conferência de cálculos"}
-NOMES_INSTRUCAO = {"minuciosa": "🔬 análise aprofundada", "melhoria": "📊 avaliação dos agentes"}
+NOMES_INSTRUCAO = {"minuciosa": "🔬 análise detalhada", "melhoria": "📊 avaliação dos agentes"}
 
 
 def processos_do_robo():
@@ -1401,9 +1401,9 @@ def processos_do_robo():
     return achados
 
 
-NOMES_EVENTO = {"minuciosa_fundo": ("análise aprofundada automática", "análises aprofundadas automáticas"),
-                "minuciosa_virada": ("análise aprofundada de fim do limite de 5 h", "análises aprofundadas de fim do limite de 5 h"),
-                "minuciosa_continua": ("passo das análises aprofundadas em sequência", "passos das análises aprofundadas em sequência"),
+NOMES_EVENTO = {"minuciosa_fundo": ("análise detalhada automática", "análises detalhadas automáticas"),
+                "minuciosa_virada": ("análise detalhada de fim do limite de 5 h", "análises detalhadas de fim do limite de 5 h"),
+                "minuciosa_continua": ("passo das análises detalhadas em sequência", "passos das análises detalhadas em sequência"),
                 "claude": ("chamada ao Claude", "chamadas ao Claude"), "pergunta": ("pergunta", "perguntas"),
                 "dom": ("evento do Diário Oficial", "eventos do Diário Oficial"), "rotina": ("etapa da rotina", "etapas da rotina"),
                 "tarefa": ("tarefa", "tarefas"), "melhoria": ("avaliação dos agentes", "avaliações dos agentes"),
@@ -1488,11 +1488,11 @@ def trabalhos_ativos():
     with RT.FUNDO_ESTADO:
         if (numero := RT.FUNDO.get("atual")) and not RT.FUNDO.get("parado"):
             inicio = RT.FUNDO.get("inicio")
-            trabalhos[f"fundo{inicio!r}"] = (contas.get(id(N.analise_de_fundo), "Prof. fundo"), f"a análise aprofundada de fundo de {numero}",
+            trabalhos[f"fundo{inicio!r}"] = (contas.get(id(N.analise_de_fundo), "Prof. fundo"), f"a análise detalhada de fundo de {numero}",
                                              functools.partial(RT.interromper_fundo, inicio, local=True))
         if RT.MINUC["ativa"] and not RT.MINUC["parar"]:
             painel = RT.MINUC.get("painel")
-            detalhe = "as análises aprofundadas em sequência"
+            detalhe = "as análises detalhadas em sequência"
             if numero := RT.MINUC["atual"]:
                 detalhe += f" · {numero}"
             trabalhos[painel.id if painel else "minuc"] = (
@@ -1563,7 +1563,7 @@ def cmd_status(_="", msg_id=None):
     agora = datetime.now()
     trabalhos = trabalhos_ativos()
     nomes = {"Tarefa": "Tarefa da fila", "Anál. fila": "Análise da fila", "Anál. fundo": "Análise automática",
-             "Prof. fundo": "Análise aprofundada automática", "Sequência": "Análises aprofundadas em sequência",
+             "Prof. fundo": "Análise detalhada automática", "Sequência": "Análises detalhadas em sequência",
              "Rotina": "Rotina da noite", **{f"Análise {i}": "Preparando" for i in range(1, N.ANALISES_EXTRAS + 1)}}
     com_barra = {AN.CC.nome(item["conta"]) for item in list(AN.piloto._POR_IDENT.values()) if item.get("vaga")}
     em_andamento = [f"• {nomes.get(rotulo, rotulo)}" + (f" · {N.h_(detalhe)}" if admin and detalhe else "")
@@ -1587,9 +1587,9 @@ def cmd_status(_="", msg_id=None):
         if N.analise_da_fila.ocupada():
             linhas.insert(-1, N.analise_da_fila.resumo())
         if RT.FUNDO.get("atual"):                       # profunda automática fora da fila (não ocupa o robô)
-            de_onde = {"virada": "do fim do limite de 5 h", "continua": "das análises aprofundadas em sequência"}.get(
+            de_onde = {"virada": "do fim do limite de 5 h", "continua": "das análises detalhadas em sequência"}.get(
                 RT.FUNDO.get("origem"), "da rotina da noite" if Q.periodo_atual(agora) == "noturna" else "com limite disponível")
-            prof = (f"🔬 Análise aprofundada automática {de_onde}: <b>{RT.FUNDO['atual']}</b> · há "
+            prof = (f"🔬 Análise detalhada automática {de_onde}: <b>{RT.FUNDO['atual']}</b> · há "
                     f"{N.duracao(time.time() - RT.FUNDO.get('inicio', time.time()))}\n<i>roda em segundo plano; continuo "
                     "livre para os seus pedidos</i>")
             if not N.tarefa.ocupada():
@@ -1599,7 +1599,7 @@ def cmd_status(_="", msg_id=None):
         if RT.MINUC["ativa"]:
             linhas += [RT._status_minuc(), ""]
         if fundo_pausado_ate() > time.time():
-            linhas += [f"⏳ Análises aprofundadas automáticas pausadas pelo 🛑 Parar TUDO até "
+            linhas += [f"⏳ Análises detalhadas automáticas pausadas pelo 🛑 Parar TUDO até "
                        f"{datetime.fromtimestamp(fundo_pausado_ate()):%d/%m %H:%M}", ""]
         try:
             extra = linhas_atividades(agora)
@@ -1643,11 +1643,11 @@ def cmd_status(_="", msg_id=None):
         leituras = [v.get("_leitura") for v in caixa if not v.get("_nao_vis")]
         sem = sum(not leitura for leitura in leituras)
         parciais = leituras.count("parcial")
-        triagens = leituras.count("só a triagem")
+        triagens = leituras.count("análise geral pendente")
         anteriores = sum(bool(v.get("_anterior")) for v in caixa if not v.get("_nao_vis"))
         nao_vis = sum(1 for v in caixa if v.get("_nao_vis"))
         linhas += ["", f"📥 <b>Caixa {sei_unidades.ativa()}</b>\n", f"• {N.plural(len(caixa), 'processo')}",
-                   f"• {sem} sem análise\n• {triagens} só com triagem inicial, ainda aguardando análise\n• {parciais} com leitura parcial"]
+                   f"• {sem + triagens} aguardando a análise geral\n• {parciais} com leitura parcial"]
         if anteriores:
             linhas.append(f"• {anteriores} com análise anterior, aguardando atualização")
         if nao_vis:
@@ -1661,7 +1661,8 @@ def cmd_status(_="", msg_id=None):
     elif not admin:
         linhas.append("• Confiro se a análise pode começar quando você fizer o pedido.")
     if admin:
-        linhas += ["", "🎠 <b>Tetos automáticos por conta</b>", *Q.linhas_tetos_por_conta(agora)]
+        linhas += ["", "🎠 <b>Uso das contas de IA</b>", "<i>🟢 0 a 49% · 🟡 50 a 89% · 🔴 90% ou mais</i>",
+                   "<i>🕒 hora em que as 5 horas viram / quando a semana vira</i>", "", *Q.linhas_uso_por_conta(agora)]
     # 2026-12-06.1 (dono): versão e horário fecham a tela de situação.
     versao = f"Versão {N.h_(N.VERSAO)} · " if N.VERSAO else ""
     linhas.append(f"\n<i>{versao}Atualizado em {agora:%d/%m/%Y às %H:%M}</i>")
@@ -1727,16 +1728,16 @@ def cmd_parar(_):
             parados.append(f"a tarefa “{nome}”")
     if RT.MINUC["ativa"]:
         RT.MINUC["parar"] = True
-        parados.append("as análises aprofundadas em sequência")
+        parados.append("as análises detalhadas em sequência")
     elif RT.FUNDO["atual"]:
-        parados.append(f"a análise aprofundada de {RT.FUNDO['atual']}")
+        parados.append(f"a análise detalhada de {RT.FUNDO['atual']}")
     ate = proxima_rotina()
     pausar_fundo(ate.timestamp())
     RT.interromper_fundo()
     N.evento("parar", parados=parados, fundo_ate=ate.isoformat(timespec="minutes"))
     texto = (("🛑 Parei " + " e ".join(parados) + ". O que já foi lido ou analisado ficou salvo.\n")
              if parados else "Não havia nada rodando agora.\n")
-    texto += (f"🔬 As análises aprofundadas automáticas ficam pausadas até as {ate:%H:%M}"
+    texto += (f"🔬 As análises detalhadas automáticas ficam pausadas até as {ate:%H:%M}"
               + (" de amanhã" if ate.date() > datetime.now().date() else "") + ", quando começa a rotina da noite.")
     N.enviar(texto, botoes={"inline_keyboard": [[N.b("▶️ Retomar análises", "go:fundo_retomar")],
                                               [N.b("⏳ Situação", "go:status"), N.b("🏠 Início", "aj:inicio")]]})
@@ -1869,7 +1870,7 @@ def finalizar_tudo():
     N.enviar("🛑 <b>Interrompi tudo</b>\n\n"
            + (f"• Tarefa: {N.h_(nome)}\n" if nome else "")
            + (f"• Rotina desta noite encerrada (estava em {RT.ETAPAS_ROTINA.get(etapa, etapa)})\n" if etapa else "")
-           + "• Análises aprofundadas, leitura do Diário Oficial e programas do Claude e do SEI encerrados"
+           + "• Análises detalhadas, leitura do Diário Oficial e programas do Claude e do SEI encerrados"
            + ("" if limpo else " (algum processo não respondeu; confira no /status)") + "\n\n"
            "🔒 As tarefas com IA e o acesso ao SEI ficam parados até você liberar. "
            "A consulta da caixa e dos cartões continua.", html=True, chat=N.CHAT_ID,
@@ -1912,7 +1913,7 @@ def botao_kill(resto, msg_id=None):
             CONFIRMACOES_PARAR[chat] = token
         N.enviar("🛑 <b>Parar TUDO?</b>\n\n"
                  "🛑 <b>Sim, parar tudo</b> interrompe as tarefas, a rotina da noite, a recuperação e as análises. "
-                 "As aprofundadas automáticas ficam pausadas até a rotina da noite.\n\n"
+                 "As detalhadas automáticas ficam pausadas até a rotina da noite.\n\n"
                  "🔒 <b>Parar e travar</b> também encerra a leitura do Diário Oficial e impede o uso do SEI "
                  "e das IAs até você liberar. O que já foi gravado fica salvo.",
                  html=True, botoes={"inline_keyboard": [[N.b("🛑 Sim, parar tudo", f"ks:parar:{token}")],

@@ -476,7 +476,8 @@ class NoiteF4(BaseF4):
             pasta = dia / n
             pasta.mkdir()
             (pasta / "dados.json").write_text(json.dumps({"numero": n, "andamentos": [], "documentos": []}))
-            (pasta / "analise.json").write_text(json.dumps({"profundidade": "completa", "pedido": "Pedido"}))
+            (pasta / "analise.json").write_text(json.dumps({"profundidade": "completa", "pedido": "Pedido",
+                                                           "classificacao": "Vistoria / laudo técnico"}))
             pastas[n] = pasta
         N._gravar_json_atomico(RT.arq_profundas(), {})
         listar = self.mock(RT, "_candidatos_da_unidade", wraps=RT._candidatos_da_unidade)
@@ -726,7 +727,7 @@ class NoiteF4(BaseF4):
         RT.adiar_fila_sem_ia(espera, "fila")
         self.assertEqual(enviar.call_args.kwargs, {"chat": N.CHAT_ID, "html": True})
         mensagem = enviar.call_args.args[0]
-        for trecho in ("DIRPPO", NUMERO, "análise aprofundada", "segunda noite seguida", "Tento de novo sozinho"):
+        for trecho in ("DIRPPO", NUMERO, "análise detalhada", "segunda noite seguida", "Tento de novo sozinho"):
             self.assertIn(trecho, mensagem)
         salvo = json.loads((self.base / "estado" / "_avisos_recusa_ia.json").read_text())
         self.assertEqual(list(salvo.values()), [{"noites": [NOITE, "noite 2026-12-10"], "avisado": True}])

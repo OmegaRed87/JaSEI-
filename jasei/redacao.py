@@ -636,7 +636,7 @@ def responder_depois_de_redigir(mid):
     else:
         m["nivel_acesso"] = nivel
     if _requer_revisao_tecnica(m):
-        falta.append("a revisão das pendências em uma análise completa e atual")
+        falta.append("a revisão das pendências em uma análise atual")
     gravar_minuta(m)
     mostrar_minuta(mid)
     if marcas_conferir(m.get("texto")):
@@ -1949,7 +1949,7 @@ def ressalva_da_leitura(a):
     nomes = "; ".join(str(x.get("documento") or "")[:60] for x in faltam[:3])
     return " ".join(x for x in (
         "Há documento ou andamento mais novo que esta análise." if a.get("_anterior") else "",
-        "A análise aprofundada ainda não terminou." if "parcial" in str(a.get("profundidade") or "") else "",
+        "A análise detalhada ainda não terminou." if "parcial" in str(a.get("profundidade") or "") else "",
         f"{N.plural(len(faltam), 'item sem leitura', 'itens sem leitura')}: {nomes}" + ("…" if len(faltam) > 3 else ".") if faltam else "",
         str(a.get("confianca") or "")[:400]) if x) or "A leitura ficou parcial."
 
@@ -1988,10 +1988,10 @@ def _revisao_valida(pasta, digitos, r, *, concluida=False):
 
 
 def _pedir_reanalise(digitos):
-    N.enviar("⚠️ Preciso de uma análise completa e atual, com a lista de pendências, antes de sugerir um modelo. "
+    N.enviar("⚠️ Preciso de uma análise atual, com a lista de pendências, antes de sugerir um modelo. "
              "Refaça a análise e depois abra a revisão.",
              botoes={"inline_keyboard": [[N.b("🧠 Analisar", f"anl:{digitos}"),
-                                          N.b("🔬 Aprofundar", f"am:{digitos}")]]})
+                                          N.b("🔬 Detalhar", f"am:{digitos}")]]})
 
 
 def chave_revisao(r):
@@ -2062,7 +2062,7 @@ def _produzir_analise(digitos, nid):
     if not r.get("cartao_id"):
         r.update(pendencias_hash=pendencias_hash, cartao_id=uuid.uuid4().hex[:12])
         gravar_revisao(digitos, r)
-    tipo = " aprofundada" if r.get("profundidade") == "minuciosa" else ""
+    tipo = " detalhada" if r.get("profundidade") == "minuciosa" else ""
     if ressalva := ressalva_da_leitura(a):
         N.enviar(f"⚠️ <b>Confira antes de usar</b>\n\nA leitura tem uma ressalva: {N.h_(ressalva)}", html=True)
     n = len(r["itens"])
@@ -2076,7 +2076,7 @@ def _produzir_analise(digitos, nid):
                + ("A pendência" if n == 1 else f"As {n} pendências") + f" da análise{tipo} já "
                + ("foi revisada." if n == 1 else "foram revisadas."),
                html=True, botoes={"inline_keyboard": [[N.b("🔄 Rever itens", f"pa:rs:{digitos}:{chave_revisao(r)}"),
-                                                      N.b("🔬 Aprofundar", f"am:{digitos}")]]})
+                                                      N.b("🔬 Detalhar", f"am:{digitos}")]]})
         fechar_revisao(digitos)
         return
     N.enviar(f"📝 <b>Produzir análise técnica</b>\n\n{N.identificacao_processo(numero)}\n\nA análise{tipo} de {analise_em[8:10]}/{analise_em[5:7]} "
@@ -2085,7 +2085,7 @@ def _produzir_analise(digitos, nid):
            "✅ <b>Manter</b>: incluo a pendência na análise técnica como correção ou documento a apresentar.\n"
            "💬 <b>Justificar</b>: explique por que a exigência não se aplica. Retiro a pendência da lista e posso guardar a justificativa no histórico.\n"
            "✖️ <b>Descartar</b>: retiro a pendência que não procede.\n\nSe você mantiver alguma pendência, sugiro o modelo de correções. Caso contrário, sugiro o de aprovação.",
-           html=True, botoes={"inline_keyboard": [[N.b("🔬 Aprofundar", f"am:{digitos}")]]})
+           html=True, botoes={"inline_keyboard": [[N.b("🔬 Detalhar", f"am:{digitos}")]]})
     proxima = next((i for i, x in enumerate(r["itens"]) if x["status"] == "pendente"), None)
     if proxima is None:
         fechar_revisao(digitos)

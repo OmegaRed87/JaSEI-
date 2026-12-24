@@ -179,7 +179,7 @@ class Minutas(unittest.TestCase):
             self.analise.write_text(json.dumps(a) if a is not None else "{")
             RD.produzir_analise(DIG)
             self.oferta.assert_not_called()
-            self.assertIn("completa e atual", self.enviar.call_args.args[0])
+            self.assertIn("análise atual", self.enviar.call_args.args[0])
         self.analise.write_text(json.dumps(cartao(versoes_texto={"10": "a"})))
         RD.produzir_analise(DIG)
         self.assertEqual(self.oferta.call_args.args[2], 1)

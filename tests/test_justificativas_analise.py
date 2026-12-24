@@ -28,7 +28,7 @@ class Justificativas(unittest.TestCase):
                                                                       return_value=self.pasta(tmp, JUST)), \
                 mock.patch.object(sei_bot.N, "BASE", Path(tmp)), mock.patch.object(sei_bot.RD, "html_para_pdf", lambda a: a):
             m = sei_bot.CM.justificativas_da_analise("26180000020458")
-            self.assertEqual((m["id"], m["tipo"], len(m["justificativas"])), ("analise_26180000020458", "Análise aprofundada", 1))
+            self.assertEqual((m["id"], m["tipo"], len(m["justificativas"])), ("analise_26180000020458", "Análise detalhada", 1))
             arq = sei_bot.RD.arquivo_justificativas(m)
             self.assertIn("PV fora do padrão vigente", arq.read_text(encoding="utf-8"))
             with mock.patch.object(sei_bot.RD, "pasta_minutas", return_value=Path(tmp) / "nada"):

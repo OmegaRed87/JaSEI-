@@ -127,7 +127,7 @@ class ModeloTests(unittest.TestCase):
         self.assertIsNone(sei_bot.AN.camada_por_processo("revisao", self.p))
         self.assertEqual(sei_bot.AN.camada_por_processo("analise", self.p), "ponta")
 
-    def test_fila_automatica_prioriza_classe_tecnica_no_mesmo_grupo(self):
+    def test_fila_automatica_so_com_classe_tecnica(self):
         casos = {"a": "Ciência / arquivamento", "b": "Elaboração de estudo, projeto ou termo de referência",
                  "c": "Sem classificação", "d": "Vistoria / laudo técnico"}
         pastas = []
@@ -146,16 +146,16 @@ class ModeloTests(unittest.TestCase):
                 patch.object(sei_bot.AN, "ler_interrompidas", return_value=set()), \
                 patch.object(sei_bot.RT, "pastas_recentes", return_value={}), \
                 patch.object(sei_bot.RT, "projeto_novo", return_value=[]):
-            self.assertEqual(sei_bot.RT._candidatos_da_unidade(), ["2", "4", "1", "3"])
+            self.assertEqual(sei_bot.RT._candidatos_da_unidade(), ["2", "4"])   # 24/12/2026 (dono)
             arquivo = pastas[0] / "analise.json"
             arquivo.write_text(json.dumps({"classificacao": casos["a"], "prioridade_motivo": "decisao_prazo", "profundidade": "completa"}))
-            self.assertEqual(sei_bot.RT._candidatos_da_unidade(), ["1", "2", "4", "3"])
+            self.assertEqual(sei_bot.RT._candidatos_da_unidade(), ["2", "4"])
             arquivo.write_text(json.dumps({"pedido": "Correção pendente", "profundidade": "triagem", "economica": True}))
-            self.assertEqual(sei_bot.RT._candidatos_da_unidade(), ["2", "4", "3"])
+            self.assertEqual(sei_bot.RT._candidatos_da_unidade(), ["2", "4"])
             with patch.object(sei_bot.RT, "correcoes_pendentes", return_value={"1"}), \
                     patch.object(sei_bot.AN.piloto, "no_piloto", return_value=True), \
                     patch.object(sei_bot.AN.etapas, "ler", side_effect=lambda n, _: {"versao": 1} if n == "3" else {}):
-                self.assertEqual(sei_bot.RT._candidatos_da_unidade(), ["2", "4", "1", "3"])
+                self.assertEqual(sei_bot.RT._candidatos_da_unidade(), ["1", "2", "3", "4"])   # corrigida e pela metade
 
     def test_fila_automatica_classes_da_gercon(self):
         casos = {"a": "Orçamento: elaboração a partir de projeto", "b": "Orçamento: análise/aprovação",
@@ -178,7 +178,7 @@ class ModeloTests(unittest.TestCase):
                 patch.object(sei_bot.AN, "ler_interrompidas", return_value=set()), \
                 patch.object(sei_bot.RT, "pastas_recentes", return_value={}), \
                 patch.object(sei_bot.RT, "projeto_novo", return_value=[]):
-            self.assertEqual(sei_bot.RT._candidatos_da_unidade(), ["1", "2", "3", "4", "6", "5", "7"])
+            self.assertEqual(sei_bot.RT._candidatos_da_unidade(), ["1", "2", "3", "4", "6"])
         for cls in list(casos.values())[:4]:
             self.assertIn(cls, sei_bot.N.CLASSES_PROFUNDA_AUTO)
 

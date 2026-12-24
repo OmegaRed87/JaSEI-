@@ -1606,13 +1606,14 @@ def cartao_processo(numero, limite=LIMITE_TELEGRAM, *, pode_ver=None, mostrar_mo
         linhas += ["", LINHA, ""]
         if a:
             prof = profundidade_de(a)
-            # 2026-12-08 (dono): distingue a econômica da análise completa da noite.
             economica = a.get("economica") and prof == "completa"
-            selo = "🪙 análise econômica" if economica else ROTULO_PROFUNDIDADE.get(prof, "")
+            selo = ROTULO_PROFUNDIDADE.get(prof, "")   # 24/12/2026 (dono): só dois nomes, geral e detalhada
             baixa = texto(a.get("confianca")).lower().startswith("baixa")
             aviso_no_fim = baixa and (a.get("_anterior") or not selo)
             if a.get("_anterior"):
                 linhas.append(f"🔄 <b>Há novidades ainda não analisadas</b> · abaixo, a análise anterior ({selo})")
+            elif prof == "triagem":               # resumo antigo, de antes de toda chegada receber a análise geral
+                linhas.append("⏳ <b>Análise geral pendente</b> · abaixo, só um resumo do pedido")
             elif selo:                            # o tipo de análise feita, com a data
                 icone, _, tipo = selo.replace("análise ", "").partition(" ")
                 quando = re.match(r"\d{4}-(\d{2})-(\d{2})", texto(a.get("analisado_em")))
@@ -1633,8 +1634,8 @@ def cartao_processo(numero, limite=LIMITE_TELEGRAM, *, pode_ver=None, mostrar_mo
                 if baixa:
                     linhas.append("⚠️ <i>Confiança baixa: confira antes de usar</i>")
                 if economica and not saiu and passou is not False:
-                    linhas.append("<i>🪙 Análise econômica concluída. O processo segue na fila da noite para nova análise.\n"
-                                  "Para conferir os pontos técnicos agora, toque em 🔬 Análise aprofundada.</i>")
+                    linhas.append("<i>Análise geral feita no modo econômico. O processo segue na fila da noite para nova análise.\n"
+                                  "Para conferir os pontos técnicos agora, toque em 🔬 Análise detalhada.</i>")
             if not aviso_no_fim:
                 linhas.append(f"📖 Leitura: {leitura_de(a)}")   # 04/12/2026: junto do tipo e da confiança
             linhas.extend(linha_prioridade_cartao(a, reg))
@@ -2223,12 +2224,10 @@ def fora_da_competencia(a):
 
 
 def tipo_leitura_inicial(a):
-    """Rótulo para a triagem e a análise econômica."""
+    """Rótulo de quem só tem o resumo antigo do pedido."""
     profundidade = profundidade_de(a)
     if profundidade == "triagem":
-        return "📋 Triagem inicial"
-    if profundidade == "completa" and a.get("economica"):
-        return "🪙 Análise econômica"
+        return "🧠 Análise geral pendente"
     return ""
 
 
@@ -2285,15 +2284,15 @@ def leitura_de(a):
         return ""
     prof = texto(a.get("profundidade")).strip().lower() or profundidade_de(a)
     if prof.startswith("triag"):
-        return "só a triagem"
+        return "análise geral pendente"
     if (a.get("_anterior") or "parcial" in prof or cobertura_com_lacunas(a)
             or RE_LEITURA_FALTOU.search(sem_acento_txt(texto(a.get("confianca"))))):
         return "parcial"
     return "completa"
 
 
-ROTULO_PROFUNDIDADE = {"triagem": "🧠 triagem", "completa": "🧠 análise completa", "minuciosa": "🔬 análise aprofundada",
-                       "minuciosa parcial": "⚠️ análise aprofundada parcial"}
+ROTULO_PROFUNDIDADE = {"triagem": "🧠 análise geral pendente", "completa": "🧠 análise geral", "minuciosa": "🔬 análise detalhada",
+                       "minuciosa parcial": "⚠️ análise detalhada parcial"}
 ICONE_STATUS = {"conforme": "✅", "atencao": "⚠️", "nao_conforme": "❌", "nao_verificavel": "❔"}
 
 
