@@ -717,11 +717,16 @@ class NoiteF4(BaseF4):
         RT.seguir_sem_ia(espera)
         RT.adiar_fila_sem_ia(espera, "fila")
         enviar.assert_not_called()
+        arq = self.base / "estado" / "_avisos_recusa_ia.json"
+        chave = next(iter(json.loads(arq.read_text())))
+        arq.write_text(json.dumps({chave: {"noites": ["noite 2026-12-01"], "avisado": False}}))
+        RT.adiar_fila_sem_ia(espera, "fila")        # noites separadas não contam
+        enviar.assert_not_called()
         RT.ROTINA["ultima"] = "noite 2026-12-10"
         RT.adiar_fila_sem_ia(espera, "fila")
-        self.assertEqual(enviar.call_args.kwargs, {"chat": N.CHAT_ID})
+        self.assertEqual(enviar.call_args.kwargs, {"chat": N.CHAT_ID, "html": True})
         mensagem = enviar.call_args.args[0]
-        for trecho in ("DIRPPO", NUMERO, "minuciosa", "porte M", "conta2/opus", "30.0%", "25.0%"):
+        for trecho in ("DIRPPO", NUMERO, "análise aprofundada", "segunda noite seguida", "Tento de novo sozinho"):
             self.assertIn(trecho, mensagem)
         salvo = json.loads((self.base / "estado" / "_avisos_recusa_ia.json").read_text())
         self.assertEqual(list(salvo.values()), [{"noites": [NOITE, "noite 2026-12-10"], "avisado": True}])

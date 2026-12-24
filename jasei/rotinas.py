@@ -301,12 +301,14 @@ def _avisar_recusa_repetida(espera, noite, etapa):
             if registro["avisado"]:
                 return
             noites = registro["noites"]
-            if noite not in noites and len(noites) < 2:
-                noites.append(noite)
+            if noite not in noites:
+                # 24/12/2026: só noites seguidas contam; duas recusas com dez dias entre elas não são um problema
+                vespera = date.fromisoformat(noite.removeprefix("noite ")) - timedelta(days=1)
+                noites[:] = [n for n in noites if n == f"noite {vespera}"] + [noite]
                 N._gravar_json_atomico(arq, estado)
             if len(noites) < 2:
                 return
-            if N.enviar(_mensagem_recusa_ia(espera, numero, etapa), chat=N.CHAT_ID):
+            if N.enviar(_mensagem_recusa_ia(espera, numero, etapa), chat=N.CHAT_ID, html=True):
                 registro["avisado"] = True
                 N._gravar_json_atomico(arq, estado)
     except OSError as erro:
@@ -314,23 +316,10 @@ def _avisar_recusa_repetida(espera, noite, etapa):
 
 
 def _mensagem_recusa_ia(espera, numero, etapa):
-    from jasei.ia.historico import faixa_de_tamanho
-
-    d = espera.diagnostico
-    tarefa = d.get("tarefa") or etapa
-    tamanho = d.get("tamanho") or {}
-    porte = faixa_de_tamanho(tamanho) or "indisponível"
-    if "arquivos" in tamanho and "bytes" in tamanho:
-        porte += f" ({tamanho['arquivos']} arquivos, {tamanho['bytes']} bytes)"
-    texto = (f"⚠️ Sem oferta de IA em duas noites para {espera.unidade} · {numero}\n"
-             f"Tarefa {tarefa} · porte {porte}\n{espera.motivo}")
-    melhor = d.get("melhor_oferta")
-    if not melhor:
-        return texto + "\nPrevisão de custo e folga indisponíveis."
-    custo, folga = melhor["previsto"], melhor["folga"]
-    return (texto + f"\nMelhor oferta {melhor['conta']}/{melhor['modelo']}\n"
-            f"Custo previsto: janela {custo['janela']:.1%}, semana {custo['semana']:.1%}\n"
-            f"Folga: janela {folga['janela']:.1%}, semana {folga['semana']:.1%}")
+    tarefa = espera.diagnostico.get("tarefa") or etapa
+    return (f"⏳ <b>Análise esperando uma conta de IA</b>\n\n{espera.unidade} · {numero}\n"
+            f"Na segunda noite seguida, nenhuma conta tinha limite para: {Q.ROTULO_CHAMADA.get(tarefa, tarefa)}.\n\n"
+            "Tento de novo sozinho, no fim da rotina e na próxima noite. Para não esperar, peça a análise pelo cartão do processo.")
 
 
 REPESCAGEM_MIN = 20     # intervalo entre as tentativas da fila sem IA no fim da rotina
