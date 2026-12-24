@@ -295,4 +295,8 @@ def tetos(leitura, agora, *, noite, interativo, lote_dia=None, margem=0.0, queim
             progresso = (agora - inicio) / (inicio_reta - inicio) if agora > inicio else 0.0
             rampa = N.RAMPA_INICIO + (N.RAMPA_FIM - N.RAMPA_INICIO) * progresso
         semana = min(rampa, N.TETO_SEMANA_AUTO_CONTA.get(leitura.get("conta"), LIMITE_REAL))
+    if folga := N.TETO_JANELA_CONTA.get(leitura.get("conta")):
+        teto, inicio, fim = folga
+        if datetime.fromisoformat(inicio) <= agora < datetime.fromisoformat(fim):   # também no pedido de pessoa
+            janela = min(janela, teto)
     return {"janela": min(janela, LIMITE_REAL), "semana": semana, "reta": reta}

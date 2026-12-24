@@ -49,6 +49,17 @@ class TetosTest(unittest.TestCase):
         with patch.object(cotas.N, "USO_MAXIMO_CLAUDE", None):
             self.assertEqual(tetos(dia, vira=vira)["janela"], 0.40)
 
+    def test_folga_temporaria_de_uma_conta(self):
+        vira, dia = datetime(2026, 12, 28, 4), datetime(2026, 12, 24, 12)
+        with (patch.object(cotas.N, "USO_MAXIMO_CLAUDE", ("2026-12-23T18:00", "2026-12-25T05:00")),
+              patch.object(cotas.N, "TETO_JANELA_CONTA", {"conta3": (0.90, "2026-12-24T10:00", "2026-12-24T20:00")})):
+            for interativo in (False, True):
+                self.assertEqual(tetos(dia, conta="conta3", vira=vira, interativo=interativo)["janela"], 0.90)
+                self.assertEqual(tetos(dia, conta="conta4", vira=vira, interativo=interativo)["janela"], 0.99)
+                for hora in (9, 20):
+                    fora = tetos(dia.replace(hour=hora), conta="conta3", vira=vira, interativo=interativo)
+                    self.assertEqual(fora["janela"], 0.99)
+
     def test_rampa_semanal(self):
         inicio = VIRA - timedelta(days=7)
         self.assertEqual(tetos(inicio)["semana"], 0.15)
