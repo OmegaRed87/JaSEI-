@@ -164,9 +164,9 @@ TETO_JANELA_AUTO_RETA_DIA = 0.70
 RAMPA_INICIO = 0.15
 RAMPA_FIM = 0.85
 TETO_SEMANA_AUTO_CONTA = {"conta2": 0.65}
-# 23/12/2026 (dono): reset extra das contas Claude vale até 25/12, 4h59. Neste período o uso automático delas vai ao
+# 23/12/2026 (dono): contas Claude ao máximo; 24/12: até segunda, 28/12, 7h. Neste período o uso automático delas vai ao
 # limite real e tem preferência; depois, os tetos normais voltam sozinhos. None desliga.
-USO_MAXIMO_CLAUDE = ("2026-12-23T18:00", "2026-12-25T05:00")
+USO_MAXIMO_CLAUDE = ("2026-12-23T18:00", "2026-12-28T07:00")
 TETO_JANELA_CONTA = {"conta3": (0.90, "2026-12-24T10:00", "2026-12-24T20:00")}   # 24/12/2026 (dono): 10 % de folga nas 5 h
 CLASSES_GERCON_ORCAMENTO = ("Orçamento: elaboração a partir de projeto", "Orçamento: análise/aprovação",
                             "Orçamento: atualização de data-base / revisão",
