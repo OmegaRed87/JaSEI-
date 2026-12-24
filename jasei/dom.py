@@ -421,9 +421,9 @@ def dom_tela(msg_id=None, antes=""):
         linhas += ["", "📰 A leitura do dia chega para você" + (f" e para {N.plural(n, 'usuário')}" if n else "") + "."]
     elif u is not None:
         linhas += ["", "📰 <b>Leitura do dia</b>: " + ("chega aqui sozinha quando a edição sai." if u.get("dom_auto")
-                   else "desligada. Toque em 📥 Receber leitura para receber aqui o que importa de cada edição.")]
-    linhas += ["", "🔎 <b>Pesquisar</b> procura palavras, nomes ou números na edição já baixada. Use aspas para buscar uma expressão exata.",
-               "🧠 <b>Resumir edição</b> pede a leitura do dia (SEINFRA, servidores e suas palavras monitoradas).",
+                   else "desligada. Para ativar, toque em 📥 Receber leitura.")]
+    linhas += ["", "🔎 <b>Pesquisar</b> busca palavras, nomes ou números nesta edição. Use aspas para buscar a expressão exata.",
+               "🧠 <b>Resumir edição</b> mostra o que afeta a SEINFRA e os servidores, além dos atos com suas palavras monitoradas.",
                "📰 Leio a edição inteira, ato por ato. No fim, mostro quantas páginas e atos foram lidos.",
                "📖 Se a leitura já estiver pronta, envio o que guardei."]
     # 2026-12-06.5 (dono): agrupa as ações do Diário e põe Início junto da sobra.
@@ -550,8 +550,8 @@ def dom_ler(pedido, dia_iso="", automatico=False, refazer=False):
         if DOM["ativo"]:
             DOM["fila"].append((N.chat_atual(), pedido, dia_iso, automatico))
             if not automatico:
-                N.enviar(f"⏳ Já estou lendo o Diário Oficial ({DOM['atual']}). O seu pedido é o {len(DOM['fila'])}º da fila e "
-                       "começa assim que esta leitura terminar.")
+                N.enviar(f"⏳ Estou lendo o Diário Oficial ({DOM['atual']}).\nSeu pedido é o {len(DOM['fila'])}º da fila.\n"
+                       "Faço as leituras na ordem dos pedidos.")
             return
         DOM.update(ativo=True, parar=False, dono=None if automatico else N.chat_atual())
     saiu = False                                  # saída normal já liberou DOM["ativo"] sob a trava
@@ -1061,7 +1061,7 @@ def dom_palavras(acao="lista", valor="", msg_id=None, quieto=False):
     if quieto:
         return
     linhas = ([aviso, ""] if aviso else []) + ["📌 <b>Suas palavras monitoradas do Diário Oficial</b>",
-              "<i>A lista é só sua. Na leitura do dia, os atos que citam estas palavras chegam à parte, só para você.</i>", ""]
+              "<i>Esta lista é pessoal. Na leitura do dia, envio separadamente os atos que citam estas palavras.</i>", ""]
     linhas += [f"{i}. {N.esc(p)}" for i, p in enumerate(pal, 1)] or ["<i>nenhuma</i>"]
     if dom_palavras_padrao(chat):
         linhas.append("\n<i>Lista padrão (GEREST e DIRPPO), usada enquanto você não cadastra as suas. Ao incluir ou "

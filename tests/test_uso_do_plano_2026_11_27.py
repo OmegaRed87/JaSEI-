@@ -201,7 +201,7 @@ class Pedido5AvisosERelatorioTokensTests(_BasePlano):
             Q.avisar_uso_claude(time.time() - 120, "minuciosa", 0.82, False, perfil=CC.ativo())
 
             msg1 = N.enviar.call_args.args[0]
-            self.assertIn("📊 <b>USO DAS IAs · ROTINA NOTURNA · ", msg1)
+            self.assertIn("📊 <b>Uso de IA · Rotina noturna · ", msg1)
             self.assertIn("🧠 <b>Claude 2</b> · Opus · 5 h <i>sem dado</i> · semana <b>0,82 %</b>\n"
                           "🔢 1 chamada · 2,28 mi tokens ≈ US$ 0,82 · 2 min", msg1)
             self.assertIn("<b>26.18.000000224-7</b>\n📐 Projeto\n<b>Residencial Teste</b>", msg1)
@@ -227,7 +227,7 @@ class Pedido5AvisosERelatorioTokensTests(_BasePlano):
             AN.TOKENS.ultimo = {"tk_entrada": 1000, "tk_gravado": 0, "tk_lido": 0, "tk_saida": 0}
             Q.avisar_uso_claude(time.time() - 30, "dom", 0.10, False, perfil=CC.ativo())
             self.assertEqual(2, N.enviar.call_count)
-            self.assertIn("DIÁRIO OFICIAL", N.enviar.call_args.args[0])
+            self.assertIn("Diário Oficial", N.enviar.call_args.args[0])
             self.assertIn("📰 <b>Diário Oficial</b>", N.enviar.call_args.args[0])
 
     def test_avisar_uso_claude_quebra_em_10_itens_e_3400_chars(self):

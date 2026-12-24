@@ -71,7 +71,7 @@ class FilaPedidosTests(unittest.TestCase):
                        unidade="DIRPPO")
             self.assertEqual(vistos, [])
             self.assertEqual(self.mensagens(1)[0],
-                             "📋 Seu pedido (pergunta ao Já SEI!) entrou na fila: é o 1º. Aviso quando começar.")
+                             "📋 Pedido na fila · 1º lugar\npergunta ao Já SEI!\nAviso quando começar.")
             botao = self.enviar.call_args_list[0].kwargs["botoes"]["inline_keyboard"][0][0]
             self.assertEqual(botao["text"], "✖️ Cancelar")
             N.tarefa.liberar()
@@ -121,7 +121,7 @@ class FilaPedidosTests(unittest.TestCase):
         self.pedir(1, "a mesma análise", executar, processos=("26.18.000000001-1",))
         self.assertEqual(len(FP.pendentes), 3)
         self.assertIn("📋 Você já tem 3 pedidos na fila. Aguarde ou cancele um deles.", self.mensagens(1))
-        self.assertIn("📋 Seu pedido (análise 1) já está na fila: é o 2º.", self.mensagens(1))
+        self.assertIn("📋 Pedido já na fila · 2º lugar\nanálise 1\nAviso quando começar.", self.mensagens(1))
 
     def test_falha_nao_trava(self):
         N.tarefa.ocupar("rotina")
@@ -206,7 +206,7 @@ class FilaPedidosTests(unittest.TestCase):
         FP.arquivo().write_text(estado)
         FP.avisar_reinicio()
         FP.avisar_reinicio()
-        aviso = "⚠️ Reiniciei e perdi seu pedido (análise). Faça o pedido de novo."
+        aviso = "⚠️ Seu pedido saiu da fila quando reiniciei.\nanálise\nFaça o pedido de novo."
         self.assertEqual(self.mensagens(1).count(aviso), 1)
         self.assertEqual(json.loads(FP.arquivo().read_text()), [])
         executar.assert_not_called()

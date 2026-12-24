@@ -103,7 +103,7 @@ def avisar_reinicio():
 
 def _enviar_avisos_reinicio():
     for item in avisos_reinicio[:]:
-        mensagem = f"⚠️ Reiniciei e perdi seu pedido ({item['rotulo']}). Faça o pedido de novo."
+        mensagem = f"⚠️ Seu pedido saiu da fila quando reiniciei.\n{item['rotulo']}\nFaça o pedido de novo."
         if _avisar(item["chat"], mensagem) is not None:
             with trava:
                 avisos_reinicio.remove(item)
@@ -242,13 +242,13 @@ def pedir(rotulo, funcao, *args, processos=(), chave=None, permissao=None, ao_sa
                               if (p.chat, p.unidade, p.chave) == (chat, unidade, pedido.chave)), None)
             if existente:
                 pos, atual = existente
-                aviso = f"📋 Seu pedido ({atual.rotulo}) já está na fila: é o {pos}º."
+                aviso = f"📋 Pedido já na fila · {pos}º lugar\n{atual.rotulo}\nAviso quando começar."
             elif sum(p.chat == chat for p in pendentes) >= 3:
                 aviso = "📋 Você já tem 3 pedidos na fila. Aguarde ou cancele um deles."
             else:
                 pendentes.append(pedido)
                 pos, atual = len(pendentes), pedido
-                aviso = f"📋 Seu pedido ({rotulo}) entrou na fila: é o {pos}º. Aviso quando começar."
+                aviso = f"📋 Pedido na fila · {pos}º lugar\n{rotulo}\nAviso quando começar."
                 _gravar()
                 novo = True
             if existente or novo:
@@ -288,7 +288,7 @@ def cancelar(id_pedido, chat):
         else:
             pedido = None
     if pedido is None:
-        _avisar(chat, "📋 O pedido já saiu da fila ou pertence a outra pessoa.")
+        _avisar(chat, "📋 Não consegui cancelar o pedido. Ele já saiu da fila ou pertence a outra pessoa.\nConsulte seus pedidos em ⏳ Situação.")
     else:
         _avisar(pedido.chat, f"✖️ Pedido cancelado ({pedido.rotulo}).")
         if pedido.chat != chat:

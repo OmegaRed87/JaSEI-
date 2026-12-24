@@ -306,7 +306,7 @@ def _tela_duplicada(sessao: dict, cand: dict, dup_conta: str, cfg: dict) -> None
         f"• Nome atual: <code>{N.esc(dup_conta)}</code>\n"
         f"• Titular: {N.esc(email_m)}\n"
         f"• Status: {'Ligada' if ligada else 'Desligada'}\n\n"
-        "Não é possível duplicar a mesma conta no carrossel."
+        "Escolha outro login para cadastrar uma nova conta."
     )
     botoes = [
         [N.b("⬅️ Escolher outro", "gia:nc:ini"), N.b("❌ Cancelar", "gia:nc:canc")],
@@ -318,14 +318,14 @@ def _executar_passo2(sessao: dict) -> None:
     sessao["etapa"] = "passo2"
     sessao["msg_id"] = _mostrar(
         sessao.get("msg_id"),
-        "➕ <b>Nova conta de IA</b>\nPasso 2 de 6: Leitura da cota\n\n⏳ Fazendo chamada mínima para ler cota...",
+        "➕ <b>Nova conta de IA</b>\n\nPasso 2 de 6: Limites de uso\n⏳ Consultando o uso da conta…",
         [[N.b("❌ Cancelar", "gia:nc:canc")]],
     )
     cota = _sondar_cota(sessao["candidato"])
     sessao["cota"] = cota
     if not cota:
         texto = (
-            "⚠️ <b>Não li a cota da conta</b>\n\n"
+            "⚠️ <b>Não consegui consultar o uso da conta</b>\n\n"
             f"Conta: <code>{N.esc(sessao['conta'])}</code>\n"
             "Motivo: não foi possível obter os percentuais sem alterar o registro.\n\n"
             "O que você pode fazer:\n"
@@ -402,7 +402,7 @@ def _tela_passo4a(sessao: dict) -> None:
         "Passo 4 de 6: Capacidade da conta\n\n"
         f"Conta: <code>{N.esc(sessao['conta'])}</code>\n"
         f"Capacidade atual no rascunho: {cap * 100:.0f}%\n\n"
-        "Confirme ou ajuste o peso no carrossel:"
+        "Confirme ou ajuste a capacidade desta conta:"
     )
     botoes = [
         [N.b("✅ Cheia (100%)", "gia:nc:cap:1.0")],
@@ -862,7 +862,7 @@ def botoes_fim_teste(conta: str) -> dict:
     return {
         "inline_keyboard": [
             [N.b("🚀 Liberar uso pleno", f"gia:nc:lib:{conta}")],
-            [N.b("⚙️ Ajustar camadas", "gia:ver"), N.b("🌗 Reduzir capac.", f"gia:nc:red:{conta}")],
+            [N.b("⚙️ Ajustar camadas", "gia:ver"), N.b("Reduzir capacidade", f"gia:nc:red:{conta}")],
             [N.b("🧪 Estender teste", f"gia:nc:est:{conta}"), N.b("⏸️ Pausar conta", f"gia:nc:pau:{conta}")],
         ]
     }

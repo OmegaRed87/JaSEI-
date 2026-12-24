@@ -80,7 +80,7 @@ def teclado_fixo(chat=None, dica=""):
     linhas = [rotulos[i:i + 3] for i in range(0, len(rotulos), 3)]
     return {"keyboard": linhas,
             "resize_keyboard": True, "is_persistent": True,
-            "input_field_placeholder": (dica or "Pergunte ao Já SEI! ou mande um número")[:64]}
+            "input_field_placeholder": (dica or "Faça uma pergunta ou mande o número do processo")[:64]}
 
 
 def botao_do_rotulo(texto):
@@ -145,9 +145,9 @@ EMOJIS_PERMITIDOS = frozenset({
 # 2026-12-06.5 (dono): a ordem dos botões define os pares depois do filtro.
 MENUS = {
     "inicio": ("{SAUDACAO}\n"
-               "Sou o <b>Já SEI!</b>, o assistente das caixas do SEI da SEINFRA. Os botões ficam no teclado, "
-               "logo abaixo.\n\n"
-               "Você também pode digitar o <b>número de um processo</b>, <b>buscar</b> e as palavras, ou fazer uma "
+               "Sou o <b>Já SEI!</b>, assistente das caixas do SEI da SEINFRA.\n"
+               "Use os botões do teclado abaixo.\n\n"
+               "Você também pode mandar o <b>número de um processo</b>,\ndigitar <b>buscar</b> seguido das palavras\nou fazer uma "
                "<b>pergunta sobre a SEINFRA</b>.",
                # 29/11 (dono): Novidades, Meus processos e Pendências ficam juntos dentro da 📥 Caixa
                [[N.b("📥 Caixa", "aj:caixa"), N.b("🔄 Atualizar", "aj:acoes"), N.b("⏳ Situação", "go:status")],
@@ -203,9 +203,9 @@ MENUS = {
     # 2026-12-06.6 (dono): explicita quais ações pedem um único processo.
     "acoes": ("🔄 <b>Atualizar</b>\n\nEscolha uma tarefa para a caixa ou para um processo.",
               [[N.b("🔄 Atualizar caixa", "cf:varrer"), N.b("🔄 Varredura completa", "cf:varrer_completa")],
-               [N.b("🧠 Analisar tudo", "cf:analisar"), N.b("🧠 Só novidades", "cf:analisar_nov")],
-               [N.b("🔄 Atualizar 1 proc.", "ask:varrer"), N.b("🔬 Aprofundar todas", "cf:minuciosa")],
-               [N.b("🧠 Analisar 1 proc.", "ask:analisar")],
+               [N.b("🧠 Analisar a caixa", "cf:analisar"), N.b("🧠 Analisar novidades", "cf:analisar_nov")],
+               [N.b("🔄 Atualizar 1 processo", "ask:varrer"), N.b("🔬 Aprofundar todas", "cf:minuciosa")],
+               [N.b("🧠 Analisar 1 processo", "ask:analisar")],
                [N.b("🏠 Início", "aj:inicio")]]),
     # 2026-12-06.6 (dono): Prazo no cartão e Completo em Mais ações.
     "guia1": ("ℹ️ <b>Como funciona</b> · 1 de 3 · <i>o cartão do processo</i>\n\n"
@@ -213,7 +213,7 @@ MENUS = {
               "o que {ORIGEM_CARTAO} já produziu nesta passagem (minuta, documento assinado ou nada) e o pedido com a sugestão de "
               "resposta.\n\n"
               "Botões do cartão:\n"
-              "📎 <b>Documentos</b> · cada documento, com análise e download\n"
+              "📎 <b>Documentos</b> · consultar a análise e baixar cada documento\n"
               "📅 <b>Prazo</b> · registrar o prazo do processo\n"
               "🧠 <b>Analisar</b> · ler o processo e sugerir uma resposta\n"
               "🔬 <b>Análise aprofundada</b> · confere também os pontos técnicos nas normas\n"
@@ -222,7 +222,7 @@ MENUS = {
               "<b>💬 Pensar junto</b> · converse comigo sobre o processo\n"
               "<b>▶️ Mais ações</b> · acesso a 📋 Completo, correção da análise, revisão processual, envio e acompanhamento\n\n"
               "As ações disponíveis dependem da sua caixa e do seu nível de acesso. "
-              "Na chegada, quando consigo, faço a triagem.\n"
+              "\nQuando possível, faço a triagem inicial dos processos novos. Identifico o pedido, a prioridade, a unidade responsável e a classificação.\n"
               "O processo continua na fila da noite.\n\n"
               "Nas listas, toque no <b>número do processo</b> para abrir o cartão e em <b>/d_…</b> para receber um documento.",
               [[N.b("▶️ Próximo", "aj:guia2")],
@@ -283,16 +283,16 @@ CONFIRMAR_MINUCIOSA_COM_IA = (
 )
 
 CONFIRMAR = {
-    "varrer": ("🔄 <b>Atualizar a caixa?</b>\nAbro no SEI os processos novos e os que tiveram andamento. Os parados "
-               "(sem andamento há mais de 30 dias) conferidos nos últimos 3 dias são reaproveitados. Uma vez por "
-               "semana a atualização vira varredura completa sozinha.", "/varrer"),
+    "varrer": ("🔄 <b>Atualizar a caixa?</b>\n\nAbro no SEI os processos novos e os que tiveram andamento.\n"
+               "Se um processo está parado há mais de 30 dias e já o conferi nos últimos 3 dias, mantenho a leitura anterior.\n"
+               "Uma vez por semana, faço a varredura completa automaticamente.", "/varrer"),
     "minuciosa": ("🔬 <b>Fazer agora as análises aprofundadas?</b>\nElas já rodam sozinhas, aos poucos, à noite. "
                   "Vou fazê-las em sequência e conferir a cota a cada análise. "
                   "A sequência termina quando você tocar em 🛑 Parar no painel dela ou quando não houver mais o que aprofundar.", "/minuciosa"),
     "varrer_completa": ("🔄 <b>Varredura completa?</b>\nAbro no SEI <b>todos</b> os processos da caixa, inclusive os "
-                        "parados. Leva cerca de 4 h para 410 processos. A da madrugada abre só os que se mexeram.", "/varrer completa todos"),
-    "analisar": ("🧠 <b>Analisar a caixa toda?</b>\nPrimeiro as novidades, depois todos os processos sem análise, em "
-                 f"lotes de {N.LOTE_ANALISE}.",
+                        "parados.\nTempo estimado para 410 processos: 4 h.\nNa madrugada, abro só os processos com mudanças.", "/varrer completa todos"),
+    "analisar": ("🧠 <b>Analisar a caixa?</b>\n\nComeço pelas novidades.\nDepois, analiso os processos que ainda não têm análise, "
+                 f"{N.LOTE_ANALISE} por vez.",
                  "/analisar"),
     "analisar_nov": ("🧠 <b>Analisar só as novidades?</b>\nProcessos novos e com andamento novo desde a última "
                      "atualização.", "/analisar novidades"),
@@ -301,7 +301,7 @@ PERGUNTAS = {
     "ajuste_ponto": "✏️ Escreva a decisão ajustada para enviar a quem levantou o ponto.",
     "motivo_ponto": "❌ Escreva o motivo da rejeição para enviar a quem levantou o ponto.",
     "processo": "🗂️ Mande o <b>número do processo</b> (com ou sem pontuação).",
-    "buscar": "🔎 Mande as <b>palavras</b> que quer procurar (\"aspas\" para expressão exata).",
+    "buscar": "🔎 Mande as <b>palavras</b> que quer procurar.\nPara buscar uma expressão exata, use aspas.",
     "varrer": "🔄 Mande o <b>número do processo</b> que quer atualizar do SEI.",
     "analisar": "🧠 Mande o <b>número do processo</b> que quer analisar.",
     "doc": "📎 Mande o <b>nome ou número SEI</b> do documento (ex.: despacho 466).",
@@ -312,9 +312,9 @@ PERGUNTAS = {
                      "pedir e confere de novo a normativa da SEINFRA. O que você quer ajustar? (ex.: \"cite o art. 23, "
                      "VIII\", \"mais curto\", \"tire o item 2.1.3\", \"acrescente que a vistoria foi em 28/10\")",
     "destino": "📤 Mande a <b>sigla da unidade</b> de destino (ex.: GERAAM ou SEINFRA/GERAAM).",
-    "pergunta": "💬 <b>Pergunte ao Já SEI!</b>\nEscreva uma pergunta sobre a SEINFRA. Consulto as normas e as caixas a que você tem acesso. "
-                "Por exemplo, \"quais processos sobre o Corredor T-7 estão nas minhas caixas?\" ou "
-                "\"de quem é a competência para fiscalizar calçadas?\".",
+    "pergunta": "💬 <b>Pergunte ao Já SEI!</b>\n\nMande sua pergunta sobre a SEINFRA.\nConsulto as normas e as caixas a que você tem acesso.\n\n"
+                "• Quais processos sobre o Corredor T-7 estão nas minhas caixas?\n"
+                "• Quem deve fiscalizar as calçadas?",
     "matricula": "👤 Mande a sua <b>matrícula no SEI</b> (ex.: m1526723).",
     "orgao": "📍 Qual é o seu <b>órgão no SEI</b>, o mesmo da tela de login? (ex.: SEINFRA, SME, SMS)",
     "msg_usuario": "💬 Mande a mensagem para essa pessoa.",
@@ -363,7 +363,7 @@ def teclado_seletor(chat):
 
 
 def mostrar_seletor(msg_id=None):
-    texto = "📍 <b>Em qual caixa você vai trabalhar agora?</b>\nO número é a quantidade de processos em cada caixa."
+    texto = "📍 <b>Em qual caixa você vai trabalhar?</b>\nO número indica quantos processos há em cada caixa."
     botoes = teclado_seletor(N.chat_atual())
     N.editar(msg_id, texto, botoes=botoes) if msg_id else N.enviar(texto, html=True, botoes=botoes)
 
@@ -497,8 +497,8 @@ def continuar_cadastro(chat):
         N.enviar("📍 Para organizar os acessos: qual é a sua <b>gerência ou unidade</b>? (ex.: SEINFRA/GERSOV)",
                html=True, chat=chat, botoes=teclado("Ex.: SEINFRA/GERSOV"))
     elif u.get("dom_pendente"):
-        N.enviar("📰 Quer receber aqui a <b>leitura do Diário Oficial do Município</b> em cada edição? Ela traz o que "
-               "afeta a SEINFRA e os servidores e, à parte, os atos que citam as suas palavras monitoradas "
+        N.enviar("📰 Quer receber aqui a <b>leitura do Diário Oficial do Município de Goiânia</b> a cada edição?\nDestaco o que "
+               "afeta a SEINFRA e os servidores.\nTambém separo os atos que citam suas palavras monitoradas "
                "(o seu nome completo já entra na lista).", html=True, chat=chat,
                botoes={"inline_keyboard": [[N.b("✅ Sim, quero", "dm:cad:s"), N.b("✖️ Não", "dm:cad:n")]]})
     else:

@@ -243,7 +243,7 @@ def ler_tipos_no_sei(nid):
     if sessao != 0:
         N.enviar(f"⚠️ Não consegui ler a lista de tipos (SEI: {N.DESCR_SESSAO.get(sessao, sessao)}). Toque em 🔑 Entrar no SEI "
                "ou escreva o tipo como aparece no SEI.",
-               botoes={"inline_keyboard": [[N.b("🔑 Entrar SEI", "go:entrar")]]})
+               botoes={"inline_keyboard": [[N.b("🔑 Entrar no SEI", "go:entrar")]]})
         return
     painel = N.Painel("Lendo os tipos de processo do SEI", "📋")
     painel.atualizar(0.0, etapa="Abrindo o navegador do SEI…", detalhe="só leitura: nada é criado", forcar=True)
@@ -278,9 +278,9 @@ def novo_pedir_arquivos(nid):
             alterar_novo(nid, msg_lista=None)
             atualizar_lista_novo(nid)
         return
-    N.enviar(f"📎 <b>Agora mande os arquivos</b> do processo: pode mandar vários de uma vez. Prefira enviar como "
-           "<b>arquivo</b> (📎 → Arquivo), não como foto, para não perder qualidade. A legenda de cada arquivo, se "
-           "houver, ajuda a dar o nome na árvore.\n\n"
+    N.enviar(f"📎 <b>Mande os arquivos do processo</b>\n\nVocê pode mandar vários de uma vez.\nPara preservar a qualidade, escolha "
+           "<b>Arquivo</b> em vez de Foto.\nA legenda, se "
+           "houver, ajuda a definir o nome do documento no SEI.\n\n"
            f"<i>O Telegram não entrega arquivos acima de {LIMITE_TELEGRAM_MB} MB. Para esses, copie o arquivo no "
            "computador onde o Já SEI! funciona, na pasta deste processo. Peça apoio ao administrador antes de tocar em "
            "Terminei.</i>",
@@ -307,7 +307,7 @@ def atualizar_lista_novo(nid):
             linhas.append("\n❔ <b>Para onde vão?</b>\n📎 <b>Processo existente</b>: você informa o número e incluo os "
                           "arquivos como documentos externos.\n🆕 <b>Processo novo</b>: você escolhe o tipo e conduzo as "
                           "próximas etapas.\n<i>Pode mandar mais arquivos antes de escolher.</i>")
-            botoes = {"inline_keyboard": [[N.b("📎 Já existente", f"np:dx:{nid}"), N.b("🆕 Novo processo", f"np:dn:{nid}")],
+            botoes = {"inline_keyboard": [[N.b("📎 Processo existente", f"np:dx:{nid}"), N.b("🆕 Novo processo", f"np:dn:{nid}")],
                                           [N.b("✖️ Cancelar", f"np:x:{nid}")]]}
         else:
             botoes = {"inline_keyboard": [[N.b("✅ Terminei", f"np:fim:{nid}"), N.b("✖️ Cancelar", f"np:x:{nid}")]]}
@@ -661,7 +661,7 @@ def mostrar_novo(nid, msg_id=None):
         linhas.append(f"⚠️ Gravação em andamento ou sem confirmação. Confira {alvo} no SEI. "
                       "Suspendi novas tentativas para este pedido.")
         if not n.get("numero") and not N.tarefa.ocupada():
-            teclado.append([N.b("📝 Informar processo já aberto", f"np:numero:{nid}")])
+            teclado.append([N.b("📝 Informar nº do SEI", f"np:numero:{nid}")])
     elif not _bloqueado(n):
         indice = next((i for i, c in enumerate(cl, 1) if c.get("nivel") not in AX.NIVEIS), None)
         if indice:
@@ -707,7 +707,7 @@ def confirmar_novo(nid, msg_id=None):
         linhas = [f"📤 <b>Incluir os documentos pendentes no processo {N.esc(n['numero'])}?</b>"]
         botao = N.b("✅ Sim, incluir", f"np:re:{nid}:{token}")
     else:
-        linhas = ["📤 <b>Iniciar um processo público no SEI?</b>", "⚠️ A abertura não pode ser desfeita pelo robô.",
+        linhas = ["📤 <b>Iniciar um processo público no SEI?</b>", "⚠️ Não posso desfazer a abertura. Confira os dados antes de confirmar.",
                   f"{N.esc(n.get('tipo_processo'))} · {N.esc(n.get('especificacao'))}",
                   f"Interessado · {N.esc(n.get('interessado') or 'sem interessado')}"]
         botao = N.b("✅ Sim, criar", f"np:go:{nid}:{token}")
@@ -847,7 +847,7 @@ def criar_novo_no_sei(nid, token):
     if sessao != 0:
         N.enviar(f"⚠️ Não comecei: o SEI não está pronto ({N.DESCR_SESSAO.get(sessao, sessao)}). Toque em 🔑 Entrar no SEI "
                "e depois em 🔄 Tentar de novo.",
-               botoes={"inline_keyboard": [[N.b("🔑 Entrar SEI", "go:entrar"), N.b("🔄 Tentar de novo", f"np:vw:{nid}")]]})
+               botoes={"inline_keyboard": [[N.b("🔑 Entrar no SEI", "go:entrar"), N.b("🔄 Tentar de novo", f"np:vw:{nid}")]]})
         return
     painel = N.Painel("Novo processo no SEI", "📤")
     painel.atualizar(0.0, etapa="Abrindo o navegador do SEI…", detalhe="nada é assinado nem enviado", forcar=True)

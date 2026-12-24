@@ -265,7 +265,7 @@ def unidades_do_chat(chat):
     return [] if cadastro.get("_ilegivel") or u.get("suspenso") else sei_unidades.unidades_de(u)
 
 
-NEGADO_RESTRITO = "🔒 Processo restrito às caixas com acesso a ele."
+NEGADO_RESTRITO = "🔒 Processo restrito. Você não tem acesso a ele por aqui.\nConfira no SEI se sua unidade tem acesso."
 
 
 def unidades_sei_do_chat(chat):
@@ -764,7 +764,7 @@ def tratar_desconhecido(msg, texto):
         return                                   # proteção contra excesso de pedidos
     PEDIDOS[chat] = {"nome": nome, "usuario": usuario, "quando": time.time(), "etapa": "nome"}
     N.enviar(f"Olá{', ' + primeiro if primeiro else ''}! O <b>Já SEI!</b> é o assistente das caixas do SEI da SEINFRA.\n\n"
-           "🔒 O acesso depende de autorização do administrador. Faço agora o pedido por você: são 4 perguntas.\n\n"
+           "🔒 O administrador precisa autorizar seu acesso.\nResponda a 4 perguntas para que eu envie o pedido.\n\n"
            + contato_admin() + "\n\n👤 Para começar: qual é o seu <b>nome completo</b>?",
            html=True, chat=chat)
 

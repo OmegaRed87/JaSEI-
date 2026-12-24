@@ -261,8 +261,8 @@ class FilaJustaTests(BaseF4):
             painel = N.Painel.return_value
             self.assertEqual(RT._conferencia_leve_unidade("DIRPPO", "09:00"), 0)
             texto, icone = painel.concluir.call_args.args
-            self.assertIn("inscrição de 1 processo na fila da noite ficou sem confirmação", texto)
-            self.assertNotIn("vai para a análise da rotina da noite", texto)
+            self.assertIn("Não consegui confirmar a entrada de 1 processo na fila da noite", texto)
+            self.assertNotIn("vai para a fila de análise da noite", texto)
             self.assertEqual(icone, "⚠️")
             self.assertEqual(arquivo.read_text(encoding="utf-8"), "{")
             N.evento.assert_any_call("erro", onde="guardar_para_a_noite", unidade="DIRPPO", pendentes=1,
@@ -273,12 +273,12 @@ class FilaJustaTests(BaseF4):
             arquivo.unlink()
             with patch.object(AN, "_gravar_fila_noite", side_effect=OSError("disco cheio")):
                 self.assertEqual(RT._conferencia_leve_unidade("DIRPPO", "09:00"), 0)
-            self.assertIn("ficou sem confirmação", painel.concluir.call_args.args[0])
+            self.assertIn("Não consegui confirmar a entrada", painel.concluir.call_args.args[0])
             N.evento.assert_any_call("erro", onde="guardar_para_a_noite", unidade="DIRPPO", pendentes=1,
                                      erro="OSError('disco cheio')")
 
             self.assertEqual(RT._conferencia_leve_unidade("DIRPPO", "09:00"), 0)
-            self.assertIn("1 processo vai para a análise da rotina da noite", painel.concluir.call_args.args[0])
+            self.assertIn("1 processo vai para a fila de análise da noite", painel.concluir.call_args.args[0])
             self.assertIn(numero, AN.ler_fila_da_noite())
 
     def test_retomada_apos_espera_de_ia_entra_nas_antigas_e_restaura_rodizio(self):

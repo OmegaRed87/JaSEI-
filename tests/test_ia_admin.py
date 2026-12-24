@@ -96,7 +96,7 @@ class AdminIATests(unittest.TestCase):
         self.assertIn("10/12 às 14:00", texto)
         self.assertIn("Tetos automáticos agora · 5 h 40% · semana 68.2%", texto)
         self.assertIn("leitura velha", texto)
-        self.assertIn("cap. 50%", texto)
+        self.assertIn("capacidade 50 %", texto)
 
     def test_administrador_pode_observar_ativar_e_reverter_sem_sondar(self):
         with patch.object(cotas, "leituras") as ler, patch.object(N, "editar") as editar:

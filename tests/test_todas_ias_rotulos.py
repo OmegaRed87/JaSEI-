@@ -56,7 +56,7 @@ class TodasIAsRotulos(unittest.TestCase):
             etapa="🧠 Gemini 1 · Hydrogen está lendo os documentos e as normas", forcar=True,
         )
         cartao = enviar.call_args.args[0]
-        self.assertIn("📊 <b>USO DAS IAs ·", cartao)
+        self.assertIn("📊 <b>Uso de IA ·", cartao)
         self.assertIn(cabecalho, cartao)
         # 2026-12-10 (dono): o rodapé mostra só a IA usada e o gasto dela; o Gemini não informa tokens nem uso.
         self.assertIn("🧠 <b>Gemini 1</b> · Hydrogen · 5 h <i>sem dado</i> · semana <i>sem dado</i>\n"
@@ -108,7 +108,7 @@ class DoQueSeTrata(unittest.TestCase):
     def test_linha_por_contexto(self):
         prof = [{"tipo": "minuciosa"}]
         self.assertEqual(Q._do_que_se_trata("AUTOMÁTICA", prof),
-                         "🔬 Aprofundadas automáticas, dentro dos limites de cota")
+                         "🔬 Análise aprofundada automática (não é pedido de ninguém)")
         self.assertIn("triagem", Q._do_que_se_trata("AUTOMÁTICA", [{"tipo": "triagem"}, {"tipo": "minuciosa"}]))
         self.assertTrue(Q._do_que_se_trata("ROTINA NOTURNA", [{"tipo": "analise"}]).startswith("🌙 Rotina da noite"))
         self.assertTrue(Q._do_que_se_trata("PEDIDO DE MARIA", [{"tipo": "pergunta"}]).startswith("🙋"))

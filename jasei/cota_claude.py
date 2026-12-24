@@ -417,7 +417,7 @@ _TITULO_SEM_PROCESSO = {
     "melhoria": "🧭 <b>Avaliação dos agentes</b>",
     "janela": "🔑 <b>Abertura do limite de 5 h</b>",
     "caixa": "📥 <b>Análise da caixa</b>",
-    "analise": "🧠 <b>Análise em lote</b>",
+    "analise": "🧠 <b>Análise de processos</b>",
     "minuciosa": "🔬 <b>Análise aprofundada</b>",
     "revisao": "🔎 <b>Revisão processual</b>",
     "redacao": "✍️ <b>Redação</b>",
@@ -470,6 +470,8 @@ def _contexto_chamada(tipo, quem):
         return "APROFUNDAR TODAS"
     if (getattr(RT, "ROTINA", None) or {}).get("em_curso") and quem == N.CHAT_ID:
         return "ROTINA NOTURNA"
+    if N.em_paralelo():                       # 24/12/2026: a análise de fundo saía como "pedido de administrador"
+        return "AUTOMÁTICA"
     fundo = getattr(RT, "FUNDO", None) or {}
     tarefa_nome = (getattr(N.tarefa, "nome", "") or "").lower()
     if quem == N.CHAT_ID and (tipo == "janela"
@@ -596,9 +598,9 @@ def _do_que_se_trata(contexto, itens):
     tipos = list(dict.fromkeys(it.get("tipo") for it in itens))
     if contexto == "AUTOMÁTICA":
         if tipos == ["minuciosa"]:
-            return "🔬 Aprofundadas automáticas, dentro dos limites de cota"
+            return "🔬 Análise aprofundada automática (não é pedido de ninguém)"
         nomes = ", ".join(ROTULO_CHAMADA.get(t, t or "outra chamada") for t in tipos)
-        return f"⚙️ Trabalho automático de dia ({nomes}), dentro dos limites de cota"
+        return f"⚙️ Trabalho automático: {nomes} (não é pedido de ninguém)"
     if contexto == "ROTINA NOTURNA":
         nomes = ", ".join(ROTULO_CHAMADA.get(t, t or "outra chamada") for t in tipos)
         return f"🌙 Rotina da noite: {nomes}"
@@ -606,12 +608,14 @@ def _do_que_se_trata(contexto, itens):
         return "🔬 Aprofundar todas, a pedido do administrador"
     if contexto.startswith("PEDIDO DE"):
         nomes = ", ".join(ROTULO_CHAMADA.get(t, t or "outra chamada") for t in tipos)
-        return f"🙋 Pedido feito no Telegram: {nomes}"
+        return f"🙋 Pedido no Telegram: {nomes}"
     return ""
 
 
 def _montar_aviso_claude(contexto, dia, inicio_iso, itens, custo_por_conta, tk, agora):
-    titulo = f"📊 <b>USO DAS IAs · {N.esc(contexto)} · {dia:%d/%m/%Y}</b>"
+    nome = {"DIÁRIO OFICIAL": "Diário Oficial"}.get(contexto) or (
+        "Pedido de " + contexto[10:].title() if contexto.startswith("PEDIDO DE") else contexto.capitalize())
+    titulo = f"📊 <b>Uso de IA · {N.esc(nome)} · {dia:%d/%m/%Y}</b>"
     linha = _do_que_se_trata(contexto, itens)
     topo = "\n".join([titulo, *([N.esc(linha)] if linha else []), *_bloco_ias(itens)])
     cabs = []
@@ -846,7 +850,7 @@ def quando_tentar(hora):
 def aviso_pedido_ia(hora=None):
     quando = quando_tentar(hora)
     return (f"Este pedido precisa esperar.\nTente de novo em {quando}."
-            if quando else "Este pedido está indisponível agora. Tente mais tarde.")
+            if quando else "Este pedido precisa esperar.\nTente de novo mais tarde.")
 
 
 def aviso_limite_usuario(agora=None):
@@ -1368,7 +1372,7 @@ def explicar_claude(codigo, saida):
         if limite_do_plano(saida):
             quando = quando_tentar(reset_da_mensagem(saida))
             return ("⏳ A IA que atendia este pedido chegou ao limite."
-                    + (f"\nTente de novo em {quando}." if quando else ""))
+                    + (f"\nTente de novo em {quando}." if quando else "\nTente de novo mais tarde."))
         return aviso_limite_usuario()
     if "COTA_RESERVADA" in (saida or ""):
         return (f"⏳ <b>Claude não chamado</b>: {N.sem_tags_h(saida.split(':', 1)[1].strip())}. "

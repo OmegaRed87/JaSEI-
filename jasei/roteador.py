@@ -178,7 +178,7 @@ def tratar(msg):
         if nivel == "admin":
             PN.receber_arquivo(msg)
         else:
-            N.enviar("📎 Recebi o arquivo, mas não guardo arquivos enviados por aqui. Para juntar ao processo, inclua no SEI.")
+            N.enviar("📎 Recebi o arquivo, mas não o guardei.\nPara juntá-lo ao processo, envie o arquivo pelo SEI.")
         return
     if comando == "/novo":
         PN.novo_menu()
@@ -647,7 +647,7 @@ def tratar_botao(cq):
     elif acao == "ar":                          # ⚡ análise rápida depois de produzir um documento
         SC.analise_rapida(resto)
     elif acao == "sa":
-        N.editar(msg_id, "✅ Sem análise por enquanto. O cartão do processo continua com os botões de análise.",
+        N.editar(msg_id, "✅ Você pode pedir a análise depois, pelo cartão do processo.",
                botoes={"inline_keyboard": [[N.b("🗂️ Cartão", f"pc:{resto}")]]})
     elif acao == "nc":                          # 📚 normas citadas (depois do Completo)
         CM.enviar_normas(resto)

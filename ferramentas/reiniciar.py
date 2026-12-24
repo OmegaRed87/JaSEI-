@@ -1,6 +1,6 @@
 """Reinicia o Já SEI! sem cortar análise (24/12/2026, dono).
 
-    python ferramentas/reiniciar.py [--instalar BRANCH] [--max 60]
+    python ferramentas/reiniciar.py [--instalar BRANCH] [--max 60] [--retomar-rotina]
 
 Liga a trava: o robô termina as análises em andamento e não começa outra automática. Os pedidos das pessoas
 continuam e também são esperados. Com tudo parado, instala o branch (se pedido) e reinicia o serviço.
@@ -44,13 +44,14 @@ def main():
     opcoes = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     opcoes.add_argument("--instalar", metavar="BRANCH")
     opcoes.add_argument("--max", type=int, default=60, help="minutos de espera")
+    opcoes.add_argument("--retomar-rotina", action="store_true", help="continua a rotina da noite que parou antes do fim")
     opcoes = opcoes.parse_args()
     trava = RAIZ / "estado" / "_reinicio.json"
     limite = time.time() + opcoes.max * 60
     feito = False
     try:
         # folga: a trava ainda vale na partida, que assim sabe que o reinício foi combinado
-        trava.write_text(json.dumps({"ate": limite + 300}), encoding="utf-8")
+        trava.write_text(json.dumps({"ate": limite + 300, "retomar_rotina": opcoes.retomar_rotina}), encoding="utf-8")
         if not esperar(RAIZ / "estado" / "_execucao.json", limite):
             print("O prazo acabou com trabalho em andamento. Soltei a trava e não reiniciei.")
             return 1

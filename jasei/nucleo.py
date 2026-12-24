@@ -1,5 +1,6 @@
 """jasei/nucleo.py - parte do robô do Já SEI! separada do sei_bot.py.
 O que ainda mora no sei_bot.py é chamado por B.nome; o de outros módulos, pelo alias deles."""
+from collections import deque
 from contextlib import contextmanager
 import functools
 import fcntl
@@ -1007,7 +1008,7 @@ class Painel:
         rotulo, frac = "Tempo", self.frac
         if item := self.item:                   # 23/12/2026 (dono): o tempo do lote parecia o de uma análise só
             linhas.append(f"📍 <b>{item[0]} de {item[1]}</b> · {item[2]} · há {duracao(time.time() - item[3])}")
-            rotulo = "Tempo do lote"
+            rotulo = "Tempo total"
             frac = min(1.0, self.faixa[0] + self.faixa[1] * (item[0] - 1) / item[1])   # antes ficava em 0 % até o fim do lote
         if frac is None:
             passo = int(decorrido / INTERVALO_EDICAO_S) % 10
@@ -1203,6 +1204,12 @@ def usar_tarefa(tarefa_local):
 
 
 CHAMADAS_IA = []                         # vaga de cada chamada de IA em andamento
+DURACOES_IA = deque([200.0], maxlen=20)  # segundos das últimas análises: a barra estima por elas
+
+
+def andamento_ia(segundos):
+    """Fração estimada pelo tempo médio das últimas análises; a IA não informa quanto falta."""
+    return min(0.95, segundos / (sum(DURACOES_IA) / len(DURACOES_IA)))
 
 
 def _arq_reinicio():
@@ -1218,8 +1225,11 @@ def reinicio_pedido():
 
 
 def consumir_reinicio():
-    """Na partida: diz se o reinício foi combinado e solta a trava."""
-    pedido = reinicio_pedido()
+    """Na partida: solta a trava e devolve o que foi combinado (ferramentas/reiniciar.py); None sem combinação."""
+    try:
+        pedido = json.loads(_arq_reinicio().read_text(encoding="utf-8")) if reinicio_pedido() else None
+    except (OSError, ValueError):
+        pedido = None
     _arq_reinicio().unlink(missing_ok=True)
     return pedido
 
@@ -1242,10 +1252,13 @@ def vez_do_claude(parar, *, aguardar=True):
                 FP.trava.wait(timeout=0.2)
         if livre:
             CHAMADAS_IA.append(atual)
+            comecou = time.monotonic()
             try:
                 yield not parar() and not KILL["ativo"]
             finally:
                 CHAMADAS_IA.remove(atual)
+                if automatica and time.monotonic() - comecou >= 30:
+                    DURACOES_IA.append(time.monotonic() - comecou)
                 with FP.trava:
                     trava.release()
                     FP.trava.notify_all()
@@ -1265,7 +1278,7 @@ def msg_ocupado():
         detalhe = f": {tarefa.nome}"
     else:
         detalhe = f" há {duracao(time.time() - inicio)}" if inicio is not None and tarefa.ocupada() else ""
-    return f"⏳ Estou fazendo outra tarefa{detalhe}."
+    return f"⏳ Estou fazendo outra tarefa{detalhe}.\nPeça de novo quando ela terminar."
 
 
 def _repetir_apos_corte(cmd):
@@ -1280,7 +1293,7 @@ def _repetir_apos_corte(cmd):
 def rodar_em_segundo_plano(nome, cmd, ao_final, env=None, ao_ler=None, painel=None, entrada=None, *, sincrono=False, vaga_reservada=False):
     """Roda um comando como tarefa. ao_ler(linha) atualiza a barra de progresso (painel)."""
     if KILL["ativo"]:
-        aviso = "🛑 Não comecei: o administrador interrompeu tudo (Parar TUDO). Peça de novo quando ele liberar."
+        aviso = "🛑 O administrador interrompeu todas as tarefas.\nPeça de novo quando ele liberar."
         if painel and (painel.msg or not vaga_reservada):
             painel.concluir(aviso, "🛑")
         elif not vaga_reservada:
@@ -1291,7 +1304,7 @@ def rodar_em_segundo_plano(nome, cmd, ao_final, env=None, ao_ler=None, painel=No
 
     def fechar_painel_parado():
         if painel and painel.msg:
-            painel.concluir("Leitura interrompida. O que já foi coletado ficou salvo.", "🛑")
+            painel.concluir("Leitura interrompida. Guardei o que já li no SEI.", "🛑")
 
     def alvo():
         ultimas = []
@@ -1348,7 +1361,7 @@ def rodar_em_segundo_plano(nome, cmd, ao_final, env=None, ao_ler=None, painel=No
                 return
             evento("erro", onde=f"tarefa {nome}", erro=repr(e)[:300])
             enviar(f"❌ <b>Erro interno do Já SEI!</b> em {__import__('html').escape(nome)}\n"
-                   "O que já foi lido e analisado ficou salvo. Veja o cartão do processo. Se o erro se repetir, avise o administrador.\n"
+                   "Guardei as leituras e análises já feitas.\nVeja o cartão do processo.\nSe o erro se repetir, avise o administrador.\n"
                    f"<code>{__import__('html').escape(str(e)[:200])}</code>", html=True)
         finally:
             if vaga_reservada:

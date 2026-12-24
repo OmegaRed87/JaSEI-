@@ -545,7 +545,7 @@ def tela(msg_id=None):
         if identidade_atual.get("email"):
             linhas.append("   Login " + N.esc(identidade_atual["email"]))
     botoes = [
-        [N.b("🔄 Ler uso", "ccl:ler"), N.b("🎠 Gerir ofertas", "gia:ver")],
+        [N.b("🔄 Ler uso", "ccl:ler"), N.b("Gerenciar IAs", "gia:ver")],
         [N.b("➕ Cadastrar conta", "gia:nc:ini"), N.b("🔑 Login no claude.ai", "go:claude_login")],
         [N.b("🔑 Entrar pela tela", "go:claude_deck"), N.b("🏠 Início", "aj:inicio")],
     ]

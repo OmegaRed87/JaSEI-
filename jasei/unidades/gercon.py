@@ -2691,7 +2691,7 @@ def _juntar_ao_sei(M, digitos, plan, est, numero):
     if sessao != 0:
         N.enviar(f"⚠️ Não comecei: o SEI não está pronto ({N.DESCR_SESSAO.get(sessao, sessao)}). Toque em 🔑 Entrar no SEI "
                "e peça de novo.",
-               botoes={"inline_keyboard": [[N.b("🔑 Entrar SEI", "go:entrar")]]})
+               botoes={"inline_keyboard": [[N.b("🔑 Entrar no SEI", "go:entrar")]]})
         return
     rev = est.get("rev", 1)
     dir_rev = M.pasta_obra(digitos) / f"R{rev}"

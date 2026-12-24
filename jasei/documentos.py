@@ -131,8 +131,8 @@ def cmd_docs(texto, msg_id=None, pagina=1, filtro=""):
         linhas.append([N.b(f"{mr.icone_documento(x)} {x['ordem']}. {x['nome'][:max(0, 18 - len(str(x['ordem'])))]}", f"dk:{d}:{x['ordem']}:{pagina}:{f}")
                        for x in pagina_docs[i:i + 2]])
     if paginas > 1:
-        linhas.append([N.b("◀️", f"dc:{d}:{max(1, pagina - 1)}:{f}"), N.b(f"{pagina}/{paginas}", "noop"),
-                       N.b("▶️", f"dc:{d}:{min(paginas, pagina + 1)}:{f}")])
+        linhas.append([N.b("◀️ Anterior", f"dc:{d}:{max(1, pagina - 1)}:{f}"), N.b(f"{pagina}/{paginas}", "noop"),
+                       N.b("▶️ Próximo", f"dc:{d}:{min(paginas, pagina + 1)}:{f}")])
     tipos = []                                   # um botão por tipo presente no processo, com a contagem
     for letra, (cats, rotulo) in FILTROS_DOCS.items():
         n = sum(1 for x in todos if da_categoria(x, letra))
@@ -142,7 +142,7 @@ def cmd_docs(texto, msg_id=None, pagina=1, filtro=""):
         tipos.insert(0, N.b(f"📎 Todos ({len(todos)})", f"dc:{d}:1:"))
     for i in range(0, len(tipos), 3):
         linhas.append(tipos[i:i + 3])
-    linhas.append([N.b("🔎 Pedir por nome", f"ask:doc:{d}")])
+    linhas.append([N.b("🔎 Buscar por nome", f"ask:doc:{d}")])
     linhas.append([N.b("◀️ Voltar ao cartão", f"pc:{d}"), N.b("🏠 Início", "aj:inicio")])
     botoes = {"inline_keyboard": linhas}
     if msg_id:
@@ -284,11 +284,11 @@ def analisar_documento(digitos, ordem):
             painel.concluir("Análise do documento gravada.")
             cmd_documento(digitos, ordem)
         except (OSError, json.JSONDecodeError, KeyError, TypeError, UnicodeError):
-            painel.concluir("Não consegui ler o documento ou a análise gerada. Confira a coleta e tente novamente.", "⚠️")
+            painel.concluir("Não consegui ler o documento ou a análise. Atualize o processo no SEI e tente de novo.", "⚠️")
         except ValueError as erro:
             detalhe = str(erro)
             if "/tmp/" in detalhe:
-                detalhe = "A análise do documento falhou. Confira a coleta e tente novamente."
+                detalhe = "Não consegui analisar o documento. Atualize o processo no SEI e tente de novo."
             painel.concluir(detalhe, "⚠️")
         finally:
             N.tarefa.liberar()
@@ -381,7 +381,7 @@ def _baixar_do_sei(numero, do_sei):
                          + CM.detalhe_erro(p["erro"]), html=True)
             else:
                 aviso = ("\n(página do SEI em HTML: abra no navegador)" if x.get("formato") == "html" else
-                         "\n⚠️ PDF convertido pelo robô (o SEI não gerou o PDF oficial): a formatação pode diferir do SEI."
+                         "\n⚠️ Converti o documento em PDF porque o SEI não gerou a versão oficial.\nConfira a formatação antes de usar."
                          if x.get("convertido") else "")
                 enviar_preparado(p, f"{x['nome']} — {numero}{aviso}")
 

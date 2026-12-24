@@ -121,13 +121,13 @@ def _linha_conta(conta: str, dados: dict, leitura: dict | None, agora: datetime,
         status += " · teste"
     icone = "🟢" if ligada else "⚪"
     # 2026-12-09 (dono): indica na linha quando a conta compartilha a cota de outra.
-    cabecalho = f"{icone} <b>{N.esc(rotulo)}</b> · {status} · cap. {cap_pct:.0f}%"
+    cabecalho = f"{icone} <b>{N.esc(rotulo)}</b> · {status} · capacidade {cap_pct:.0f} %"
     if mesma_cota_de:
-        cabecalho += f" · mesma cota de {N.esc(CC.nome(mesma_cota_de))}"
+        cabecalho += f"\n   Compartilha o limite com {N.esc(CC.nome(mesma_cota_de))}"
     linhas = [cabecalho]
 
     if not leitura:
-        linhas.append("   ⚠️ leitura ausente")
+        linhas.append("⚠️ Sem dados de uso. Atualize a leitura.")
         return linhas
 
     j_pct = f"{leitura['janela'] * 100:.0f}%" if leitura.get("janela") is not None else "?"

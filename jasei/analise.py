@@ -1282,7 +1282,7 @@ def reler_antes_de_analisar(numero, painel):
         tecnico = "código" in motivo or "não terminou" in motivo   # sessão do SEI e navegador ocupado: todos veem
         N.enviar(f"⚠️ {FALHA_LEITURA_SEI}" + ("" if tecnico else f" Motivo: {N.h_(motivo)}.") + "\n"
                  f"A análise usa a última leitura{de}.\n"
-                 "Documentos que entraram depois dessa leitura ficam fora da análise."
+                 "Os documentos mais novos ficam de fora. Para incluí-los, toque em 🔄 Atualizar no SEI."
                  + (CM.detalhe_erro(motivo) if tecnico else ""), html=True,
                  botoes={"inline_keyboard": [[N.b("🔄 Atualizar no SEI", f"var:{so_digitos(numero)}")]]})
 
@@ -2121,7 +2121,7 @@ def _analisar_e_registrar(numero, painel, comando, manual, *, processo_travado, 
 
 
 # 2026-12-06.1 (dono): linguagem comum e detalhes técnicos reservados ao administrador.
-PROCESSO_NAO_LIDO = "Este processo ainda não foi lido no SEI. Mande o número de novo daqui a pouco."
+PROCESSO_NAO_LIDO = "Ainda não li este processo no SEI. Mande o número de novo em alguns minutos."
 FALHA_LEITURA_SEI = "Não consegui ler o processo no SEI agora. Tente de novo em alguns minutos."
 
 

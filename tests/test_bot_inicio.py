@@ -78,7 +78,7 @@ class InicioTests(unittest.TestCase):
         texto, k = self.env[-1]
         self.assertIn("keyboard", k["botoes"])
         self.assertNotIn("inline_keyboard", k["botoes"])
-        self.assertIn("Os botões ficam no teclado", texto)
+        self.assertIn("Use os botões do teclado", texto)
 
     def test_novidade_em_processo_acompanhado_aparece_no_texto_do_inicio(self):
         # antes o aviso ia como selo "(2)" no botão 📥 Caixa embaixo da mensagem; sem os botões, vai no texto
@@ -103,7 +103,7 @@ class InicioTests(unittest.TestCase):
                 patch.object(sei_bot.N, "chat_atual", return_value=111):
             self.assertTrue(sei_bot.MN.conversa("oi"))
         texto, k = self.env[-1]
-        self.assertIn("Você também pode digitar", texto)
+        self.assertIn("Você também pode mandar", texto)
         self.assertIn("keyboard", k["botoes"])
 
 

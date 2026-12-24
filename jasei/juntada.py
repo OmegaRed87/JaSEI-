@@ -186,7 +186,7 @@ def _assinatura(p):
 def _texto_proposta(s):
     marcados = set(s["selecionados"])
     docs = "\n".join(f"{'☑️' if x['sei'] in marcados else '⬜'} {N.h_(x['nome'])}" for x in s["documentos"])
-    escolher = ("\n⚠️ A ordem não lista os documentos: toque nos que devem ser indicados." if s["escolher"] else "")
+    escolher = ("\n⚠️ A ordem não especifica os documentos. Toque nos que devem constar no despacho." if s["escolher"] else "")
     retomar = ("\nℹ️ O relacionamento já foi feito; falta só o despacho." if s["etapa"] == "despacho" else "")
     return (f"🔗 <b>Juntada por relacionamento</b>\n\n{N.identificacao_processo(s['origem'])}\n\n"
             f"<b>Ordem:</b> {N.h_(s['ordem'])}\n<i>“{N.h_(s['trecho'][:300])}”</i>\n\n"

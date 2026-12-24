@@ -31,8 +31,8 @@ class MenusVisuaisTests(unittest.TestCase):
         self.assertIn(N.b("🆕 Recém-chegados", "cx:1:@novos"), caixa)
         self.assertIn(N.b("👤 Meus processos", "go:meus"), caixa)
         self.assertFalse(any(b["callback_data"] == "go:meus" for b in acompanhar))
-        self.assertIn(N.b("🔄 Atualizar 1 proc.", "ask:varrer"), acoes)
-        self.assertIn(N.b("🧠 Analisar 1 proc.", "ask:analisar"), acoes)
+        self.assertIn(N.b("🔄 Atualizar 1 processo", "ask:varrer"), acoes)
+        self.assertIn(N.b("🧠 Analisar 1 processo", "ask:analisar"), acoes)
 
     def test_montador_filtra_antes_de_parear_e_reserva_navegacao(self):
         primeira = N.b("Primeira", "go:caixa")

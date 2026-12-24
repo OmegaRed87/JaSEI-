@@ -313,7 +313,7 @@ class RevisaoIguais2(TestCase):
                 with N.vez_do_claude(lambda: False, aguardar=False) as livre:
                     self.assertTrue(livre)
                     PG.responder_ja_sei("teste")
-                    self.assertIn("entrou na fila", N.enviar.call_args.args[0])
+                    self.assertIn("Pedido na fila", N.enviar.call_args.args[0])
                     responder.assert_not_called()
                     with FP.trava:
                         worker = FP.worker

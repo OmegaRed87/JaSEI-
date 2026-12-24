@@ -337,8 +337,8 @@ def validar(acao: str, digitos: str, msg_id, texto_ajuste: str | None = None):
             N.ESPERAS[N.CHAT_ID]["mensagem_relatorio"] = msg_id
             return
         if acao == "a":
-            botoes = {"inline_keyboard": [[N.b("✅ Sim", f"pjv:as:{digitos}"),
-                                           N.b("❌ Não", f"pjv:an:{digitos}")]]}
+            botoes = {"inline_keyboard": [[N.b("✅ Corrigir análise", f"pjv:as:{digitos}"),
+                                           N.b("❌ Manter análise", f"pjv:an:{digitos}")]]}
             mensagem = N.enviar("Essa decisão muda a análise do processo?", botoes=botoes)
             if mensagem:
                 N.ESPERAS[N.CHAT_ID] = {"acao": "decisao_ponto", "extra": digitos, "ate": time.time() + 600,

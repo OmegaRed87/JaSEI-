@@ -271,7 +271,7 @@ print(json.dumps(dict(procede="não", motivo="verificado")))""")
             with self.subTest(erro=erro), patch.object(DOC, "_documento_avulso", side_effect=erro):
                 DOC.analisar_documento.__wrapped__("123", 1)
                 mensagem, icone = painel.concluir.call_args.args
-                self.assertIn("Confira a coleta", mensagem)
+                self.assertIn("Atualize o processo no SEI", mensagem)
                 self.assertNotIn("/tmp/", mensagem)
                 self.assertEqual(icone, "⚠️")
 

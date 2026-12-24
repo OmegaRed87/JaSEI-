@@ -467,14 +467,14 @@ def enviar_cartao(numero, aviso="", buscar_no_sei=True, *, cancelar=None):
                 continue
             with sei_unidades.usar(s):
                 if N.modulo_resumo().achar_pasta(numero):
-                    enviar(f"{sei_unidades.rotulo(s)}\n\nEste processo é da caixa <b>{s}</b>, não da caixa em que você está agora.\n"
-                           "Toque abaixo para trabalhar nela.",
-                           html=True, botoes={"inline_keyboard": [[N.b(f"Trabalhar como {s}", f"tc:{s}:{c['digitos']}"),
+                    enviar(f"{sei_unidades.rotulo(s)}\n\nEste processo está na caixa <b>{s}</b>.\n"
+                           "Troque de caixa para abrir o processo.",
+                           html=True, botoes={"inline_keyboard": [[N.b(f"Abrir em {s}", f"tc:{s}:{c['digitos']}"),
                                                                    N.b("🏠 Início", "aj:inicio")]]})
                     return
     if not c["achou"] and buscar_no_sei and US.permitido(US.nivel_de(N.chat_atual()), botao="ps:"):
         num = N.modulo_resumo().formatar_numero(numero)
-        enviar(f"🔎 O processo <b>{num}</b> ainda não foi lido por mim. Vou procurar no SEI.", html=True)
+        enviar(f"🔎 Ainda não li o processo <b>{num}</b>. Vou procurá-lo no SEI.", html=True)
         SC.procurar_no_sei(num)
         return
     if c["achou"]:
@@ -625,7 +625,7 @@ def gerar_e_enviar_planilha(legenda_extra=""):
             try:
                 filtro = US.filtro_exportacao(chat)
                 if sei_planilha.main(pode_ver=filtro, diretorio=diretorio, argv=[]) != 0:
-                    N.enviar("⚠️ Não consegui gerar a planilha da caixa.")
+                    N.enviar("⚠️ Não consegui gerar a planilha da caixa. Tente de novo em alguns minutos.")
                     return
                 atual = US.filtro_exportacao(chat)
             except OSError:
@@ -1468,9 +1468,12 @@ TIT_ATIVIDADES = "🔄 <b>Atividades agora</b>\n"
 # 2026-12-04.11 (dono): o Status e os painéis usam o mesmo pedido de parada local.
 def trabalhos_ativos():
     trabalhos = {}
+    contas = {id(item.get("vaga")): AN.CC.nome(item["conta"]) for item in list(AN.piloto._POR_IDENT.values())}
     for chave, rotulo, tarefa in (("t", "Tarefa", N.tarefa), ("f", "Anál. fila", N.analise_da_fila),
-                                  ("a", "Anál. fundo", N.analise_de_fundo), 
-                                  *((f"x{i}", f"Extra {i}", v) for i, v in enumerate(N.analises_extras, 1))):
+                                  ("a", "Anál. fundo", N.analise_de_fundo),
+                                  *((f"x{i}", f"Análise {i}", v) for i, v in enumerate(N.analises_extras, 1))):
+        if tarefa is not N.tarefa:
+            rotulo = contas.get(id(tarefa), rotulo)   # 24/12/2026 (dono): a conta que trabalha dá nome à análise
         with tarefa.trava:
             if not tarefa.ocupada() or tarefa.parar:
                 continue
@@ -1485,7 +1488,7 @@ def trabalhos_ativos():
     with RT.FUNDO_ESTADO:
         if (numero := RT.FUNDO.get("atual")) and not RT.FUNDO.get("parado"):
             inicio = RT.FUNDO.get("inicio")
-            trabalhos[f"fundo{inicio!r}"] = ("Prof. fundo", f"a análise aprofundada de fundo de {numero}",
+            trabalhos[f"fundo{inicio!r}"] = (contas.get(id(N.analise_de_fundo), "Prof. fundo"), f"a análise aprofundada de fundo de {numero}",
                                              functools.partial(RT.interromper_fundo, inicio, local=True))
         if RT.MINUC["ativa"] and not RT.MINUC["parar"]:
             painel = RT.MINUC.get("painel")
@@ -1542,8 +1545,10 @@ def linhas_contas():
             o_que = vaga.painel.item[2]
         else:
             o_que = re.sub(r"^\[[^\]]+\] ", "", vaga.nome) or "pedido"
-        linhas.append(f"• <b>{N.h_(AN.CC.nome(item['conta']))}</b> · {N.h_(o_que)} · {N.h_(item['unidade'])}"
-                      f" · há {N.duracao(time.time() - item['desde'])}")
+        segundos = time.time() - item["desde"]
+        feito = N.andamento_ia(segundos)
+        linhas.append(f"🧠 <b>{N.h_(AN.CC.nome(item['conta']))}</b> · Analisando {N.h_(o_que)}\n"
+                      f"{N.barra(feito, 10)} {int(feito * 100)} % · {N.h_(item['unidade'])} · há {N.duracao(segundos)}")
     if len(linhas) > 1:
         linhas.insert(0, f"🤖 <b>{len(linhas)} análises ao mesmo tempo</b>")
     if reiniciar:
@@ -1557,20 +1562,22 @@ def cmd_status(_="", msg_id=None):
     completo = US.permitido(nivel, comando="/varrer")
     agora = datetime.now()
     trabalhos = trabalhos_ativos()
-    nomes = {"Tarefa": "Tarefa da fila", "Anál. fila": "Análise da fila", "Anál. fundo": "Análise de fundo",
-             "Prof. fundo": "Análise aprofundada de fundo", "Sequência": "Aprofundadas em sequência",
-             "Rotina": "Rotina da noite"}
+    nomes = {"Tarefa": "Tarefa da fila", "Anál. fila": "Análise da fila", "Anál. fundo": "Análise automática",
+             "Prof. fundo": "Análise aprofundada automática", "Sequência": "Análises aprofundadas em sequência",
+             "Rotina": "Rotina da noite", **{f"Análise {i}": "Preparando" for i in range(1, N.ANALISES_EXTRAS + 1)}}
+    com_barra = {AN.CC.nome(item["conta"]) for item in list(AN.piloto._POR_IDENT.values()) if item.get("vaga")}
     em_andamento = [f"• {nomes.get(rotulo, rotulo)}" + (f" · {N.h_(detalhe)}" if admin and detalhe else "")
-                    for rotulo, detalhe, _ in trabalhos.values()]
-    contas = sorted(AG.EM_USO.copy(), key=sei_tokens.ordem_conta)
+                    for rotulo, detalhe, _ in trabalhos.values() if not (admin and rotulo in com_barra)]
+    contas = [c for c in sorted(AG.EM_USO.copy(), key=sei_tokens.ordem_conta)
+              if AN.CC.nome(c) not in {rotulo for rotulo, _, _ in trabalhos.values()}]
     if admin:
         trabalhando = linhas_contas()
-        em_andamento += ([""] if len(trabalhando) > 1 else []) + (
-            trabalhando or [f"• {N.h_(AN.CC.nome(conta))} em uso" for conta in contas])
+        em_andamento += ([""] if trabalhando and em_andamento else []) + (
+            trabalhando or [f"• {N.h_(AN.CC.nome(conta))} trabalhando" for conta in contas])
     elif contas:
         em_andamento.append("• Uma análise de IA em andamento")
     linhas = ["⏳ <b>Situação do Já SEI!</b>", "", "📋 <b>O que estou fazendo agora</b>",
-              *(em_andamento or ["Nada rodando agora."]), "",
+              *(em_andamento or ["Nenhuma tarefa em andamento."]), "",
               *([f"🔒 <b>Tudo interrompido</b> desde {N.KILL['desde'][8:10]}/{N.KILL['desde'][5:7]} às "
                  f"{N.KILL['desde'][11:16]} (🛑 Parar TUDO): as tarefas com IA e o acesso ao SEI ficam parados até a liberação.", ""]
                 if N.KILL["ativo"] else []),
@@ -1579,11 +1586,6 @@ def cmd_status(_="", msg_id=None):
     if admin:
         if N.analise_da_fila.ocupada():
             linhas.insert(-1, N.analise_da_fila.resumo())
-        for vaga in N.analises_extras:
-            if vaga.ocupada():
-                linhas.insert(-1, vaga.resumo())
-        if N.analise_de_fundo.ocupada() and not RT.FUNDO.get("atual"):
-            linhas.insert(-1, N.analise_de_fundo.resumo())
         if RT.FUNDO.get("atual"):                       # profunda automática fora da fila (não ocupa o robô)
             de_onde = {"virada": "do fim do limite de 5 h", "continua": "das análises aprofundadas em sequência"}.get(
                 RT.FUNDO.get("origem"), "da rotina da noite" if Q.periodo_atual(agora) == "noturna" else "com limite disponível")
@@ -1645,7 +1647,7 @@ def cmd_status(_="", msg_id=None):
         anteriores = sum(bool(v.get("_anterior")) for v in caixa if not v.get("_nao_vis"))
         nao_vis = sum(1 for v in caixa if v.get("_nao_vis"))
         linhas += ["", f"📥 <b>Caixa {sei_unidades.ativa()}</b>\n", f"• {N.plural(len(caixa), 'processo')}",
-                   f"• {sem} sem análise · {triagens} só com triagem · {parciais} com leitura parcial"]
+                   f"• {sem} sem análise\n• {triagens} só com triagem inicial, ainda aguardando análise\n• {parciais} com leitura parcial"]
         if anteriores:
             linhas.append(f"• {anteriores} com análise anterior, aguardando atualização")
         if nao_vis:

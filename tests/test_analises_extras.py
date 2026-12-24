@@ -244,6 +244,15 @@ class AnalisesExtrasTests(unittest.TestCase):
         self.assertEqual([{"conta2"}, {"conta1", "conta2"}], vistas[1:])
 
 
+class RotuloAutomaticoTests(unittest.TestCase):
+    def test_analise_paralela_nao_aparece_como_pedido(self):
+        from jasei import cota_claude as Q
+        with patch.dict(RT.ROTINA, em_curso=False), patch.object(Q.US, "nome_de", return_value="administrador"):
+            self.assertEqual("PEDIDO DE ADMINISTRADOR", Q._contexto_chamada("minuciosa", N.CHAT_ID))
+            with N.usar_tarefa(N.analises_extras[0]):
+                self.assertEqual("AUTOMÁTICA", Q._contexto_chamada("minuciosa", N.CHAT_ID))
+
+
 class NomeDasContasTests(unittest.TestCase):
     def test_nome_e_ordem_por_familia(self):
         ids = ["agy2", "codex3", "conta10", "codex", "conta2", "agy", "conta1"]

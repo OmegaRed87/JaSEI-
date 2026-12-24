@@ -5,6 +5,7 @@ import tempfile
 import threading
 import time
 import unittest
+from datetime import datetime, timedelta
 from pathlib import Path
 from unittest.mock import patch
 
@@ -59,6 +60,25 @@ class ReiniciarTests(unittest.TestCase):
             RT.retomar_depois_de_reiniciar(ex, rot)
             escolher.assert_called_once_with("profundas")
             enviar.assert_not_called()
+
+    def test_rotina_estendida_retoma_depois_das_sete(self):
+        agora = datetime.now()
+        noite = agora.date() - timedelta(days=1)
+        extensao = self.base / "estado" / "_rotina_estendida.json"
+        extensao.write_text(json.dumps({"noite": noite.isoformat(), "ate": (agora + timedelta(hours=3)).isoformat()}))
+        rot = {"em_curso": True, "etapa": "varredura", "ultima": f"noite {noite}"}
+        with (patch.dict(RT.ROTINA, em_curso=False, espera_ia=None), patch.dict(RT.RETOMADA),
+              patch.object(RT.AN, "ARQ_ROTINA_ESTENDIDA", extensao), patch.object(RT, "_restaurar_esperas_ia"),
+              patch.object(N, "no_intervalo", return_value=False), patch.object(RT, "escolher_retomada") as escolher):
+            RT.retomar_depois_de_reiniciar({"reinicio_combinado": True}, rot)
+            escolher.assert_called_once_with("varredura")
+            parada = {"em_curso": False, "etapa": "interrompida", "parou_em": "varredura", "ultima": f"noite {noite}"}
+            escolher.reset_mock()
+            RT.ROTINA["em_curso"] = False
+            RT.retomar_depois_de_reiniciar({"reinicio_combinado": {"ate": 1}}, parada)
+            escolher.assert_not_called()
+            RT.retomar_depois_de_reiniciar({"reinicio_combinado": {"ate": 1, "retomar_rotina": True}}, parada)
+            escolher.assert_called_once_with("varredura")
 
     def test_espera_todas_terminarem_e_desiste_no_prazo(self):
         retrato = self.base / "estado" / "_execucao.json"

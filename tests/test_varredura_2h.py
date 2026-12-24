@@ -114,7 +114,7 @@ class TriagemInicialTests(unittest.TestCase):
                     sei_bot.AN.piloto.decisao_simulada(ok=False, motivo="sem oferta"):
                 linhas, triados = sei_bot.AN.triagem_inicial(["1"])
             self.assertEqual((1, []), (len(linhas), triados))
-            self.assertIn("indisponível agora", linhas[0])
+            self.assertIn("precisa esperar", linhas[0])
 
     def test_cartao_de_quem_chegou(self):
         with (patch.object(sei_bot.CM, "enviar_cartao") as cartao,

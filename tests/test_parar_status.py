@@ -79,7 +79,7 @@ class PararStatusTests(unittest.TestCase):
         with patch.object(CM.AN.piloto, "_POR_IDENT", uso), patch.object(N, "modulo_resumo", return_value=resumo):
             texto = painel.montar()
             self.assertIn("2 análises ao mesmo tempo", texto)
-            self.assertIn(f"<b>Claude 1</b> · 26.18.000000001-1 · GEREST · há {N.duracao(180)}", texto)
+            self.assertIn("🧠 <b>Claude 1</b> · Analisando 26.18.000000001-1\n▰▰▰▰▰▰▰▰▰▱ 90 % · GEREST · há ", texto)
             self.assertLess(texto.index("Claude 1"), texto.index("Claude 3"))
             painel.chat = -1
             self.assertNotIn("Claude", painel.montar())
@@ -220,7 +220,7 @@ class PararStatusTests(unittest.TestCase):
                 painel.item = (*painel.item[:3], painel.item[3] - 180)
                 painel.atualizar(None, etapa="🧠 outra etapa")
                 self.assertIn(f"<b>2 de 2</b> · B · há {N.duracao(180)}", painel.montar())
-                self.assertIn(f"Tempo do lote: {N.duracao(4 * 3600)} · faltam cerca de", painel.montar())
+                self.assertIn(f"Tempo total: {N.duracao(4 * 3600)} · faltam cerca de", painel.montar())
                 self.assertIn("<b>50 %</b>", painel.montar())
                 painel.faixa = (0.5, 0.2)                 # 2º lote das triagens: a barra segue de onde estava
                 self.assertIn("<b>60 %</b>", painel.montar())

@@ -390,7 +390,7 @@ def processar_minuta(mid, titulo, depois=None):
     pronto (padrão: mostrar a minuta)."""
     arq_minuta = caminho_minuta(mid)
     if arq_minuta.is_symlink():
-        N.enviar("⚠️ Minuta fora do recorte.")
+        N.enviar("⚠️ Não posso abrir esta minuta. Veja as disponíveis em /minutas.")
         return
     m = ler_minuta(mid)
     if not m:
@@ -440,7 +440,7 @@ def processar_minuta(mid, titulo, depois=None):
                                 painel.concluir(f"A IA concluiu que não há resposta a redigir agora: {motivo}", "ℹ️")
                                 return
                     if not texto.strip() or texto == antes or not isinstance(novo.get("versoes", []), list):
-                        painel.concluir("A tarefa terminou sem gravar um novo texto válido.", "⚠️")
+                        painel.concluir("Não consegui salvar a nova versão da minuta. Tente de novo.", "⚠️")
                         return
                     if antes:
                         novo.setdefault("versoes", []).append({"texto": antes, "em": datetime.now().isoformat(timespec="minutes")})
@@ -1913,7 +1913,7 @@ def menu_produzir(digitos, msg_id=None):
             bt.append(jt)
     # 2026-12-06.5 (dono): mantém peça e pacote juntos mesmo quando a quantidade de modelos varia.
     peca = [N.b("📝 Só a peça técnica", f"pp:{digitos}")]
-    outro = N.b("📝 Outro doc", f"rd:{digitos}")
+    outro = N.b("📝 Outro documento", f"rd:{digitos}")
     rodape = [N.b("◀️ Voltar", f"pc:{digitos}"), N.b("🏠 Início", "aj:inicio")]
     if US.tem_ferramenta("licitacao"):
         linhas = MN.montar_teclado(bt)
@@ -1922,13 +1922,13 @@ def menu_produzir(digitos, msg_id=None):
         linhas = MN.montar_teclado([*bt, *peca, outro], rodape=rodape)
     teclado = {"inline_keyboard": linhas}
     texto = (f"📝 <b>Produzir documento</b>\n\n{N.identificacao_processo(numero)}\n\n<b>Qual documento?</b>\n\n"
-             "📐 <b>Análise técnica</b>: mostro as pendências da análise para você manter, justificar ou descartar; "
-             "depois, você escolhe o modelo (correções ou aprovação).\n"
-             "📝 <b>Outro documento</b> (Despacho, Ofício, Memorando, Nota Técnica, Informação, Parecer ou o tipo que "
-             "você digitar): não tem modelo. A IA redige a partir da leitura do processo ou revisa o seu texto.\n"
-             "🧠 <b>Resposta automática</b>: a IA escolhe e redige a resposta do processo sozinho.\n"
+             "📐 <b>Análise técnica</b>: você revisa cada pendência e decide se quer manter, justificar ou descartar.\n"
+             "Depois, escolha o modelo de correções ou de aprovação.\n"
+             "📝 <b>Outro documento</b>: escolha um tipo, como Despacho ou Ofício, ou informe outro.\n"
+             "A IA redige a partir da leitura do processo ou revisa o seu texto.\n"
+             "🧠 <b>Resposta automática</b>: a IA escolhe o tipo de documento e redige a resposta.\n"
              f"Os demais botões são os modelos da {sei_unidades.ativa()}.\n"
-             "<i>Em todos, dá para criar o rascunho no SEI e revisar lá. Trecho com [CONFERIR] precisa ser resolvido antes de assinar.</i>")
+             "<i>Você pode criar e revisar o rascunho no SEI.\nAntes de assinar, confira os trechos com [CONFERIR].</i>")
     if msg_id:
         N.editar(msg_id, texto, botoes=teclado)
     else:
@@ -2082,9 +2082,9 @@ def _produzir_analise(digitos, nid):
     N.enviar(f"📝 <b>Produzir análise técnica</b>\n\n{N.identificacao_processo(numero)}\n\nA análise{tipo} de {analise_em[8:10]}/{analise_em[5:7]} "
            f"apontou <b>{N.plural(n, 'pendência')}</b>"
            + (f" ({N.plural(feitos, 'já revisada', 'já revisadas')})" if feitos else "") + ". Mostro uma por vez:\n"
-           "✅ <b>Mantém</b>: entra na análise técnica como adequação ou documento pendente.\n"
-           "💬 <b>Justificar</b>: você explica por que não se exige; sai da lista, e a justificativa pode ir para o histórico.\n"
-           "✖️ <b>Descartar</b>: não procede.\nNo fim, sugiro o modelo: com algo mantido, correções; sem nada mantido, aprovação.",
+           "✅ <b>Manter</b>: incluo a pendência na análise técnica como correção ou documento a apresentar.\n"
+           "💬 <b>Justificar</b>: explique por que a exigência não se aplica. Retiro a pendência da lista e posso guardar a justificativa no histórico.\n"
+           "✖️ <b>Descartar</b>: retiro a pendência que não procede.\n\nSe você mantiver alguma pendência, sugiro o modelo de correções. Caso contrário, sugiro o de aprovação.",
            html=True, botoes={"inline_keyboard": [[N.b("🔬 Aprofundar", f"am:{digitos}")]]})
     proxima = next((i for i, x in enumerate(r["itens"]) if x["status"] == "pendente"), None)
     if proxima is None:
@@ -2101,10 +2101,10 @@ def mostrar_pendencia(digitos, i, msg_id=None):
     chave = chave_revisao(r)
     t = (f"⚠️ <b>Pendência {i + 1} de {len(r['itens'])}</b> · {ROTULO_PEND[it['status']]}\n\n{N.esc(it['texto'][:3300])}"
          + (f"\n\n💬 <i>{N.esc(it.get('justificativa', ''))[:400]}</i>" if it.get("justificativa") else ""))
-    teclado = [[N.b("✅ Manter", f"pa:k:{digitos}:{chave}:{i}"), N.b("💬 Motivo", f"pa:j:{digitos}:{chave}:{i}"),
-                N.b("✖️ Tirar", f"pa:d:{digitos}:{chave}:{i}")]]
+    teclado = [[N.b("✅ Manter", f"pa:k:{digitos}:{chave}:{i}"), N.b("💬 Justificar", f"pa:j:{digitos}:{chave}:{i}"),
+                N.b("✖️ Descartar", f"pa:d:{digitos}:{chave}:{i}")]]
     nav = ([N.b("◀️ Anterior", f"pa:v:{digitos}:{chave}:{i - 1}")] if i > 0 else []) + [
-        N.b("▶️ Manter resto", f"pa:ka:{digitos}:{chave}")]
+        N.b("▶️ Manter as restantes", f"pa:ka:{digitos}:{chave}")]
     teclado.append(nav)
     if msg_id:
         N.editar(msg_id, t, botoes={"inline_keyboard": teclado})

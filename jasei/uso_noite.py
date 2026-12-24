@@ -87,8 +87,8 @@ FINALIDADES = {
     "pergunta": "💬 Pergunte", "pensar": "💬 Pensar junto", "dom": "📰 Diário Oficial",
     "redacao": "📝 Redação de documentos", "revisao": "🔎 Revisões",
     "conferencia": "📐 Conferências",
-    "janela": "⏳ Abertura de janela", "melhoria": "🔎 Avaliação e melhorias",
-    "leitura_plano": "📋 Leitura do plano", "pedido_curto": "📝 Pedidos curtos",
+    "janela": "⏳ Início do período de 5 h", "melhoria": "🔎 Avaliação e melhorias",
+    "leitura_plano": "📋 Consulta aos limites de uso", "pedido_curto": "📝 Pedidos curtos",
     "contexto": "🔗 Contexto de relacionados", "medicao": "📏 Medições", "minuciosa": "🔬 Análises aprofundadas",
     "orcamento": "📐 Sugestões de orçamento", "parecer_pensar": "💬 Pareceres do Pensar junto",
     "outros": "Outros",
@@ -479,7 +479,7 @@ def blocos(inicio, fim, eventos, registro, uso_inicio, *, anteriores=(), semanal
     leituras_plano = sum(e["finalidade"] == "leitura_plano" for e in chamadas)
     quantidade = f"<b>{_numero(len(chamadas), 0)}</b> " + ("chamada" if len(chamadas) == 1 else "chamadas")
     if leituras_plano:
-        quantidade += f" ({_numero(leituras_plano, 0)} leituras do plano)"
+        quantidade += f" (consultas aos limites: {_numero(leituras_plano, 0)})"
     resumo = [titulo, "", " · ".join([f"🧠 <b>{_numero(len(analises), 0)}</b> " + ("análise" if len(analises) == 1 else "análises"),
                                       *_placar(Counter(e["resultado"] for e in analises))]),
               "📊 " + " · ".join([*(f"<b>{item}</b>" for item in _consumo(chamadas)), quantidade])]
