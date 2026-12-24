@@ -221,6 +221,13 @@ class Reabrir(unittest.TestCase):
         a["pranchas"][3]["observacao"] = "K = 5 na Rua A"
         self.assertEqual(RC.pranchas_a_reabrir(".", a), ["P (1), folha 2/5", "P (1), folha 3/5", "P (1), folha 5/5"])
 
+    def test_conferencia_tecnica_em_lista_nao_derruba_a_analise(self):
+        """24/12/2026: a IA gravou uma lista no lugar do objeto, em processo sem pranchas (23.18.000001132-0)."""
+        linha = {"documento": "P (1)", "folha": "1/1", "resultado": "não verificada"}
+        self.assertEqual(RC.linhas_de_pranchas({"conferencia_tecnica": [{"item": "x"}], "pranchas": []}), [])
+        self.assertEqual(RC.linhas_de_pranchas({"conferencia_tecnica": {"pranchas": [linha]}}), [linha])
+        self.assertEqual(RC.pranchas_a_reabrir(".", {"conferencia_tecnica": [{"item": "x"}]}), [])
+
 
 class Cobertura(unittest.TestCase):
     """Cada item da lista de conferência das disciplinas pedidas tem de ter resultado (regra COBERTURA DA LISTA)."""

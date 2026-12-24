@@ -154,7 +154,7 @@ def pranchas_faltando(pasta, a=None, *, conferir_fonte=False, detalhar=False, co
     pasta = Path(pasta)
     a = a if a is not None else R.ler_json(pasta / "analise.json")
     linhas = [(str(p.get("documento") or ""), str(p.get("folha") or ""))
-              for p in a.get("pranchas") or (a.get("conferencia_tecnica") or {}).get("pranchas") or [] if isinstance(p, dict)]
+              for p in linhas_de_pranchas(a) if isinstance(p, dict)]
 
     def paginas(folha):
         """'págs. 1–8 e 11' → {1..8, 11}; sem página escrita, None (a linha vale uma prancha)."""
@@ -306,12 +306,18 @@ RE_SEM_LEITURA = re.compile(r"ileg[ií]ve|pouco leg[ií]ve|não (?:ficou|ficaram
                             r"|recortes?\b[^.;]{0,40}não (?:foram |foi )?abert|não identifiquei", re.I)  # 2026-11-14
 
 
+def linhas_de_pranchas(a):
+    """Linhas de "pranchas" da análise; na antiga, dentro de conferencia_tecnica, que a IA às vezes grava como lista."""
+    ct = a.get("conferencia_tecnica")
+    return a.get("pranchas") or (ct.get("pranchas") if isinstance(ct, dict) else None) or []
+
+
 def pranchas_a_reabrir(pasta, a=None):
     """2026-11-13: pranchas que a análise anterior registrou sem leitura completa ("não verificada", ou observação de
     texto ilegível). A análise que parte da anterior tem de reabri-las (com os recortes), não repetir a linha."""
     a = a if a is not None else R.ler_json(Path(pasta) / "analise.json")
     saida, anterior = [], False
-    for p in a.get("pranchas") or (a.get("conferencia_tecnica") or {}).get("pranchas") or []:
+    for p in linhas_de_pranchas(a):
         if not isinstance(p, dict) or RE_PADRAO.search(str(p.get("documento") or "")):
             continue
         texto = f"{p.get('observacao') or ''} {p.get('conferido') or ''}"
