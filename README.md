@@ -77,6 +77,7 @@ arquivos e montam relatórios, textos e planilhas. Quase tudo é arquivo texto o
 | `sei_relatorio_diario.py` | Relatório diário: chegadas, saídas e o que a unidade fez entre duas varreduras. |
 | `sei_relatorio_periodo.py` | Relatórios mensal e anual da unidade (PDF). |
 | `sei_manutencao.py` | Autodiagnóstico e limpeza no fim da rotina noturna (disco, Chrome, sessão, caches antigos). |
+| `ferramentas/reiniciar.py` | Reinicia sem cortar análise: segura as automáticas, espera as que estão rodando e só então reinicia (`--instalar BRANCH` atualiza antes). |
 | `sei_unidades.py` | Perfis das unidades, pasta de dados de cada uma e a unidade ativa por thread. |
 | `sei_painel.py` | Painel do gestor: serviço HTTP só de leitura (biblioteca padrão), em 127.0.0.1:8789, sob `/painel`. Não importa o robô; lê os arquivos prontos. As páginas ficam em `painel/` (`index.html`, `painel.css`, `painel.js`, marca da Prefeitura). |
 | `sei_painel_acesso.py` | Entrada do painel: convites (prefeito e secretário), matrícula confirmada por código no Telegram, sessões de 8 horas, limites de tentativa e o registro de acessos. |

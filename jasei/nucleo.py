@@ -1021,7 +1021,7 @@ class Painel:
             linhas.append(f"{rotulo}: {duracao(decorrido)}{resto}")
         if self.detalhe:
             linhas.append(f"<i>{self.detalhe}</i>")
-        if self.chat == CHAT_ID and len(contas := RT.CM.linhas_contas()) > 1:   # só o administrador vê os outros processos
+        if self.chat == CHAT_ID and (len(contas := RT.CM.linhas_contas()) > 1 or reinicio_pedido()):   # só o administrador vê os outros processos
             linhas += ["", *contas]
         self.texto = "\n".join(linhas)
         return self.texto
@@ -1202,20 +1202,50 @@ def usar_tarefa(tarefa_local):
             _TAREFA_LOCAL.tarefa = anterior
 
 
+CHAMADAS_IA = []                         # vaga de cada chamada de IA em andamento
+
+
+def _arq_reinicio():
+    return BASE / "estado" / "_reinicio.json"
+
+
+def reinicio_pedido():
+    """24/12/2026 (dono): antes de reiniciar, o robô termina o que está fazendo e não começa outra análise automática."""
+    try:
+        return json.loads(_arq_reinicio().read_text(encoding="utf-8"))["ate"] > time.time()
+    except (OSError, ValueError, KeyError, TypeError):
+        return False
+
+
+def consumir_reinicio():
+    """Na partida: diz se o reinício foi combinado e solta a trava."""
+    pedido = reinicio_pedido()
+    _arq_reinicio().unlink(missing_ok=True)
+    return pedido
+
+
 @contextmanager
 def vez_do_claude(parar, *, aguardar=True):
     atual = tarefa_atual()
+    automatica = em_paralelo() or atual is analise_da_fila or atual.grupo is not None   # pedido de pessoa não espera
     trava = atual.vez_ia if em_paralelo() else TRAVA_CLAUDE   # a paralela não disputa a vez da principal
     while not parar() and not KILL["ativo"]:
+        if automatica and reinicio_pedido():
+            if not aguardar:
+                break
+            time.sleep(0.5)
+            continue
         with FP.trava:
             em_tarefa = tarefa_atual().dono is threading.current_thread()
             livre = (em_tarefa or not FP.tem_preferencia()) and trava.acquire(blocking=False)
             if not livre and aguardar:
                 FP.trava.wait(timeout=0.2)
         if livre:
+            CHAMADAS_IA.append(atual)
             try:
                 yield not parar() and not KILL["ativo"]
             finally:
+                CHAMADAS_IA.remove(atual)
                 with FP.trava:
                     trava.release()
                     FP.trava.notify_all()

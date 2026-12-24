@@ -1531,9 +1531,9 @@ def parar_trabalho(identificador=""):
 
 def linhas_contas():
     """24/12/2026 (dono): cada conta de IA trabalhando agora, com o processo e há quanto tempo."""
-    linhas = []
+    linhas, reiniciar = [], N.reinicio_pedido()
     for item in sorted(list(AN.piloto._POR_IDENT.values()), key=lambda i: sei_tokens.ordem_conta(i["conta"])):
-        if not (vaga := item.get("vaga")):
+        if not (vaga := item.get("vaga")) or (reiniciar and vaga not in N.CHAMADAS_IA):
             continue
         fundo = RT.FUNDO["chave"] if vaga is N.analise_de_fundo else None
         if chave := fundo or vaga.chave_analise:
@@ -1546,6 +1546,8 @@ def linhas_contas():
                       f" · há {N.duracao(time.time() - item['desde'])}")
     if len(linhas) > 1:
         linhas.insert(0, f"🤖 <b>{len(linhas)} análises ao mesmo tempo</b>")
+    if reiniciar:
+        linhas[:0] = ["⏸️ <b>Vou reiniciar</b>: termino as análises em andamento e não começo outra."]
     return linhas
 
 

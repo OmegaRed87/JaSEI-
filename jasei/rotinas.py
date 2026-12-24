@@ -1730,6 +1730,9 @@ def laco_fundo():
     falhas = {}
     while True:
         try:
+            if N.reinicio_pedido():
+                time.sleep(20)
+                continue
             contas = contas_da_queima_diurna(datetime.now()) if N.ANALISE_ATIVA and not N.KILL["ativo"] else {}
             if (contas and not ROTINA.get("em_curso") and not MINUC["ativa"] and not N.tarefa.ocupada()
                     and time.time() >= CM.fundo_pausado_ate() and queima_diurna(contas)):
@@ -1766,7 +1769,7 @@ def _limite_extra():
 
 
 def _pode_extra(vaga):
-    if (not N.ANALISE_ATIVA or N.KILL["ativo"] or MINUC["ativa"] or _EXTRAS["fechadas"]
+    if (not N.ANALISE_ATIVA or N.KILL["ativo"] or MINUC["ativa"] or _EXTRAS["fechadas"] or N.reinicio_pedido()
             or _memoria_livre_mb() < N.ANALISES_EXTRAS_MEMORIA_MB):
         return False
     if ROTINA.get("em_curso"):
@@ -3697,6 +3700,8 @@ def gravar_execucao():
             if N.tarefa.nome and N.tarefa.inicio else "",
             "rotina": ROTINA.get("etapa", "") if ROTINA.get("em_curso") else "",
             "recuperacao": ROTINA.get("recuperacao_em_curso", ""),
+            "chamadas_ia": len(N.CHAMADAS_IA),
+            "pedidos": bool(FP.pendentes or FP.reserva or (N.tarefa.ocupada() and N.tarefa.grupo is None)),
             "continua": bool(MINUC.get("ativa")) and not MINUC.get("parar")})
     except Exception:
         pass
@@ -3745,6 +3750,7 @@ def ler_interrupcao():
     except OSError as erro:
         N.evento("erro", onde="ler_interrupcao", erro=repr(erro)[:300])
         rot = {}
+    ex["reinicio_combinado"] = N.consumir_reinicio()
     return ex, rot
 
 
@@ -3825,6 +3831,10 @@ def retomar_depois_de_reiniciar(ex, rot):
         if rot.get("ultima") == marca and AN.dentro_da_rotina(margem_min=5):
             ROTINA.update(em_curso=True, etapa=etapa, ultima=marca, inicio=rot.get("inicio", ""))
             RETOMADA.update(id=RETOMADA["id"] + 1, escolhido=False)
+            if ex.get("reinicio_combinado"):       # 24/12/2026: nada foi cortado, então continua sem perguntar
+                RETOMADA["msg"] = None
+                escolher_retomada(etapa)
+                return
             rid = RETOMADA["id"]
             RETOMADA["msg"] = N.enviar(
                 f"🔄 <b>O Já SEI! reiniciou no meio da rotina da noite</b>{parou}.\n"
