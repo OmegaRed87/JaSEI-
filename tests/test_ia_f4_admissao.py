@@ -211,7 +211,7 @@ class GrupoCotaTests(BaseF4Tests):
         self.mock(cotas, "leituras", return_value={})
         admin.tela(agora=AGORA)
         texto = N.enviar.call_args.args[0]
-        self.assertIn("mesma cota de agy", texto)
+        self.assertIn("mesma cota de Gemini 1", texto)
 
     def test_reserva_em_uma_reduz_folga_da_outra_e_historico_registra_slot_fisico(self):
         cfg = self._cfg_so_agy()

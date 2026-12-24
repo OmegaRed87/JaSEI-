@@ -191,6 +191,8 @@ def _ofertas_candidatas(cfg, tarefa, inventario, restricoes, agora, grupo_exigid
         com_login = contas_com_login(cfg)
     contas_ok = set(restricoes["contas"]) if restricoes and restricoes.get("contas") is not None else None
     modelos_ok = set(restricoes["modelos"]) if restricoes and restricoes.get("modelos") is not None else None
+    extra = N.tarefa_atual() in N.analises_extras
+    em_uso = {item["conta"] for item in _POR_IDENT.values()} if extra else set()
     candidatas = []
     for camada in catalogo.camadas_da_tarefa(cfg, tarefa):
         for conta, modelo in catalogo._ofertas_da_camada(cfg, camada, inventario, agora=agora, tarefa=tarefa):
@@ -200,6 +202,10 @@ def _ofertas_candidatas(cfg, tarefa, inventario, restricoes, agora, grupo_exigid
                 continue
             id_cli = cfg["modelos"][modelo]["id_cli"]
             if modelos_ok is not None and modelo not in modelos_ok and id_cli not in modelos_ok:
+                continue
+            # 24/12/2026 (dono): a análise extra nunca divide a conta com outra em andamento.
+            # shortcut: sem Gemini, porque dois agy no mesmo perfil não foram testados; liberar depois de um ensaio.
+            if extra and grupo_exigido is None and (conta in em_uso or cfg["contas"][conta]["fabricante"] == "gemini"):
                 continue
             chave_g = cotas.chave_grupo(cfg, conta, modelo)
             if grupo_exigido is None or chave_g == grupo_exigido:

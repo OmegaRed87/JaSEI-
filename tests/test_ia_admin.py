@@ -89,7 +89,7 @@ class AdminIATests(unittest.TestCase):
         ):
             admin.tela(agora=AGORA)
         texto = enviar.call_args.args[0]
-        for conta in ("conta1", "conta2", "conta3", "agy", "agy2", "codex", "codex2"):
+        for conta in ("Claude 1", "Claude 2", "Claude 3", "Codex 1", "Codex 2", "Gemini 1", "Gemini 2"):
             self.assertIn(conta, texto)
         self.assertIn("10%", texto)
         self.assertIn("16:15", texto)

@@ -2,6 +2,7 @@
 import json
 import os
 import re
+import sei_tokens
 import threading
 import sys
 import time
@@ -114,15 +115,14 @@ def ativo():
 
 
 def nome(pid):
-    if pid in AG.CONTAS:
-        return AG.CONTAS[pid]["nome"]
-    return "Conta " + pid.removeprefix("conta")
+    """Nome exibido em todas as telas: Claude 1, Codex 1, Gemini 1 (24/12/2026, dono). O id interno não muda."""
+    pid = pid or ""
+    familia = sei_tokens.nome_conta(pid)
+    return familia if familia != pid else AG.CONTAS.get(pid, {}).get("nome", pid)
 
 
 def nome_conta_ia(pid):
-    if pid in AG.CONTAS:
-        return "Codex 1" if pid == "codex" else nome(pid)
-    return f"Claude {nome(pid).removeprefix('Conta ')}" if pid and pid.startswith("conta") else "Claude"
+    return nome(pid) if pid in AG.CONTAS or (pid or "").startswith("conta") else "Claude"
 
 
 def rotulo_ia(pid, modelo, *, exibicao=None):

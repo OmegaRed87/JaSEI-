@@ -5,6 +5,7 @@ from sei_arquivo import trava_arquivo_analise
 import fcntl
 import functools
 import hashlib
+import sei_tokens
 import sei_unidades
 from sei_resumo import ler_estado_do_robo, ler_json_objeto
 from sei_texto import slug, so_digitos  # noqa: E402
@@ -1742,6 +1743,102 @@ def laco_fundo():
         time.sleep(300)
 
 
+def _memoria_livre_mb():
+    with open("/proc/meminfo") as meminfo:
+        return int(next(l for l in meminfo if l.startswith("MemAvailable")).split()[1]) // 1024
+
+
+_ALVO_EXTRA_TRAVA = threading.Lock()
+_EXTRAS = {"fechadas": False, "feitas": 0}
+_EXTRAS_ADIADAS = {}                            # (unidade, número) -> até quando não tentar de novo
+
+
+def _alvo_extra():
+    """Próximo aprofundamento que não disputa processo com a rotina nem está na caixa em varredura."""
+    with _ALVO_EXTRA_TRAVA:
+        agora = time.time()
+        varrendo = re.match(r"\[([^\]]+)\] varredura", N.tarefa.nome)
+        varrendo = varrendo[1] if varrendo and CM.varredura_rodando() else ""
+        filas = {}
+        for unidade, numero in candidatos_minuciosa():
+            if unidade == varrendo or _EXTRAS_ADIADAS.get((unidade, numero), 0) > agora:
+                continue
+            with sei_unidades.usar(unidade):
+                if unidade not in filas:
+                    filas[unidade] = {so_digitos(n) for n in AN.ler_fila_da_noite()}
+                if so_digitos(numero) not in filas[unidade] and AN.pasta_em_caixa(numero):
+                    # uma vez por noite, inclusive se falhar; as outras vagas escolhem o próximo
+                    _EXTRAS_ADIADAS[unidade, numero] = AN.fim_da_noite().timestamp()
+                    return unidade, numero
+    return None
+
+
+def aguardar_analises_extras():
+    """No fim da rotina: não começa outra extra e espera as que estão rodando. Devolve quantas terminaram na noite."""
+    _EXTRAS["fechadas"] = True
+    while any(vaga.ocupada() for vaga in N.analises_extras) and FP.ceder(N.tarefa, lambda: N.KILL["ativo"]):
+        time.sleep(1)
+    return _EXTRAS["feitas"]
+
+
+def analise_extra_da_noite(vaga):
+    """24/12/2026 (dono): um aprofundamento ao mesmo tempo que a análise principal, em outra conta. Devolve se avançou."""
+    if not (N.ANALISE_ATIVA and ROTINA.get("em_curso") and not _EXTRAS["fechadas"] and not N.KILL["ativo"]
+            and AN.dentro_da_rotina(margem_min=5) and not MINUC["ativa"]
+            and _memoria_livre_mb() >= N.ANALISES_EXTRAS_MEMORIA_MB):
+        return False
+    alvo = _alvo_extra()
+    if not alvo:
+        return False
+    unidade, numero = alvo
+    with sei_unidades.usar(unidade), N.usar_tarefa(vaga):
+        trava = trava_processo(numero)
+        if not trava.acquire(blocking=False):
+            _EXTRAS_ADIADAS[alvo] = time.time() + 1800
+            return False
+        try:
+            if not _candidato_profunda_ainda_pendente(numero):
+                return True
+            if not vaga.ocupar(f"análise de {numero}"):    # há pedido de alguém esperando
+                _EXTRAS_ADIADAS.pop(alvo, None)
+                return False
+            vaga.grupo = "rotina"                  # parar a rotina para também esta
+            vaga.prazo_claude = AN.fim_da_noite().timestamp()
+            AN.PROFUNDA_AUTO.ativa = True
+            try:
+                if not ROTINA.get("em_curso") or _EXTRAS["fechadas"]:
+                    return False
+                ok, erro = AN.analisar_processo_agora(numero, comando="analisar-minucioso.md", processo_travado=True)
+            except AN.EsperaIA as recusa:
+                ok, erro = False, recusa
+            finally:
+                AN.PROFUNDA_AUTO.ativa = False
+                vaga.prazo_claude = None
+                vaga.liberar()
+            espera = isinstance(erro, AN.EsperaIA)
+            if erro == "parcial" or espera and erro.espera_ate:   # sem horário: falta arquivo, fica para a principal
+                _EXTRAS_ADIADAS[alvo] = time.time() + 1800
+            if ok:
+                _EXTRAS["feitas"] += 1
+            N.evento("analise_extra", processo=numero, vaga=N.analises_extras.index(vaga) + 1,
+                     resultado="ok" if ok else "espera" if espera else "parcial" if erro == "parcial" else "erro")
+            return ok or erro == "parcial"
+        finally:
+            trava.release()
+
+
+def laco_analise_extra(vaga):
+    N.ATUAL.chat = N.CHAT_ID
+    time.sleep(60 + 45 * N.analises_extras.index(vaga))   # uma de cada vez, para a memória ser medida entre elas
+    while True:
+        avancou = False
+        try:
+            avancou = analise_extra_da_noite(vaga)
+        except Exception as erro:
+            N.evento("erro", onde="laco_analise_extra", erro=repr(erro)[:300])
+        time.sleep(5 if avancou else 60)
+
+
 def _fundo_pelo_piloto(falhas):
     # 2026-12-09 (dono): preserva a prioridade da triagem e consulta a cota por candidato.
     espera = ROTINA.get("espera_fundo_ia") or {}
@@ -2119,7 +2216,8 @@ def _arquivo_contagem_profundas():
 
 
 def _em_curso_profundas():
-    return {FUNDO["chave"], N.tarefa.chave_analise, N.analise_da_fila.chave_analise}
+    return {FUNDO["chave"], N.tarefa.chave_analise, N.analise_da_fila.chave_analise,
+            *(vaga.chave_analise for vaga in N.analises_extras)}
 
 
 def _resumo_profundas(fila, caixas):
@@ -2323,6 +2421,8 @@ def aprofundar_ate_o_fim(painel):
                 painel.atualizar(None, etapa=f"Análise aprofundada: {numero} ({feitos + 1}ª desta noite)…",
                                  detalhe=f"até as {N.ROTINA_FIM} · {total - i} na fila", forcar=True)
                 inicio = time.time()
+                if trava_processo(numero).locked():
+                    continue                       # 24/12/2026: uma análise extra está com ele
                 with trava_processo(numero):
                     if N.tarefa.consumir_parada_local():
                         continue
@@ -2498,7 +2598,7 @@ def _rotina_noturna():
     N.evento("rotina", etapa="inicio", resumo_por_conta=True)
     limites = ["<b>Limites automáticos das contas de IA agora</b>"]
     cfg = catalogo.ler_piloto()
-    for conta, leitura in cotas.leituras(agora_r).items():
+    for conta, leitura in sorted(cotas.leituras(agora_r).items(), key=lambda par: sei_tokens.ordem_conta(par[0])):
         if not catalogo.conta_ligada(cfg, conta) or not cotas._leitura_valida(leitura):
             continue
         tetos = cotas.tetos({**leitura, "conta": conta}, agora_r, noite=cotas.noite(agora_r), interativo=False)
@@ -2897,6 +2997,9 @@ def rotina_continuar(pular_saidas=False, *, da_fila=False, pular_profundas=False
         calibrar = ""
         if N.tarefa_interrompida() or not ROTINA.get("em_curso"):
             return
+        extras = aguardar_analises_extras()
+        if N.tarefa_interrompida() or not ROTINA.get("em_curso"):
+            return
         fim = datetime.now()
         inicio = ROTINA.get("inicio", "")
         manutencao = manutencao_da_rotina()
@@ -2909,7 +3012,11 @@ def rotina_continuar(pular_saidas=False, *, da_fila=False, pular_profundas=False
                     antigas += len(AN.ler_triagens_antigas())
                 except (OSError, ValueError):
                     continue
-        resumo = dict(saidas=rev, problemas=problemas, fila=max(total - minuc, 0) + antigas,
+        restantes = max(total - minuc, 0)
+        if extras:                                     # as extras tiraram processos da fila contada no início
+            invalidar_fila_profundas()
+            restantes = len(candidatos_minuciosa())
+        resumo = dict(saidas=rev, problemas=problemas, fila=restantes + antigas,
                       calibrar=calibrar, manutencao=manutencao)
         # 2026-12-06.7 (dono): aguarda o corte para reunir a rotina e o trabalho posterior de fundo.
         noite = ROTINA.get("ultima", "").removeprefix("noite ")
@@ -2929,6 +3036,7 @@ def rotina_continuar(pular_saidas=False, *, da_fila=False, pular_profundas=False
         raise
     finally:
         N.tarefa.prazo_claude = prazo_anterior
+        _EXTRAS.update(fechadas=False, feitas=0)
         if N.tarefa_interrompida():
             parar_rotina()
         N.tarefa.liberar()
@@ -2937,6 +3045,8 @@ def rotina_continuar(pular_saidas=False, *, da_fila=False, pular_profundas=False
 def parar_rotina(*, inicio=None):
     if (ROTINA.get("em_curso") or ROTINA.get("espera_ia")) and (inicio is None or ROTINA.get("inicio", "") == inicio):
         gravar_rotina(em_curso=False, etapa="interrompida", parou_em=ROTINA.get("etapa", ""), espera_ia=None)
+        for vaga in N.analises_extras:
+            vaga.interromper(grupo="rotina")
         if inicio is not None:
             for tarefa in (N.tarefa, N.analise_da_fila):
                 tarefa.interromper(grupo="rotina")
@@ -3576,7 +3686,7 @@ def _reservar_manutencao(estado):
         if len(partes) != 2 or partes[0] != str(os.getpid()):
             return
         with FP.trava, N.tarefa.trava, N.analise_da_fila.trava, N.analise_de_fundo.trava:
-            livre = (FP._livre() and not FP.pendentes and not ROTINA.get("em_curso")
+            livre = (FP._livre() and not any(vaga.ocupada() for vaga in N.analises_extras) and not FP.pendentes and not ROTINA.get("em_curso")
                      and not ROTINA.get("recuperacao_em_curso") and not MINUC.get("ativa"))
             N._gravar_json_atomico(estado / "_manutencao.json", {"senha": partes[1], "livre": livre})
             if livre:

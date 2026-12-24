@@ -2,6 +2,7 @@
 from collections import Counter, defaultdict
 from datetime import datetime, timedelta
 
+import sei_tokens
 from jasei import antigravity as AG, contas_claude as CC, nucleo as N, usuarios as US
 from jasei.formato_relatorios import indicador, secao
 from jasei.ia import catalogo, cotas
@@ -465,8 +466,7 @@ def blocos(inicio, fim, eventos, registro, uso_inicio, *, anteriores=(), semanal
         return []
     if usuarios is None:
         usuarios = US.ler_usuarios()["usuarios"]
-    nomes = {p["id"]: f"Claude · {p.get('nome') or CC.nome(p['id'])}" for p in registro.get("perfis", [])}
-    nomes.update({pid: c["nome"] for pid, c in AG.CONTAS.items()})
+    nomes = {pid: CC.nome(pid) for pid in (*(p["id"] for p in registro.get("perfis", [])), *AG.CONTAS)}
     por_conta = defaultdict(list)
     for e in analises:
         por_conta[e["conta"]].append(e)
@@ -517,8 +517,8 @@ def blocos(inicio, fim, eventos, registro, uso_inicio, *, anteriores=(), semanal
     limites = []
     contas = []
     ordem_resultado = {"erro": 0, "parcial": 1, "ok": 2, "indefinido": 3}
-    for pid in dict.fromkeys([*gastos, *por_conta, *leituras, *uso_fim, *uso_inicio,
-                              *(p["id"] for p in registro.get("perfis", []))]):
+    for pid in sorted({*gastos, *por_conta, *leituras, *uso_fim, *uso_inicio,
+                       *(p["id"] for p in registro.get("perfis", []))}, key=lambda p: sei_tokens.ordem_conta(p or "")):
         medidas = leituras[pid].copy()
         antes = {}
         for em, uso in medidas:

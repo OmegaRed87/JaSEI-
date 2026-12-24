@@ -75,7 +75,7 @@ class UsoNoiteTests(TestCase):
             self.assertIn(trecho, texto)
         self.assertNotIn("parou no teto às 23:46", texto)
         self.assertIn("Já SEI! · coleta e máquina", texto)
-        self.assertLess(texto.index("26.18.000000001-1"), texto.index("<b>Claude · Conta 2</b>"))
+        self.assertLess(texto.index("26.18.000000001-1"), texto.index("<b>Claude 2</b>"))
         self.assertEqual(self.enviar.call_args.kwargs["chat"], N.CHAT_ID)
         self.assertEqual(RT._ler_estado_uso_noite("envio")["noite"], "2026-12-05")
 

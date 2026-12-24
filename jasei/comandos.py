@@ -2,6 +2,7 @@
 O que ainda mora no sei_bot.py é chamado por B.nome; o de outros módulos, pelo alias deles."""
 import functools
 import hashlib
+import sei_tokens
 import sei_unidades
 from sei_texto import so_digitos  # noqa: E402
 import json
@@ -1452,7 +1453,7 @@ def linhas_atividades(agora):
         registradas = list(N.ATIVIDADES.values())
     for rotulo, ini in registradas:
         linhas.append(f"{rotulo} · há {N.duracao(time.time() - ini)}")
-    conhecidos = {getattr(p, "pid", None) for p in (N.tarefa.proc, N.analise_da_fila.proc, RT.FUNDO.get("proc"), RT.MINUC.get("proc"), D.DOM.get("proc")) if p}
+    conhecidos = {getattr(p, "pid", None) for p in (N.tarefa.proc, N.analise_da_fila.proc, *(v.proc for v in N.analises_extras), RT.FUNDO.get("proc"), RT.MINUC.get("proc"), D.DOM.get("proc")) if p}
     for pid, rotulo, seg in processos_do_robo():
         if pid not in conhecidos:
             linhas.append(f"{rotulo} · há {N.duracao(seg)}")
@@ -1468,7 +1469,8 @@ TIT_ATIVIDADES = "🔄 <b>Atividades agora</b>\n"
 def trabalhos_ativos():
     trabalhos = {}
     for chave, rotulo, tarefa in (("t", "Tarefa", N.tarefa), ("f", "Anál. fila", N.analise_da_fila),
-                                  ("a", "Anál. fundo", N.analise_de_fundo)):
+                                  ("a", "Anál. fundo", N.analise_de_fundo), 
+                                  *((f"x{i}", f"Extra {i}", v) for i, v in enumerate(N.analises_extras, 1))):
         with tarefa.trava:
             if not tarefa.ocupada() or tarefa.parar:
                 continue
@@ -1538,9 +1540,9 @@ def cmd_status(_="", msg_id=None):
              "Rotina": "Rotina da noite"}
     em_andamento = [f"• {nomes.get(rotulo, rotulo)}" + (f" · {N.h_(detalhe)}" if admin and detalhe else "")
                     for rotulo, detalhe, _ in trabalhos.values()]
-    contas = sorted(AG.EM_USO.copy())
+    contas = sorted(AG.EM_USO.copy(), key=sei_tokens.ordem_conta)
     if admin:
-        em_andamento += [f"• {N.h_(AG.CONTAS.get(conta, {}).get('nome', conta))} em uso" for conta in contas]
+        em_andamento += [f"• {N.h_(AN.CC.nome(conta))} em uso" for conta in contas]
     elif contas:
         em_andamento.append("• Uma análise de IA em andamento")
     linhas = ["⏳ <b>Situação do Já SEI!</b>", "", "📋 <b>O que estou fazendo agora</b>",
@@ -1553,6 +1555,9 @@ def cmd_status(_="", msg_id=None):
     if admin:
         if N.analise_da_fila.ocupada():
             linhas.insert(-1, N.analise_da_fila.resumo())
+        for vaga in N.analises_extras:
+            if vaga.ocupada():
+                linhas.insert(-1, vaga.resumo())
         if RT.FUNDO.get("atual"):                       # profunda automática fora da fila (não ocupa o robô)
             de_onde = {"virada": "do fim do limite de 5 h", "continua": "das análises aprofundadas em sequência"}.get(
                 RT.FUNDO.get("origem"), "da rotina da noite" if Q.periodo_atual(agora) == "noturna" else "com limite disponível")
@@ -1689,7 +1694,7 @@ def cmd_parar(_):
     parados = ["a recuperação da noite"] if RT.parar_recuperacao() else []
     if RT.parar_rotina():
         parados.append("a rotina da noite")
-    for tarefa in (N.tarefa, N.analise_da_fila, N.analise_de_fundo):
+    for tarefa in (N.tarefa, N.analise_da_fila, N.analise_de_fundo, *N.analises_extras):
         if nome := tarefa.interromper():
             parados.append(f"a tarefa “{nome}”")
     if RT.MINUC["ativa"]:
@@ -1823,6 +1828,8 @@ def finalizar_tudo():
     N.tarefa.interromper(signal.SIGKILL)
     N.analise_da_fila.interromper(signal.SIGKILL)
     N.analise_de_fundo.interromper(signal.SIGKILL)
+    for vaga in N.analises_extras:
+        vaga.interromper(signal.SIGKILL)
     RT.MINUC["parar"] = True
     D.DOM["parar"] = True
     RT.FUNDO["parado"] = True

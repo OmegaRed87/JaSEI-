@@ -2,6 +2,7 @@
 O que ainda mora no sei_bot.py é chamado por B.nome; o de outros módulos, pelo alias deles."""
 import functools
 import hashlib
+import sei_tokens
 import sei_unidades
 from sei_texto import so_digitos  # noqa: E402
 import json
@@ -1222,7 +1223,7 @@ def linhas_leituras_plano(ev):
     por_conta = {}
     for e in le:
         por_conta.setdefault(e.get("conta") or "", []).append(e)
-    chaves = sorted((k for k in por_conta if k), key=str) + ([""] if "" in por_conta else [])
+    chaves = sorted((k for k in por_conta if k), key=sei_tokens.ordem_conta) + ([""] if "" in por_conta else [])
     linhas = []
     for idx, conta in enumerate(chaves):
         if idx:
@@ -1344,7 +1345,7 @@ def linhas_tetos_por_conta(agora=None):
     agora = agora or datetime.now()
     cfg = catalogo.ler_piloto()
     leituras = cotas.leituras(agora)
-    return [linha for pid, dados in cfg["contas"].items()
+    return [linha for pid, dados in sorted(cfg["contas"].items(), key=lambda par: sei_tokens.ordem_conta(par[0]))
             for linha in admin._linha_conta(pid, dados, leituras.get(pid), agora)]
 
 

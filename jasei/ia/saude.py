@@ -6,6 +6,7 @@ import re
 import threading
 from uuid import uuid4
 
+import sei_tokens
 from jasei import nucleo as N
 from jasei.ia import catalogo
 
@@ -44,8 +45,8 @@ def _gravar(nome, dados):
 
 
 def _avisar(conta, problema):
-    texto = (f"⚠️ Conta de IA <b>{N.esc(conta)}</b> com problema: {N.esc(problema['motivo'])}."
-             if problema else f"✅ Conta de IA <b>{N.esc(conta)}</b> recuperada.")
+    texto = (f"⚠️ Conta de IA <b>{N.esc(sei_tokens.nome_conta(conta))}</b> com problema: {N.esc(problema['motivo'])}."
+             if problema else f"✅ Conta de IA <b>{N.esc(sei_tokens.nome_conta(conta))}</b> recuperada.")
     return N.enviar(texto, html=True, chat=N.CHAT_ID)
 
 

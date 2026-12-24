@@ -97,7 +97,7 @@ class SaudeTest(unittest.TestCase):
               patch.object(catalogo, "ler_piloto", return_value=self.cfg),
               patch.object(admin, "_mostrar") as mostrar):
             admin.tela(agora=AGORA)
-        self.assertIn(f"({CONTA})</b>", mostrar.call_args.args[1])
+        self.assertIn("<b>Codex 6</b>", mostrar.call_args.args[1])
         self.assertIn("conta com problema: falha de acesso/autenticação", mostrar.call_args.args[1])
 
     def test_leitura_valida_interrompe_a_contagem_das_duas_horas(self):

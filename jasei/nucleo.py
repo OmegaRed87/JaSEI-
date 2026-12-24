@@ -175,6 +175,10 @@ CLASSES_PROFUNDA_AUTO = (
     "Diligência de órgão de controle", "Aditivo / reprogramação contratual",
     *CLASSES_GERCON_ORCAMENTO, "Elaboração de estudo, projeto ou termo de referência",
 )
+# 24/12/2026 (dono): análises a mais, ao mesmo tempo que a principal, na rotina da noite, cada uma em outra conta.
+# Medido em 24/12: 200 a 675 MB por análise e 3,9 GB livres no pior momento da varredura. 0 desliga.
+ANALISES_EXTRAS = 3
+ANALISES_EXTRAS_MEMORIA_MB = 2000   # memória livre exigida para começar cada uma
 INTERNET_NA_PROFUNDA = True     # 🔬 WebFetch de domínios oficiais na análise profunda
 RETA_FINAL_H = 10
 LENTO_SEG = 3
@@ -1075,6 +1079,7 @@ class Tarefa:
         self.painel = None                      # barra de progresso da tarefa (mensagem editada)
         self.chrome = False                     # a tarefa atual usa o Chrome (coleta, preparar, assinar)?
         self.trava = threading.Lock()
+        self.vez_ia = threading.Lock()
         self.prazo_claude = None
         self.dono = self.grupo = None
 
@@ -1160,6 +1165,7 @@ class Tarefa:
 tarefa = Tarefa()
 analise_da_fila = Tarefa()
 analise_de_fundo = Tarefa()
+analises_extras = tuple(Tarefa() for _ in range(ANALISES_EXTRAS))
 _TAREFA_LOCAL = threading.local()
 TRAVA_CLAUDE = threading.Lock()
 
@@ -1190,10 +1196,12 @@ def usar_tarefa(tarefa_local):
 
 @contextmanager
 def vez_do_claude(parar, *, aguardar=True):
+    atual = tarefa_atual()
+    trava = atual.vez_ia if atual in analises_extras else TRAVA_CLAUDE   # a extra não disputa a vez da principal
     while not parar() and not KILL["ativo"]:
         with FP.trava:
             em_tarefa = tarefa_atual().dono is threading.current_thread()
-            livre = (em_tarefa or not FP.tem_preferencia()) and TRAVA_CLAUDE.acquire(blocking=False)
+            livre = (em_tarefa or not FP.tem_preferencia()) and trava.acquire(blocking=False)
             if not livre and aguardar:
                 FP.trava.wait(timeout=0.2)
         if livre:
@@ -1201,7 +1209,7 @@ def vez_do_claude(parar, *, aguardar=True):
                 yield not parar() and not KILL["ativo"]
             finally:
                 with FP.trava:
-                    TRAVA_CLAUDE.release()
+                    trava.release()
                     FP.trava.notify_all()
             return
         if not aguardar:

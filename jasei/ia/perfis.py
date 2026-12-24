@@ -234,7 +234,7 @@ def _id_de_pasta(fabricante: str, pasta: Path, reservados: set[str]) -> str:
 
 def _nome_exibicao(fabricante: str, cid: str) -> str:
     if fabricante == "claude":
-        return "Conta " + cid.removeprefix("conta")
+        return "Claude " + cid.removeprefix("conta")
     if fabricante == "gemini":
         suf = cid.removeprefix("agy")
         return f"Gemini {suf or '1'}"

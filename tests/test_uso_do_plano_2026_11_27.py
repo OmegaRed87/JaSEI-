@@ -133,8 +133,8 @@ class Pedido4EstudoPorContaTests(_BasePlano):
              "sessao": 0.70, "semana": 0.67},
         ]
         txt = "\n".join(Q.linhas_leituras_plano(ev))
-        self.assertIn("### Conta 1", txt)
-        self.assertIn("### Conta 2", txt)
+        self.assertIn("### Claude 1", txt)
+        self.assertIn("### Claude 2", txt)
         self.assertIn("+8.0 pp", txt)
         self.assertIn("+2.0 pp", txt)
         self.assertNotIn("+37.0 pp", txt)
@@ -165,10 +165,10 @@ class Pedido4EstudoPorContaTests(_BasePlano):
             p.write_text(linha + "\n", encoding="utf-8")
         with patch.object(T, "PASTAS", pastas):
             por_conta = T.somar_por_conta(agora - timedelta(hours=1), agora + timedelta(minutes=1))
-        self.assertEqual({"Conta 1", "Conta 2", "Conta 3"}, set(por_conta))
-        self.assertEqual(1000, por_conta["Conta 1"]["modelos"]["opus"]["in"])
-        self.assertEqual(2000, por_conta["Conta 2"]["modelos"]["opus"]["in"])
-        self.assertEqual(3000, por_conta["Conta 3"]["modelos"]["opus"]["in"])
+        self.assertEqual({"Claude 1", "Claude 2", "Claude 3"}, set(por_conta))
+        self.assertEqual(1000, por_conta["Claude 1"]["modelos"]["opus"]["in"])
+        self.assertEqual(2000, por_conta["Claude 2"]["modelos"]["opus"]["in"])
+        self.assertEqual(3000, por_conta["Claude 3"]["modelos"]["opus"]["in"])
 
 
 class Pedido5AvisosERelatorioTokensTests(_BasePlano):
@@ -289,7 +289,7 @@ class Pedido5AvisosERelatorioTokensTests(_BasePlano):
         self.assertIn(T.DIVISOR, txt)
         self.assertIn("🧠 Opus 1,50 mi", txt)
         self.assertIn("🔄 ", txt)
-        self.assertIn("Conta 1 → Conta 2", txt)
+        self.assertIn("Claude 1 → Claude 2", txt)
         self.assertNotIn("Peso", txt)
 
     def test_variacao_das_contas_de_um_dia_para_o_outro(self):

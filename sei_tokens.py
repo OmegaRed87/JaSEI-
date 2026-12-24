@@ -15,6 +15,7 @@ Uso: python sei_tokens.py [horas]   (padrão: 24 h e a semana desde o último re
 """
 import html as _html
 import json
+import re
 import sys
 from datetime import datetime, timedelta
 from pathlib import Path
@@ -34,13 +35,11 @@ PESO_TIPO = {"in": 1.0, "cw": 1.25, "cr": 0.1, "out": 5.0}
 def conta_da_pasta(pasta):
     """Identifica a conta pela raiz da transcrição."""
     s = str(pasta)
-    if ".claude-conta2" in s:
-        return "Conta 2"
-    if ".claude-conta3" in s:
-        return "Conta 3"
+    if m := re.search(r"\.claude-conta(\d+)", s):
+        return f"Claude {m[1]}"
     if "perfis/nadyelle" in s:
         return "Clotildo (Nady)"
-    return "Conta 1"
+    return "Claude 1"
 
 
 def origem(pasta):
@@ -159,10 +158,6 @@ def _ler_contas_claude():
         return {}
 
 
-def _nome_conta(pid):
-    return "Conta " + str(pid).removeprefix("conta")
-
-
 def _linhas_trocas_recentes(contas_dados, desde, horas):
     trocas = contas_dados.get("trocas") or []
     corte = desde.astimezone().replace(tzinfo=None).isoformat(timespec="seconds")
@@ -176,7 +171,7 @@ def _linhas_trocas_recentes(contas_dados, desde, horas):
             out.append("")
         em = tr.get("em") or ""
         quando = f"{em[8:10]}/{em[5:7]} {em[11:16]}" if len(em) >= 16 else em
-        out.append(f"🔄 {quando} · {_nome_conta(tr.get('de', '?'))} → {_nome_conta(tr.get('para', '?'))}")
+        out.append(f"🔄 {quando} · {nome_conta(tr.get('de', '?'))} → {nome_conta(tr.get('para', '?'))}")
         if tr.get("motivo"):
             out.append(f"📝 Motivo: {_html.escape(str(tr['motivo']))}")
         if tr.get("por"):
@@ -195,7 +190,8 @@ def nome_conta(pid):
     return pid
 
 
-def _ordem_conta(pid):
+def ordem_conta(pid):
+    """Agrupa por família: Claude, Codex e Gemini, cada uma pelo número (24/12/2026, dono: em todas as telas)."""
     for k, (prefixo, _) in enumerate(_FAMILIAS):
         if pid.startswith(prefixo) and (pid == prefixo or pid[len(prefixo):].isdigit()):
             return (k, int(pid[len(prefixo):] or 1))
@@ -231,7 +227,7 @@ def linhas_variacao(atuais, anterior, agora=None):
     17/12/2026 (dono): nomes Claude N/Codex N, 5 h e semana do momento da mensagem, dias até a virada."""
     agora = agora or datetime.now()
     blocos = []
-    for pid in sorted(atuais, key=_ordem_conta):
+    for pid in sorted(atuais, key=ordem_conta):
         a = atuais[pid]
         bloco = [f"<b>{_html.escape(nome_conta(pid))}</b>"]
         if not isinstance(a.get("semana"), (int, float)):

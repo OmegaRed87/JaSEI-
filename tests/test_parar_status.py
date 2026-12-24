@@ -134,7 +134,7 @@ class PararStatusTests(unittest.TestCase):
         self.toque(next(b["callback_data"] for b in paradas if b["text"] == "🛑 Parar Prof. fundo"))
         profunda.kill.assert_called_once()
         self.assertFalse(RT.MINUC["parar"])
-        self.toque(next(b["callback_data"] for b in paradas if b["text"] == "🛑 Parar Codex"))
+        self.toque(next(b["callback_data"] for b in paradas if b["text"] == "🛑 Parar Codex 1"))
         self.assertTrue(N.analise_da_fila.parar)
         self.assertFalse(N.tarefa.parar)
         self.nivel.return_value = "analista"

@@ -1795,6 +1795,9 @@ def _rodar_etapas_minuciosa(trabalho, instrucao, painel, decisao, *, manual):
         TETO_DA_INSTRUCAO.pop(prompt, None)
 
 
+PREPARO_EXTRA = threading.Lock()
+
+
 def _minuciosa_por_etapas(numero, pasta, painel, pedido, dados, *, manual, interativo, decisao=None, restricoes=None):
     # 2026-12-09 (dono): cada rodada usa uma reserva e a vaga pesada só durante o CLI.
     tarefa = RT.TAREFA_MINUCIOSA
@@ -1815,6 +1818,8 @@ def _minuciosa_por_etapas(numero, pasta, painel, pedido, dados, *, manual, inter
     if not acesso_processo_avulso(numero):
         return False, US.NEGADO_RESTRITO
     queima_diurna = bool((restricoes or {}).get("queima_diurna"))
+    # 24/12/2026: a análise extra só usa o que já foi coletado, para não disputar o Chrome com a varredura.
+    extra = N.tarefa_atual() in N.analises_extras
     restricoes_contexto = restricoes
     if queima_diurna:
         interativo = False
@@ -1833,14 +1838,15 @@ def _minuciosa_por_etapas(numero, pasta, painel, pedido, dados, *, manual, inter
                 restricoes["esforco"] = restricoes_pedido["esforco"]
 
     def preparar_instrucao():
-        return instrucao_de("analisar-minucioso.md", numero, pasta, recorte=True, por_etapas=True,
-                             **({"so_local": True} if queima_diurna else {}))
+        with PREPARO_EXTRA if extra else nullcontext():   # a leitura de DWG pesa: uma extra por vez
+            return instrucao_de("analisar-minucioso.md", numero, pasta, recorte=True, por_etapas=True,
+                                **({"so_local": True} if queima_diurna or extra else {}))
 
     def abrir_trabalho():
         nonlocal coleta
         coleta = _ler_dados_da_pasta(pasta)
         atual = RT.EtapasMinuciosa(numero, pasta)
-        if queima_diurna and any("folha" in (item := atual.itens[chave]) and not item["versoes"].get(item["fonte"])
+        if (queima_diurna or extra) and any("folha" in (item := atual.itens[chave]) and not item["versoes"].get(item["fonte"])
                                  for chave in atual.faltam()):
             raise EsperaIA({"motivo": "Há folhas de desenho sem imagem na coleta local."}, item=numero, tarefa=tarefa)
         return atual
@@ -1899,7 +1905,7 @@ def _minuciosa_por_etapas(numero, pasta, painel, pedido, dados, *, manual, inter
                             "diagnostico_espera": manifesto.get("diagnostico_espera")}, item=numero, tarefa=tarefa)
 
     def guardar_espera(espera):
-        if queima_diurna:
+        if queima_diurna or extra:              # a recusa da extra não adia a análise principal
             return
         agora = datetime.now()
         previsao = RT._hora_local(espera.espera_ate)

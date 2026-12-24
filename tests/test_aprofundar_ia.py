@@ -68,7 +68,7 @@ class AprofundarIATests(unittest.TestCase):
             self.clicar(maximo)
             aprovar.assert_called_once_with(42, botao=maximo)
             analisar.assert_not_called()
-            self.assertIn("Claude Opus (Conta 1 · esforço máximo)", US.descrever_acao(maximo))
+            self.assertIn("Claude Opus (Claude 1 · esforço máximo)", US.descrever_acao(maximo))
             N.ATUAL.aprovado = True
             self.clicar(maximo)
             analisar.assert_called_once_with(DIGITOS, pedido_ia=dict(conta="claude", slot="conta1", modelo="opus",

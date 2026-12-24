@@ -31,7 +31,7 @@ CONTAS = {
                 modelo="Gemini Hydrogen (XHigh)", ligada=True),
     "agy2": dict(tipo="agy", nome="Gemini 2", bin=HOME / ".local/bin/agy", home=HOME / ".agy-conta2",
                  estado_cli=HOME / ".agy-conta2/.gemini", modelo="Gemini Hydrogen (High)", ligada=True),   # 2026-12-08 (dono): o /model da conta só lista Hydrogen
-    "codex": dict(tipo="codex", nome="Codex", bin=HOME / ".local/bin/codex", home=HOME,
+    "codex": dict(tipo="codex", nome="Codex 1", bin=HOME / ".local/bin/codex", home=HOME,
                   estado_cli=HOME / ".codex", modelo="gpt-6.2-sol", ligada=True),
     # 2026-12-07 (dono): segunda conta do Codex, modelo padrão GPT-6.2-Astra
     "codex2": dict(tipo="codex", nome="Codex 2", bin=HOME / ".local/bin/codex", home=HOME,
@@ -1055,10 +1055,14 @@ def rodar(numero, pasta, roteiro, *, conta="agy", painel=None, modelo_pedido=Non
                     if avulsa:
                         raise SlotIndisponivel(aviso_conta)
                     return 1, aviso_conta, area
-                TRABALHOS_EM_USO[conta] = (tarefa, tarefa.inicio, uuid.uuid4().hex[:16])
+                vinculo = TRABALHOS_EM_USO[conta] = (tarefa, tarefa.inicio, uuid.uuid4().hex[:16])
                 EM_USO.add(conta)
-                conta_em_uso.callback(TRABALHOS_EM_USO.pop, conta, None)
-                conta_em_uso.callback(EM_USO.discard, conta)
+
+                def soltar_conta(vinculo=vinculo):      # 24/12/2026: outra análise pode ter assumido a mesma conta
+                    if TRABALHOS_EM_USO.get(conta) is vinculo:
+                        del TRABALHOS_EM_USO[conta]
+                        EM_USO.discard(conta)
+                conta_em_uso.callback(soltar_conta)
                 uso_antes = (CC.ler().get("uso") or {}).get(conta) or {}
                 conta_em_uso.callback(registrar_chamada)
                 area = pasta if avulsa else preparar_area(numero, pasta, roteiro, sei_unidades.ativa())

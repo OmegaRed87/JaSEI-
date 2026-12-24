@@ -6,6 +6,7 @@ import re
 import threading
 
 from jasei import antigravity as AG
+import sei_tokens
 from jasei import contas_claude as CC
 from jasei import nucleo as N
 from jasei import usuarios as US
@@ -112,9 +113,7 @@ def _chave_nova(id_cli: str, cfg: dict) -> str:
 
 def _linha_conta(conta: str, dados: dict, leitura: dict | None, agora: datetime,
                  *, mesma_cota_de: str | None = None) -> list[str]:
-    nome = CC.nome(conta)
-    rotulo = f"{nome} ({conta})" if nome.lower() != conta.lower() else conta
-    fab = _FAB_LABEL.get(dados.get("fabricante", ""), dados.get("fabricante", ""))
+    rotulo = CC.nome(conta)
     ligada = dados.get("ligada", False)
     cap_pct = float(dados.get("capacidade", 1.0)) * 100
     status = "ligada" if ligada else "desligada"
@@ -122,9 +121,9 @@ def _linha_conta(conta: str, dados: dict, leitura: dict | None, agora: datetime,
         status += " · teste"
     icone = "🟢" if ligada else "⚪"
     # 2026-12-09 (dono): indica na linha quando a conta compartilha a cota de outra.
-    cabecalho = f"{icone} <b>{N.esc(rotulo)}</b> · {fab} · {status} · cap. {cap_pct:.0f}%"
+    cabecalho = f"{icone} <b>{N.esc(rotulo)}</b> · {status} · cap. {cap_pct:.0f}%"
     if mesma_cota_de:
-        cabecalho += f" · mesma cota de {N.esc(mesma_cota_de)}"
+        cabecalho += f" · mesma cota de {N.esc(CC.nome(mesma_cota_de))}"
     linhas = [cabecalho]
 
     if not leitura:
@@ -166,8 +165,12 @@ def tela(msg_id=None, *, agora=None) -> None:
             lideres_cota.setdefault((d_c.get("fabricante", ""), catalogo.grupo_cota(cfg, c)), c)
 
     linhas = ["🎠 <b>Gestão das IAs</b>", "", *consultas.resumo(agora_dt), ""]
-    for conta, dados in contas_cfg.items():
+    familia = None
+    for conta, dados in sorted(contas_cfg.items(), key=lambda par: sei_tokens.ordem_conta(par[0])):
         if isinstance(dados, dict):
+            if familia is not None and familia != dados.get("fabricante"):
+                linhas.append("")
+            familia = dados.get("fabricante")
             grupo = catalogo.grupo_cota(cfg, conta)
             lider = lideres_cota.get((dados.get("fabricante", ""), grupo), conta)
             ref = grupo if (grupo in contas_cfg and grupo != conta) else (lider if lider != conta else None)
@@ -189,7 +192,7 @@ def tela(msg_id=None, *, agora=None) -> None:
             linhas.append("   (sem modelos)")
         else:
             for m in modelos:
-                contas_m = ", ".join(por_modelo.get(m) or ()) or "nenhuma conta"
+                contas_m = ", ".join(CC.nome(c) for c in sorted(por_modelo.get(m) or (), key=sei_tokens.ordem_conta)) or "nenhuma conta"
                 linhas.append(f"   • {N.esc(m)}: {N.esc(contas_m)}")
 
     novos = _modelos_novos(cfg)
@@ -232,7 +235,7 @@ def _tela_camada(camada: str, msg_id) -> None:
         dados_m = (cfg.get("modelos") or {}).get(modelo) or {}
         fab = dados_m.get("fabricante")
         linhas.append(f"<b>{N.esc(modelo)}</b> ({N.esc(dados_m.get('id_cli', modelo))})")
-        for conta, dados_c in (cfg.get("contas") or {}).items():
+        for conta, dados_c in sorted((cfg.get("contas") or {}).items(), key=lambda par: sei_tokens.ordem_conta(par[0])):
             if not isinstance(dados_c, dict) or dados_c.get("fabricante") != fab:
                 continue
             modelos_c = dados_c.get("modelos")
@@ -241,9 +244,9 @@ def _tela_camada(camada: str, msg_id) -> None:
             oferta = f"{conta}/{modelo}"
             ativa = dados_c.get("ligada", True) and dados_m.get("ligado", True) and oferta not in desligadas
             marca = "🟢" if ativa else "⚪"
-            linhas.append(f"   {marca} {N.esc(oferta)}")
+            linhas.append(f"   {marca} {N.esc(CC.nome(conta))}")
             h = _token(oferta)
-            botoes.append([N.b(f"{marca} {oferta}"[:20], f"gia:of:{camada}:{h}")])
+            botoes.append([N.b(f"{marca} {CC.nome(conta)} · {modelo}"[:24], f"gia:of:{camada}:{h}")])
         linhas.append("")
 
     botoes.append([N.b("🔀 Modelos da camada", f"gia:cm:{camada}")])
