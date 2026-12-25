@@ -19,7 +19,8 @@ class VarreduraRodando(unittest.TestCase):
             self.assertTrue(self.rodando(*args), args)
 
     def test_ping_e_imagens_locais_nao_contam(self):
-        for args in (("--ping",), ("--mais-imagens", "26.18.000000001-1", "--integral")):
+        for args in (("--ping",), ("--mais-imagens", "26.18.000000001-1", "--integral"),
+                     ("--ocr-local", "26.18.000000001-1"), ("--ocr-local-lista",)):
             self.assertFalse(self.rodando(*args), args)
 
 

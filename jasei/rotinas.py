@@ -1742,6 +1742,81 @@ def laco_fundo():
         time.sleep(300)
 
 
+def _pode_ler_escaneados():
+    return (datetime.now().hour >= 7 and not N.reinicio_pedido() and not N.tarefa.ocupada()
+            and not FP.tem_preferencia() and not CM.varredura_rodando() and time.time() >= CM.fundo_pausado_ate()
+            and _memoria_livre_mb() >= N.ANALISES_EXTRAS_MEMORIA_MB)
+
+
+def _aguardar_escaneados():
+    """Espera a vez da leitura de escaneados. False: a rotina da noite começou ou o robô foi parado."""
+    while not ROTINA.get("em_curso") and not N.KILL["ativo"]:
+        if _pode_ler_escaneados():
+            return True
+        time.sleep(30)
+    return False
+
+
+def _rodar_escaneados(*args):
+    r = subprocess.run(["nice", "-n", "19", N.PY, "sei_caixa.py", *args], cwd=N.BASE, env=N.env_unidade(),
+                       capture_output=True, text=True, timeout=1200)
+    achado = re.search(r"^ESCANEADOS: (.+)$", r.stdout or "", re.M)
+    if not achado:
+        raise RuntimeError(f"leitura de escaneados: código {r.returncode}")
+    return json.loads(achado[1])
+
+
+def _ler_escaneados_do_processo(numero, paginas):
+    """Rodadas curtas até acabar. Devolve as páginas que faltam, ou None se ficou para outra vez."""
+    paradas = 0
+    while paginas and paradas < 3:
+        if not _aguardar_escaneados():
+            return None
+        trava = trava_processo(numero)
+        if not trava.acquire(blocking=False):      # há uma análise com ele: texto novo no meio a invalidaria
+            return None
+        try:
+            manifesto = AN.etapas.ler(numero, TAREFA_MINUCIOSA) or {}
+            if manifesto.get("concluidos") and EtapasMinuciosa.caminhos(numero)[0].is_dir():
+                return None                        # detalhada pela metade: o que ela já leu continua valendo
+            faltam = _rodar_escaneados("--ocr-local", numero)
+        finally:
+            trava.release()
+        if faltam is None:
+            return None
+        paradas = 0 if faltam < paginas else paradas + 1
+        paginas = faltam
+    return paginas
+
+
+def ler_escaneados():
+    """24/12/2026 (dono): de dia, lê as páginas escaneadas que a varredura não teve tempo de ler. Quem só tem a análise
+    geral volta à fila da noite, porque ela pode ter ficado sem esse texto; a detalhada já leu pela imagem."""
+    for unidade in CM.unidades_coletadas():
+        with sei_unidades.usar(unidade):
+            if not _aguardar_escaneados():
+                return
+            for item in _rodar_escaneados("--ocr-local-lista"):
+                numero = item["numero"]
+                faltam = _ler_escaneados_do_processo(numero, item["paginas"])
+                if ROTINA.get("em_curso") or N.KILL["ativo"]:
+                    return
+                refazer = faltam == 0 and item["profundidade"] == "completa"
+                if refazer:
+                    AN.guardar_para_a_noite([numero])
+                N.evento("escaneados", processo=numero, paginas=item["paginas"], faltam=faltam, refazer=refazer)
+
+
+def laco_escaneados():
+    time.sleep(240)
+    while True:
+        try:
+            ler_escaneados()
+        except Exception as erro:
+            N.evento("erro", onde="laco_escaneados", erro=repr(erro)[:300])
+        time.sleep(3600)
+
+
 def _memoria_livre_mb():
     with open("/proc/meminfo") as meminfo:
         return int(next(l for l in meminfo if l.startswith("MemAvailable")).split()[1]) // 1024

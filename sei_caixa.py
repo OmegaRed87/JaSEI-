@@ -2889,7 +2889,10 @@ def gravar_processo(pasta_proc, reg, imagens_integrais=False, maximo_imagens=Non
         if not leve:
             gerar_imagens(reg, pasta_proc, maximo=maximo_imagens, integral=imagens_integrais)
             if tem_ocr_local_pendente(reg.get("documentos", []), reg.get("numero")):
-                reg["leitura_pendente"] = True
+                # 24/12/2026 (dono): só falta ler páginas escaneadas já baixadas; não é motivo para abrir no SEI
+                reg["leitura_pendente"] = reg.get("leitura_pendente") or "ocr"
+            elif reg.get("leitura_pendente") == "ocr":
+                reg.pop("leitura_pendente")
         elif any(d.get("tipo") in ("pdf", "pdf_processo", "digitalizado", "imagem_ocr")
                  or d.get("conversao_pendente") or d.get("formato") in FORMATOS_IMAGEM
                  for d in reg.get("documentos", [])):
@@ -4189,20 +4192,25 @@ def ids_conferem(estado, dados):
     return "ids" not in estado or estado["ids"] == [d.get("id") for d in dados.get("documentos", [])]
 
 
+def pendencia_no_sei(d):
+    """Leitura que só se completa abrindo o processo; páginas escaneadas ("ocr") são lidas à parte (ocr_local)."""
+    return d.get("leitura_pendente") not in (None, False, "", "ocr")
+
+
 def pular_pela_ordem(numero):
     """2026-10-30.1: na varredura rápida, processo que não se mexeu na ordem da caixa não teve andamento na unidade:
     reaproveita a última coleta sem abrir (2026-11-26.13: vale também para a completa da noite). Devolve a tupla de
     pode_pular ou None (abre: sem coleta anterior, documentos apagados ou documento pendente para reler)."""
     arq = sei_unidades.raiz() / "estado" / f"{slug(numero)}.json"
     e = _json_de_coleta(arq)
-    if not e or e.get("sem_coleta") or e.get("leitura_pendente") or e.get("em_caixa") is False:
+    if not e or e.get("sem_coleta") or pendencia_no_sei(e) or e.get("em_caixa") is False:
         return None
     pasta = Path(e.get("pasta", "") or "/nao")
     conferido = e.get("verificado_em") or e.get("coletado_em", "")
     if not (pasta / "dados.json").exists() or not _data_de_coleta(conferido) or not (pasta / "documentos").exists():
         return None
     prev = _json_de_coleta(pasta / "dados.json")
-    if (prev is None or not ids_conferem(e, prev) or prev.get("leitura_pendente") or reler_cortado(prev)
+    if (prev is None or not ids_conferem(e, prev) or pendencia_no_sei(prev) or reler_cortado(prev)
             or conferir_rascunho(prev, conferido)):
         return None
     releitura = _data_de_coleta(e.get("releitura_em"))
@@ -4229,7 +4237,7 @@ def pode_pular(numero):
     Devolve (pasta_anterior, dados_anteriores, dias_parado, conferido_em) ou None."""
     arq = sei_unidades.raiz() / "estado" / f"{slug(numero)}.json"
     e = _json_de_coleta(arq)
-    if not e or e.get("sem_coleta") or e.get("leitura_pendente") or e.get("em_caixa") is False:
+    if not e or e.get("sem_coleta") or pendencia_no_sei(e) or e.get("em_caixa") is False:
         return None
     pasta = Path(e.get("pasta", "") or "/nao")
     conferido = e.get("verificado_em") or e.get("coletado_em", "")
@@ -4240,7 +4248,7 @@ def pode_pular(numero):
     if not _data_de_coleta(conferido) or datetime.now() - _data_de_coleta(conferido) > timedelta(days=VERIFICAR_PARADOS_A_CADA_DIAS):
         return None
     prev = _json_de_coleta(pasta / "dados.json")
-    if (prev is None or not ids_conferem(e, prev) or prev.get("leitura_pendente") or reler_cortado(prev)
+    if (prev is None or not ids_conferem(e, prev) or pendencia_no_sei(prev) or reler_cortado(prev)
             or conferir_rascunho(prev, conferido)):
         return None
     releitura = _data_de_coleta(e.get("releitura_em"))
@@ -5077,8 +5085,7 @@ def previas_cortadas(reg, pasta, integral=False):
 
 def mais_imagens(numero, integral=False):
     """Gera imagens dos PDFs locais e atualiza o para_analise. Na minuciosa, gera todas as páginas disponíveis."""
-    pasta = max((p for p in (sei_unidades.raiz() / "caixa").glob(f"????-??-??/{slug(formatar_numero(numero))}")
-                 if (p / "dados.json").exists()), default=None)
+    pasta = _pasta_mais_recente(numero)
     if not pasta:
         return 0
     versao = (pasta / "dados.json").read_bytes()
@@ -5106,11 +5113,102 @@ def mais_imagens(numero, integral=False):
     return sum(len(d.get("imagens") or []) for d in reg.get("documentos", []))
 
 
+def _pasta_mais_recente(numero):
+    return max((p for p in (sei_unidades.raiz() / "caixa").glob(f"????-??-??/{slug(formatar_numero(numero))}")
+                if (p / "dados.json").exists()), default=None)
+
+
+def _escaneado_pendente(d, pasta):
+    """Documento da coleta com página escaneada ainda sem leitura."""
+    if documento_editavel(d):
+        return False
+    if d.get("tipo") in ("pdf_processo", "digitalizado"):
+        return bool(d.get("ocr_pendente"))
+    if d.get("tipo") != "pdf" or not d.get("arquivo"):
+        return False
+    try:
+        corpo = (pasta / "documentos" / d["arquivo"]).read_text(encoding="utf-8").split("\n", 2)[-1]
+    except (OSError, UnicodeError):
+        return False
+    return pdf_com_ocr_pendente({"tipo": "pdf", "texto": corpo})
+
+
+def _paginas_escaneadas(reg, pasta):
+    return sum(max(1, ((ler_cache(d["id"]) or {}).get("texto") or "").count(SEM_TEXTO))
+               for d in reg.get("documentos", []) if _escaneado_pendente(d, pasta))
+
+
+def ocr_local_pendentes():
+    """24/12/2026 (dono): processos da caixa que só esperam leitura de páginas escaneadas. Primeiro os que não têm a
+    análise detalhada, que já lê pela imagem; em cada grupo, os de menos páginas."""
+    saida = []
+    for arq in (sei_unidades.raiz() / "estado").glob("*.json"):
+        e = _json_de_coleta(arq)
+        if not isinstance(e, dict) or not e.get("leitura_pendente") or not e.get("em_caixa") or not e.get("numero"):
+            continue
+        pasta = _pasta_mais_recente(e["numero"])
+        reg = _json_de_coleta(pasta / "dados.json") if pasta else None
+        if not reg or not (paginas := _paginas_escaneadas(reg, pasta)):
+            continue
+        analise = _json_de_coleta(pasta / "analise.json") or {}
+        saida.append({"numero": reg["numero"], "paginas": paginas, "profundidade": str(analise.get("profundidade") or "")})
+    return sorted(saida, key=lambda x: (x["profundidade"].startswith("minuciosa"), x["paginas"]))
+
+
+def ocr_local(numero):
+    """Lê páginas escaneadas dos PDFs já baixados, sem o SEI, e atualiza a última coleta. Não mexe na análise pronta.
+    Devolve as páginas que faltam, ou None se a coleta mudou no meio ou não serve de base."""
+    pasta = _pasta_mais_recente(numero)
+    if not pasta:
+        return None
+    versao = (pasta / "dados.json").read_bytes()
+    reg = json.loads(versao)
+    numero = reg["numero"]
+    e = _json_de_coleta(sei_unidades.raiz() / "estado" / f"{slug(numero)}.json")
+    if not e or e.get("em_caixa") is False or not ids_conferem(e, reg) or not (pasta / "documentos").is_dir():
+        return None
+    alvos = [d for d in reg["documentos"] if _escaneado_pendente(d, pasta)]
+    docs = [{**d, "texto": d["nome"], "riscado": False} for d in alvos]
+    completar_ocr_local(docs)
+    ler_digitalizados({d["id"]: t for d in docs if (t := ler_cache(d["id"]))}, docs, numero)
+    if (pasta / "dados.json").read_bytes() != versao:
+        return None
+    for d in alvos:
+        t = ler_cache(d["id"])
+        if not t or t.get("tipo") not in ("pdf", "pdf_processo", "digitalizado"):
+            continue
+        corpo = paginas_do_documento(t["texto"], t.get("paginas"))
+        gravar_atomico(pasta / "documentos" / d["arquivo"], f"{d['nome']}\n{'=' * 70}\n{corpo}\n")
+        d["tipo"] = t["tipo"]
+        if d["tipo"] != "pdf":
+            d["ocr_pendente"] = _ocr_processo_pendente(t["texto"])
+        if versao_texto := _versao_texto(d["tipo"], corpo):
+            d["versao_texto"] = versao_texto
+            if d["tipo"] == "digitalizado":
+                d["tipo"] = "pdf_processo"
+    if pendencia_no_sei(reg) and all(
+            cache_valido(ler_cache(d["id"])) for d in reg["documentos"]
+            if d.get("id") and not d.get("pulado") and d.get("tipo") not in ("cancelado", *FALHOU)):
+        reg.pop("leitura_pendente")          # coleta antiga: a marca não dizia que só faltava o escaneado
+    if not gravar_processo(pasta, reg, versao=versao):
+        return None
+    marcar_estado(numero, pasta=str(pasta), leitura_pendente=reg.get("leitura_pendente") or False)
+    return _paginas_escaneadas(reg, pasta)
+
+
 async def main():
+    global OCR_SEGUNDOS_PROCESSO
     opcoes = opcoes_da_linha(a.strip() for a in sys.argv[1:] if a.strip())
     args, unidade_pedida = opcoes["args"], opcoes["unidade"]
     if "--mais-imagens" in args:                 # só arquivos locais: não usa o Chrome nem a trava
         print(f"IMAGENS: {mais_imagens(args[args.index('--mais-imagens') + 1], integral='--integral' in args)}")
+        return 0
+    if "--ocr-local-lista" in args:              # como acima: só arquivos locais
+        print("ESCANEADOS: " + json.dumps(ocr_local_pendentes(), ensure_ascii=False))
+        return 0
+    if "--ocr-local" in args:
+        OCR_SEGUNDOS_PROCESSO = 120              # rodada curta: o robô confere se há pedido entre uma e outra
+        print("ESCANEADOS: " + json.dumps(ocr_local(args[args.index("--ocr-local") + 1])))
         return 0
     if not travar():
         print("OCUPADO: outra execução do sei_caixa.py está usando o Chrome agora "
@@ -5352,7 +5450,7 @@ async def main():
                 origem_retomada = pasta_proc if (pasta_proc / "dados.json").exists() else pasta_retomada / pasta_proc.name
                 prev_retomada = (_json_de_coleta(origem_retomada / "dados.json")
                                  if completa_toda and it["numero"] in lidos_na_completa else None)
-                retomado = bool(prev_retomada and not prev_retomada.get("leitura_pendente"))
+                retomado = bool(prev_retomada and not pendencia_no_sei(prev_retomada))
                 if not (pulo or retomado or it.get("nao_visualizado") and not ABRIR_NAO_VISUALIZADOS):
                     mb = mb_da_aba()
                     if mb > TETO_ABA_MB:
@@ -5437,7 +5535,7 @@ async def main():
                     if reg.get("andamentos"):
                         if reg["em_caixa"]:
                             marcar_estado(reg["numero"], em_caixa=True, sem_coleta="", pasta_lista=str(pasta_proc),
-                                          leitura_pendente=bool(reg.get("leitura_pendente")),
+                                          leitura_pendente=reg.get("leitura_pendente") or False,
                                           **voltou_campos(reg["numero"]))
                         else:
                             marcar_estado(reg["numero"], em_caixa=False, saida=reg.get("saida"))

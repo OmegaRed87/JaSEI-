@@ -1802,8 +1802,8 @@ def processos_filhos():
 
 
 def varredura_rodando():
-    """Algum sei_caixa.py (do robô, órfão ou do terminal) está coletando agora? O --ping e o
-    --mais-imagens (só arquivos locais, sem Chrome) não contam."""
+    """Algum sei_caixa.py (do robô, órfão ou do terminal) está coletando agora? O --ping, as
+    imagens e a leitura de escaneados (só arquivos locais, sem Chrome) não contam."""
     import os
     for d in os.listdir("/proc"):
         if d.isdigit():
@@ -1812,7 +1812,7 @@ def varredura_rodando():
                     args = f.read().decode(errors="replace").split("\0")
             except Exception:
                 continue
-            if any(a.endswith("sei_caixa.py") for a in args) and not {"--ping", "--mais-imagens"} & set(args):
+            if any(a.endswith("sei_caixa.py") for a in args) and not {"--ping", "--mais-imagens", "--ocr-local", "--ocr-local-lista"} & set(args):
                 return True
     return False
 

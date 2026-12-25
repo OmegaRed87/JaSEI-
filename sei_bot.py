@@ -304,6 +304,7 @@ def main():
     AN.proteger_claude()
     threading.Thread(target=RT.relogio_da_rotina, daemon=True).start()
     threading.Thread(target=RT.laco_fundo, daemon=True).start()
+    threading.Thread(target=RT.laco_escaneados, daemon=True).start()   # 24/12/2026: páginas escaneadas, de dia
     for vaga in N.analises_extras:               # 24/12/2026: análises ao mesmo tempo que a principal
         threading.Thread(target=RT.laco_analise_extra, args=(vaga,), daemon=True).start()
     threading.Thread(target=D.relogio_dom, daemon=True).start()

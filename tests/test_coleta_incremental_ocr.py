@@ -158,3 +158,57 @@ class ColetaIncremental(unittest.TestCase):
         self.assertFalse(C.tem_ocr_local_pendente(docs, NUMERO))
         self.assertIn(LEITURA, textos["1"]["texto"])
         self.assertTrue(R.versoes_texto({"documentos": docs}))
+
+    def escaneado(self, pendente):
+        """Coleta com um PDF do processo de duas páginas, a segunda escaneada."""
+        import fitz
+        with fitz.open() as pdf:
+            pdf.new_page(), pdf.new_page()
+            pdf.save(self.base / "cache_pdf" / (C.slug(NUMERO) + ".pdf"))
+        texto = f"--- página 1 do PDF ---\n{LEITURA * 6}\n\n--- página 2 do PDF ---\n{C.SEM_TEXTO}"
+        C.gravar_json_atomico(self.base / "cache_docs" / "1.json", {"tipo": "pdf_processo", "texto": texto, "paginas": "1-2"})
+        dados = self.preparar("pdf_processo", texto, pendente=pendente)
+        dados["documentos"][0]["assinado_arvore"] = True      # sem assinatura seria rascunho, que muda no SEI
+        C.gravar_json_atomico(self.antiga / "dados.json", dados)
+        C.marcar_estado(NUMERO, leitura_pendente=pendente)
+
+    def test_so_escaneado_pendente_nao_abre_no_sei(self):
+        self.escaneado("ocr")
+        self.assertIsNotNone(C.pular_pela_ordem(NUMERO))
+        self.escaneado(True)
+        self.assertIsNone(C.pular_pela_ordem(NUMERO))
+
+    def test_leitura_local_completa_o_texto_e_preserva_a_analise(self):
+        for pendente in ("ocr", True):                  # True: coleta de antes de a marca dizer o motivo
+            with self.subTest(pendente=pendente):
+                self.escaneado(pendente)
+                analise = (self.antiga / "analise.json").read_bytes()
+                self.assertEqual([(NUMERO, 1, "completa")],
+                                 [tuple(x.values()) for x in C.ocr_local_pendentes()])
+                with patch.object(C, "ocr_das_paginas", return_value=({1: LEITURA}, None)):
+                    self.assertEqual(0, C.ocr_local(NUMERO))
+                dados = C._json_de_coleta(self.antiga / "dados.json")
+                self.assertIn("(OCR) ---\n" + LEITURA, (self.antiga / "documentos" / dados["documentos"][0]["arquivo"]).read_text())
+                self.assertFalse(dados.get("leitura_pendente"))
+                self.assertFalse(C._json_de_coleta(self.estado)["leitura_pendente"])
+                self.assertEqual(analise, (self.antiga / "analise.json").read_bytes())
+                self.assertEqual([], C.ocr_local_pendentes())
+
+    def test_leitura_local_parcial_continua_pendente_sem_pedir_o_sei(self):
+        self.escaneado(True)
+        with patch.object(C, "ocr_das_paginas", return_value=({}, 1)):
+            self.assertEqual(1, C.ocr_local(NUMERO))
+        self.assertEqual("ocr", C._json_de_coleta(self.estado)["leitura_pendente"])
+
+    def test_coleta_que_mudou_no_meio_nao_e_regravada(self):
+        self.escaneado("ocr")
+        dados = self.antiga / "dados.json"
+
+        def outra_coleta(*_, **__):
+            dados.write_text(dados.read_text() + " ")
+            return {1: LEITURA}, None
+
+        with patch.object(C, "ocr_das_paginas", side_effect=outra_coleta):
+            self.assertIsNone(C.ocr_local(NUMERO))
+        self.assertNotIn("(OCR)", "".join(p.read_text() for p in (self.antiga / "documentos").glob("*.txt")))
+
