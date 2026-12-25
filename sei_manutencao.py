@@ -9,6 +9,9 @@ Limpeza (só o que o robô recria ou não usa mais; nada da caixa, das análises
                 (análise, andamentos, dados.json, resumo e analises_docs ficam; se voltar, a coleta refaz a pasta);
   • caixa/<dia>/<processo>/ com mais de LIMPEZA_COPIAS_DIAS: documentos/, processo_completo.txt e para_analise.txt
                 da cópia que um dia mais novo já tem (as cópias mais novas, os JSON, análises e correções ficam);
+  • caixa/<dia>/<processo>/documentos/*.png da cópia que já tem coleta mais nova, a partir de IMAGENS_DIAS: a imagem
+                igual à da cópia mais nova vira uma ligação para ela; a diferente vai para caixa_antiga/ (atalho para o
+                cartão SD) e sai de lá em LIMPEZA_COPIAS_DIAS. Sem o cartão, ela fica onde está;
   • cache_anexos/ anexo guardado há mais de LIMPEZA_ANEXOS_DIAS sem ser renovado;
   • diagnostico/ arquivos de depuração com mais de LIMPEZA_DIAGNOSTICO_DIAS;
   • backup/      mantém os BACKUPS_MANTER mais novos e todos dos últimos BACKUPS_DIAS;
@@ -18,8 +21,10 @@ Terminal: python sei_manutencao.py            (diagnóstico + o que a limpeza ap
           python sei_manutencao.py --limpar   (apaga de verdade)
 """
 from sei_arquivo import gravar_atomico, registrar_limpeza as registrar_evento_limpeza
+import filecmp
 import fcntl
 import json
+import os
 import re
 import shutil
 import subprocess
@@ -36,6 +41,8 @@ LIMPEZA_PDF_DIAS = 30
 LIMPEZA_DOCUMENTOS_DIAS = 30
 LIMPEZA_ANEXOS_DIAS = 60
 LIMPEZA_COPIAS_DIAS = 30      # 2026-12-08 (dono): prazo das cópias pesadas repetidas nas fotos diárias
+IMAGENS_DIAS = 2              # 25/12/2026 (dono): imagem de coleta superada deixa o disco principal depois disto
+CARTAO_LIVRE_MIN = 10e9
 COPIAS_PESADAS = ("documentos", "processo_completo.txt", "para_analise.txt")
 LIMPEZA_DIAGNOSTICO_DIAS = 14
 LIMPEZA_SOBRAS_DIAS = 14
@@ -118,12 +125,34 @@ def _data_saida(estado, arq):
     return max(data, voltou) if voltou else data
 
 
+def _raizes():
+    """Todas as unidades com pasta criada (GEREST = BASE), não só a ativa."""
+    return [BASE] + sorted(p for p in (BASE / "unidades").glob("*") if p.is_dir() and (p / "estado").is_dir())
+
+
+def _coletas_vigentes(raiz):
+    """2026-12-22 (auditoria): (pastas apontadas pelo estado, processos cujo estado não deu para ler)."""
+    vigentes, protegidos = set(), set()
+    for est_arq in (raiz / "estado").glob("*.json"):
+        if est_arq.name.startswith("_"):
+            continue
+        est = ler_json(est_arq, None)
+        if not isinstance(est, dict):
+            protegidos.add(re.sub(r"\D", "", est_arq.stem) or est_arq.stem)
+            continue
+        if est.get("pasta"):
+            try:
+                vigentes.add(Path(est["pasta"]).resolve())
+            except OSError:
+                protegidos.add(re.sub(r"\D", "", est_arq.stem) or est_arq.stem)
+    return vigentes, protegidos
+
+
 def candidatos_limpeza(agora=None):
     """[(categoria, caminho)] do que pode ser apagado agora."""
     agora = agora or datetime.now()
     saida = []
-    # todas as unidades com pasta criada (GEREST = BASE), não só a ativa
-    raizes = [BASE] + sorted(p for p in (BASE / "unidades").glob("*") if p.is_dir() and (p / "estado").is_dir())
+    raizes = _raizes()
 
     # PDFs de processos que saíram da unidade há mais de LIMPEZA_PDF_DIAS
     # cache_pdf/ é um só para todas as unidades: só sai se nenhuma unidade ainda precisa do processo
@@ -172,19 +201,7 @@ def candidatos_limpeza(agora=None):
     corte = (agora - timedelta(days=LIMPEZA_COPIAS_DIAS)).strftime("%Y-%m-%d")
     for r in raizes:
         # 2026-12-22 (auditoria): preserva a pasta do estado e só aceita coleta publicada e completa como substituta.
-        vigentes, protegidos = set(), set()
-        for est_arq in (r / "estado").glob("*.json"):
-            if est_arq.name.startswith("_"):
-                continue
-            est = ler_json(est_arq, None)
-            if not isinstance(est, dict):
-                protegidos.add(re.sub(r"\D", "", est_arq.stem) or est_arq.stem)
-                continue
-            if est.get("pasta"):
-                try:
-                    vigentes.add(Path(est["pasta"]).resolve())
-                except OSError:
-                    protegidos.add(re.sub(r"\D", "", est_arq.stem) or est_arq.stem)
+        vigentes, protegidos = _coletas_vigentes(r)
         tem_mais_novo = set()                    # (processo, item) já visto num dia mais novo publicado
         mais_novo_docs = {}                      # processo -> arquivos em documentos/ de coleta publicada
         for dia in sorted((r / "caixa").glob("????-??-??"), reverse=True):
@@ -259,6 +276,127 @@ def candidatos_limpeza(agora=None):
     return saida
 
 
+def _igual(arq, outros):
+    tam_arq = arq.stat().st_size
+    return next((o for o in outros if o.stat().st_size == tam_arq and filecmp.cmp(o, arq, shallow=False)), None)
+
+
+def _sincronizar(pasta):
+    fd = os.open(pasta, os.O_RDONLY | os.O_DIRECTORY)
+    try:
+        os.fsync(fd)
+    finally:
+        os.close(fd)
+
+
+def _publicar(origem, destino, copiar, conferir):
+    """Põe em destino uma ligação (ou cópia) de origem, conferida com o conteúdo de conferir antes de valer. Nunca há
+    momento em que destino falte."""
+    tmp = destino.with_name(f".{destino.name}.tmp")
+    tmp.unlink(missing_ok=True)                  # sobra de uma interrupção pode ser ligação: nunca escrever nela
+    try:
+        copiar(origem, tmp)
+        if copiar is shutil.copy2:               # ligação não tem conteúdo novo a gravar
+            with tmp.open("rb") as f:
+                os.fsync(f.fileno())
+        filecmp.clear_cache()
+        if not filecmp.cmp(tmp, conferir, shallow=False):
+            raise OSError("a cópia saiu diferente; a imagem ficou onde estava")
+        os.replace(tmp, destino)
+    finally:
+        tmp.unlink(missing_ok=True)
+
+
+def _pasta_do_cartao():
+    """caixa_antiga/ (atalho para o cartão), ou None: sem cartão, ou apontando para dentro do próprio robô."""
+    try:
+        real = (BASE / "caixa_antiga").resolve(strict=True)
+    except OSError:
+        return None
+    return real if real.name == "caixa_antiga" and real.is_dir() and not real.is_relative_to(BASE.resolve()) else None
+
+
+def guardar_imagens(simular=False, agora=None):
+    """25/12/2026 (dono): tira do disco principal as imagens das coletas já superadas (ver o topo do arquivo). A coleta
+    apontada pelo estado e as dos últimos IMAGENS_DIAS nunca são tocadas. Devolve o mesmo que limpar()."""
+    agora = agora or datetime.now()
+    limite = (agora - timedelta(days=IMAGENS_DIAS)).strftime("%Y-%m-%d")
+    corte = (agora - timedelta(days=LIMPEZA_COPIAS_DIAS)).strftime("%Y-%m-%d")
+    cartao = _pasta_do_cartao()
+    res = {"categorias": {}, "bytes": 0, "erros": []}
+
+    def somar(cat, n):
+        c = res["categorias"].setdefault(cat, [0, 0])
+        c[0] += 1
+        c[1] += n
+        res["bytes"] += n
+
+    for r in _raizes() if cartao else ():
+        for dia in (cartao / (r.name if r != BASE else "GEREST")).glob("????-??-??"):
+            if dia.name < corte:
+                try:
+                    n = tamanho(dia)
+                    if not simular:
+                        shutil.rmtree(dia)
+                    somar("imagens antigas do cartão", n)
+                except OSError as e:
+                    res["erros"].append(f"{dia.name}: {e}")
+    for r in _raizes():
+        vigentes, protegidos = _coletas_vigentes(r)
+        mantidas, guardadas = {}, {}             # (processo, imagem) -> cópias diferentes entre si, no disco e no cartão
+        publicados = set()                       # processos com coleta mais nova publicada
+        for dia in sorted((r / "caixa").glob("????-??-??"), reverse=True):
+            if not dia.is_dir() or dia.is_symlink():
+                continue
+            for proc in dia.iterdir():
+                docs = proc / "documentos"
+                if proc.is_symlink() or not proc.name[:1].isdigit() or docs.is_symlink() or not docs.is_dir():
+                    continue
+                publicada = (proc / "dados.json").is_file()
+                superada = (dia.name < limite and proc.name in publicados and proc.resolve() not in vigentes
+                            and (re.sub(r"\D", "", proc.name) or proc.name) not in protegidos)
+                for img in docs.glob("*.png"):
+                    try:
+                        st = img.lstat()
+                        if img.is_symlink():
+                            continue
+                        iguais = mantidas.setdefault((proc.name, img.name), [])
+                        if any(o.stat().st_ino == st.st_ino for o in iguais):
+                            continue
+                        livre = st.st_size if st.st_nlink == 1 else 0
+                        if superada and (igual := _igual(img, iguais)):
+                            if not simular:
+                                _publicar(igual, img, os.link, img)
+                            somar("imagens repetidas de coletas antigas", livre)
+                            continue
+                        if superada and cartao and shutil.disk_usage(cartao).free > CARTAO_LIVRE_MIN:
+                            if not simular:
+                                destino = cartao / (r.name if r != BASE else "GEREST") / img.relative_to(r / "caixa")
+                                destino.parent.mkdir(parents=True, exist_ok=True)
+                                if destino.exists() and not _igual(img, [destino]):
+                                    raise OSError("já há outra versão no cartão; as duas ficam")
+                                no_cartao = guardadas.setdefault((proc.name, img.name), [])
+                                if igual := _igual(img, no_cartao):
+                                    _publicar(igual, destino, os.link, img)
+                                else:
+                                    _publicar(img, destino, shutil.copy2, img)
+                                    no_cartao.append(destino)
+                                for p in (destino.parent, *destino.parent.parents):    # pastas recém-criadas também
+                                    _sincronizar(p)
+                                    if p == cartao:
+                                        break
+                                img.unlink()
+                            somar("imagens de coletas antigas passadas para o cartão", livre)
+                            continue
+                        if publicada:
+                            iguais.append(img)
+                    except OSError as e:
+                        res["erros"].append(f"{img.name}: {e}")
+                if publicada:
+                    publicados.add(proc.name)
+    return res
+
+
 def limpar(simular=False):
     """Apaga (ou só conta, com simular). Devolve {"categorias": {cat: [qtd, bytes]}, "bytes": total, "erros": [...]}."""
     res = {"categorias": {}, "bytes": 0, "erros": []}
@@ -274,6 +412,10 @@ def limpar(simular=False):
             res["bytes"] += n
         except Exception as e:
             res["erros"].append(f"{p.name}: {e}")
+    imagens = guardar_imagens(simular)
+    res["categorias"].update(imagens["categorias"])
+    res["bytes"] += imagens["bytes"]
+    res["erros"] += imagens["erros"]
     if not simular:      # 2026-12-06.8 (dono): um evento por categoria, com a medição que esta manutenção já faz
         for cat, (qtd, n) in res["categorias"].items():
             registrar_evento_limpeza(cat.capitalize(), n, qtd, logs=BASE / "logs")
