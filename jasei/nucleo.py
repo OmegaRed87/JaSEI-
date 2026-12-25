@@ -1458,7 +1458,8 @@ def verificar_sessao():
 
 
 DESCR_SESSAO = {0: "ativo", 2: "caiu (entre no SEI de novo)", 3: "sem página do SEI com login",
-                4: "navegador do SEI fechado", 5: "não respondeu", 6: "navegador do SEI ocupado com outra tarefa"}
+                4: "navegador do SEI fechado", 5: "não respondeu", 6: "navegador do SEI ocupado com outra tarefa",
+                7: "sessão indisponível após reabrir a página inicial do SEI"}
 
 # --- 2026-10-30.1: o 📈 Status mostra QUALQUER atividade (antes só a tarefa da fila e a profunda do instante)
 ATIVIDADES = {}                                  # id → (rótulo, início): trabalhos de segundo plano sem barra própria

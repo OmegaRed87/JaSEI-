@@ -2155,13 +2155,15 @@ def _versao_da_coleta(pasta):
     return versoes
 
 
-def _saida_confirmada(numero, dados=None, *, pasta=None):
-    """Um retorno registrado pela unidade prevalece sobre uma coleta ainda marcada como saída."""
+def _analise_suspensa(numero, dados=None, *, pasta=None):
+    """Preserva a inscrição até a coleta mostrar os autos ou o processo voltar à unidade."""
+    if dados is None:
+        dados = _ler_dados_da_pasta(pasta)
+    if dados.get("nao_visualizado"):
+        return True
     estado = N.modulo_resumo().estado_do_processo(numero)
     if isinstance(estado, dict) and isinstance(estado.get("em_caixa"), bool):
         return not estado["em_caixa"]
-    if dados is None:
-        dados = _ler_dados_da_pasta(pasta)
     return dados.get("em_caixa") is False
 
 
@@ -2170,7 +2172,7 @@ def _pode_analisar_automaticamente(numero, pasta):
         inscricao = _FILA_EM_ANALISE.get((sei_unidades.ativa(), numero))
         if inscricao is not None and ler_fila_da_noite().get(numero) != inscricao:
             return False
-        return not _saida_confirmada(numero, pasta=pasta)
+        return not _analise_suspensa(numero, pasta=pasta)
 
 
 def _destino_analise_claude(escopo, numero, instrucao):
@@ -3714,9 +3716,8 @@ def _triagens_antigas_fora_da_fila(fila):
 
 
 def _coleta_apta_triagem_antiga(dados):
-    return (dados.get("em_caixa") is not False
-            and (dados.get("andamentos") or not (dados.get("nao_visualizado")
-                                                  or "Erro na coleta" in (dados.get("observacao") or ""))))
+    return (dados.get("em_caixa") is not False and not dados.get("nao_visualizado")
+            and (dados.get("andamentos") or "Erro na coleta" not in (dados.get("observacao") or "")))
 
 
 def chave_fila(analise, dados):
@@ -3806,7 +3807,7 @@ def triagens_antigas_pendentes():
                 if not pasta:
                     continue
                 dados = ler_json_objeto(pasta / "dados.json")
-                if _saida_confirmada(numero, dados):
+                if _analise_suspensa(numero, dados):
                     continue
                 analise = ler_json_objeto(pasta / "analise.json", opcional=True)
                 if (not resumo.fora_da_competencia(analise)
@@ -3832,7 +3833,7 @@ def _fila_noite_validada(numero, quando):
     if not pasta:
         return False
     dados = _ler_dados_da_pasta(pasta)
-    return (not _saida_confirmada(numero, dados)
+    return (not _analise_suspensa(numero, dados)
             and _analise_atende_fila(pasta, _ler_analise_da_pasta(pasta), quando, dados=dados))
 
 
@@ -3870,7 +3871,7 @@ def _classificar_fila_da_noite(fila, novas, *, com_prioridade=True, suspensos=No
             recente = recentes.get(so_digitos(numero))
             pasta = resumo.pasta_da_coleta_recente(numero, recente) if recente else pasta_do_processo(numero)
             dados = ler_json_objeto(pasta / "dados.json", opcional=True) if pasta else {}
-            if _saida_confirmada(numero, dados):
+            if _analise_suspensa(numero, dados):
                 if suspensos is not None:
                     suspensos.add(numero)
                 continue
@@ -3924,7 +3925,7 @@ def pasta_em_caixa(numero):
     except (OSError, ValueError) as erro:
         RT.evento_falha_item_noite("fila", numero, erro)
         return None
-    if not _saida_confirmada(numero, dados):
+    if not _analise_suspensa(numero, dados):
         return pasta
 
 
@@ -3942,7 +3943,7 @@ def _executar_lote(tipo, argumento, alvos, painel, pode_continuar, *, somente_gr
     if tipo != "triagem":
         ordenados = []
         for numero, pasta in pendentes:
-            if nao_aberto(pasta):
+            if _ler_dados_da_pasta(pasta).get("nao_visualizado"):
                 continue
             try:
                 ordenados.append((_chave_fila_da_pasta(pasta), numero, pasta))
@@ -3967,12 +3968,12 @@ def _executar_lote(tipo, argumento, alvos, painel, pode_continuar, *, somente_gr
         try:
             if tipo == "triagem":
                 try:
-                    ler_json_objeto(pasta / "dados.json", opcional=True)
+                    dados = ler_json_objeto(pasta / "dados.json", opcional=True)
                     ler_json_objeto(pasta / "analise.json", opcional=True)
                 except (OSError, ValueError) as falha:
                     RT.evento_falha_item_noite(etapa, numero, falha)
                     continue
-                if tem_analise(pasta) or nao_aberto(pasta):
+                if tem_analise(pasta) or dados.get("nao_visualizado"):
                     continue
             if tipo != "triagem" and somente_gravadas:
                 coleta, analise = pasta / "dados.json", pasta / "analise.json"
@@ -4111,7 +4112,7 @@ def checar_cota_fila(etapa, itens):
         with sei_unidades.usar(unidade):
             try:
                 pasta = pasta_do_processo(numero)
-                if not pasta or _saida_confirmada(numero, pasta=pasta):
+                if not pasta or _analise_suspensa(numero, pasta=pasta):
                     continue
                 camada = camada_por_processo("analise", pasta)
                 tamanho = porte_ia(pasta)
@@ -4419,6 +4420,24 @@ def salvar_correcao(digitos, texto):
                                        [N.b("🗂️ Cartão", f"pc:{digitos}"), N.b("🏠 Início", "aj:inicio")]]})
 
 
+def _saida_pendente(e, arq):
+    """A mesma conferência na montagem da fila e depois de tomar a trava do processo."""
+    dados = Path(e["pasta"]) / "dados.json"
+    if not dados.exists():
+        return None
+    reg = ler_json(dados) or {}
+    if e.get("em_caixa") is False and e.get("saida") and not e.get("saida_revisada"):
+        if reg.get("passou_pela_unidade") is False:    # apenas consultado, nunca passou pela unidade
+            return None
+        sd = e["saida"]
+        if "não foi possível consultar" in sd.get("acao", "") and sd.get("tentativas", 1) < 3:
+            return None                               # a próxima varredura tenta obter destino e autor
+        return sd.get("data", ""), e["numero"], "saida", "", arq
+    for rem in reg.get("remessas_mantido_aberto", []):
+        if rem["chave"] not in e.get("remessas_revisadas", []):
+            return rem["data"], e["numero"], "saida", rem["chave"], arq
+
+
 def fila_revisoes_saida():
     """Processos que saíram (ou foram enviados mantendo-se abertos) ainda sem verificação."""
     fila = []
@@ -4432,33 +4451,77 @@ def fila_revisoes_saida():
         if not isinstance(e, dict) or not e.get("numero"):
             continue
         try:
-            pasta = Path(e.get("pasta", "") or "/nao")
-            if not (pasta / "dados.json").exists():
-                continue
-            if e.get("em_caixa") is False and e.get("saida") and not e.get("saida_revisada"):
-                try:                                 # processo só consultado (ex.: acompanhamento) que nunca passou pela unidade
-                    if json.loads((pasta / "dados.json").read_text(encoding="utf-8")).get("passou_pela_unidade") is False:
-                        continue
-                except Exception:
-                    pass
-                sd = e.get("saida") or {}
-                if "não foi possível consultar" in sd.get("acao", "") and sd.get("tentativas", 1) < 3:
-                    continue                         # consulta da saída falhou (ex.: sem internet): a próxima varredura
-                                                     # tenta de novo e só então revisa, com destino e autor do envio
-                fila.append((sd.get("data", ""), e["numero"], "saida", "", arq))
-                continue
-            try:
-                reg = json.loads((pasta / "dados.json").read_text(encoding="utf-8"))
-            except Exception:
-                continue
-            for rem in reg.get("remessas_mantido_aberto", []):
-                if rem["chave"] not in e.get("remessas_revisadas", []):
-                    fila.append((rem["data"], e["numero"], "saida", rem["chave"], arq))
-                    break
+            if e.get("pasta") and (saida := _saida_pendente(e, arq)):
+                fila.append(saida)
         except Exception as falha:
             RT.evento_falha_item_noite("saidas", e["numero"], falha)
     fila.sort(key=lambda x: N.modulo_resumo().data_flex(x[0]) or datetime.min, reverse=True)
     return fila
+
+
+def revisar_uma_saida(saida, painel=None, *, na_rotina=True):
+    """Com a trava do processo. Devolve se verificou, o ponto de atenção e a falha, se houver."""
+    data, numero, ctx, chave, arq_estado = saida
+    # A outra fila pode ter verificado a saída enquanto esperávamos a trava.
+    estado = json.loads(arq_estado.read_text(encoding="utf-8"))
+    if estado.get("pasta"):
+        if _saida_pendente(estado, arq_estado) != saida:
+            return False, None, None
+    elif chave:
+        if chave in estado.get("remessas_revisadas", []):
+            return False, None, None
+    elif (estado.get("saida_revisada") or estado.get("em_caixa")
+          or (estado.get("saida") or {}).get("data", data) != data):
+        return False, None, None
+    pasta = pasta_do_processo(numero)
+    if not pasta:
+        return False, None, None
+    tarefa = N.tarefa_atual()
+    # A coleta forma a chave da remessa como data|destino.
+    remessa = {"chave": chave, "destino": chave.partition("|")[2], "data": data} if chave else None
+    prazo_anterior = getattr(tarefa, "prazo_claude", None)
+    if na_rotina:
+        tarefa.prazo_claude = fim_da_noite().timestamp()
+    try:
+        revisao = pasta / "revisao.json"
+        ja_publicada = ler_json(revisao) if chave else None
+        if (isinstance(ja_publicada, dict) and ja_publicada.get("remessa_confirmada") is True
+                and _saida_avulsa_valida(ja_publicada, revisao.name, ctx)
+                and ja_publicada.get("remessa_chave") == chave):
+            codigo, erro = 0, ""
+        else:
+            opcoes = {"na_rotina": True} if na_rotina else {}
+            codigo, erro = _executar_saida_avulsa(numero, "revisar-processo.md", revisao, painel,
+                                                   contexto=ctx, remessa=remessa, **opcoes)
+    finally:
+        if na_rotina:
+            tarefa.prazo_claude = prazo_anterior
+    if isinstance(erro, EsperaIA):
+        raise erro
+    if codigo or erro:
+        return False, None, erro if na_rotina or codigo else None
+    try:
+        e = json.loads(arq_estado.read_text(encoding="utf-8"))
+        if not chave and (e.get("em_caixa") or (e.get("saida") or {}).get("data", data) != data):
+            return False, None, None            # voltou ou saiu de novo durante a revisão: a marca seria da saída errada
+        if chave:
+            revisadas = e.setdefault("remessas_revisadas", [])
+            if chave not in revisadas:
+                revisadas.append(chave)
+        else:
+            e["saida_revisada"] = datetime.now().isoformat(timespec="minutes")
+        N._gravar_json_atomico(arq_estado, e)
+    except Exception:
+        if na_rotina:
+            raise
+    try:
+        c = N.modulo_resumo().revisao_cartao(numero) or {}
+    except Exception as falha:                  # a revisão já está gravada: conta, só fica sem o ponto de atenção
+        N.evento("erro", onde="revisao_cartao", processo=numero, erro=repr(falha)[:300])
+        c = {}
+    conf, cob = c.get("conformidade"), c.get("cobertura")
+    alerta = (conf is not None and conf < 85) or (cob is not None and cob < 60)
+    return True, (numero, conf, cob) if alerta else None, None
 
 
 def revisar_saidas(limite=N.ROTINA_REVISOES_SAIDA, ao_terminar=None, painel=None, *, na_rotina=False):
@@ -4476,7 +4539,8 @@ def revisar_saidas(limite=N.ROTINA_REVISOES_SAIDA, ao_terminar=None, painel=None
     def parar():
         return N.KILL["ativo"] or (na_rotina and not dentro_da_rotina(margem_min=5))
 
-    for i, (data, numero, ctx, chave, arq_estado) in enumerate(fila, 1):
+    for i, saida in enumerate(fila, 1):
+        _, numero, _, chave, _ = saida
         if limite and feitos >= limite:
             break
         tarefa = N.tarefa_atual()
@@ -4484,60 +4548,23 @@ def revisar_saidas(limite=N.ROTINA_REVISOES_SAIDA, ao_terminar=None, painel=None
         if not pode_revisar:
             interrompida = True
             break
-        item = {"processo": numero, "remessa": chave} if chave else numero
         try:
             painel.atualizar((i - 1) / max(len(fila), 1), etapa=f"Saída {i} de {len(fila)}: {numero}", forcar=True)
             with RT.trava_processo(numero):
-                pasta = pasta_do_processo(numero)
-                if not pasta:
-                    continue
-                # A coleta forma a chave da remessa como data|destino.
-                remessa = {"chave": chave, "destino": chave.partition("|")[2], "data": data} if chave else None
-                prazo_anterior = getattr(tarefa, "prazo_claude", None)
-                if na_rotina:
-                    tarefa.prazo_claude = fim_da_noite().timestamp()
-                try:
-                    revisao = pasta / "revisao.json"
-                    ja_publicada = ler_json(revisao) if chave else None
-                    if (isinstance(ja_publicada, dict) and ja_publicada.get("remessa_confirmada") is True
-                            and _saida_avulsa_valida(ja_publicada, revisao.name, ctx)
-                            and ja_publicada.get("remessa_chave") == chave):
-                        codigo, erro = 0, ""
-                    else:
-                        opcoes = {"na_rotina": True} if na_rotina else {}
-                        codigo, erro = _executar_saida_avulsa(numero, "revisar-processo.md", revisao, painel,
-                                                               contexto=ctx, remessa=remessa, **opcoes)
-                finally:
-                    if na_rotina:
-                        tarefa.prazo_claude = prazo_anterior
-                if isinstance(erro, EsperaIA):
-                    raise erro
-                if codigo or erro:
-                    if na_rotina:
-                        RT.evento_falha_item_noite("saidas", numero, erro, remessa=chave)
-                    elif codigo:
-                        painel.concluir(erro, "⚠️")
-                        return feitos, problemas
-                    continue
-                try:
-                    e = json.loads(arq_estado.read_text(encoding="utf-8"))
-                    if chave:
-                        revisadas = e.setdefault("remessas_revisadas", [])
-                        if chave not in revisadas:
-                            revisadas.append(chave)
-                    else:
-                        e["saida_revisada"] = datetime.now().isoformat(timespec="minutes")
-                    N._gravar_json_atomico(arq_estado, e)
-                except Exception:
-                    if na_rotina:
-                        raise
-                feitos += 1
-                c = N.modulo_resumo().revisao_cartao(numero) or {}
-                conf, cob = c.get("conformidade"), c.get("cobertura")
-                if (conf is not None and conf < 85) or (cob is not None and cob < 60):
-                    problemas.append((numero, conf, cob))
+                if na_rotina and RT.ROTINA.get("em_curso"):
+                    feita, problema, erro = RT.revisar_saida_da_rotina(saida, painel)
+                else:
+                    feita, problema, erro = revisar_uma_saida(saida, painel, na_rotina=na_rotina)
+            if erro is not None:
+                if not na_rotina:
+                    painel.concluir(erro, "⚠️")
+                    return feitos, problemas
+                RT.evento_falha_item_noite("saidas", numero, erro, remessa=chave)
+            feitos += int(feita)
+            if problema:
+                problemas.append(problema)
         except EsperaIA as recusa:
-            recusa.item, recusa.etapa = item, "saidas"
+            recusa.item, recusa.etapa = ({"processo": numero, "remessa": chave} if chave else numero), "saidas"
             recusas.append(recusa)
             RT.evento_falha_item_noite("saidas", numero, recusa, remessa=chave)
         except Exception as falha:

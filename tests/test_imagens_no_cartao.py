@@ -122,6 +122,15 @@ class ImagensNoCartaoTests(unittest.TestCase):
         M.guardar_imagens(agora=AGORA)
         self.assertTrue(velha.exists())
 
+    def test_para_no_tempo_maximo_e_continua_na_proxima(self):
+        self.coleta("2026-12-24", b"x", vigente=True)
+        velha = self.coleta("2026-12-10", b"y")
+        with patch.object(M, "IMAGENS_LIMITE_S", 0):
+            self.assertEqual({}, M.guardar_imagens(agora=AGORA)["categorias"])
+        self.assertTrue(velha.exists())
+        M.guardar_imagens(agora=AGORA)
+        self.assertFalse(velha.exists())
+
     def test_prazo_no_cartao(self):
         for dia in ("2026-11-10", "2026-12-10"):
             self.guardada(dia).parent.mkdir(parents=True)

@@ -61,7 +61,7 @@ Uso:
                                               (o perfil acessa o processo; teste de unidade sem caixa)
   python sei_caixa.py --ping                  só confere a sessão (usado pelo sei_bot.py):
                                               0 = ativa, 2 = caiu, 3 = sem aba do SEI, 4 = Chrome fechado,
-                                              6 = outra execução em andamento
+                                              6 = outra execução em andamento, 7 = falha após reabrir a página inicial
   Na troca de unidade: 7 = unidade ausente da lista, 8 = falha técnica ao confirmar a unidade.
 
 Pode rodar quantas vezes quiser (diariamente ou sob demanda): o script sempre lê o
@@ -3691,7 +3691,8 @@ def voltou_campos(numero):
     arq = sei_unidades.raiz() / "estado" / f"{slug(numero)}.json"
     e = _json_de_coleta(arq) or {}
     if e.get("em_caixa") is False and e.get("saida"):
-        return {"ultima_saida": e["saida"], "saida": None, "voltou_em": datetime.now().isoformat(timespec="minutes")}
+        return {"ultima_saida": e["saida"], "saida": None, "saida_revisada": None,      # a próxima saída é outra
+                "voltou_em": datetime.now().isoformat(timespec="minutes")}
     return {}
 
 
@@ -4992,8 +4993,7 @@ async def janela_principal(browser):
 
 
 async def ping():
-    """Confere a sessão sem coletar nada nem criar pastas. Só clica em 'Controle de Processos'.
-    Códigos: 0 = ativa, 2 = caiu, 3 = sem aba do SEI, 4 = Chrome fechado."""
+    """Confere a sessão sob a trava do Chrome. O código 7 evita login depois de uma falha de rede."""
     estado = {"alerta": None}
     async with async_playwright() as pw:
         try:
@@ -5002,10 +5002,23 @@ async def ping():
             print("Chrome fechado ou sem a porta 9222.")
             return 4
         abas = [p for ctx in browser.contexts for p in ctx.pages if "sei.goiania.go.gov.br" in p.url]
+        falha = 2
+        if len(abas) == 1 and not janela_secundaria(abas[0].url):
+            aba = abas[0]
+            try:
+                if (re.search(r"\b50[234]: |^50[234]\b|bad gateway|gateway time-?out|service unavailable|ERR_[A-Z_]+", await asyncio.wait_for(aba.title(), 10), re.I)
+                        or await asyncio.wait_for(aba.evaluate("document.documentURI.startsWith('chrome-error://')"), 10)):
+                    # Uma tentativa na mesma aba, ainda sob .sei_caixa.lock, sem usar a credencial.
+                    falha = 7
+                    await aba.goto(URL_INICIAL, wait_until="load", timeout=60000)
+            except Exception as erro:
+                if falha == 7:
+                    print(f"Falha ao reabrir a página inicial do SEI: {erro}")
+                    return falha
         page = await janela_principal(browser)       # nunca a janela do editor: mexer nela derruba a sessão
         if not page:
             print("A aba do SEI está na tela de login." if abas else "Nenhuma aba do SEI aberta.")
-            return 2 if abas else 3
+            return falha if abas else 3
 
         def on_dialog(d):
             estado["alerta"] = d.message or "alerta"
@@ -5017,13 +5030,13 @@ async def ping():
             unidade = await detectar_unidade(page)
         except SessaoPerdida as e:
             print(f"Sessão caiu: {e}")
-            return 2
+            return falha
         except Exception as e:
             print(f"Sessão sem resposta: {e}")
-            return 2
+            return falha
         if "login.php" in page.url or not unidade:
             print("Sessão caiu: o SEI não mostrou a unidade.")
-            return 2
+            return falha
         print(f"Sessão ativa: {unidade}")
         return 0
 

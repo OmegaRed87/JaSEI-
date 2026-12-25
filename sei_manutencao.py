@@ -29,6 +29,7 @@ import re
 import shutil
 import subprocess
 import sys
+import time
 from datetime import datetime, timedelta
 from pathlib import Path
 import sei_unidades
@@ -42,6 +43,7 @@ LIMPEZA_DOCUMENTOS_DIAS = 30
 LIMPEZA_ANEXOS_DIAS = 60
 LIMPEZA_COPIAS_DIAS = 30      # 2026-12-08 (dono): prazo das cópias pesadas repetidas nas fotos diárias
 IMAGENS_DIAS = 2              # 25/12/2026 (dono): imagem de coleta superada deixa o disco principal depois disto
+IMAGENS_LIMITE_S = 600        # 25/12/2026: no fim da rotina, comparar tudo levou horas e atrasou a noite seguinte; o resto fica para depois
 CARTAO_LIVRE_MIN = 10e9
 COPIAS_PESADAS = ("documentos", "processo_completo.txt", "para_analise.txt")
 LIMPEZA_DIAGNOSTICO_DIAS = 14
@@ -322,6 +324,7 @@ def guardar_imagens(simular=False, agora=None):
     agora = agora or datetime.now()
     limite = (agora - timedelta(days=IMAGENS_DIAS)).strftime("%Y-%m-%d")
     corte = (agora - timedelta(days=LIMPEZA_COPIAS_DIAS)).strftime("%Y-%m-%d")
+    fim = time.monotonic() + IMAGENS_LIMITE_S
     cartao = _pasta_do_cartao()
     res = {"categorias": {}, "bytes": 0, "erros": []}
 
@@ -357,6 +360,8 @@ def guardar_imagens(simular=False, agora=None):
                             and (re.sub(r"\D", "", proc.name) or proc.name) not in protegidos)
                 for img in docs.glob("*.png"):
                     try:
+                        if time.monotonic() >= fim:
+                            return res
                         st = img.lstat()
                         if img.is_symlink():
                             continue

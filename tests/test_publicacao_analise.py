@@ -190,6 +190,11 @@ class Publicacao(BaseF4):
         self.decidir.assert_not_called()
         AG.rodar.assert_not_called()
 
+    def test_nao_visualizado_nao_impede_pedido_explicito(self):
+        self.simular(MOTORES[0], cartao())
+        self.gravar("dados.json", {"numero": NUMERO, "nao_visualizado": True})
+        self.assertTrue(AN.analisar_processo_agora(NUMERO, manual=True)[0])
+
     def test_saida_confirmada_nao_impede_pedido_explicito(self):
         self.simular(MOTORES[0], cartao())
         N._gravar_json_atomico(self.estado, {"em_caixa": False})

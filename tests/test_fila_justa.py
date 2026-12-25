@@ -103,6 +103,30 @@ class FilaJustaTests(BaseF4):
                 self.assertFalse(AN.ler_fila_da_noite())
                 self.assertFalse(AN.ler_triagens_antigas())
 
+    def test_nao_visualizado_suspende_sem_apagar_e_volta_com_a_coleta(self):
+        unidade = "DIRPPO"
+        normal = self.processo(unidade, 1)
+        antiga = self.processo(unidade, 2)
+        profunda = self.processo(unidade, 3, profundidade="completa", classe="Análise/aprovação de projeto")
+        self.mock(CM, "unidades_coletadas", return_value=[unidade])
+        self.mock(RT, "_estoque_da_queima", return_value=(antiga,))
+        self.mock(RT, "candidatos_minuciosa", return_value=[(unidade, profunda)])
+        with U.usar(unidade):
+            AN._gravar_fila_noite({normal: INICIO})
+            N._gravar_json_atomico(AN.arq_triagens_antigas(), {"processos": {antiga: INICIO}})
+            for oculto in (True, False):
+                for numero in (normal, antiga, profunda):
+                    pasta = self.pastas[unidade, numero]
+                    N._gravar_json_atomico(pasta / "dados.json", {
+                        "numero": numero, "nao_visualizado": oculto, "andamentos": [{"data": "hoje"}],
+                        "documentos": [] if oculto else [{"id": "1"}]})
+                self.assertEqual(AN.pendentes_da_noite(), {} if oculto else {normal: INICIO})
+                self.assertEqual(AN.triagens_antigas_pendentes(), [] if oculto else [(antiga, INICIO)])
+                self.assertEqual(RT._candidatos_da_unidade(), [] if oculto else [profunda])
+                self.assertEqual(RT._alvo_da_queima_diurna(), None if oculto else (unidade, normal, "analisar-processo.md"))
+                self.assertEqual(AN.ler_fila_da_noite(), {normal: INICIO})
+                self.assertEqual(AN.ler_triagens_antigas(), {antiga: INICIO})
+
     def test_profundas_reais_ignoram_so_o_estoque(self):
         estoque = self.processo("DIRPPO", 1)
         solta = self.processo("DIRPPO", 2, classe="Análise/aprovação de projeto")

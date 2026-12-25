@@ -1426,6 +1426,8 @@ def _minuciosa_de_fundo_com_vaga(numero, origem):
         except Exception:
             atual = {}
         reg, ids = _documentos_da_pasta(pasta)
+        if reg and reg.get("nao_visualizado"):
+            return "pulado"
         estado = estado_minuciosa(numero, pasta, ids)
         profundidade = r.profundidade_de(atual)
         reapresentado = (reg and projeto_novo(reg, ler_profundas())
@@ -1864,9 +1866,35 @@ def _geral_para_extra(varrendo, agora):
     return None
 
 
+# Cada revisão em curso ocupa uma das vagas do limite da caixa até gravar o resultado.
+_SAIDAS_TRAVA = threading.Condition(ROTINA_TRAVA)
+_SAIDAS_EM_CURSO = {}
+
+
+def _cabe_revisao_saida(unidade):
+    feitas = (ROTINA.get("revisoes_por_caixa") or {}).get(unidade, 0)
+    limite = N.ROTINA_REVISOES_SAIDA
+    return (ROTINA.get("em_curso") and (not ROTINA.get("ultima") or ROTINA.get("saidas_feitas") != ROTINA["ultima"])
+            and feitas is not None and (not limite or feitas + _SAIDAS_EM_CURSO.get(unidade, 0) < limite))
+
+
+def _saida_para_extra(varrendo, agora):
+    for unidade in CM.unidades_coletadas():
+        if unidade == varrendo or _EXTRAS_ADIADAS.get((unidade, "", ""), 0) > agora or not _cabe_revisao_saida(unidade):
+            continue
+        with sei_unidades.usar(unidade):
+            for saida in reversed(AN.fila_revisoes_saida()):
+                numero = saida[1]
+                alvo = (unidade, numero, saida[3])
+                if _EXTRAS_ADIADAS.get(alvo, 0) <= agora and not trava_processo(numero).locked():
+                    _EXTRAS_ADIADAS[alvo] = _limite_extra().timestamp()
+                    return unidade, numero, saida
+        _EXTRAS_ADIADAS[unidade, "", ""] = agora + 600
+
+
 def _alvo_extra():
     """Próxima análise que não disputa processo com a rotina nem está na caixa em varredura: (unidade, número, inscrição).
-    A inscrição só vem na análise geral; na detalhada é None."""
+    O terceiro campo é a inscrição da geral, a tupla da saída ou None na detalhada."""
     with _ALVO_EXTRA_TRAVA:
         agora = time.time()
         varrendo = re.match(r"\[([^\]]+)\] varredura", N.tarefa.nome)
@@ -1885,7 +1913,8 @@ def _alvo_extra():
                     # uma vez por período, inclusive se falhar; as outras vagas escolhem o próximo
                     _EXTRAS_ADIADAS[unidade, numero] = _limite_extra().timestamp()
                     return unidade, numero, None
-        return _geral_para_extra(varrendo, agora) if ROTINA.get("em_curso") else None
+        if ROTINA.get("em_curso"):
+            return _geral_para_extra(varrendo, agora) or _saida_para_extra(varrendo, agora)
 
 
 def aguardar_analises_extras():
@@ -1897,8 +1926,7 @@ def aguardar_analises_extras():
 
 
 def analise_extra(vaga):
-    """24/12/2026 (dono): um aprofundamento ao mesmo tempo que os outros, em outra conta, de noite e de dia.
-    Devolve se avançou."""
+    """Adianta uma detalhada ou, na rotina, uma geral antiga ou saída. Devolve se avançou."""
     if not _pode_extra(vaga):
         return False
     na_rotina = bool(ROTINA.get("em_curso"))
@@ -1906,7 +1934,9 @@ def analise_extra(vaga):
     if not alvo:
         return False
     unidade, numero, inscricao = alvo
-    alvo, geral = (unidade, numero), inscricao is not None
+    saida = inscricao if isinstance(inscricao, tuple) else None
+    geral = inscricao is not None and not saida
+    alvo = (unidade, numero, saida[3]) if saida else (unidade, numero)
     with sei_unidades.usar(unidade), N.usar_tarefa(vaga):
         trava = trava_processo(numero)
         if not trava.acquire(blocking=False):
@@ -1917,26 +1947,37 @@ def analise_extra(vaga):
                 if AN.ler_triagens_antigas().get(numero) != inscricao or AN._fila_noite_validada(numero, inscricao):
                     _EXTRAS_ADIADAS.pop(alvo, None)              # feita por outra: não segura a detalhada dele
                     return True
-            elif not _candidato_profunda_ainda_pendente(numero):
+            elif not saida and not _candidato_profunda_ainda_pendente(numero):
                 return True
             if not vaga.ocupar(f"análise de {numero}"):    # há pedido de alguém esperando
                 _EXTRAS_ADIADAS.pop(alvo, None)
                 return False
             vaga.grupo = "rotina" if na_rotina else "fundo"   # parar a rotina para também a extra da noite
             vaga.prazo_claude = _limite_extra().timestamp()
-            AN.PROFUNDA_AUTO.ativa = not geral
+            AN.PROFUNDA_AUTO.ativa = inscricao is None
             fila_anterior = getattr(N.ATUAL, "fila_da_noite", False)
             N.ATUAL.fila_da_noite = geral
             try:
                 if bool(ROTINA.get("em_curso")) != na_rotina or _EXTRAS["fechadas"]:
                     return False
-                ok, erro = AN.analisar_processo_agora(
-                    numero, comando="analisar-processo.md" if geral else "analisar-minucioso.md", processo_travado=True)
+                if saida:
+                    try:
+                        _, alerta, erro = revisar_saida_da_rotina(saida)
+                    except Exception as falha:
+                        alerta, erro = None, falha
+                    if alerta:
+                        AN.avisar_revisoes_saida([alerta])
+                    ok = erro is None
+                    if not ok:
+                        evento_falha_item_noite("saidas", numero, erro, remessa=saida[3])
+                else:
+                    ok, erro = AN.analisar_processo_agora(
+                        numero, comando="analisar-processo.md" if geral else "analisar-minucioso.md", processo_travado=True)
                 if ok and geral:                       # antes de soltar a vaga: o fim da rotina espera por ela
                     AN.retirar_triagem_antiga(numero, inscricao)
                     if numero not in AN.ler_triagens_antigas():
                         _EXTRAS_ADIADAS.pop(alvo, None)          # a detalhada dele, se couber, já pode vir
-                if ok and na_rotina:
+                if ok and na_rotina and not saida:
                     _EXTRAS["feitas"] += 1
             except AN.EsperaIA as recusa:
                 ok, erro = False, recusa
@@ -1948,8 +1989,11 @@ def analise_extra(vaga):
             espera = isinstance(erro, AN.EsperaIA)
             if erro == "parcial" or espera and not erro.falta_arquivo:   # falta arquivo: fica para a principal
                 _EXTRAS_ADIADAS[alvo] = time.time() + 1800
+            resultado = "ok" if ok else "espera" if espera else "parcial" if erro == "parcial" else "erro"
+            if resultado == "erro" and not saida:       # a revisão já registra a falha com a chave da remessa
+                evento_falha_item_noite("triagens_antigas" if geral else "profundas", numero, erro)
             N.evento("analise_extra", processo=numero, vaga=N.analises_extras.index(vaga) + 1, geral=geral,
-                     resultado="ok" if ok else "espera" if espera else "parcial" if erro == "parcial" else "erro")
+                     saida=bool(saida), resultado=resultado, **({"motivo": erro.motivo} if espera else {}))
             return ok or erro == "parcial"
         finally:
             trava.release()
@@ -2437,7 +2481,7 @@ def _chave_candidato_profunda(pasta, recente, corrigidos, profundas, interrompid
         a = ler_json_objeto(recente / "analise.json", opcional=True) or a
     else:
         reg_recente = reg
-    if not a or reg_recente.get("em_caixa") is False:
+    if not a or reg_recente.get("em_caixa") is False or reg_recente.get("nao_visualizado"):
         return None
     estado = estado_minuciosa(numero, recente or pasta, _ids_documentos(reg_recente))
     if estado == "esgotada":
@@ -3036,16 +3080,52 @@ def montar_resumo_noite(inicio, fim, eventos, registro, uso_inicio, *, saidas, p
     return _partes_resumo_noite(["\n".join(cab), *contas, *rodape, *sistema])
 
 
+def _contar_saidas(sigla, feitas, problemas, *, fechar=False):
+    with ROTINA_TRAVA:
+        revisoes = dict(ROTINA.get("revisoes_por_caixa") or {})
+        if revisoes.get(sigla, 0) is not None:
+            total = revisoes.get(sigla, 0) + feitas
+            if (N.em_paralelo() and total == N.ROTINA_REVISOES_SAIDA
+                    and "saidas" not in (ROTINA.get("repescar") or ())):
+                fechar = True
+            revisoes[sigla] = None if fechar else total
+        gravar_rotina(revisoes_por_caixa=revisoes, revisoes_validas=(ROTINA.get("revisoes_validas") or 0) + feitas,
+                      revisoes_alertas=(ROTINA.get("revisoes_alertas") or 0) + problemas)
+
+
+def revisar_saida_da_rotina(saida, painel=None):
+    """As duas filas contam a revisão antes de soltar a trava do processo."""
+    sigla = sei_unidades.ativa()
+    with _SAIDAS_TRAVA:
+        while not _cabe_revisao_saida(sigla):
+            if N.em_paralelo() or not _SAIDAS_EM_CURSO.get(sigla):
+                return False, None, None
+            _SAIDAS_TRAVA.wait()
+        _SAIDAS_EM_CURSO[sigla] = _SAIDAS_EM_CURSO.get(sigla, 0) + 1
+    feita = False
+    try:
+        feita, alerta, erro = AN.revisar_uma_saida(saida, painel)
+        return feita, alerta, erro
+    finally:
+        with _SAIDAS_TRAVA:
+            _SAIDAS_EM_CURSO[sigla] -= 1
+            _SAIDAS_TRAVA.notify_all()
+            if feita:
+                _contar_saidas(sigla, 1, int(bool(alerta)))
+
+
 def _revisar_saidas_da_noite(noite, *, retomar):
     rev = (ROTINA.get("revisoes_validas") or 0) if retomar else 0
     problemas = (ROTINA.get("revisoes_alertas") or 0) if retomar else 0
-    revisoes = dict(ROTINA.get("revisoes_por_caixa") or {}) if retomar else {}
+    revisoes = {}
     recusada = False
     gravar_rotina(etapa="saidas")
     N.evento("rotina", etapa="saidas")
     for sigla in CM.unidades_coletadas():
         if N.tarefa_interrompida() or not AN.dentro_da_rotina(5):
             break
+        if retomar:
+            revisoes = ROTINA.get("revisoes_por_caixa") or {}
         ja_feitas = revisoes.get(sigla, 0)
         limite = N.ROTINA_REVISOES_SAIDA
         if ja_feitas is None:
@@ -3061,9 +3141,8 @@ def _revisar_saidas_da_noite(noite, *, retomar):
         rev += feitas
         problemas += len(alertas)
         local = N.tarefa.consumir_parada_local()
-        if retomar:
-            revisoes[sigla] = ja_feitas + feitas if interrompida or local else None
-            gravar_rotina(revisoes_por_caixa=revisoes, revisoes_validas=rev, revisoes_alertas=problemas)
+        if retomar and not (interrompida or local):
+            _contar_saidas(sigla, 0, 0, fechar=True)
         if isinstance(interrompida, AN.EsperaIA):
             interrompida.etapa = "saidas"
             seguir_sem_ia(interrompida)
@@ -3074,6 +3153,8 @@ def _revisar_saidas_da_noite(noite, *, retomar):
     else:
         if not recusada and not N.tarefa_interrompida():
             gravar_rotina(saidas_feitas=noite)
+    if retomar:
+        return ROTINA.get("revisoes_validas") or rev, ROTINA.get("revisoes_alertas") or problemas
     return rev, problemas
 
 
@@ -3129,17 +3210,15 @@ def rotina_continuar(pular_saidas=False, *, da_fila=False, pular_profundas=False
         if not N.tarefa_interrompida() and ROTINA.get("em_curso"):   # revisor: não pula o fim da rotina
             gravar_rotina(etapa="pontos")
             PZ.conferir_pontos_da_noite()
+        calibrar = ""
+        if N.tarefa_interrompida() or not ROTINA.get("em_curso"):
+            return
+        extras = aguardar_analises_extras()
         rev = ROTINA.get("revisoes_validas") or rev
         problemas = ROTINA.get("revisoes_alertas") or problemas
         if N.tarefa_interrompida() or not ROTINA.get("em_curso"):
             return
         N.evento("rotina", etapa="fim", saidas=rev, profundas=minuc, fila=total)
-        calibrar = ""
-        if N.tarefa_interrompida() or not ROTINA.get("em_curso"):
-            return
-        extras = aguardar_analises_extras()
-        if N.tarefa_interrompida() or not ROTINA.get("em_curso"):
-            return
         fim = datetime.now()
         inicio = ROTINA.get("inicio", "")
         manutencao = manutencao_da_rotina()

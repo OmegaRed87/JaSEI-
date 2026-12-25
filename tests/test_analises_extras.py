@@ -43,6 +43,7 @@ class AnalisesExtrasTests(unittest.TestCase):
         self.trocar(RT, "_candidato_profunda_ainda_pendente", return_value=True)
         self.varrendo = self.trocar(RT.CM, "varredura_rodando", return_value=False)
         self.trocar(AN, "ler_fila_da_noite", return_value={})
+        self.saidas = self.trocar(AN, "fila_revisoes_saida", return_value=[])
         self.antigas = {}
         self.trocar(AN, "ler_triagens_antigas", side_effect=lambda: dict(self.antigas))
         self.trocar(AN, "triagens_antigas_pendentes", side_effect=lambda: list(self.antigas.items()))
@@ -89,6 +90,98 @@ class AnalisesExtrasTests(unittest.TestCase):
         self.assertEqual({A: "q1"}, self.antigas)
         self.assertNotIn(("GEREST", B), RT._EXTRAS_ADIADAS)     # a detalhada dele pode vir em seguida
 
+    def test_saida_pelo_fim_so_na_rotina_e_sem_repetir_na_principal(self):
+        vaga = self.sem_detalhada()
+        self.antigas.clear()
+        self.trocar(RT, "gravar_rotina", side_effect=self.rotina.update)
+        self.trocar(N, "Painel")
+        self.trocar(AN.FP, "ceder", return_value=True)
+        self.trocar(AN, "pasta_do_processo", return_value=N.BASE)
+        self.trocar(N.modulo_resumo(), "revisao_cartao", return_value={"cobertura": 30})
+        avisar = self.trocar(AN, "avisar_revisoes_saida")
+        N._gravar_json_atomico(N.BASE / "dados.json", {})
+        for numero in (A, B):
+            arq = N.BASE / numero
+            N._gravar_json_atomico(arq, {"numero": numero, "pasta": str(N.BASE), "em_caixa": False,
+                                         "saida": {"data": "hoje"}})
+            self.saidas.return_value.append(("hoje", numero, "saida", "", arq))
+
+        def executar(numero, *args, **kwargs):
+            self.assertTrue(RT.trava_processo(numero).locked())
+            return 0, ""
+        rodar = self.trocar(AN, "_executar_saida_avulsa", side_effect=executar)
+        self.rotina.update(em_curso=False, ultima="hoje")
+        self.assertFalse(RT.analise_extra(vaga))
+        self.saidas.assert_not_called()
+        self.rotina.update(em_curso=True)
+        self.assertTrue(RT.analise_extra(vaga))
+        self.assertEqual(0, RT._EXTRAS["feitas"])
+        self.assertNotIn("saidas_feitas", self.rotina)
+        self.assertEqual((2, 2), RT._revisar_saidas_da_noite("hoje", retomar=True))
+        self.assertEqual("hoje", self.rotina["saidas_feitas"])
+        self.assertEqual([B, A], [c.args[0] for c in rodar.call_args_list])
+        self.assertEqual(2, avisar.call_count)
+
+    def test_processo_que_volta_durante_a_revisao_nao_fica_marcado(self):
+        import sei_caixa
+        arq = N.BASE / "estado" / f"{sei_caixa.slug(A)}.json"
+        estado = {"numero": A, "pasta": str(N.BASE), "em_caixa": False, "saida": {"data": "hoje"}}
+        N._gravar_json_atomico(N.BASE / "dados.json", {})
+        N._gravar_json_atomico(arq, estado)
+        self.trocar(AN, "pasta_do_processo", return_value=N.BASE)
+        saida = ("hoje", A, "saida", "", arq)
+
+        def volta(*_, **__):
+            N._gravar_json_atomico(arq, {**estado, "em_caixa": True, "saida": None})
+            return 0, ""
+        with patch.object(AN, "_executar_saida_avulsa", side_effect=volta):
+            self.assertEqual((False, None, None), AN.revisar_uma_saida(saida))
+        self.assertFalse(AN.ler_json(arq).get("saida_revisada"))
+        N._gravar_json_atomico(arq, {**estado, "saida_revisada": "2026-12-01T10:00"})
+        self.assertIsNone(sei_caixa.voltou_campos(A)["saida_revisada"])
+
+    def test_limite_da_caixa_conta_a_principal_em_curso_e_a_extra(self):
+        vaga = self.sem_detalhada()
+        self.antigas.clear()
+        self.trocar(RT, "gravar_rotina", side_effect=self.rotina.update)
+        self.trocar(N, "ROTINA_REVISOES_SAIDA", 2)
+        self.trocar(N, "Painel")
+        self.trocar(AN.FP, "ceder", return_value=True)
+        self.saidas.return_value = [("hoje", n, "saida", "", N.BASE / n) for n in (A, B, C)]
+
+        def revisar(saida, painel=None):
+            if saida[1] == A:
+                self.assertTrue(RT.analise_extra(vaga))
+                self.assertFalse(RT.analise_extra(vaga))
+            return True, None, None
+        rodar = self.trocar(AN, "revisar_uma_saida", side_effect=revisar)
+        self.assertEqual(RT._revisar_saidas_da_noite("hoje", retomar=True), (2, 0))
+        self.assertEqual([c.args[0][1] for c in rodar.call_args_list], [A, C])
+        self.assertEqual(self.rotina["saidas_feitas"], "hoje")
+
+    def test_extra_confere_remessa_ja_revisada(self):
+        vaga = self.sem_detalhada()
+        self.antigas.clear()
+        arq = N.BASE / A
+        arq.write_text('{"remessas_revisadas":["hoje|DESTINO"]}')
+        self.saidas.return_value = [("hoje", A, "saida", "hoje|DESTINO", arq)]
+        rodar = self.trocar(AN, "_executar_saida_avulsa")
+        self.assertTrue(RT.analise_extra(vaga))
+        rodar.assert_not_called()
+
+    def test_remessa_que_sumiu_da_coleta_nao_e_revisada(self):
+        vaga = self.sem_detalhada()
+        self.antigas.clear()
+        arq = N.BASE / A
+        N._gravar_json_atomico(arq, {"numero": A, "pasta": str(N.BASE), "em_caixa": True})
+        N._gravar_json_atomico(N.BASE / "dados.json", {"remessas_mantido_aberto": []})
+        self.saidas.return_value = [("hoje", A, "saida", "hoje|DESTINO", arq)]
+        self.trocar(AN, "pasta_do_processo", return_value=N.BASE)
+        rodar = self.trocar(AN, "_executar_saida_avulsa")
+        RT.analise_extra(vaga)
+        rodar.assert_not_called()
+        self.assertNotIn("revisoes_validas", self.rotina)
+
     def test_desenho_em_preparo_passa_a_vez_para_as_gerais(self):
         self.antigas.update({A: "q1"})
         with AN.PREPARO_PARALELO:
@@ -96,6 +189,18 @@ class AnalisesExtrasTests(unittest.TestCase):
             self.assertEqual(("GERCON", B, None), RT._alvo_extra())   # sem geral, fica a detalhada
             self.rotina["em_curso"] = False
             self.assertEqual(("GERCON", C, None), RT._alvo_extra())
+
+    def test_motivo_do_erro_e_da_espera_sem_mensagem(self):
+        enviar = self.trocar(N, "enviar")
+        vaga = N.analises_extras[0]
+        self.analisar.return_value = False, "Documento inválido"
+        self.assertFalse(RT.analise_extra(vaga))
+        N.evento.assert_any_call("erro", onde="rotina_item", etapa="profundas", processo=A, erro="Documento inválido")
+        self.analisar.side_effect = AN.EsperaIA({"motivo": "Sem conta disponível"})
+        self.assertFalse(RT.analise_extra(vaga))
+        self.assertEqual(N.evento.call_args.args, ("analise_extra",))
+        self.assertEqual(N.evento.call_args.kwargs["motivo"], "Sem conta disponível")
+        enviar.assert_not_called()
 
     def test_geral_que_falha_fica_na_fila_e_nao_se_repete(self):
         vaga = self.sem_detalhada()
