@@ -466,8 +466,11 @@ def _painel_minuc(final=False):
     if final:
         painel.concluir(texto.split("\n", 1)[1], "🔬")
     else:
+        antes = painel.msg
         painel.msg = N.editar(painel.msg, texto, botoes=N.botoes_painel(painel.id),
                               chat=painel.chat, so_editar=bool(painel.msg)) or painel.msg
+        if painel.msg != antes:
+            N.fixar_progresso(painel.chat)
         MINUC["msg"] = painel.msg
 
 
@@ -3801,6 +3804,7 @@ def _reservar_manutencao(estado):
 def laco_execucao():
     while True:
         gravar_execucao()
+        N.conferir_fixadas()
         try:
             _reservar_manutencao(arq_execucao().parent)
         except (OSError, ValueError) as erro:

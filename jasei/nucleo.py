@@ -986,6 +986,52 @@ def plural(n, singular, plural_=None):
     return f"{n} {singular if n == 1 else (plural_ or singular + 's')}"
 
 
+FIXADAS_TRAVA = threading.Lock()
+
+
+def arq_fixadas():
+    return BASE / "estado" / "_progresso_fixado.json"
+
+
+def _ler_fixadas():
+    try:
+        return json.loads(arq_fixadas().read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+
+
+def fixar_progresso(chat):
+    """24/12/2026 (dono): fica fixada no topo da conversa só a barra mais recente que ainda está rodando. A que
+    terminou sai; se outra continua, ela volta ao topo."""
+    def telegram(metodo, msg, **opcoes):
+        try:
+            api(metodo, {"chat_id": chat, "message_id": msg, **opcoes}, timeout=15)
+            return True
+        except urllib.error.HTTPError as e:
+            return e.code == 400 and metodo.startswith("unpin")     # mensagem apagada: já não está fixada
+
+    try:
+        with FIXADAS_TRAVA:
+            fixadas = _ler_fixadas()
+            rodando = [p for r in PAINEIS.valuerefs() if (p := r()) and p.chat == chat and p.msg]
+            nova = max(rodando, key=lambda p: p.inicio).msg if rodando else None
+            antes = fixadas.get(str(chat))
+            if nova == antes or antes and not telegram("unpinChatMessage", antes):
+                return
+            fixadas.pop(str(chat), None)
+            if nova and telegram("pinChatMessage", nova, disable_notification="true"):
+                fixadas[str(chat)] = nova
+            _gravar_json_atomico(arq_fixadas(), fixadas)
+    except Exception as e:                      # fixar é acessório: a tarefa segue
+        print(f"(fixar o progresso: {e!r})"[:200])
+
+
+def conferir_fixadas():
+    """Solta a barra de quem parou sem avisar (erro, queda ou reinício do robô)."""
+    for chat in _ler_fixadas():
+        fixar_progresso(int(chat))
+
+
 class Painel:
     """Uma mensagem só por tarefa, editada com a barra de progresso.
     frac None = progresso desconhecido (o Claude Code não informa quanto falta): mostra
@@ -1038,7 +1084,7 @@ class Painel:
         agora = time.time()
         if not forcar and self.msg and agora - self.ultima_edicao < INTERVALO_EDICAO_S:
             return
-        self.ultima_edicao = agora
+        self.ultima_edicao, antes = agora, self.msg
         with self.trava:                        # duas threads atualizando ao mesmo tempo não criam 2 barras
             if PAINEIS.get(self.id) is not self:
                 return
@@ -1046,20 +1092,25 @@ class Painel:
                 self.msg = enviar(self.montar(), html=True, botoes=botoes_painel(self.id), chat=self.chat)
             else:                                # se a mensagem foi apagada, segue na nova
                 self.msg = editar(self.msg, self.montar(), botoes=botoes_painel(self.id), chat=self.chat, so_editar=True) or self.msg
+        if self.msg != antes:
+            fixar_progresso(self.chat)
 
     def concluir(self, texto, icone="✅"):
         """Troca a barra pela mensagem final (sem botões)."""
         final = f"{icone} <b>{self.titulo}</b> · {duracao(time.time() - self.inicio)}\n{texto}"
-        with self.trava:
-            PAINEIS.pop(self.id, None)
-            if not self.msg:
-                self.msg = enviar(final, html=True, chat=self.chat)
-                return
-            for _ in range(4):                   # a mensagem final precisa chegar (limite de edições do Telegram)
-                self.msg = editar(self.msg, final, botoes=None, chat=self.chat, so_editar=True) or self.msg
-                if getattr(EDICAO, "ok", True):
-                    break
-                time.sleep(5)
+        try:
+            with self.trava:
+                PAINEIS.pop(self.id, None)
+                if not self.msg:
+                    self.msg = enviar(final, html=True, chat=self.chat)
+                    return
+                for _ in range(4):               # a mensagem final precisa chegar (limite de edições do Telegram)
+                    self.msg = editar(self.msg, final, botoes=None, chat=self.chat, so_editar=True) or self.msg
+                    if getattr(EDICAO, "ok", True):
+                        break
+                    time.sleep(5)
+        finally:
+            fixar_progresso(self.chat)
 
 
 def percorrer_lote(painel, pares):

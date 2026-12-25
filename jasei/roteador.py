@@ -878,6 +878,15 @@ def despachar(u):
     f["fila"].put(u)
 
 
+def _aviso_de_fixada(msg):
+    """O Telegram anuncia "fixou uma mensagem": não é pedido de ninguém, e o do próprio robô só polui a conversa."""
+    if (msg.get("from") or {}).get("is_bot"):
+        try:
+            N.api("deleteMessage", {"chat_id": msg["chat"]["id"], "message_id": msg["message_id"]}, timeout=15)
+        except Exception:
+            pass
+
+
 def atender_update(u):
     """Uma mensagem ou botão, atendido na caixa (unidade) que a pessoa escolheu."""
     origem = u.get("callback_query") or u.get("message") or {}
@@ -894,6 +903,8 @@ def atender_update(u):
             except Exception:
                 N.evento("erro", onde="tratar botão", erro="falha_atendimento")
                 N.enviar("⚠️ Não consegui executar a ação. Tente de novo. Se o problema continuar, avise o administrador.", chat=chat)
+        elif "pinned_message" in (u.get("message") or {}):
+            _aviso_de_fixada(u["message"])
         elif "message" in u:
             try:
                 tratar(u["message"])
