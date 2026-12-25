@@ -43,6 +43,12 @@ class AnalisesExtrasTests(unittest.TestCase):
         self.trocar(RT, "_candidato_profunda_ainda_pendente", return_value=True)
         self.varrendo = self.trocar(RT.CM, "varredura_rodando", return_value=False)
         self.trocar(AN, "ler_fila_da_noite", return_value={})
+        self.antigas = {}
+        self.trocar(AN, "ler_triagens_antigas", side_effect=lambda: dict(self.antigas))
+        self.trocar(AN, "triagens_antigas_pendentes", side_effect=lambda: list(self.antigas.items()))
+        self.trocar(AN, "_fila_noite_validada", return_value=False)
+        self.trocar(AN, "retirar_triagem_antiga", side_effect=lambda n, q: self.antigas.pop(n, None) is not None)
+        self.trocar(RT.CM, "unidades_coletadas", return_value=["GEREST"])
         self.trocar(AN, "pasta_em_caixa", return_value=True)
         self.trocar(AN, "dentro_da_rotina", return_value=True)
         self.trocar(AN, "fim_da_noite", return_value=datetime.now() + timedelta(hours=5))
@@ -57,6 +63,73 @@ class AnalisesExtrasTests(unittest.TestCase):
         self.assertEqual(0, RT._EXTRAS["feitas"])
         with patch.object(RT.CM, "fundo_pausado_ate", return_value=datetime.now().timestamp() + 60):
             self.assertFalse(RT.analise_extra(primeira))
+
+    def sem_detalhada(self):
+        self.antigas.update({A: "q1", B: "q2"})
+        self.trocar(RT, "candidatos_minuciosa", return_value=[])
+        return N.analises_extras[0]
+
+    def test_geral_antiga_so_depois_das_detalhadas_e_pelo_fim_da_fila(self):
+        self.antigas.update({A: "q1", B: "q2"})
+        vaga = N.analises_extras[0]
+        self.assertTrue(RT.analise_extra(vaga))
+        self.assertEqual("analisar-minucioso.md", self.analisar.call_args.kwargs["comando"])
+        vaga = self.sem_detalhada()
+        marcas = []
+
+        def analisar(*_, **__):
+            marcas.append((N.ATUAL.fila_da_noite, AN.PROFUNDA_AUTO.ativa))
+            return True, ""
+        self.analisar.side_effect = analisar
+        self.assertTrue(RT.analise_extra(vaga))
+        self.assertEqual((B,), self.analisar.call_args.args)
+        self.assertEqual("analisar-processo.md", self.analisar.call_args.kwargs["comando"])
+        self.assertEqual([(True, False)], marcas)
+        self.assertFalse(getattr(N.ATUAL, "fila_da_noite", False))
+        self.assertEqual({A: "q1"}, self.antigas)
+        self.assertNotIn(("GEREST", B), RT._EXTRAS_ADIADAS)     # a detalhada dele pode vir em seguida
+
+    def test_geral_que_falha_fica_na_fila_e_nao_se_repete(self):
+        vaga = self.sem_detalhada()
+        self.analisar.return_value = (False, "falhou")
+        self.assertFalse(RT.analise_extra(vaga))
+        self.assertFalse(RT.analise_extra(vaga))
+        self.assertFalse(RT.analise_extra(vaga))
+        self.assertEqual([B, A], [c.args[0] for c in self.analisar.call_args_list])
+        self.assertEqual({A: "q1", B: "q2"}, self.antigas)
+
+    def test_geral_nao_roda_de_dia_nem_na_caixa_em_varredura_nem_ja_feita(self):
+        vaga = self.sem_detalhada()
+        self.rotina["em_curso"] = False
+        self.assertFalse(RT.analise_extra(vaga))
+        self.rotina["em_curso"] = True
+        N.tarefa.ocupar("[GEREST] varredura completa da caixa")
+        self.varrendo.return_value = True
+        self.assertFalse(RT.analise_extra(vaga))
+        self.varrendo.return_value = False
+        with patch.object(AN, "_fila_noite_validada", return_value=True):
+            self.assertTrue(RT.analise_extra(vaga))             # a principal fez antes: passa ao próximo
+        self.analisar.assert_not_called()
+        self.assertNotIn(("GEREST", B), RT._EXTRAS_ADIADAS)
+
+    def test_caixa_sem_geral_nao_e_relida_a_cada_minuto(self):
+        vaga = self.sem_detalhada()
+        self.antigas.clear()
+        for _ in range(3):
+            self.assertFalse(RT.analise_extra(vaga))
+        self.assertEqual(1, AN.triagens_antigas_pendentes.call_count)
+
+    def test_baixa_da_fila_antes_de_soltar_a_vaga(self):
+        vaga = self.sem_detalhada()
+        ocupada = []
+
+        def retirar(numero, _):
+            ocupada.append(vaga.ocupada())
+            return self.antigas.pop(numero, None) is not None
+        with patch.object(AN, "retirar_triagem_antiga", side_effect=retirar):
+            self.assertTrue(RT.analise_extra(vaga))
+        self.assertEqual([True], ocupada)
+        self.assertFalse(vaga.ocupada())
 
     def test_total_de_cinco_ao_mesmo_tempo(self):
         self.assertEqual(4, N.ANALISES_EXTRAS)                  # e a principal, à noite
@@ -121,15 +194,15 @@ class AnalisesExtrasTests(unittest.TestCase):
     def test_pula_a_caixa_em_varredura_e_nao_repete_processo(self):
         N.tarefa._nome = "[GEREST] varredura completa da caixa"
         self.varrendo.return_value = True
-        self.assertEqual([("GERCON", B), ("GERCON", C), None], [RT._alvo_extra() for _ in range(3)])
+        self.assertEqual([("GERCON", B, None), ("GERCON", C, None), None], [RT._alvo_extra() for _ in range(3)])
 
     def test_nome_velho_da_varredura_nao_bloqueia_a_caixa(self):
         N.tarefa._nome = "[GEREST] varredura completa da caixa"
-        self.assertEqual(("GEREST", A), RT._alvo_extra())
+        self.assertEqual(("GEREST", A, None), RT._alvo_extra())
 
     def test_pula_o_que_esta_na_fila_da_noite(self):
         with patch.object(AN, "ler_fila_da_noite", return_value={A: "x", B: "x"}):
-            self.assertEqual(("GERCON", C), RT._alvo_extra())
+            self.assertEqual(("GERCON", C, None), RT._alvo_extra())
 
     def test_so_roda_na_rotina_com_memoria_e_libera_a_vaga(self):
         vaga = N.analises_extras[0]

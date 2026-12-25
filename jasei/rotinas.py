@@ -1846,8 +1846,27 @@ def _pode_extra(vaga):
             and not (espera_rotina_ativa(ROTINA.get("espera_ia")) and AN.dentro_da_rotina()))
 
 
+def _geral_para_extra(varrendo, agora):
+    """25/12/2026 (dono): sem detalhada para fazer, a vaga paralela adianta as análises gerais antigas da rotina."""
+    for unidade in CM.unidades_coletadas():
+        if unidade == varrendo or _EXTRAS_ADIADAS.get((unidade, ""), 0) > agora:
+            continue
+        with sei_unidades.usar(unidade):
+            try:
+                pendentes = AN.triagens_antigas_pendentes()
+            except (OSError, ValueError):
+                continue
+            for numero, inscricao in reversed(pendentes):       # a principal começa pelo início da fila
+                if _EXTRAS_ADIADAS.get((unidade, numero), 0) <= agora and AN.pasta_em_caixa(numero):
+                    _EXTRAS_ADIADAS[unidade, numero] = _limite_extra().timestamp()
+                    return unidade, numero, inscricao
+        _EXTRAS_ADIADAS[unidade, ""] = agora + 600      # nada agora: não relê as coletas da caixa a cada minuto
+    return None
+
+
 def _alvo_extra():
-    """Próximo aprofundamento que não disputa processo com a rotina nem está na caixa em varredura."""
+    """Próxima análise que não disputa processo com a rotina nem está na caixa em varredura: (unidade, número, inscrição).
+    A inscrição só vem na análise geral; na detalhada é None."""
     with _ALVO_EXTRA_TRAVA:
         agora = time.time()
         varrendo = re.match(r"\[([^\]]+)\] varredura", N.tarefa.nome)
@@ -1862,8 +1881,8 @@ def _alvo_extra():
                 if so_digitos(numero) not in filas[unidade] and AN.pasta_em_caixa(numero):
                     # uma vez por período, inclusive se falhar; as outras vagas escolhem o próximo
                     _EXTRAS_ADIADAS[unidade, numero] = _limite_extra().timestamp()
-                    return unidade, numero
-    return None
+                    return unidade, numero, None
+        return _geral_para_extra(varrendo, agora) if ROTINA.get("em_curso") else None
 
 
 def aguardar_analises_extras():
@@ -1883,37 +1902,50 @@ def analise_extra(vaga):
     alvo = _alvo_extra()
     if not alvo:
         return False
-    unidade, numero = alvo
+    unidade, numero, inscricao = alvo
+    alvo, geral = (unidade, numero), inscricao is not None
     with sei_unidades.usar(unidade), N.usar_tarefa(vaga):
         trava = trava_processo(numero)
         if not trava.acquire(blocking=False):
             _EXTRAS_ADIADAS[alvo] = time.time() + 1800
             return False
         try:
-            if not _candidato_profunda_ainda_pendente(numero):
+            if geral:
+                if AN.ler_triagens_antigas().get(numero) != inscricao or AN._fila_noite_validada(numero, inscricao):
+                    _EXTRAS_ADIADAS.pop(alvo, None)              # feita por outra: não segura a detalhada dele
+                    return True
+            elif not _candidato_profunda_ainda_pendente(numero):
                 return True
             if not vaga.ocupar(f"análise de {numero}"):    # há pedido de alguém esperando
                 _EXTRAS_ADIADAS.pop(alvo, None)
                 return False
             vaga.grupo = "rotina" if na_rotina else "fundo"   # parar a rotina para também a extra da noite
             vaga.prazo_claude = _limite_extra().timestamp()
-            AN.PROFUNDA_AUTO.ativa = True
+            AN.PROFUNDA_AUTO.ativa = not geral
+            fila_anterior = getattr(N.ATUAL, "fila_da_noite", False)
+            N.ATUAL.fila_da_noite = geral
             try:
                 if bool(ROTINA.get("em_curso")) != na_rotina or _EXTRAS["fechadas"]:
                     return False
-                ok, erro = AN.analisar_processo_agora(numero, comando="analisar-minucioso.md", processo_travado=True)
+                ok, erro = AN.analisar_processo_agora(
+                    numero, comando="analisar-processo.md" if geral else "analisar-minucioso.md", processo_travado=True)
+                if ok and geral:                       # antes de soltar a vaga: o fim da rotina espera por ela
+                    AN.retirar_triagem_antiga(numero, inscricao)
+                    if numero not in AN.ler_triagens_antigas():
+                        _EXTRAS_ADIADAS.pop(alvo, None)          # a detalhada dele, se couber, já pode vir
+                if ok and na_rotina:
+                    _EXTRAS["feitas"] += 1
             except AN.EsperaIA as recusa:
                 ok, erro = False, recusa
             finally:
                 AN.PROFUNDA_AUTO.ativa = False
+                N.ATUAL.fila_da_noite = fila_anterior
                 vaga.prazo_claude = None
                 vaga.liberar()
             espera = isinstance(erro, AN.EsperaIA)
             if erro == "parcial" or espera and not erro.falta_arquivo:   # falta arquivo: fica para a principal
                 _EXTRAS_ADIADAS[alvo] = time.time() + 1800
-            if ok and na_rotina:
-                _EXTRAS["feitas"] += 1
-            N.evento("analise_extra", processo=numero, vaga=N.analises_extras.index(vaga) + 1,
+            N.evento("analise_extra", processo=numero, vaga=N.analises_extras.index(vaga) + 1, geral=geral,
                      resultado="ok" if ok else "espera" if espera else "parcial" if erro == "parcial" else "erro")
             return ok or erro == "parcial"
         finally:
