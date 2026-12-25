@@ -23,6 +23,13 @@ class DwgComNan(unittest.TestCase):
                 self.assertEqual(o["text_value"], "nan: -nan")          # texto não muda
                 self.assertEqual(o["ins_pt"], [float("inf"), float("-inf")])
 
+    def test_tabulacao_solta_dentro_do_texto(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            arq = Path(tmp) / "d.json"
+            arq.write_text('{"OBJECTS": [\n {"entity": "TEXT", "text_value": "a\tb"}, {"entity": "LINE"}\n]}', encoding="latin-1")
+            _, objs = sei_dwg.ler_json_grande(arq)
+        self.assertEqual(["a\tb", None], [o.get("text_value") for o in objs])
+
 
 if __name__ == "__main__":
     unittest.main()

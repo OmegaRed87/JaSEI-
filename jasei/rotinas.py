@@ -1871,6 +1871,9 @@ def _alvo_extra():
         agora = time.time()
         varrendo = re.match(r"\[([^\]]+)\] varredura", N.tarefa.nome)
         varrendo = varrendo[1] if varrendo and CM.varredura_rodando() else ""
+        # 25/12/2026: com um desenho em preparo, outra detalhada só ficaria na espera dele; a geral não usa desenho
+        if ROTINA.get("em_curso") and AN.PREPARO_PARALELO.locked() and (geral := _geral_para_extra(varrendo, agora)):
+            return geral
         filas = {}
         for unidade, numero in candidatos_minuciosa():
             if unidade == varrendo or _EXTRAS_ADIADAS.get((unidade, numero), 0) > agora:

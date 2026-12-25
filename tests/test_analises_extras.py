@@ -89,6 +89,14 @@ class AnalisesExtrasTests(unittest.TestCase):
         self.assertEqual({A: "q1"}, self.antigas)
         self.assertNotIn(("GEREST", B), RT._EXTRAS_ADIADAS)     # a detalhada dele pode vir em seguida
 
+    def test_desenho_em_preparo_passa_a_vez_para_as_gerais(self):
+        self.antigas.update({A: "q1"})
+        with AN.PREPARO_PARALELO:
+            self.assertEqual(("GEREST", A, "q1"), RT._alvo_extra())
+            self.assertEqual(("GERCON", B, None), RT._alvo_extra())   # sem geral, fica a detalhada
+            self.rotina["em_curso"] = False
+            self.assertEqual(("GERCON", C, None), RT._alvo_extra())
+
     def test_geral_que_falha_fica_na_fila_e_nao_se_repete(self):
         vaga = self.sem_detalhada()
         self.analisar.return_value = (False, "falhou")

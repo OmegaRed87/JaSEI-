@@ -37,6 +37,7 @@ VERSAO_LEITOR = 12                  # inventário de layouts e imagens com Form 
 MAX_MORTES = 2                      # novas tentativas quando o leitor morre por sinal (falta de memória); na 3ª, erro definitivo
 TIMEOUT_DWGREAD = 240               # s por arquivo no dwgread
 TIMEOUT_LER = 600                   # s por arquivo no resumo + imagens (subprocesso: o robô não trava); 2026-11-13: 420 → 600, imagem de todas as folhas (25 folhas = 210 s)
+REPETIR_FALHA = 24 * 3600            # s: desenho que falhou sozinho só é relido depois disso (ou se o arquivo ou o leitor mudar)
 TEMPO_TOTAL = 25 * 60               # s no máximo por profunda; o que sobrar fica para a próxima (cache); 2026-11-13: 15 → 25 min
 MAX_JSON_MB = 1500                  # 2026-11-12: o JSON é lido aos poucos (ler_json_grande); o que pesa é MAX_OBJETOS
 MAX_OBJETOS = 1_500_000             # objetos úteis na memória; topografia com 1,27 milhão deu pico de 2,2 GB e 180 s
@@ -148,7 +149,7 @@ def _sem_nan(t):
 def ler_json_grande(caminho):
     """HEADER e objetos úteis do JSON do dwgread, lido aos poucos: desenho grande passa de 500 MB em JSON e não
     cabe inteiro na memória do Pi. Guarda só os tipos e os campos que o do_json usa."""
-    dec = json.JSONDecoder()
+    dec = json.JSONDecoder(strict=False)     # 25/12/2026: o dwgread grava tabulação solta dentro de textos (sólidos 3D)
     with open(caminho, encoding="latin-1") as f:
         buf, pos = _sem_nan(f.read(BLOCO_JSON)), 0
 
@@ -185,7 +186,7 @@ def ler_json_grande(caminho):
                     pos = fim
                     return v
 
-        header, objs = {}, []
+        header, objs, ignorados = {}, [], 0
         if sinal() != "{":
             raise RuntimeError("JSON do DWG fora do formato esperado")
         pos += 1
@@ -206,6 +207,8 @@ def ler_json_grande(caminho):
                     if len(objs) >= MAX_OBJETOS:
                         raise RuntimeError(f"desenho grande demais para o robô (mais de {MAX_OBJETOS} objetos)")
                     objs.append({k: o[k] for k in o.keys() & CAMPOS_USADOS})
+                else:
+                    ignorados += "entity" in o
             if sinal() != "]":
                 raise RuntimeError("JSON do DWG truncado")
             pos += 1
@@ -214,6 +217,9 @@ def ler_json_grande(caminho):
         pos += 1
         if sinal():
             raise RuntimeError("JSON do DWG com dados depois do objeto raiz")
+    # 25/12/2026: modelo 3D saía como "0 entidades", e a análise podia tomar a prancha por vazia
+    if ignorados >= 1000 and sum(bool(o.get("entity")) for o in objs) < 20:
+        raise RuntimeError(f"desenho em 3D ou com elementos especiais, que o robô não lê ({ignorados} elementos)")
     return header, objs
 
 
@@ -1569,8 +1575,12 @@ def _processar(d, orig, pasta_docs, limite_s):
     erro_arq = cache / "erro.txt"
     erro_definitivo = cache / "erro_definitivo"
     resumo = cache / "dwg.txt"
+    falha = cache / "falha.txt"
     parcial = ""
-    if not (marca.exists() and marca.read_text().strip() == chave
+    # 25/12/2026: o mesmo DWG com defeito era relido por minutos a cada tentativa, segurando as outras análises
+    falhou = (falha.exists() and falha.read_text().strip() == chave and erro_arq.exists()
+              and time.time() - falha.stat().st_mtime < REPETIR_FALHA)
+    if not falhou and not (marca.exists() and marca.read_text().strip() == chave
             and (resumo.exists() and not erro_arq.exists() or erro_definitivo.exists())):
         definitivo = False
         try:                                     # 2026-11-15: mortes por sinal seguidas (falta de memória); sobrevive ao rmtree
@@ -1624,6 +1634,8 @@ def _processar(d, orig, pasta_docs, limite_s):
                 erro = f"leitura passou de {TIMEOUT_LER} s"
         if erro or not resumo.exists():
             erro_arq.write_text(erro or "sem resumo", encoding="utf-8")
+            if re.search(r"malformado|grande demais|passou de|não lê|\(ERROR ", erro):     # do desenho; disco cheio e afins tentam de novo
+                falha.write_text(chave)
             if definitivo:
                 erro_definitivo.touch()
         if (not parcial and not erro_arq.exists()) or definitivo:
@@ -1684,8 +1696,8 @@ def preparar(pasta, baixar=None, limite_total=TEMPO_TOTAL):
             linhas.append(f"- {rotulo}: leitor de DWG não instalado no robô")
             continue
         resta = limite_total - (time.time() - inicio)
-        ja_feito = (CACHE / d["id"] / "chave.txt").exists() and \
-            (CACHE / d["id"] / "chave.txt").read_text().strip() == chave_de(orig)
+        ja_feito = any((m := CACHE / d["id"] / nome).exists() and m.read_text().strip() == chave_de(orig)
+                       for nome in ("chave.txt", "falha.txt"))
         if resta < 60 and not ja_feito:
             res["pendentes_tempo"].append(rotulo)
             linhas.append(f"- {rotulo}: não lido nesta profunda (tempo); fica para a próxima")

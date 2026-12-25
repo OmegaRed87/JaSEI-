@@ -47,6 +47,12 @@ class JsonGrande(unittest.TestCase):
         with mock.patch.object(sei_dwg, "MAX_OBJETOS", 2), self.assertRaisesRegex(RuntimeError, "grande demais"):
             self.ler(json.dumps(DESENHO), 4 << 20)
 
+    def test_modelo_3d_nao_passa_por_desenho_vazio(self):
+        solidos, linhas = [{"entity": "3DSOLID"}] * 1500, [{"entity": "LINE"}] * 20
+        with self.assertRaisesRegex(RuntimeError, "não lê .1500 elementos"):
+            self.ler(json.dumps({"OBJECTS": solidos + linhas[:4]}), 4 << 20)
+        self.assertEqual(20, len(self.ler(json.dumps({"OBJECTS": solidos + linhas}), 4 << 20)[1]))
+
     def test_todo_campo_lido_pelo_do_json_esta_na_lista(self):
         fonte = inspect.getsource(sei_dwg.do_json)
         lidos = set(re.findall(r'\b(?:o|a|v|bh|lay|f)(?:\.get\(|\[)"([^"]+)"', fonte))
