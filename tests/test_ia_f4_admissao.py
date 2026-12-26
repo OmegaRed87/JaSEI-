@@ -596,16 +596,16 @@ class LeituraSobDemandaTests(BaseF4Tests):
         cfg = self._cfg_so_conta1()
         self.mock(catalogo, "ler", return_value=cfg)
 
-        # Teto diurno 0.40 e uso 0.35 deixam 0.05, abaixo do custo 0.04 mais limiar de releitura 0.02.
+        # Teto diurno 0.60 e uso 0.55 deixam 0.05, abaixo do custo 0.04 mais limiar de releitura 0.02.
         estado_leitura = {
-            "janela": 0.35, "janela_vira": AGORA + timedelta(hours=3),
+            "janela": 0.55, "janela_vira": AGORA + timedelta(hours=3),
             "semana": 0.10, "semana_vira": AGORA + timedelta(days=4),
             "lido_em": AGORA - timedelta(minutes=2), "valida": True, "motivo": "",
         }
         self.mock(cotas, "leituras", side_effect=lambda *a: {"conta1": dict(estado_leitura)})
 
         def _sonda(conta):
-            estado_leitura["janela"] = 0.33
+            estado_leitura["janela"] = 0.53
             estado_leitura["lido_em"] = AGORA
             return {"ok": True}
 
@@ -669,7 +669,7 @@ class RepeticaoComandoNegadoTests(BaseF4Tests):
                 cfg["gemini_desligadas_migradas"] = True
                 for c, dados in cfg["contas"].items():
                     dados["ligada"] = c == conta
-                leitura = {"janela": .94, "semana": .02, "lido_em": AGORA, "valida": True,
+                leitura = {"janela": .94 if interativo else .50, "semana": .02, "lido_em": AGORA, "valida": True,
                            "janela_vira": AGORA + timedelta(hours=1),
                            "semana_vira": AGORA + (timedelta(days=3) if interativo else timedelta(minutes=1))}
                 with patch.object(catalogo, "ler_piloto", return_value=cfg), \
@@ -1317,10 +1317,10 @@ class RevisaoF4Tests(BaseF4Tests):
 
     def test_preconsulta_reconfere_quando_so_ha_um_grupo(self):
         self.configurar("conta1")
-        uso = {"conta1": self.uso(sessao=0.41)}
+        uso = {"conta1": self.uso(sessao=0.61)}
         self.mock(CC, "ler", return_value={"uso": uso})
         self.mock(historico, "custo_previsto", return_value={"janela": 0.01, "semana": 0.01})
-        sonda = self.mock(CC, "ler_uso", side_effect=lambda c: uso.update({c: self.uso(sessao=0.38)}))
+        sonda = self.mock(CC, "ler_uso", side_effect=lambda c: uso.update({c: self.uso(sessao=0.58)}))
         resposta = piloto.consultar("triagem", interativo=False, agora=AGORA)
         self.assertTrue(resposta["ok"], resposta)
         self.assertNotIn("ident", resposta)
@@ -1359,7 +1359,7 @@ class RevisaoF4Tests(BaseF4Tests):
 
     def test_preconsulta_ainda_sonda_se_folga_for_pequena_mas_suficiente(self):
         self.configurar("conta1", "conta2")
-        self.mock(CC, "ler", return_value={"uso": {"conta1": self.uso(sessao=0.35), "conta2": self.uso()}})
+        self.mock(CC, "ler", return_value={"uso": {"conta1": self.uso(sessao=0.55), "conta2": self.uso()}})
         self.mock(historico, "custo_previsto", return_value={"janela": 0.04, "semana": 0.01})
         sonda = self.mock(CC, "ler_uso", return_value=None)
         self.assertTrue(piloto.consultar("triagem", interativo=False, agora=AGORA)["ok"])

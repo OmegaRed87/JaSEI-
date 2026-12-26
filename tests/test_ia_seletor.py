@@ -84,7 +84,7 @@ class SeletorTests(unittest.TestCase):
 
     def test_espera_termina_na_abertura_da_rotina_antes_da_janela(self):
         self.agora = AGORA.replace(hour=19, minute=59)
-        self.leitura("conta1", .50, janela_vira=self.agora.replace(hour=21, minute=0))
+        self.leitura("conta1", .60, janela_vira=self.agora.replace(hour=21, minute=0))
         escolha = self.escolher(interativo=False)
         self.assertFalse(escolha["ok"])
         self.assertEqual(escolha["espera_ate"], self.agora + timedelta(minutes=1))
@@ -104,9 +104,9 @@ class SeletorTests(unittest.TestCase):
 
     def test_lote_e_interativo_de_dia_sem_teto_no_catalogo(self):
         del self.cfg["tetos"]
-        self.leitura("conta1", 0.30)
+        self.leitura("conta1", 0.50)
         self.assertTrue(self.escolher(interativo=False)["ok"])
-        self.leitura("conta1", 0.31)
+        self.leitura("conta1", 0.51)
         self.assertFalse(self.escolher(interativo=False)["ok"])
         self.assertTrue(self.escolher()["ok"])
 
@@ -128,13 +128,13 @@ class SeletorTests(unittest.TestCase):
         self.assertIn("semana", recusada["descartes"]["conta2/opus"])
         self.assertEqual(self.escolher(restricoes=restricoes)["conta"], "conta2")
 
-    def test_inicio_da_ultima_janela_libera_lote_comum_e_queima(self):
+    def test_perto_da_virada_semanal_a_janela_de_dia_continua_em_60(self):
         vira = self.agora + timedelta(hours=6)
-        abre_teto = vira - timedelta(hours=5)
-        self.leitura("conta1", 0.80, semana_vira=vira)
+        janela_vira = self.agora + timedelta(hours=3)
+        self.leitura("conta1", 0.80, semana_vira=vira, janela_vira=janela_vira)
         for restricoes in ({}, {"queima_diurna": True}):
             escolha = self.escolher(interativo=False, restricoes=restricoes)
-            self.assertEqual(escolha["espera_ate"], abre_teto)
+            self.assertEqual(escolha["espera_ate"], janela_vira)
 
     def test_terra_atende_a_dia_quando_o_claude_lota(self):
         # 2026-12-10 (dono): noite de 09/12 parou com os Codex livres; a camada padrão também oferece Codex.
