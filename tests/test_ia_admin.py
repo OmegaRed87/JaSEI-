@@ -119,13 +119,14 @@ class AdminIATests(unittest.TestCase):
         cfg = catalogo.ler()
         cfg["contas"]["conta2"]["ligada"] = False
         catalogo.gravar(cfg)
-        regra = {"restricoes": {"conta1": {"ate": "2030-01-02T07:00:00", "sessao_max": 0.8},
+        regra = {"restricoes": {"conta1": {"ate": "2030-01-02T07:00:00", "sessao_max": 0.8,
+                                           "dia": {"de": "08:00", "ate": "23:00", "sessao_max": 0.6}},
                                 "conta3": {"ate": "2020-01-01T07:00:00", "sessao_max": 0.5}}}
         with (patch.object(cotas, "leituras", return_value={}), patch.object(admin.CC, "ler", return_value=regra),
               patch.object(N, "enviar", return_value=50) as enviar):
             admin.tela(agora=AGORA)
         texto = enviar.call_args.args[0]
-        self.assertIn("✋ Limite do robô: 80% das 5 horas, até 02/01 07:00", texto)
+        self.assertIn("✋ Limite do robô: 60% das 08:00 às 23:00 · 80% das 5 horas, até 02/01 07:00", texto)
         self.assertEqual(1, texto.count("✋"))                          # a regra vencida não aparece
         self.assertIn("<b>Claude 2</b>\n⚪ sem leitura do uso\n⏸️ Desligada", texto)
 

@@ -238,6 +238,28 @@ class SeletorTests(unittest.TestCase):
         with patch.object(CC, "ler", return_value={"restricoes": {"conta1": regra}}):
             self.assertTrue(self.escolher()["ok"])
 
+    def test_limite_do_dia_vale_desde_a_virada_anterior(self):
+        """26/12/2026 (dono): 60 % às 8h; a janela que vai das 4h50 às 9h50 já para nos 60 %, a anterior vai a 80 %."""
+        from jasei import contas_claude as CC
+        regra = {"ate": "2026-12-28T07:00:00", "sessao_max": 0.8, "dia": {"de": "08:00", "ate": "23:00", "sessao_max": 0.6}}
+        casos = (("27T04:49", "27T04:50", 0.8), ("27T04:51", "27T09:50", 0.6), ("27T07:59", "27T08:00", 0.8),
+                 ("27T02:30", None, 0.8), ("27T03:30", None, 0.6), ("27T03:30", "27T03:00", 0.6),
+                 ("27T12:00", "27T14:50", 0.6), ("27T22:59", "28T01:00", 0.6), ("27T23:00", "28T01:00", 0.8))
+        with patch.object(CC, "ler", return_value={"restricoes": {c: regra for c in ("conta3", "codex2", "agy")}}):
+            for conta in ("conta3", "codex2", "agy"):
+                for agora, vira, teto in casos:
+                    with self.subTest(conta=conta, agora=agora, vira=vira):
+                        leitura = {"conta": conta, "semana_vira": None,
+                                   "janela_vira": vira and datetime.fromisoformat("2026-12-" + vira)}
+                        limites = cotas.tetos(leitura, datetime.fromisoformat("2026-12-" + agora), noite=True, interativo=True)
+                        self.assertEqual(limites["janela"], min(teto, N.TETO_JANELA_HUMANO))
+        uso = {"sessao_pct": 0.7, "sessao_reinicia": "2026-12-27T09:50"}
+        with patch.object(CC, "ler", return_value={"restricoes": {"conta3": regra}, "uso": {"conta3": uso}}), \
+                patch.object(CC, "identidade", return_value={}):
+            self.assertIn("vai até 60 %", CC.restricao("conta3", datetime(2026, 12, 27, 5)))
+            uso["sessao_reinicia"] = "2026-12-27T06:50"
+            self.assertEqual("", CC.restricao("conta3", datetime(2026, 12, 27, 5)))
+
     def test_empate_vai_para_a_conta_menos_usada(self):
         self.leitura("conta1", 0.30)
         self.leitura("conta3", 0.30)

@@ -246,13 +246,29 @@ def guardar_uso(pid, leitura, *, apenas_grupo=False):
         N.evento("erro", onde="contas_claude.guardar_uso", erro=repr(e)[:200])
 
 
-def tetos_temporarios(pid, agora):
+def _teto_sessao(regra, vira, agora):
+    """26/12/2026 (dono): "60 % às 8h" vale desde a virada que abre a janela em que as 8h caem, e não só a partir das 8h.
+    regra["dia"] = {"de": "08:00", "ate": "23:00", "sessao_max": fração}; fora dele vale regra["sessao_max"]."""
+    import jasei.cota_claude as Q
+    teto, dia = regra.get("sessao_max"), regra.get("dia")
+    if not dia:
+        return teto
+    if not vira or vira <= agora:                       # sem janela aberta: a próxima tarefa abre uma agora
+        vira = agora + timedelta(hours=N.JANELA_CLAUDE_H)
+    no_dia = dia["de"] <= f"{agora:%H:%M}" < dia["ate"]
+    if no_dia or Q.proxima(dia["de"], agora) < vira:
+        return min(dia["sessao_max"], 1 if teto is None else teto)
+    return teto
+
+
+def tetos_temporarios(pid, agora, janela_vira=None):
     """26/12/2026 (dono): os limites da regra temporária da conta, para a previsão da tarefa também caber neles."""
     r = (ler().get("restricoes") or {}).get(pid) or {}
     fim = _hora(r.get("ate"))
     if not fim or agora >= fim:
         return {}
-    return {p: r[k] for p, k in (("janela", "sessao_max"), ("semana", "semana_max")) if r.get(k) is not None}
+    tetos = {"janela": _teto_sessao(r, janela_vira, agora), "semana": r.get("semana_max")}
+    return {p: teto for p, teto in tetos.items() if teto is not None}
 
 
 def restricao(pid, agora=None):
@@ -277,8 +293,8 @@ def restricao(pid, agora=None):
     w = u.get("semana_pct")
     if teto is not None and w is not None and w >= teto:
         return f"regra temporária do dono: a {nome(pid).lower()} vai até {teto * 100:.0f} % da semana (está em {w * 100:.0f} %)"
-    teto_s, s = r.get("sessao_max"), u.get("sessao_pct")   # 2026-11-28.5: teto da janela de 5 h por conta
     vira = _hora(u.get("sessao_reinicia"))
+    teto_s, s = _teto_sessao(r, vira, agora), u.get("sessao_pct")   # 2026-11-28.5: teto da janela de 5 h por conta
     if teto_s is not None and s is not None and s >= teto_s and not (vira and agora >= vira):
         return (f"regra temporária do dono: a {nome(pid).lower()} vai até {teto_s * 100:.0f} % do limite de 5 h "
                 f"(está em {s * 100:.0f} %)")

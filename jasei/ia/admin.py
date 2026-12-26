@@ -119,6 +119,8 @@ def _avisos_da_conta(cfg, problemas, agora):
         if ate and ate > agora:
             partes = [f"{regra[campo]:.0%} {nome}" for campo, nome in (("sessao_max", "das 5 horas"), ("semana_max", "da semana"))
                       if regra.get(campo) is not None] + (["só de noite"] if regra.get("so_noite") else [])
+            if dia := regra.get("dia"):
+                partes.insert(0, f"{dia['sessao_max']:.0%} das {dia['de']} às {dia['ate']}")
             linhas.append(f"✋ Limite do robô: {' · '.join(partes)}, até {ate:%d/%m %H:%M}")
         grupo = catalogo.grupo_cota(cfg, conta)
         lider = grupo if grupo in contas else lideres.get((dados.get("fabricante", ""), grupo), conta)
