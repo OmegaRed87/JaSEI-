@@ -164,7 +164,9 @@ class FilaJustaTests(BaseF4):
         # documento novo depois da última detalhada: a decisão da geral prevalece sobre a regra do projeto novo
         for n, nome, categoria, ja, precisa in ((14, "Boletim de medição", "outro", ["velho"], True),
                                                 (15, "Projeto geométrico", "desenho", ["velho"], False),
-                                                (16, "Boletim de medição", "outro", ["novo"], True)):
+                                                (16, "Boletim de medição", "outro", ["novo"], True),
+                                                (17, "Ofício do Ministério Público", "outro", None, True),
+                                                (18, "Ofício do Ministério Público", "outro", None, False)):
             numero = self.processo("DIRPPO", n, profundidade="minuciosa", classe="Análise/aprovação de projeto")
             pasta = self.pastas["DIRPPO", numero]
             N._gravar_json_atomico(pasta / "dados.json", {"numero": numero, "documentos": [
@@ -172,20 +174,23 @@ class FilaJustaTests(BaseF4):
             a = json.loads((pasta / "analise.json").read_text(encoding="utf-8"))
             N._gravar_json_atomico(pasta / "analise.json", {**a, "detalhada": {"precisa": precisa}})
             with U.usar("DIRPPO"):
-                N._gravar_json_atomico(RT.arq_profundas(), {**json.loads(RT.arq_profundas().read_text(encoding="utf-8")),
-                                                            RT.so_digitos(numero): {"ids": ja}})
+                registro = {RT.so_digitos(numero): {"ids": ja}} if ja else {}       # 17 e 18: detalhada sem registro
+                N._gravar_json_atomico(RT.arq_profundas(),
+                                       {**json.loads(RT.arq_profundas().read_text(encoding="utf-8")), **registro})
             with U.usar("DIRPPO"), patch.object(RT, "_minuciosa_de_fundo", return_value="ok"):
-                self.assertEqual(RT._minuciosa_de_fundo_com_vaga(numero, "fundo"), "ok" if n == 14 else "pulado")
+                self.assertEqual(RT._minuciosa_de_fundo_com_vaga(numero, "fundo"), "ok" if n in (14, 17) else "pulado")
             if n == 14:
                 medicao_nova = numero
+            elif n == 17:
+                sem_registro = numero
         so_preparada = self.processo("DIRPPO", 10, profundidade="completa", classe="Outros")
         manifestos = {retomada: {"concluidos": {"doc": {}}}, so_preparada: {"concluidos": {}}}
         self.mock(AN.etapas, "ler", side_effect=lambda n, _: manifestos.get(n, {}))
-        esperadas = {solta, corrigida, retomada, reapresentada, completa, pediu, medicao_nova}   # 13/12 dono: triagem comum aprofunda
+        esperadas = {solta, corrigida, retomada, reapresentada, completa, pediu, medicao_nova, sem_registro}   # 13/12 dono: triagem comum aprofunda
         RT.invalidar_fila_profundas()
         self.addCleanup(RT.invalidar_fila_profundas)
         self.assertEqual({n for _, n in RT.candidatos_minuciosa()}, esperadas)
-        self.assertEqual(RT.aprofundar_ate_o_fim(Mock()), (7, 7))
+        self.assertEqual(RT.aprofundar_ate_o_fim(Mock()), (8, 8))
         self.assertEqual({n for _, n, _ in self.passos}, esperadas)
         self.assertTrue(all(c.kwargs["comando"] == "analisar-minucioso.md"
                             for c in AN.analisar_processo_agora.call_args_list))

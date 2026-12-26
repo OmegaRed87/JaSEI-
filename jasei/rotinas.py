@@ -2364,7 +2364,8 @@ def _pede_de_novo(a, profundidade, reg, profundas):
     if decisao is False or profundidade not in ("triagem", "minuciosa"):
         return False
     vista = profundas.get(so_digitos(reg.get("numero", "")))
-    documento_novo = vista and set(_ids_documentos(reg)) - set(vista.get("ids") or [])
+    # sem registro do que a última detalhada leu, o pedido é atendido uma vez: ao terminar, ela grava o registro
+    documento_novo = not vista or set(_ids_documentos(reg)) - set(vista.get("ids") or [])
     return bool(projeto_novo(reg, profundas) or profundidade == "minuciosa" and decisao and documento_novo)
 
 
