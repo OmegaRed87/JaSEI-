@@ -161,7 +161,7 @@ BOTOES_DESEMPENHO = ("ds:", "dp:", "dr:", "dq:", "go:desempenho", "aj:desempenho
 # 2026-12-04.11 (dono): go:parar cobre os painéis com id e ks: cobre a confirmação global.
 BOTOES_ADMIN = ("gia:", "go:parar", "go:fundo_retomar", "ask:varrer", "aj:acoes", "apv:", "ptl:", "uh:", "ua:", "ut:", "uv:", "ug:", "ur:", "um:", "uy:", "un:", "ux:", "uxs:", "uc:", "at:", "uq:", "ud:", "rl:", "ds:", "dp:", "go:usuarios", "go:desempenho",
                 "pe:", "pd:", "pk:", "ask:destino", "go:chrome", "go:entrar", "uz:", "uw:", "ue:",
-                "ub:", "up:", "ask:msg_usuario", "ask:aviso_todos", "rv:", "rr:", "go:revisoes", "go:revsaidas", "go:log", "go:rotina", "aj:admin", "aj:sistema", "ufi:",
+                "ub:", "up:", "ask:msg_usuario", "ask:aviso_todos", "rv:", "rr:", "rsa:", "go:revisoes", "go:revsaidas", "go:log", "go:rotina", "aj:admin", "aj:sistema", "ufi:",
                 "go:plano", "go:fundo_dia", "go:claude_login", "go:cota", "go:claude_deck", "go:claude_pronto",
                 "cf:minuciosa", "go:parar_minuc", "pjv:",
                 "ac:", "ask:acompanhar", "ask:desacompanhar", "ask:marcar", "rn:", "np:", "rz:", "rq:", "ks:",

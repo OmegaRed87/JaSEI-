@@ -238,14 +238,14 @@ class Mensagens(unittest.TestCase):
         self.assert_html(cartao)
         self.assert_html(revisao)
 
-    def test_alerta_revisao_mantem_botao_por_processo(self):
+    def test_alerta_revisao_numa_mensagem_com_botao_por_processo(self):
         with patch.object(nucleo, "enviar") as enviar:
-            analise.avisar_revisoes_saida([(NUM, 50, None), (OUTRO, None, 20)])
-        self.assertEqual(enviar.call_count, 2)
-        c = enviar.call_args_list[0]
-        self.assertIn(f"{BLOCO}\nConformidade entre os itens verificáveis · 50 %", c.args[0])
-        self.assertIn("Itens que pude verificar · Sem dados", c.args[0])
-        self.assertEqual(c.kwargs["botoes"]["inline_keyboard"][0][0]["callback_data"], "rr:2460000093157")
+            analise.avisar_revisoes_saida([(OUTRO, None, 20), (NUM, 50, None)])
+        enviar.assert_called_once()
+        texto = enviar.call_args.args[0]
+        self.assertIn(f"\n\n{BLOCO}\n🔴 Conformidade: 50 %\n⚪ Itens que pude verificar: Sem dados\n\n", texto)
+        self.assertLess(texto.index(NUM), texto.index(OUTRO))
+        self.assertEqual(enviar.call_args.kwargs["botoes"]["inline_keyboard"][0][0]["callback_data"], "rr:2460000093157:GEREST")
 
     def test_conferencia_tecnica_edita_aviso_e_reserva_legenda(self):
         r = {"ok": 2, "nc": 1, "at": 3, "nv": 4}

@@ -667,8 +667,15 @@ def tratar_botao(cq):
         AN.minuta_da_medicao(resto, msg_id)
     elif acao == "rv":
         AN.revisao_processual(resto)
+    elif acao == "rsa":
+        unidade, _, pagina = resto.partition(":")
+        if unidade in sei_unidades.perfis() and pagina.isdigit():
+            with sei_unidades.usar(unidade):
+                AN.tela_saidas_atencao(int(pagina), msg_id)
     elif acao == "rr":
-        AN.mostrar_revisao(resto)
+        digitos, _, unidade = resto.partition(":")          # a lista das saídas é da caixa dela, não da que a pessoa usa
+        with sei_unidades.usar(unidade if unidade in sei_unidades.perfis() else sei_unidades.ativa()):
+            AN.mostrar_revisao(digitos)
     elif acao in ("dk", "dl", "da"):
         digitos, _, ordem = resto.partition(":")
         if acao == "dk":

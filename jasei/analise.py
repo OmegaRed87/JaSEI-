@@ -4572,7 +4572,7 @@ def revisar_saidas(limite=N.ROTINA_REVISOES_SAIDA, ao_terminar=None, painel=None
                 raise
             RT.evento_falha_item_noite("saidas", numero, falha, remessa=chave)
     painel.concluir(f"{N.plural(feitos, 'saída verificada', 'saídas verificadas')}" + (f"; {len(problemas)} com ponto de atenção." if problemas else "."))
-    if problemas:
+    if problemas and not (na_rotina and RT.ROTINA.get("em_curso")):      # na rotina, um aviso por caixa no fim
         avisar_revisoes_saida(problemas)
     return (feitos, problemas, primeira_espera(recusas) or interrompida) if na_rotina else (feitos, problemas)
 
@@ -4582,15 +4582,83 @@ def _medida_revisao(valor):
     return f"{valor} %" if valor is not None else "Sem dados"
 
 
+def _bolinha_revisao(valor, verde):
+    return "⚪" if valor is None else "🟢" if valor >= verde else "🟡" if valor >= verde - 25 else "🔴"
+
+
+def _blocos_saidas(itens):
+    """Um bloco por saída, com uma linha em branco entre eles, e os botões que abrem cada revisão."""
+    blocos = [f"{N.identificacao_processo(numero)}\n{_bolinha_revisao(conf, 85)} Conformidade: {_medida_revisao(conf)}\n"
+              f"{_bolinha_revisao(cob, 60)} Itens que pude verificar: {_medida_revisao(cob)}" for numero, conf, cob in itens]
+    botoes = [N.b(f"🔎 {numero[-12:]}", f"rr:{so_digitos(numero)}:{sei_unidades.ativa()}") for numero, _, _ in itens]
+    return "\n\n".join(blocos), [botoes[i:i + 2] for i in range(0, len(botoes), 2)]
+
+
+def _piores_primeiro(itens):
+    return sorted(itens, key=lambda x: (101 if x[1] is None else x[1], 101 if x[2] is None else x[2]))
+
+
+SAIDAS_POR_TELA = 8                             # 8 blocos cabem numa mensagem (2026-11-26.6)
+
+
 def avisar_revisoes_saida(problemas):
-    # Cada aviso mantém o botão ao lado da revisão correspondente.
-    for numero, conf, cob in problemas:
-        N.enviar("📤 <b>Saídas com ponto de atenção</b>\n"
-                 f"{N.identificacao_processo(numero)}\n"
-                 f"Conformidade entre os itens verificáveis · {_medida_revisao(conf)}\n"
-                 f"Itens que pude verificar · {_medida_revisao(cob)}",
-                 html=True, chat=N.CHAT_ID,
-                 botoes={"inline_keyboard": [[N.b("🔎 Ver revisão", f"rr:{so_digitos(numero)}")]]})
+    """Verificação pedida à mão: uma mensagem só, com as piores."""
+    texto, botoes = _blocos_saidas(_piores_primeiro(problemas)[:SAIDAS_POR_TELA])
+    resto = len(problemas) - SAIDAS_POR_TELA
+    N.enviar("📤 <b>Saídas com ponto de atenção</b>\n\n" + texto
+             + (f"\n\nE mais {N.plural(resto, 'saída')}, em 🔎 Revisões." if resto > 0 else ""),
+             html=True, chat=N.CHAT_ID, botoes={"inline_keyboard": botoes})
+
+
+# 26/12/2026 (dono): na rotina, um aviso por saída virou mais de 200 mensagens numa noite e o Telegram bloqueou o robô.
+SAIDAS_ATENCAO_TRAVA = threading.Lock()
+
+
+def _arq_saidas_atencao():
+    return sei_unidades.estado("_saidas_atencao.json")
+
+
+def guardar_saida_com_atencao(problema):
+    """Junta na lista da caixa, que recomeça a cada noite."""
+    noite = RT.ROTINA.get("ultima", "")
+    with SAIDAS_ATENCAO_TRAVA:
+        lista = ler_json(_arq_saidas_atencao()) or {}
+        if lista.get("noite") != noite:
+            lista = {"noite": noite, "itens": [], "avisados": 0}
+        lista["itens"] = [i for i in lista["itens"] if i[0] != problema[0]] + [list(problema)]
+        N._gravar_json_atomico(_arq_saidas_atencao(), lista)
+
+
+def avisar_saidas_da_noite():
+    """Uma mensagem por caixa. Saída nova na lista atualiza a mesma mensagem; envio que falhou fica para a próxima vez."""
+    lista = ler_json(_arq_saidas_atencao()) or {}
+    total = len(lista.get("itens") or [])
+    if lista.get("noite") != RT.ROTINA.get("ultima", "") or total <= lista["avisados"]:
+        return
+    if mensagem := tela_saidas_atencao(msg_id=lista.get("mensagem")):
+        with SAIDAS_ATENCAO_TRAVA:
+            lista = ler_json(_arq_saidas_atencao()) or {}
+            lista.update(avisados=total, mensagem=mensagem)
+            N._gravar_json_atomico(_arq_saidas_atencao(), lista)
+
+
+def tela_saidas_atencao(pagina=0, msg_id=None):
+    itens = _piores_primeiro((ler_json(_arq_saidas_atencao()) or {}).get("itens") or [])
+    paginas = max(1, -(-len(itens) // SAIDAS_POR_TELA))
+    pagina = min(max(pagina, 0), paginas - 1)
+    unidade = sei_unidades.ativa()
+    texto, botoes = _blocos_saidas(itens[pagina * SAIDAS_POR_TELA:(pagina + 1) * SAIDAS_POR_TELA])
+    texto = (f"📤 <b>Saídas com ponto de atenção · {N.esc(unidade)}</b>\n\n"
+             f"{N.plural(len(itens), 'saída')} na última rotina, das notas mais baixas para as mais altas."
+             + (f" Página {pagina + 1} de {paginas}." if paginas > 1 else "") + (f"\n\n{texto}" if texto else ""))
+    if paginas > 1:
+        botoes.append([N.b(rotulo, f"rsa:{unidade}:{p}") for rotulo, p in (("◀️ Anterior", pagina - 1), ("▶️ Próxima", pagina + 1))
+                       if 0 <= p < paginas])
+    botoes.append([N.b("🔎 Revisões", "go:revisoes"), N.b("🏠 Início", "aj:inicio")])
+    teclado = {"inline_keyboard": botoes}
+    if msg_id:
+        return N.editar(msg_id, texto, html=True, botoes=teclado)
+    return N.enviar(texto, html=True, chat=N.CHAT_ID, botoes=teclado)
 
 
 def qtd_saidas_noite():

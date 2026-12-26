@@ -98,7 +98,7 @@ class AnalisesExtrasTests(unittest.TestCase):
         self.trocar(AN.FP, "ceder", return_value=True)
         self.trocar(AN, "pasta_do_processo", return_value=N.BASE)
         self.trocar(N.modulo_resumo(), "revisao_cartao", return_value={"cobertura": 30})
-        avisar = self.trocar(AN, "avisar_revisoes_saida")
+        avisar = self.trocar(AN, "tela_saidas_atencao", return_value=5)
         N._gravar_json_atomico(N.BASE / "dados.json", {})
         for numero in (A, B):
             arq = N.BASE / numero
@@ -120,7 +120,57 @@ class AnalisesExtrasTests(unittest.TestCase):
         self.assertEqual((2, 2), RT._revisar_saidas_da_noite("hoje", retomar=True))
         self.assertEqual("hoje", self.rotina["saidas_feitas"])
         self.assertEqual([B, A], [c.args[0] for c in rodar.call_args_list])
-        self.assertEqual(2, avisar.call_count)
+        avisar.assert_called_once_with(msg_id=None)              # uma mensagem para a caixa, com as duas saídas
+        self.assertEqual({A, B}, {i[0] for i in AN.ler_json(AN._arq_saidas_atencao())["itens"]})
+        RT._avisar_saidas_das_caixas()
+        avisar.assert_called_once()                              # sem saída nova, não repete
+        with patch.object(AN, "avisar_saidas_da_noite", side_effect=RuntimeError):
+            RT._avisar_saidas_das_caixas()                       # falha no aviso não derruba a rotina
+
+    def test_lista_de_saidas_por_paginas_da_pior_para_a_melhor(self):
+        self.rotina["ultima"] = "noite 2026-12-24"
+        AN.guardar_saida_com_atencao(("velha", 1, 1))
+        self.rotina["ultima"] = "noite 2026-12-25"
+        for n in range(10):
+            AN.guardar_saida_com_atencao((f"26.18.00000000{n}-0", 50 + n, 70))
+        AN.guardar_saida_com_atencao(("26.18.000000009-0", 10, 20))      # revisada de novo: vale a última nota
+        with patch.object(N, "enviar", return_value=None) as enviar, patch.object(N, "editar", return_value=77) as editar, \
+                patch.object(N, "identificacao_processo", side_effect=str):
+            AN.avisar_saidas_da_noite()                          # o Telegram recusou: tenta de novo na próxima vez
+            enviar.reset_mock()
+            enviar.return_value = 77
+            AN.avisar_saidas_da_noite()
+            AN.avisar_saidas_da_noite()
+            AN.guardar_saida_com_atencao(("26.18.000000010-0", 99, 99))
+            AN.avisar_saidas_da_noite()                          # saída nova: a mesma mensagem, atualizada
+            self.assertEqual(77, editar.call_args.args[0])
+            self.assertIn("11 saídas", editar.call_args.args[1])
+            AN.tela_saidas_atencao(1, 55)
+        enviar.assert_called_once()
+        texto, teclado = enviar.call_args.args[0], str(enviar.call_args.kwargs["botoes"])
+        self.assertIn("10 saídas na última rotina", texto)
+        self.assertNotIn("velha", texto)
+        self.assertLess(texto.index("26.18.000000009-0\n🔴 Conformidade: 10 %"), texto.index("26.18.000000000-0"))
+        self.assertIn("rsa:GEREST:1", teclado)
+        self.assertNotIn("Anterior", teclado)
+        self.assertIn("Página 2 de 2", editar.call_args.args[1])
+        self.assertLess(len(texto), 4000)
+
+    def test_revisao_da_lista_abre_na_caixa_dela(self):
+        from jasei import roteador as RO, usuarios as US
+        caixas = []
+        with (patch.object(AN, "mostrar_revisao", side_effect=lambda d: caixas.append((d, sei_unidades.ativa()))),
+              patch.object(US, "nivel_de", return_value="admin"), patch.object(RT, "avisar_rotina_em_curso"),
+              patch.object(RO.PJ, "sair"), patch.object(N, "api"), patch.object(N, "registrar")):
+            for dado in ("rr:26180000000011:DIRPPO", "rr:26180000000011", "rr:26180000000011:XYZ"):
+                RO.tratar_botao({"id": "1", "data": dado, "message": {"message_id": 5, "chat": {"id": N.CHAT_ID}}})
+        self.assertEqual(["DIRPPO", "GEREST", "GEREST"], [u for _, u in caixas])
+        self.assertEqual({"26180000000011"}, {d for d, _ in caixas})
+
+    def test_pagina_da_lista_so_para_o_administrador(self):
+        from jasei import usuarios as US
+        self.assertFalse(US.permitido("gerente", botao="rsa:DIRPPO:1"))
+        self.assertTrue(US.permitido("admin", botao="rsa:DIRPPO:1"))
 
     def test_processo_que_volta_durante_a_revisao_nao_fica_marcado(self):
         import sei_caixa

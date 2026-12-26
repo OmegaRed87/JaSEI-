@@ -1962,11 +1962,9 @@ def analise_extra(vaga):
                     return False
                 if saida:
                     try:
-                        _, alerta, erro = revisar_saida_da_rotina(saida)
+                        _, _, erro = revisar_saida_da_rotina(saida)
                     except Exception as falha:
-                        alerta, erro = None, falha
-                    if alerta:
-                        AN.avisar_revisoes_saida([alerta])
+                        erro = falha
                     ok = erro is None
                     if not ok:
                         evento_falha_item_noite("saidas", numero, erro, remessa=saida[3])
@@ -3105,6 +3103,11 @@ def revisar_saida_da_rotina(saida, painel=None):
     feita = False
     try:
         feita, alerta, erro = AN.revisar_uma_saida(saida, painel)
+        if alerta:
+            try:
+                AN.guardar_saida_com_atencao(alerta)
+            except (OSError, ValueError) as falha:       # a revisão está gravada; só fica fora do aviso
+                N.evento("erro", onde="guardar_saida_com_atencao", processo=saida[1], erro=repr(falha)[:300])
         return feita, alerta, erro
     finally:
         with _SAIDAS_TRAVA:
@@ -3112,6 +3115,15 @@ def revisar_saida_da_rotina(saida, painel=None):
             _SAIDAS_TRAVA.notify_all()
             if feita:
                 _contar_saidas(sigla, 1, int(bool(alerta)))
+
+
+def _avisar_saidas_das_caixas():
+    for sigla in CM.unidades_coletadas():
+        try:
+            with sei_unidades.usar(sigla):
+                AN.avisar_saidas_da_noite()
+        except Exception as falha:                       # aviso não para a rotina
+            N.evento("erro", onde="avisar_saidas_da_noite", unidade_aviso=sigla, erro=repr(falha)[:300])
 
 
 def _revisar_saidas_da_noite(noite, *, retomar):
@@ -3153,6 +3165,7 @@ def _revisar_saidas_da_noite(noite, *, retomar):
     else:
         if not recusada and not N.tarefa_interrompida():
             gravar_rotina(saidas_feitas=noite)
+    _avisar_saidas_das_caixas()
     if retomar:
         return ROTINA.get("revisoes_validas") or rev, ROTINA.get("revisoes_alertas") or problemas
     return rev, problemas
@@ -3214,6 +3227,7 @@ def rotina_continuar(pular_saidas=False, *, da_fila=False, pular_profundas=False
         if N.tarefa_interrompida() or not ROTINA.get("em_curso"):
             return
         extras = aguardar_analises_extras()
+        _avisar_saidas_das_caixas()                 # as que as vagas terminaram depois do aviso
         rev = ROTINA.get("revisoes_validas") or rev
         problemas = ROTINA.get("revisoes_alertas") or problemas
         if N.tarefa_interrompida() or not ROTINA.get("em_curso"):
