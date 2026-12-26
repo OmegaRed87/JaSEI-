@@ -208,11 +208,10 @@ Os horários estão em `jasei/nucleo.py` (constantes no começo do arquivo; hor�
 | Fora da rotina noturna | As chegadas triadas podem receber análise econômica quando o robô fica livre. Continuam na fila da noite. | `ANALISE_ECONOMICA` |
 | A cada 30 min | Atualiza o uso das contas elegíveis e o inventário de modelos. | `LEITURA_USO_MIN` |
 
-A janela de cinco horas admite pedidos de servidores até 99 %. A automação usa 40 % de dia e 90 % à
-noite. Fora da reta final, uma janela noturna que atravessa as 08:00 usa o teto diurno. O teto semanal
-automático sobe de 15 % para 85 % até a reta final, respeitando os limites individuais. Na reta final,
-o teto diurno da janela passa a 70 %. Nas últimas cinco horas antes da virada semanal a automação pode
-chegar a 99 %. Contas em teste mantêm teto de 70 % na janela. O seletor considera também o custo previsto
+A janela de cinco horas admite pedidos de servidores até 99 %. A automação usa 60 % de dia e 90 % à
+noite, em todas as contas. Uma janela noturna que atravessa as 08:00 usa o teto diurno. O teto semanal
+automático sobe de 15 % para 85 % até a reta final, respeitando os limites individuais. Na reta final
+(dez horas antes da virada semanal), a semana vai até 99 % e os tetos da janela continuam os mesmos. Contas em teste mantêm teto de 70 % na janela. O seletor considera também o custo previsto
 e as reservas em curso. Veja `jasei/ia/cotas.py`, `jasei/ia/seletor.py` e `jasei/nucleo.py`.
 
 Em **/ia → Consultas da fila**, o administrador pode observar o efeito da economia, ativá-la ou restaurar o

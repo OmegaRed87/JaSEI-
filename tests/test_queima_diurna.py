@@ -81,7 +81,7 @@ class QueimaDiurnaTests(unittest.TestCase):
 
     def leitura(self, conta, vira=VIRA, **campos):
         self.leituras[conta] = dict(
-            {"valida": True, "janela": 0.61, "semana": 0.50, "janela_vira": self.agora + timedelta(hours=3),
+            {"valida": True, "janela": 0.41, "semana": 0.50, "janela_vira": self.agora + timedelta(hours=3),
              "semana_vira": vira, "lido_em": self.agora}, **campos)
 
     def coletado(self, numero, *, em_caixa=True, **dados):
@@ -114,8 +114,8 @@ class QueimaDiurnaTests(unittest.TestCase):
                 self.leitura("conta2", VIRA + timedelta(days=1))
                 self.leitura("conta3", valida=False)
                 self.assertEqual(RT.contas_da_queima_diurna(self.agora), esperado)
-        for horario, janela, semana in [(DIA.replace(hour=9, minute=59), 0.70, 0.99),
-                                        (DIA.replace(hour=10), 0.99, 0.99)]:
+        for horario, janela, semana in [(DIA.replace(hour=9, minute=59), 0.60, 0.99),
+                                        (DIA.replace(hour=10), 0.60, 0.99)]:
             with self.subTest(horario=horario):
                 comum = cotas.tetos({"semana_vira": VIRA}, horario, noite=False, interativo=False)
                 queima = cotas.tetos({"semana_vira": VIRA}, horario, noite=False, interativo=False,
@@ -165,7 +165,10 @@ class QueimaDiurnaTests(unittest.TestCase):
         eventos = [c.kwargs for c in self.eventos.call_args_list if c.args == ("queima_diurna",)]
         self.assertEqual(eventos, [])
         self.agora = DIA.replace(hour=10)
-        self.leitura("conta1", janela=0.85)
+        self.leitura("conta1", janela=0.58)          # 26/12/2026: 0,58 + 0,05 passa dos 60 % também na reta final
+        with piloto.chamada("analise", interativo=False, restricoes=RESTRICOES) as d:
+            self.assertFalse(d["ok"])
+        self.leitura("conta1", janela=0.50)
         with piloto.chamada("analise", interativo=False, restricoes=RESTRICOES) as d:
             self.assertEqual(d.get("conta"), "conta1")
         self.leitura("conta1", bloqueado_ate=VIRA)

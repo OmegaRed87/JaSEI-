@@ -1738,8 +1738,7 @@ def laco_fundo():
                 _fundo_pelo_piloto(falhas)
                 espera = ROTINA.get("espera_fundo_ia")
                 prazo = (_hora_espera(espera) - datetime.now()).total_seconds() if espera else 300
-                pausa = 20 if not espera and cotas.uso_maximo_claude(datetime.now()) else 300
-                time.sleep(max(20, min(pausa, prazo)))
+                time.sleep(max(20, min(300, prazo)))
                 continue
         except Exception:
             N.evento("erro", onde="laco_fundo", erro="falha_minuciosa")
@@ -4354,7 +4353,7 @@ def gerar_log_estudo():
               "TIMEOUT_ANALISE_MIN", "TIMEOUT_PROFUNDA_MIN", "ROTINA_ATIVA", "ROTINA_HORA", "ROTINA_FIM", "ROTINA_DIAS", "ROTINA_REVISOES_SAIDA",
               "ROTINA_ESPERA_LIMITE_MIN", "LEITURA_USO_MIN", "JANELA_CLAUDE_H",
               "INTERNET_NA_PROFUNDA", "RETA_FINAL_H",
-              "TETO_JANELA_HUMANO", "TETO_JANELA_AUTO_NOITE", "TETO_JANELA_AUTO_DIA", "TETO_JANELA_AUTO_RETA_DIA",
+              "TETO_JANELA_HUMANO", "TETO_JANELA_AUTO_NOITE", "TETO_JANELA_AUTO_DIA",
               "RAMPA_INICIO", "RAMPA_FIM", "TETO_SEMANA_AUTO_CONTA",
               "ACOMP_ATIVO", "ACOMP_HORAS", "ACOMP_DIAS"):
         md.append(f"- {k} = {getattr(N, k, None)!r}")          # as constantes de configuração moram no núcleo

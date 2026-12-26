@@ -256,14 +256,6 @@ def proxima_virada_semanal(vira, agora):
     return vira
 
 
-def uso_maximo_claude(agora):
-    """Período temporário em que o dono mandou gastar as contas Claude até o limite real."""
-    if not N.USO_MAXIMO_CLAUDE:
-        return False
-    inicio, fim = map(datetime.fromisoformat, N.USO_MAXIMO_CLAUDE)
-    return inicio <= agora < fim
-
-
 def tetos(leitura, agora, *, noite, interativo, lote_dia=None, margem=0.0, queima_diurna=False):
     """Calcula os tetos do piloto. A chave opcional conta identifica o slot da oferta.
 
@@ -275,30 +267,21 @@ def tetos(leitura, agora, *, noite, interativo, lote_dia=None, margem=0.0, queim
     semana = LIMITE_REAL
     if interativo:
         janela = N.TETO_JANELA_HUMANO
-    elif str(leitura.get("conta") or "").startswith("conta") and uso_maximo_claude(agora):
-        janela, reta = LIMITE_REAL, True        # reta dá a preferência na escolha da conta
-    elif reta:
-        if vira - agora <= timedelta(hours=N.JANELA_CLAUDE_H):
-            janela = LIMITE_REAL
-        else:
-            janela = N.TETO_JANELA_AUTO_NOITE if noite else N.TETO_JANELA_AUTO_RETA_DIA
     else:
+        # a janela ainda aberta às 8h já nasce no teto do dia, para a folga existir às 8h
         manha = agora.replace(hour=8, minute=0, second=0, microsecond=0)
         janela_vira = leitura.get("janela_vira") or agora
         if janela_vira <= agora:
             janela_vira = agora + timedelta(hours=N.JANELA_CLAUDE_H)
         cruza_manha = agora < manha < janela_vira
         janela = N.TETO_JANELA_AUTO_NOITE if noite and not cruza_manha else N.TETO_JANELA_AUTO_DIA
-        rampa = 0.50
-        if vira is not None:
-            inicio = vira - timedelta(days=7)
-            progresso = (agora - inicio) / (inicio_reta - inicio) if agora > inicio else 0.0
-            rampa = N.RAMPA_INICIO + (N.RAMPA_FIM - N.RAMPA_INICIO) * progresso
-        semana = min(rampa, N.TETO_SEMANA_AUTO_CONTA.get(leitura.get("conta"), LIMITE_REAL))
-    if folga := N.TETO_JANELA_CONTA.get(leitura.get("conta")):
-        teto, inicio, fim = folga
-        if datetime.fromisoformat(inicio) <= agora < datetime.fromisoformat(fim):   # também no pedido de pessoa
-            janela = min(janela, teto)
+        if not reta:
+            rampa = 0.50
+            if vira is not None:
+                inicio = vira - timedelta(days=7)
+                progresso = (agora - inicio) / (inicio_reta - inicio) if agora > inicio else 0.0
+                rampa = N.RAMPA_INICIO + (N.RAMPA_FIM - N.RAMPA_INICIO) * progresso
+            semana = min(rampa, N.TETO_SEMANA_AUTO_CONTA.get(leitura.get("conta"), LIMITE_REAL))
     regra = CC.tetos_temporarios(leitura["conta"], agora, leitura.get("janela_vira")) if leitura.get("conta") else {}
     janela, semana = min(janela, regra.get("janela", janela)), min(semana, regra.get("semana", semana))
     return {"janela": min(janela, LIMITE_REAL), "semana": semana, "reta": reta}
