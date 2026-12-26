@@ -108,10 +108,31 @@ class AdminIATests(unittest.TestCase):
             self.assertIn(conta, texto)
         self.assertIn("10%", texto)
         self.assertIn("16:15", texto)
-        self.assertIn("10/12 às 14:00", texto)
-        self.assertIn("Tetos automáticos agora · 5 h 40% · semana 68.2%", texto)
-        self.assertIn("leitura velha", texto)
-        self.assertIn("capacidade 50 %", texto)
+        self.assertIn("🕒 16:15 / 10/12 14:00", texto)
+        self.assertIn("🟢 10% 5 horas / 🟢 5% semana", texto)
+        self.assertIn("\n\n<b>Claude 2</b>\n", texto)                 # uma linha em branco entre as contas
+        self.assertIn("⚠️ leitura velha", texto)
+        self.assertIn("🌗 Capacidade 50%", texto)
+        self.assertNotIn("aprovação", texto)
+
+    def test_gestao_mostra_desligada_e_limite_do_dono(self):
+        cfg = catalogo.ler()
+        cfg["contas"]["conta2"]["ligada"] = False
+        catalogo.gravar(cfg)
+        regra = {"restricoes": {"conta1": {"ate": "2030-01-02T07:00:00", "sessao_max": 0.8},
+                                "conta3": {"ate": "2020-01-01T07:00:00", "sessao_max": 0.5}}}
+        with (patch.object(cotas, "leituras", return_value={}), patch.object(admin.CC, "ler", return_value=regra),
+              patch.object(N, "enviar", return_value=50) as enviar):
+            admin.tela(agora=AGORA)
+        texto = enviar.call_args.args[0]
+        self.assertIn("✋ Limite do robô: 80% das 5 horas, até 02/01 07:00", texto)
+        self.assertEqual(1, texto.count("✋"))                          # a regra vencida não aparece
+        self.assertIn("<b>Claude 2</b>\n⚪ sem leitura do uso\n⏸️ Desligada", texto)
+
+    def test_contas_seguidas_viram_faixa(self):
+        self.assertEqual("Claude 1 e 2, Codex 1 a 3, Codex 5, Gemini 2",
+                         admin._nomes_contas(["agy2", "codex3", "codex", "conta2", "codex2", "conta1", "codex5"]))
+        self.assertEqual("nenhuma conta agora", admin._nomes_contas([]))
 
     def test_administrador_pode_observar_ativar_e_reverter_sem_sondar(self):
         with patch.object(cotas, "leituras") as ler, patch.object(N, "editar") as editar:
@@ -141,31 +162,13 @@ class AdminIATests(unittest.TestCase):
             admin.tratar_botao(cb_oferta.removeprefix("gia:"), 50)
             self.assertNotIn("conta1/opus", catalogo.ler()["ofertas_desligadas"])
 
-    def test_aprovar_modelo_novo_poe_oferta_na_camada(self):
+    def test_modelo_descoberto_nao_aparece_para_aprovar(self):
         inv = {"contas": {"agy": {"modelos": ["Gemini 5 Ultra (High)"], "lido_em": AGORA.isoformat()}}}
         descoberta._gravar_atomico(self.base / "estado" / "gestao_ia_inventario.json", inv)
-        h = admin._token("Gemini 5 Ultra (High)")
-        with (
-            patch.object(cotas, "leituras", return_value={}),
-            patch.object(N, "editar", return_value=50) as editar,
-        ):
+        with patch.object(cotas, "leituras", return_value={}), patch.object(N, "editar", return_value=50) as editar:
             admin.tela(50, agora=AGORA)
-            texto = editar.call_args.args[1]
-            self.assertIn("Gemini 5 Ultra (High)", texto)
-            cbs = [b["callback_data"] for linha in editar.call_args.kwargs["botoes"]["inline_keyboard"] for b in linha]
-            self.assertIn(f"gia:apr:{h}", cbs)
-
-            admin.tratar_botao(f"apr:{h}", 50)
-            cbs_cam = [b["callback_data"] for linha in editar.call_args.kwargs["botoes"]["inline_keyboard"] for b in linha]
-            self.assertIn(f"gia:aprl:{h}:ponta", cbs_cam)
-
-            admin.tratar_botao(f"aprl:{h}:ponta", 50)
-
-        cfg = catalogo.ler()
-        chave = next(k for k, m in cfg["modelos"].items() if m["id_cli"] == "Gemini 5 Ultra (High)")
-        self.assertIn(chave, cfg["camadas"]["ponta"])
-        self.assertIn(("agy", chave), catalogo.ofertas(cfg, "minuciosa", inv))
-
+        self.assertNotIn("Gemini 5 Ultra", str(editar.call_args))
+        self.assertNotIn("gia:apr", str(editar.call_args))
 
     def test_ler_uso_agora_chama_atualizar_uso_em_thread(self):
         class ThreadSincrona:

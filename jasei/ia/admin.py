@@ -2,10 +2,8 @@
 from copy import deepcopy
 from datetime import datetime
 import hashlib
-import re
 import threading
 
-from jasei import antigravity as AG
 import sei_tokens
 from jasei import contas_claude as CC
 from jasei import nucleo as N
@@ -18,7 +16,7 @@ _CAMADAS = (
     ("padrao", "💬 Padrão"),
     ("ponta", "🏗️ Ponta"),
 )
-_FAB_LABEL = {"claude": "Claude", "gemini": "Gemini", "codex": "Codex"}
+_USO_DA_CAMADA = {"ponta": "análise detalhada e trabalho difícil", "padrao": "análise geral e dia a dia"}
 
 
 def _eh_admin() -> bool:
@@ -58,61 +56,7 @@ def _gravar_ou_avisar(cfg: dict, msg_id, voltar: str = "gia:ver") -> bool:
         return False
 
 
-def _modelos_novos(cfg: dict) -> list[str]:
-    """2026-12-08 (dono): reúne os modelos descobertos fora do catálogo ainda não ignorados."""
-    ignorados = set(cfg.get("novos_ignorados") or ())
-    conhecidos = {
-        m.get("id_cli")
-        for m in (cfg.get("modelos") or {}).values()
-        if isinstance(m, dict) and m.get("id_cli")
-    }
-    saida = []
-    vistos = set()
-    for id_cli in cfg.get("novos") or ():
-        if isinstance(id_cli, str) and id_cli and id_cli not in conhecidos and id_cli not in ignorados and id_cli not in vistos:
-            vistos.add(id_cli)
-            saida.append(id_cli)
-    inv = descoberta.ler_inventario()
-    for reg in (inv.get("contas") or {}).values():
-        if not isinstance(reg, dict):
-            continue
-        for id_cli in reg.get("modelos") or ():
-            if isinstance(id_cli, str) and id_cli and id_cli not in conhecidos and id_cli not in ignorados and id_cli not in vistos:
-                vistos.add(id_cli)
-                saida.append(id_cli)
-    return saida
-
-
-def _inferir_fabricante(id_cli: str, cfg: dict, inv: dict) -> str:
-    for conta, reg in ((inv or {}).get("contas") or {}).items():
-        if isinstance(reg, dict) and id_cli in (reg.get("modelos") or ()):
-            fab = (cfg.get("contas") or {}).get(conta, {}).get("fabricante")
-            if fab:
-                return fab
-            fab = descoberta._fabricante_conta(conta, cfg)
-            if fab:
-                return fab
-    low = id_cli.lower()
-    if low.startswith("gemini") or "neon" in low or "carbon" in low or "hydrogen" in low:
-        return "gemini"
-    if low.startswith("gpt") or "codex" in low or "astra" in low or "sol" in low:
-        return "codex"
-    return "claude"
-
-
-def _chave_nova(id_cli: str, cfg: dict) -> str:
-    base = re.sub(r"[^a-z0-9]+", "_", id_cli.lower()).strip("_")[:24] or "modelo"
-    chave = base
-    n = 2
-    modelos = cfg.get("modelos") or {}
-    while chave in modelos:
-        chave = f"{base}_{n}"
-        n += 1
-    return chave
-
-
-def _linha_conta(conta: str, dados: dict, leitura: dict | None, agora: datetime,
-                 *, mesma_cota_de: str | None = None) -> list[str]:
+def _linha_conta(conta: str, dados: dict, leitura: dict | None, agora: datetime) -> list[str]:
     rotulo = CC.nome(conta)
     ligada = dados.get("ligada", False)
     cap_pct = float(dados.get("capacidade", 1.0)) * 100
@@ -120,11 +64,7 @@ def _linha_conta(conta: str, dados: dict, leitura: dict | None, agora: datetime,
     if catalogo.em_teste(dados, agora):
         status += " · teste"
     icone = "🟢" if ligada else "⚪"
-    # 2026-12-09 (dono): indica na linha quando a conta compartilha a cota de outra.
-    cabecalho = f"{icone} <b>{N.esc(rotulo)}</b> · {status} · capacidade {cap_pct:.0f} %"
-    if mesma_cota_de:
-        cabecalho += f"\n   Compartilha o limite com {N.esc(CC.nome(mesma_cota_de))}"
-    linhas = [cabecalho]
+    linhas = [f"{icone} <b>{N.esc(rotulo)}</b> · {status} · capacidade {cap_pct:.0f} %"]
 
     if not leitura:
         linhas.append("⚠️ Sem dados de uso. Atualize a leitura.")
@@ -147,77 +87,83 @@ def _linha_conta(conta: str, dados: dict, leitura: dict | None, agora: datetime,
     return linhas
 
 
+def _nomes_contas(contas) -> str:
+    """"Codex 1 a 7, Gemini 2": números seguidos da mesma família viram uma faixa."""
+    faixas = []
+    for nome in (CC.nome(c) for c in sorted(contas, key=sei_tokens.ordem_conta)):
+        familia, _, numero = nome.rpartition(" ")
+        if not familia or not numero.isdigit():
+            faixas.append([nome, None, None])
+        elif faixas and faixas[-1][0] == familia and faixas[-1][2] == int(numero) - 1:
+            faixas[-1][2] += 1
+        else:
+            faixas.append([familia, int(numero), int(numero)])
+    return ", ".join(f if a is None else f"{f} {a}" if a == b else f"{f} {a} {'e' if b == a + 1 else 'a'} {b}"
+                     for f, a, b in faixas) or "nenhuma conta agora"
+
+
+def _avisos_da_conta(cfg, problemas, agora):
+    """O que foge do normal em cada conta. Sem nada diferente, a tela mostra só o uso."""
+    contas, lideres = cfg.get("contas") or {}, {}
+    for c, d in contas.items():
+        lideres.setdefault((d.get("fabricante", ""), catalogo.grupo_cota(cfg, c)), c)
+    regras = CC.ler().get("restricoes") or {}
+
+    def avisos(conta, dados, uso):
+        linhas = []
+        if not dados.get("ligada"):
+            linhas.append("⏸️ Desligada")
+        if catalogo.em_teste(dados, agora):
+            linhas.append("🧪 Em teste")
+        if (capacidade := float(dados.get("capacidade", 1.0))) != 1:
+            linhas.append(f"🌗 Capacidade {capacidade:.0%}")
+        regra = regras.get(conta) or {}
+        ate = cotas._dt_valor(regra.get("ate"))
+        if ate and ate > agora:
+            partes = [f"{regra[campo]:.0%} {nome}" for campo, nome in (("sessao_max", "das 5 horas"), ("semana_max", "da semana"))
+                      if regra.get(campo) is not None] + (["só de noite"] if regra.get("so_noite") else [])
+            linhas.append(f"✋ Limite do robô: {' · '.join(partes)}, até {ate:%d/%m %H:%M}")
+        grupo = catalogo.grupo_cota(cfg, conta)
+        lider = grupo if grupo in contas else lideres.get((dados.get("fabricante", ""), grupo), conta)
+        if lider != conta:
+            linhas.append(f"🔗 Compartilha o limite com {N.esc(CC.nome(lider))}")
+        if conta in problemas:
+            linhas.append(f"⛔ {N.esc(saude.motivo_descarte(problemas[conta]))}")
+        if uso and not uso.get("valida"):
+            linhas.append(f"⚠️ {N.esc(uso.get('motivo') or 'leitura inválida')}")
+        return linhas
+    return avisos
+
+
 def tela(msg_id=None, *, agora=None) -> None:
-    """Painel principal do administrador (/ia)."""
+    """Painel principal do administrador (/ia), com o mesmo bloco por conta da Situação (26/12/2026, dono)."""
+    from jasei import cota_claude as Q
+
     if not _eh_admin():
         US.avisar_bloqueio()
         return
-    agora_dt = agora or datetime.now()
-    cfg = catalogo.ler_piloto()
+    agora = agora or datetime.now()
+    cfg, problemas = catalogo.ler_piloto(), saude.problemas()
+    linhas = ["🎠 <b>Gestão das IAs</b>", "", "<i>🟢 0 a 49% · 🟡 50 a 89% · 🔴 90% ou mais</i>",
+              "<i>🕒 hora em que as 5 horas viram / quando a semana vira</i>", "",
+              *Q.linhas_uso_por_conta(agora, _avisos_da_conta(cfg, problemas, agora))]
     inv = descoberta.ler_inventario()
-    leituras = cotas.leituras(agora_dt)
-    problemas = saude.problemas()
-
-    contas_cfg = cfg.get("contas") or {}
-    lideres_cota = {}
-    for c, d_c in contas_cfg.items():
-        if isinstance(d_c, dict):
-            lideres_cota.setdefault((d_c.get("fabricante", ""), catalogo.grupo_cota(cfg, c)), c)
-
-    linhas = ["🎠 <b>Gestão das IAs</b>", "", *consultas.resumo(agora_dt), ""]
-    familia = None
-    for conta, dados in sorted(contas_cfg.items(), key=lambda par: sei_tokens.ordem_conta(par[0])):
-        if isinstance(dados, dict):
-            if familia is not None and familia != dados.get("fabricante"):
-                linhas.append("")
-            familia = dados.get("fabricante")
-            grupo = catalogo.grupo_cota(cfg, conta)
-            lider = lideres_cota.get((dados.get("fabricante", ""), grupo), conta)
-            ref = grupo if (grupo in contas_cfg and grupo != conta) else (lider if lider != conta else None)
-            linhas.extend(_linha_conta(conta, dados, leituras.get(conta), agora_dt, mesma_cota_de=ref))
-            if conta in problemas:
-                linhas.append(f"   ⛔ {N.esc(saude.motivo_descarte(problemas[conta]))}")
-
-    linhas.append("")
-    linhas.append("<b>Camadas</b>")
-    for camada, titulo in _CAMADAS:
-        modelos = (cfg.get("camadas") or {}).get(camada) or []
-        ofertas = list(catalogo._ofertas_da_camada(cfg, camada, inv, agora=agora_dt))
-        por_modelo: dict[str, list[str]] = {m: [] for m in modelos}
-        for c, m in ofertas:
-            if c not in problemas:
-                por_modelo.setdefault(m, []).append(c)
-        linhas.append(titulo)
-        if not modelos:
-            linhas.append("   (sem modelos)")
-        else:
-            for m in modelos:
-                contas_m = ", ".join(CC.nome(c) for c in sorted(por_modelo.get(m) or (), key=sei_tokens.ordem_conta)) or "nenhuma conta"
-                linhas.append(f"   • {N.esc(m)}: {N.esc(contas_m)}")
-
-    novos = _modelos_novos(cfg)
-    botoes = [
+    for camada, titulo in reversed(_CAMADAS):
+        por_modelo = {m: [] for m in (cfg.get("camadas") or {}).get(camada) or []}
+        for conta, modelo in catalogo._ofertas_da_camada(cfg, camada, inv, agora=agora):
+            if conta not in problemas:
+                por_modelo.setdefault(modelo, []).append(conta)
+        linhas += ["", f"<b>{titulo}</b> · {_USO_DA_CAMADA[camada]}"]
+        for modelo, contas in por_modelo.items():
+            dados = (cfg.get("modelos") or {}).get(modelo) or {}
+            nome = dados.get("id_cli") or modelo
+            linhas.append(f"• {N.esc(nome.capitalize() if dados.get('fabricante') == 'claude' else nome)}: {N.esc(_nomes_contas(contas))}")
+    linhas.append(f"\n<i>Atualizado em {agora:%d/%m/%Y às %H:%M}</i>")
+    _mostrar(msg_id, "\n".join(linhas), [
+        [N.b("🔄 Ler uso agora", "gia:ler"), N.b("➕ Conta nova", "gia:nc:ini")],
         [N.b("🏗️ Ponta", "gia:cam:ponta"), N.b("💬 Padrão", "gia:cam:padrao")],
-    ]
-    if novos:
-        linhas.append("")
-        linhas.append("<b>Modelos novos esperando aprovação</b>")
-        for id_cli in novos:
-            linhas.append(f"   • <code>{N.esc(id_cli)}</code>")
-            h = _token(id_cli)
-            curto = id_cli if len(id_cli) <= 10 else id_cli[:9] + "…"
-            botoes.append([N.b(f"✅ Aprovar {curto}", f"gia:apr:{h}"), N.b("✖️ Ignorar", f"gia:ign:{h}")])
-
-    linhas += ["", "➕ Conta nova · faça o login no terminal e escolha a conta aqui."]
-    if N.LEITURA_USO_MIN:
-        linhas.append(f"🔄 Atualizo o uso a cada {N.LEITURA_USO_MIN} min. Para antecipar, toque em Ler uso agora.")
-    else:
-        linhas.append("🔄 Para atualizar o uso, toque em Ler uso agora.")
-
-    botoes.append([N.b("🔄 Ler uso agora", "gia:ler"), N.b("➕ Conta nova", "gia:nc:ini")])
-    botoes.append([N.b("📊 Consultas da fila", "gia:sondas"), N.b("📥 Caixa", "go:caixa")])
-    botoes.append([N.b("◀️ Admin", "aj:admin"), N.b("🏠 Início", "aj:inicio")])
-    _mostrar(msg_id, "\n".join(linhas), botoes)
+        [N.b("📊 Consultas da fila", "gia:sondas")],
+        [N.b("◀️ Admin", "aj:admin"), N.b("🏠 Início", "aj:inicio")]])
 
 
 def _tela_camada(camada: str, msg_id) -> None:
@@ -291,27 +237,6 @@ def _tela_camadas_modelo(h_modelo: str, msg_id) -> None:
     _mostrar(msg_id, "\n".join(linhas), botoes)
 
 
-def _tela_aprovar_novo(h_novo: str, msg_id) -> None:
-    cfg = catalogo.ler()
-    inv = descoberta.ler_inventario()
-    id_cli = next((m for m in _modelos_novos(cfg) if _token(m) == h_novo), None)
-    if not id_cli:
-        tela(msg_id)
-        return
-    fab = _inferir_fabricante(id_cli, cfg, inv)
-    texto = (
-        "🆕 <b>Aprovar modelo novo</b>\n\n"
-        f"Modelo: <code>{N.esc(id_cli)}</code>\n"
-        f"Fabricante: {_FAB_LABEL.get(fab, fab)}\n\n"
-        "Em qual camada deseja incluir?"
-    )
-    botoes = [
-        [N.b("🏗️ Ponta", f"gia:aprl:{h_novo}:ponta"), N.b("💬 Padrão", f"gia:aprl:{h_novo}:padrao")],
-        [N.b("◀️ Voltar", "gia:ver")],
-    ]
-    _mostrar(msg_id, texto, botoes)
-
-
 def _alternar_oferta(camada: str, h_oferta: str, msg_id) -> None:
     cfg = deepcopy(catalogo.ler())
     desligadas = list(cfg.get("ofertas_desligadas") or [])
@@ -356,53 +281,6 @@ def _alternar_modelo_na_camada(camada: str, h_modelo: str, msg_id, *, voltar_par
             _tela_camadas_modelo(h_modelo, msg_id)
         else:
             _tela_modelos_camada(camada, msg_id)
-
-
-def _aprovar_novo_em_camada(h_novo: str, camada: str, msg_id) -> None:
-    cfg = deepcopy(catalogo.ler())
-    inv = descoberta.ler_inventario()
-    id_cli = next((m for m in _modelos_novos(cfg) if _token(m) == h_novo), None)
-    if not id_cli or camada not in (cfg.get("camadas") or {}):
-        tela(msg_id)
-        return
-    fab = _inferir_fabricante(id_cli, cfg, inv)
-    chave = _chave_nova(id_cli, cfg)
-    entry = {"fabricante": fab, "id_cli": id_cli, "ligado": True}
-    if fab == "gemini":
-        entry["grupo"] = AG.grupo_uso_modelo(id_cli)
-    cfg["modelos"][chave] = entry
-    if chave not in cfg["camadas"][camada]:
-        cfg["camadas"][camada].append(chave)
-    # 2026-12-22 (auditoria): inclui o modelo aprovado nas listas explícitas das contas que o anunciaram.
-    contas_inv = (inv or {}).get("contas") or {}
-    for conta, dados_c in (cfg.get("contas") or {}).items():
-        if not isinstance(dados_c, dict) or dados_c.get("fabricante") != fab:
-            continue
-        modelos_c = dados_c.get("modelos")
-        reg_inv = contas_inv.get(conta) if isinstance(contas_inv, dict) else None
-        ids_inv = reg_inv.get("modelos") if isinstance(reg_inv, dict) else None
-        if isinstance(modelos_c, list) and isinstance(ids_inv, list) and id_cli in ids_inv and chave not in modelos_c:
-            modelos_c.append(chave)
-    cfg["novos"] = [x for x in (cfg.get("novos") or []) if x != id_cli]
-    if "novos_ignorados" in cfg:
-        cfg["novos_ignorados"] = [x for x in cfg["novos_ignorados"] if x != id_cli]
-    if _gravar_ou_avisar(cfg, msg_id):
-        tela(msg_id)
-
-
-def _ignorar_novo(h_novo: str, msg_id) -> None:
-    cfg = deepcopy(catalogo.ler())
-    id_cli = next((m for m in _modelos_novos(cfg) if _token(m) == h_novo), None)
-    if not id_cli:
-        tela(msg_id)
-        return
-    ignorados = list(cfg.get("novos_ignorados") or [])
-    if id_cli not in ignorados:
-        ignorados.append(id_cli)
-    cfg["novos_ignorados"] = ignorados
-    cfg["novos"] = [x for x in (cfg.get("novos") or []) if x != id_cli]
-    if _gravar_ou_avisar(cfg, msg_id):
-        tela(msg_id)
 
 
 def _ler_uso_agora(msg_id) -> None:
@@ -480,16 +358,6 @@ def tratar_botao(resto: str, msg_id) -> None:
     if acao == "mc":
         h_modelo, _, camada = valor.partition(":")
         _alternar_modelo_na_camada(camada, h_modelo, msg_id, voltar_para="mod")
-        return
-    if acao == "apr":
-        _tela_aprovar_novo(valor, msg_id)
-        return
-    if acao == "aprl":
-        h_novo, _, camada = valor.partition(":")
-        _aprovar_novo_em_camada(h_novo, camada, msg_id)
-        return
-    if acao == "ign":
-        _ignorar_novo(valor, msg_id)
         return
     if acao == "ler":
         _ler_uso_agora(msg_id)

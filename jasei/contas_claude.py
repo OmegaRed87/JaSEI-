@@ -5,7 +5,6 @@ import re
 import sei_tokens
 import threading
 import sys
-import time
 from datetime import datetime, timedelta
 from pathlib import Path
 
@@ -14,7 +13,6 @@ import jasei.nucleo as N  # noqa: E402,F401
 
 TRAVA = threading.RLock()
 PADRAO = [("conta1", "~/.claude"), ("conta2", "~/.claude-conta2"), ("conta3", "~/.claude-conta3")]
-LENDO = threading.Lock()
 TRAVA_AVISO_IA = threading.Lock()
 
 
@@ -525,65 +523,3 @@ def ligado(pid, d=None):
 def _slots(d):
     """2026-12-04.3 (dono): todas as contas de IA em slots iguais, na ordem: as do Claude e depois as do agy."""
     return [p["id"] for p in d["perfis"]] + list(AG.CONTAS)
-
-
-def tela(msg_id=None):
-    from jasei import usuarios as US
-    from jasei.ia import admin, catalogo, cotas
-
-    if US.nivel_de(N.chat_atual()) != "admin":
-        US.avisar_bloqueio()
-        return
-    agora = datetime.now()
-    cfg = catalogo.ler_piloto()
-    leituras = cotas.leituras(agora)
-    linhas = ["📊 <b>Contas de IA</b>", ""]
-    registro = ler()
-    for pid, dados in cfg["contas"].items():
-        linhas.extend(admin._linha_conta(pid, dados, leituras.get(pid), agora))
-        identidade_atual = (_identidade_slot(pid, registro) if pid in AG.CONTAS else identidade(pid)) or {}
-        if identidade_atual.get("email"):
-            linhas.append("   Login " + N.esc(identidade_atual["email"]))
-    botoes = [
-        [N.b("🔄 Ler uso", "ccl:ler"), N.b("Gerenciar IAs", "gia:ver")],
-        [N.b("➕ Cadastrar conta", "gia:nc:ini"), N.b("🔑 Login no claude.ai", "go:claude_login")],
-        [N.b("🔑 Entrar pela tela", "go:claude_deck"), N.b("🏠 Início", "aj:inicio")],
-    ]
-    teclado = {"inline_keyboard": botoes}
-    if msg_id:
-        N.editar(msg_id, "\n".join(linhas), html=True, botoes=teclado)
-    else:
-        N.enviar("\n".join(linhas), html=True, botoes=teclado)
-
-
-def ler_todas(msg_id=None, notificar=True):
-    """Lê o uso de todas as contas numa thread (uma chamada mínima por conta). Com notificar=True, avisa e mostra o
-    quadro ao administrador; False roda em silêncio. False se já há uma leitura em curso."""
-    if not LENDO.acquire(blocking=False):        # dois pedidos seguidos: uma leitura só
-        return False
-
-    def _todas():
-        try:
-            for p in ler()["perfis"]:
-                _atualizar_conta(p["id"], datetime.now(), manual=notificar)
-            atualizar_gemini(todas=notificar, manual=notificar)
-            if notificar:
-                N.ATUAL.chat = N.CHAT_ID
-                tela(msg_id)
-        except Exception as e:
-            N.evento("erro", onde="contas_claude.ler_todas", erro=repr(e)[:200])
-        finally:
-            LENDO.release()
-    if notificar:
-        N.enviar("⏳ Lendo o uso das contas. Leva alguns minutos.", chat=N.CHAT_ID)
-    threading.Thread(target=_todas, daemon=True).start()
-    return True
-
-
-def tratar_botao(resto, msg_id):
-    acao = resto.partition(":")[0]
-    if acao == "ler":
-        if not ler_todas(msg_id):
-            N.enviar("⏳ Já estou lendo o uso das contas.")
-        return
-    tela(msg_id)

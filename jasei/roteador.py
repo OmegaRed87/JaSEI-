@@ -301,9 +301,6 @@ def tratar(msg):
     if comando == "/usuarios":
         US.cmd_usuarios()
         return
-    if comando == "/contas":
-        CC.tela()
-        return
     if comando == "/ia":
         IA_ADM.tela()
         return
@@ -522,12 +519,6 @@ def tratar_botao(cq):
         return
     if acao == "pg":                             # 🏛️ painel do gestor (administrador)
         US.tratar_botao_painel(resto, msg_id)
-        return
-    if dado == "go:contas_claude":
-        CC.tela(msg_id)
-        return
-    if acao == "ccl":
-        CC.tratar_botao(resto, msg_id)
         return
     if acao == "gia":
         IA_ADM.tratar_botao(resto, msg_id)

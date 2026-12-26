@@ -329,19 +329,6 @@ class AuditoriaLote11(unittest.TestCase):
         self.assertIn("conta1/opus", depois["ofertas_desligadas"])
         self.assertIn("conta4", depois["contas"])
 
-    def test_11_10_modelo_aprovado_entra_na_lista_explicita_da_conta_que_o_anunciou(self):
-        self._cadastrar("agy3", modelos=["Gemini Hydrogen (High)"])
-        nome = "Gemini 5 Ultra (High)"
-        inv = DE.atualizar_inventario(listar=lambda c: ["Gemini Neon (High)"] + ([nome] if c == "agy3" else []))
-        admin.tela(77, agora=AGORA)
-        token = admin._token(nome)
-        self._clicar("apr:" + token)
-        self._clicar(f"aprl:{token}:ponta")
-        cfg = C.ler()
-        chave = next(k for k, m in cfg["modelos"].items() if m["id_cli"] == nome)
-        self.assertIn(chave, cfg["contas"]["agy3"]["modelos"])
-        self.assertEqual([c for c, m in C.ofertas(cfg, "minuciosa", inv) if m == chave], ["agy3"])
-
     def test_11_11_recomecar_descarta_pergunta_pendente_antiga(self):
         class Relogio(datetime):
             hora = datetime.now().replace(hour=10, minute=0, second=0, microsecond=0)

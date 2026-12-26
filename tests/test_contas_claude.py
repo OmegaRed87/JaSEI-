@@ -154,50 +154,13 @@ class AvisoIATests(_Base):
 
 
 class BotoesTests(_Base):
-    def test_tela_contas_mostra_login_da_conta1_pelo_perfil_claude(self):
-        (self.casa / ".claude.json").write_text(json.dumps(
-            {"oauthAccount": {"emailAddress": "conta1@exemplo.test"}}))
-        with (patch.object(US, "nivel_de", return_value="admin"),
-              patch.object(catalogo, "ler_piloto", return_value=deepcopy(catalogo.PADRAO)),
-              patch.object(CC, "_identidade_slot", wraps=CC._identidade_slot) as externa,
-              patch.object(RT, "avisar_rotina_em_curso"),
-              patch.object(RO.PJ, "sair"),
-              patch.object(CC.N, "api"),
-              patch.object(CC.N, "registrar"),
-              patch.object(CC.N, "ATUAL", new=SimpleNamespace()),
-              patch.object(CC.N, "editar") as editar):
-            RO.tratar_botao({"id": "1", "data": "go:contas_claude",
-                             "message": {"message_id": 123, "chat": {"id": CC.N.CHAT_ID}}})
-        self.assertTrue(all(c.args[0] in CC.AG.CONTAS for c in externa.call_args_list))
-        editar.assert_called_once()
-        self.assertIn("conta1@exemplo.test", editar.call_args.args[1])
-        self.assertIn("inline_keyboard", editar.call_args.kwargs["botoes"])
-
-    def test_ccl_so_do_administrador(self):
-        self.assertFalse(US.permitido("servidor", botao="ccl:ler"))
-        self.assertFalse(US.permitido("gerente", botao="go:contas_claude"))
-        self.assertFalse(US.permitido("diretor", comando="/contas"))
-        self.assertTrue(US.permitido("admin", botao="ccl:ler"))
-
+    def test_modo_anterior_saiu_do_menu(self):
+        from jasei import menu
+        self.assertNotIn("go:contas_claude", Path(menu.__file__).read_text(encoding="utf-8"))
+        self.assertFalse(hasattr(CC, "tela"))
+        self.assertFalse(US.permitido("gerente", botao="gia:ver"))
+        self.assertTrue(US.permitido("admin", botao="gia:ver"))
 
 
 if __name__ == "__main__":
     unittest.main()
-
-
-
-
-
-
-class PedidosDoDono26_11Tests(_Base):
-    """Dono, 26/11: ler o uso de todas as contas a cada troca; Aprofundar todas troca só pelo limite real."""
-
-
-
-    def test_ler_todas_uma_por_vez(self):
-        CC.LENDO.acquire()
-        try:
-            with patch.object(CC.N, "enviar"):
-                self.assertFalse(CC.ler_todas())
-        finally:
-            CC.LENDO.release()

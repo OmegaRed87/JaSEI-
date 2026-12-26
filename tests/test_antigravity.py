@@ -264,16 +264,6 @@ class RodizioTests(unittest.TestCase):
         self.assertEqual(usos["Claude and GPT models"]["semana_pct"], 0.25)
 
 
-    def test_ler_todas_consulta_seis_contas(self):
-        with patch.object(CC.threading, "Thread", side_effect=lambda target, **_kw: Mock(start=target)), \
-                patch.object(N, "ATUAL"), patch.object(N, "enviar"), patch.object(CC, "tela"), \
-                patch.object(CC, "ler_uso") as claude, patch.object(AG, "ler_uso") as gemini, \
-                patch.object(AG, "identidade", return_value={"email": "x@example.test"}):
-            self.assertTrue(CC.ler_todas())
-        self.assertEqual([c.args[0] for c in claude.call_args_list], ["conta1", "conta2", "conta3"])
-        self.assertEqual([c.args[0] for c in gemini.call_args_list], ["agy", "agy2", "codex", "codex2"])
-
-
 class AreaTests(unittest.TestCase):
     def setUp(self):
         temp = tempfile.TemporaryDirectory()

@@ -1339,8 +1339,7 @@ def cmd_cota(texto=""):
         return
     linhas = ["📊 <b>Tetos automáticos por conta</b>", *linhas_tetos_por_conta()]
     N.enviar("\n".join(linhas), html=True,
-             botoes={"inline_keyboard": [[N.b("🎠 Gestão das IAs", "gia:ver"),
-                                          N.b("📊 Contas", "go:contas_claude")]]})
+             botoes={"inline_keyboard": [[N.b("🎠 Gestão das IAs", "gia:ver")]]})
 
 
 def linhas_tetos_por_conta(agora=None):
@@ -1353,28 +1352,30 @@ def linhas_tetos_por_conta(agora=None):
             for linha in admin._linha_conta(pid, dados, leituras.get(pid), agora)]
 
 
-def linhas_uso_por_conta(agora=None):
-    """24/12/2026 (dono): na Situação, o uso de cada conta ligada e quando cada limite vira."""
+def linhas_uso_por_conta(agora=None, avisos=None):
+    """24/12/2026 (dono): na Situação, o uso de cada conta ligada e quando cada limite vira. Com avisos(conta, dados, uso),
+    a Gestão das IAs mostra também as desligadas e o que cada conta tem de diferente."""
     from jasei.ia import catalogo, cotas
 
     agora = agora or datetime.now()
     cfg, leituras, linhas = catalogo.ler_piloto(), cotas.leituras(agora), []
     for pid, dados in sorted(cfg["contas"].items(), key=lambda par: sei_tokens.ordem_conta(par[0])):
-        if not dados.get("ligada"):
+        if not dados.get("ligada") and not avisos:
             continue
         if linhas:
             linhas.append("")
         uso, nome = leituras.get(pid) or {}, N.esc(CC.nome(pid))
+        extras = avisos(pid, dados, uso) if avisos else []
         janela, semana = uso.get("janela"), uso.get("semana")
         if janela is None or semana is None:
-            linhas += [f"<b>{nome}</b>", "⚪ sem leitura do uso"]
+            linhas += [f"<b>{nome}</b>", "⚪ sem leitura do uso", *extras]
             continue
         em_5h, na_semana = (f"{'🔴' if p >= 90 else '🟡' if p >= 50 else '🟢'} {p}%"
                             for p in (round(janela * 100), round(semana * 100)))
         vira_5h, vira_semana = uso.get("janela_vira"), uso.get("semana_vira")
         linhas += [f"<b>{nome}</b>", f"{em_5h} 5 horas / {na_semana} semana",
                    f"🕒 {f'{vira_5h:%H:%M}' if vira_5h and vira_5h > agora else '--:--'} / "
-                   f"{f'{vira_semana:%d/%m %H:%M}' if vira_semana else '--'}"]
+                   f"{f'{vira_semana:%d/%m %H:%M}' if vira_semana else '--'}", *extras]
     return linhas
 
 

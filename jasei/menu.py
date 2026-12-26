@@ -183,8 +183,8 @@ MENUS = {
     "admin": ("🔒 <b>Administração</b>\n\nGerencie o acesso e acompanhe o trabalho.",
               [[N.b("👤 Usuários", "go:usuarios"), N.b("📊 Relatórios", "rl:tela")],
                [N.b("📊 Desempenho", "aj:desempenho"), N.b("🔎 Revisões", "go:revisoes")],
-               [N.b("🧠 Modo anterior", "go:contas_claude"), N.b("🎠 Gestão das IAs", "gia:ver")],
-               [N.b("🌙 Rotina da noite", "go:rotina"), N.b("🔒 Sistema", "aj:sistema")],
+               [N.b("🎠 Gestão das IAs", "gia:ver"), N.b("🌙 Rotina da noite", "go:rotina")],
+               [N.b("🔒 Sistema", "aj:sistema")],
                [N.b("🛑 Parar TUDO", "ks:pedir")],
                [N.b("🏠 Início", "aj:inicio")]]),
     "sistema": ("🔒 <b>Sistema</b>\n\nGerencie o navegador, os acessos e as regras de uso.",
@@ -947,7 +947,7 @@ MENU = [("caixa", "Painel e lista da caixa"), ("pendencias", "Pendências: prazo
         ("log", "Registro do funcionamento (administrador)"),
         ("acompanhar", "Acompanhamento processual (administrador)"), ("cota", "Tetos por conta de IA (administrador)"),
         ("arvore", "Situação dos documentos na árvore do SEI (administrador)"),
-        ("usuarios", "Usuários e convites (administrador)"), ("contas", "Contas de IA (administrador)"),
+        ("usuarios", "Usuários e convites (administrador)"),
         ("ia", "Limites, modelos e cadastro de contas (administrador)")]
 
 
