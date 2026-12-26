@@ -64,7 +64,7 @@ class MigracaoECatalogoTests(BaseF4Tests):
                         "ponta": ["opus", "extra", "carbon"]},
             "tarefas": {"revisao": "ponta", "triagem": "ponta", "minuciosa": "padrao", "customizada": "ponta",
                         "analise": "dia", "customizada_antiga": "complexa"},
-            "contas": {"codex6": {"fabricante": "codex", "ligada": False, "capacidade": 0.8}},
+            "contas": {"codex6": {"fabricante": "codex", "ligada": False}},
             "modelos": {"extra": {"fabricante": "codex", "id_cli": "extra", "ligado": True},
                         "astra": {"ligado": False}},
             "ofertas_desligadas": ["codex/terra"], "novos_ignorados": ["outro"],
@@ -133,7 +133,7 @@ class MigracaoECatalogoTests(BaseF4Tests):
         for campo in ("modo", "ofertas_desligadas", "novos", "novos_ignorados"):
             self.assertEqual(lido[campo], antigo[campo])
         self.assertFalse(lido["contas"]["agy2"]["ligada"])
-        self.assertEqual(lido["contas"]["agy2"]["capacidade"], 1.5)
+        self.assertNotIn("capacidade", lido["contas"]["agy2"])          # ajuste à mão retirado em 26/12
         self.assertEqual(catalogo.camada_da_tarefa(lido, "analise_economica"), "padrao")
         self.assertEqual(catalogo.camada_da_tarefa(lido, "plano"), "ponta")
         lido["tetos"].pop("lote_dia", None)
@@ -403,9 +403,9 @@ class GrupoCotaTests(BaseF4Tests):
 
 class PorteHistoricoTests(BaseF4Tests):
     def test_gg_preve_mais_que_p_e_calibra_por_faixa_com_fallback(self):
-        p = historico.custo_previsto("opus", "minuciosa", "conta1", 1.0, agora=AGORA,
+        p = historico.custo_previsto("opus", "minuciosa", "conta1", agora=AGORA,
                                      tamanho={"arquivos": 10, "bytes": 1000, "paginas": 50})
-        gg = historico.custo_previsto("opus", "minuciosa", "conta1", 1.0, agora=AGORA,
+        gg = historico.custo_previsto("opus", "minuciosa", "conta1", agora=AGORA,
                                       tamanho={"arquivos": 250, "bytes": 50_000_000, "paginas": 1200})
         self.assertGreater(gg["janela"], p["janela"])
         self.assertGreater(gg["semana"], p["semana"])
@@ -413,9 +413,9 @@ class PorteHistoricoTests(BaseF4Tests):
         self.assertEqual(gg["janela"], 0.9)  # 0.19 * 6 = 1.14 -> teto 0.9
 
         # Fallback por bytes quando arquivos falta.
-        gg_bytes = historico.custo_previsto("sonnet", "analise", "conta1", 1.0, agora=AGORA,
+        gg_bytes = historico.custo_previsto("sonnet", "analise", "conta1", agora=AGORA,
                                             tamanho={"bytes": 150 * 1024 * 1024})
-        p_bytes = historico.custo_previsto("sonnet", "analise", "conta1", 1.0, agora=AGORA,
+        p_bytes = historico.custo_previsto("sonnet", "analise", "conta1", agora=AGORA,
                                            tamanho={"bytes": 1024 * 1024})
         self.assertGreater(gg_bytes["janela"], p_bytes["janela"])
 
@@ -423,28 +423,28 @@ class PorteHistoricoTests(BaseF4Tests):
         for i in range(6):
             historico.registrar({
                 "t": (AGORA - timedelta(hours=2, minutes=i)).isoformat(),
-                "modelo": "sonnet", "tarefa": "analise", "conta": "conta1", "capacidade": 1.0,
+                "modelo": "sonnet", "tarefa": "analise", "conta": "conta1",
                 "resultado": "ok",
                 "antes": {"janela": 0.10, "semana": 0.10},
                 "depois": {"janela": 0.12, "semana": 0.11},
             })
         # Sem amostras na faixa M, usa as medições do mesmo modelo e tarefa.
-        m_sem_amostra = historico.custo_previsto("sonnet", "analise", "conta1", 1.0,
+        m_sem_amostra = historico.custo_previsto("sonnet", "analise", "conta1",
                                                  agora=AGORA, tamanho={"arquivos": 50})
         self.assertEqual(m_sem_amostra["janela"], 0.05)
-        geral = historico.custo_previsto("sonnet", "analise", "conta1", 1.0, agora=AGORA)
+        geral = historico.custo_previsto("sonnet", "analise", "conta1", agora=AGORA)
         self.assertEqual(geral["janela"], 0.025)
 
         # Com medições na faixa M, ela ganha precedência.
         for i in range(5):
             historico.registrar({
                 "t": (AGORA - timedelta(hours=1, minutes=i)).isoformat(),
-                "modelo": "sonnet", "tarefa": "analise", "conta": "conta1", "capacidade": 1.0,
+                "modelo": "sonnet", "tarefa": "analise", "conta": "conta1",
                 "tamanho": {"arquivos": 40}, "resultado": "ok",
                 "antes": {"janela": 0.10, "semana": 0.10},
                 "depois": {"janela": 0.25, "semana": 0.13},  # delta 0.15 × 1.25
             })
-        m_aprendido = historico.custo_previsto("sonnet", "analise", "conta1", 1.0,
+        m_aprendido = historico.custo_previsto("sonnet", "analise", "conta1",
                                                agora=AGORA, tamanho={"arquivos": 45})
         self.assertEqual(m_aprendido["janela"], 0.1875)
 
@@ -453,19 +453,19 @@ class PorteHistoricoTests(BaseF4Tests):
         for i in range(6):
             historico.registrar({
                 "t": (AGORA - timedelta(minutes=20 + i)).isoformat(),
-                "modelo": "sonnet", "tarefa": "analise", "conta": "conta1", "capacidade": 1.0,
+                "modelo": "sonnet", "tarefa": "analise", "conta": "conta1",
                 "faixa": "M", "concorrente": True, "resultado": "ok",
                 "antes": {"janela": 0.10, "semana": 0.10},
                 "depois": {"janela": 0.50, "semana": 0.20},
             })
             historico.registrar({
                 "t": (AGORA - timedelta(minutes=10 + i)).isoformat(),
-                "modelo": "sonnet", "tarefa": "analise", "conta": "conta1", "capacidade": 1.0,
+                "modelo": "sonnet", "tarefa": "analise", "conta": "conta1",
                 "faixa": "M", "virada": True, "resultado": "ok",
                 "antes": {"janela": 0.10, "semana": 0.10},
                 "depois": {"janela": 0.50, "semana": 0.20},
             })
-        prev = historico.custo_previsto("sonnet", "analise", "conta1", 1.0,
+        prev = historico.custo_previsto("sonnet", "analise", "conta1",
                                         agora=AGORA, tamanho={"arquivos": 40})
         self.assertEqual(prev["janela"], 0.08)
 

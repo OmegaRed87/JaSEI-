@@ -112,7 +112,7 @@ class AdminIATests(unittest.TestCase):
         self.assertIn("🟢 10% 5 horas / 🟢 5% semana", texto)
         self.assertIn("\n\n<b>Claude 2</b>\n", texto)                 # uma linha em branco entre as contas
         self.assertIn("⚠️ leitura velha", texto)
-        self.assertIn("🌗 Capacidade 50%", texto)
+        self.assertNotIn("apacidade", texto)
         self.assertNotIn("aprovação", texto)
 
     def test_gestao_mostra_desligada_e_limite_do_dono(self):

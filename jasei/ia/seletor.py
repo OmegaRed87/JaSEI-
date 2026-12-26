@@ -59,7 +59,7 @@ def _proxima_virada(leitura, agora, adicional, interativo, *, dados_conta, bloqu
     return None
 
 
-def _chave(leitura, agora, tetos, folgas, uso_proporcional):
+def _chave(leitura, agora, tetos, folgas, uso):
     virada = leitura["semana_vira"]
     if virada is not None and virada <= agora:
         virada = None
@@ -68,7 +68,7 @@ def _chave(leitura, agora, tetos, folgas, uso_proporcional):
         "teto_janela": min(tetos["janela"], cotas.LIMITE_REAL),
         "usado": leitura["semana"], "virada": virada,
     }, agora)
-    return (not tetos["reta"], prazo, virada or datetime.max, -min(folgas.values()), uso_proporcional)
+    return (not tetos["reta"], prazo, virada or datetime.max, -min(folgas.values()), uso)
 
 
 def _esforco(dados_modelo, tarefa):
@@ -158,8 +158,7 @@ def escolher(tarefa, *, interativo, agora, cfg, leituras, inventario, custo,
                 bloqueadas.append((leitura, adicional, dados_conta, None))
                 continue
 
-            uso_proporcional = uso_recente.get(conta, 0) / dados_conta["capacidade"]
-            chave = _chave(leitura, agora, limite, folgas, uso_proporcional)
+            chave = _chave(leitura, agora, limite, folgas, uso_recente.get(conta, 0))
             if queima_diurna:
                 chave = (leitura["semana_vira"], *chave)
             aprovadas.append((chave, conta, modelo, chave_g))

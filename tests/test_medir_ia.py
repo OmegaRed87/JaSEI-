@@ -9,7 +9,7 @@ from ferramentas import medir_ia as M
 
 def uso(**campos):
     return dict({"t": "2026-12-20T09:00:00", "tarefa": "triagem", "modelo": "modelo", "conta": "teste",
-                 "capacidade": 0.5, "faixa": "M", "resultado": "ok", "virada": False, "concorrente": False,
+                 "faixa": "M", "resultado": "ok", "virada": False, "concorrente": False,
                  "antes": {"janela": .25, "semana": .51}, "depois": {"janela": .27, "semana": .51},
                  "custo_previsto": {"janela": .01, "semana": .005},
                  "viradas_previstas": {"janela": "2026-12-20T10:00:00", "semana": "2026-12-21T14:00:00"}},
@@ -31,7 +31,7 @@ class Consumo(unittest.TestCase):
         self.assertEqual(len(grupos), 8)
         self.assertEqual(totais["janela_sem_virada"], 1)
         self.assertEqual(totais["semana_sem_virada"], 1)
-        self.assertIn(["janela", "teste", "2026-12-20T10:00", "triagem", "modelo", "M", "0.5"],
+        self.assertIn(["janela", "teste", "2026-12-20T10:00", "triagem", "modelo", "M"],
                       [g["grupo"] for g in grupos])
 
     def test_operacao_p95_espera_e_consultas_por_entrega(self):

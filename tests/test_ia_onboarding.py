@@ -163,8 +163,8 @@ class OnboardingTests(unittest.TestCase):
             onboarding.tratar_botao("esc:0", 77)  # seleciona agy3
             onboarding.tratar_botao("ok1", 77)    # passo 2 (cota)
             onboarding.tratar_botao("p3", 77)     # passo 3 (modelos)
-            onboarding.tratar_botao("p4a", 77)    # passo 4A (capacidade)
-            onboarding.tratar_botao("cap:0.5", 77)  # metade -> passo 4B modelo 1
+            onboarding.tratar_botao("p4a", 77)    # passo 4A (copiar ou ajustar)
+            onboarding.tratar_botao("p4b", 77)    # passo 4B modelo 1
             onboarding.tratar_botao("mp:0", 77)   # confirma modelo 1 -> 2
             onboarding.tratar_botao("mp:1", 77)   # confirma modelo 2 -> 3
             onboarding.tratar_botao("mp:2", 77)   # confirma modelo 3 -> passo 5
@@ -174,7 +174,7 @@ class OnboardingTests(unittest.TestCase):
         cfg_salvo = catalogo.ler()
         self.assertIn("agy3", cfg_salvo["contas"])
         self.assertEqual("gemini", cfg_salvo["contas"]["agy3"]["fabricante"])
-        self.assertEqual(0.5, cfg_salvo["contas"]["agy3"]["capacidade"])
+        self.assertNotIn("capacidade", cfg_salvo["contas"]["agy3"])
         self.assertEqual(["hydrogen", "neon", "carbon"], cfg_salvo["contas"]["agy3"]["modelos"])
         self.assertIn("teste_ate", cfg_salvo["contas"]["agy3"])
         self.assertIn("agy3", perfis.ler()["contas"])
@@ -212,7 +212,6 @@ class OnboardingTests(unittest.TestCase):
             d["ligada"] = c == "conta4"
         cfg["contas"]["conta4"] = {
             "fabricante": "claude",
-            "capacidade": 1.0,
             "ligada": True,
             "teste_ate": (AGORA + timedelta(days=3)).isoformat(),
         }
@@ -248,7 +247,6 @@ class OnboardingTests(unittest.TestCase):
         cfg = deepcopy(catalogo.PADRAO)
         cfg["contas"]["conta4"] = {
             "fabricante": "claude",
-            "capacidade": 1.0,
             "ligada": True,
             "teste_ate": (AGORA + timedelta(days=3)).isoformat(),
         }

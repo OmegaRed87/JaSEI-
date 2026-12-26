@@ -185,7 +185,7 @@ class AuditoriaLote11(unittest.TestCase):
             _perfil_ag(self.casa / ".agy-conta3" / ".gemini", conta)
             self.duble(DE, "descobrir_perfil", return_value=list(modelos))
         admin.tratar_botao("nc:ini", 77)
-        for op in ("esc:0", "ok1", "p3", "p4a", "cap:1.0"):
+        for op in ("esc:0", "ok1", "p3", "p4a", "p4b"):
             self._clicar("nc:" + op)
         for i, m in enumerate(O._SESSOES[999]["modelos_draft"]):
             if so_ponta and m["chave"] == "sonnet":

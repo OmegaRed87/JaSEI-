@@ -224,11 +224,11 @@ class SeletorTests(unittest.TestCase):
         self.leitura("conta1", 0.40)
         self.assertEqual("sonnet", self.escolher("triagem")["modelo"])
 
-    def test_empate_considera_uso_proporcional_a_capacidade(self):
+    def test_empate_vai_para_a_conta_menos_usada(self):
         self.leitura("conta1", 0.30)
         self.leitura("conta3", 0.30)
-        self.assertEqual("conta1", self.escolher(uso_recente={"conta1": 3, "conta3": 2})["conta"])
-        self.assertEqual("conta3", self.escolher(uso_recente={"conta1": 5, "conta3": 2})["conta"])
+        self.assertEqual("conta1", self.escolher(uso_recente={"conta1": 2, "conta3": 3})["conta"])
+        self.assertEqual("conta3", self.escolher(uso_recente={"conta1": 3, "conta3": 2})["conta"])
 
     def test_espera_virada_que_libera_a_oferta_contando_reservas(self):
         janela_vira = self.agora + timedelta(hours=1)
@@ -325,7 +325,7 @@ class CatalogoTests(unittest.TestCase):
             self.assertEqual(cfg, catalogo.ler())
 
             invalido = deepcopy(cfg)
-            invalido["contas"]["conta3"]["capacidade"] = 0
+            invalido["contas"]["conta3"]["ligada"] = "sim"
             with self.assertRaises(ValueError):
                 catalogo.gravar(invalido)
             with patch.object(catalogo.N.os, "replace", side_effect=OSError("falha na troca")):
@@ -338,7 +338,7 @@ class CatalogoTests(unittest.TestCase):
             self.assertEqual(cfg, catalogo.ler())
             caminho.write_text(json.dumps(invalido), encoding="utf-8")
             self.assertEqual(catalogo.PADRAO, catalogo.ler())
-            self.assertIn("capacidade", catalogo.ultimo_erro)
+            self.assertIn("ligada", catalogo.ultimo_erro)
             caminho.write_text("{", encoding="utf-8")
             self.assertEqual(catalogo.PADRAO, catalogo.ler())
             self.assertTrue(catalogo.ultimo_erro)

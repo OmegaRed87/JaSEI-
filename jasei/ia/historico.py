@@ -24,16 +24,6 @@ _TAREFAS_PESADAS = frozenset({
     "revisao",
 })
 
-_CAPACIDADES_PADRAO = {
-    "conta1": 1.0,
-    "conta2": 1.0,
-    "conta3": 0.5,
-    "agy": 1.0,
-    "agy2": 1.0,
-    "codex": 0.5,
-    "codex2": 1.0,
-}
-
 _MIN_AMOSTRAS = 3
 _MAX_AMOSTRAS = 50
 _MAX_BYTES_CAUDA = 2 * 1024 * 1024
@@ -151,17 +141,11 @@ _METADADOS_ATUAIS = ContextVar("ia_historico_metadados", default=None)
 
 
 def _extrair_metadados(cfg):
-    caps = dict(_CAPACIDADES_PADRAO)
-    for conta, info in cfg.get("contas", {}).items():
-        if isinstance(info, dict):
-            cap = info.get("capacidade")
-            if _eh_numero(cap) and cap > 0:
-                caps[conta] = float(cap)
     fabricantes = {chave: info.get("fabricante") for chave, info in cfg.get("modelos", {}).items()
                    if isinstance(info, dict)}
     fabricantes_contas = {chave: info.get("fabricante") for chave, info in cfg.get("contas", {}).items()
                           if isinstance(info, dict)}
-    return caps, fabricantes, fabricantes_contas
+    return fabricantes, fabricantes_contas
 
 
 @contextmanager
@@ -196,7 +180,7 @@ def _metadados_catalogo():
 
 
 def _semente_base(modelo: str, tarefa: str, faixa: str | None = None) -> tuple[float, float]:
-    """Retorna a semente (janela, semana) para capacidade 1.0, ajustada pelo porte."""
+    """Retorna a semente (janela, semana) ajustada pelo porte."""
     if modelo in _ECONOMICOS:
         janela = 0.01 if tarefa in _TAREFAS_ECONOMICAS_MIN else 0.03
     elif modelo in _PONTA:
@@ -255,14 +239,14 @@ def _amostras_recentes(tarefa, agora):
             yield ev
 
 
-def _deltas(ev, capacidade):
+def _deltas(ev):
     antes, depois = ev.get("antes"), ev.get("depois")
     if not isinstance(antes, dict) or not isinstance(depois, dict):
         return
     for periodo in ("janela", "semana"):
         a, d = antes.get(periodo), depois.get(periodo)
         if _eh_numero(a) and _eh_numero(d) and d >= a:
-            yield periodo, (d - a) * capacidade
+            yield periodo, d - a
 
 
 def _percentil(valores: list[float], p: float) -> float:
@@ -276,17 +260,14 @@ def _percentil(valores: list[float], p: float) -> float:
     return ordenados[inf] + frac * (ordenados[sup] - ordenados[inf])
 
 
-def custo_previsto(modelo: str, tarefa: str, conta: str, capacidade: float, *, agora=None, tamanho=None) -> dict[str, float]:
-    """Estima o custo em fração da janela e da semana para a conta, capacidade e porte informados."""
+def custo_previsto(modelo: str, tarefa: str, conta: str, *, agora=None, tamanho=None) -> dict[str, float]:
+    """Estima o custo em fração da janela e da semana para o modelo, a tarefa e o porte, pelo que foi medido nas contas."""
     from jasei.ia.catalogo import normalizar_tarefa
-
-    if not _eh_numero(capacidade) or capacidade <= 0:
-        raise ValueError(f"capacidade inválida: {capacidade!r}")
 
     tarefa = normalizar_tarefa(tarefa)
     faixa = faixa_de_tamanho(tamanho)
     semente_j, semente_s = _semente_base(modelo, tarefa, faixa=faixa)
-    caps, fabricantes, fabricantes_contas = _metadados_catalogo()
+    fabricantes, fabricantes_contas = _metadados_catalogo()
     fabricante = fabricantes.get(modelo) or fabricantes_contas.get(conta)
 
     # Em ordem de prioridade, mesmo modelo e faixa, mesmo modelo, mesmo fabricante.
@@ -314,12 +295,8 @@ def custo_previsto(modelo: str, tarefa: str, conta: str, capacidade: float, *, a
         if not niveis:
             continue
 
-        cap_ev = ev.get("capacidade")
-        if not (_eh_numero(cap_ev) and cap_ev > 0):
-            cap_ev = caps.get(conta_ev, 1.0)
         escala = mult / _MULT_FAIXA.get(faixa_ev, 1)
-        # O delta medido é uma fração da conta de origem. Converte para capacidade 1 antes de agregar.
-        for periodo, delta in _deltas(ev, cap_ev):
+        for periodo, delta in _deltas(ev):
             for nivel in niveis:
                 grupo = amostras[periodo][nivel]
                 if (periodo, nivel) in faltam:
@@ -337,5 +314,5 @@ def custo_previsto(modelo: str, tarefa: str, conta: str, capacidade: float, *, a
         if faixa in ("G", "GG") and len(grupos[0]) < _MIN_AMOSTRAS:
             # 13/12/2026 (Astra): com 1–2 medições da própria faixa, nunca prever abaixo da maior delas
             custo = max(custo, semente, max(grupos[0], default=0.0) * _FOLGA)
-        previsto[periodo] = round(max(_PISO, custo / capacidade), 6)
+        previsto[periodo] = round(max(_PISO, custo), 6)
     return previsto

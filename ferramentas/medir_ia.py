@@ -1,7 +1,7 @@
 """Compara consumo previsto e medido, consultas, entregas e espera. Só lê registros locais.
 
 Execute com o Python do Já SEI! e duas datas inclusivas no horário local.
---detalhar separa tarefa, modelo, porte e capacidade. --janelas usa a próxima
+--detalhar separa tarefa, modelo e porte. --janelas usa a próxima
 virada registrada antes da chamada. Um histórico antigo pode não ter viradas.
 """
 import argparse
@@ -72,7 +72,7 @@ def comparar(chamadas, *, detalhar=False, janelas=False):
                     continue
                 chave.extend((str(r.get("conta") or "?"), vira.isoformat(timespec="minutes")))
             if detalhar:
-                chave.extend(str(r.get(k) or "?") for k in ("tarefa", "modelo", "faixa", "capacidade"))
+                chave.extend(str(r.get(k) or "?") for k in ("tarefa", "modelo", "faixa"))
             g = grupos[tuple(chave)]
             g["amostras"] += 1
             g["previsto_pp"] += 100 * previsto

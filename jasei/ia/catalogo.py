@@ -12,13 +12,13 @@ PADRAO = {
     "versao": 3,
     "modo": "sombra",
     "contas": {
-        "conta1": {"fabricante": "claude", "capacidade": 1.0, "ligada": True},
-        "conta2": {"fabricante": "claude", "capacidade": 1.0, "ligada": True},
-        "conta3": {"fabricante": "claude", "capacidade": 0.5, "ligada": True},
-        "agy": {"fabricante": "gemini", "capacidade": 1.0, "ligada": True},
-        "agy2": {"fabricante": "gemini", "capacidade": 1.0, "ligada": True},
-        "codex": {"fabricante": "codex", "capacidade": 0.5, "ligada": True},
-        "codex2": {"fabricante": "codex", "capacidade": 1.0, "ligada": True},
+        "conta1": {"fabricante": "claude", "ligada": True},
+        "conta2": {"fabricante": "claude", "ligada": True},
+        "conta3": {"fabricante": "claude", "ligada": True},
+        "agy": {"fabricante": "gemini", "ligada": True},
+        "agy2": {"fabricante": "gemini", "ligada": True},
+        "codex": {"fabricante": "codex", "ligada": True},
+        "codex2": {"fabricante": "codex", "ligada": True},
     },
     "modelos": {
         "opus": {"fabricante": "claude", "id_cli": "opus", "ligado": True},
@@ -134,8 +134,6 @@ def validar(cfg):
         esperado = PADRAO["contas"].get(conta, {}).get("fabricante")
         if fabricante not in fabricantes or (esperado and fabricante != esperado):
             erros.append(f"fabricante inválido para a conta {conta}")
-        if not _fracao(dados.get("capacidade"), 2):
-            erros.append(f"capacidade da conta {conta} deve ficar em (0, 2]")
         if not isinstance(dados.get("ligada"), bool):
             erros.append(f"ligada deve ser booleano na conta {conta}")
         # 2026-12-08 (dono): prazo do período de teste e lista opcional de modelos por conta.
@@ -288,6 +286,9 @@ def _corrigir_grupos_gemini(cfg):
 
 def _mesclar_declarado(dados):
     cfg = _mesclar(PADRAO, dados)
+    for conta in cfg["contas"].values() if isinstance(cfg["contas"], dict) else ():
+        if isinstance(conta, dict):
+            conta.pop("capacidade", None)       # 26/12/2026 (dono): ajuste à mão retirado; o custo vem do que foi medido
     modelos = dados.get("modelos", {})
     if isinstance(modelos, dict) and isinstance(cfg["camadas"], dict):
         ids = {m.get("id_cli") for m in modelos.values()

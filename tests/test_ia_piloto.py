@@ -92,7 +92,7 @@ class PilotoTests(unittest.TestCase):
         d = piloto.decidir("analise", interativo=True, agora=AGORA)
         self.addCleanup(piloto.liberar, d["ident"])
         self.assertEqual(d["previsto"], custo)
-        historico.custo_previsto.assert_called_once_with("sonnet", "analise", "conta2", 1.0,
+        historico.custo_previsto.assert_called_once_with("sonnet", "analise", "conta2",
                                                         agora=AGORA, tamanho=None)
 
     def test_streaming_e_diario_registram_o_perfil_e_limpam_a_thread(self):
@@ -284,7 +284,7 @@ class PilotoTests(unittest.TestCase):
             d["resultado"] = "ok"
         evento = self.evento.call_args.args[0]
         esperado = dict(tarefa="triagem", conta="conta2", modelo="sonnet", id_cli="sonnet",
-                        capacidade=1.0, resultado="ok", antes=antes, depois=depois, virada=False)
+                        resultado="ok", antes=antes, depois=depois, virada=False)
         self.assertEqual({k: evento.get(k) for k in esperado}, esperado)
         with self.assertRaises(RuntimeError):
             with piloto.chamada("triagem", interativo=False) as d:
@@ -354,10 +354,10 @@ class PilotoTests(unittest.TestCase):
         self.assertEqual(AN.porte_ia(self.pasta), {"arquivos": 3, "bytes": sum(map(len, fontes.values()))})
 
     def test_estimador_aplica_piso_na_semana_arredondada(self):
-        amostra = {"modelo": "sonnet", "tarefa": "triagem", "resultado": "ok", "capacidade": 1.0,
+        amostra = {"modelo": "sonnet", "tarefa": "triagem", "resultado": "ok",
                    "antes": {"janela": 0.1, "semana": 0.2}, "depois": {"janela": 0.12, "semana": 0.2}}
         self.mock(historico, "_amostras_recentes", return_value=[amostra] * 3)
-        previsto = self.prever_custo("sonnet", "triagem", "conta2", 1.0)
+        previsto = self.prever_custo("sonnet", "triagem", "conta2")
         self.assertEqual(previsto, {"janela": 0.025, "semana": 0.01})
 
     def test_debito_estima_ate_uma_leitura_nova(self):

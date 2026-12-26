@@ -396,18 +396,13 @@ def _tela_passo4a(sessao: dict) -> None:
     cfg = catalogo.ler()
     fab = sessao["candidato"]["fabricante"]
     sessao["etapa"] = "passo4a"
-    cap = sessao.get("capacidade", 1.0)
     texto = (
         "➕ <b>Nova conta de IA</b>\n"
-        "Passo 4 de 6: Capacidade da conta\n\n"
-        f"Conta: <code>{N.esc(sessao['conta'])}</code>\n"
-        f"Capacidade atual no rascunho: {cap * 100:.0f}%\n\n"
-        "Confirme ou ajuste a capacidade desta conta:"
+        "Passo 4 de 6: Modelos e camadas\n\n"
+        f"Conta: <code>{N.esc(sessao['conta'])}</code>\n\n"
+        "Copie a configuração de outra conta ou ajuste modelo por modelo:"
     )
-    botoes = [
-        [N.b("✅ Cheia (100%)", "gia:nc:cap:1.0")],
-        [N.b("🌗 Metade (50%)", "gia:nc:cap:0.5"), N.b("✏️ Outra (%)", "gia:nc:cap:outra")],
-    ]
+    botoes = [[N.b("⚙️ Modelo por modelo", "gia:nc:p4b")]]
     mesmo_fab = [c for c, d in (cfg.get("contas") or {}).items()
                  if isinstance(d, dict) and d.get("fabricante") == fab]
     for conta_ref in mesmo_fab[:3]:
@@ -426,14 +421,12 @@ def _tela_passo4b(sessao: dict, idx: int) -> None:
     sessao["etapa"] = "passo4b"
     sessao["modelo_idx"] = idx
     m = modelos[idx]
-    cap_pct = sessao.get("capacidade", 1.0) * 100
     estado_txt = "🟢 Ligado" if m["ligado"] else "⚪ Desligado"
     linhas = [
         "➕ <b>Nova conta de IA</b>",
         f"Passo 4 de 6: Modelo {idx + 1} de {len(modelos)}",
         "",
         f"Modelo: <code>{N.esc(m['id_cli'])}</code>" + (" (a testar)" if m.get("a_testar") else ""),
-        f"Capacidade da conta: {cap_pct:.0f}%",
         "",
         "Configuração no rascunho:",
         f"• Estado: {estado_txt}",
@@ -478,7 +471,6 @@ def _tela_passo6(sessao: dict) -> None:
     cand = sessao["candidato"]
     fab = _FAB_NOME.get(cand["fabricante"], cand["fabricante"])
     email_m = cand.get("email_mascarado") or "não lido"
-    cap_pct = sessao.get("capacidade", 1.0) * 100
     dias = sessao.get("dias_teste", 3)
     entrada_txt = f"Teste ({dias} {'dia' if dias == 1 else 'dias'}, Padrão)" if dias else "Uso pleno imediato"
     nomes_cam = dict(_CAMADAS_ORDEM)
@@ -489,7 +481,6 @@ def _tela_passo6(sessao: dict) -> None:
         f"Fabricante: {fab}",
         f"Conta: <code>{N.esc(sessao['conta'])}</code>",
         f"Titular: {N.esc(email_m)}",
-        f"Capacidade: {cap_pct:.0f}%",
         f"Entrada: {entrada_txt}",
         "",
         "Modelos configurados:",
@@ -513,7 +504,6 @@ def _aplicar_copia(sessao: dict, conta_ref: str, cfg: dict) -> bool:
     dados_ref = (cfg.get("contas") or {}).get(conta_ref)
     if not isinstance(dados_ref, dict):
         return False
-    sessao["capacidade"] = float(dados_ref.get("capacidade", 1.0))
     desligadas = set(cfg.get("ofertas_desligadas") or ())
     modelos_ref = dados_ref.get("modelos")
     if isinstance(modelos_ref, list):
@@ -547,7 +537,6 @@ def _salvar_rascunho(chat: int, sessao: dict) -> None:
     dias = int(sessao.get("dias_teste", 0))
     conta_cfg = {
         "fabricante": fab,
-        "capacidade": float(sessao.get("capacidade", 1.0)),
         "ligada": True,
     }
     if dias > 0:
@@ -702,7 +691,6 @@ def iniciar(msg_id=None):
             "conta": "",
             "cota": None,
             "modelos_draft": [],
-            "capacidade": 1.0,
             "dias_teste": 3,
             "modelo_idx": 0,
         }
@@ -781,24 +769,6 @@ def responder_texto(acao: str, extra: str, texto: str) -> bool:
             _tela_passo3(sessao)
             return True
 
-        if acao == "gia_cap":
-            bruto = valor.replace("%", "").replace(",", ".").strip()
-            try:
-                num = float(bruto)
-            except ValueError:
-                num = -1.0
-            cap = num / 100.0 if num > 2.0 else num
-            if not (0.0 < cap <= 2.0):
-                N.ESPERAS[chat] = {"acao": "gia_cap", "extra": "", "ate": _agora_ts() + SESSAO_TTL_S}
-                sessao["msg_id"] = _mostrar(
-                    sessao.get("msg_id"),
-                    "⚠️ Percentual inválido.\nDigite um número entre 10 e 200 (ex.: 75):",
-                    [[N.b("⬅️ Voltar", "gia:nc:p4a"), N.b("❌ Cancelar", "gia:nc:canc")]],
-                )
-                return True
-            sessao["capacidade"] = round(cap, 4)
-            _tela_passo4b(sessao, 0)
-            return True
     return False
 
 
@@ -862,7 +832,7 @@ def botoes_fim_teste(conta: str) -> dict:
     return {
         "inline_keyboard": [
             [N.b("🚀 Liberar uso pleno", f"gia:nc:lib:{conta}")],
-            [N.b("⚙️ Ajustar camadas", "gia:ver"), N.b("Reduzir capacidade", f"gia:nc:red:{conta}")],
+            [N.b("⚙️ Ajustar camadas", "gia:ver")],
             [N.b("🧪 Estender teste", f"gia:nc:est:{conta}"), N.b("⏸️ Pausar conta", f"gia:nc:pau:{conta}")],
         ]
     }
@@ -906,15 +876,6 @@ def _tratar_pos_teste(acao: str, conta: str, msg_id) -> None:
         dados.pop("teste_ate", None)
         catalogo.gravar(cfg)
         _mostrar(msg_id, f"🚀 <b>Uso pleno liberado</b> para <code>{N.esc(conta)}</code>.", [[N.b("🎠 IAs", "gia:ver")]])
-    elif acao == "red":
-        atual = float(dados.get("capacidade", 1.0))
-        dados["capacidade"] = 0.5 if atual >= 0.9 else round(max(0.25, atual / 2), 2)
-        catalogo.gravar(cfg)
-        _mostrar(
-            msg_id,
-            f"🌗 Capacidade de <code>{N.esc(conta)}</code> reduzida para {dados['capacidade'] * 100:.0f}%.",
-            [[N.b("🎠 IAs", "gia:ver")]],
-        )
     elif acao == "est":
         base = max(_agora_dt(), catalogo._parse_iso(dados.get("teste_ate")) or _agora_dt())
         dados["teste_ate"] = (base + timedelta(days=3)).replace(microsecond=0).isoformat()
@@ -952,7 +913,7 @@ def tratar_botao(resto: str, msg_id) -> None:
         with _TRAVA:
             _desfazer(chat, msg_id)
         return
-    if acao in ("lib", "red", "est", "pau"):
+    if acao in ("lib", "est", "pau"):
         with _TRAVA:
             _tratar_pos_teste(acao, valor, msg_id)
         return
@@ -1020,21 +981,8 @@ def tratar_botao(resto: str, msg_id) -> None:
             _tela_passo3(sessao)
         elif acao == "p4a":
             _tela_passo4a(sessao)
-        elif acao == "cap":
-            if valor == "outra":
-                N.ESPERAS[chat] = {"acao": "gia_cap", "extra": "", "ate": _agora_ts() + SESSAO_TTL_S}
-                sessao["msg_id"] = _mostrar(
-                    sessao.get("msg_id"),
-                    "➕ <b>Nova conta de IA</b>\nPasso 4 de 6: Outra capacidade\n\n"
-                    "Digite o percentual (ex.: 75):",
-                    [[N.b("⬅️ Voltar", "gia:nc:p4a"), N.b("❌ Cancelar", "gia:nc:canc")]],
-                )
-            else:
-                try:
-                    sessao["capacidade"] = float(valor)
-                except ValueError:
-                    sessao["capacidade"] = 1.0
-                _tela_passo4b(sessao, 0)
+        elif acao == "p4b":
+            _tela_passo4b(sessao, 0)
         elif acao == "cop":
             if _aplicar_copia(sessao, valor, catalogo.ler()):
                 _tela_passo5(sessao)

@@ -59,12 +59,11 @@ def _gravar_ou_avisar(cfg: dict, msg_id, voltar: str = "gia:ver") -> bool:
 def _linha_conta(conta: str, dados: dict, leitura: dict | None, agora: datetime) -> list[str]:
     rotulo = CC.nome(conta)
     ligada = dados.get("ligada", False)
-    cap_pct = float(dados.get("capacidade", 1.0)) * 100
     status = "ligada" if ligada else "desligada"
     if catalogo.em_teste(dados, agora):
         status += " · teste"
     icone = "🟢" if ligada else "⚪"
-    linhas = [f"{icone} <b>{N.esc(rotulo)}</b> · {status} · capacidade {cap_pct:.0f} %"]
+    linhas = [f"{icone} <b>{N.esc(rotulo)}</b> · {status}"]
 
     if not leitura:
         linhas.append("⚠️ Sem dados de uso. Atualize a leitura.")
@@ -115,8 +114,6 @@ def _avisos_da_conta(cfg, problemas, agora):
             linhas.append("⏸️ Desligada")
         if catalogo.em_teste(dados, agora):
             linhas.append("🧪 Em teste")
-        if (capacidade := float(dados.get("capacidade", 1.0))) != 1:
-            linhas.append(f"🌗 Capacidade {capacidade:.0%}")
         regra = regras.get(conta) or {}
         ate = cotas._dt_valor(regra.get("ate"))
         if ate and ate > agora:

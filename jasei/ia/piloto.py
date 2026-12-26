@@ -100,7 +100,6 @@ def _normalizar_simulada(d, tarefa, *, interativo, tamanho, restricoes, agora):
     saida.setdefault("fabricante", fab)
     saida.setdefault("id_cli", dados_modelo.get("id_cli") or modelo)
     saida.setdefault("esforco", None if fab == "gemini" else dados_modelo.get("esforco"))
-    saida.setdefault("capacidade", dados_conta.get("capacidade", 1.0))
     saida.setdefault("grupo", dados_modelo.get("grupo"))
     saida.setdefault("grupo_cota", catalogo.grupo_cota(cfg, conta))
     saida.setdefault("ident", uuid4().hex)
@@ -349,11 +348,10 @@ def _decidir(tarefa, *, interativo, agora, tamanho, restricoes, reservar,
         custos = {}
 
         def custo(modelo, tarefa_c, conta_c):
-            capacidade = contas[conta_c]["capacidade"]
-            chave = modelo, tarefa_c, conta_c, capacidade
+            chave = modelo, tarefa_c, conta_c
             if chave not in custos:
                 custos[chave] = historico.custo_previsto(
-                    modelo, tarefa_c, conta_c, capacidade,
+                    modelo, tarefa_c, conta_c,
                     agora=agora, tamanho=tamanho)
             return custos[chave]
 
@@ -481,7 +479,6 @@ def _decidir(tarefa, *, interativo, agora, tamanho, restricoes, reservar,
             "ident": ident,
             "tarefa": tarefa,
             "fabricante": contas[conta]["fabricante"],
-            "capacidade": contas[conta]["capacidade"],
             "grupo": cfg["modelos"][modelo].get("grupo"),
             "grupo_cota": chave_cota[1],
             "tamanho": tamanho,
@@ -704,7 +701,6 @@ def concluir(d, *, agora=None):
             "conta": d["conta"],
             "modelo": d["modelo"],
             "id_cli": d["id_cli"],
-            "capacidade": d.get("capacidade"),
             "esforco": d.get("esforco"),
             "tamanho": tamanho,
             "faixa": historico.faixa_de_tamanho(tamanho),
@@ -759,7 +755,7 @@ def readmitir(d, *, contas, grupo, leitura_minima, agora=None):
         liberar(nova.get("ident"))
         return {"ok": False, "espera_ate": None, "motivo": "executor indisponível para repetir"}
     for chave in ("ident", "conta", "fabricante", "modelo", "id_cli", "esforco", "camada",
-                  "capacidade", "grupo", "grupo_cota", "previsto", "concorrente",
+                  "grupo", "grupo_cota", "previsto", "concorrente",
                   "_chave_cota", "_cfg", "_simulada", "_admissao_cota", "_virada_queima"):
         if chave in nova:
             d[chave] = nova[chave]

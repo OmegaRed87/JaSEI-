@@ -141,11 +141,11 @@ class TestHistorico(unittest.TestCase):
                                          antes={"janela": 0, "semana": 0},
                                          depois={"janela": delta, "semana": delta / 5}))
             for modelo, arquivos, janela, semana in [
-                ("sonnet", 100, .32, .064), ("sonnet", 250, 1.125, .225),   # 13/12: GG não fica abaixo das 2 medições (0,45 × 1,25 ÷ 0,5)
-                ("haiku", 100, .30, .06), ("haiku", 250, .45, .09),
+                ("sonnet", 100, .16, .032), ("sonnet", 250, .5625, .1125),   # 13/12: GG não fica abaixo das 2 medições (0,45 × 1,25)
+                ("haiku", 100, .15, .03), ("haiku", 250, .225, .045),
             ]:
                 with self.subTest(modelo=modelo, arquivos=arquivos):
-                    previsto = historico.custo_previsto(modelo, "analise", "conta3", .5, agora=agora,
+                    previsto = historico.custo_previsto(modelo, "analise", "conta3", agora=agora,
                                                         tamanho={"arquivos": arquivos})
                     self.assertEqual(previsto, {"janela": janela, "semana": semana})
 
@@ -157,7 +157,7 @@ class TestHistorico(unittest.TestCase):
                                          conta="conta1", capacidade=1, faixa="M", resultado="ok",
                                          antes={"janela": 0, "semana": 0},
                                          depois={"janela": .12, "semana": .024}))
-            self.assertEqual(historico.custo_previsto("sonnet", "analise", "conta1", 1, agora=agora,
+            self.assertEqual(historico.custo_previsto("sonnet", "analise", "conta1", agora=agora,
                                                       tamanho={"arquivos": 100}),
                              {"janela": .3, "semana": .06})
 
@@ -173,7 +173,7 @@ class TestHistorico(unittest.TestCase):
                     ev = dict(t=agora.isoformat(), tarefa=antiga, modelo="opus", conta="conta1",
                               resultado="ok", antes={"janela": 0}, depois={"janela": .28})
                     arquivo.write_text((json.dumps(ev) + "\n") * 3)
-                    previsto = historico.custo_previsto("opus", atual, "conta1", 1, agora=agora)
+                    previsto = historico.custo_previsto("opus", atual, "conta1", agora=agora)
                     self.assertEqual(previsto["janela"], .35)
 
     def test_varredura_para_ao_encher_as_amostras(self):
@@ -185,7 +185,7 @@ class TestHistorico(unittest.TestCase):
             self.fail("A previsão leu além das 50 amostras em cada grupo")
 
         with patch.object(historico, "_amostras_recentes", side_effect=amostras):
-            self.assertEqual(historico.custo_previsto("sonnet", "analise", "conta1", 1,
+            self.assertEqual(historico.custo_previsto("sonnet", "analise", "conta1",
                                                       tamanho={"arquivos": 30}),
                              {"janela": .25, "semana": .05})
 
@@ -215,17 +215,17 @@ class TestHistorico(unittest.TestCase):
             with patch.object(Path, "open", side_effect=OSError("disco cheio")):
                 historico.registrar({"t": "2026-12-08T13:00:00", "modelo": "haiku"})
 
-    def test_semente_por_capacidade(self):
+    def test_semente_igual_em_todas_as_contas(self):
         with tempfile.TemporaryDirectory() as tmp, patch.object(N, "BASE", Path(tmp)):
-            c1 = historico.custo_previsto("opus", "minuciosa", "conta1", 1.0)
-            c3 = historico.custo_previsto("opus", "minuciosa", "conta3", 0.5)
+            c1 = historico.custo_previsto("opus", "minuciosa", "conta1")
+            c3 = historico.custo_previsto("opus", "minuciosa", "conta3")
             self.assertEqual(c1, {"janela": 0.19, "semana": 0.038})
-            self.assertEqual(c3, {"janela": 0.38, "semana": 0.076})
+            self.assertEqual(c3, c1)
 
-            h1 = historico.custo_previsto("haiku", "triagem", "conta1", 1.0)
+            h1 = historico.custo_previsto("haiku", "triagem", "conta1")
             self.assertEqual(h1, {"janela": 0.01, "semana": 0.01})
 
-    def test_calibracao_normaliza_capacidade_aplica_p75_folga_e_piso(self):
+    def test_calibracao_ignora_capacidade_antiga_aplica_p75_folga_e_piso(self):
         agora = datetime(2026, 12, 8, 13)
         with tempfile.TemporaryDirectory() as tmp, patch.object(N, "BASE", Path(tmp)):
             def registrar(conta, janela, semana, **extras):
@@ -240,13 +240,13 @@ class TestHistorico(unittest.TestCase):
             registrar("conta1", 0.90, 0.90, virada=True)
             registrar("conta1", 0.90, 0.90, concorrente=True)
             registrar("conta1", -0.01, -0.01)
-            prev = historico.custo_previsto("opus", "minuciosa", "conta1", 1.0, agora=agora)
+            prev = historico.custo_previsto("opus", "minuciosa", "conta1", agora=agora)
             self.assertEqual(prev, {"janela": 0.19, "semana": 0.038})
 
-            # A terceira amostra invalida o cache e ganha precedência para a capacidade registrada.
+            # A terceira amostra invalida o cache. A capacidade gravada antes de 26/12 não muda mais o que foi medido.
             registrar("conta1", 0.06, 0.008, capacidade=0.5)
-            # P75 dos deltas unitários de janela [0,02, 0,03, 0,04] = 0,035.
-            prev = historico.custo_previsto("opus", "minuciosa", "conta3", 0.5, agora=agora)
+            # P75 dos deltas de janela [0,02, 0,06, 0,08] = 0,07.
+            prev = historico.custo_previsto("opus", "minuciosa", "conta3", agora=agora)
             self.assertEqual(prev, {"janela": 0.0875, "semana": 0.01})
 
     def test_fallback_de_fabricante_independente_por_periodo(self):
@@ -265,7 +265,7 @@ class TestHistorico(unittest.TestCase):
                     "conta": conta, "resultado": "ok", "antes": {"janela": 0, "semana": 0},
                     "depois": {"janela": janela, "semana": semana},
                 })
-            prev = historico.custo_previsto("sonnet", "analise", "conta1", 1.0, agora=agora,
+            prev = historico.custo_previsto("sonnet", "analise", "conta1", agora=agora,
                                             tamanho={"arquivos": 40})
             self.assertEqual(prev, {"janela": 0.05, "semana": 0.025})
 
@@ -279,7 +279,7 @@ class TestHistorico(unittest.TestCase):
                     "conta": "conta1", "resultado": "ok", "antes": {"janela": 0, "semana": 0},
                     "depois": {"janela": delta, "semana": delta},
                 })
-            prev = historico.custo_previsto("sonnet", "analise", "conta1", 1.0, agora=agora)
+            prev = historico.custo_previsto("sonnet", "analise", "conta1", agora=agora)
             self.assertEqual(prev, {"janela": 0.05, "semana": 0.05})
 
     def test_cache_le_apenas_a_cauda_e_reaproveita_a_leitura(self):
@@ -295,7 +295,7 @@ class TestHistorico(unittest.TestCase):
                 arq.write(linha * 3)
             antes = historico._ler_cauda.cache_info()
             for _ in range(2):
-                prev = historico.custo_previsto("sonnet", "analise", "conta1", 1.0, agora=agora)
+                prev = historico.custo_previsto("sonnet", "analise", "conta1", agora=agora)
                 self.assertEqual(prev, {"janela": 0.05, "semana": 0.05})
             depois = historico._ler_cauda.cache_info()
             self.assertEqual(depois.misses - antes.misses, 1)
