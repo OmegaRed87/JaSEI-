@@ -224,6 +224,20 @@ class SeletorTests(unittest.TestCase):
         self.leitura("conta1", 0.40)
         self.assertEqual("sonnet", self.escolher("triagem")["modelo"])
 
+    def test_regra_temporaria_da_conta_vale_para_o_gasto_previsto(self):
+        """26/12/2026 (dono): a detalhada automática respeita o limite pedido para a conta, contando o que vai gastar."""
+        from jasei import contas_claude as CC
+        self.leitura("conta1", 0.28)
+        custo = self.escolher()
+        self.assertTrue(custo["ok"])
+        regra = {"ate": (self.agora + timedelta(hours=3)).isoformat(), "sessao_max": 0.285}
+        with patch.object(CC, "ler", return_value={"restricoes": {"conta1": regra}}):
+            self.assertFalse(self.escolher()["ok"])
+            self.assertFalse(self.escolher(interativo=True)["ok"])
+        regra["ate"] = self.agora.isoformat()
+        with patch.object(CC, "ler", return_value={"restricoes": {"conta1": regra}}):
+            self.assertTrue(self.escolher()["ok"])
+
     def test_empate_vai_para_a_conta_menos_usada(self):
         self.leitura("conta1", 0.30)
         self.leitura("conta3", 0.30)

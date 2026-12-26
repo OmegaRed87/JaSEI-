@@ -67,7 +67,7 @@ class InstrucoesPorUnidadeTests(unittest.TestCase):
             "pedido", "pedido_curto", "provavel_resposta", "resposta", "fundamentacao", "competencia", "pendencias", "alertas",
             "confianca", "atendimento_anteriores", "competencia_gerest", "destino_sugerido",
             "documento_gerest", "palavras_chave", "relacionados", "historico", "profundidade",
-            "cobertura", "analisado_em", "arquivos_lidos",
+            "cobertura", "analisado_em", "arquivos_lidos", "detalhada",
         })
         for campo in ("pessoal", "verificacoes", "conferencia_tecnica"):
             self.assertIn(f"`{campo}`", texto)

@@ -1430,8 +1430,7 @@ def _minuciosa_de_fundo_com_vaga(numero, origem):
             return "pulado"
         estado = estado_minuciosa(numero, pasta, ids)
         profundidade = r.profundidade_de(atual)
-        reapresentado = (reg and projeto_novo(reg, ler_profundas())
-                         if profundidade in ("triagem", "minuciosa") else False)
+        reapresentado = bool(reg) and _pede_de_novo(atual, profundidade, reg, ler_profundas())
         if (estado == "esgotada" or not atual
                 or (profundidade == "minuciosa" and not (estado or reapresentado))):
             return "pulado"                       # já feita (por outra via) ou sem análise base
@@ -2360,6 +2359,16 @@ def projeto_novo(reg, profundas):
     return [d for d in reg.get("documentos", []) if d.get("id") and d["id"] not in ja and doc_de_projeto(d)]
 
 
+def _pede_de_novo(a, profundidade, reg, profundas):
+    """26/12/2026 (dono): a decisão da análise geral vale também para o que entrou depois da última detalhada."""
+    decisao = AN.decisao_detalhada(a)
+    if decisao is False or profundidade not in ("triagem", "minuciosa"):
+        return False
+    vista = profundas.get(so_digitos(reg.get("numero", "")))
+    documento_novo = vista and set(_ids_documentos(reg)) - set(vista.get("ids") or [])
+    return bool(projeto_novo(reg, profundas) or profundidade == "minuciosa" and decisao and documento_novo)
+
+
 def correcoes_pendentes():
     """Dígitos dos processos cuja correcao.json (na pasta mais recente que a tem) é mais nova que o analise.json:
     a correção do servidor ainda não entrou na análise (2026-10-24.4). As cópias entre dias guardam as datas."""
@@ -2486,19 +2495,19 @@ def _chave_candidato_profunda(pasta, recente, corrigidos, profundas, interrompid
         return None
     profundidade = resumo.profundidade_de(a)
     profunda = profundidade == "minuciosa"
-    volta = digitos in corrigidos or bool(estado) or (
-        profundidade in ("triagem", "minuciosa") and bool(projeto_novo(reg_recente, profundas)))
+    novo = _pede_de_novo(a, profundidade, reg_recente, profundas)
+    volta = digitos in corrigidos or bool(estado) or novo
     if (profunda or digitos in interrompidas) and not volta:
         return None
     if not volta and (a.get("economica") or AN.somente_registros_distribuicao(a)):
         return None
-    # 24/12/2026 (dono): sozinha, a detalhada roda só nas classes técnicas; nas outras, pelo botão do cartão.
-    if a.get("classificacao") not in N.CLASSES_PROFUNDA_AUTO:
+    # 26/12/2026 (dono): a análise geral decide; sem o pedido dela, a detalhada sai só pelo botão do cartão.
+    if not AN.pede_detalhada(a):
         manifesto = AN.etapas.ler(numero, TAREFA_MINUCIOSA) if estado == "continuar" else None
         # só preparada: a IA recusou por falta de conta antes de ler qualquer documento
         so_preparada = (manifesto and "concluidos" in manifesto and not manifesto["concluidos"]
                         and profundidade != "minuciosa parcial")
-        if not volta or so_preparada and digitos not in corrigidos and not projeto_novo(reg_recente, profundas):
+        if not volta or so_preparada and digitos not in corrigidos and not novo:
             return None
     return AN.chave_fila(a, reg_recente), reg["numero"]
 

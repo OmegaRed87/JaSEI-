@@ -214,6 +214,7 @@ O robô preenche `unidade`. Campos opcionais: `prazo_externo` (quando houver qua
   "pedido_curto": "Licitação da obra do CMEI Barravento",
   "provavel_resposta": "tipo de ato (despacho, nota técnica, parecer, encaminhamento, diligência) e o conteúdo essencial",
   "resposta": {"modelo_id": "id do modelo da unidade ou \"\"", "tipo_sei": "Despacho", "destinatario": "SEINFRA/SUPOSI", "motivo": "uma frase"},
+  "detalhada": {"precisa": false, "motivo": "uma frase"},
   "fundamentacao": "dispositivos citados por extenso + trecho entre aspas + arquivo de origem",
   "competencia": "é da unidade? se não, para qual unidade e por quê (com artigo)",
   "pendencias": ["itens a conferir ou providenciar — só o que o servidor ou o interessado precisam fazer ou conferir; documento que você não leu (\"Ler o Despacho…\") NÃO é pendência: diga em \"confianca\" (🧮 e 📐 conforme as seções acima)"],

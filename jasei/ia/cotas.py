@@ -299,4 +299,6 @@ def tetos(leitura, agora, *, noite, interativo, lote_dia=None, margem=0.0, queim
         teto, inicio, fim = folga
         if datetime.fromisoformat(inicio) <= agora < datetime.fromisoformat(fim):   # também no pedido de pessoa
             janela = min(janela, teto)
+    regra = CC.tetos_temporarios(leitura["conta"], agora) if leitura.get("conta") else {}
+    janela, semana = min(janela, regra.get("janela", janela)), min(semana, regra.get("semana", semana))
     return {"janela": min(janela, LIMITE_REAL), "semana": semana, "reta": reta}

@@ -246,6 +246,15 @@ def guardar_uso(pid, leitura, *, apenas_grupo=False):
         N.evento("erro", onde="contas_claude.guardar_uso", erro=repr(e)[:200])
 
 
+def tetos_temporarios(pid, agora):
+    """26/12/2026 (dono): os limites da regra temporária da conta, para a previsão da tarefa também caber neles."""
+    r = (ler().get("restricoes") or {}).get(pid) or {}
+    fim = _hora(r.get("ate"))
+    if not fim or agora >= fim:
+        return {}
+    return {p: r[k] for p, k in (("janela", "sessao_max"), ("semana", "semana_max")) if r.get(k) is not None}
+
+
 def restricao(pid, agora=None):
     """2026-11-27.12 (dono): regra temporária por conta em contas_claude.json["restricoes"][pid] =
     {"ate": ISO, "so_noite": bool, "semana_max": fração, "sessao_max": fração}. Devolve o motivo do bloqueio ou "" (vencida = sem efeito)."""

@@ -457,7 +457,9 @@ DICA_TERMINAL = ("Para buscar várias palavras, repita -e (ex.: rg -i -e Mutiram
 def _instrucao_resposta(comando):
     """2026-12-08.17: o campo "resposta" (documento da resposta automática), como no pedido do Claude."""
     from jasei import analise as AN
-    return AN.instrucao_resposta().strip() if AN.pede_resposta(comando) else ""
+    if not AN.pede_resposta(comando):
+        return ""
+    return (AN.instrucao_resposta() + (AN.instrucao_detalhada() if comando != "analisar-minucioso.md" else "")).strip()
 
 
 def _caminhos_na_area(instrucao, pasta, nome):

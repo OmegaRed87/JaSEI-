@@ -661,6 +661,29 @@ def pede_resposta(comando):
             or comando in ("atualizar-analise.md", "triar-processo.md"))
 
 
+def decisao_detalhada(a):
+    """26/12/2026 (dono): a análise geral decide se o processo pede a detalhada: True, False ou None (não decidiu)."""
+    precisa = d.get("precisa") if isinstance(d := a.get("detalhada"), dict) else None
+    return precisa if isinstance(precisa, bool) else None
+
+
+def pede_detalhada(a):
+    decisao = decisao_detalhada(a)
+    return a.get("classificacao") in N.CLASSES_PROFUNDA_AUTO if decisao is None else decisao
+
+
+def instrucao_detalhada():
+    return ('\nAnálise detalhada: grave também "detalhada" no analise.json, inclusive na triagem: {"precisa": true ou false, '
+            '"motivo": "uma frase"}. O robô usa essa decisão para fazer ou não, sozinho, a análise detalhada, que lê tudo '
+            'folha a folha, abre pranchas e DWG, confere cálculos e pesquisa relacionados, e gasta muita cota. Grave true só '
+            'quando a manifestação da unidade ativa depender dessa conferência: projeto, memorial, cálculo, laudo, orçamento, '
+            'medição, aditivo ou termo de referência a elaborar, conferir ou aprovar; ou resposta de mérito a órgão de '
+            'controle, Ministério Público ou Judiciário que exija cruzar vários documentos. Grave false para ciência, '
+            'encaminhamento, arquivamento, cobrança de prazo, informação simples, processo já respondido, matéria de outra '
+            'unidade ou quando ainda faltar justamente o documento a conferir. Decida pelo que está pedido agora à unidade, '
+            'não só pela classificação.')
+
+
 def instrucao_resposta():
     """2026-12-08.17 (dono): a análise, desde a triagem, define o documento da resposta automática (campo "resposta")."""
     mods = [f'{m["id"]} = {m.get("nome", "")} ({m.get("tipo_sei") or "Despacho"})' for m in PN.ler_modelos() if m.get("id")]
@@ -716,6 +739,8 @@ def instrucao_de(arquivo_comando, argumento, pasta=None, *, recorte=False, decis
     onde += aviso_roteiro(pasta, arquivo_comando)        # 2026-11-01.2: roteiro por tipo de processo
     if pede_resposta(arquivo_comando):
         onde += instrucao_resposta()
+        if arquivo_comando != "analisar-minucioso.md":
+            onde += instrucao_detalhada()
         onde += ("\nPreencha profundidade, classificação, prioridade, pedido, provavel_resposta, resposta e a lista "
                  "pendencias, mesmo quando vazia. O robô registra unidade, modelo e versoes_texto.")
     if arquivo_comando == "triar-processo.md":
@@ -2331,6 +2356,8 @@ def _analisar_processo_agora(numero, painel, comando, manual, processo_travado, 
         if not triagem and entrada.arq.is_file() and (comando != "atualizar-analise.md" or entrada.mudou()):
             aplicar_calculos(numero, processo_travado=True)
         marcar_ia_ok(decisao_piloto)
+        if pede_detalhada(candidata):
+            RT.invalidar_fila_profundas()       # as vagas livres a encontram no minuto seguinte, sem esperar os 15 min da fila
         return True, ""
 
 
@@ -3787,8 +3814,10 @@ def retirar_triagem_antiga(numero, inscricao):
         if numero in fila and fila[numero] == inscricao and _fila_noite_validada(numero, inscricao):
             del fila[numero]
             N._gravar_json_atomico(arq_triagens_antigas(), {"processos": fila})
-            return True
-        return False
+        else:
+            return False
+    RT.invalidar_fila_profundas()       # fora do estoque, a detalhada que a geral pediu já pode vir
+    return True
 
 
 def triagens_antigas_pendentes():

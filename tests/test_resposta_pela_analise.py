@@ -69,7 +69,9 @@ class RespostaPelaAnalise(unittest.TestCase):
     def test_pedido_do_gemini_codex_tem_o_campo(self):
         from jasei import antigravity as AG
         with patch.object(AN, "instrucao_resposta", return_value="REGRA-RESPOSTA"):
-            self.assertEqual(AG._instrucao_resposta("triar-processo.md"), "REGRA-RESPOSTA")
+            texto = AG._instrucao_resposta("triar-processo.md")
+            self.assertTrue(texto.startswith("REGRA-RESPOSTA"))
+            self.assertIn('"detalhada"', texto)                      # 26/12: a geral decide se pede a detalhada
             self.assertEqual(AG._instrucao_resposta("analisar-documento.md"), "")
 
     def test_nada_a_produzir_avisa_e_nao_redige(self):

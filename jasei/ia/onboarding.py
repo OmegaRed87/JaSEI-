@@ -913,6 +913,10 @@ def tratar_botao(resto: str, msg_id) -> None:
         with _TRAVA:
             _desfazer(chat, msg_id)
         return
+    if acao in ("red", "cap"):                  # botão de mensagem anterior a 26/12/2026
+        _mostrar(msg_id, "O ajuste de capacidade foi retirado: o robô usa o gasto medido.",
+                 [[N.b("🎠 IAs", "gia:ver")]])
+        return
     if acao in ("lib", "est", "pau"):
         with _TRAVA:
             _tratar_pos_teste(acao, valor, msg_id)

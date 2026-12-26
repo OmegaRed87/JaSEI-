@@ -138,6 +138,13 @@ class FilaJustaTests(BaseF4):
         # 24/12/2026 (dono): fora das classes técnicas, só o que alguém corrigiu, reapresentou ou deixou pela metade
         self.processo("DIRPPO", 8, profundidade="completa", classe="Ciência / arquivamento")
         self.processo("DIRPPO", 9, classe="Manifestação técnica / informação")
+        # 26/12/2026 (dono): a decisão da análise geral vale mais que a classe, para os dois lados
+        pediu = self.processo("DIRPPO", 11, profundidade="completa", classe="Outros")
+        dispensou = self.processo("DIRPPO", 12, classe="Análise/aprovação de projeto")
+        torta = self.processo("DIRPPO", 13, classe="Outros")
+        for numero, decisao in ((pediu, {"precisa": True}), (dispensou, {"precisa": False}), (torta, {"precisa": "sim"})):
+            arq = self.pastas["DIRPPO", numero] / "analise.json"
+            N._gravar_json_atomico(arq, {**json.loads(arq.read_text(encoding="utf-8")), "detalhada": decisao})
         with U.usar("DIRPPO"):
             N._gravar_json_atomico(AN.arq_triagens_antigas(), {
                 "processos": {estoque: INICIO, completa_no_estoque: INICIO},
@@ -154,14 +161,31 @@ class FilaJustaTests(BaseF4):
                 "documentos": [{"id": "novo", "nome": "Projeto geométrico", "categoria": "desenho", "tipo": "pdf"}],
             })
             N._gravar_json_atomico(RT.arq_profundas(), {RT.so_digitos(reapresentada): {"ids": ["velho"]}})
+        # documento novo depois da última detalhada: a decisão da geral prevalece sobre a regra do projeto novo
+        for n, nome, categoria, ja, precisa in ((14, "Boletim de medição", "outro", ["velho"], True),
+                                                (15, "Projeto geométrico", "desenho", ["velho"], False),
+                                                (16, "Boletim de medição", "outro", ["novo"], True)):
+            numero = self.processo("DIRPPO", n, profundidade="minuciosa", classe="Análise/aprovação de projeto")
+            pasta = self.pastas["DIRPPO", numero]
+            N._gravar_json_atomico(pasta / "dados.json", {"numero": numero, "documentos": [
+                {"id": "novo", "nome": nome, "categoria": categoria, "tipo": "pdf"}]})
+            a = json.loads((pasta / "analise.json").read_text(encoding="utf-8"))
+            N._gravar_json_atomico(pasta / "analise.json", {**a, "detalhada": {"precisa": precisa}})
+            with U.usar("DIRPPO"):
+                N._gravar_json_atomico(RT.arq_profundas(), {**json.loads(RT.arq_profundas().read_text(encoding="utf-8")),
+                                                            RT.so_digitos(numero): {"ids": ja}})
+            with U.usar("DIRPPO"), patch.object(RT, "_minuciosa_de_fundo", return_value="ok"):
+                self.assertEqual(RT._minuciosa_de_fundo_com_vaga(numero, "fundo"), "ok" if n == 14 else "pulado")
+            if n == 14:
+                medicao_nova = numero
         so_preparada = self.processo("DIRPPO", 10, profundidade="completa", classe="Outros")
         manifestos = {retomada: {"concluidos": {"doc": {}}}, so_preparada: {"concluidos": {}}}
         self.mock(AN.etapas, "ler", side_effect=lambda n, _: manifestos.get(n, {}))
-        esperadas = {solta, corrigida, retomada, reapresentada, completa}   # 13/12 dono: triagem comum aprofunda
+        esperadas = {solta, corrigida, retomada, reapresentada, completa, pediu, medicao_nova}   # 13/12 dono: triagem comum aprofunda
         RT.invalidar_fila_profundas()
         self.addCleanup(RT.invalidar_fila_profundas)
         self.assertEqual({n for _, n in RT.candidatos_minuciosa()}, esperadas)
-        self.assertEqual(RT.aprofundar_ate_o_fim(Mock()), (5, 5))
+        self.assertEqual(RT.aprofundar_ate_o_fim(Mock()), (7, 7))
         self.assertEqual({n for _, n, _ in self.passos}, esperadas)
         self.assertTrue(all(c.kwargs["comando"] == "analisar-minucioso.md"
                             for c in AN.analisar_processo_agora.call_args_list))
