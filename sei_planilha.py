@@ -20,7 +20,7 @@ Uso:
                                       (uma varredura de um processo só não esconde os outros)
   python sei_planilha.py AAAA-MM-DD   só os processos coletados naquele dia (histórico)
 Saída: ~/sei_coleta/caixa/<dia mais recente>/Caixa <SIGLA> <DD-MM-AA da geração>.xlsx
-Grava também _sem_analise.txt (processos na caixa ainda sem análise, do mais antigo na
+Grava também _sem_analise.txt (processos na caixa ainda sem análise própria, do mais antigo na
 unidade para o mais novo), usado por /analisar pendentes.
 """
 from sei_arquivo import caminho_atomico, gravar_atomico
@@ -42,7 +42,7 @@ from openpyxl.worksheet.hyperlink import Hyperlink
 import sei_unidades
 from sei_resumo import (
     _parse_data_ext, analise_de as analise_do_resumo, com_distribuicao, curto, data_flex,
-    eh_judicial, ler_json, nome_curto, registros_da_caixa,
+    eh_judicial, ler_analise_publica, ler_json, nome_curto, registros_da_caixa, so_digitos,
 )
 from sei_visibilidade import limpar_dados
 
@@ -789,6 +789,9 @@ def main(*, pode_ver=None, diretorio=None, argv=None, demandas=False):
     if isinstance(cadastrados, dict):
         nomes.update(cadastrados)
     catalogo = sei_unidades.marcadores(unidade)
+    fila = ler_json(sei_unidades.estado("_analisar_a_noite.json"))
+    fila = fila.get("processos") if isinstance(fila, dict) else None
+    na_fila = {so_digitos(n) for n in fila} if isinstance(fila, dict) else set()
     linhas = []
 
     def registros():
@@ -811,6 +814,7 @@ def main(*, pode_ver=None, diretorio=None, argv=None, demandas=False):
         if pode_ver is not None and not pode_ver(r.get("numero")):
             continue
         docs = r.get("documentos", [])
+        propria = ler_analise_publica(pasta / "analise.json")
         ref, pedido = texto(a.get("documento_pedido")), texto(a.get("pedido"))
         if sei_busca:
             item = indice_busca.get(arq.parent.name) or {}
@@ -864,7 +868,12 @@ def main(*, pode_ver=None, diretorio=None, argv=None, demandas=False):
                 f"Atribuído a {r['atribuido_a']}." if pode_ver is None and r.get("atribuido_a") else "",
                 r.get("observacao", ""), r.get("obs_datas", ""), origem) if x),
             "_dias": dias_na_unidade,
-            "_pasta": str(arq.parent), "_sem_dados": not r.get("andamentos")})
+            "_pasta": str(arq.parent), "_sem_dados": not r.get("andamentos"),
+            # 26/12/2026: quem voltou à caixa só com a análise antiga, ou de outra unidade, ainda não foi analisado
+            # aqui. O que já está na fila da noite espera por ela.
+            "_falta_analise": not r.get("nao_visualizado") and ("sem análise" in origem or bool(
+                a.get("_anterior") and not propria.get("pedido") and so_digitos(r["numero"]) not in na_fila
+                and (propria or not (pasta / "analise.json").exists())))})      # o lote recusa a ilegível
     linhas.sort(key=lambda l: (bool(l["_matricula"]), ordem_prioridade(l), -l["_dias"]))
     if demandas:      # chefia vê os nomes: é a distribuição da própria equipe
         for l in linhas:
@@ -984,16 +993,15 @@ def main(*, pode_ver=None, diretorio=None, argv=None, demandas=False):
     destino = (diretorio or pasta_dia) / nome_planilha(unidade, gerada.strftime("%Y-%m-%d"))
     with caminho_atomico(destino) as temporario:
         wb.save(temporario)
-    sem = sum(1 for l in linhas if "sem análise" in l["Observações"] and not l.get("_sem_dados"))
     nao_vis = sum(1 for l in linhas if l.get("_sem_dados"))
     print(f"Planilha salva em: {destino}")
-    pend = sorted((l for l in linhas if "sem análise" in l["Observações"] and not l.get("_sem_dados")),
+    pend = sorted((l for l in linhas if l["_falta_analise"] and not l.get("_sem_dados")),
                   key=lambda l: -l["_dias"])          # não visualizados não têm documentos para analisar
     if diretorio is None and pode_ver is None:
         gravar_atomico(pasta_dia / "_sem_analise.txt",
             "# Processos na caixa sem análise (do mais antigo na unidade para o mais novo)\n"
             + "".join(f"{l['Processo']}\t{l['_pasta']}\n" for l in pend))
-    print(f"  {len(linhas)} processo(s) na unidade, {len(sairam)} saíram, {sem} ainda sem análise"
+    print(f"  {len(linhas)} processo(s) na unidade, {len(sairam)} saíram, {len(pend)} ainda sem análise"
           + (f", {nao_vis} não visualizados ou sem coleta" if nao_vis else ""))
     return 0
 
