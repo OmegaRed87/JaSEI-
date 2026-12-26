@@ -263,10 +263,28 @@ def _anterior(pasta, a, reg):
     arq = pasta / "analise_anterior.json"
     if arq.is_file():
         anterior = ler_analise_publica(arq)
-        return (a == anterior or
-                {k: v for k, v in a.items() if k not in CAMPOS_DISTRIBUICAO} ==
-                {k: v for k, v in anterior.items() if k not in CAMPOS_DISTRIBUICAO})
+        a, anterior = ({k: v for k, v in x.items() if k not in CAMPOS_DISTRIBUICAO} for x in (a, anterior))
+        if a == anterior:
+            return True
+        # 26/12/2026: o título curto, posto depois na cópia, não faz dela uma análise nova.
+        a, anterior = ({k: v for k, v in x.items() if k != "pedido_curto"} for x in (a, anterior))
+        return a == anterior and movimento_depois(a, reg)
     return False
+
+
+def movimento_depois(analise, reg):
+    """Houve andamento depois da análise? A atribuição a um servidor não conta."""
+    feita = data_iso(analise.get("analisado_em"))
+    return bool(feita) and any(
+        "atribu" not in (x.get("descricao") or "").lower() and (quando := data_flex(x.get("data"))) and quando > feita
+        for x in reg.get("andamentos") or [] if isinstance(x, dict))
+
+
+def data_iso(texto):
+    try:
+        return datetime.fromisoformat(str(texto or "")).replace(tzinfo=None)
+    except ValueError:
+        return None
 
 
 def analise_de(pasta, reg):
@@ -984,7 +1002,7 @@ def tem_analise(pasta):
         return False
     if a.get("unidade") and a["unidade"] != sei_unidades.ativa():
         return False
-    reg = ler_json(pasta / "dados.json") if "versoes_texto" in a or a.get("numero") else {}
+    reg = ler_json(pasta / "dados.json") if a.keys() & {"versoes_texto", "numero", "pedido_curto"} else {}
     if isinstance(reg, dict) and a.get("numero") and reg.get("numero"):
         if so_digitos(str(a["numero"])) != so_digitos(str(reg["numero"])):
             return False

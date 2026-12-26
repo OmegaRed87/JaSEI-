@@ -9,6 +9,7 @@ from unittest.mock import patch
 
 import sei_planilha
 import sei_unidades as U
+from sei_resumo import tem_analise
 
 DIA = "2026-12-25"
 ANALISE = {"pedido": "Aprovar drenagem", "classificacao": "Outros", "profundidade": "completa"}
@@ -31,7 +32,7 @@ class ListaSemAnalise(unittest.TestCase):
         dados = {"numero": numero, "em_caixa": True, "houve_andamento": False, "documentos": [],
                  "nao_visualizado": nao_visualizado,
                  "data_chegada": f"0{i}/12/2026",
-                 "andamentos": [{"data": "01/12/2026 09:00", "descricao": "Recebido"}] if andamentos else []}
+                 "andamentos": [{"data": "01/12/2026 09:00", "descricao": "Recebido"}] if andamentos is True else andamentos or []}
         for nome, conteudo in {"dados": dados, **arquivos}.items():
             (pasta / f"{nome}.json").write_text(json.dumps(conteudo), encoding="utf-8")
         return numero
@@ -48,6 +49,20 @@ class ListaSemAnalise(unittest.TestCase):
         nunca = self.processo(3)
         so_registro = self.processo(4, analise_anterior=ANALISE, analise={"marcador_aplicado": {"nome": "X"}})
         self.assertEqual([antiga, outra_unidade, nunca, so_registro], self.listados())
+
+    def test_copia_da_antiga_so_falta_se_houve_andamento_depois(self):
+        def caso(i, descricao, data="20/12/2026 09:00", **atual):
+            return self.processo(i, andamentos=[{"data": data, "descricao": descricao}],
+                                 analise_anterior=antiga, analise={**antiga, **atual})
+        antiga = {**ANALISE, "analisado_em": "2026-12-10T10:00"}
+        copia = caso(1, "Registro de documento externo")
+        com_titulo = caso(2, "Registro de documento externo", pedido_curto="Drenagem")
+        caso(3, "Processo atribuído para m111")
+        caso(4, "Processo atribuído para m111", pedido_curto="Drenagem")
+        caso(5, "Registro de documento externo", data="09/12/2026 09:00")
+        caso(6, "Registro de documento externo", analisado_em="2026-12-21T10:00")     # refeita depois
+        self.assertEqual([copia, com_titulo], self.listados())
+        self.assertFalse(tem_analise(self.dia / com_titulo.replace(".", "_")))        # o lote não a pula
 
     def test_nao_inclui_quem_tem_analise_propria_ou_nao_abriu(self):
         self.processo(1, analise=ANALISE)

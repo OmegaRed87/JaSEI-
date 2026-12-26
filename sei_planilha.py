@@ -42,7 +42,7 @@ from openpyxl.worksheet.hyperlink import Hyperlink
 import sei_unidades
 from sei_resumo import (
     _parse_data_ext, analise_de as analise_do_resumo, com_distribuicao, curto, data_flex,
-    eh_judicial, ler_analise_publica, ler_json, nome_curto, registros_da_caixa, so_digitos,
+    eh_judicial, ler_analise_publica, ler_json, movimento_depois, nome_curto, registros_da_caixa, so_digitos,
 )
 from sei_visibilidade import limpar_dados
 
@@ -870,10 +870,12 @@ def main(*, pode_ver=None, diretorio=None, argv=None, demandas=False):
             "_dias": dias_na_unidade,
             "_pasta": str(arq.parent), "_sem_dados": not r.get("andamentos"),
             # 26/12/2026: quem voltou à caixa só com a análise antiga, ou de outra unidade, ainda não foi analisado
-            # aqui. O que já está na fila da noite espera por ela.
+            # aqui. Também falta quando a cópia da antiga ocupa o lugar da atual e houve andamento depois dela.
+            # O que já está na fila da noite espera por ela.
             "_falta_analise": not r.get("nao_visualizado") and ("sem análise" in origem or bool(
-                a.get("_anterior") and not propria.get("pedido") and so_digitos(r["numero"]) not in na_fila
-                and (propria or not (pasta / "analise.json").exists())))})      # o lote recusa a ilegível
+                a.get("_anterior") and so_digitos(r["numero"]) not in na_fila
+                and (movimento_depois(propria, r) if propria.get("pedido")
+                     else propria or not (pasta / "analise.json").exists())))})     # o lote recusa a ilegível
     linhas.sort(key=lambda l: (bool(l["_matricula"]), ordem_prioridade(l), -l["_dias"]))
     if demandas:      # chefia vê os nomes: é a distribuição da própria equipe
         for l in linhas:
