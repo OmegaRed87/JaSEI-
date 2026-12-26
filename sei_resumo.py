@@ -1002,7 +1002,7 @@ def tem_analise(pasta):
         return False
     if a.get("unidade") and a["unidade"] != sei_unidades.ativa():
         return False
-    reg = ler_json(pasta / "dados.json") if a.keys() & {"versoes_texto", "numero", "pedido_curto"} else {}
+    reg = ler_json(pasta / "dados.json") if (pasta / "dados.json").exists() else {}
     if isinstance(reg, dict) and a.get("numero") and reg.get("numero"):
         if so_digitos(str(a["numero"])) != so_digitos(str(reg["numero"])):
             return False

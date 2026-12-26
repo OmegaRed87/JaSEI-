@@ -61,7 +61,11 @@ class ListaSemAnalise(unittest.TestCase):
         caso(4, "Processo atribuído para m111", pedido_curto="Drenagem")
         caso(5, "Registro de documento externo", data="09/12/2026 09:00")
         caso(6, "Registro de documento externo", analisado_em="2026-12-21T10:00")     # refeita depois
-        self.assertEqual([copia, com_titulo], self.listados())
+        titulo_na_antiga = self.processo(
+            7, andamentos=[{"data": "20/12/2026 09:00", "descricao": "Recebido"}],
+            analise_anterior={**antiga, "pedido_curto": "Drenagem"}, analise=antiga)
+        self.assertEqual([copia, com_titulo, titulo_na_antiga], self.listados())
+        self.assertFalse(tem_analise(self.dia / titulo_na_antiga.replace(".", "_")))
         self.assertFalse(tem_analise(self.dia / com_titulo.replace(".", "_")))        # o lote não a pula
 
     def test_nao_inclui_quem_tem_analise_propria_ou_nao_abriu(self):
@@ -71,8 +75,8 @@ class ListaSemAnalise(unittest.TestCase):
         self.processo(4, andamentos=False, analise_anterior=ANALISE)
         # Os dois abaixo o lote sempre pula: na lista, segurariam as detalhadas a cada passagem.
         self.processo(5, nao_visualizado=True, analise_anterior=ANALISE)
-        ilegivel = self.processo(6, analise_anterior=ANALISE)
-        (self.dia / ilegivel.replace(".", "_") / "analise.json").write_text("{", encoding="utf-8")
+        for ilegivel in (self.processo(6, analise_anterior=ANALISE), self.processo(7)):
+            (self.dia / ilegivel.replace(".", "_") / "analise.json").write_text("{", encoding="utf-8")
         self.assertEqual([], self.listados())
 
     def test_quem_ja_esta_na_fila_da_noite_espera_por_ela(self):

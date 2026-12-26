@@ -872,10 +872,10 @@ def main(*, pode_ver=None, diretorio=None, argv=None, demandas=False):
             # 26/12/2026: quem voltou à caixa só com a análise antiga, ou de outra unidade, ainda não foi analisado
             # aqui. Também falta quando a cópia da antiga ocupa o lugar da atual e houve andamento depois dela.
             # O que já está na fila da noite espera por ela.
-            "_falta_analise": not r.get("nao_visualizado") and ("sem análise" in origem or bool(
-                a.get("_anterior") and so_digitos(r["numero"]) not in na_fila
-                and (movimento_depois(propria, r) if propria.get("pedido")
-                     else propria or not (pasta / "analise.json").exists())))})     # o lote recusa a ilegível
+            "_falta_analise": bool(
+                not r.get("nao_visualizado") and (propria or not (pasta / "analise.json").exists())   # o lote recusa a ilegível
+                and ("sem análise" in origem or a.get("_anterior") and so_digitos(r["numero"]) not in na_fila
+                     and (not propria.get("pedido") or movimento_depois(propria, r))))})
     linhas.sort(key=lambda l: (bool(l["_matricula"]), ordem_prioridade(l), -l["_dias"]))
     if demandas:      # chefia vê os nomes: é a distribuição da própria equipe
         for l in linhas:
