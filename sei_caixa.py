@@ -4638,10 +4638,11 @@ async def coletar_processo(page, reg, estado, pasta_proc, usar_pdf, *, leve=Fals
         reg["historico_repetidas"] = estado["historico_repetidas"]
     if estado.get("historico_confirmado"):
         reg["historico_confirmado"] = True
-    # emendado numa coleta incompleta sem o total do SEI para conferir: continua incompleto
-    if incompleto := estado.get("historico_incompleto") or (
-            estado.get("historico_parada") and not estado.get("historico_confirmado") and prev_dados.get("historico_incompleto")):
-        reg["historico_incompleto"] = incompleto
+    if estado.get("historico_incompleto"):
+        reg["historico_incompleto"] = estado["historico_incompleto"]
+    elif (estado.get("historico_parada") and not estado.get("historico_confirmado")
+          and prev_dados.get("historico_incompleto")):      # emendado sem o total do SEI para conferir: segue incompleto
+        reg["historico_incompleto"] = datetime.now().isoformat(timespec="seconds")
     if not reg["andamentos"] and anterior and anterior.get("chaves"):
         # 2026-11-15 (revisão 2): todo processo tem andamento; vazio é falha ao abrir o histórico. Vira erro deste
         # processo (o laço mantém o estado e a coleta anterior) em vez de "sem andamento" com as chaves apagadas.

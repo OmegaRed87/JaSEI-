@@ -77,7 +77,8 @@ class DepoisDaLeitura(Base):
         hoje = self.tmp / "caixa/2026-11-14/26_18_000000001-0"
         asyncio.run(c.coletar_processo(None, reg, {"historico_parada": {"pagina": 1}}, hoje, True))
         self.assertFalse(reg["houve_andamento"])
-        self.assertEqual("2026-11-13T10:00:00", reg["historico_incompleto"])      # emendado sem o total: segue marcado
+        self.assertTrue(c.historico_cortado(reg))       # emendado sem o total: segue marcado…
+        self.assertFalse(c.reler_cortado(reg))          # …mas com a data de hoje, para não reabrir toda noite
         self.assertEqual(str(hoje), json.loads(arq.read_text())["pasta"])
 
     def test_analise_e_avisada(self):
