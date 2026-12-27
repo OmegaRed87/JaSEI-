@@ -468,6 +468,18 @@ def estado_ilegivel():
     return ruins
 
 
+def sem_leitura():
+    """27/12/2026: processos da caixa cuja última leitura no SEI falhou; sem este aviso, passavam noites sem ninguém notar."""
+    falhos = []
+    for unidade, pasta in [(sei_unidades.PADRAO, BASE / "estado"),
+                           *((p.parent.name, p) for p in sorted((BASE / "unidades").glob("*/estado")))]:
+        for arq in sorted(pasta.glob("[0-9]*.json")):
+            e = ler_json(arq, None)
+            if isinstance(e, dict) and e.get("em_caixa") and e.get("sem_coleta") == "erro na coleta":
+                falhos.append(f"{e.get('numero') or arq.stem} ({unidade})")
+    return falhos
+
+
 def raspberry():
     """(temperatura °C ou None, texto da limitação ou "", memória disponível em fração, total em bytes)."""
     temp, limite = None, ""
@@ -552,6 +564,10 @@ def diagnosticar(sessao_codigo=None, sessao_texto="", desde=None, claude_ok=None
     ruins = estado_ilegivel()
     itens.append((not ruins, "Arquivos de estado: " + ("todos legíveis" if not ruins else
                                                         f"{len(ruins)} {'ilegível' if len(ruins) == 1 else 'ilegíveis'}: {h(', '.join(ruins[:4]))}")))
+
+    if falhos := sem_leitura():
+        itens.append((False, f"{len(falhos)} {'processo' if len(falhos) == 1 else 'processos'} da caixa sem leitura dos andamentos, "
+                             f"por erro ao abrir no SEI: {h(', '.join(falhos[:10]))}{'…' if len(falhos) > 10 else ''}"))
 
     try:
         v = json.loads((BASE / "logs" / "varreduras.jsonl").read_text(encoding="utf-8").strip().splitlines()[-1])

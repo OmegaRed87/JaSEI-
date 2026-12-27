@@ -2365,10 +2365,11 @@ async def ler_andamentos(page, arvore, estado, anteriores=None, repetidas_antes=
             await asyncio.sleep(2)
             checar_sessao(page, estado)
             linhas = await historico_nos_quadros(page)
-    if not linhas and anteriores and await historico_com_erro_do_sei(page):
-        print(f"      o SEI deu erro ao abrir o histórico: mantidos os {len(anteriores)} andamentos da coleta anterior")
+    if not linhas and await historico_com_erro_do_sei(page):
+        print("      o SEI deu erro ao abrir o histórico: " + (
+            f"mantidos os {len(anteriores)} andamentos da coleta anterior" if anteriores else "nenhum andamento lido"))
         estado["historico_incompleto"] = datetime.now().isoformat(timespec="seconds")
-        return list(anteriores)
+        return list(anteriores or [])
     tentar_parada = bool(PARAR_NO_CONHECIDO and anteriores)
     # 22/12/2026: lido já na 1ª página. No fim, com o SEI lento, a tela em branco não traz o total e o corte passava calado
     total_inicial = await total_do_historico(page)
@@ -2399,7 +2400,7 @@ async def ler_andamentos(page, arvore, estado, anteriores=None, repetidas_antes=
     pronto = await parar_aqui(1)
     if pronto is not None:
         return pronto
-    repetidas = 0
+    repetidas, erro_do_sei = 0, False
     # O histórico completo vem em páginas de 100: segue para as próximas (antes, só a 1ª era lida).
     if len(linhas) >= 50 and len(linhas) % 50 == 0:
         chave = chave_linha
@@ -2421,6 +2422,7 @@ async def ler_andamentos(page, arvore, estado, anteriores=None, repetidas_antes=
                     break
                 if not novas and await historico_com_erro_do_sei(page):
                     print("      o SEI deu erro ao abrir a página seguinte do histórico")
+                    erro_do_sei = True
                     break
             bruto = len(novas)
             novas = [l for l in novas if chave(l) not in vistas]
@@ -2441,6 +2443,14 @@ async def ler_andamentos(page, arvore, estado, anteriores=None, repetidas_antes=
     if total and len(linhas) + repetidas < total:
         # 23/12/2026: página seguinte que o SEI não entrega nem em 60 s. Os andamentos novos vêm na 1ª: junta com a coleta anterior
         emenda = emendar_historico(linhas, anteriores) if len(linhas) >= 100 else None
+        if not emenda and erro_do_sei:
+            # 27/12/2026: excluir um documento muda o texto dos andamentos dele e desfaz a ligação com a coleta anterior.
+            # O SEI não entrega o resto: vale o que veio, mais o que a anterior tinha de mais antigo.
+            corte, lidas = ler_data(linhas[-1]["data"]), {chave_linha(l) for l in linhas}
+            antigas = [a for a in anteriores or [] if chave_linha(a) not in lidas
+                       and corte and (d := ler_data(a.get("data"))) and d <= corte]
+            conhecidas = {chave_linha(a) for a in anteriores or []}
+            emenda = linhas + antigas, sum(chave_linha(l) not in conhecidas for l in linhas)
         if emenda:
             juntos = max(emenda[0], linhas, key=len)
             print(f"      histórico incompleto: {len(juntos)} de {total} andamentos; {emenda[1]} novo(s), "
@@ -2941,6 +2951,10 @@ def _publicar_processo(pasta_proc, reg):
     if reg.get("passou_pela_unidade") is False:
         avisos.append(f"##### ATENÇÃO: PROCESSO QUE NÃO PASSOU PELA {sigla}\nNenhum andamento da unidade no histórico. "
                       f"Está em {reg.get('unidade_atual', '?')} desde {reg.get('unidade_atual_desde', '?')}.")
+    if reg.get("historico_incompleto"):
+        avisos.append("##### ATENÇÃO: HISTÓRICO INCOMPLETO\nO SEI deu erro ao abrir os andamentos: "
+                      + (f"{len(reg['andamentos'])} lidos, mas a lista não está completa." if reg.get("andamentos") else "nenhum foi lido.")
+                      + " Não conclua que um ato não existe só porque ele não aparece no histórico.")
     if reg.get("acesso_restrito"):
         sem = sum(1 for d in docs if d.get("tipo") in ("sem_acesso", "nao_abriu"))
         avisos.append(f"##### ATENÇÃO: PROCESSO COM RESTRIÇÃO DE ACESSO ({reg['acesso_restrito']})\n"
@@ -4633,7 +4647,8 @@ async def coletar_processo(page, reg, estado, pasta_proc, usar_pdf, *, leve=Fals
     reg.update(calcular_datas(reg["andamentos"], reg["unidade"]))
     print(f"      {len(reg['andamentos'])} andamentos, {len(docs)} documentos")
     chaves = chaves_andamentos(reg["andamentos"])
-    if anterior and historico_cortado(prev_dados) and (corte := ler_data(prev_dados["andamentos"][-1].get("data"))):
+    if (anterior and prev_dados.get("andamentos") and historico_cortado(prev_dados)
+            and (corte := ler_data(prev_dados["andamentos"][-1].get("data")))):
         # o pedaço antigo que faltava não é novidade: não pede análise nova
         anterior["chaves"] = anterior.get("chaves", []) + chaves_andamentos(
             [a for a in reg["andamentos"] if (d := ler_data(a["data"])) and d <= corte])
