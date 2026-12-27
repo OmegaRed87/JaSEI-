@@ -15,13 +15,13 @@ def andamento(dia, descricao):
 
 
 class HistoricoQueOSeiNaoEntrega(unittest.TestCase):
-    def ler(self, quadros, anteriores, erro=True):
+    def ler(self, quadros, anteriores, erro=True, total=785):
         estado = {}
         with patch.multiple(c, contar_na_tela=AsyncMock(return_value=1), clicar=AsyncMock(), urls_vis=lambda p: (),
                             esperar_troca=AsyncMock(return_value=True), checar_sessao=Mock(),
                             procurar=AsyncMock(side_effect=[None, "link"]), historico_com_erro_do_sei=AsyncMock(return_value=erro),
                             historico_nos_quadros=AsyncMock(side_effect=quadros),
-                            total_do_historico=AsyncMock(return_value=785 if quadros[0] else None)), \
+                            total_do_historico=AsyncMock(return_value=total if quadros[0] else None)), \
                 patch.object(c.asyncio, "sleep", AsyncMock()):
             return asyncio.run(c.ler_andamentos(None, Mock(), estado, anteriores=anteriores)), estado
 
@@ -45,6 +45,12 @@ class HistoricoQueOSeiNaoEntrega(unittest.TestCase):
         self.assertEqual(novas, lido)
         self.assertTrue(estado["historico_incompleto"])
 
+    def test_erro_sem_o_total_na_tela_tambem_guarda(self):
+        novas = [andamento(21, "x"), andamento(21, "y"), andamento(21, "z"), *self.meio]
+        lido, estado = self.ler([novas, []], [andamento(21, "outro"), *self.meio, *self.antigos], total=None)
+        self.assertEqual(novas + self.antigos, lido)
+        self.assertTrue(estado["historico_incompleto"])
+
     def test_erro_ja_na_abertura_fica_marcado(self):
         lido, estado = self.ler([[]], None)
         self.assertEqual([], lido)
@@ -62,6 +68,17 @@ class DepoisDaLeitura(Base):
         asyncio.run(c.coletar_processo(None, reg, {}, self.tmp / "caixa/2026-11-14/26_18_000000001-0", True))
         self.assertEqual(3, len(reg["andamentos"]))
         self.assertIsNot(False, reg.get("houve_andamento"))
+
+    def test_releitura_sem_novidade_vale_no_lugar_da_antiga(self):
+        arq = preparar_coleta(self, ANDAM)
+        ant = self.tmp / "caixa/2026-11-13/26_18_000000001-0/dados.json"
+        ant.write_text(json.dumps({**json.loads(ant.read_text()), "historico_incompleto": "2026-11-13T10:00:00"}))
+        reg = {"numero": "26.18.000000001-0", "unidade": "SEINFRA/GEREST", "coluna": "Recebidos"}
+        hoje = self.tmp / "caixa/2026-11-14/26_18_000000001-0"
+        asyncio.run(c.coletar_processo(None, reg, {"historico_parada": {"pagina": 1}}, hoje, True))
+        self.assertFalse(reg["houve_andamento"])
+        self.assertEqual("2026-11-13T10:00:00", reg["historico_incompleto"])      # emendado sem o total: segue marcado
+        self.assertEqual(str(hoje), json.loads(arq.read_text())["pasta"])
 
     def test_analise_e_avisada(self):
         for andamentos, trecho in ((ANDAM, "3 lidos"), ([], "nenhum foi lido")):

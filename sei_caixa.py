@@ -2440,7 +2440,7 @@ async def ler_andamentos(page, arvore, estado, anteriores=None, repetidas_antes=
     # 2026-11-15 (revisão 2): "histórico completo" que não abriu ou página seguinte que não veio davam histórico parcial
     # em silêncio; com o total do SEI na legenda, menos linhas que ele vira erro do processo (fica a coleta anterior)
     total = await total_do_historico(page) or total_inicial
-    if total and len(linhas) + repetidas < total:
+    if erro_do_sei or total and len(linhas) + repetidas < total:
         # 23/12/2026: página seguinte que o SEI não entrega nem em 60 s. Os andamentos novos vêm na 1ª: junta com a coleta anterior
         emenda = emendar_historico(linhas, anteriores) if len(linhas) >= 100 else None
         if not emenda and erro_do_sei:
@@ -2453,7 +2453,7 @@ async def ler_andamentos(page, arvore, estado, anteriores=None, repetidas_antes=
             emenda = linhas + antigas, sum(chave_linha(l) not in conhecidas for l in linhas)
         if emenda:
             juntos = max(emenda[0], linhas, key=len)
-            print(f"      histórico incompleto: {len(juntos)} de {total} andamentos; {emenda[1]} novo(s), "
+            print(f"      histórico incompleto: {len(juntos)} de {total or '?'} andamentos; {emenda[1]} novo(s), "
                   "os mais antigos ficam para outra leitura")
             estado["historico_incompleto"] = datetime.now().isoformat(timespec="seconds")
             return juntos
@@ -4638,8 +4638,10 @@ async def coletar_processo(page, reg, estado, pasta_proc, usar_pdf, *, leve=Fals
         reg["historico_repetidas"] = estado["historico_repetidas"]
     if estado.get("historico_confirmado"):
         reg["historico_confirmado"] = True
-    if estado.get("historico_incompleto"):
-        reg["historico_incompleto"] = estado["historico_incompleto"]
+    # emendado numa coleta incompleta sem o total do SEI para conferir: continua incompleto
+    if incompleto := estado.get("historico_incompleto") or (
+            estado.get("historico_parada") and not estado.get("historico_confirmado") and prev_dados.get("historico_incompleto")):
+        reg["historico_incompleto"] = incompleto
     if not reg["andamentos"] and anterior and anterior.get("chaves"):
         # 2026-11-15 (revisão 2): todo processo tem andamento; vazio é falha ao abrir o histórico. Vira erro deste
         # processo (o laço mantém o estado e a coleta anterior) em vez de "sem andamento" com as chaves apagadas.
@@ -4712,6 +4714,8 @@ async def coletar_processo(page, reg, estado, pasta_proc, usar_pdf, *, leve=Fals
         print("      sem andamento desde a última coleta: nada baixado"
               + (" (só a atribuição mudou)" if mud_atrib else ""))
         anterior["chaves"] = chaves
+        if historico_cortado(prev_dados):         # vale a leitura de hoje; com a antiga, seria reaberto toda noite
+            anterior["pasta"] = str(pasta_proc)
         anterior["verificado_em"] = datetime.now().isoformat(timespec="minutes")
         if pendentes_descartados:
             # 2026-12-02.5: pendente sem acesso/sem assinatura já conferido agora. Sem esta marca, pular_pela_ordem e
