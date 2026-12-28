@@ -1916,7 +1916,7 @@ def linhas_relacionados(a, maximo=6, *, pode_ver=None):
 
 def relacionados_auto(numero):
     """Candidatos do sei_relacionados.py já calculados: os da própria caixa e, desde 28/12/2026 (dono), os das outras
-    caixas e do cruzamento. O mesmo processo nas duas listas fica com a versão de mais pontos."""
+    caixas e do cruzamento. O mesmo processo nas duas listas fica com a do cruzamento (tem o tipo) ou, sem ela, com a de mais pontos."""
     alvo, achados = so_digitos(numero), {}
     for arq in (caixa_dir() / "_relacionados.json", sei_unidades.estado("_relacionados_caixas.json")):
         try:
@@ -1925,22 +1925,26 @@ def relacionados_auto(numero):
             continue
         for r in next((v for k, v in rel.items() if so_digitos(k) == alvo), []):
             chave = so_digitos(r["processo"])
-            if chave not in achados or r["pontos"] > achados[chave]["pontos"]:
+            if chave not in achados or r.get("tipo") or r["pontos"] > achados[chave]["pontos"]:
                 achados[chave] = r
     return sorted(achados.values(), key=lambda r: -r["pontos"])
 
 
-def onde_esta(numero):
-    """[(sigla, responsável, pedido)] nas caixas em que o processo está agora. Não confere acesso: quem chama confere."""
-    saida = []
+def onde_estao(numeros):
+    """{dígitos: [(sigla, responsável, pedido)]} nas caixas em que cada processo está agora. Não confere acesso: quem chama confere."""
+    saida = {so_digitos(n): [] for n in numeros}
     for sigla, raiz in raizes_das_caixas().items():
         if not (raiz / "caixa").is_dir():
             continue
         with sei_unidades.usar(sigla):
-            pasta, reg, a, origem = carregar(numero)
-            if pasta and reg.get("em_caixa", True):
-                quem = atribuido(valores_das_colunas(reg, a, origem, []))
-                saida.append((sigla, quem, curto(texto(a.get("pedido")) or reg.get("especificacao", ""), 220)))
+            for chave, recente in _ultimas_pastas(numeros).items():     # uma varredura das pastas por caixa
+                pasta, reg, a, origem = _carregar_pasta(recente)
+                if not pasta or not reg.get("em_caixa", True):
+                    continue
+                v = valores_das_colunas(reg, a, origem, [])
+                # nome completo, sem a matrícula: o nome curto igualaria duas pessoas diferentes
+                quem = re.sub(r"\s*\(.*?\)", "", v.get("Atribuído a", "")).strip() if atribuido(v) else ""
+                saida[chave].append((sigla, quem, curto(texto(a.get("pedido")) or reg.get("especificacao", ""), 220)))
     return saida
 
 
@@ -1950,8 +1954,9 @@ def mesmo_caso_com_outro(numero, *, pode_ver=None):
              if r.get("tipo") == "mesmo caso" and (pode_ver is None or pode_ver(r["processo"]))]
     if not casos:
         return []
-    meus = {quem for _, quem, _ in onde_esta(numero)}
-    return [(p, sigla, quem) for p in casos for sigla, quem, _ in onde_esta(p) if quem and quem not in meus]
+    onde = onde_estao([numero, *casos])
+    meus = {quem for _, quem, _ in onde[so_digitos(numero)]}
+    return [(p, sigla, quem) for p in casos for sigla, quem, _ in onde[so_digitos(p)] if quem and quem not in meus]
 
 
 def linhas_mesmo_caso(numero, *, pode_ver=None):
@@ -1959,7 +1964,7 @@ def linhas_mesmo_caso(numero, *, pode_ver=None):
     if not achados:
         return ""
     return ("🤝 <b>Possível mesmo caso com outro servidor</b> · alinhe antes de responder\n"
-            + "\n".join(f"• {h(p)} · {h(quem)} ({h(sigla)})" for p, sigla, quem in achados[:4])
+            + "\n".join(f"• {h(p)} · {h(nome_curto(quem))} ({h(sigla)})" for p, sigla, quem in achados[:4])
             + (f"\n• … e mais {len(achados) - 4}" if len(achados) > 4 else ""))
 
 

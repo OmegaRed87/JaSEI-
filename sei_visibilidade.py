@@ -430,6 +430,17 @@ def filtro_caixas(siglas):
     return pode_ver
 
 
+def filtro_restritos(proprio=""):
+    """pode_ver que só barra processo restrito ou ilegível (nunca o próprio), para o que vai à análise."""
+    ocultos = set(inspecionar_coletas(set())[0]) - {so_digitos(str(proprio))}
+
+    def pode_ver(numero):
+        return so_digitos(str(numero or "")) not in ocultos
+
+    pode_ver.ocultos = ocultos
+    return pode_ver
+
+
 def sem_referencias(texto, pode_ver):
     if pode_ver is None or not isinstance(texto, str):
         return texto

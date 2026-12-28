@@ -1,6 +1,8 @@
 """28/12/2026: relacionados entre as quatro caixas, cruzamento e pistas do servidor nas análises."""
 import json
+import os
 import tempfile
+import time
 import unittest
 from pathlib import Path
 from unittest.mock import patch
@@ -9,6 +11,7 @@ import sei_relacionados as V
 import sei_resumo as R
 import sei_servidor as S
 import sei_unidades as U
+import sei_visibilidade as VI
 from jasei import analise as AN
 
 A, B, C, X = "23.18.000000001-1", "23.18.000000002-2", "23.18.000000003-3", "23.18.000000009-9"
@@ -27,7 +30,7 @@ class Base(unittest.TestCase):
         self.base = Path(tmp.name)
         for alvo in (patch.object(U, "BASE", self.base),
                      patch.object(R, "raizes_das_caixas", lambda: {s: U.raiz(s) for s in ("GEREST", "GERCON")}),
-                     patch.object(R, "inspecionar_coletas", lambda *_: ({R.so_digitos(X)}, set())),
+                     patch.object(VI, "inspecionar_coletas", lambda *_: ({R.so_digitos(X)}, set())),
                      patch.object(R, "caixa_dir", lambda: U.raiz() / "caixa")):
             alvo.start()
             self.addCleanup(alvo.stop)
@@ -58,11 +61,22 @@ class TestEntreCaixas(Base):
         self.assertEqual([(r["processo"], r.get("tipo")) for r in rel], [(B, "mesmo caso"), (C, "mesmo local")])
         self.assertEqual(rel[1]["situacao"], "saiu da GERCON")
 
+    def test_texto_do_par_nao_cita_terceiro_restrito(self):
+        self.cruzamento([[A, B, "mesmo caso", f"os dois respondem ao {X}"]])
+        self.assertNotIn(X, json.dumps(V.entre_caixas()))
+
+    def test_cruzamento_novo_ou_pedido_forcado_refaz(self):
+        V.atualizar_entre_caixas()
+        os.utime(V.arq_entre_caixas(), (time.time() - 60,) * 2)
+        self.cruzamento([[A, B, "mesmo caso", "x"]])
+        V.atualizar_entre_caixas()
+        self.assertEqual(R.relacionados_auto(A)[0]["tipo"], "mesmo caso")
+
     def test_leitura_junta_as_duas_listas_sem_repetir(self):
         self.cruzamento([[A, B, "mesmo caso", "mesma ação"]])
         V.atualizar_entre_caixas()
         (U.raiz() / "caixa" / "_relacionados.json").write_text(json.dumps(
-            {A: [{"processo": B, "pontos": 10, "motivo": "cita"}, {"processo": C, "pontos": 5, "motivo": "bairro"}]}))
+            {A: [{"processo": B, "pontos": 24, "motivo": "cita"}, {"processo": C, "pontos": 5, "motivo": "bairro"}]}))
         rel = R.relacionados_auto(A)
         self.assertEqual([r["processo"] for r in rel], [B, C])
         self.assertEqual(rel[0]["tipo"], "mesmo caso")
@@ -78,8 +92,7 @@ class TestAvisoEAnalise(Base):
     def setUp(self):
         super().setUp()
         self.onde = {A: [("GEREST", "Ana Lima", "p")], B: [("GERCON", "Beto Reis", "corrigir o projeto")], C: []}
-        for alvo in (patch.object(R, "onde_esta", lambda n: self.onde.get(n, [])),
-                     patch.object(AN, "inspecionar_coletas", lambda *_: ({R.so_digitos(X)}, set())),
+        for alvo in (patch.object(R, "onde_estao", lambda ns: {R.so_digitos(n): self.onde.get(n, []) for n in ns}),
                      patch.object(AN.N, "modulo_resumo", lambda: R)):
             alvo.start()
             self.addCleanup(alvo.stop)
@@ -99,6 +112,14 @@ class TestAvisoEAnalise(Base):
         t = AN.instrucao_relacionados(A)
         for trecho in (B, "Beto Reis", "corrigir o projeto", "mesma ação", "\\\\s\\x"):
             self.assertIn(trecho, t)
+
+    def test_homonimos_no_nome_curto_sao_pessoas_diferentes(self):
+        self.onde[A], self.onde[B] = [("GEREST", "Ana Maria Lima", "")], [("GERCON", "Ana Paula Lima", "")]
+        self.assertIn("Ana Lima (GERCON)", R.linhas_mesmo_caso(A))
+
+    def test_pista_com_numero_restrito_nao_vai(self):
+        self.cruzamento([], {A: [{"unidade": "G", "caminho": f"\\\\s\\{A} e {X}", "modificado": "", "termos": []}]})
+        self.assertNotIn(X, AN.instrucao_relacionados(A))
 
     def test_instrucao_sem_restrito_e_sem_nada(self):
         with patch.object(R, "relacionados_auto", return_value=[{"processo": X, "situacao": "na caixa da GERCON", "motivo": "m"}]), \
@@ -124,6 +145,7 @@ class TestFisico(unittest.TestCase):
             return [k for k in S.termos({}, t) if "físico" in k]
         self.assertEqual(fisicos("Processo nº 61150391, proc. 8.663.188-1 e autos físicos n. 42198153"),
                          ["processo físico 61150391", "processo físico 86631881", "processo físico 42198153"])
+        self.assertIn(f" {S.normalizar('8.663.188-1')} ", S.termos({}, "processo 86631881")["processo físico 86631881"])
         self.assertEqual(fisicos("telefone 35249999; processo 20220104; processo 202200107325; CEP 74884092"), [])
 
 

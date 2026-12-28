@@ -210,7 +210,8 @@ def termos(reg, texto):
         if len(achados) >= 15:
             break
     for numero in list(dict.fromkeys(re.sub(r"\D", "", n) for n in RE_FISICO.findall(bruto)))[:5]:
-        achados[f"processo físico {numero}"] = (f" {numero} ",)
+        achados[f"processo físico {numero}"] = (f" {numero} ", f" {numero[:7]} {numero[7]} ",
+                                                f" {numero[0]} {numero[1:4]} {numero[4:7]} {numero[7]} ")
     for num, ano in list(dict.fromkeys(RE_CONTRATO.findall(bruto)))[:5]:
         n = num.lstrip("0") or "0"
         achados[f"contrato {num}/{ano}"] = tuple(dict.fromkeys(f" {x} {ano} " for x in (n, n.zfill(2), n.zfill(3))))

@@ -40,6 +40,7 @@ def arq_entre_caixas():
     return sei_unidades.estado("_relacionados_caixas.json")
 import sei_resumo as R  # noqa: E402
 import sei_unidades
+from sei_visibilidade import filtro_restritos, sem_referencias
 
 LIMITE_PROVAVEL = 8
 LIMITE_POSSIVEL = 5
@@ -177,7 +178,7 @@ def comparar(linhas, maximo=MAX_POR_PROCESSO, vale=None):
 
 def entre_caixas():
     """Pares entre caixas diferentes (regras) e os do cruzamento de 28/12. Processo restrito ou ilegível fica fora."""
-    ocultos, _ = R.inspecionar_coletas(set())
+    pode_ver = filtro_restritos()
     linhas, caixas, presentes = {}, {}, {}
     for sigla, raiz in R.raizes_das_caixas().items():
         try:
@@ -186,7 +187,7 @@ def entre_caixas():
             continue
         for linha in mapa:
             chave = R.so_digitos(linha["Processo"])
-            if chave in ocultos:
+            if not pode_ver(chave):
                 continue
             caixas.setdefault(chave, set()).add(sigla)
             na_caixa = linha["Situação"] == "na caixa"
@@ -213,22 +214,34 @@ def entre_caixas():
             atuais[:] = [r for r in atuais if r["processo"] != y["Processo"]]
             atuais.append({"processo": y["Processo"], "pontos": pontos, "situacao": y["Situação"], "nivel": nivel,
                            "motivo": f"{tipo}: {motivo}", "especificacao": y["Especificação"][:120], "tipo": tipo})
-    return {k: sorted(v, key=lambda r: -r["pontos"])[:MAX_ENTRE_CAIXAS] for k, v in rel.items()}
+    rel = {k: sorted(v, key=lambda r: -r["pontos"])[:MAX_ENTRE_CAIXAS] for k, v in rel.items()}
+    for v in rel.values():                                 # o texto de um par público pode citar um terceiro restrito
+        for r in v:
+            r["motivo"], r["especificacao"] = (sem_referencias(r[c], pode_ver) for c in ("motivo", "especificacao"))
+    return rel
 
 
 def atualizar_entre_caixas(max_idade_min=180):
-    arq = arq_entre_caixas()
-    if arq.exists() and time.time() - arq.stat().st_mtime < max_idade_min * 60:
-        return
+    arq, cruzamento = arq_entre_caixas(), sei_unidades.estado("_cruzamento.json")
+    if arq.exists():
+        feito = arq.stat().st_mtime
+        if time.time() - feito < max_idade_min * 60 and not (cruzamento.exists() and cruzamento.stat().st_mtime > feito):
+            return
     gravar_atomico(arq, json.dumps(entre_caixas(), ensure_ascii=False))
 
 
 def atualizar(max_idade_min=30):
-    """Recalcula se o arquivo for mais velho que o mapa ou que max_idade_min. Devolve o dicionário."""
+    """Atualiza os da própria caixa e, depois do mapa dela, os de entre as caixas. Devolve os da própria caixa."""
+    rel = _atualizar_caixa(max_idade_min)
     try:                                                   # falha entre caixas não derruba os da própria caixa
-        atualizar_entre_caixas()
+        atualizar_entre_caixas(*([0] if max_idade_min == 0 else []))
     except Exception as e:
         print(f"(relacionados entre caixas: {e})", file=sys.stderr, flush=True)
+    return rel
+
+
+def _atualizar_caixa(max_idade_min):
+    """Recalcula se o arquivo for mais velho que o mapa ou que max_idade_min. Devolve o dicionário."""
     try:
         mapa = R.gerar_mapa()
         if arq_relacionados().exists() and arq_relacionados().stat().st_mtime >= mapa.stat().st_mtime and \

@@ -13,8 +13,8 @@ from sei_arquivo import gravar_atomico
 from sei_resumo import (REFERENCIA_CONTEXTO_RELACIONADOS, RE_LEITURA_FALTOU, achar_pasta_relacionada,
                         _extrair_dias, _parse_data_ext, _prazo_eh_urgente, cobertura_com_lacunas, ler_json, sem_acento_txt)
 from sei_visibilidade import _unidades_do_tramite
-from sei_visibilidade import (CAMPO_SERVIDORES_DONO, CAMPOS_SERVIDORES, inspecionar_coletas,
-                              ocorrencias_servidores)
+from sei_visibilidade import (CAMPO_SERVIDORES_DONO, CAMPOS_SERVIDORES, filtro_restritos, inspecionar_coletas,
+                              ocorrencias_servidores, sem_referencias)
 import fcntl
 import json
 import os
@@ -706,27 +706,29 @@ def instrucao_relacionados(numero):
     saida = ""
     try:
         linhas, cands = [], r.relacionados_auto(numero)
-        ocultos = inspecionar_coletas(set())[0] if cands else set()
+        pistas = r.pistas_cruzadas(numero)
+        if not cands and not pistas:
+            return ""
+        pode_ver = filtro_restritos(numero)
+        # Restrito de outra caixa ("na caixa da X", "saiu da X"): nem o número vai à análise.
+        cands = [c for c in cands if pode_ver(c["processo"]) or " da " not in c["situacao"]][:5]
+        onde_todos = r.onde_estao([c["processo"] for c in cands])
         for c in cands:
-            restrito = r.so_digitos(c["processo"]) in ocultos
-            if restrito and " da " in c["situacao"]:     # de outra caixa: nem o número vai à análise
-                continue
-            if len(linhas) == 5:
-                break
-            onde = [] if restrito else r.onde_esta(c["processo"])     # restrito da própria caixa: só o que já ia
+            onde = onde_todos[r.so_digitos(c["processo"])] if pode_ver(c["processo"]) else []     # restrito da própria caixa: só o que já ia
             linhas.append(f"- {c['processo']} ({c['situacao']}"
-                          + "".join(f"; na {s} com {quem or 'ninguém atribuído'}" for s, quem, _ in onde)
-                          + f"). Ligação: {r.curto(c['motivo'], 200)}"
-                          + (f" Pedido dele: {onde[0][2]}" if onde and onde[0][2] else ""))
+                          + "".join(f"; na {s} com {r.nome_curto(quem) or 'ninguém atribuído'}" for s, quem, _ in onde)
+                          + f"). Ligação: {r.curto(sem_referencias(c['motivo'], pode_ver), 200)}"
+                          + (f" Pedido dele: {sem_referencias(onde[0][2], pode_ver)}" if onde and onde[0][2] else ""))
         if linhas:
             saida += ("\nPOSSÍVEIS PROCESSOS RELACIONADOS (achados pelo robô nas caixas da Diretoria; são pistas, não fatos):\n"
                       + "\n".join(linhas)
                       + "\nCompare cada um com os autos deste processo. Só entram em \"relacionados\" os que se confirmarem, "
                       "com a ligação concreta. Os dados acima bastam: não procure a pasta de processo de outra caixa. "
                       "Se for o mesmo caso, com outro responsável, ponha em \"pendencias\" uma linha "
-                      "\"Para o servidor: alinhar com NOME (processo Nº) antes de responder\". Essa orientação é interna: "
+                      "\"Para o servidor: alinhar com NOME (CAIXA), que cuida de possível mesmo caso, antes de responder\", "
+                      "sem o número do outro processo (o cartão o mostra a quem pode ver). Essa orientação é interna: "
                       "não a escreva em \"provavel_resposta\" nem em minuta.")
-        pistas = r.pistas_cruzadas(numero)
+        pistas = [p for p in pistas if r._pista_visivel(p, pode_ver)]
         if pistas:
             saida += ("\nOUTRAS PISTAS NO SERVIDOR DE ARQUIVOS (o nome traz o número deste processo; o conteúdo não foi lido; "
                       "siga .claude/regras/servidor_arquivos.md):\n"
