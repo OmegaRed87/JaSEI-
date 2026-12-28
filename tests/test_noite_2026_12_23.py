@@ -72,6 +72,9 @@ class BomDia(unittest.TestCase):
 
 
 class NovaTentativa(unittest.TestCase):
+    def setUp(self):
+        self.enterContext(patch.dict(AN.PONTA_RECUSADA, clear=True))
+
     def rodar(self, resultados, **opcoes):
         def uma(*args, **kwargs):
             r = resultados[len(chamadas)]
@@ -95,6 +98,10 @@ class NovaTentativa(unittest.TestCase):
 
     def test_so_uma_vez_e_so_quando_faz_sentido(self):
         self.assertEqual(2, len(self.rodar([(False, "análise não gravada")] * 3)[1]))
+        self.assertEqual(1, len(self.rodar([(False, "análise não gravada")] * 3)[1]))    # ponta já recusada hoje
+        AN.PONTA_RECUSADA.update({k: datetime.now().date() - timedelta(days=1) for k in AN.PONTA_RECUSADA})
+        self.assertEqual(2, len(self.rodar([(False, "análise não gravada")] * 3)[1]))
+        AN.PONTA_RECUSADA.clear()
         self.assertEqual(1, len(self.rodar([(False, "coleta alterada")] * 2)[1]))
         self.assertEqual(1, len(self.rodar([(False, "x")] * 2, comando="triar-processo.md")[1]))
         espera = AN.EsperaIA({"motivo": "sem conta"}, item=NUMERO, tarefa="analise")

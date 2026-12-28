@@ -111,6 +111,7 @@ class TriagemInicialTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as d:
             pastas = self.pastas(d)
             with patch.object(sei_bot.AN, "pasta_do_processo", side_effect=pastas.get), \
+                    patch.object(sei_bot.AN, "acesso_processo_avulso", return_value=True), \
                     sei_bot.AN.piloto.decisao_simulada(ok=False, motivo="sem oferta"):
                 linhas, triados = sei_bot.AN.triagem_inicial(["1"])
             self.assertEqual((1, []), (len(linhas), triados))

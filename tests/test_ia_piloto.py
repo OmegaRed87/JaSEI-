@@ -126,10 +126,8 @@ class PilotoTests(unittest.TestCase):
 
 
 
-    def test_triagem_passa_modelo_e_pula_processo_ja_gravado(self):
+    def test_triagem_deixa_a_escolha_para_a_analise_e_pula_processo_ja_gravado(self):
 
-        self.cfg["modelos"]["sonnet"]["id_cli"] = "sonnet-explicito"
-        self.ofertar("conta2", "sonnet")
         chamada = self.mock(AN, "analisar_processo_agora", return_value=(True, ""))
         pronta = self.base / "pronta"
         pronta.mkdir()
@@ -137,18 +135,17 @@ class PilotoTests(unittest.TestCase):
         (pronta / "analise.json").write_text(json.dumps(cartao(profundidade="triagem")))
         self.assertEqual(AN._executar_lote("triagem", "", [("pronta", pronta), (NUMERO, self.pasta)],
                                           None, lambda: True), (0, ""))
-        chamada.assert_called_once()
-        pedido = chamada.call_args.kwargs["pedido_ia"]
-        self.assertEqual(pedido, dict(conta="claude", slot="conta2", modelo="sonnet-explicito", esforco=None))
-        self.assertNotIn("so_gemini", chamada.call_args.kwargs)
+        # 28/12/2026: com a IA já escolhida aqui, a análise recusada não ganhava a nova chance com a ponta.
+        chamada.assert_called_once_with(NUMERO, None, comando="analisar-processo.md", processo_travado=True)
 
     def test_esperas_sem_rodizio_e_aviso_com_hora(self):
 
         self.escolher.return_value = dict(ok=False, espera_ate=AGORA, motivo="Sem oferta agora.")
-        chamada = self.mock(AN, "analisar_processo_agora")
+        espera = AN.EsperaIA(self.escolher.return_value, item=NUMERO, tarefa="analise")
+        chamada = self.mock(AN, "analisar_processo_agora", return_value=(False, espera))
         codigo, _ = AN._executar_lote("triagem", "", [(NUMERO, self.pasta)], None, lambda: True)
         self.assertEqual(codigo, 1)
-        chamada.assert_not_called()
+        chamada.assert_called_once()
         self.preparar_pergunta()
         leitura = self.mock(PG, "ler_avulsa")
         PG._responder_ja_sei("pergunta")

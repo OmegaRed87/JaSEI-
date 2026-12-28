@@ -244,14 +244,13 @@ class NoiteF4(BaseF4):
         self.assertEqual(RT.ROTINA["repescar"], ["caixas"])
 
     def test_triagem_pula_recusado_e_segundo_item_pode_ser_analisado(self):
-        self.decidir.side_effect = [PAUSA, oferta()]
-        analisar = self.mock(AN, "analisar_processo_agora", return_value=(True, ""))
+        espera = AN.EsperaIA(PAUSA, item=NUMERO, tarefa="analise")
+        analisar = self.mock(AN, "analisar_processo_agora", side_effect=[(False, espera), (True, "")])
         adiar = self.mock(RT, "adiar_fila_sem_ia")
         resultado = AN._executar_lote("triagem", "", [(NUMERO, self.pasta), (PRIMEIRA, self.pasta)],
                                       None, lambda: True)
         self.assertEqual(resultado, (0, ""))
-        self.assertEqual(self.decidir.call_count, 2)
-        self.assertEqual(analisar.call_args.args[0], PRIMEIRA)
+        self.assertEqual([NUMERO, PRIMEIRA], [c.args[0] for c in analisar.call_args_list])
         espera, etapa = adiar.call_args.args
         self.assertEqual((espera.item, etapa), (NUMERO, "triagem"))
 
@@ -259,11 +258,25 @@ class NoiteF4(BaseF4):
         (self.base / "_sem_analise.txt").write_text(f"{NUMERO}\t{self.pasta}\n{PRIMEIRA}\t{self.pasta}\n")
         self.mock(CM, "pasta_mais_recente", return_value=self.base)
         self.mock(AN, "contar_sem_analise", side_effect=[2, 2, 1])
-        self.decidir.side_effect = [PAUSA, oferta()]
-        analisar = self.mock(AN, "analisar_processo_agora", return_value=(True, ""))
+        espera = AN.EsperaIA(PAUSA, item=NUMERO, tarefa="analise")
+        analisar = self.mock(AN, "analisar_processo_agora", side_effect=[(False, espera), (True, "")])
         self.assertIsNone(AN._analisar_caixa_em_lotes(pular_novidades=True, lote=1, manter_tarefa=True))
-        self.assertEqual(self.decidir.call_count, 2)
-        self.assertEqual(analisar.call_args.args[0], PRIMEIRA)
+        self.assertEqual([NUMERO, PRIMEIRA], [c.args[0] for c in analisar.call_args_list])
+
+    def test_sem_analise_recusado_ganha_a_nova_chance_com_a_ponta(self):
+        """28/12/2026: três processos da GERCON repetiram a noite toda no modelo leve, sem subir."""
+        chamadas = []
+
+        def uma(numero, painel, comando, manual, travado, pedido_ia, dados, **opcoes):
+            chamadas.append((pedido_ia, opcoes.get("restricoes")))
+            if len(chamadas) == 1:
+                dados["motivo"] = "A cobertura não identifica as lacunas."
+                return False, "A IA terminou sem gravar uma análise válida."
+            return True, ""
+        self.mock(AN, "_analisar_processo_agora", side_effect=uma)
+        self.mock(AN, "_pode_analisar_automaticamente", return_value=True)
+        self.assertEqual((0, ""), AN._executar_lote("triagem", "", [(NUMERO, self.pasta)], None, lambda: True))
+        self.assertEqual([(None, None), (None, {"camada": "ponta"})], chamadas)
 
 
     def test_recusa_no_meio_do_lote_noturno_e_adiada_depois_dos_itens_validos(self):

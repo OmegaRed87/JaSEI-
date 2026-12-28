@@ -72,6 +72,7 @@ class Publicacao(BaseF4):
         AN._gravar_fila_noite(dict.fromkeys(numeros, INICIO))
 
     def executar(self):
+        AN.PONTA_RECUSADA.clear()                 # cada simulação é um dia novo
         return AN.analisar_fila_da_noite(tarefa_ocupada=True, recuperacao_diurna=True)
 
     def test_mesmos_motores_preservam_analise_e_fila_quando_a_entrega_falha(self):

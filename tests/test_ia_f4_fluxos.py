@@ -40,6 +40,7 @@ class BaseF4(unittest.TestCase):
         self.mock(N, "evento")
         self.mock(N, "tarefa_interrompida", return_value=False)
         self.mock(RT, "ROTINA", new={"em_curso": False})
+        self.mock(AN, "PONTA_RECUSADA", new={})
         self.enterContext(patch.dict(N.KILL, ativo=False))
         self.ativa = self.mock(piloto, "no_piloto", return_value=True)
         self.decidir = self.mock(piloto, "decidir", side_effect=lambda tarefa, **_: {
