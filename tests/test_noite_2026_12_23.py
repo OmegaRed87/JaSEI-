@@ -102,6 +102,8 @@ class NovaTentativa(unittest.TestCase):
         AN.PONTA_RECUSADA.update({k: datetime.now().date() - timedelta(days=1) for k in AN.PONTA_RECUSADA})
         self.assertEqual(2, len(self.rodar([(False, "análise não gravada")] * 3)[1]))
         AN.PONTA_RECUSADA.clear()
+        self.rodar([(False, "análise não gravada"), (False, "coleta alterada")])
+        self.assertEqual({}, AN.PONTA_RECUSADA)              # a coleta mudou: não foi culpa do modelo
         self.assertEqual(1, len(self.rodar([(False, "coleta alterada")] * 2)[1]))
         self.assertEqual(1, len(self.rodar([(False, "x")] * 2, comando="triar-processo.md")[1]))
         espera = AN.EsperaIA({"motivo": "sem conta"}, item=NUMERO, tarefa="analise")

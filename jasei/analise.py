@@ -2110,6 +2110,7 @@ def analisar_processo_agora(numero, painel=None, comando="analisar-processo.md",
 
 # 28/12/2026: a ponta recusada não se repete no mesmo dia; sem isso, a conferência de hora em hora a gastaria sem fim.
 PONTA_RECUSADA = {}
+NAO_E_DO_MODELO = ("coleta alterada", "publicação inválida")
 
 
 def _analisar_e_registrar(numero, painel, comando, manual, *, processo_travado, pedido_ia,
@@ -2132,14 +2133,14 @@ def _analisar_e_registrar(numero, painel, comando, manual, *, processo_travado, 
         chave, hoje = (sei_unidades.ativa(), numero), datetime.now().date()
         # 23/12/2026 (dono): em processo longo, o modelo leve lia pouco e desistia sem gravar. Uma nova chance, com a ponta.
         if (not ok and comando == "analisar-processo.md" and not pedido_ia and not decisao_piloto
-                and dados.get("motivo") and dados["motivo"] not in ("coleta alterada", "publicação inválida")
+                and dados.get("motivo") and dados["motivo"] not in NAO_E_DO_MODELO
                 and (manual or PONTA_RECUSADA.get(chave) != hoje)
                 and not (N.tarefa_atual().parar or N.KILL["ativo"])):
             motivo = dados.pop("motivo")
             N.evento("nova_tentativa_ia", processo=numero, conta=dados.get("conta"), motivo=motivo)
             try:
                 ok, erro = tentar({**(restricoes or {}), "camada": "ponta"})
-                if not ok and dados.get("motivo"):
+                if not ok and dados.get("motivo") and dados["motivo"] not in NAO_E_DO_MODELO:
                     PONTA_RECUSADA[chave] = hoje
             except EsperaIA:                             # sem conta da ponta agora: vale o resultado da 1ª
                 dados["motivo"] = motivo
