@@ -191,7 +191,7 @@ Preencha `palavras_chave` com 4 a 10 termos curtos dos documentos (3 a 5 na tria
 
 ## Processos relacionados
 
-Só pesquise novos relacionados no serviço minuciosa, pelo passo 3b de `.claude/commands/analisar-minucioso.md` (grep no `caixa/_mapa.tsv`, até 5 candidatos). Na rápida ou completa incremental, conserve em "relacionados" os vínculos confirmados na análise anterior que continuam válidos.
+Só pesquise novos relacionados no serviço minuciosa, pelo passo 3b de `.claude/commands/analisar-minucioso.md` (grep no `caixa/_mapa.tsv`, até 5 candidatos). Na rápida ou completa incremental, conserve em "relacionados" os vínculos confirmados na análise anterior que continuam válidos. Exceção: os possíveis relacionados que o robô mandar no pedido são conferidos em qualquer análise, com os dados que vieram nele.
 
 ## Redação e revisão de documentos
 

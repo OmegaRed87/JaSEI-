@@ -43,6 +43,9 @@ _GENERICOS = {"municipal", "publica", "publico", "area", "lote", "lotes", "quadr
 # Endereços do rodapé dos documentos da Prefeitura (SEINFRA e Paço): ignorados nos documentos, não na especificação.
 _RODAPE = {"vila santa helena", "park lozandes", "parque lozandes", "rua 21 n 410", "avenida do cerrado"}
 RE_SEI = re.compile(r"\b\d{2}\.\d{1,2}\.\d{9}-\d\b")
+# Processo físico (8 dígitos, com ou sem pontos), só quando o texto o chama de processo; data AAAAMMDD não conta.
+RE_FISICO = re.compile(r"\b(?:processos?|proc\.?|autos)\s*(?:administrativos?|f[íi]sicos?|antigos?|n[º°o.]*|:|\s)*"
+                       r"(?!20[012]\d[01]\d[0-3]\d)([2-9]\.?\d{3}\.?\d{3}-?\d)(?![\d/]|[.\-]\d)", re.I)
 RE_CONTRATO = re.compile(r"contrato\s*(?:n[ºo°.]*\s*)?(\d{1,4})\s*/\s*(\d{4})", re.I)
 RE_EH_CONTRATO = re.compile(r"\b(?:contrato|contratos|ct|cto|contr)\b")
 RE_NUMERO_CONTRATO = re.compile(r"\b(?:contrato|contratos|ct|cto|contr) (?:n[o]? )?\d{1,4} \d{4}\b")
@@ -206,6 +209,8 @@ def termos(reg, texto):
                                          f" {re.sub(r'[^0-9]', '', numero)} ")
         if len(achados) >= 15:
             break
+    for numero in list(dict.fromkeys(re.sub(r"\D", "", n) for n in RE_FISICO.findall(bruto)))[:5]:
+        achados[f"processo físico {numero}"] = (f" {numero} ",)
     for num, ano in list(dict.fromkeys(RE_CONTRATO.findall(bruto)))[:5]:
         n = num.lstrip("0") or "0"
         achados[f"contrato {num}/{ano}"] = tuple(dict.fromkeys(f" {x} {ano} " for x in (n, n.zfill(2), n.zfill(3))))

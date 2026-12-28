@@ -1494,7 +1494,9 @@ def linhas_servidor(pasta, maximo=3, *, pode_ver=None):
     try:
         itens = ler_json(pasta / "servidor_arquivos.json").get("itens") or []
     except (OSError, ValueError, AttributeError):
-        return ""
+        itens = []
+    vistos = {it.get("caminho") for it in itens if isinstance(it, dict)}
+    itens = itens + [it for it in pistas_cruzadas(pasta.name) if it["caminho"] not in vistos]
     if not itens:
         return ""
     from sei_servidor import relevante
@@ -1695,6 +1697,9 @@ def cartao_processo(numero, limite=LIMITE_TELEGRAM, *, pode_ver=None, mostrar_mo
             ant = linhas_atendimento(a)
             if ant:
                 linhas.append(ant)
+            caso = linhas_mesmo_caso(v["Processo"], pode_ver=pode_ver)
+            if caso:
+                linhas.append(caso)
             rel = (linhas_relacionados(a, pode_ver=pode_ver)
                    or linhas_relacionados_auto(v["Processo"], pode_ver=pode_ver))
             if rel:
@@ -1910,13 +1915,62 @@ def linhas_relacionados(a, maximo=6, *, pode_ver=None):
 
 
 def relacionados_auto(numero):
-    """Candidatos do sei_relacionados.py (regras, sem Claude), lidos do caixa/_relacionados.json já calculado."""
+    """Candidatos do sei_relacionados.py já calculados: os da própria caixa e, desde 28/12/2026 (dono), os das outras
+    caixas e do cruzamento. O mesmo processo nas duas listas fica com a versão de mais pontos."""
+    alvo, achados = so_digitos(numero), {}
+    for arq in (caixa_dir() / "_relacionados.json", sei_unidades.estado("_relacionados_caixas.json")):
+        try:
+            rel = json.loads(arq.read_text(encoding="utf-8"))
+        except Exception:
+            continue
+        for r in next((v for k, v in rel.items() if so_digitos(k) == alvo), []):
+            chave = so_digitos(r["processo"])
+            if chave not in achados or r["pontos"] > achados[chave]["pontos"]:
+                achados[chave] = r
+    return sorted(achados.values(), key=lambda r: -r["pontos"])
+
+
+def onde_esta(numero):
+    """[(sigla, responsável, pedido)] nas caixas em que o processo está agora. Não confere acesso: quem chama confere."""
+    saida = []
+    for sigla, raiz in raizes_das_caixas().items():
+        if not (raiz / "caixa").is_dir():
+            continue
+        with sei_unidades.usar(sigla):
+            pasta, reg, a, origem = carregar(numero)
+            if pasta and reg.get("em_caixa", True):
+                quem = atribuido(valores_das_colunas(reg, a, origem, []))
+                saida.append((sigla, quem, curto(texto(a.get("pedido")) or reg.get("especificacao", ""), 220)))
+    return saida
+
+
+def mesmo_caso_com_outro(numero, *, pode_ver=None):
+    """[(processo, sigla, responsável)] do mesmo caso que estão com outro servidor (28/12/2026, dono)."""
+    casos = [r["processo"] for r in relacionados_auto(numero)
+             if r.get("tipo") == "mesmo caso" and (pode_ver is None or pode_ver(r["processo"]))]
+    if not casos:
+        return []
+    meus = {quem for _, quem, _ in onde_esta(numero)}
+    return [(p, sigla, quem) for p in casos for sigla, quem, _ in onde_esta(p) if quem and quem not in meus]
+
+
+def linhas_mesmo_caso(numero, *, pode_ver=None):
+    achados = mesmo_caso_com_outro(numero, pode_ver=pode_ver)
+    if not achados:
+        return ""
+    return ("🤝 <b>Possível mesmo caso com outro servidor</b> · alinhe antes de responder\n"
+            + "\n".join(f"• {h(p)} · {h(quem)} ({h(sigla)})" for p, sigla, quem in achados[:4])
+            + (f"\n• … e mais {len(achados) - 4}" if len(achados) > 4 else ""))
+
+
+def pistas_cruzadas(numero):
+    """Pistas do servidor com o número do processo no nome que a coleta não tinha achado (cruzamento de 28/12)."""
     try:
-        rel = json.loads((caixa_dir() / "_relacionados.json").read_text(encoding="utf-8"))
+        dados = json.loads(sei_unidades.estado("_cruzamento.json").read_text(encoding="utf-8"))["servidor"]
     except Exception:
         return []
     alvo = so_digitos(numero)
-    return next((v for k, v in rel.items() if so_digitos(k) == alvo), [])
+    return next((v for k, v in dados.items() if so_digitos(k) == alvo), [])
 
 
 def linhas_relacionados_auto(numero, maximo=5, *, pode_ver=None):
@@ -1931,7 +1985,7 @@ def linhas_relacionados_auto(numero, maximo=5, *, pode_ver=None):
              + f"\n💡 <i>{h(curto(r['motivo'], 160))}</i>" for r in rel[:maximo]]
     return (f"<blockquote expandable>🗂️ <b>Possíveis relacionados ({len(rel)}, achados automaticamente)</b>\n\n"
             + f"\n{DIVISOR}\n".join(itens)
-            + "\n\n<i>Achados por regras (citação, contrato, endereço, palavras-chave): conferir.</i></blockquote>")
+            + "\n\n<i>Achados por regras e pelo cruzamento entre as caixas: conferir.</i></blockquote>")
 
 
 # ------------------------------------------------------------ mapa da caixa (processos relacionados)

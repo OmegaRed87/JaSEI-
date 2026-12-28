@@ -14,9 +14,9 @@ BASE = Path.home() / "sei_coleta"
 PERFIS_DIR = Path(__file__).resolve().parent / "unidades"
 PADRAO = "GEREST"
 SUBPASTAS = ("caixa", "estado", "envios", "minutas", "relatorios")
-ESTADO_GLOBAL = {"_afastamentos.json", "_conta_claude.json", "_cota_claude.json", "_cotas", "_dom.json",
+ESTADO_GLOBAL = {"_afastamentos.json", "_conta_claude.json", "_cota_claude.json", "_cotas", "_cruzamento.json", "_dom.json",
                  "_fundo_pausa.json", "_geocode.json", "_hipoteses_legais.json", "_manutencao.json",
-                 "_melhorias.json", "_rotina.json", "_teclado.json", "_tipos_documento.json", "_usuarios.json",
+                 "_melhorias.json", "_relacionados_caixas.json", "_rotina.json", "_teclado.json", "_tipos_documento.json", "_usuarios.json",
                  "_ultima_hipotese.json", "_unidade_ativa.json"}
 
 _LOCAL = threading.local()

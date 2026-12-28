@@ -700,6 +700,42 @@ def instrucao_resposta():
             + ("Modelos da unidade: " + "; ".join(mods) + "." if mods else "A unidade não tem modelos: use só tipo_sei."))
 
 
+def instrucao_relacionados(numero):
+    """28/12/2026 (dono): possíveis relacionados das quatro caixas e pistas exatas do servidor, na geral e na detalhada."""
+    r = N.modulo_resumo()
+    saida = ""
+    try:
+        linhas, cands = [], r.relacionados_auto(numero)
+        ocultos = inspecionar_coletas(set())[0] if cands else set()
+        for c in cands:
+            restrito = r.so_digitos(c["processo"]) in ocultos
+            if restrito and " da " in c["situacao"]:     # de outra caixa: nem o número vai à análise
+                continue
+            if len(linhas) == 5:
+                break
+            onde = [] if restrito else r.onde_esta(c["processo"])     # restrito da própria caixa: só o que já ia
+            linhas.append(f"- {c['processo']} ({c['situacao']}"
+                          + "".join(f"; na {s} com {quem or 'ninguém atribuído'}" for s, quem, _ in onde)
+                          + f"). Ligação: {r.curto(c['motivo'], 200)}"
+                          + (f" Pedido dele: {onde[0][2]}" if onde and onde[0][2] else ""))
+        if linhas:
+            saida += ("\nPOSSÍVEIS PROCESSOS RELACIONADOS (achados pelo robô nas caixas da Diretoria; são pistas, não fatos):\n"
+                      + "\n".join(linhas)
+                      + "\nCompare cada um com os autos deste processo. Só entram em \"relacionados\" os que se confirmarem, "
+                      "com a ligação concreta. Os dados acima bastam: não procure a pasta de processo de outra caixa. "
+                      "Se for o mesmo caso, com outro responsável, ponha em \"pendencias\" uma linha "
+                      "\"Para o servidor: alinhar com NOME (processo Nº) antes de responder\". Essa orientação é interna: "
+                      "não a escreva em \"provavel_resposta\" nem em minuta.")
+        pistas = r.pistas_cruzadas(numero)
+        if pistas:
+            saida += ("\nOUTRAS PISTAS NO SERVIDOR DE ARQUIVOS (o nome traz o número deste processo; o conteúdo não foi lido; "
+                      "siga .claude/regras/servidor_arquivos.md):\n"
+                      + "\n".join(f"- [{p['unidade']}] {p['caminho']} (modificado em {p['modificado']})" for p in pistas[:5]))
+    except Exception as e:                               # pista extra nunca impede a análise
+        print(f"(relacionados de {numero}: {e})", flush=True)
+    return saida
+
+
 def instrucao_de(arquivo_comando, argumento, pasta=None, *, recorte=False, decisao_piloto=None, por_etapas=False,
                  so_local=False):
     arq = N.BASE / ".claude" / "commands" / arquivo_comando
@@ -745,14 +781,11 @@ def instrucao_de(arquivo_comando, argumento, pasta=None, *, recorte=False, decis
                  "pendencias, mesmo quando vazia. O robô registra unidade, modelo e versoes_texto.")
     if arquivo_comando == "triar-processo.md":
         onde += "\nUse somente os autos deste processo. Deixe a busca de relacionados para a análise posterior."
+    elif pede_resposta(arquivo_comando) and pasta:
+        onde += instrucao_relacionados(argumento)
     if arquivo_comando == "analisar-minucioso.md" and pasta:
         reg_p, ids = RT._documentos_da_pasta(pasta)
         continuacao = not por_etapas and RT.estado_parcial(argumento, ids) in ("continuar", "esgotada")
-        cands = N.modulo_resumo().relacionados_auto(argumento)
-        if cands:
-            onde += ("\nCandidatos a processos relacionados achados por regras (confira-os primeiro no passo 3b; "
-                     "só entram em \"relacionados\" os que se confirmarem): "
-                     + "; ".join(f"{c['processo']} ({c['motivo'][:120]})" for c in cands[:5]) + ".")
         onde += preparar_cad(pasta, argumento, **({"so_local": True} if so_local else {}))
         try:                                             # 2026-11-13: análise anterior sem os campos novos: completar
             ant = json.loads((pasta / "analise.json").read_text(encoding="utf-8")) if (pasta / "analise.json").exists() else {}

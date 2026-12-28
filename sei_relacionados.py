@@ -13,6 +13,9 @@ Compara todos os processos (na caixa e os que saíram) e soma pontos por sinal, 
 Sinais muito comuns (ex.: o endereço da própria SEINFRA no timbre dos documentos) não contam: o peso cai com a
 frequência (IDF) e há um teto de frequência. ≥ LIMITE_PROVAVEL = provável; ≥ LIMITE_POSSIVEL = possível.
 
+28/12/2026 (dono): entre_caixas() compara também os processos das quatro caixas entre si e junta os pares do
+cruzamento de 28/12 (estado/_cruzamento.json: mesmo caso, mesma obra ou contrato, mesmo local).
+
 Uso:  python sei_relacionados.py               → grava caixa/_relacionados.json e mostra os pares mais fortes
       python sei_relacionados.py 26.18.000000988-8   → candidatos de um processo
 """
@@ -21,6 +24,7 @@ import json
 import math
 import re
 import sys
+import time
 import unicodedata
 from itertools import combinations
 from pathlib import Path
@@ -30,12 +34,18 @@ BASE = Path.home() / "sei_coleta"
 
 def arq_relacionados():
     return R.caixa_dir() / "_relacionados.json"
+
+
+def arq_entre_caixas():
+    return sei_unidades.estado("_relacionados_caixas.json")
 import sei_resumo as R  # noqa: E402
 import sei_unidades
 
 LIMITE_PROVAVEL = 8
 LIMITE_POSSIVEL = 5
 MAX_POR_PROCESSO = 6
+MAX_ENTRE_CAIXAS = 10
+CRUZAMENTO = {"mesmo caso": (20, "provável"), "mesma obra ou contrato": (9, "provável"), "mesmo local": (6, "possível")}
 FRACAO_COMUM = 0.03            # sinal presente em mais que isto dos processos é "comum" (timbre, termos genéricos)
 CONTRATO = re.compile(r"contrato\s*(?:n[º°o.]*\s*)?(\d{1,4}/\d{4})", re.I)
 VAZIAS = set("""a o as os de da do das dos e em no na nos nas para por com sem um uma ao aos à às que se sobre
@@ -74,11 +84,21 @@ def sinais(linha):
     }
 
 
-def calcular():
+def ler_mapa(arq):
     import csv
-    with open(R.gerar_mapa(), encoding="utf-8") as f:
+    with open(arq, encoding="utf-8") as f:
         # 2026-12-22 (auditoria): o mapa grava TSV literal, sem escape de aspas.
-        linhas = [l for l in csv.DictReader(f, delimiter="\t", quoting=csv.QUOTE_NONE) if l.get("Processo")]
+        return [l for l in csv.DictReader(f, delimiter="\t", quoting=csv.QUOTE_NONE) if l.get("Processo")]
+
+
+def calcular():
+    return comparar(ler_mapa(R.gerar_mapa()))
+
+
+def comparar(linhas, maximo=MAX_POR_PROCESSO, vale=None):
+    """{processo: relacionados}. `vale(numero_a, numero_b)` diz quais pares interessam (sem ele, todos)."""
+    if len(linhas) < 2:
+        return {}
     ps = [sinais(l) for l in linhas]
     n = len(ps)
     teto = max(3, int(n * FRACAO_COMUM))
@@ -106,6 +126,8 @@ def calcular():
     rel = {}
     for i, j in pares:
         a, b = ps[i], ps[j]
+        if vale and not vale(a["numero"], b["numero"]):
+            continue
         pontos, motivos = 0.0, []
         da, db = R.so_digitos(a["numero"]), R.so_digitos(b["numero"])
         if db in a["citados"] or da in b["citados"]:
@@ -149,16 +171,68 @@ def calcular():
                     "nivel": "provável" if pontos >= LIMITE_PROVAVEL else "possível",
                     "motivo": "; ".join(motivos), "especificacao": y["espec"][:120]})
     for k in rel:
-        rel[k] = sorted(rel[k], key=lambda r: -r["pontos"])[:MAX_POR_PROCESSO]
+        rel[k] = sorted(rel[k], key=lambda r: -r["pontos"])[:maximo]
     return rel
+
+
+def entre_caixas():
+    """Pares entre caixas diferentes (regras) e os do cruzamento de 28/12. Processo restrito ou ilegível fica fora."""
+    ocultos, _ = R.inspecionar_coletas(set())
+    linhas, caixas, presentes = {}, {}, {}
+    for sigla, raiz in R.raizes_das_caixas().items():
+        try:
+            mapa = ler_mapa(raiz / "caixa" / "_mapa.tsv")      # cada caixa refaz o seu; aqui só lê o último
+        except FileNotFoundError:
+            continue
+        for linha in mapa:
+            chave = R.so_digitos(linha["Processo"])
+            if chave in ocultos:
+                continue
+            caixas.setdefault(chave, set()).add(sigla)
+            na_caixa = linha["Situação"] == "na caixa"
+            if na_caixa:
+                presentes.setdefault(chave, []).append(sigla)
+            if chave not in linhas or na_caixa:
+                linhas[chave] = linha
+    for chave, linha in linhas.items():
+        linha["Situação"] = ("na caixa da " + " e da ".join(presentes[chave]) if chave in presentes
+                             else "saiu da " + " e da ".join(sorted(caixas[chave])))
+    rel = comparar(list(linhas.values()), sys.maxsize,
+                   lambda a, b: caixas[R.so_digitos(a)] != caixas[R.so_digitos(b)])
+    try:
+        pares = json.loads(sei_unidades.estado("_cruzamento.json").read_text(encoding="utf-8"))["pares"]
+    except FileNotFoundError:
+        pares = []
+    for a, b, tipo, motivo in pares:
+        a, b = linhas.get(R.so_digitos(a)), linhas.get(R.so_digitos(b))
+        if not a or not b:
+            continue
+        pontos, nivel = CRUZAMENTO[tipo]
+        for x, y in ((a, b), (b, a)):
+            atuais = rel.setdefault(x["Processo"], [])
+            atuais[:] = [r for r in atuais if r["processo"] != y["Processo"]]
+            atuais.append({"processo": y["Processo"], "pontos": pontos, "situacao": y["Situação"], "nivel": nivel,
+                           "motivo": f"{tipo}: {motivo}", "especificacao": y["Especificação"][:120], "tipo": tipo})
+    return {k: sorted(v, key=lambda r: -r["pontos"])[:MAX_ENTRE_CAIXAS] for k, v in rel.items()}
+
+
+def atualizar_entre_caixas(max_idade_min=180):
+    arq = arq_entre_caixas()
+    if arq.exists() and time.time() - arq.stat().st_mtime < max_idade_min * 60:
+        return
+    gravar_atomico(arq, json.dumps(entre_caixas(), ensure_ascii=False))
 
 
 def atualizar(max_idade_min=30):
     """Recalcula se o arquivo for mais velho que o mapa ou que max_idade_min. Devolve o dicionário."""
+    try:                                                   # falha entre caixas não derruba os da própria caixa
+        atualizar_entre_caixas()
+    except Exception as e:
+        print(f"(relacionados entre caixas: {e})", file=sys.stderr, flush=True)
     try:
         mapa = R.gerar_mapa()
         if arq_relacionados().exists() and arq_relacionados().stat().st_mtime >= mapa.stat().st_mtime and \
-                (__import__("time").time() - arq_relacionados().stat().st_mtime) < max_idade_min * 60:
+                (time.time() - arq_relacionados().stat().st_mtime) < max_idade_min * 60:
             return json.loads(arq_relacionados().read_text(encoding="utf-8"))
     except Exception:
         pass
