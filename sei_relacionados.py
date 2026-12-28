@@ -40,7 +40,7 @@ def arq_entre_caixas():
     return sei_unidades.estado("_relacionados_caixas.json")
 import sei_resumo as R  # noqa: E402
 import sei_unidades
-from sei_visibilidade import filtro_restritos, sem_referencias
+from sei_visibilidade import filtro_restritos, filtro_sem, sem_referencias
 
 LIMITE_PROVAVEL = 8
 LIMITE_POSSIVEL = 5
@@ -177,17 +177,21 @@ def comparar(linhas, maximo=MAX_POR_PROCESSO, vale=None):
 
 
 def entre_caixas():
-    """Pares entre caixas diferentes (regras) e os do cruzamento de 28/12. Processo restrito ou ilegível fica fora."""
-    pode_ver = filtro_restritos()
+    """Pares entre caixas diferentes (regras) e os do cruzamento de 28/12. O processo restrito entra (28/12/2026,
+    dono), e o par leva em "ve" as unidades que têm acesso aos dois: só elas o veem. O que nenhuma pode ver fica fora."""
+    raizes = R.raizes_das_caixas()
+    restritos = filtro_restritos().ocultos
+    ocultos = {s: filtro_restritos("", [s]).ocultos for s in raizes}
+    de_ninguem = restritos.intersection(*ocultos.values())
     linhas, caixas, presentes = {}, {}, {}
-    for sigla, raiz in R.raizes_das_caixas().items():
+    for sigla, raiz in raizes.items():
         try:
             mapa = ler_mapa(raiz / "caixa" / "_mapa.tsv")      # cada caixa refaz o seu; aqui só lê o último
         except FileNotFoundError:
             continue
         for linha in mapa:
             chave = R.so_digitos(linha["Processo"])
-            if not pode_ver(chave):
+            if chave in de_ninguem:
                 continue
             caixas.setdefault(chave, set()).add(sigla)
             na_caixa = linha["Situação"] == "na caixa"
@@ -214,11 +218,24 @@ def entre_caixas():
             atuais[:] = [r for r in atuais if r["processo"] != y["Processo"]]
             atuais.append({"processo": y["Processo"], "pontos": pontos, "situacao": y["Situação"], "nivel": nivel,
                            "motivo": f"{tipo}: {motivo}", "especificacao": y["Especificação"][:120], "tipo": tipo})
-    rel = {k: sorted(v, key=lambda r: -r["pontos"])[:MAX_ENTRE_CAIXAS] for k, v in rel.items()}
-    for v in rel.values():                                 # o texto de um par público pode citar um terceiro restrito
-        for r in v:
+    saida = {}
+    for k, v in rel.items():
+        fica, vagas = [], dict.fromkeys(raizes, MAX_ENTRE_CAIXAS)      # vagas por unidade: par oculto não toma a do visível
+        for r in sorted(v, key=lambda r: -r["pontos"]):
+            par = {R.so_digitos(k), R.so_digitos(r["processo"])}
+            if par & restritos:
+                r["ve"] = [s for s in raizes if not par & ocultos[s]]
+            quem = [s for s in r.get("ve", raizes) if vagas[s]]
+            if not quem:
+                continue
+            for s in quem:
+                vagas[s] -= 1
+            pode_ver = filtro_sem(restritos - par)         # o texto do par pode citar um terceiro restrito
             r["motivo"], r["especificacao"] = (sem_referencias(r[c], pode_ver) for c in ("motivo", "especificacao"))
-    return rel
+            fica.append(r)
+        if fica:
+            saida[k] = fica
+    return saida
 
 
 def atualizar_entre_caixas(max_idade_min=180):

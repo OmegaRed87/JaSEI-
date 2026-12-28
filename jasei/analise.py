@@ -77,7 +77,9 @@ def _regras_bloqueio(home, base, consulta=False):
                 f"//{base.lstrip('/')}/pedidos.json", f"//{base.lstrip('/')}/atividade.jsonl",
                 f"//{base.lstrip('/')}/.path_terminal", f"//{base.lstrip('/')}/logs/**",
                 f"//{base.lstrip('/')}/backup/**", f"//{base.lstrip('/')}/portal/**",   # pedidos do portal: dados de terceiros
-                f"//{base.lstrip('/')}/diagnostico/**"]                               # e a fila que abre processo (agy A21)
+                f"//{base.lstrip('/')}/diagnostico/**",                               # e a fila que abre processo (agy A21)
+                # pares com processo restrito: só o robô lê, e mostra à unidade que tem acesso
+                f"//{base.lstrip('/')}/estado/_cruzamento.json", f"//{base.lstrip('/')}/estado/_relacionados_caixas.json"]
     regras = [f"{t}({c})" for c in privados for t in ("Read", "Edit")]   # Edit vale para todas as gravações
     protegidos = [f"//{base.lstrip('/')}/{x}" for x in ("*.py", "*.sh", "VERSAO.txt", "CLAUDE.md", ".claude/**",
                                                         "jasei/**", "servico/**", "normas/**", "modelos/**", "consulta/**", "painel/**",
@@ -710,7 +712,8 @@ def instrucao_relacionados(numero):
         if not cands and not pistas:
             return ""
         pode_ver = filtro_restritos(numero)
-        # Restrito de outra caixa ("na caixa da X", "saiu da X"): nem o número vai à análise.
+        # Restrito de outra caixa ("na caixa da X", "saiu da X") não vai à análise, que outra caixa reaproveita e a minuta lê:
+        # aparece só no cartão, que confere o acesso na hora.
         cands = [c for c in cands if pode_ver(c["processo"]) or " da " not in c["situacao"]][:5]
         onde_todos = r.onde_estao([c["processo"] for c in cands])
         for c in cands:

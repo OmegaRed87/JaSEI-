@@ -1700,8 +1700,11 @@ def cartao_processo(numero, limite=LIMITE_TELEGRAM, *, pode_ver=None, mostrar_mo
             caso = linhas_mesmo_caso(v["Processo"], pode_ver=pode_ver)
             if caso:
                 linhas.append(caso)
-            rel = (linhas_relacionados(a, pode_ver=pode_ver)
-                   or linhas_relacionados_auto(v["Processo"], pode_ver=pode_ver))
+            confirmados = linhas_relacionados(a, pode_ver=pode_ver)
+            if confirmados:
+                linhas.append(confirmados)
+            # Com confirmados, dos automáticos só os restritos: a análise não os recebe.
+            rel = linhas_relacionados_auto(v["Processo"], pode_ver=pode_ver, so_restritos=bool(confirmados))
             if rel:
                 linhas.append(rel)
             try:                                    # 17/12/2026 (dono): juntada pedida ou já feita por relacionamento
@@ -1916,7 +1919,8 @@ def linhas_relacionados(a, maximo=6, *, pode_ver=None):
 
 def relacionados_auto(numero):
     """Candidatos do sei_relacionados.py já calculados: os da própria caixa e, desde 28/12/2026 (dono), os das outras
-    caixas e do cruzamento. O mesmo processo nas duas listas fica com a do cruzamento (tem o tipo) ou, sem ela, com a de mais pontos."""
+    caixas e do cruzamento. O mesmo processo nas duas listas fica com a do cruzamento (tem o tipo) ou, sem ela, com a de mais pontos.
+    Par com processo restrito ("ve") só aparece na unidade que tem acesso aos dois."""
     alvo, achados = so_digitos(numero), {}
     for arq in (caixa_dir() / "_relacionados.json", sei_unidades.estado("_relacionados_caixas.json")):
         try:
@@ -1924,6 +1928,8 @@ def relacionados_auto(numero):
         except Exception:
             continue
         for r in next((v for k, v in rel.items() if so_digitos(k) == alvo), []):
+            if "ve" in r and sei_unidades.ativa() not in r["ve"]:
+                continue
             chave = so_digitos(r["processo"])
             if chave not in achados or r.get("tipo") or r["pontos"] > achados[chave]["pontos"]:
                 achados[chave] = r
@@ -1978,16 +1984,17 @@ def pistas_cruzadas(numero):
     return next((v for k, v in dados.items() if so_digitos(k) == alvo), [])
 
 
-def linhas_relacionados_auto(numero, maximo=5, *, pode_ver=None):
+def linhas_relacionados_auto(numero, maximo=5, *, pode_ver=None, so_restritos=False):
     """🔗 Possíveis relacionados achados pelas regras (citação, contrato, endereço do objeto, palavras-chave)."""
-    rel = relacionados_auto(numero)
+    from sei_visibilidade import sem_referencias
+    rel = [r for r in relacionados_auto(numero) if "ve" in r or not so_restritos]
     if pode_ver is not None:
         rel = [r for r in rel if pode_ver(r["processo"])]
     if not rel:
         return ""
     itens = [identificacao_processo(r["processo"])
              + ("\n⭐ <b>Provável</b>" if r['nivel'] == 'provável' else "") + f"\n📍 {h(r['situacao'])}"
-             + f"\n💡 <i>{h(curto(r['motivo'], 160))}</i>" for r in rel[:maximo]]
+             + f"\n💡 <i>{h(curto(sem_referencias(r['motivo'], pode_ver), 160))}</i>" for r in rel[:maximo]]
     return (f"<blockquote expandable>🗂️ <b>Possíveis relacionados ({len(rel)}, achados automaticamente)</b>\n\n"
             + f"\n{DIVISOR}\n".join(itens)
             + "\n\n<i>Achados por regras e pelo cruzamento entre as caixas: conferir.</i></blockquote>")

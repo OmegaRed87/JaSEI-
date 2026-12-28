@@ -65,6 +65,35 @@ class TestEntreCaixas(Base):
         self.cruzamento([[A, B, "mesmo caso", f"os dois respondem ao {X}"]])
         self.assertNotIn(X, json.dumps(V.entre_caixas()))
 
+    def test_restrito_so_aparece_na_unidade_com_acesso(self):
+        sei = {s: p["sei"] for s, p in U.perfis().items()}
+        self.cruzamento([[A, X, "mesmo caso", f"os dois citam {C}"], [A, B, "mesmo local", "rua"]])
+        ocultos = lambda minhas, *_: ({R.so_digitos(X)} - ({R.so_digitos(X)} if sei["GEREST"] in minhas else set()), set())
+        with patch.object(VI, "inspecionar_coletas", ocultos):
+            V.atualizar_entre_caixas()
+            with patch.object(AN.N, "modulo_resumo", lambda: R), patch.object(R, "onde_estao", lambda ns: {R.so_digitos(n): [] for n in ns}):
+                analise = AN.instrucao_relacionados(A)
+        self.assertEqual([r["processo"] for r in R.relacionados_auto(A)], [X, B])
+        self.assertIn(B, analise)
+        self.assertNotIn(X, analise)
+        with patch.object(R, "identificacao_processo", str):
+            self.assertIn(X, R.linhas_relacionados_auto(A, so_restritos=True))
+            self.assertNotIn(B, R.linhas_relacionados_auto(A, so_restritos=True))
+            self.assertNotIn(X, R.linhas_relacionados_auto(A, pode_ver=lambda n: n != X))
+        with U.usar("GERCON"):
+            self.assertEqual([r["processo"] for r in R.relacionados_auto(A)], [B])
+            self.assertEqual(R.relacionados_auto(X), [])
+
+    def test_par_oculto_nao_toma_a_vaga_do_visivel(self):
+        self.cruzamento([[A, X, "mesmo caso", "x"], [A, B, "mesmo local", "rua"]])
+        gercon = U.perfis()["GERCON"]["sei"]
+        with patch.object(V, "MAX_ENTRE_CAIXAS", 1), patch.object(
+                VI, "inspecionar_coletas", lambda minhas, *_: (set() if gercon in minhas else {R.so_digitos(X)}, set())):
+            V.atualizar_entre_caixas()
+        self.assertEqual([r["processo"] for r in R.relacionados_auto(A)], [B])
+        with U.usar("GERCON"):
+            self.assertEqual([r["processo"] for r in R.relacionados_auto(A)][:1], [X])
+
     def test_cruzamento_novo_ou_pedido_forcado_refaz(self):
         V.atualizar_entre_caixas()
         os.utime(V.arq_entre_caixas(), (time.time() - 60,) * 2)

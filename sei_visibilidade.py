@@ -430,10 +430,14 @@ def filtro_caixas(siglas):
     return pode_ver
 
 
-def filtro_restritos(proprio=""):
-    """pode_ver que só barra processo restrito ou ilegível (nunca o próprio), para o que vai à análise."""
-    ocultos = set(inspecionar_coletas(set())[0]) - {so_digitos(str(proprio))}
+def filtro_restritos(proprio="", siglas=()):
+    """pode_ver que só barra processo restrito ou ilegível (nunca o próprio), para o que vai à análise.
+    Com `siglas`, passa também o restrito a que essas unidades têm acesso."""
+    perfis = sei_unidades.perfis() if siglas else {}
+    return filtro_sem(set(inspecionar_coletas({perfis[s]["sei"] for s in siglas})[0]) - {so_digitos(str(proprio))})
 
+
+def filtro_sem(ocultos):
     def pode_ver(numero):
         return so_digitos(str(numero or "")) not in ocultos
 
