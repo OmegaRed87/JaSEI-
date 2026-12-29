@@ -16,6 +16,7 @@ Fonte de cada linha: o cabeçalho do próprio arquivo (normas/…).
 ## Biblioteca (normas/biblioteca/)
 - Lei Complementar nº 011, de 11 de maio de 1992 (Estatuto dos Servidores Públicos do Município de Goiânia) [LC 011/1992] — texto consolidado até dezembro/2011; alteração posterior: [CONFERIR]
 - Lei Complementar nº 349, de 4 de março de 2022 (Plano Diretor do Município de Goiânia) [LC 349/2022]
+  Os Anexos V, VI, VII, XII e XX estão em biblioteca/lc_349_2022_anexos_v_vi_vii_xii_xx.txt: cite "LC 349/2022, Anexo VI".
 - Lei Complementar nº 364, de 13 de janeiro de 2023 (Código de Obras e Edificações do Município de Goiânia) [LC 364/2023]
 - Lei Complementar nº 371, de 4 de janeiro de 2024 (ocupação dos vazios urbanos situados na Macrozona Construída) [LC 371/2024]
 - Lei Complementar nº 379, de 12 de junho de 2024 (parâmetros urbanísticos e edilícios para Habitação de Interesse Social – HIS) [LC 379/2024]
@@ -27,6 +28,7 @@ Fonte de cada linha: o cabeçalho do próprio arquivo (normas/…).
 - Lei Municipal nº 8.534, de 31 de maio de 2007 (doação de unidades habitacionais ou lotes a famílias de baixa renda – Programa Municipal de Habitação de Interesse Social) [Lei 8.534/2007]
 - Decreto Municipal nº 3.186, de 27 de dezembro de 2016 (aprovação de regularização fundiária) [Decreto 3.186/2016] — caso concreto, fundado em normas substituídas: use como precedente administrativo, nunca como norma geral
 - Portaria nº 055/2019 – SEPLANH, de 16 de julho de 2019 (procedimentos administrativos para análise e aprovação dos processos de Regularização Fundiária) [Portaria 055/2019 SEPLANH] — rito de outra secretaria: serve ao encaminhamento, não ao mérito técnico da GEREST
+- Termo de Referência da Agência Municipal do Meio Ambiente – AMMA (Gerência de Contenção e Recuperação de Erosões e Afins) para desassoreamento emergencial [TR AMMA desassoreamento] — amma_tr_desassoreamento_emergencial.txt; e para contenção emergencial de processos erosivos [TR AMMA erosão] — amma_tr_contencao_erosiva_emergencial.txt. Sem número nem data: orientação, não norma
 - Diretrizes Básicas para Execução, Fiscalização, Controle e Medição dos Serviços de Terraplenagem, Pavimentação, Drenagem Superficial e Galeria de Águas Pluviais (AMOB, 2010) [Diretrizes de Execução (2010)]
 - Lei Complementar nº 368, de 15 de dezembro de 2023 (Código de Posturas do Município de Goiânia) [LC 368/2023]
 - Lei Complementar nº 374, de 24 de janeiro de 2024 (Plano Diretor de Arborização Urbana do Município de Goiânia) [LC 374/2024]

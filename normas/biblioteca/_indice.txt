@@ -18,6 +18,7 @@ Use grep pelo assunto e abra só o trecho necessário (alguns arquivos são gran
 - [lei] lc_374_2024_arborizacao_urbana.txt — LC 374/2024 — Plano Diretor de Arborização Urbana
 - [lei] lei_10845_2022_atividades_macrozona.txt — Lei 10.845/2022 — Atividades econômicas na Macrozona Construída
 - [lei] lc_349_2022_plano_diretor.txt — LC 349/2022 — Plano Diretor do Município de Goiânia
+- [lei] lc_349_2022_anexos_v_vi_vii_xii_xx.txt — LC 349/2022 — Anexos do Plano Diretor: larguras das vias e dos corredores (V, VI e VII), equipamentos comunitários (XII) e bens tombados (XX)
 - [lei] lc_364_2023_codigo_de_obras.txt — LC 364/2023 — Código de Obras e Edificações
 - [lei] lc_371_2024_vazios_urbanos.txt — LC 371/2024 — Vazios urbanos
 - [lei] lc_379_2024_his.txt — LC 379/2024 — Parâmetros urbanísticos para Habitação de Interesse Social
@@ -36,6 +37,8 @@ Use grep pelo assunto e abra só o trecho necessário (alguns arquivos são gran
 - [portaria] portaria_055_2019_seplanh_regularizacao_fundiaria.txt — Portaria 055/2019 SEPLANH — Rito de análise e aprovação da regularização fundiária (competência da SEPLANH)
 - [portaria] portaria_085_2022_seinfra_normas_aprovacao.txt — Portaria SEINFRA 085/2022 — Normas de aprovação
 - [portaria] portaria_262_2020_seinfra_agregado_reciclado.txt — Portaria SEINFRA 262/2020 — Especificação de serviço: agregado reciclado
+- [orientação da AMMA] amma_tr_desassoreamento_emergencial.txt — AMMA/GECRE — Roteiro do relatório para desassoreamento emergencial (sem data; confirmar uso)
+- [orientação da AMMA] amma_tr_contencao_erosiva_emergencial.txt — AMMA/GECRE — Roteiro do relatório para contenção emergencial de erosão (sem data; confirmar uso)
 - [diretriz municipal] diretrizes_execucao_pav_drenagem_2010.txt — Diretrizes AMOB 2010 — Execução, fiscalização, controle e medição de terraplenagem, pavimentação, drenagem e galerias
 - [norma técnica estadual] nt_18_2022_cbmgo_iluminacao_emergencia.txt — NT 18/2022 CBMGO — Iluminação de emergência
 - [norma técnica estadual] nt_19_2022_cbmgo_deteccao_alarme.txt — NT 19/2022 CBMGO — Detecção e alarme de incêndio

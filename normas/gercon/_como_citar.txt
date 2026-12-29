@@ -118,3 +118,8 @@ documento; sem nenhum, [CONFERIR: nome oficial]. Fonte de cada linha: o cabeçal
 - Decreto Federal nº 11.317, de 29 de dezembro de 2022 (atualiza os valores estabelecidos na Lei nº 14.133/2021, vigência em 2023) — decreto_11317_2022_valores_14133.txt
 - Portaria DNIT nº 108, de 1º de fevereiro de 2008 (capacitação técnica nos editais de licitação do DNIT) [legado, Lei 8.666] — portaria_dnit_108_2008_capacitacao_tecnica.txt
 - Portaria DNIT nº 1.977, de 27 de outubro de 2017 (preços de produtos asfálticos: reajuste/realinhamento com base na ANP) [CONFERIR número no original] — portaria_dnit_1977_2017_produtos_asfalticos.txt
+
+# ---- Acrescentadas em 2026-12-29 (BDI de materiais betuminosos) ----
+- Acórdão nº 2.700/2025 – TCU – Plenário (monitoramento do Acórdão 1.447/2010; BDI na aquisição e transporte de materiais betuminosos pelo DNIT) [Acórdão 2.700/2025] — acordao_tcu_2700_2025_bdi_betuminosos.txt
+- TCU, instrução técnica no TC 007.566/2024-7, de 29 de outubro de 2025 [não é decisão: cite o acórdão] — instrucao_tcu_tc_007566_2024_bdi_betuminosos.txt
+- Ofício-Circular nº 10161/2025/DIR/DNIT SEDE, de 26 de dezembro de 2025 (BDI ordinário em materiais betuminosos) [Ofício-Circular DNIT 10161/2025; referência de outro ente] — oficio_circular_dnit_10161_2025_bdi_betuminosos.txt

@@ -7,6 +7,7 @@ Na pesquisa de preços, aplique a Instrução Normativa SEMAD nº 4, de 3 de dez
 **Orçamento** (elaboração, análise ou revisão; Decreto 7.983/2013 e Lei 14.133/2021, art. 23):
 - tabelas de referência e datas-base declaradas (SICRO, SINAPI, GOINFRA, ANP para betuminosos) e se os preços batem com a tabela e o mês declarados; códigos inexistentes ou de outra tabela;
 - BDI pela fórmula e pelos parâmetros do Acórdão TCU 2.622/2013; BDI reduzido para fornecimento de materiais e equipamentos (Súmula TCU 253);
+- BDI dos materiais betuminosos (CAP, emulsão, asfalto diluído): BDI reduzido ou ordinário, por si só, não é erro. Diga qual foi usado, se há justificativa e quanto muda no total. O DNIT passou ao ordinário (Acórdão TCU 2.700/2025 e Ofício-Circular DNIT 10161/2025), sem obrigar o Município; em recurso federal, confira a regra do repasse. A escolha é do servidor. Se o edital ou o contrato já fixou o BDI, aplica-se o deles;
 - encargos sociais coerentes com a desoneração adotada; orçamento onerado × desonerado e a declaração de vantajosidade;
 - Composições próprias com insumos, coeficientes e soma.
 - Cotações subsidiárias apenas para itens sem referência adequada, com composição e justificativa técnica, documentos de origem e solicitação a pelo menos 3 fornecedores. Conferir o prazo de até 6 meses antes do edital ou da autorização da contratação direta (IN 004/2026-SEMAD, art. 17, I a III e §§ 1º a 3º).

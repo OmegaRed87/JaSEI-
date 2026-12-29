@@ -1,0 +1,482 @@
+LC 349/2022 — Plano Diretor do Município de Goiânia: Anexos V, VI, VII, XII e XX (texto)
+Hierarquia: lei
+Vigência: publicação original de 04/03/2022. O texto consolidado (lc_349_2022_plano_diretor.txt) não anota alteração nestes anexos, mas confirme no site da Prefeitura antes de exigir medida com base neles.
+Conteúdo: V – dimensionamento da macro rede viária (corredores: caixa, pistas, calçadas, canteiro, ciclofaixa); VI – parâmetros de novas vias e vias projetadas (caixa mínima, calçada, canteiro, inclinação máxima); VII – lista dos corredores estruturadores; XII – equipamentos públicos comunitários; XX – bens tombados.
+Fora daqui: o Anexo IV (hierarquia viária) foi REVOGADO pela LC 368/2023, não use a lista de 2022; os mapas (II, III, XI, XIII a XIX, XXV e XXVI) e os limites do perímetro (IX e X) estão só no PDF.
+As tabelas V e VI foram transcritas da imagem; as do Anexo XX vieram do texto do PDF, com as marcas X fora do lugar: não diga por ele qual ente tombou o bem.
+======================================================================
+[pág. 239 do PDF]
+ANEXO V
+DIMENSIONAMENTO DA MACRO REDE VIÁRIA
+(tabela transcrita linha a linha da imagem da página; medidas em metros)
+
+Tipo | Corredor | Caixa da via | Pista para ônibus | Pista para veículos particulares | Calçadas | Canteiro central | Ciclofaixas | Obs.
+EXCLUSIVO | (1)(*) | 36,00 | 2 faixas 3,50 | 2 faixas de estacionamento 2,00 + 4 faixas 2,875 | 2 calçadas 5,00 | 3,50 | - | -
+EXCLUSIVO | (1.1)(*) | 36,00 | 2 faixas 3,50 | 2 faixas de estacionamento 2,00 + 4 faixas 2,875 | 2 calçadas 3,50 | 3,50 | 2 faixas 1,50 | -
+PREFERENCIAL | (2)(**) | 30,00 | 2 faixas 3,50 | 4 faixas 3,00 | 2 calçadas 4,00 | 3,00 | - | -
+PREFERENCIAL | (2.2)(**) | 30,00 | 2 faixas 3,50 | 4 faixas 3,00 | 2 calçadas 3,00 | 2,00 | 2 faixas 1,50 | -
+ESTRATÉGICO | (3)(*) | 36,00 | - | 2 faixas de estacionamento 2,00 + 6 faixas 3,00 | 2 calçadas 4,00 | 3,00 | 2 faixas 1,50 | -
+ESTRATÉGICO | (4)(*) | 36,00 | - | 2 faixas de estacionamento 2,00 + 6 faixas 3,00 | 2 calçadas 5,00 | 4,00 | - | -
+ESTRATÉGICO | Perimetral Oeste (4.4)(*) | 36,00 | - | 2 faixas de estacionamento 2,00 + 6 faixas 3,00 | 2 calçadas 3,50 | 4,00 | 2 faixas 1,50 | -
+ESTRATÉGICO | Rodovias, vias marginais (5) | 15,00 | 1 faixa 3,50 | 1 faixa de estacionamento 2,00 + 1 faixa 3,50 | 2 calçadas 3,00 | - | - | sentido único
+ESTRATÉGICO | Anel Rodoviário Metropolitano, vias marginais | 15,00 | 1 faixa 3,50 | 1 faixa de estacionamento 2,00 + 1 faixa 3,50 | 2 calçadas 3,00 | - | - | sentido único
+
+(1) Corredor Anhanguera; Corredor Mutirão (parcial); Corredor T-9, Corredor T-7 (parcial) e Corredor Campus UFG (parcial – setor Goiânia 2).
+(1.1) Corredor Goiás BRT NS e prolongamento(binário); Corredor Mutirão (parcial - da Rua 210 Setor Coimbra até o Corredor Goiás);
+Corredor T-7 (parcial – da Praça Cívica até o Corredor Anhanguera); Corredor Leste Oeste; Corredor Santa Maria; Corredor T-63 e seu
+prolongamento; Corredor Av.85; Corredor Noroeste e Corredor Campus UFG.
+(2) Corredor Castelo Branco; Corredor Independência; Corredor Avenida Veneza, Corredor 24 de Outubro; Corredor Pio XII; Corredor BR-
+060.
+(2.2) Corredor Parque Atheneu; Corredor Segunda Radial; Corredor C-104; Corredor Pedro Ludovico; Corredor Central; Corredor São
+Francisco; Corredor GO-060; Corredor Gyn-24; Corredor GO 070.
+(3) Corredor T-8.
+(4) Corredor Marginal Leste; Corredor Pio XII; Corredor Campus Universitário; Av. Marginal Botafogo – Capim Puba; Av. Marginal Cascavel;
+Av. Marginal Barreiro e seu prolongamento e Av. Perimetral Norte.
+(4.4) Corredor Perimetral Oeste.
+(5) BR 153; GO 040; GO 060; GO 070; GO 080; BR 060; GO 020 e GO 010.
+ (*) Para os corredores exclusivos deverão ser garantidas, preferencialmente, uma distância mínima bilateral de 18 m (dezoito metros) medida
+entre o início da divisa do terreno e o eixo da referida via, independentemente dos demais afastamentos exigidos.
+(**) Para os corredores preferenciais deverá ser garantida, preferencialmente, uma distância mínima bilateral de 15 m (quinze metros)
+medida entre o início da divisa do terreno e o eixo da referida via, independentemente dos demais afastamentos exigidos.
+
+[pág. 240 do PDF]
+ANEXO VI
+TABELA DE PARÂMETROS VIÁRIOS PARA NOVAS VIAS E VIAS PROJETADAS (*)
+(tabela transcrita linha a linha da imagem da página; medidas em metros)
+
+Classe | Caixa mínima da via | Largura mínima da calçada | Canteiro central mínimo | Canteiro lateral mínimo | Caixa mínima da via marginal paralela | Inclinação máxima da via
+Via de pedestres | 6,00 | - | - | - | - | 5,00%
+Via ciclável | 3,00 | - | - | - | - | 12,00%
+Local 3 | 13,00 | 2 calçadas de 3,00 | - | - | - | 12,00%
+Local 4 | 15,00 | 2 calçadas de 3,00 | - | - | - | 12,00%
+Local 5 | 23,00 | 2 calçadas de 3,00 | 3,00 | - | - | 12,00%
+Coletora | 18,00 | 2 calçadas de 3,00 | - | - | - | 10,00%
+Arterial de 2ª categoria | 25,00 | 2 calçadas de 4,00 | 3,00 | - | - | 9,00%
+Arterial de 1ª categoria | 30,00 | 2 calçadas de 4,50 | 3,00 | - | - | 8,00%
+Expressa de 2ª categoria | 57,00 | 2 calçadas de 3,50 | 3,00 | 5,00 | 12,00 | 7,00%
+Expressa de 1ª categoria | 70,00 | 6,00 | 3,00 | 5,00 | 15,00 | 5,00%
+
+(*) As larguras mínimas estabelecidas nesta tabela poderão ser ampliadas a critério dos órgãos municipais
+competentes, em função das especificidades de cada localidade.
+[pág. 241 do PDF]
+ANEXO VII
+
+                                   CORREDORES ESTRUTURADORES
+
+I - CORREDORES EXCLUSIVOS
+
+1. Corredor Anhanguera;
+2. Corredor Campus UFG;
+3. Corredor Goiás BRT NS;
+4. Corredor Leste Oeste.
+5. Corredor Mutirão;
+6. Corredor Noroeste;
+7. Corredor Pio XII;
+8. Corredor Santa Maria;
+9. Corredor T-7;
+10. Corredor T-9;
+11. Corredor T-63;
+12. Corredor Av. 85.
+
+II - CORREDORES PREFERENCIAIS
+1. Corredor Parque Atheneu;
+2. Corredor Castelo Branco;
+3. Corredor Campus Universitário;
+4. Corredor Independência;
+5. Corredor Segunda Radial;
+6. Corredor Rua C-104;
+7. Corredor Av. Veneza;
+8. Corredor Av. 24 de Outubro;
+9. Corredor Pedro Ludovico;
+10. Corredor Central;
+11. Corredor São Francisco;
+12. Corredor BR-060;
+13. Corredor GO-060;
+14. Corredor Gyn-24;
+15. Corredor GO-070.
+
+[pág. 242 do PDF]
+III - CORREDORES ESTRATÉGICOS
+1. Av. Perimetral Norte
+2. Marginal Barreiro e seu prolongamento
+3. Marginal Botafogo – Capim Puba
+4. Marginal Cascavel
+5. Corredor Marginal Leste
+6. Corredor Perimetral Oeste
+7. Corredor T-8
+[pág. 320 do PDF]
+ANEXO XII
+
+                          EQUIPAMENTOS PÚBLICOS COMUNITÁRIOS
+
+A distribuição equilibrada pelo tecido da cidade dos equipamentos públicos comunitários é
+fundamental para sua sustentabilidade. A localização de cada equipamento na cidade, na
+região distrital ou no bairro deve obedecer a critérios de acessibilidade fundamentados na
+abrangência do atendimento social em relação à moradia. O detalhamento das distâncias
+máximas recomendadas, em termos de raio de influência, como medidas referenciais são
+descritas a seguir:
+
+1. EQUIPAMENTOS DE EDUCAÇÃO
+
+Escola de Educação Infantil (0 a 6 anos)
+Área mínima do terreno: 3.000,00 m²
+Raio de abrangência máximo: 300 m
+Número de alunos por sala de aula: 15 a 25
+Número de salas por equipamento: 12
+
+Escola de Ensino Fundamental (7 a 14 anos)
+Área mínima do terreno: 8.000,00 m²
+Raio de abrangência máximo: 1.500 m
+Número de alunos por equipamento: 1.050
+Número de salas por equipamento: 15
+
+Escola de Ensino Médio (adolescente e adultos)
+Área mínima do terreno: 11.000,00 m²
+Raio de abrangência máximo: 3.000 m
+Número de alunos por equipamento: 1.440
+Número de alunos por sala de aula: 40 a 45
+Número de salas por equipamento: 18
+
+Centro de Ensino Especial
+Área mínima do terreno: 10.000 m²
+Número de alunos por equipamento: 100
+Número de alunos por sala de aula: 10
+Número de salas por equipamentos: 10
+
+[pág. 321 do PDF]
+Uma unidade por região administrativa
+
+2. EQUIPAMENTOS DE SAÚDE
+
+Posto de Saúde
+Localizar próximo às áreas residências e com baixa densidade (50hab/ha)
+Uma unidade para cada 3.000 habitantes
+Área mínima do terreno: 360 m²
+Raio de abrangência máximo: 8.000 m
+
+Centro de Saúde
+Localizado próximo a áreas residências, preferencialmente no centro do bairro
+Com fácil acesso por transporte coletivo;
+Uma unidade para cada 30.000 hab
+Área mínima do terreno: 2.400 m²
+Raio de abrangência máximo: 5.000 m
+
+Hospital Regional
+Dispor de Pronto- Socorro 24h
+Uma unidade para cada 200.00 hab.
+Área mínima do terreno: 31.000,00 m²
+Raio de abrangência: Regional
+
+Hospital Especializado
+Uma unidade para cada 50.000 habitantes
+Recomenda-se convênio com consultórios particulares
+
+Hospital de Base
+Uma unidade para cada 500.000 habitantes
+Área mínima do terreno: 50.000,00 m²
+Raio de abrangência: regional
+
+[pág. 322 do PDF]
+3. EQUIPAMENTOS DE SEGURANÇA
+
+Posto da Guarda Civil Metropolitana
+Mínima uma unidade por Região Administrativa
+Área mínima de terreno: 900 m²
+Raio de Influência: 2.000 m
+
+Delegacias
+Uma unidade para cada 50.000 a 100.000 hab
+Área mínima de terreno: 6.000 m²
+Raio de Influência: abrangência municipal
+
+Companhia Independente da Polícia Militar
+Uma unidade para cada 200.000 hab
+Área mínima de terreno: 20.000 m²
+Raio de Influência: regional
+
+Companhia Regional de Incêndio
+Uma unidade para cada 75.000 hab
+Área mínima de terreno: 4.000 m²
+Raio de Influência: 15.000 m
+
+Batalhão de Incêndio
+Uma unidade para cada 120.000 hab
+Área mínima de terreno: 10.000 m²
+Raio de Influência: uma unidade por região (até 100.000 hab)
+
+4. EQUIPAMENTOS DE INTERESSE SOCIAL
+
+Casa Abrigo para Idosos
+Área Mínima do Terreno: 850 m²
+Área Mínima da Edificação: 400 m²
+Público Atendido: 20 Usuários
+
+[pág. 323 do PDF]
+Casa de Abrigo para Mulheres
+Área Mínima do Terreno: 800 m²
+Área Mínima da Edificação: 350 m²
+Público Atendido: 20 Usuários
+
+Casa Abrigo para Adultos e Famílias
+Área Mínima do Terreno: 850 m²
+Área Mínima da Edificação: 400 m²
+Público Atendido: 20 Usuários
+
+Casa de Passagem
+Área Mínima do Terreno: 850 m²
+Área Mínima da Edificação: 400 m²
+Público Atendido: 20 Usuários
+
+Centro de Convivência
+Área Mínima do Terreno: 500 m²
+Área Mínima da Edificação: 200 m²
+Público Atendido: 50 Usuários/ turno
+
+Centro Dia
+Área Mínima do Terreno: 800 m²
+Área Mínima da Edificação: 380 m²
+Público Atendido: 20 Usuários/ dia
+
+Centro Pop
+Área Mínima do Terreno: 850 m²
+Área Mínima da Edificação: 400 m²
+Público Atendido: até 200 casos/ mês
+
+Centro de Referência Especializado de Assistência Social - CREAS
+Área Mínima do Terreno: 650 m²
+Área Mínima da Edificação: 250 m²
+
+[pág. 324 do PDF]
+Público Atendido: 25 Usuários
+
+Centro de Referência de Assistência Social - CRAS
+- Pequeno Porte:
+Área Mínima do Terreno: 800 m²
+Área Mínima da Edificação: 280 m²
+
+- Médio a Grande porte:
+Área Mínima do Terreno: 3.500 m²
+Área Mínima da Edificação: 500 m²
+Público Atendido: até 1.000 famílias (intercaladas)
+
+Conselho Tutelar
+Mínimo uma unidade para cada 100.000 hab
+Área Mínima do Terreno: 360 m²
+Área Mínima da Edificação: 150 m²
+
+Cemitério
+1,2 m² por habitante (capacidade inicial para 100.000 hab)
+Prever 50% da área total para sepulturas de aluguel e
+20% para sepulturas perpétuas e 30% para vias e equipamentos
+(capelas, administração, sanitários, estacionamentos)
+
+5. EQUIPAMENTOS DE ESPORTE E LAZER, PRAÇAS E PARQUES
+
+Quadra Poliesportiva Comunitária
+Largura: 14 a 20m
+Comprimento: 24 a 40 m
+Área de praças e parques de no mínima 4.000m²
+Raio Médio de 400/600 m
+
+Parques, Praças de Vizinhança
+Uma unidade para cada 10.000 hab.
+
+[pág. 325 do PDF]
+Área mínima do terreno: 6.000 m²
+Ou dissociados em áreas de até 600 m²
+Raio de influência máximo: 600m.
+
+Parques de Bairro
+Localização em área de fácil acesso ao bairro, seja a pé ou por transporte coletivo.
+Uma unidade para cada 20.000 hab.
+Área mínima do terreno: 20.000 m²
+Ou dissociados em áreas de até 6.000 m²
+Raio de influência máximo: 2.400m.
+
+Parque da Cidade
+Localização privilegiada em relação à cidade como um todo.
+Usos, ocupação e atividades devem seguir às diretrizes do Plano Diretor.
+Sugere-se implantá-lo em áreas contíguas aos cursos d’água existentes.
+
+6. PARÂMETROS URBANÍSTICOS                                    PARA    LOCALIZAÇÃO   DE   OUTROS
+EQUIPAMENTOS URBANOS:
+
+                EQUIPAMENTOS                                             RAIO DE INFLUÊNCIA
+
+                  Ponto de Ônibus                                              500 m
+
+                       Correios                                                700 m
+
+                         Culto                                                 2000 m
+
+                Centro de Esportes                                             2000 m
+
+             Equipamentos Culturais                                            2500 m
+
+      Grandes Equipamentos Culturais                                           5000 m
+Fonte: adaptado, GDF/ IPDG - “Cidade Vida”, Luiz Alberto de Campos Gouvêa; Gabinete Executiva do
+Programa de Aceleração do Crescimento – GEPAC Goiânia. Adrian Pitts, Planning Design Strategies.
+[pág. 333 do PDF]
+ANEXO XX
+
+                LISTA DE BENS TOMBADOS NO MUNICÍPIO DE GOIÂNIA
+
+                                                                      ENTE FEDERATIVO RESPONSÁVEL
+                                                                           PELO TOMABAMENTO
+                     BEM TOMBADO
+                                                                       UNIÃO    ESTADO   MUNICÍPIO
+
+PRAÇA CÍVICA                                                             X         X
+
+PALÁCIO DO GOVERNO                                                       X         X        X
+
+FÓRUM E TRIBUNAL DE JUSTIÇA                                              X         X
+
+SECRETARIA GERAL DO ESTADO                                               X         X
+
+DELEGACIA FISCAL                                                         X         X
+
+TRIBUNAL DE CONTAS                                                                 X
+
+TRIBUNAL REGIONAL ELEITORAL                                              X         X
+
+CORETO                                                                   X         X        X
+
+OBELISCOS                                                                          X
+
+FONTES LUMINOSAS                                                         X         X
+
+DEPARTAMENTO ESTADUAL DE
+                                                                         X         X
+INFORMAÇÃO
+
+GRANDE HOTEL                                                             X         X        X
+
+RELÓGIO DA AVENIDA GOIÁS                                                 X         X
+
+[pág. 334 do PDF]
+LICEU DE GOIÂNIA                                                      X   X
+
+CINE TEATRO GOIÂNIA                                                   X   X
+
+ANTIGA FACULDADE DE DIREITO/ CASA
+                                                                          X
+TIPO RUA 20
+
+LAGO DAS ROSAS                                                            X   X
+
+CASA DE PEDRO LUDOVICO                                                X   X
+
+ATENEU DOM BOSCO                                                          X
+
+ESTAÇÃO FERROVIÁRIA/ MURAIS DE
+FREI CONFALONI/ PRAÇA DO                                              X   X   X
+TRABALHADOR
+
+GRUPO ESCOLAR MODELO                                                      X
+
+IGREJA DO SAGRADO CORAÇÃO DE
+                                                                          X   X
+MARIA
+
+IGREJA DO ANTIGO SEMINÁRIO DOS
+                                                                          X   X
+PADRES REDENTORISTAS
+
+SEDE DO FÓRUM E DA PREFEITURA
+                                                                      X   X
+MUNICIPAL DE CAMPINAS
+
+EDIFÍCIO DA ANTIGA ESCOLA TÉCNICA
+                                                                      X   X
+FEDERAL DE GOIÁS
+
+ANTIGA CASA DOS PADRES
+                                                                          X   X
+REDENTORISTAS
+
+CRUZEIRO E PRAÇA DO CRUZEIRO                                                  X
+
+[pág. 335 do PDF]
+FACHADA DA CATEDRAL                                                           X
+
+ESTÁTUA DE BARTOLOMEU BUENO DA
+                                                                              X
+SILVA
+
+MONUMENTO ÀS TRÊS RAÇAS                                                       X
+
+TÚMULO DA FAMÍLIA DO FUNDADOR DA
+                                                                              X
+CIDADE DR. PEDRO LUDOVICO TEIXEIRA
+
+PALACE HOTEL                                                          X       X
+
+PARQUE BOTAFOGO                                                               X
+
+JARDIM BOTÂNICO                                                               X
+
+CABECEIRA DO AREIÃO                                                           X
+
+BOSQUE DOS BURITIS                                                            X
+
+TEATRO INACABADO                                                              X
+
+CENTRO CULTURAL MARTIM CERERÊ                                             X   X
+
+CASA PRIMEIRO PREFEITO DE GOIÂNIA                                             X
+
+SOBRADO (CASA DA CULTURA DR.
+                                                                              X
+ALTAMIRO MOURA PACHECO)
+
+CHEFATURA DE POLÍCIA E CADEIA
+                                                                      X   X
+PÚBLICA
+
+ANTIGA CAPELA DA SANTA CASA DE
+                                                                          X
+MISERICÓRDIA
+
+ANTIGA CASA DO PROF. COLEMAR                                              X
+
+[pág. 336 do PDF]
+NATAL E SILVA
+
+CEMITÉRIO SANTANA                                                             X
+
+MERCADO POPULAR MUNICIPAL                                                     X
+
+SOBRADO (INSTITUTO BRASILEIRO DE
+                                                                              X
+GEOGRAFIA E ESTATÍSTICA)
+
+TRAMPOLIM E MURETA DO LAGO DAS
+                                                                      X       X
+ROSAS
+
+HIPÓDROMO DA LAGOINHA                                                         X
+
+ESTAÇÃO METEROLÓGICA                                                          X
+
+TERMINAL DE PASSAGEIROS DO
+                                                                              X
+AERÓDROMO
+
+ÁRVORE MOREIRA                                                                X
+
+FORD 29                                                                       X
+
+PÉ DE JATOBÁ                                                                  X
+
+SUBSTAÇÃO GOIÂNIA LESTE                                                   X
+
+TRAÇADO VIÁRIO DO NÚCLEO PIONEIRO
+                                                                      X
+DE GOIÂNIA
+
+TRAÇADO VIÁRIO DO NÚCLEO PIONEIRO
+                                                                      X
+DE GOIÂNIA
+
+PAINÉIS DE D.J. OLIVEIRA                                                      X
