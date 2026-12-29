@@ -16,7 +16,7 @@ PADRAO = "GEREST"
 SUBPASTAS = ("caixa", "estado", "envios", "minutas", "relatorios")
 ESTADO_GLOBAL = {"_afastamentos.json", "_conta_claude.json", "_cota_claude.json", "_cotas", "_cruzamento.json", "_dom.json",
                  "_fundo_pausa.json", "_geocode.json", "_hipoteses_legais.json", "_manutencao.json",
-                 "_melhorias.json", "_relacionados_caixas.json", "_rotina.json", "_teclado.json", "_tipos_documento.json", "_usuarios.json",
+                 "_melhorias.json", "_minha_fila.json", "_relacionados_caixas.json", "_rotina.json", "_teclado.json", "_tipos_documento.json", "_usuarios.json",
                  "_ultima_hipotese.json", "_unidade_ativa.json"}
 
 _LOCAL = threading.local()
@@ -44,15 +44,22 @@ def usar(sigla):
         yield sigla
     finally:
         _LOCAL.sigla = anterior
+        _LOCAL.preparada = None
 
 
 def raiz(sigla=None):
     sigla = sigla or ativa()
     if sigla == PADRAO:
         return BASE
+    # A montagem da caixa consulta a mesma raiz várias vezes por processo.
+    preparada = getattr(_LOCAL, "preparada", None)
+    if preparada and preparada[:2] == (BASE, sigla):
+        return preparada[2]
     r = BASE / "unidades" / sigla
     for sub in SUBPASTAS:
         (r / sub).mkdir(parents=True, exist_ok=True)
+    if getattr(_LOCAL, "sigla", None) == sigla:
+        _LOCAL.preparada = (BASE, sigla, r)
     return r
 
 

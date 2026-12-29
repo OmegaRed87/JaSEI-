@@ -23,6 +23,7 @@ from datetime import date, datetime, timedelta
 from pathlib import Path
 
 import jasei.fila_pedidos as FP
+import jasei.minha_fila as MF
 import jasei.nucleo as N  # noqa: E402,F401
 import jasei.dom as D  # noqa: E402,F401
 import jasei.unidades.gercon as G  # noqa: E402,F401
@@ -365,6 +366,8 @@ def tratar(msg):
         CM.enviar_novidades()
     elif comando == "/status":
         CM.cmd_status(texto)
+    elif comando == "/fila":
+        MF.mostrar()
     elif comando == "/desempenho":
         CM.cmd_desempenho(texto)
     elif comando == "/relatorio":
@@ -700,6 +703,8 @@ def tratar_botao(cq):
         if conversa is not None and conversa != so_digitos(resto):
             PJ.sair(chat)
         CM.enviar_cartao(resto)
+    elif acao == "mf2":
+        MF.mostrar(resto, msg_id)
     elif acao == "sx":                           # 🔁 seletor de caixa (quem tem mais de uma lotação)
         if resto == "?":
             MN.mostrar_seletor(msg_id)

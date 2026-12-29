@@ -772,7 +772,8 @@ class PergunteAmbitoGeral(unittest.TestCase):
             with self.subTest(chat=chat), patch.dict(vars(N.ATUAL), chat=chat):
                 teclado = sei_bot.MN.teclado_fixo(chat)["keyboard"]
                 if chat == 999:
-                    self.assertTrue(teclado and all(len(linha) == 3 for linha in teclado))   # sem buraco
+                    self.assertEqual([len(linha) for linha in teclado], [3, 3, 3, 1])
+                    self.assertEqual(teclado[-1], [{"text": "▶️ Minha fila"}])
                 elif chat != 133:
                     self.assertTrue(teclado and all(len(linha) == 3 for linha in teclado[:-1]))
                     self.assertIn("Estatísticas", str(teclado))

@@ -146,7 +146,7 @@ except Exception:
 # Observador: só observa. Diretor, gerente e servidor: pedem análise (com aprovação), criam e assinam documentos.
 # Administrador (você): tudo, inclusive desempenho, usuários e o registro de atividades.
 SO_COMPLETO = {"/analisar", "/minutas"}         # nome antigo: o que o observador não faz
-SO_ADMIN = {"/varrer", "/tokens", "/domteste", "/agy", "/usuarios", "/convidar", "/painel", "/desempenho", "/atividade", "/chrome", "/revisoes", "/rotina", "/log",
+SO_ADMIN = {"/fila", "/varrer", "/tokens", "/domteste", "/agy", "/usuarios", "/convidar", "/painel", "/desempenho", "/atividade", "/chrome", "/revisoes", "/rotina", "/log",
             "/acompanhar", "/desacompanhar", "/marcar", "/acompanhamento", "/cota", "/arvore", "/minuciosa", "/profunda", "/plano",
             "/novo", "/relatorio", "/afastamento", "/auditoria", "/finalizar", "/liberar", "/melhorias",
             "/ia", "/nova_conta"}
@@ -159,7 +159,7 @@ BOTOES_COMPLETO = ("anl:", "var:", "nv:", "ok:", "cf:", "da:", "ca:", "am:", "ao
 # comparação entre servidores: só o administrador. 📊 Estatísticas (aj:estatisticas, md:, du:, go:meudes) é de todos com caixa (30/11)
 BOTOES_DESEMPENHO = ("ds:", "dp:", "dr:", "dq:", "go:desempenho", "aj:desempenho")
 # 2026-12-04.11 (dono): go:parar cobre os painéis com id e ks: cobre a confirmação global.
-BOTOES_ADMIN = ("er:", "erx:", "gia:", "go:parar", "go:fundo_retomar", "ask:varrer", "aj:acoes", "apv:", "ptl:", "uh:", "ua:", "ut:", "uv:", "ug:", "ur:", "um:", "uy:", "un:", "ux:", "uxs:", "uc:", "at:", "uq:", "ud:", "rl:", "ds:", "dp:", "go:usuarios", "go:desempenho",
+BOTOES_ADMIN = ("mf2:", "er:", "erx:", "gia:", "go:parar", "go:fundo_retomar", "ask:varrer", "aj:acoes", "apv:", "ptl:", "uh:", "ua:", "ut:", "uv:", "ug:", "ur:", "um:", "uy:", "un:", "ux:", "uxs:", "uc:", "at:", "uq:", "ud:", "rl:", "ds:", "dp:", "go:usuarios", "go:desempenho",
                 "pe:", "pd:", "pk:", "ask:destino", "go:chrome", "go:entrar", "uz:", "uw:", "ue:",
                 "ub:", "up:", "ask:msg_usuario", "ask:aviso_todos", "rv:", "rr:", "rsa:", "go:revisoes", "go:revsaidas", "go:log", "go:rotina", "aj:admin", "aj:sistema", "ufi:",
                 "go:plano", "go:fundo_dia", "go:claude_login", "go:cota", "go:claude_deck", "go:claude_pronto",
@@ -516,6 +516,8 @@ def descrever_acao(dado):
     o = partes[1] if len(partes) > 1 else ""
     try:
         f = {
+            "mf2": lambda: (f"pulou o processo {_proc(partes[2])} da {o}" if d == "pular" else
+                            {"resp": "consultou os respondidos", "voltar": "trouxe os pulados de volta"}.get(d, "abriu Minha fila")),
             "pc": lambda: f"abriu o cartão do processo {_proc(d)}",
             "full": lambda: f"abriu o Completo do processo {_proc(d)}",
             "docs": lambda: f"listou os documentos do processo {_proc(d)}",

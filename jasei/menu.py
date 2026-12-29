@@ -40,6 +40,7 @@ import jasei.documentos as DC  # noqa: E402,F401
 
 
 TECLADO_VERSAO = "2026-12-06.5"
+BOTAO_FILA = {"text": "▶️ Minha fila", "callback_data": "mf2:"}
 LINHA_ADMIN_INICIO = [{"text": "🆕 Novo", "callback_data": "np:inicio"},
                       {"text": "🔒 Admin", "callback_data": "aj:admin"}]
 BOTAO_CAIXAS = {"text": "📍 Caixas", "callback_data": "sx:?"}     # só para quem tem mais de uma caixa
@@ -67,9 +68,9 @@ def botoes_inicio(nivel, caixas=False):
     """Botões do 🏠 Início que esse nível pode usar, na ordem do teclado fixo (📍 Caixas só se caixas=True)."""
     linhas = MENUS["inicio"][1]
     if nivel == "admin":
-        # 📊 Estatísticas fica de fora: o administrador vê a comparação em 🔒 Admin → 📊 Desempenho (teclado 3×3);
+        # 📊 Estatísticas fica de fora: o administrador vê a comparação em 🔒 Admin → 📊 Desempenho.
         # 2026-12-06.1: com 📍 Caixas no lugar, a ℹ️ Ajuda do administrador fica em 🔒 Admin → 🔒 Sistema
-        return [*linhas[:2], [BOTAO_CAIXAS if caixas else linhas[-1][1], *LINHA_ADMIN_INICIO]]
+        return [*linhas[:2], [BOTAO_CAIXAS if caixas else linhas[-1][1], *LINHA_ADMIN_INICIO], [BOTAO_FILA]]
     return [linha for l in linhas if (linha := [x for x in l if US.permitido(nivel or "", botao=x["callback_data"])])]
 
 
@@ -86,7 +87,7 @@ def teclado_fixo(chat=None, dica=""):
 def botao_do_rotulo(texto):
     """callback_data do botão do Início com esse rótulo (teclado fixo), ou None."""
     t = texto.strip().lower()
-    botoes = [*(x for l in MENUS["inicio"][1] for x in l), BOTAO_CAIXAS, *LINHA_ADMIN_INICIO]
+    botoes = [*(x for l in MENUS["inicio"][1] for x in l), BOTAO_CAIXAS, BOTAO_FILA, *LINHA_ADMIN_INICIO]
     return next((x["callback_data"] for x in botoes if x["text"].lower() == t), None)
 # 2026-12-04.11 (dono): aceita também o texto dos teclados já entregues.
 ROTULOS_FIXOS = {"⏳ status": "go:status", "⏳ situação": "go:status",
@@ -116,13 +117,14 @@ TECLADO_TRAVA = threading.Lock()
 
 def garantir_teclado(chat, so_marcar=False):
     """Quem ainda não recebeu o teclado fixo desta versão recebe uma vez (sem precisar mandar /start)."""
+    versao = "2026-12-29.1" if US.nivel_de(chat) == "admin" else TECLADO_VERSAO
     try:
         with TECLADO_TRAVA:
             arq = N.BASE / "estado" / "_teclado.json"
             d = json.loads(arq.read_text(encoding="utf-8")) if arq.exists() else {}
-            if d.get(str(chat)) == TECLADO_VERSAO:
+            if d.get(str(chat)) == versao:
                 return
-            d[str(chat)] = TECLADO_VERSAO
+            d[str(chat)] = versao
             arq.parent.mkdir(parents=True, exist_ok=True)
             N._gravar_json_atomico(arq, d)
     except Exception as e:
@@ -370,10 +372,14 @@ def mostrar_seletor(msg_id=None):
     N.editar(msg_id, texto, botoes=botoes) if msg_id else N.enviar(texto, html=True, botoes=botoes)
 
 
-def escolher_caixa(sigla, msg_id=None):
+def ativar_caixa(sigla):
     chat = N.chat_atual()
     US.definir_unidade_ativa(chat, sigla)
     ESCOLHEU_CAIXA.add(chat)
+
+
+def escolher_caixa(sigla, msg_id=None):
+    ativar_caixa(sigla)
     with sei_unidades.usar(sigla):
         mostrar_menu("inicio", msg_id)
 
@@ -383,8 +389,7 @@ def trabalhar_como(sigla, digitos):
     if sigla not in US.unidades_do_chat(N.chat_atual()):
         US.avisar_bloqueio()
         return
-    US.definir_unidade_ativa(N.chat_atual(), sigla)     # os botões do cartão (analisar, atualizar…) seguem a unidade
-    ESCOLHEU_CAIXA.add(N.chat_atual())
+    ativar_caixa(sigla)
     with sei_unidades.usar(sigla):
         N.enviar(f"📍 Agora você está na caixa <b>{sei_unidades.rotulo(sigla)}</b>.", html=True)
         CM.enviar_cartao(digitos)
