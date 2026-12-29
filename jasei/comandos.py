@@ -283,6 +283,8 @@ def botoes_processo(digitos, tem_analise, desenhos=0, profundidade="", tem_revis
     if pede_arquivo:
         botoes.append(N.b("📎 Mandar o arquivo", f"ha:{digitos}"))
     if tem_analise:                                    # 29/12/2026 (dono): só o administrador vê
+        if US.nivel_de(N.chat_atual()) == "admin":
+            botoes.append(N.b("✍️ Responder", f"rg:{digitos}"))
         botoes.append(N.b("❌ Está errado", f"er:{digitos}:{sei_unidades.ativa()}"))
     mid = minuta_com_justificativas(digitos)           # 2026-11-12.6: o material do analista, direto do cartão
     if mid:

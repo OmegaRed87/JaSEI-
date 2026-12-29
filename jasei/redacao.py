@@ -352,13 +352,17 @@ def _gravar_minuta_travada(arq, m):
 
 
 def nova_minuta(digitos, tipo, modo, texto_usuario="", extra=None):
-    pasta_minutas().mkdir(parents=True, exist_ok=True)
+    m = _base_minuta(digitos, tipo, modo, texto_usuario, extra)
+    gravar_minuta(m)
+    return m
+
+
+def _base_minuta(digitos, tipo, modo, texto_usuario="", extra=None):
     n = 1 + max([int(p.stem.split("_")[1]) for p in pasta_minutas().glob(f"{digitos}_*.json")] or [0])
     m = {"id": f"{digitos}_{n}_{uuid.uuid4().hex[:8]}", "numero": N.modulo_resumo().formatar_numero(digitos), "tipo": tipo, "tipo_sei": tipo,
          "modo": modo, "status": "rascunho", "texto_usuario": texto_usuario, "texto": "", "ajuste": "",
          "pedido_usuario": "", "versoes": [], "criado_em": datetime.now().isoformat(timespec="minutes"),
          "por": US.nome_de(N.chat_atual()), **(extra or {})}   # extra já na 1ª gravação (juntada, 17/12)
-    gravar_minuta(m)
     return m
 
 
@@ -502,10 +506,7 @@ def responder_automatico(digitos, msg_id=None):
         return
     if resposta and responder_pela_analise(digitos, resposta, msg_id):
         return
-    m = nova_minuta(digitos, "Resposta (a IA escolhe o tipo)", "redigir")
-    m.update({"escolher_tipo": True, "automatica": True, "tipos_sei": str(ARQ_TIPOS_DOCUMENTO.resolve()),
-              "modelos": [{"id": x.get("id"), "nome": x.get("nome"), "tipo_sei": x.get("tipo_sei"),
-                           "arquivo": f"modelos/{x.get('arquivo')}"} for x in PN.ler_modelos()]})
+    m = _escolher_resposta(digitos)
     _vincular_revisao(m, digitos)
     gravar_minuta(m)
     aviso = ("📝 <b>Responder</b>\nA IA escolhe o tipo de documento e redige. Se não houver nada a conferir, crio o "
@@ -514,9 +515,15 @@ def responder_automatico(digitos, msg_id=None):
     pedir_orientacao(m)                              # 2026-11-01.1: a instrução vem antes da redação
 
 
-def responder_pela_analise(digitos, resposta, msg_id=None):
-    """2026-12-08.17 (dono): o documento vem do campo "resposta" da análise (modelo da unidade ou tipo do SEI); a IA
-    só redige. Devolve False quando a análise não define nada utilizável (aí a IA escolhe, como antes)."""
+def _escolher_resposta(digitos):
+    m = _base_minuta(digitos, "Resposta (a IA escolhe o tipo)", "redigir")
+    m.update({"escolher_tipo": True, "automatica": True, "tipos_sei": str(ARQ_TIPOS_DOCUMENTO.resolve()),
+              "modelos": [{"id": x.get("id"), "nome": x.get("nome"), "tipo_sei": x.get("tipo_sei"),
+                           "arquivo": f"modelos/{x.get('arquivo')}"} for x in PN.ler_modelos()]})
+    return m
+
+
+def _resposta_definida(digitos, resposta):
     mod = next((x for x in PN.ler_modelos() if x.get("id") and x.get("id") == resposta.get("modelo_id")), None)
     tipo_sei = str(resposta.get("tipo_sei") or "").strip()
     if tipo_sei and not mod:                         # só tipo da lista oficial do SEI; fora dela, a IA escolhe
@@ -526,16 +533,10 @@ def responder_pela_analise(digitos, resposta, msg_id=None):
             lista = []
         tipo_sei = next((t for t in lista if t.lower() == TIPO_SEI_CORRIGIDO.get(tipo_sei, tipo_sei).lower()), "")
         if not tipo_sei:
-            return False
-    motivo = str(resposta.get("motivo") or "").strip()
+            return None
     if not mod and not tipo_sei:
-        if resposta.get("modelo_id") or not motivo:
-            return False                             # modelo fora da lista: a IA escolhe
-        aviso = (f"📝 <b>Responder</b>\nA análise indica que a {sei_unidades.ativa()} não precisa produzir documento "
-                 f"agora: {N.esc(motivo)}\nSe quiser mesmo assim, use 📝 Produzir documento no cartão.")
-        N.editar(msg_id, aviso) if msg_id else N.enviar(aviso, html=True)
-        return True
-    m = nova_minuta(digitos, mod["nome"] if mod else tipo_sei, "redigir")
+        return None
+    m = _base_minuta(digitos, mod["nome"] if mod else tipo_sei, "redigir")
     m.update({"automatica": True, "resposta_da_analise": {k: str(resposta.get(k) or "") for k in
                                                           ("modelo_id", "tipo_sei", "destinatario", "motivo")}})
     if resposta.get("destinatario"):
@@ -548,6 +549,21 @@ def responder_pela_analise(digitos, resposta, msg_id=None):
             m["nome_arvore"] = mod.get("nome_arvore") or "Técnica {numero}"
     else:
         m["tipo_sei"] = tipo_sei
+    return m
+
+
+def responder_pela_analise(digitos, resposta, msg_id=None):
+    """2026-12-08.17 (dono): o documento vem do campo "resposta" da análise (modelo da unidade ou tipo do SEI); a IA
+    só redige. Devolve False quando a análise não define nada utilizável (aí a IA escolhe, como antes)."""
+    m = _resposta_definida(digitos, resposta)
+    motivo = str(resposta.get("motivo") or "").strip()
+    if not m:
+        if resposta.get("modelo_id") or resposta.get("tipo_sei") or not motivo:
+            return False                             # modelo fora da lista: a IA escolhe
+        aviso = (f"📝 <b>Responder</b>\nA análise indica que a {sei_unidades.ativa()} não precisa produzir documento "
+                 f"agora: {N.esc(motivo)}\nSe quiser mesmo assim, use 📝 Produzir documento no cartão.")
+        N.editar(msg_id, aviso) if msg_id else N.enviar(aviso, html=True)
+        return True
     _vincular_revisao(m, digitos)
     gravar_minuta(m)
     aviso = (f"📝 <b>Responder</b>\nA análise definiu: <b>{N.esc(m['tipo'])}</b>"
@@ -852,7 +868,7 @@ def _entradas_redacao(numero, pasta, entradas, insumo):
     return entradas, versao, atuais
 
 
-def _redigir_avulsa(anterior, painel):
+def _redigir_avulsa(anterior, painel, *, interativo=True, caso=None):
     numero = anterior["numero"]
     pasta = AN.pasta_do_processo(numero)
     entradas = AN.entradas_processo_avulso(numero, pasta)
@@ -862,7 +878,7 @@ def _redigir_avulsa(anterior, painel):
                  if not p.is_symlink() and (p.is_file() or p.name in ("exemplos", unidade))]
     insumo = dict(anterior)
     for campo in ("confirmacao_criar", "versao_aprovada", "versao_conformidade", "conformidade_seinfra",
-                  "html", "revisao_pendencias", "versao_evidencias"):
+                  "html", "revisao_pendencias", "versao_evidencias", "conferencia_guardada"):
         insumo.pop(campo, None)
 
     def _modelo_relativo(valor):
@@ -917,7 +933,11 @@ def _redigir_avulsa(anterior, painel):
         orientacao += " Leia as correções do servidor e a revisão vigente fornecidas em " + ", ".join(revisoes) + "."
     if anterior.get("escolher_tipo"):
         orientacao += " Inclua também tipo, tipo_sei e modelo_id, conforme a escolha do item 1."
-    with AN.admitir_ia("redacao", interativo=True, pasta=pasta, item=numero) as d:
+    if caso is not None:
+        insumos["caso.json"] = {k: v for k, v in caso.items() if k != "analise"}
+        orientacao += (" Leia a história e eventuais apontamentos em caso.json. Confira nos documentos do processo o que citar. "
+                       "Escreva de forma simples e sucinta. Responda todos os itens e só o que foi perguntado.")
+    with AN.admitir_ia("redacao", interativo=interativo, pasta=pasta, item=numero) as d:
         instr = AN.instrucao_de("redigir-documento.md", f"{numero} minuta.json", pasta, recorte=True, decisao_piloto=d)
         arquivos = AN.executar_arquivos_avulsos(numero, instr, "redacao", entradas, ("resultado.json",),
                                                painel=painel, insumos_json=insumos, orientacao_saida=orientacao,
@@ -946,7 +966,7 @@ def _redigir_avulsa(anterior, painel):
         if _versao_evidencias(pasta) != versao_evidencias:
             raise ValueError("Os documentos ou a revisão mudaram durante a redação. Confira a versão atual.")
         resultado = {k: v for k, v in anterior.items() if k not in (
-            "html", "conformidade_seinfra", "versao_conformidade", "versao_aprovada",
+            "html", "conferencia_guardada", "conformidade_seinfra", "versao_conformidade", "versao_aprovada",
             "confirmacao_criar", "revisao_pendencias", "alertas", "conferir", "sugestoes", "justificativas")}
         resultado.update({k: dados[k] for k in campos if k in dados}, **meta)
         if "revisao_pendencias" in insumo:
@@ -984,6 +1004,9 @@ def mostrar_minuta(mid, msg_id=None):
               f"💬 Assunto: <i>{esc(m['assunto'])}</i>" if m.get("assunto") else ""]
     if rotulo := AN.rotulo_ia_avulsa(m):
         linhas.append(f"🤖 {esc(rotulo)}")
+    if "conferencia_guardada" in m:
+        linhas.append(MG.linha_conferencia(m))
+    cabecalho = "\n".join(x for x in linhas if x)
     texto = m.get("texto") or ""
     limite = 2600                                   # o texto inteiro vai no ⬇️ Baixar .txt
     if m.get("pedido_usuario"):
@@ -1007,8 +1030,16 @@ def mostrar_minuta(mid, msg_id=None):
     if m.get("fundamentacao"):
         linhas.append(f"⚖️ <i>{esc(str(m['fundamentacao'])[:300])}</i>")
     t = "\n".join(x for x in linhas if x)
-    if len(t) > 4000:                               # muitas sugestões: corta as listas, não o HTML
-        t = "\n".join(x for x in linhas[:6] if x) + "\n<i>(as sugestões e os alertas completos estão no arquivo .txt)</i>"
+    if len(t) > (3500 if m.get("criacao_incerta") else 3800):
+        t = cabecalho
+        if len(t) > 3200:
+            t = f"📝 {N.identificacao_processo(m['numero'])}"
+            if "conferencia_guardada" in m:
+                t += "\n" + MG.linha_conferencia(m)
+        trecho = texto[:1200]
+        while trecho and len(t) + len(esc(trecho)) > 3400:
+            trecho = trecho[:len(trecho) // 2]
+        t += f"\n<blockquote expandable>{esc(trecho)}…</blockquote>\n<i>Texto completo em 📎 Baixar.</i>"
     teclado = []
     ref = f"{mid}:{MI.referencia(m)}"
     if m.get("criacao_incerta"):
@@ -1551,7 +1582,7 @@ def cmd_minutas():
             m = json.loads(p.read_text(encoding="utf-8"))
         except (OSError, ValueError):
             continue
-        if not m.get("numero") or (pode_ver is not None and not pode_ver(m["numero"])):
+        if m.get("guardada") or not m.get("numero") or (pode_ver is not None and not pode_ver(m["numero"])):
             continue
         i = len(itens) + 1
         situacao = STATUS_MINUTA.get(m["status"], m["status"])
@@ -2260,3 +2291,4 @@ import jasei.documentos as DC  # noqa: E402
 import jasei.menu as MN  # noqa: E402
 import jasei.comandos as CM  # noqa: E402
 import jasei.pensar as PJ  # noqa: E402
+import jasei.minutas_guardadas as MG  # noqa: E402

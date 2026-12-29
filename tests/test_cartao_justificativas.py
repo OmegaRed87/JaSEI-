@@ -27,7 +27,7 @@ class CartaoJustificativasTests(unittest.TestCase):
                               "111_2": {"justificativas": [{"exigencia": "y"}]},
                               "111_10": {"justificativas": []},
                               "222_1": {"justificativas": [{"exigencia": "outro processo"}]}})
-        self.assertEqual([["docs:111", "pz:111"], ["am:111", "var:111"], ["px:111", "pj:111"],
+        self.assertEqual([["docs:111", "pz:111"], ["am:111", "var:111"], ["px:111", "pj:111"], ["hc:111", "rg:111"],
                           ["er:111:GEREST", "mf:111_2"], ["pm:111"], ["go:caixa", "aj:inicio"]], linhas)
 
     def test_cartao_sem_justificativas(self):

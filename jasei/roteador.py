@@ -620,6 +620,8 @@ def tratar_botao(cq):
         CM.cmd_meu_desempenho(int(resto) if resto in ("7", "30", "90") else 30, msg_id)
     elif acao == "du":                          # 🏢 estatísticas da caixa (somadas, sem comparar pessoas)
         CM.cmd_estatisticas_unidade(int(resto) if resto in ("7", "30", "90") else 30, msg_id)
+    elif acao == "rg":
+        RD.MG.responder(resto, msg_id)
     elif acao == "er":
         digitos, _, caixa = resto.partition(":")          # a caixa do cartão, mesmo que a pessoa tenha trocado depois
         with sei_unidades.usar(caixa if caixa in sei_unidades.perfis() else sei_unidades.ativa()):
