@@ -662,7 +662,16 @@ def responder_depois_de_redigir(mid):
         falta.append(f"o número do documento na {sei_unidades.ativa()} (📝 Informar o número)")
     if not m.get("tipo_ok"):
         falta.append(f"o tipo \"{m.get('tipo_sei')}\", que não está na lista do SEI (em 📝 Revisar o texto, peça outro tipo)")
-    if not MI.conforme(m):
+    ressalvas = ""
+    if m.get("automatica") and m.get("modelo_id") in MODELOS_DESPACHO_SAIDA.values():
+        # 2026-12-29.7 (dono): no despacho de saída a ressalva avisa, não segura; o texto é o modelo fixo.
+        if MI.nao_conforme(m):
+            falta.append("os itens não conformes com a normativa da SEINFRA (📝 Revisar o texto)")
+        elif not MI.conforme(m):
+            ressalvas = "\n\n⚠️ <b>Há ressalvas no cartão acima. Confira antes de assinar.</b>"
+        if m.get("numero_sei_peca") and m["numero_sei_peca"] not in str(m.get("texto")):
+            falta.append(f"o número SEI da peça encaminhada ({m['numero_sei_peca']}), que não está no texto")
+    elif not MI.conforme(m):
         falta.append("a avaliação da normativa da SEINFRA para esta versão (📝 Revisar o texto)")
     if falta:
         N.enviar("ℹ️ Não criei sozinho porque vale conferir: " + "; ".join(falta) + ". Se preferir revisar no SEI, toque em 📤 Criar no SEI.")
@@ -671,7 +680,7 @@ def responder_depois_de_redigir(mid):
     token = MI.preparar_confirmacao(m, N.chat_atual())
     gravar_minuta(m)
     N.enviar(f"📤 Criando o rascunho de <b>{m.get('tipo_sei')}</b> no SEI (nível de acesso: {m['nivel_acesso']}). Ele fica "
-           "pronto para você revisar e assinar: nada é assinado nem enviado sem a sua confirmação.", html=True)
+           "pronto para você revisar e assinar: nada é assinado nem enviado sem a sua confirmação." + ressalvas, html=True)
     N.em_thread(RT.depois_da_tarefa, preparar_no_sei, "criar", mid.split("_")[0], mid, token)
 
 
@@ -1714,7 +1723,8 @@ def abrir_despacho_de_saida(digitos, mid_origem):
 
         m = nova_minuta(digitos, mod["nome"], "redigir")
         m.update(tipo_sei=mod["tipo_sei"], modelo=str(PN.PASTA_MODELOS / mod["arquivo"]),
-                 modelo_id=modelo_id, pedido_usuario=pedido, automatica=True)
+                 modelo_id=modelo_id, pedido_usuario=pedido, automatica=True,
+                 numero_sei_peca=numsei or "")
         try:
             gravar_minuta(m)
             gravar_minuta({**origem, "despacho_saida": m["id"]})

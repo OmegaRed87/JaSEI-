@@ -459,6 +459,13 @@ def mostrar_achado(processo, doc):
     perguntar_analise_achado(processo)
 
 
+def _despacho_da_reprovacao(digitos, mid, m):
+    """2026-12-29.7 (dono): a AT de correções já criada pede o despacho mesmo se a releitura do processo falhou
+    (o número da AT está na minuta; o e-mail, nos documentos já lidos)."""
+    if m.get("modelo_id") == "at_correcoes" and not m.get("despacho_saida"):
+        N.em_thread(RT.depois_da_tarefa, RD.abrir_despacho_de_saida, digitos, mid)
+
+
 @FP.pesado("atualização do processo", processo=lambda digitos, mid: digitos, admin=True)
 def depois_de_criar(digitos, mid):
     """Documento criado no SEI: varre o processo (o documento entra na base do robô) e oferece baixar
@@ -469,6 +476,7 @@ def depois_de_criar(digitos, mid):
     if not N.tarefa.ocupar(f"atualização de {numero}", painel, True):
         # 2026-12-05.10 (dono): encerra o painel sem vaga.
         painel.concluir(N.msg_ocupado(), "⏳")
+        _despacho_da_reprovacao(digitos, mid, m)
         return
     try:
         codigo = coletar_processo(numero, painel)
@@ -482,6 +490,7 @@ def depois_de_criar(digitos, mid):
                  + CM.detalhe_erro(f"Processo {numero}: código {codigo}"), html=True,
                  botoes=CM._filtrar([[N.b("🔄 Atualizar SEI", f"var:{digitos}")],
                                      [N.b("🗂️ Cartão", f"pc:{digitos}"), N.b("🏠 Início", "aj:inicio")]]))
+        _despacho_da_reprovacao(digitos, mid, m)
         return
     numsei = m.get("numero_sei", "")
     if not US.pode_ver_processo(N.chat_atual(), numero):

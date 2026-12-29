@@ -82,7 +82,7 @@ class TestDespachoSaida(unittest.TestCase):
             self.assertIn(trecho, m["pedido_usuario"])
 
     def test_outro_modelo_ou_erro_na_releitura_nao_abrem_despacho(self):
-        for modelo_id, codigo in (("desp_mov", 0), ("at_correcoes", 1)):
+        for modelo_id, codigo in (("desp_mov", 0), ("desp_mov", 1), ("termo", 1)):
             with self.subTest(modelo_id=modelo_id, codigo=codigo):
                 self.criar_origem(modelo_id)
                 self.coletar.return_value = codigo
@@ -90,6 +90,38 @@ class TestDespachoSaida(unittest.TestCase):
                 self.chamadas.em_thread.assert_not_called()
                 self.chamadas.processar.assert_not_called()
                 self.assertNotIn("despacho_saida", RD.ler_minuta(self.mid_origem))
+
+    def test_reprovacao_abre_despacho_mesmo_sem_reler_o_processo(self):
+        for codigo, vaga in ((1, True), (0, False)):
+            with self.subTest(codigo=codigo, vaga=vaga):
+                self.chamadas.reset_mock()
+                self.criar_origem("at_correcoes")
+                self.coletar.return_value = codigo
+                SC.N.tarefa.ocupar.return_value = vaga
+                self.reler_processo()
+                self.chamadas.em_thread.assert_called_once_with(
+                    SC.RT.depois_da_tarefa, RD.abrir_despacho_de_saida, self.digitos, self.mid_origem)
+
+    def test_ressalva_avisa_e_nao_conforme_ou_numero_errado_seguram(self):
+        self.criar_origem("at_correcoes", numero_peca="124/2026")
+        m = self.abrir_despacho()
+        (self.pasta / "dados.json").write_text('{"numero":"26180000000001","restrito":true}', encoding="utf-8")
+        tipos = self.pasta / "tipos.json"
+        tipos.write_text('{"tipos": ["Despacho"]}', encoding="utf-8")
+        for situacao, texto, cria in (("com ressalvas", "AT 124/2026 (12345843)", True),
+                                      ("não conforme", "AT 124/2026 (12345843)", False),
+                                      ("com ressalvas", "AT 124/2026 (999)", False)):
+            with self.subTest(situacao=situacao, texto=texto), patch.object(RD, "mostrar_minuta"), \
+                    patch.object(RD.AN, "pasta_do_processo", return_value=self.pasta), \
+                    patch.object(RD, "ARQ_TIPOS_DOCUMENTO", tipos):
+                self.chamadas.reset_mock()
+                minuta = {**m, "texto": texto, "conformidade_seinfra": {
+                    "situacao": "com ressalvas", "itens": [{"criterio": "Dados", "situacao": situacao}]}}
+                RD.MI.avaliar(minuta)
+                RD.gravar_minuta(minuta)
+                RD.responder_depois_de_redigir(m["id"])
+                self.assertEqual(self.chamadas.em_thread.called, cria)
+                self.assertIn("Há ressalvas" if cria else "Não criei sozinho", self.chamadas.enviar.call_args.args[0])
 
     def test_mesma_origem_abre_um_so_despacho(self):
         self.criar_origem("at_correcoes", numero_peca="120/2026")
@@ -123,7 +155,7 @@ class TestDespachoSaida(unittest.TestCase):
         (self.pasta / "dados.json").write_text('{"numero":"26180000000001","restrito":false}', encoding="utf-8")
         tipos = self.pasta / "tipos.json"
         tipos.write_text('{"tipos": ["Despacho"]}', encoding="utf-8")
-        for texto in ("Ao interessado ([CONFERIR: e-mail do interessado]).", "Ao interessado (teste@example.invalid)."):
+        for texto in ("Ao interessado ([CONFERIR: e-mail do interessado]).", "Ao interessado (teste@example.invalid), o Termo (12345843)."):
             with self.subTest(texto=texto), patch.object(RD, "mostrar_minuta") as mostrar, \
                     patch.object(RD.AN, "pasta_do_processo", return_value=self.pasta), \
                     patch.object(RD, "ARQ_TIPOS_DOCUMENTO", tipos):

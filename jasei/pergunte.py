@@ -77,7 +77,7 @@ def instrucao_pergunta(pergunta, caixas, so_normas=False):
         f"- Normas, competências e procedimentos: procure em {(N.BASE / 'normas').resolve()} "
         "(índices relativos a esse diretório: _indice.txt, "
         "biblioteca/_indice.txt, regimentos_prefeitura/_indice.txt, pareceres_pgm/_indice.txt com os pareceres "
-        "referenciais da PGM; servidor_arquivos/<UNIDADE>/pastas.tsv e arquivos.tsv: índice do servidor de arquivos "
+        "referenciais da PGM; pddu/_indice.txt com os estudos do Plano Diretor de Drenagem, que não são norma; servidor_arquivos/<UNIDADE>/pastas.tsv e arquivos.tsv: índice do servidor de arquivos "
         "(só grep, nunca o arquivo inteiro; regras em .claude/regras/servidor_arquivos.md) para achar onde estão projetos e "
         "trabalhos antigos; o Regimento da SEINFRA tem um "
         "arquivo por artigo em regimento/). Abra só os trechos necessários.\n"

@@ -108,6 +108,13 @@ def conforme(m):
                     and bool(str(i.get("criterio") or "").strip()) for i in itens))
 
 
+def nao_conforme(m):
+    c = parecer(m)
+    itens = c.get("itens") if isinstance(c.get("itens"), list) else []
+    return any(str(x.get("situacao", "")).strip().lower() in ("não conforme", "nao conforme")
+               for x in [c, *itens] if isinstance(x, dict))
+
+
 def coerencia(m):
     """Não reaproveita aprovação ou parecer antigos após edições ou migração."""
     if m.get("html") and not html_compativel(m.get("texto"), m["html"]):
