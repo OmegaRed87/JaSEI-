@@ -23,6 +23,7 @@ import json
 import os
 import re
 import sys
+import threading
 import time
 from datetime import date, datetime, timedelta
 from pathlib import Path
@@ -2775,34 +2776,78 @@ def pastas_da_caixa(incluir_saidos=False, *, ao_erro=None):
     return pastas
 
 
+# Arquivos de controle que o robô regrava o tempo todo em estado/ e que não entram na lista da caixa. Contá-los anulava
+# o cache da GEREST a cada poucos segundos (29/12/2026).
+ESTADO_FORA_DA_CAIXA = {"_execucao.json", "_chrome_teto.json", "_progresso_fixado.json", "_visibilidade_registros.json",
+                        "_relacionados_caixas.json", "_rotina.json", "_uso_noite_resumo.json", "_cotas"}
+VALIDADE_RAPIDA = 900                  # s: a tela usa a lista guardada por até este tempo enquanto a nova é montada
+
+
 def _assinatura_caixa():
-    """Muda quando qualquer arquivo de estado/ (inclusive _prazos, _gestao, _ordem_caixa) é regravado."""
+    """(o que as pessoas mudam: _prazos, _gestao, _distribuicao…; as coletas): muda quando um deles é regravado."""
     ed = estado_dir()
     try:
-        return (str(ed), ed.stat().st_mtime_ns, sum(e.stat().st_mtime_ns for e in os.scandir(ed)),
-                caixa_dir().stat().st_mtime_ns)
+        escolhas = processos = 0
+        for e in os.scandir(ed):
+            if e.name in ESTADO_FORA_DA_CAIXA or e.name.endswith(".tmp"):
+                continue
+            if e.name.startswith("_"):
+                escolhas += e.stat().st_mtime_ns
+            else:
+                processos += e.stat().st_mtime_ns
+        return (str(ed), escolhas), (processos, caixa_dir().stat().st_mtime_ns)
     except OSError:
         return None
 
 
-def processos_na_caixa():
+def processos_na_caixa(rapido=False):
     """Processos na caixa (cada um pela coleta mais recente), com cache de 30 s por unidade.
-    O cache fica em sei_unidades porque sei_bot.modulo_resumo() recarrega este módulo a cada chamada."""
+    O cache fica em sei_unidades porque sei_bot.modulo_resumo() recarrega este módulo a cada chamada.
+    rapido (29/12/2026, dono): para as telas. Mostra na hora a lista guardada e monta a nova em segundo plano; o que a
+    pessoa acabou de mudar (prazo, etapa, distribuição) é sempre relido antes."""
     cache = sei_unidades.__dict__.setdefault("_CACHE_CAIXA", {})
     chave, ass = str(estado_dir()), _assinatura_caixa()
     ent = cache.get(chave)
-    if ass and ent and ent[0] == ass and time.time() - ent[1] < 30:
-        return copy.deepcopy(ent[2])
-    linhas = _processos_na_caixa()
+    if ass and ent and ent[0]:
+        idade = time.time() - ent[1]
+        if ent[0] == ass and idade < 30:
+            return copy.deepcopy(ent[2])
+        if rapido and ent[0][0] == ass[0] and idade < VALIDADE_RAPIDA:
+            _montar_depois(chave)
+            return copy.deepcopy(ent[2])
+    linhas = _processos_na_caixa(indice_pronto=rapido)
     cache[chave] = (ass, time.time(), linhas)
     return copy.deepcopy(linhas)
 
 
-def _processos_na_caixa():
+def _montar_depois(chave):
+    """Uma montagem por caixa de cada vez, fora do pedido da pessoa."""
+    montando = sei_unidades.__dict__.setdefault("_CAIXA_MONTANDO", set())
+    if chave in montando:
+        return
+    montando.add(chave)
+    sigla = sei_unidades.ativa()
+
+    def montar():
+        try:
+            with sei_unidades.usar(sigla):
+                ass = _assinatura_caixa()
+                linhas = _processos_na_caixa(indice_pronto=True)
+                sei_unidades._CACHE_CAIXA[chave] = (ass, time.time(), linhas)
+        except Exception as e:
+            print(f"(caixa em segundo plano: {e})", file=sys.stderr, flush=True)
+        finally:
+            montando.discard(chave)
+    threading.Thread(target=montar, daemon=True).start()
+
+
+def _processos_na_caixa(indice_pronto=False):
+    """indice_pronto: usa o índice de busca como está. Refazê-lo relê o texto dos processos coletados de novo e, depois da
+    leitura da noite, são todos: prendia o primeiro botão do dia por minutos (29/12/2026)."""
     linhas = []
     try:
         import sei_busca
-        indice = sei_busca.atualizar_indice().get("processos", {})
+        indice = (sei_busca.carregar_indice() if indice_pronto else sei_busca.atualizar_indice()).get("processos", {})
     except Exception:
         sei_busca, indice = None, {}
     prazos, gestao = ler_prazos(), ler_gestao()
@@ -3041,7 +3086,7 @@ def linhas_visiveis(linhas, pode_ver):
 def caixa_pagina(filtro="", pagina=1, eu=None, *, pode_ver=None):
     """Uma página da caixa (HTML) para editar a mesma mensagem com os botões ◀️ ▶️.
     eu = {"matricula", "nome"} de quem pergunta (filtro 🙋 @meus). Devolve dict: texto, pagina, paginas, total."""
-    todas = linhas_visiveis(processos_na_caixa(), pode_ver)
+    todas = linhas_visiveis(processos_na_caixa(rapido=True), pode_ver)
     if not todas:
         return {"texto": "📥 Ainda não li a caixa. Toque em 🔄 Atualizar a caixa.", "pagina": 1, "paginas": 1, "total": 0}
     lista, nome = filtrar_caixa(todas, filtro, eu)
@@ -3103,7 +3148,7 @@ def item_gerencial(v, detalhe, *, pessoas=True):
 
 def painel(eu=None, *, pode_ver=None):
     """Pendências da caixa em grupos. Devolve (texto HTML, [(filtro, rótulo, quantidade)]) só dos grupos não vazios."""
-    todas = linhas_visiveis(processos_na_caixa(), pode_ver)
+    todas = linhas_visiveis(processos_na_caixa(rapido=True), pode_ver)
     if not todas:
         return "📥 Ainda não li a caixa.", []
     grupos = [(f, rot, len(filtrar_caixa(todas, f, eu)[0])) for f, rot in PAINEL_GRUPOS]
@@ -3151,7 +3196,7 @@ def gargalos(agora=None, *, pode_ver=None):
     encerradas, carga por responsável e os parados há mais tempo. Devolve (texto HTML, etapas, responsáveis)."""
     agora = agora or datetime.now()
     pessoas = pode_ver is None
-    todas = linhas_visiveis(processos_na_caixa(), pode_ver)
+    todas = linhas_visiveis(processos_na_caixa(rapido=True), pode_ver)
     if not todas:
         return "📥 Ainda não li a caixa.", [], []
     linhas = ["📊 <b>Gargalos da unidade</b> · controle interno (o SEI segue como fonte oficial)", "",
@@ -3195,7 +3240,7 @@ def reuniao(desde=None, agora=None, *, pode_ver=None):
     """Pauta para reunião: prazos, assinaturas, decisões da chefia, parados, carga e o que mudou desde a anterior."""
     agora = agora or datetime.now()
     pessoas = pode_ver is None
-    todas = linhas_visiveis(processos_na_caixa(), pode_ver)
+    todas = linhas_visiveis(processos_na_caixa(rapido=True), pode_ver)
     linhas = [f"📅 <b>Pauta da reunião</b> · {agora:%d/%m/%Y}" + (f" · mudanças desde {desde:%d/%m %H:%M}" if desde else "")]
 
     def bloco(titulo, itens, fmt):

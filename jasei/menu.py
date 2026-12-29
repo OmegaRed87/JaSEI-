@@ -816,7 +816,7 @@ def resumo_rapido():
     """Uma linha com a situação da caixa, para as saudações."""
     try:
         resumo = N.modulo_resumo()
-        caixa = resumo.linhas_visiveis(resumo.processos_na_caixa(), US.filtro_processos(N.chat_atual()))
+        caixa = resumo.linhas_visiveis(resumo.processos_na_caixa(rapido=True), US.filtro_processos(N.chat_atual()))
         novos = sum(1 for v in caixa if v["Situação"].startswith(("Novo", "Recém")))
         sem = sum(1 for v in caixa if not v["Classificação"] and not v.get("_nao_vis"))
         alta = sum(1 for v in caixa if v["_prio"] == "alta")

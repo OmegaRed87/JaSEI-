@@ -109,6 +109,36 @@ def teclado_caixa(filtro, pagina, paginas, nao_visualizados=(), menu_filtros=Fal
     return {"inline_keyboard": linhas}
 
 
+def laco_caixas():
+    """Thread do robô (29/12/2026, dono): deixa a lista de cada caixa e o índice de busca prontos antes do toque.
+    O índice é refeito noutro processo, com prioridade baixa: relê o texto dos processos e prenderia as respostas."""
+    prontas, montada = {}, {}
+    time.sleep(20)
+    while True:
+        for sigla in sei_unidades.perfis():
+            if RT.ROTINA.get("em_curso"):                  # a leitura da noite muda tudo: prepara quando ela acabar
+                break
+            try:
+                with sei_unidades.usar(sigla):
+                    resumo = N.modulo_resumo()
+                    ass = resumo._assinatura_caixa()
+                    if not ass:
+                        continue
+                    if prontas.get(sigla) == ass:
+                        if time.time() - montada[sigla] > 600:     # análise nova não muda o estado: relê antes de vencer
+                            resumo.processos_na_caixa()
+                            montada[sigla] = time.time()
+                        continue
+                    resumo.processos_na_caixa(rapido=True)
+                    subprocess.run(["nice", "-n", "19", N.PY, "sei_busca.py", "--atualizar"], cwd=N.BASE, timeout=1800,
+                                   env={**os.environ, "SEI_UNIDADE": sigla}, stdout=subprocess.DEVNULL, check=True)
+                    resumo.processos_na_caixa()
+                    prontas[sigla], montada[sigla] = ass, time.time()
+            except Exception as e:
+                print(f"(preparo da caixa {sigla}: {e})", flush=True)
+        time.sleep(300)
+
+
 def cmd_caixa(texto, msg_id=None, pagina=1, menu_filtros=False):
     """Caixa numa mensagem só: ◀️ ▶️ trocam a página e os filtros editam a mesma mensagem."""
     if US.sem_caixa(N.chat_atual()):
@@ -1625,12 +1655,14 @@ def cmd_status(_="", msg_id=None):
     elif N.tarefa.ocupada():
         linhas.append("• Login no SEI: em uso pela tarefa em andamento")
     elif completo:
-        recente = SC.SESSAO.get("codigo") is not None and time.time() - SC.SESSAO.get("ts", 0) < 300
+        # 29/12/2026: o login ativo vale pela última conferência automática; conferir de novo abre o navegador e fazia esperar.
+        validade = 2 * N.MANTER_SESSAO_MIN * 60 if SC.SESSAO.get("codigo") == 0 else 300
+        recente = SC.SESSAO.get("codigo") is not None and time.time() - SC.SESSAO.get("ts", 0) < validade
         codigo_s = SC.SESSAO["codigo"] if recente else N.verificar_sessao()
         if not recente:
             SC.SESSAO["ultima"], SC.SESSAO["codigo"], SC.SESSAO["ts"] = datetime.now().strftime("%d/%m %H:%M"), codigo_s, time.time()
         linhas.append(f"• Login no SEI: {DESCR_SESSAO_STATUS.get(codigo_s, 'situação desconhecida')}"
-                      + (f" · conferido automaticamente a cada {N.MANTER_SESSAO_MIN} min" if SC.SESSAO["ultima"] else ""))
+                      + (f" · conferido em {SC.SESSAO['ultima']}" if SC.SESSAO["ultima"] else ""))
     from jasei.varreduras import resumo as resumo_varredura
     linhas.append(f"• {N.h_(sei_unidades.ativa())} · {resumo_varredura(sei_unidades.raiz() / 'estado')}")
     if admin and sei_unidades.ativa() == "GERCON" and US.tem_ferramenta("orcamento"):
@@ -1639,7 +1671,7 @@ def cmd_status(_="", msg_id=None):
     linhas += [""] + FP.linhas(N.chat_atual(), admin)
     try:
         resumo = N.modulo_resumo()
-        caixa = resumo.linhas_visiveis(resumo.processos_na_caixa(), US.filtro_processos(N.chat_atual()))
+        caixa = resumo.linhas_visiveis(resumo.processos_na_caixa(rapido=True), US.filtro_processos(N.chat_atual()))
         leituras = [v.get("_leitura") for v in caixa if not v.get("_nao_vis")]
         sem = sum(not leitura for leitura in leituras)
         parciais = leituras.count("parcial")

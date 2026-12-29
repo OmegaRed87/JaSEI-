@@ -912,14 +912,31 @@ def atender_update(u):
     N.ATUAL.pedido_admin = False
 
 
+def _digitando(u, fim):
+    """Passou de 1,5 s: o Telegram mostra "digitando…" até a resposta sair (29/12/2026, dono)."""
+    origem = u.get("callback_query") or u.get("message") or {}
+    chat = ((origem.get("message") or {}).get("chat") or origem.get("chat") or {}).get("id")
+    espera = 1.5
+    while not fim.wait(espera):
+        try:
+            if not US.nivel_de(chat):
+                return
+            N.api("sendChatAction", {"chat_id": chat, "action": "typing"}, timeout=15)
+        except Exception:
+            pass
+        espera = 4.5                                 # o aviso do Telegram dura 5 s
+
+
 def _trabalhar_fila(f):
     while True:
         u = f["fila"].get()
         f["ocupada"] = True
-        inicio = time.time()
+        inicio, fim = time.time(), threading.Event()
+        threading.Thread(target=_digitando, args=(u, fim), daemon=True).start()
         try:
             atender_update(u)
         finally:
+            fim.set()
             f["ocupada"] = False
             seg = time.time() - inicio
             if seg > N.LENTO_SEG:
