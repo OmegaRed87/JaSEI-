@@ -435,6 +435,14 @@ def tratar_botao(cq):
     RT.avisar_rotina_em_curso(chat)
     if (cq.get("from") or {}).get("first_name"):
         N.NOMES[chat] = cq["from"]["first_name"]
+    if acao in ("rg", "hc", "ha"):
+        # 29/12/2026: cartão antigo age na caixa dele. Troca a ativa: os botões da minuta e do arquivo seguem a caixa ativa.
+        resto, _, caixa = resto.partition(":")
+        if caixa and caixa != sei_unidades.ativa() and caixa in US.unidades_do_chat(chat) and US.permitido(nivel, botao=dado):
+            MN.ativar_caixa(caixa)
+            N.enviar(f"📍 Caixa trocada para <b>{caixa}</b>, a deste cartão.", html=True)
+            with sei_unidades.usar(caixa):
+                return tratar_botao({**cq, "data": f"{acao}:{resto}"})
     if not US.permitido(nivel, botao=dado):
         US.avisar_bloqueio(dado)
         return
@@ -715,7 +723,7 @@ def tratar_botao(cq):
             AS.pedir(resto)
             return
         texto, pede_arquivo = sei_historia.tela(resto, pode_ver=US.filtro_processos(chat))
-        botoes = [N.b("📎 Mandar o arquivo", f"ha:{resto}")] if pede_arquivo else []
+        botoes = [N.b("📎 Mandar o arquivo", f"ha:{resto}:{sei_unidades.ativa()}")] if pede_arquivo else []
         voltar = [N.b("↩️ Voltar ao cartão", f"pc:{resto}")]
         N.enviar(texto, html=True, enriquecer=False,
                  botoes={"inline_keyboard": MN.montar_teclado(botoes, rodape=voltar)})

@@ -3910,7 +3910,7 @@ def gravar_execucao():
             "rotina": ROTINA.get("etapa", "") if ROTINA.get("em_curso") else "",
             "recuperacao": ROTINA.get("recuperacao_em_curso", ""),
             "chamadas_ia": len(N.CHAMADAS_IA),
-            "pedidos": bool(FP.pendentes or FP.reserva or (N.tarefa.ocupada() and N.tarefa.grupo is None)),
+            "pedidos": bool(AN.AS.RECEBENDO or FP.pendentes or FP.reserva or (N.tarefa.ocupada() and N.tarefa.grupo is None)),
             "continua": bool(MINUC.get("ativa")) and not MINUC.get("parar")})
     except Exception:
         pass

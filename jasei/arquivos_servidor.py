@@ -118,10 +118,10 @@ def guardar(digitos, nome, dados):
             while alvo.name in existentes or alvo.with_suffix(".txt").name in existentes:
                 alvo = estado / f"{base}_{i}.{fmt}"
                 i += 1
-            gravar_atomico(alvo, dados, modo=0o600)
-            if fmt != "txt":
+            if fmt != "txt":                          # o texto antes: original sozinho escaparia da conferência
                 gravar_atomico(alvo.with_suffix(".txt"), texto or "[Não foi possível extrair texto. Confira o original.]",
                                modo=0o600)
+            gravar_atomico(alvo, dados, modo=0o600)
     preparar(pasta)
     return bool(texto.strip())
 
@@ -133,7 +133,19 @@ def pedir(digitos):
              botoes={"inline_keyboard": [[N.b("↩️ Voltar ao cartão", f"pc:{digitos}")]]})
 
 
+RECEBENDO = set()                                 # ferramentas/reiniciar.py espera o arquivo terminar de ser guardado
+
+
 def receber(msg, digitos):
+    ficha = object()
+    RECEBENDO.add(ficha)
+    try:
+        _receber(msg, digitos)
+    finally:
+        RECEBENDO.discard(ficha)
+
+
+def _receber(msg, digitos):
     from jasei import processo_novo as PN, usuarios as US
 
     if US.nivel_de(N.chat_atual()) != "admin":
@@ -148,7 +160,7 @@ def receber(msg, digitos):
     except Exception as erro:
         print(f"(arquivo do servidor: {type(erro).__name__})", flush=True)
         N.enviar("⚠️ Não consegui guardar o arquivo. Confira o formato, o tamanho e o acesso ao processo.",
-                 botoes={"inline_keyboard": [[N.b("📎 Mandar o arquivo", f"ha:{digitos}")]]})
+                 botoes={"inline_keyboard": [[N.b("📎 Mandar o arquivo", f"ha:{digitos}:{U.ativa()}")]]})
         return
     N.enviar(N.identificacao_processo(R.formatar_numero(digitos)) + "\n📎 Arquivo guardado."
              + ("" if lido else " Não consegui extrair o texto. Confira o original."), html=True,

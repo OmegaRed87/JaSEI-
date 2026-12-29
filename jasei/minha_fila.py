@@ -5,6 +5,7 @@ import threading
 from collections import Counter
 from dataclasses import dataclass
 from datetime import date, datetime
+from pathlib import Path
 
 import sei_resumo as R
 import sei_unidades as U
@@ -15,6 +16,20 @@ import jasei.usuarios as US
 CAIXAS = ("DIRPPO", "GEREST", "GERCON", "GERAAM")
 PERIODOS = (1, 7, 30)
 _TRAVA = threading.Lock()
+
+
+_ASSINADOS = {}                                   # (pasta, documento) → assinado: a pasta de uma coleta não muda
+
+
+def _sem_assinatura(estado, documento):
+    """O documento da saída está na produção da unidade sem assinatura ou cancelado (fora dela, vale a saída)."""
+    chave = estado.get("pasta") or "", documento
+    if chave not in _ASSINADOS:
+        prod = R.ler_json(Path(chave[0]) / "dados.json").get("producao_unidade") if chave[0] else None
+        docs = [d for k in ("anteriores", "atual") for d in ((prod or {}).get(k) or [])]
+        achado = next((d for d in docs if R.so_digitos(d.get("nome")) == R.so_digitos(documento)), None)
+        _ASSINADOS[chave] = bool(achado and (achado.get("cancelado") or not achado.get("assinado")))
+    return _ASSINADOS[chave]
 
 
 def respondidos(hoje, pode_ver=None):
@@ -43,7 +58,10 @@ def respondidos(hoje, pode_ver=None):
             vistos.add((numero, quando))
             idade = (hoje - quando.date()).days
             s = R.saida_corrigida(s)
-            sem = bool(s.get("sem_documento") or not (s.get("documento") or "").strip())
+            if not 0 <= idade < 2 * PERIODOS[-1]:
+                continue
+            documento = (s.get("documento") or "").strip()
+            sem = bool(s.get("sem_documento") or not documento or _sem_assinatura(estado, documento))
             for dias in PERIODOS:
                 if 0 <= idade < 2 * dias:
                     contagem[dias, idade >= dias, sem] += 1
@@ -63,7 +81,7 @@ def painel(contagens):
         for d in PERIODOS:
             periodo = "Hoje" if d == 1 else f"{d} dias"
             linhas.append(f"{periodo} · ✅ {c[d, False, False]} ({c[d, True, False]}) · "
-                          f"saíram sem documento: {c[d, False, True]} ({c[d, True, True]})")
+                          f"saíram sem documento assinado: {c[d, False, True]} ({c[d, True, True]})")
     return "\n".join(linhas)
 
 
@@ -160,8 +178,8 @@ def tela(fila, pos, chat, hoje):
               f"📄 {R.h(R.curto(pedido, 220))}", f"📅 Prazo: {quando}",
               f"👤 {'Com você' if v['_atribuido_a'] else 'Sem responsável'}",
               f"📍 {'Caixa trocada para ' if trocou else ''}{sigla}", f"📝 {R.h(R.curto(doc, 180))}"]
-    botoes = [[N.b("✍️ Responder", f"rg:{dig}"), N.b("🗂️ Cartão", f"pc:{dig}")],
-              [N.b("🕰️ História", f"hc:{dig}"), N.b("❌ Está errado", f"er:{dig}:{sigla}")]]
+    botoes = [[N.b("✍️ Responder", f"rg:{dig}:{sigla}"), N.b("🗂️ Cartão", f"pc:{dig}")],
+              [N.b("🕰️ História", f"hc:{dig}:{sigla}"), N.b("❌ Está errado", f"er:{dig}:{sigla}")]]
     navegar = [N.b("⏭️ Pular", f"mf2:pular:{sigla}:{dig}")]
     if pos:
         navegar.insert(0, N.b("◀️ Anterior", f"mf2:{pos - 1}"))

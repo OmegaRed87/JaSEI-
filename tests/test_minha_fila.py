@@ -84,7 +84,7 @@ class MinhaFila(unittest.TestCase):
             self.assertIn("Vencido", texto)
             self.assertEqual(US.unidade_ativa_de(42), "DIRPPO")
             botoes = [b["callback_data"] for l in editar.call_args.kwargs["botoes"]["inline_keyboard"] for b in l]
-            self.assertEqual(botoes, ["rg:123", "pc:123", "hc:123", "er:123:DIRPPO", "mf2:pular:DIRPPO:123",
+            self.assertEqual(botoes, ["rg:123:DIRPPO", "pc:123", "hc:123:DIRPPO", "er:123:DIRPPO", "mf2:pular:DIRPPO:123",
                                        "mf2:resp", "aj:inicio"])
             F.mostrar("pular:DIRPPO:123", 7)
             self.assertIn("fila está vazia", editar.call_args.args[1])
@@ -111,9 +111,20 @@ class MinhaFila(unittest.TestCase):
         self.assertNotIn("2", fora)
         self.assertEqual(F.resumo(c), "✅ Respondidos: 1 hoje · 3 em 7 dias · 7 em 30 dias")
         self.assertEqual([c[d, True, False] for d in F.PERIODOS], [1, 2, 2])
-        self.assertIn("7 dias · ✅ 3 (2) · saíram sem documento: 1 (1)", F.painel({"GEREST": c}))
+        self.assertIn("7 dias · ✅ 3 (2) · saíram sem documento assinado: 1 (1)", F.painel({"GEREST": c}))
         with U.usar("DIRPPO"):
             self.assertFalse(F.respondidos(HOJE)[0])
+
+    def test_despacho_sem_assinatura_nao_conta(self):
+        pasta = self.base / "caixa" / "2026-12-29" / "9"
+        pasta.mkdir(parents=True)
+        for assinado in (False, True):
+            (pasta / "dados.json").write_text(json.dumps({"producao_unidade": {"atual": [
+                {"nome": "Despacho 5 (123456)", "assinado": assinado}]}}))
+            (R.estado_dir() / "9.json").write_text(json.dumps({"em_caixa": False, "pasta": str(pasta), "saida": {
+                "data": HOJE.strftime("%d/%m/%Y 10:00"), "como": "Enviado", "documento": "Despacho 5 (123456)"}}))
+            with patch.object(F, "_ASSINADOS", {}):
+                self.assertEqual(F.respondidos(HOJE)[0][1, False, False], int(assinado))
 
     def test_permissao_e_menu(self):
         self.assertEqual(MN.botao_do_rotulo("▶️ Minha fila"), "mf2:")

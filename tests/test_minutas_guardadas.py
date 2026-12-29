@@ -1,12 +1,13 @@
 import json
 import sys
 import time
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta
 from types import SimpleNamespace
 from unittest.mock import patch
 
 import sei_painel_dados
 import sei_unidades as U
+from sei_visibilidade import filtro_sem
 from sei_texto import so_digitos
 from jasei import minutas_guardadas as MG
 from jasei import analise as AN, comandos as CM, nucleo as N, redacao as RD, rotinas as RT, usuarios as US
@@ -141,6 +142,36 @@ class Guardadas(BaseF4):
         self.assertNotIn("guardada", aberta)
         RD.cmd_minutas()
         self.assertIn(NUMERO, self.enviar.call_args.args[0])
+
+    def test_citado_que_virou_restrito_vence_a_minuta(self):
+        MG._uma_minuta()
+        m = dict(json.loads(MG._arquivo(DIG).read_text()), texto="Já respondido no 26.18.000000002-2.")
+        MG._arquivo(DIG).write_text(json.dumps(m))
+        self.assertTrue(MG._guardada(DIG, self.pasta))
+        with patch.object(MG, "filtro_restritos", lambda n: filtro_sem({"26180000000022"})):
+            self.assertIsNone(MG._guardada(DIG, self.pasta))
+
+    def test_pausa_no_meio_nao_joga_fora_a_redacao(self):
+        with patch.object(MG, "_pausada", side_effect=[False, False] + [True] * 9):
+            self.assertEqual(MG._uma_minuta(), 5)
+        self.assertTrue(MG._arquivo(DIG).exists())
+
+    def test_nao_comeca_perto_da_rotina_e_devolve_o_prazo(self):
+        with patch.object(MG.Q, "proxima", return_value=datetime.now() + timedelta(minutes=20)):
+            self.assertEqual(MG._uma_minuta(), 60)
+        self.executar.assert_not_called()
+        antes = N.analise_de_fundo.prazo_claude
+        MG._uma_minuta()
+        self.assertEqual(N.analise_de_fundo.prazo_claude, antes)
+
+    def test_medicao_e_analise_vencida_nao_passam_pelo_botao_novo(self):
+        with patch.object(MG, "_medicao", return_value=True), patch.object(AN, "responder_medicao") as medicao:
+            MG.responder(DIG, 3)
+            medicao.assert_called_once_with(DIG, 3)
+        with patch.object(N.modulo_resumo(), "tem_analise", return_value=False):
+            MG.responder(DIG)
+        self.assertIn("anl:" + DIG, str(self.enviar.call_args))
+        self.executar.assert_not_called()
 
     def test_troca_e_refaz_no_toque(self):
         MG._uma_minuta()

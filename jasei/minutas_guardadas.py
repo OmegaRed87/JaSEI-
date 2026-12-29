@@ -8,7 +8,8 @@ from datetime import date, datetime
 import sei_unidades
 from sei_resumo import ler_json_objeto
 from sei_texto import so_digitos
-from jasei import analise as AN, comandos as CM, fila_pedidos as FP, nucleo as N
+from sei_visibilidade import NUMERO_SEI, filtro_restritos, limpar_dados
+from jasei import analise as AN, comandos as CM, cota_claude as Q, fila_pedidos as FP, nucleo as N
 from jasei import redacao as RD, rotinas as RT, usuarios as US
 from jasei.ia import catalogo
 
@@ -23,6 +24,11 @@ def _arquivo(digitos):
     return RD.pasta_minutas() / ".guardadas" / f"{digitos}.json"
 
 
+def _restritos_citados(m):
+    pode_ver = filtro_restritos(m["numero"])
+    return sorted({so_digitos(x[0]) for x in NUMERO_SEI.finditer(m.get("texto") or "") if not pode_ver(x[0])})
+
+
 def _guardada(digitos, pasta):
     arq = _arquivo(digitos)
     if not arq.exists():
@@ -32,7 +38,8 @@ def _guardada(digitos, pasta):
     except ValueError:
         m = {}
     if (pasta and m.get("guardada") and so_digitos(m.get("numero") or "") == digitos
-            and m.get("versao_evidencias") == RD._versao_evidencias(pasta)):
+            and m.get("versao_evidencias") == RD._versao_evidencias(pasta)
+            and set(_restritos_citados(m)) <= set(m.get("restritos_citados") or ())):      # um citado virou restrito: refaz
         return m
     arq.unlink(missing_ok=True)
 
@@ -53,6 +60,12 @@ def _tem_minuta(reg):
     return False
 
 
+def _medicao(pasta, a):
+    resposta = a.get("resposta")
+    return sei_unidades.ativa() == "GERAAM" and bool(
+        (isinstance(resposta, dict) and resposta.get("modelo_id") == AN.MODELO_MEDICAO) or AN.e_medicao(pasta))
+
+
 def elegivel(pasta, reg, a):
     r = N.modulo_resumo()
     with _TRAVA:
@@ -63,7 +76,7 @@ def elegivel(pasta, reg, a):
             or r.profundidade_de(a) == "triagem" or not isinstance(resposta, dict)
             or not any(str(resposta.get(k) or "").strip() for k in ("modelo_id", "tipo_sei"))):
         return False
-    if sei_unidades.ativa() == "GERAAM" and (resposta.get("modelo_id") == AN.MODELO_MEDICAO or AN.e_medicao(pasta)):
+    if _medicao(pasta, a):
         return False
     situacao = str((a.get("documento_gerest") or {}).get("situacao") or "").strip().lower()
     if (situacao == "em construção" or situacao.startswith("pronto")
@@ -176,6 +189,9 @@ def linha_conferencia(m):
     c = m.get("conferencia_guardada") or {}
     if not c.get("conferida") or c.get("versao") != RD.MI.versao(m):
         return "🔎 Não conferida"
+    pasta = AN.pasta_do_processo(m["numero"])
+    if m.get("versao_evidencias") and pasta and RD._versao_evidencias(pasta) != m["versao_evidencias"]:
+        return "⚠️ O processo mudou depois da conferência: peça outra resposta no cartão"
     if pontos := _problemas(c):
         return "⚠️ Veja este ponto: " + N.esc(" · ".join(pontos)[:300])
     ia = AN.rotulo_ia_avulsa(c) or "outra IA"
@@ -199,10 +215,11 @@ def _redigir(numero, pasta, painel=None):
     base = base or RD._escolher_resposta(digitos)
     if painel is None:
         base["por"] = "Já SEI!"
-    caso = {"analise": a, "historia": _historia(numero)}
+    caso = {"analise": limpar_dados(a, filtro_restritos(numero)), "historia": _historia(numero)}
 
     def etapa(texto):
-        if N.tarefa_interrompida() or (painel is None and _pausada()):
+        # De fundo, a pausa vale antes de começar: parar no meio jogaria fora a redação já paga.
+        if N.tarefa_interrompida() or N.KILL["ativo"]:
             raise InterruptedError
         if painel:
             painel.atualizar(None, etapa=texto, forcar=True)
@@ -228,7 +245,8 @@ def _redigir(numero, pasta, painel=None):
 
 def _uma_minuta():
     vaga = N.analise_de_fundo
-    if _pausada() or vaga.ocupada():
+    inicio_noite = Q.proxima(N.ROTINA_HORA, datetime.now())
+    if _pausada() or vaga.ocupada() or (inicio_noite - datetime.now()).total_seconds() < 1800:    # não atravessa as 20h
         return 60
     if not (alvo := _alvo()):
         return 900                               # procurar relê as quatro caixas: nada a fazer, volta em 15 min
@@ -237,17 +255,17 @@ def _uma_minuta():
     with sei_unidades.usar(sigla), N.usar_tarefa(vaga):
         if _pausada() or not vaga.ocupar(f"minuta de {numero}", chave_analise=(sigla, digitos)):
             return 60
-        vaga.grupo = "fundo"
+        vaga.grupo, prazo_anterior, vaga.prazo_claude = "fundo", vaga.prazo_claude, inicio_noite.timestamp()
         try:
             pasta = AN.pasta_em_caixa(numero)
             if not pasta or not elegivel(pasta, RD._evidencias_documentos(pasta), AN._ler_analise_da_pasta(pasta)):
                 return 1
             m = _redigir(numero, pasta)
             with _TRAVA:
-                if _pausada() or AN.pasta_em_caixa(numero) != pasta or _tem_minuta(RD._evidencias_documentos(pasta)):
+                if AN.pasta_em_caixa(numero) != pasta or _tem_minuta(RD._evidencias_documentos(pasta)):
                     return 60
                 RD._conferir_evidencias(m)
-                m["guardada"] = True
+                m.update(guardada=True, restritos_citados=_restritos_citados(m))
                 N._gravar_json_atomico(_arquivo(digitos), m, indent=1)
             c = m["conferencia_guardada"]
             N.evento("minuta_guardada", processo=numero, resultado="guardada", conferida=c["conferida"])
@@ -264,6 +282,7 @@ def _uma_minuta():
                 _ADIADAS[alvo] = time.time() + 12 * 3600
                 N.evento("minuta_guardada", processo=numero, resultado="erro", erro=type(erro).__name__)
         finally:
+            vaga.prazo_claude = prazo_anterior
             vaga.liberar()
     return 5
 
@@ -293,9 +312,17 @@ def responder(digitos, msg_id=None):
     numero = N.modulo_resumo().formatar_numero(digitos)
     if not US.pode_ver_processo(N.chat_atual(), numero):
         return
+    pasta = AN.pasta_do_processo(numero)
+    if not pasta or not N.modulo_resumo().tem_analise(pasta):
+        N.enviar("🧠 A análise deste processo está desatualizada ou ainda não foi feita. Analise antes de responder.",
+                 botoes={"inline_keyboard": [[N.b("🧠 Analisar", f"anl:{digitos}"), N.b("🗂️ Cartão", f"pc:{digitos}")]]})
+        return
+    if _medicao(pasta, AN._ler_analise_da_pasta(pasta)):    # tem conferência e modelo próprios
+        AN.responder_medicao(digitos, msg_id)
+        return
     with _TRAVA:
         existia = _arquivo(digitos).exists()
-        m = _guardada(digitos, AN.pasta_do_processo(numero))
+        m = _guardada(digitos, pasta)
         if m:
             _abrir(m)
     if m:

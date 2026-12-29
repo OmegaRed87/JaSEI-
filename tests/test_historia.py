@@ -120,8 +120,8 @@ class Historia(unittest.TestCase):
                 with patch.object(US, "nivel_de", return_value=nivel):
                     teclado = CM.botoes_processo(D, True, pede_arquivo=c["pede_arquivo"])
                     acoes = [b["callback_data"] for l in teclado["inline_keyboard"] for b in l]
-                    self.assertIn("hc:" + D, acoes)
-                    self.assertEqual("ha:" + D in acoes, nivel == "admin")
+                    self.assertIn(f"hc:{D}:GEREST", acoes)
+                    self.assertEqual(f"ha:{D}:GEREST" in acoes, nivel == "admin")
 
     def test_roteador_e_envio_na_caixa_da_pergunta(self):
         chat = N.CHAT_ID
@@ -147,6 +147,20 @@ class Historia(unittest.TestCase):
         self.assertIn("anl:" + D, str(enviar.call_args))
         self.assertNotIn(chat, N.ESPERAS)
         self.assertEqual((U.estado("arquivos_servidor") / D / "planilha.txt").read_bytes(), b"arquivo")
+
+    def test_cartao_antigo_volta_para_a_caixa_dele(self):
+        trocas, ativas = [], []
+        with patch.object(N, "enviar"), patch.object(N, "api"), patch.object(RO.RT, "avisar_rotina_em_curso"), \
+                patch.object(US, "nivel_de", return_value="admin"), patch.object(US, "unidades_do_chat", return_value=["GEREST", "GERCON"]), \
+                patch.object(RO.MN, "ativar_caixa", trocas.append), patch.object(AS, "pedir", lambda d: ativas.append((U.ativa(), d))):
+            RO.tratar_botao({"id": "0", "message": {"chat": {"id": N.CHAT_ID}}, "data": f"ha:{D}:GERCON"})
+            RO.tratar_botao({"id": "0", "message": {"chat": {"id": N.CHAT_ID}}, "data": f"ha:{D}:GEREST"})
+        self.assertEqual((trocas, ativas), (["GERCON"], [("GERCON", D), ("GEREST", D)]))
+
+    def test_reinicio_espera_o_arquivo_ser_guardado(self):
+        with patch.object(AS, "_receber", lambda *_: self.assertEqual(len(AS.RECEBENDO), 1)):
+            AS.receber({}, D)
+        self.assertFalse(AS.RECEBENDO)
 
     def test_instrucoes(self):
         self.enterContext(patch.object(R, "gerar_mapa"))
