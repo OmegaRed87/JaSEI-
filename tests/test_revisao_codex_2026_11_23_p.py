@@ -20,7 +20,7 @@ class TestRevisaoCodex20261123P(unittest.TestCase):
                 patch.object(rd.N, "modulo_resumo"),
                 patch.object(rd.N, "enviar"),
                 patch.object(rd.AN, "pasta_do_processo", return_value=pasta),
-                patch.object(rd, "nova_minuta", return_value=minuta),
+                patch.object(rd, "_base_minuta", return_value=minuta),
                 patch.object(rd, "gravar_minuta"),
                 patch.object(rd, "arq_revisao", return_value=None),
                 patch.object(rd, "pedir_orientacao"),
