@@ -86,3 +86,7 @@ Forma: "Parecer Jurídico nº NNNN/AAAA – PGM/PEAA (Procuradoria-Geral do Muni
 - Parecer nº 608/2024, nº 672/2024 e nº 850/2024 – PGM/PEAA (termos de compromisso da SMS, emendas municipal, estadual e federal) [Parecer PGM 608/2024 | 672/2024 | 850/2024]
 - Parecer Referencial nº 2091/2026 – PGM/PEAA (prorrogação de serviços e fornecimentos contínuos, art. 107 da Lei 14.133/2021) [Parecer PGM 2091/2026]
 - Parecer Referencial nº 2224/2026 – PGM/PEAA (adesão a ata de registro de preços, art. 86, § 2º, da Lei 14.133/2021) [Parecer PGM 2224/2026]
+
+## Estudos do PDDU (normas/pddu/) — NÃO são norma
+- Plano Diretor de Drenagem Urbana de Goiânia (PDDU-GYN), estudos da UFG no Convênio nº 001/2023, sem aprovação até 24/09/2026.
+  Cite documento, bacia e página, com "(estudo técnico)". Nunca como fundamento de exigência. Regras em pddu/_indice.txt.

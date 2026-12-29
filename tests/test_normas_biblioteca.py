@@ -87,6 +87,17 @@ class CatalogoNormasTests(unittest.TestCase):
         self.assertNotIn("171", nomes)
         self.assertEqual([], list((sei_normas.N / "biblioteca").glob("*171*")))
 
+    def test_pddu_marcado_como_estudo_no_indice_e_sem_cpf(self):
+        pasta = sei_normas.N / "pddu"
+        indice = (pasta / "_indice.txt").read_text(encoding="utf-8")
+        arquivos = [a for a in pasta.glob("*.txt") if a.name != "_indice.txt"]
+        for arq in arquivos:
+            texto = arq.read_text(encoding="utf-8")
+            bacia = arq.stem.split("nostico_", 1)[-1]
+            self.assertTrue(arq.name in indice or f"[{bacia}]" in indice, arq.name)
+            self.assertIn("SITUAÇÃO", texto[:900], arq.name)
+            self.assertNotRegex(texto, r"\b\d{3}\.\d{3}\.\d{3}-\d{2}\b", arq.name)
+
     def test_indice_e_como_citar_registram_cada_arquivo_da_biblioteca(self):
         indice = (sei_normas.N / "biblioteca" / "_indice.txt").read_text(encoding="utf-8")
         citar = (sei_normas.N / "_como_citar.txt").read_text(encoding="utf-8")

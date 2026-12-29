@@ -1,0 +1,2179 @@
+Plano Municipal de Redução de Riscos (PMRR) de Goiânia
+Fonte: PDF da pasta do PDDU
+Data: 2025
+SITUAÇÃO: ESTUDO TÉCNICO, NÃO É NORMA e não integra o PDDU. Setorização de áreas de risco (hidrológico e geológico).
+====================================================================================================
+
+[pág. 1]
+Goiânia, GO
+
+2025
+
+[pág. 2]
+PRESIDENTE DA REPÚBLICA
+Luís Inácio Lula da Silva
+
+MINISTÉRIO DE MINAS E ENERGIA
+Ministro de Estado
+Alexandre Silveira de Oliveira
+Secretário de Geologia, Mineração e Transformação Mineral
+Vitor Eduardo de Almeida Saback
+
+MINISTÉRIO DAS CIDADES
+Ministro de Estado
+Jader Barbalho Filho
+Secretário Nacional de Periferias
+Guilherme Simões Pereira
+
+SERVIÇO GEOLÓGICO DO BRASIL
+DIRETORIA EXECUTIVA
+Diretor-Presidente
+Inácio Cavalcante Melo Neto
+Diretor de Geologia e Recursos Minerais
+Francisco Valdir Silveira
+Diretora de Hidrologia e Gestão Territorial
+Alice Silva de Castilho
+Diretora de Infraestrutura Geocientífica
+Sabrina Góis
+Diretor de Administração e Finanças
+Rodrigo de Mello Teixeira
+
+DEPARTAMENTO DE GESTÃO TERRITORIAL
+Chefe do Departamento de Gestão Territorial
+Diogo Rodrigues A. da Silva
+Chefe da Divisão de Gestão Territorial
+Maria Adelaide Mansini Maia
+Chefe da Divisão de Geologia Aplicada
+Tiago Antonelli
+
+[pág. 3]
+SERVIÇO GEOLÓGICO DO BRASIL
+   MINISTÉRIO DAS CIDADES
+   PROGRAMA PERIFERIA VIVA
+   PERIFERIA SEM RISCO
+
+  PLANO MUNICIPAL DE
+  REDUÇÃO DE RISCOS
+CARTOGRAFIA DE RISCO GEOLÓGICO
+   Goiânia, GO
+
+   AUTORES
+   Rodrigo Luiz Gallo Fernandes
+   Dianne Danielle Farias Fonseca
+   Filipe de Brito Fratte Modesto
+   Juliana Gonçalves Rodrigues
+
+   Goiânia
+   2025
+
+[pág. 4]
+PLANO MUNICIPAL DE REDUÇÃO DE RISCOS – CARTOGRAFIA DE RISCO GEOLÓGICO
+
+GOIÂNIA, GO
+
+REALIZAÇÃO
+Departamento de Gestão Territorial (DEGET)
+Divisão de Geologia Aplicada (DIGEAP)
+
+COORDENAÇÃO TÉCNICA
+Tiago Antonelli
+
+AUTORES
+Rodrigo Luiz Gallo Fernandes
+Dianne Danielle Farias Fonseca
+Filipe de Brito Fratte Modesto
+Juliana Gonçalves Rodrigues
+
+COLABORAÇÃO
+Andressa Macêdo Silva de Azambuja – Hidróloga
+Fernanda Adrielle Pereira dos Santos – Estagiária
+Lucas Eduardo Monteiro Brito – Estagiário
+
+Este trabalho foi executado em conformidade com o Termo de Execução Descentralizada Nº 001/CGPR/DPR/SNP/MCID/2024.
+Permitida a reprodução desta publicação desde que mencionada da fonte.
+
+[pág. 5]
+APRESENTAÇÃO
+
+As   ações promovidas pelo Serviço Geológico do Brasil (SGB-CPRM), por meio do
+   Departamento de Gestão Territorial (DEGET), envolvem a elaboração de estudos do meio
+físico voltados à conservação ambiental, ordenamento territorial e prevenção de desastres.
+Neste contexto, a Divisão de Geologia Aplicada (DIGEAP) tem papel fundamental na condução
+de estudos, projetos e programas, cujo foco principal é produzir instrumentos técnicos capazes
+de subsidiar os gestores públicos na formulação, aprimoramento e execução de políticas
+direcionadas à mitigação dos danos causados por eventos adversos de natureza geológica, como
+deslizamentos, quedas de blocos de rocha, erosões, inundações, dentre outros.
+As atividades desenvolvidas pelo DEGET e pela DIGEAP incluem, ainda, a disseminação do
+conhecimento geocientífico, por meio da promoção de cursos de capacitação multitemáticos,
+voltados aos agentes públicos e à sociedade em geral.
+Assim, com esse espírito de inovação e com a responsabilidade de fomentar a ocupação segura
+e sustentável do território, o SGB-CPRM espera que as informações contidas no presente
+relatório possam ser empregadas em prol do bem-estar da sociedade brasileira.
+
+   Inácio Melo
+   Diretor-Presidente
+   Alice Silva de Castilho
+   Diretora de Hidrologia e Gestão Territorial
+
+[pág. 6]
+RESUMO
+
+E   ste relatório apresenta os resultados do mapeamento de áreas de risco geológico de Goiânia-
+   GO, executado entre os dias 28/10 a 09/11/2024, 12 a 25/01/2025 e 09 a 22/03/2025, como
+parte integrante da segunda etapa de desenvolvimento do Plano Municipal de Redução de Riscos
+(PMRR). A identificação e qualificação das áreas de risco geológico foram feitas segundo métodos
+qualitativos, que se embasam na análise de critérios naturais e antropogênicos do meio físico.
+Ao todo, foram identificadas 120 áreas de risco, das quais 27 foram classificadas como risco muito
+alto, 49 como risco alto e 44 como risco médio. Dentre os processos geohidrológicos comumente
+associados aos setores de risco cartografados no município, se destacam as inundações, as
+erosões (fluviais e lineares) e os deslizamentos. As conclusões apontam que as áreas de risco
+geohidrológico cartografadas decorrem, majoritariamente, da combinação entre a ocupação de
+áreas impróprias para habitação e a implementação de intervenções inadequadas.
+Palavras-chave: risco geológico; prevenção de desastres; ordenamento territorial.
+
+[pág. 7]
+SUMÁRIO
+
+4.1 CLASSIFICAÇÃO DAS ÁREAS DE RISCO ...........................................................................8
+4.2 CARACTERIZAÇÃO DA CIDADE DE GOIÂNIA ................................................................ 10
+4.2.1 ANÁLISE DO REGIME DE CHUVAS EM GOIÂNIA ....................................................... 14
+4.2.2 CRESCIMENTO URBANO E SEUS REFLEXOS NO DESENVOLVIMENTO DE ÁREAS DE
+RISCO.............................................................................................................................. 16
+
+6.1 CARACTERIZAÇÃO DAS ÁREAS DE RISCO GEOLÓGICO ASSOCIADAS A PROCESSOS
+HÍDRICOS......................................................................................................................... 32
+6.2 CARACTERIZAÇÃO DAS ÁREAS DE RISCO GEOLÓGICO ASSOCIADAS A EROSÕES ........... 37
+6.3 CARACTERIZAÇÃO DAS ÁREAS DE RISCO GEOLÓGICO ASSOCIADAS A MOVIMENTOS
+GRAVITACIONAIS DE MASSA ............................................................................................ 43
+
+[pág. 8]
+SERVIÇO GEOLÓGICO DO BRASIL
+   CARTOGRAFIA DE RISCO GEOLÓGICO
+
+1 INTRODUÇÃO
+
+De acordo com as informações disponibilizadas pelo Atlas Digital de Desastres no Brasil, entre os
+anos de 1991 e 2024, mais de 59 milhões de pessoas foram afetadas por desastres causados por
+fenômenos geohidrológicos, como inundações, alagamentos, enxurradas, movimentos de massa
+e erosões. Além dos danos materiais e prejuízos econômicos, estimados pela plataforma em mais
+de R$ 90 bilhões, estes eventos provocaram a morte de milhares de pessoas, causando impactos
+sociais e psicológicos devastadores na vida de diversas famílias brasileiras.
+Em grande parte, o efeito desses desastres poderia ter sido mitigado por ações preventivas, tais
+como a instituição de políticas públicas de ordenamento territorial, a implementação de
+intervenções estruturais e não estruturais nas áreas de risco e a instalação de sistemas de
+monitoramento e alerta de chuvas intensas. Ocorre que, de acordo com Narváez, Lavell e Ortega
+(2009), as práticas de prevenção de desastres se embasam no conhecimento prévio da
+localização e das características das áreas de risco, fato que constitui a principal motivação do
+presente trabalho.
+Diante deste cenário, o Plano Municipal de Redução de Riscos (PMRR) se ressalta como um
+importante subsídio para as ações de mitigação e preparação para desastres, uma vez que
+apresenta propostas de intervenções estruturais e não estruturais voltadas à erradicação ou
+mitigação dos riscos, a partir da identificação e caracterização de áreas prioritárias.
+Atualmente, a Política Nacional de Proteção e Defesa Civil, instituída pela Lei Federal
+12.608/2012, determina que o PMRR seja elaborado pelos municípios, sob a forma de um plano
+de implantação de obras e serviços para a redução de riscos de desastre. No entanto, grande
+parte das municipalidades brasileiras não dispõem de corpo técnico suficiente para a elaboração
+destes instrumentos. Por este motivo, a partir do Programa Periferia Viva, o Ministério das
+Cidades retomou o financiamento do PMRR, os quais serão executados por diversas instituições,
+dentre as quais se insere o Serviço Geológico do Brasil (SGB-CPRM).
+Assim, como parte integrante das etapas de elaboração do PMRR de Goiânia/GO, este relatório
+apresenta os resultados dos trabalhos de cartografia de áreas de risco geológico, realizados entre
+os dias 28/10 a 09/11/2024, em uma 1ª etapa, 12 a 25/01/2025, na 2ªetapa, e 09/03/2025 a
+22/03/2025, na 3ª e última etapa .
+Os levantamentos de campo foram realizados e acompanhados pelos profissionais listados no
+quadro 1.
+
+   Quadro 1 - Profissionais que participaram dos levantamentos de campo.
+
+   Nome completo   Cargo ou função   Instituição
+
+   Serviço Geológico do Brasil (SBG-
+   Dianne Danielle Farias Fonseca   Pesquisadora em Geociências
+   CPRM)
+
+   Serviço Geológico do Brasil (SBG-
+   Filipe de Brito Fratte Modesto   Pesquisador em Geociências
+   CPRM)
+
+   2
+
+[pág. 9]
+SERVIÇO GEOLÓGICO DO BRASIL
+   CARTOGRAFIA DE RISCO GEOLÓGICO
+
+   Serviço Geológico do Brasil (SBG-
+ Juliana Gonçalves Rodrigues   Pesquisadora em Geociências
+   CPRM)
+
+   Serviço Geológico do Brasil (SBG-
+Rodrigo Luiz Gallo Fernandes   Pesquisador em Geociências
+   CPRM)
+
+   Coordenador Municipal de   Defesa Civil/Prefeitura Municipal de
+   Robledo Mendonça
+   Proteção e Defesa Civil   Goiânia
+
+   Defesa Civil/Prefeitura Municipal de
+   Marcelo Luz dos Santos   Coordenador de Áreas de Risco
+   Goiânia
+
+   Defesa Civil/Prefeitura Municipal de
+   Cristiano Bispo Alves   Coordenador Operacional
+   Goiânia
+
+   Defesa Civil/Prefeitura Municipal de
+Carlos César Baldoino da Silva   Chefe de Apoio Técnico
+   Goiânia
+
+  Arthur Aurélio Medeiros   Agente de Proteção e Defesa   Defesa Civil/Prefeitura Municipal de
+   Barbosa   Civil   Goiânia
+
+   Agente de Proteção e Defesa   Defesa Civil/Prefeitura Municipal de
+   Alessandro Nunes Viana
+   Civil   Goiânia
+
+ Alessandro Pereira Sampaio   Agente de Proteção e Defesa   Defesa Civil/Prefeitura Municipal de
+   Peri   Civil   Goiânia
+
+  Antônio Fábio de Siqueira   Agente de Proteção e Defesa   Defesa Civil/Prefeitura Municipal de
+   Franco   Civil   Goiânia
+
+   Agente de Proteção e Defesa   Defesa Civil/Prefeitura Municipal de
+   Antonio José Bezerra
+   Civil   Goiânia
+
+   Agente de Proteção e Defesa   Defesa Civil/Prefeitura Municipal de
+Antonio Ricardo Cipriano Silva
+   Civil   Goiânia
+
+Cristiano Brummel Taquary da   Agente de Proteção e Defesa   Defesa Civil/Prefeitura Municipal de
+   Silva   Civil   Goiânia
+
+   Agente de Proteção e Defesa   Defesa Civil/Prefeitura Municipal de
+   Ely José de Oliveira
+   Civil   Goiânia
+
+  Francisco Jonas Castro de   Agente de Proteção e Defesa   Defesa Civil/Prefeitura Municipal de
+   Souza   Civil   Goiânia
+
+   Agente de Proteção e Defesa   Defesa Civil/Prefeitura Municipal de
+   Goianita Silva Quintão
+   Civil   Goiânia
+
+   Jean Vinícius Ribeiro de   Agente de Proteção e Defesa   Defesa Civil/Prefeitura Municipal de
+   Miranda   Civil   Goiânia
+
+   Agente de Proteção e Defesa   Defesa Civil/Prefeitura Municipal de
+   João Inácio da Silva
+   Civil   Goiânia
+
+   3
+
+[pág. 10]
+SERVIÇO GEOLÓGICO DO BRASIL
+   CARTOGRAFIA DE RISCO GEOLÓGICO
+
+   Agente de Proteção e Defesa   Defesa Civil/Prefeitura Municipal de
+   Juvenil Cândido Carrijo
+   Civil   Goiânia
+
+   Agente de Proteção e Defesa   Defesa Civil/Prefeitura Municipal de
+   Lindoir Andrade de Aragão
+   Civil   Goiânia
+
+   Agente de Proteção e Defesa   Defesa Civil/Prefeitura Municipal de
+   Luciano Viana
+   Civil   Goiânia
+
+   Agente de Proteção e Defesa   Defesa Civil/Prefeitura Municipal de
+   Marcelo Novato da Conceição
+   Civil   Goiânia
+
+   Agente de Proteção e Defesa   Defesa Civil/Prefeitura Municipal de
+   Mário Cesár Pereira de Freitas
+   Civil   Goiânia
+
+   Agente de Proteção e Defesa   Defesa Civil/Prefeitura Municipal de
+   Nilton José Ferreira
+   Civil   Goiânia
+
+   Agente de Proteção e Defesa   Defesa Civil/Prefeitura Municipal de
+   Odair Soares de Almeida
+   Civil   Goiânia
+
+   Raimundo Nonato Souza da   Agente de Proteção e Defesa   Defesa Civil/Prefeitura Municipal de
+   Silva   Civil   Goiânia
+
+   Agente de Proteção e Defesa   Defesa Civil/Prefeitura Municipal de
+   Renato Alves de Almeida
+   Civil   Goiânia
+
+   Agente de Proteção e Defesa   Defesa Civil/Prefeitura Municipal de
+   Renato Gomes Borges
+   Civil   Goiânia
+
+   Agente de Proteção e Defesa   Defesa Civil/Prefeitura Municipal de
+   Robson Camilo Soares
+   Civil   Goiânia
+
+   Agente de Proteção e Defesa   Defesa Civil/Prefeitura Municipal de
+   Tiago Cunha Navarro
+   Civil   Goiânia
+
+   Agente de Proteção e Defesa   Defesa Civil/Prefeitura Municipal de
+   Vinicius Alves Maia
+   Civil   Goiânia
+
+   Agente de Proteção e Defesa   Defesa Civil/Prefeitura Municipal de
+   Wagmar José de Souza
+   Civil   Goiânia
+
+2 OBJETIVOS
+
+O objetivo central deste trabalho consiste na identificação e caracterização das porções
+urbanizadas do território municipal sujeitas a sofrerem perdas ou danos causados por eventos
+adversos de natureza geohidrológica, com vistas a subsidiar o plano de intervenções do PMRR.
+Além disso, destacam-se os seguintes objetivos específicos:
+
+   4
+
+[pág. 11]
+SERVIÇO GEOLÓGICO DO BRASIL
+   CARTOGRAFIA DE RISCO GEOLÓGICO
+
+    Gerar informações técnicas a nível
+   nacional com o intuito de alimentar a base
+   de dados das instituições responsáveis
+   pelas ações de monitoramento e alerta de
+   desastres provocados por eventos de
+   natureza geológica;
+    Contribuir com a definição de critérios
+   para disponibilização de recursos públicos
+   destinados ao financiamento de obras de
+   prevenção e resposta a desastres;
+    Embasar as ações dos órgãos de
+   fiscalização voltadas à inibição da expansão
+   das áreas de risco;
+   Figura 1 - Objetivos de desenvolvimento sustentável.
+    Desenvolver documentos cartográficos
+   e relatórios técnicos em linguagem
+   acessível, com foco em alcançar o público em geral da forma mais abrangente possível.
+Ressalta-se ainda que este estudo está em consonância com os Objetivos do Desenvolvimento
+Sustentável1 (Figura 1) e com o marco pós-2015 para a redução de riscos de desastres, também
+conhecido como Marco de Sendai2.
+
+3 APLICABILIDADES E LIMITAÇÕES DE USO
+
+A cartografia de áreas de risco geológico pode ser aplicada para:
+    Subsidiar o poder público na seleção das áreas prioritárias a serem contempladas por ações
+   estruturais e não estruturais, destinadas à prevenção dos desastres;
+    Fomentar políticas públicas habitacionais e de saneamento;
+    Embasar a elaboração de planos de contingência;
+    Auxiliar a construção de sistemas de monitoramento e alerta de desastres;
+    Direcionar as ações da Defesa Civil;
+    Fomentar ações de fiscalização, com objetivo de inibir o avanço da ocupação nas áreas de
+   risco mapeadas e em terrenos com condições topográficas e geológicas similares;
+
+1
+ Em setembro de 2015, líderes mundiais reuniram-se na sede da ONU, em Nova York, e decidiram um plano de ação
+para erradicar a pobreza, proteger o planeta e garantir que as pessoas alcancem a paz e a prosperidade: a Agenda
+2030 para o Desenvolvimento Sustentável, a qual contém o conjunto de 17 Objetivos de Desenvolvimento
+Sustentável – ODS. Saiba mais em: https://odsbrasil.gov.br/
+2
+  Marco adotado por diversos países na Terceira Conferência Mundial sobre a Redução do Risco de Desastres,
+realizada de 14-18 março de 2015, em Sendai, Miyagi, no Japão. Saiba mais em:
+https://www.undrr.org/publication/sendai-framework-disaster-risk-reduction-2015-2030
+
+   5
+
+[pág. 12]
+SERVIÇO GEOLÓGICO DO BRASIL
+   CARTOGRAFIA DE RISCO GEOLÓGICO
+
+A cartografia de áreas de risco geológico não deve ser aplicada para:
+  Qualquer aplicação incompatível com sua escala cartográfica de elaboração (1:1.000-
+ 1:2.000);
+  Substituir análises quantitativas de estabilidade de taludes e encostas;
+  Substituir projetos de engenharia destinados à correta seleção, dimensionamento e
+ implantação de obras estruturais em áreas de risco;
+  Avaliar a pertinência e eficácia de obras de engenharia de qualquer natureza;
+  Substituir estudos censitários específicos para indicar o número e a característica
+ socioeconômica dos habitantes das áreas de risco;
+  Indicar quando ocorrerão eventos adversos nas áreas de risco;
+  Determinar a energia, o alcance e a trajetória dos fenômenos geohidrológicos associados às
+ áreas de risco.
+É de suma importância enfatizar que os resultados expostos no presente trabalho representam
+as condições observadas no momento da visita de campo, as quais podem se alterar ao longo do
+tempo, em função de fatores naturais ou antropogênicos. Dessa forma, é fundamental que o
+mapeamento seja periodicamente atualizado.
+
+4 MÉTODOS
+
+De acordo com Brasil (2024), o mapeamento de áreas de risco geológico se insere na segunda
+etapa de desenvolvimento do PMRR. Os métodos empregados para a elaboração do
+mapeamento são baseados nos procedimentos propostos por Brasil (2007) e adaptado por Lana,
+Jesus e Antonelli (2021), os quais empregam a abordagem heurística para o mapeamento e
+classificação das áreas de risco.
+Convém enfatizar que cartografia de áreas de risco geológico é desenvolvida exclusivamente em
+regiões onde existem imóveis destinados à permanência humana, como casas, edifícios,
+hospitais, escolas, estabelecimentos comerciais, dentre outros. Dessa forma, regiões não
+habitadas, como loteamentos em implantação, campos utilizados para prática esportiva ou
+agropecuária, terrenos baldios e vias de acesso, não são objeto de mapeamento.
+O trabalho é elaborado em quatro fases, as quais são descritas no quadro 2 e sintetizadas no
+fluxograma representado pela figura 2.
+
+   Quadro 2 - Sequência de procedimentos desenvolvidos durante a execução do trabalho.
+
+   Fase   Etapa   Características
+
+   Compilação
+   bibliográfica   Útil para o planejamento da campanha de campo.
+   1
+   Pode auxiliar na identificação prévia de áreas de risco.
+   Fotointerpretação
+
+   6
+
+[pág. 13]
+SERVIÇO GEOLÓGICO DO BRASIL
+   CARTOGRAFIA DE RISCO GEOLÓGICO
+
+   Contato com a
+   É feita uma breve apresentação do trabalho, bem como da importância
+   Defesa Civil
+   da participação da Defesa Civil Municipal na campanha de campo.
+   Municipal
+
+   É feita uma breve apresentação do trabalho para os diferentes entes
+   da gestão municipal (tais como Secretarias e Gabinete do Prefeito) e
+   Oficinas e   sociedade civil (como líderes comunitários e moradores de áreas de
+   Reuniões
+   risco, tratando da importância da participação coletiva para o
+   desenvolvimento do trabalho.
+
+   Inclui somente áreas ocupadas por imóveis de permanência humana.
+   Escala de referência varia entre 1:1.000 e 1:2.000.
+   É feito por caminhamento, em conjunto com a Defesa Civil Municipal.
+   Avaliam-se condições e indícios de risco geológico nas áreas
+   pré-selecionadas pela equipe do SGB-CPRM e naquelas indicadas pela
+   Levantamento   Defesa Civil Municipal.
+2
+   de campo   Não avalia eficácia ou pertinência de obras de engenharia
+   de qualquer natureza.
+   Não são avaliadas condições que não têm qualquer relação com
+   processos geológicos.
+   Utilizam-se GPS, tablet, drone e/ou máquina fotográfica para registro
+   das estações de campo.
+
+   É feita por meio da interpolação de estações de campo.
+   Não são cartografadas áreas sem edificações de permanência humana.
+   Utilizam-se como base as imagens orbitais Google, como BaseMap,
+   as bases cartográficas e topográficas do OpenStreetMap, geoserviços
+   Delimitação e   de relevo sombreado e de curvas de nível compiladas no plugin
+   classificação das   MapTiler. Todos passam por um processo de fusão/realçamento
+   áreas de risco   visual no QGIS para destacar as informações de relevo sobre
+   a imagem do Google.
+3
+   São cartografadas as áreas de risco médio, alto ou muito alto.
+   As áreas de risco baixo, eventualmente, são indicadas no relatório
+   como áreas de monitoramento.
+
+   Elaboração   Inclui os procedimentos de confecção dos mapas, relatório
+   dos produtos   e arquivos vetoriais.
+
+   Correções   Etapa de adequação do material entregue pelas equipes técnicas,
+   e ajustes   após serem consolidados na fase 4.
+
+   Consolidação   É verificado se o trabalho não apresenta erros ou desvios
+4
+   dos produtos   metodológicos.
+
+   7
+
+[pág. 14]
+SERVIÇO GEOLÓGICO DO BRASIL
+   CARTOGRAFIA DE RISCO GEOLÓGICO
+
+   Publicação   Disponibilização do trabalho para embasar as próximas etapas do
+   do trabalho   PMRR.
+
+   Figura 2 - Fluxo de processos executados durante o trabalho.
+
+4.1 CLASSIFICAÇÃO DAS ÁREAS DE RISCO
+Os objetos de análise deste mapeamento são as áreas de risco médio, alto e muito alto, conforme
+classificações propostas por Brasil (2007), as quais são sumarizadas nos quadros 3 e 4. Por
+consequência, todas as áreas não englobadas nos graus de risco supracitados, serão
+consideradas áreas de risco baixo.
+As classificações propostas por Brasil (2007) foram originalmente concebidas para serem
+aplicadas no mapeamento de áreas sujeitas a sofrerem perdas ou danos decorrentes da ação de
+deslizamentos, solapamentos de margens de cursos d’água, enchentes e inundações (Quadro 3
+e quadro 4). Todavia, existem no Brasil diversos outros processos geohidrológicos perigosos,
+sendo alguns de ocorrência local e outros de abrangência nacional. Assim, de acordo com as
+orientações propostas por Brasil (2024), os fenômenos não englobados na classificação
+apresentada em Brasil (2007) serão abordados por modelos próprios de classificação dos graus
+de risco, a serem elaborados pelos executores do mapeamento, com base na compreensão da
+dinâmica dos processos atuantes e de suas potencialidades quanto à deflagração de desastres
+na região alvo de mapeamento.
+Convém destacar que a classificação dos graus de risco constitui uma orientação geral e,
+portanto, pode não prever a ocorrência de todos os indícios existentes em campo, inclusive
+porque a dinâmica e manifestação dos processos geohidrológicos pode variar regionalmente.
+Deste modo, caso a situação constatada durante o mapeamento não se enquadre nos cenários
+previstos no quadro 3 e no quadro 4, a equipe responsável pela execução do trabalho fará a
+atribuição do grau de risco levando em consideração as condições verificadas in loco.
+Ressalte-se, ainda, que durante o presente mapeamento foi adotada, para cada processo
+geohidrológico identificado, a nomenclatura estabelecida pela Codificação Brasileira de
+Desastres - COBRADE (Brasil, 2025). Assim, o fenômeno denominado "solapamento" conforme
+
+   8
+
+[pág. 15]
+SERVIÇO GEOLÓGICO DO BRASIL
+   CARTOGRAFIA DE RISCO GEOLÓGICO
+
+descrito por Brasil (2007) passou a ser referido, neste estudo, como "erosão de margem fluvial",
+conforme classificação COBRADE 1.1.4.2.0.
+
+Quadro 3 - Orientações gerais para classificação dos graus de risco a deslizamentos e solapamentos de margens de
+   drenagens (erosões de margens fluviais) (Modificado de BRASIL, 2007).
+
+   Grau de risco   Cenários
+
+   1. Os condicionantes geológico-geotécnicos predisponentes (inclinação, tipo de terreno,
+   etc.) e o nível de intervenção no setor são de BAIXA OU NENHUMA POTENCIALIDADE para
+   o desenvolvimento de processos de deslizamentos e solapamentos (erosões de margens
+   R1   fluviais).
+   Baixo   2. Não se observa(m) sinal/feição/evidência(s) de instabilidade. NÃO HÁ INDÍCIOS de
+   desenvolvimento de processos de instabilização de encostas e de margens de drenagens.
+   3. Mantidas as condições existentes, NÃO SE ESPERA a ocorrência de eventos destrutivos
+   no período compreendido por uma estação chuvosa normal.
+
+   1. Os condicionantes geológico-geotécnicos predisponentes (inclinação, tipo de terreno,
+   etc.) e o nível de intervenção no setor são de MÉDIA POTENCIALIDADE para o
+   desenvolvimento de processos de deslizamentos e solapamentos (erosões de margens
+   fluviais).
+   R2   2. Observa-se a presença de algum(ns) sinal/feição/evidência(s) de instabilidade
+   Médio   (encostas e margens de drenagens), porém incipiente(s). Processo de instabilização EM
+   ESTÁGIO INICIAL de desenvolvimento.
+   3. Mantidas as condições existentes, é REDUZIDA A POSSIBILIDADE de ocorrência de
+   eventos destrutivos durante episódios de chuvas intensas e prolongadas, no período
+   compreendido por uma estação chuvosa.
+
+   1. Os condicionantes geológico-geotécnicos predisponentes (inclinação, tipo de terreno,
+   etc.) e o nível de intervenção no setor são de ALTA POTENCIALIDADE para o
+   desenvolvimento de processos de deslizamentos e solapamentos (erosões de margens
+   fluviais).
+   R3   2. Observa-se a presença de significativo(s) sinal/feição/evidência(s) de instabilidade
+   Alto   (trincas no solo, degraus de abatimento em taludes, etc.). Processo de instabilização em
+   PLENO DESENVOLVIMENTO, ainda sendo possível monitorar a evolução do processo.
+   3. Mantidas as condições existentes, é PERFEITAMENTE POSSÍVEL a ocorrência de eventos
+   destrutivos durante episódios de chuvas intensas e prolongadas, no período
+   compreendido por uma estação chuvosa.
+
+   1. Os condicionantes geológico-geotécnicos predisponentes (inclinação, tipo de terreno,
+   etc.) e o nível de intervenção no setor são de muito ALTA POTENCIALIDADE para o
+   desenvolvimento de processos de deslizamentos e solapamentos (erosões de margens
+   fluviais).
+   2. Os sinais/feições/evidências de instabilidade (trincas no solo, degraus de abatimento
+   em taludes, trincas em moradias ou em muros de contenção, árvores ou postes
+   R4   inclinados, cicatrizes de deslizamento, feições erosivas, proximidade da moradia em
+   Muito alto   relação à margem de córregos, etc.) são expressivas e estão presentes em grande número
+   ou magnitude. Processo de instabilização em AVANÇADO ESTÁGIO de desenvolvimento.
+   É a condição mais crítica, sendo impossível monitorar a evolução do processo, dado seu
+   elevado estágio de desenvolvimento.
+   3. Mantidas as condições existentes, é MUITO PROVÁVEL a ocorrência de eventos
+   destrutivos durante episódios de chuvas intensas e prolongadas, no período
+   compreendido por uma estação chuvosa.
+
+   9
+
+[pág. 16]
+SERVIÇO GEOLÓGICO DO BRASIL
+   CARTOGRAFIA DE RISCO GEOLÓGICO
+
+  Quadro 4 – Orientações gerais para classificação dos graus de risco a enchentes e inundações (Modificado de
+   BRASIL, 2007).
+
+   Grau de risco   Cenários
+
+   a) Enchentes e inundações com baixa energia cinética e baixo poder destrutivo,
+   atingindo moradias de bom padrão construtivo, situadas em área com alta possibilidade
+   de impacto direto do processo; b) Enchentes e inundações com baixa energia cinética e
+   baixo poder destrutivo, atingindo moradias de bom padrão construtivo, situadas em
+   R1   área com baixa possibilidade de impacto direto do processo; c) Enchentes e inundações
+   Baixo   com baixa energia cinética e baixo poder destrutivo, atingindo moradias de baixo
+   padrão construtivo, situadas em área com baixa possibilidade de impacto direto do
+   processo; d) Enchentes e inundações com alta energia cinética e alto poder destrutivo,
+   atingindo moradias de bom padrão construtivo, situadas em área com baixa
+   possibilidade de impacto direto do processo.
+
+   a) Enchentes e inundações com alta energia cinética e alta capacidade de transporte de
+   material sólido e elevado poder destrutivo, atingindo moradias de bom padrão
+   construtivo, situadas em área com baixa possibilidade de impacto direto do processo;
+   b) Enchentes e inundações com alta energia cinética e alto poder destrutivo, atingindo
+   R2   moradias de baixo padrão construtivo, situadas em área com alta possibilidade de
+   Médio   impacto direto do processo; c) Enchentes e inundações com alta energia cinética e alto
+   poder destrutivo, atingindo moradias de bom padrão construtivo, situadas em área com
+   alta possibilidade de impacto direto do processo; d) Enchentes e inundações com baixa
+   energia cinética e baixo poder destrutivo, atingindo moradias de baixo padrão
+   construtivo, situadas em área com alta possibilidade de impacto direto do processo.
+
+   a) Enchentes e inundações com alta energia cinética e alta capacidade de transporte de
+   material sólido e elevado poder destrutivo, atingindo moradias de baixo padrão
+   construtivo, situadas em área com baixa possibilidade de impacto direto do processo;
+   R3   b) Enchentes e inundações com alta energia cinética e alta capacidade de transporte de
+   material sólido e elevado poder destrutivo, atingindo moradias de bom padrão
+   Alto   construtivo, situadas em área com alta possibilidade de impacto direto do processo; c)
+   Enchentes e inundações com alta energia cinética e alto poder destrutivo, atingindo
+   moradias de baixo padrão construtivo, situadas em área com alta possibilidade de
+   impacto direto do processo.
+
+   R4   a) Enchentes e inundações com alta energia cinética e alta capacidade de transporte de
+   material sólido e elevado poder destrutivo, atingindo moradias de baixo padrão
+   Muito alto   construtivo, situadas em área com alta possibilidade de impacto direto do processo.
+
+4.2 CARACTERIZAÇÃO DA CIDADE DE GOIÂNIA
+Goiânia é um município localizado na região Centro-Oeste do país, capital do estado de Goiás -
+GO (Figura 3). Dista 209 km da capital nacional, Brasília. Segundo o Instituto Brasileiro de
+Geografia e Estatística (IBGE), possui uma área territorial de 729,30 km², sendo 301,55 km² de
+área urbanizada. De acordo com o último censo, Goiânia possui uma população de mais de 1,4
+milhão de habitantes, correspondendo a uma densidade demográfica de cerca de 1.970
+habitantes/km² (IBGE, 2022). O município é dividido em sete regiões administrativas de acordo
+com a sua posição geográfica: Norte, Leste, Central, Sul, Sudoeste, Oeste e Noroeste.
+
+   10
+
+[pág. 17]
+SERVIÇO GEOLÓGICO DO BRASIL
+   CARTOGRAFIA DE RISCO GEOLÓGICO
+
+   Figura 3 – Mapa de localização do município de Goiânia - GO. Fonte: Elaborado pelos autores.
+
+O clima do município é tropical semiúmido, caracterizado por período seco no outono e inverno
+(maio a setembro) e chuvoso na primavera e verão (outubro a abril). Quanto à vegetação, Goiânia
+está inserida no bioma cerrado (Romero; Formiga; Marcuzzo, 2017; IBGE, 2022). Parte da
+cobertura original ainda pode ser observada em alguns parques da cidade.
+O município está situado em um contexto geológico complexo marcado por diversos eventos
+tectono-metamórficos, que incluem dobramentos associados com cisalhamento de alto e baixo
+ângulo, além de metamorfismo e eventos intrusivos. De forma sintética, a estratigrafia da área é
+marcada pelas unidades do Complexo Granulítico Anápolis-Itauçu na porção norte do município
+e pelos metassedimentos do Grupo Araxá na porção centro-sul, além de depósitos aluvionares
+ao longo do rio Meia Ponte (Santos, 1997).
+O relevo regional se enquadra no contexto do Planalto Central brasileiro. A cidade de Goiânia
+possui uma altitude de cerca de 749 metros e é caracterizada como um terreno
+predominantemente plano a ondulado marcado por superfícies aplainadas e colinas (Pinho;
+Fernandes, 2022). Destacando na paisagem aparece o Morro do Mendanha, ponto mais elevado
+
+   11
+
+[pág. 18]
+SERVIÇO GEOLÓGICO DO BRASIL
+   CARTOGRAFIA DE RISCO GEOLÓGICO
+
+da capital goiana, com 841 metros acima do nível do mar (Silva, 2006). Constituem ainda
+compartimentos de relevo, as planícies de inundação e os terraços fluviais (Figura 4).
+
+ Figura 4 – Mapa temático representando as principais unidades de relevo do município de Goiânia - GO. A área
+ urbana é destacada com hachuras diagonais, evidenciando sua inserção predominante sobre área aplainada da
+   região centro-sul do município. Fonte: Mapa elaborado a partir de dados de Pinho; Fernandes (2022).
+
+A hidrografia da cidade é composta por 85 cursos d’água, sendo: o rio principal, que corta a
+cidade de noroeste a sudeste, chamado rio Meia Ponte (afluente do Rio Paranaíba), os ribeirões
+Anicuns, João Leite, Capivara e Dourados, e mais 80 córregos que banham diversas partes da
+cidade (AMMA, 2024).
+A economia goianiense já foi focada no setor primário, dada a influência agropecuária no estado
+de Goiás. Há algumas décadas, esta tem tido a sua expressividade reduzida em termos de
+empregos formais. Nos dias atuais, o setor terciário, que reúne as atividades de comércio e
+serviços, é o grande gerador de ofertas de empregos (Oliveira Júnior et al., 2013; Brasil Escola,
+2024).
+
+   12
+
+[pág. 19]
+SERVIÇO GEOLÓGICO DO BRASIL
+   CARTOGRAFIA DE RISCO GEOLÓGICO
+
+4.2.1 ANÁLISE DO REGIME DE CHUVAS EM GOIÂNIA
+Esta análise compara os dados históricos de precipitação (1976–2023) com os dados mais
+recentes (2014–2023) da estação do INMET (83423), em Goiânia (INMET, 2025), além de incluir
+três estações com comportamento semelhante utilizadas no Atlas Pluviométrico do Brasil (ANA,
+[20--]). O objetivo é identificar possíveis mudanças no padrão das chuvas e avaliar seus impactos
+no contexto urbano.
+Como está mudando o regime de chuvas em Goiânia?
+Com base nos dados apresentados na Figura 5, foram observados as seguintes alterações no
+regime pluviométrico de Goiânia:
+• Período seco mais longo: De Maio a Setembro choveu ainda menos nos últimos anos do que
+na média histórica. Isso significa que o período seco pode ser mais longo e mais seco.
+• Eventos concentrados: Fevereiro e Abril, observou-se um aumento na média de chuvas
+recentes. As precipitações têm ocorrido em volumes mais elevados e em um número menor de
+dias, caracterizando eventos concentrados. Essa mudança no padrão pode estar contribuindo
+para a ocorrência de enchentes e alagamentos.
+• Mesmo que a média anual total não tenha mudado tanto, a forma como a chuva acontece
+mudou. A cidade continua recebendo bastante água ao longo do ano, mas de forma menos
+distribuída e mais intensa, o que agrava os efeitos em áreas urbanas mal drenadas.
+
+Figura 5 - Comparação de médias mensais de precipitação das estações pluviometricas Aragoiânia – Goianópolis –
+Trindade (Estações do Projeto Atlas Pluviométrico e Estudos de Chuvas Intensas)3. Fonte: Elaborado pelos autores.
+
+3
+ O Projeto Atlas Pluviométrico e Estudos de Chuvas Intensas visa reunir, consolidar e organizar os dados de chuva
+da Rede Hidrometeorológica Nacional, transformando-os em informações que apoiem a gestão dos recursos
+hídricos. Seus dados (1977–2006), validados tecnicamente, servem como referência climática confiável, permitindo
+comparações históricas e subsidiando o planejamento urbano, a gestão de riscos e o diálogo com gestores públicos.
+   14
+
+[pág. 20]
+SERVIÇO GEOLÓGICO DO BRASIL
+   CARTOGRAFIA DE RISCO GEOLÓGICO
+
+• Junho a Agosto: quase sem precipitação recente, mantendo o padrão (0,2 mm em junho, 1,6
+mm em julho)4.
+• Novembro: aumento expressivo (de 215 mm para 253 mm).
+• Abril: acréscimo significativo (de 97 mm para 117 mm).
+
+   Quadro 5: Tendências observadas por estação do ano
+
+   Estação do Ano   Tendência
+
+   Verão (dez-fev)   Volume levemente menor, mas ainda os meses mais chuvosos
+   Outono (mar-mai)   Abril mais chuvoso; maio mais seco
+   Inverno (jun-ago)   Praticamente sem chuva recente (≈ 0,0 mm)
+   Primavera (set-nov)   Outubro e setembro menos chuvosos; novembro mais úmido
+
+Dados recentes (2014–2023) também mostram que a estação de Goiânia teve episódios com
+chuvas mais intensas que a média regional, especialmente em fevereiro (262 mm) e abril (167
+mm).
+
+   Quadro 6: Comparativo da Estação de Goiânia com as Estações do Atlas Pluviométrico
+   Média Recente das estações do Atlas
+   Mês   Média Recente da estação de Goiânia (mm)
+   Pluviométrico (mm)
+   Jan   246,6   244,5
+   Fev   218,3   262,5
+   Mar   211,9   209,5
+   Abr   117,7   167,9
+   Mai   18,9   26,0
+   Jun   0,2   0,5
+   Jul   1,6   1,9
+   Ago   13,0   7,1
+   Set   30,7   27,2
+   Out   120,2   123,6
+   Nov   253,0   217,1
+   Dez   265,6   269,6
+
+As chuvas em Goiânia não estão necessariamente mais frequentes, mas estão mais intensas e
+concentradas especialmente no fim da primavera e verão, ou seja, embora o volume total anual
+não tenha alterado drasticamente, o padrão de distribuição mudou. A cidade enfrenta novos
+
+4 1 mm de chuva equivale a 1 litro de água por metro quadrado.
+   15
+
+[pág. 21]
+SERVIÇO GEOLÓGICO DO BRASIL
+   CARTOGRAFIA DE RISCO GEOLÓGICO
+
+desafios com o aumento da urbanização e a necessidade de adaptação do sistema de drenagem
+para essa nova realidade.
+Diante dessa nova realidade, é importante considerar diferentes estratégias para reduzir os
+impactos das chuvas intensas. Entre elas, destacam-se o fortalecimento do monitoramento
+hidrológico, o aprimoramento de sistemas de alerta e a revisão do planejamento urbano. Como
+mais uma medida não-estrutural e ferramenta de apoio técnico, as curvas IDF (Intensidade –
+Duração – Frequência) são cruciais para o dimensionamento de sistemas de drenagem e outras
+estruturas hidráulicas já que indicam qual a intensidade de chuva pode ser esperada para
+diferentes durações e com que frequência ³ essa intensidade pode ocorrer.
+
+4.2.2 CRESCIMENTO URBANO E SEUS REFLEXOS NO DESENVOLVIMENTO DE
+ÁREAS DE RISCO
+Nascimento (1994) relata que Goiânia, foi fundada em 1933 como uma cidade planejada para
+abrigar 50 mil habitantes, porém passou por um processo acelerado e desordenado de expansão.
+A partir da década de 1960, esse crescimento passou a ocorrer de forma fragmentada e sem
+controle público efetivo, primeiro com a verticalização concentrada no Setor Bueno (entre as
+décadas de 1970 e 1990), e depois com a expansão horizontal por bairros como Oeste, Bela Vista,
+Aeroporto e Leste Universitário (Nascimento; Oliveira, 2015). Três décadas após sua fundação, a
+cidade já triplicou sua população inicial, alcançando, em 1970, 363 mil habitantes — mais de sete
+vezes o previsto (Nascimento, 1994).
+Apesar da adoção de instrumentos de ordenamento, como o Plano de Desenvolvimento
+Integrado de Goiânia (PDIG), elaborado em 1971, e a criação do Instituto de Planejamento
+Municipal (IPLAN), assim como diversos Planos Diretores, o crescimento periférico, orientado
+pelo mercado imobiliário, prevaleceu sobre as diretrizes oficiais.
+Na década de 1990, Goiânia já contava com 920.840 habitantes (IBGE, 1993), e os impactos
+decorrentes da expansão urbana sobre áreas ambientalmente sensíveis se intensificaram. A
+ocupação de terrenos com alta suscetibilidade à erosão, muitas vezes sem a devida consideração
+às restrições impostas pelas condições geotécnicas e pelo relevo, favoreceu o desenvolvimento
+de processos erosivos severos, como ravinas, voçorocas e erosões de margem fluvial,
+especialmente nas zonas periféricas da cidade.
+O resultado foi a proliferação de loteamentos irregulares, ocupações em áreas de risco e o
+abandono progressivo da malha urbana central. Esse processo reflete não apenas às limitações
+impostas pelo relevo, pela hidrografia e pela legislação, mas também a atuação desigual das
+políticas públicas diante dos interesses privados, o que culminou em um desenvolvimento
+urbano profundamente desordenado, em flagrante contraste com o plano original da cidade
+(Figura 6).
+
+   16
+
+[pág. 22]
+SERVIÇO GEOLÓGICO DO BRASIL
+   CARTOGRAFIA DE RISCO GEOLÓGICO
+
+   Figura 6 – Expansão urbana da cidade de Goiânia. Em A: Fotografia aérea de Goiânia em 1964, com área
+   urbanizada correspondente a 8% do território municipal. Em B: Imagem de satélite de 2025, com 62% do
+ território urbanizado. Entre 1964 e 2025, a área urbanizada cresceu aproximadamente 789%. Fonte: Elaborado
+   pelos autores.
+
+Atualmente, o governo municipal coordena a elaboração do Plano Diretor de Drenagem Urbana
+de Goiânia (PDDU-GYN), um instrumento vigente de planejamento urbano, lançado em 2024 e
+ainda em fase de desenvolvimento (Prefeitura Municipal de Goiânia, 2024). Seu principal objetivo
+é a prevenção de inundações e alagamentos, promovendo a segurança da população e das
+infraestruturas urbanas diante de eventos extremos. Por meio de diretrizes técnicas e ações
+integradas, o PDDU surge como mais uma tentativa de orientar o crescimento urbano de forma
+mais resiliente e sustentável, diante de um histórico de desafios na gestão urbana em Goiânia.
+O PDDU-GYN ocorre em um contexto marcado pelo aumento significativo da impermeabilização
+do solo, resultante da rápida expansão urbana, da ocupação desordenada e da substituição de
+áreas permeáveis por superfícies pavimentadas. Esse processo tem contribuído diretamente
+para a intensificação de eventos hidrológicos extremos, como inundações urbanas, enxurradas e
+processos erosivos, sobretudo em áreas com infraestrutura de drenagem insuficiente.
+As regiões Central e Sul de Goiânia apresentam índices de impermeabilização de 73% e 71%,
+respectivamente. Outras regiões, como a Sudeste e a Noroeste, também registram altas taxas,
+variando entre 50% e 49% (Moreira, 2021) (Figuras 7 e 8). Além disso, análises na bacia do
+Córrego Cascavel revelaram que, entre 2002 e 2012, houve um aumento significativo das áreas
+impermeabilizadas, resultando em processos erosivos lineares e fluviais, assoreamento dos
+canais de drenagem e ampliação das zonas de alagamento (Machado et al., 2017).
+
+   17
+
+[pág. 23]
+SERVIÇO GEOLÓGICO DO BRASIL
+   CARTOGRAFIA DE RISCO GEOLÓGICO
+
+   Figura 7 - A pavimentação excessiva, inclusive em   Figura 8 - Muitos bairros têm calçadas inteiramente
+ calçadas e quintais, sem uso de pisos drenantes ocorre   cimentadas, sem áreas de infiltração e bocas de lobo.
+   em todas as áreas da cidade, próximo às drenagens   A combinação de superfícies impermeáveis com
+ causa o aumento das erosões marginais e o aporte de   deficiência na captação pluvial é um dos principais
+   sedimentos no leito dos cursos d’agua . (Local:   fatores que contribuem para os alagamentos no
+   Alameda Cascavel - Vila Santa Efigênia - SR_020).   centro urbano de Goiânia. (Local: Av. T-6 - Setor
+   Fonte: acervo do projeto, 2025.   Bueno- SR_022). Fonte: acervo do projeto, 2025.
+
+5 REGISTRO DAS OFICINAS E REUNIÕES
+
+Para que a gestão de riscos e desastres alcance resultados consistentes, é importante articular
+ações técnicas e institucionais com mecanismos de governança que incentivem a participação
+ativa da sociedade. A inserção das comunidades em risco no processo decisório é importante na
+formulação de políticas públicas eficazes e na promoção da resiliência territorial.
+Nesse sentido, para a elaboração do presente Plano Municipal de Redução de Riscos (PMRR),
+foram realizadas reuniões entre a equipe do SGB, Secretaria das Periferias, do Ministério das
+cidades e a Defesa Civil, bem como encontros com representantes da Prefeitura de Goiânia,
+lideranças comunitárias e atividades em escolas. Nessas ocasiões, foram apresentadas as
+premissas do projeto e ressaltaram a importância do engajamento da comunidade. (Figuras 9 a
+18).
+A adoção da participação comunitária revelou-se estratégica, ao oferecer subsídios relevantes
+para o diagnóstico técnico em campo, a partir da identificação colaborativa dos pontos de risco.
+Essa troca entre os saberes técnico-científico e popular não apenas ampliou a base de
+informações disponíveis, como também assegurou maior legitimidade e transparência às ações,
+contribuindo para a formulação de medidas mais contextualizadas e eficazes.
+
+   18
+
+[pág. 24]
+SERVIÇO GEOLÓGICO DO BRASIL
+   CARTOGRAFIA DE RISCO GEOLÓGICO
+
+ Figura 9 - Reunião de apresentação do projeto entre   Figura 10 - Reunião de apresentação do projeto entre
+   equipe SGB e Defesa Civil – GO. Fonte: acervo do   equipe SGB e Defesa Civil – GO. Fonte: acervo do
+   projeto, 2025.   projeto, 2025.
+
+   Figura 11- Panfleto convite para participar da   Figura 12 - Panfleto convite para participar da
+audiência para imprensa e secretarias da prefeitura de   audiência líderes comunitários e sociedade civil. Fonte:
+  Goiânia - GO. Fonte: Coordenadoria Municipal de   Coordenadoria Municipal de Proteção e Defesa Civil de
+   Proteção e Defesa Civil de Goiânia.   Goiânia.
+
+   19
+
+[pág. 25]
+SERVIÇO GEOLÓGICO DO BRASIL
+   CARTOGRAFIA DE RISCO GEOLÓGICO
+
+Figura 13 - Apresentação dos projetos para secretarias   Figura 14 - Apresentação do PMRR pelo SGB,
+  da prefeitura e imprensa. Fonte: acervo do projeto,   Secretaria de Periferias e Defesa Civil, para
+   2025.   representantes das secretarias da prefeitura e
+   imprensa. Fonte: acervo do projeto, 2025.
+
+Figura 15 - Apresentação dos projetos para os líderes   Figura 16 - Maquete ilustrativa de processos de
+   comunitários e sociedade civil. Fonte: acervo do   deslizamento utilizada nos eventos. Fonte: acervo do
+   projeto, 2025.   projeto, 2025.
+
+   20
+
+[pág. 26]
+SERVIÇO GEOLÓGICO DO BRASIL
+   CARTOGRAFIA DE RISCO GEOLÓGICO
+
+   Figura 17 - Apresentação dos projetos para os   Figura 18 - Oficinas sobre a Geologia das Coisas
+  estudantes da Escola Municipal Aristoclides Teixeira.   realizada pelo SGB Educa na Escola Municipal
+   Fonte: acervo do projeto, 2025.   Aristoclides Teixeira. Fonte: acervo do projeto, 2025.
+
+6 RESULTADOS
+
+O levantamento realizado no município de Goiânia - GO apontou um total de 120 setores de
+risco, todos localizados na zona urbana da sede municipal. Desses, 44 foram categorizados como
+R2, 49 como R3 e 27 como R4, conforme os critérios estabelecidos para a classificação de risco.
+A síntese dos resultados obtidos encontra-se apresentada nos Quadros 7 e 8, bem como na Figura
+19.
+
+   Quadro 7 - Síntese dos resultados obtidos pelo trabalho.
+   Número de áreas de risco   Número aproximado de   Número aproximado de
+  Grau de risco
+   geohidrológico mapeadas   imóveis em áreas de risco   pessoas em áreas de risco
+   Muito alto
+   27   576   2.304
+   (R4)
+   Alto (R3)   49   538   2.152
+
+   Médio (R2)   44   502   2.008
+
+   21
+
+[pág. 27]
+SERVIÇO GEOLÓGICO DO BRASIL
+   CARTOGRAFIA DE RISCO GEOLÓGICO
+
+Quadro 8 - Relação dos setores de risco geohidrológico médio, alto e muito alto cartografados no município.
+
+   Número   Número
+   Código   Grau
+   Tipologia   Logradouro   aproximado   aproximado
+   do setor   de risco
+   de imóveis   de pessoas
+
+GO_GOIANIA_SR_001_SGB   Muito   Deslizamento   Rua 9 - Vila   3   12
+   alto   Bandeirantes
+
+GO_GOIANIA_SR_002_SGB   Médio   Deslizamento   Rua 9 - Vila   3   12
+   Bandeirantes
+
+GO_GOIANIA_SR_003_SGB   Médio   Deslizamento   Rua Pompéia -   13   52
+   Vila Romana
+
+GO_GOIANIA_SR_004_SGB   Muito   Erosão   Av. Lincoln -   14   56
+   alto   (voçoroca)   Jardim Novo
+   Mundo
+
+GO_GOIANIA_SR_005_SGB   Muito   Deslizamento   Av. Lincoln -   11   44
+   alto   Jardim Novo
+   Mundo
+
+GO_GOIANIA_SR_006_SGB   Muito   Deslizamento   Av. Lincoln -   3   12
+   alto   Jardim Novo
+   Mundo
+
+GO_GOIANIA_SR_007_SGB   Alto   Erosão de   Av. Lincoln -   29   116
+   margem fluvial   Jardim Novo
+   Mundo
+
+GO_GOIANIA_SR_008_SGB   Médio   Deslizamento   Rua Lincoln -   6   24
+   Jardim Novo
+   Mundo
+
+GO_GOIANIA_SR_009_SGB   Muito   Erosão de   Rua Interna -   18   72
+   alto   margem fluvial   Jardim Novo
+   Mundo
+
+GO_GOIANIA_SR_010_SGB   Alto   Deslizamento   Rua Lincoln-   1   4
+   Jardim Novo
+   Mundo
+
+GO_GOIANIA_SR_011_SGB   Médio   Deslizamento   Rua Interna-   1   4
+   Jardim Novo
+   Mundo
+
+GO_GOIANIA_SR_012_SGB   Muito   Erosão de   Rua Elisdalva   25   100
+   alto   margem fluvial   Resende- Jardim
+   Novo Mundo II
+
+GO_GOIANIA_SR_013_SGB   Muito   Erosão de   Rua Elisdalva   20   80
+   alto   margem fluvial   Resende- Jardim
+   Novo Mundo II
+
+GO_GOIANIA_SR_014_SGB   Alto   Erosão   Av. Lincoln -   6   24
+   (voçoroca)   Jardim Novo
+   Mundo
+
+   22
+
+[pág. 28]
+SERVIÇO GEOLÓGICO DO BRASIL
+   CARTOGRAFIA DE RISCO GEOLÓGICO
+
+GO_GOIANIA_SR_015_SGB   Médio   Deslizamento   Rua Lincoln -   6   24
+   Jardim Novo
+   Mundo
+
+GO_GOIANIA_SR_016_SGB   Médio   Erosão de   Rua das   9   36
+   margem fluvial   Palmeiras - Vila
+   Maria Luiza
+
+GO_GOIANIA_SR_017_SGB   Alto   Erosão de   Rua Uruguai –   2   8
+   margem fluvial   Vila Maria Luiza.
+
+GO_GOIANIA_SR_018_SGB   Muito   Erosão   Viela Brasil 4 e   21   84
+   alto   (voçoroca)   Viela 6 - Bairro
+   Jardim das
+   Aroeiras/Jardim
+   Conquista
+
+GO_GOIANIA_SR_019_SGB   Médio   Erosão de   Av. C-2 - Jd.   15   60
+   margem fluvial   America
+
+GO_GOIANIA_SR_020_SGB   Médio   Erosão de   Alameda   2   8
+   margem fluvial   Cascavel - Vila
+   Santa Efigênia
+
+GO_GOIANIA_SR_021_SGB   Médio   Erosão de   Viela da Av. T-6   3   12
+   margem fluvial   - Jd. América
+
+GO_GOIANIA_SR_022_SGB   Alto   Erosão de   Av. T-6 - Setor   1   4
+   margem fluvial   Bueno
+
+GO_GOIANIA_SR_023_SGB   Alto   Erosão de   Rua Açaí -   1   4
+   margem fluvial   Parque
+   Amazônia
+
+GO_GOIANIA_SR_024_SGB   Muito   Erosão de   Rua C-104 -   1   4
+   alto   margem fluvial   Jardim América
+
+GO_GOIANIA_SR_025_SGB   Alto   Erosão de   Av.C-177 -   3   12
+   margem fluvial   Jardim América
+
+GO_GOIANIA_SR_026_SGB   Médio   Erosão de   Av. C-177 -   11   44
+   margem fluvial   Jardim América
+
+GO_GOIANIA_SR_027_SGB   Alto   Erosão de   Rua C-177 X Av.   12   48
+   margem fluvial   C-104 - Jardim
+   América
+
+GO_GOIANIA_SR_028_SGB   Alto   Enxurrada   Av C 107 X Av.   3   12
+   dos Alpes -
+   Jardim América
+
+GO_GOIANIA_SR_029_SGB   Alto   Erosão de   Av. C-7 -   11   44
+   margem fluvial   Sudoeste
+
+GO_GOIANIA_SR_030_SGB   Alto   Erosão de   Av. C-107 -   17   68
+   margem fluvial   Jardim América
+
+GO_GOIANIA_SR_031_SGB   Alto   Erosão de   Av. C -107 -   22   88
+   margem fluvial   Jardim América
+
+   23
+
+[pág. 29]
+SERVIÇO GEOLÓGICO DO BRASIL
+   CARTOGRAFIA DE RISCO GEOLÓGICO
+
+GO_GOIANIA_SR_032_SGB   Muito   Erosão de   Rua C-7 -   14   56
+   alto   margem fluvial   Sudoeste
+
+GO_GOIANIA_SR_033_SGB   Médio   Erosão de   Rua Elisdalva   9   36
+   margem fluvial   Resende- Jardim
+   Novo Mundo 2
+
+GO_GOIANIA_SR_034_SGB   Alto   Deslizamento   Alameda   3   12
+   Cascavel - Setor
+   Sol Nascente
+
+GO_GOIANIA_SR_035_SGB   Alto   Inundação   Av. Marginal   12   48
+   Cascavel - Setor
+   Operário /
+   Santa Tereza
+
+GO_GOIANIA_SR_036_SGB   Alto   Enxurrada   Rua Padre Feijó   25   100
+   - Capuava
+
+GO_GOIANIA_SR_037_SGB   Alto   Inundação   Rua Dr. José   10   40
+   Lobo Santos
+   Dumont
+
+GO_GOIANIA_SR_038_SGB   Alto   Inundação   Rua Rio Grande   14   56
+   do Sul - Setor
+   Campinas
+
+GO_GOIANIA_SR_039_SGB   Médio   Inundação   Rua Dos   24   96
+   Ferroviários -
+   Setor Norte
+   Ferroviário
+
+GO_GOIANIA_SR_040_SGB   Muito   Inundação   Rua Dos   4   16
+   alto   Ferroviários -
+   Setor Norte
+   Ferroviário
+
+GO_GOIANIA_SR_041_SGB   Alto   Inundação   Viela Capim   25   100
+   Puba - Setor
+   Aeroporto
+
+GO_GOIANIA_SR_042_SGB   Médio   Erosão (ravina)   Rua Central -   1   4
+   Residencial
+   Manhattan
+
+GO_GOIANIA_SR_043_SGB   Médio   Erosão de   Rua Amélio -   5   20
+   margem fluvial   Jardim Planalto
+
+GO_GOIANIA_SR_044_SGB   Muito   Erosão de   Av. C-107 X Rua   10   40
+   alto   margem fluvial   C-172 - Jardim
+   América
+
+GO_GOIANIA_SR_045_SGB   Muito   Inundação   Rua Monte Sinai   40   160
+   alto   e Rua Jerusalém
+   - Jardim Mirabel
+
+GO_GOIANIA_SR_046_SGB   Médio   Inundação   Rua Antônio   19   76
+   Conselheiro -
+
+   24
+
+[pág. 30]
+SERVIÇO GEOLÓGICO DO BRASIL
+   CARTOGRAFIA DE RISCO GEOLÓGICO
+
+   Residencial
+   Serra Azul
+
+GO_GOIANIA_SR_047_SGB   Médio   Inundação   Alameda Pablo   10   40
+   Neruda -
+   Residencial
+   Serra Azul
+
+GO_GOIANIA_SR_048_SGB   Médio   Erosão de   Av. Jardim   6   24
+   margem fluvial   Botânico - Vila
+   Redenção
+
+GO_GOIANIA_SR_049_SGB   Médio   Erosão de   Av. Botafogo -   15   60
+   margem fluvial   Setor Pedro
+   Ludovico
+
+GO_GOIANIA_SR_050_SGB   Alto   Inundação   Alameda da   5   20
+   Pampulha
+   Chácara 10 - Jaó
+
+GO_GOIANIA_SR_051_SGB   Muito   Inundação   Av. Pampulha -   20   80
+   alto   Setor Urias
+   Magalhães
+
+GO_GOIANIA_SR_052_SGB   Alto   Inundação   Rua Ítalo   25   100
+   Drovette -
+   Jardim Ana
+   Flávia
+
+GO_GOIANIA_SR_053_SGB   Alto   Inundação   Rua A - Setor   7   28
+   Progresso
+
+GO_GOIANIA_SR_054_SGB   Muito   Inundação   Rua Rio Verde   8   32
+   alto   Qd 2 lote 7 -
+   Vila Abajá
+
+GO_GOIANIA_SR_055_SGB   Muito   Enxurrada   Rua 4 - Setor   1   4
+   alto   Luna Park
+
+GO_GOIANIA_SR_056_SGB   Muito   Inundação   Rua Dona Maria   13   52
+   alto   K. Figueiredo –
+   Conj. Caiçara
+
+GO_GOIANIA_SR_057_SGB   Médio   Inundação   Rua Dona Maria   12   48
+   K. Figueiredo –
+   Conj. Caiçara
+
+GO_GOIANIA_SR_058_SGB   Médio   Inundação   Rua Dona   4   16
+   Iracema Caldas
+   – Conj. Caiçara
+
+GO_GOIANIA_SR_059_SGB   Médio   Deslizamento   Av. das Aroeiras   1   4
+   (Escola
+   Municipal
+   Jardim das
+   Aroeiras)
+
+   25
+
+[pág. 31]
+SERVIÇO GEOLÓGICO DO BRASIL
+   CARTOGRAFIA DE RISCO GEOLÓGICO
+
+GO_GOIANIA_SR_060_SGB   Médio   Deslizamento   Rua JDA 13 –   4   16
+   Jardim das
+   Aroeiras
+
+GO_GOIANIA_SR_061_SGB   Alto   Erosão de   Rua Vicente da   3   12
+   margem fluvial   Fonseca Ribeiro
+   – Bairro Santo
+   Hilário
+
+GO_GOIANIA_SR_062_SGB   Muito   Inundação   Rua R9 - Colônia   1   4
+   alto   Santa Marta
+
+GO_GOIANIA_SR_063_SGB   Alto   Deslizamento   Rua R9 - Colônia   2   8
+   Santa Maria
+
+GO_GOIANIA_SR_064_SGB   Muito   Deslizamento   Rua dos   3   12
+   alto   Topázios -
+   Jardim Novo
+   Mundo
+
+GO_GOIANIA_SR_065_SGB   Médio   Deslizamento   Rua Poços de   5   20
+   Caldas - Vila
+   Romana
+
+GO_GOIANIA_SR_066_SGB   Alto   Deslizamento   Rua Poços de   4   16
+   Caldas - Vila
+   Romana
+
+GO_GOIANIA_SR_067_SGB   Alto   Erosão de   Esquina das   3   12
+   margem fluvial   ruas Marco
+   Aurélio (Vila
+   Romana) e
+   Adriano (Jardim
+   Novo Mundo)
+
+GO_GOIANIA_SR_068_SGB   Alto   Inundação   Rua Angélica   5   20
+   Silva Nunes –
+   Setor Maria
+   Rosa
+
+GO_GOIANIA_SR_069_SGB   Médio   Inundação   Rua Angélica   9   36
+   Silva Nunes –
+   Setor Maria
+   Rosa
+
+GO_GOIANIA_SR_070_SGB   Muito   Inundação   Invasão do   44   176
+   alto   Recanto do
+   Bosque (Parte
+   1)
+
+GO_GOIANIA_SR_071_SGB   Médio   Alagamento   Alameda Meia   41   164
+   Ponte com ruas
+   RB-26, RB-27 e
+   RB-53-A
+   (Residencial
+   Recanto do
+   Bosque)
+
+   26
+
+[pág. 32]
+SERVIÇO GEOLÓGICO DO BRASIL
+   CARTOGRAFIA DE RISCO GEOLÓGICO
+
+GO_GOIANIA_SR_072_SGB   Muito   Inundação   Invasão do   7   28
+   alto   Recanto do
+   Bosque (Parte
+   2)
+
+GO_GOIANIA_SR_073_SGB   Muito   Inundação   Vila Roriz –   84   336
+   alto   Setor Urias
+   Magalhães II
+
+GO_GOIANIA_SR_074_SGB   Médio   Inundação   Rua UM 10 –   27   108
+   Vila Roriz
+
+GO_GOIANIA_SR_075_SGB   Alto   Erosão de   Rua UM 14 –   1   4
+   margem fluvial   Vila Roriz
+
+GO_GOIANIA_SR_076_SGB   Médio   Inundação   Rua UM 14 –   14   56
+   Vila Roriz
+
+GO_GOIANIA_SR_077_SGB   Alto   Inundação   Avenida   42   168
+   Francisco de
+   Araújo (Vila
+   Roriz)
+
+GO_GOIANIA_SR_078_SGB   Alto   Deslizamento   Rua SP 15 - Vila   6   24
+   Perim
+
+GO_GOIANIA_SR_079_SGB   Médio   Deslizamento   Rua SP 8 - Setor   10   40
+   Perim
+
+GO_GOIANIA_SR_080_SGB   Alto   Deslizamento   Avenida Mato   2   8
+   Grosso do Sul –
+   Setor Perim
+
+GO_GOIANIA_SR_081_SGB   Muito   Inundação   Rua 8 – Setor   112   448
+   alto   São José
+
+GO_GOIANIA_SR_082_SGB   Muito   Inundação   Rua Padre   44   176
+   alto   Antão Jorge –
+   Setor São José
+
+GO_GOIANIA_SR_083_SGB   Médio   Inundação   Rua 4 – Setor   91   364
+   São José
+
+GO_GOIANIA_SR_084_SGB   Médio   Inundação   Rua Padre   7   28
+   Antão Jorge –
+   Setor São José
+
+GO_GOIANIA_SR_085_SGB   Alto   Inundação   (Vila Roriz) Rua   90   360
+   UM 8 – Setor
+   Urias Magalhães
+   II
+
+GO_GOIANIA_SR_086_SGB   Médio   Inundação   Rua 1 - Vila   35   140
+   Nossa Senhora
+   Aparecida
+
+GO_GOIANIA_SR_087_SGB   Alto   Inundação   Rua 1 com   2   8
+   Avenida
+
+   27
+
+[pág. 33]
+SERVIÇO GEOLÓGICO DO BRASIL
+   CARTOGRAFIA DE RISCO GEOLÓGICO
+
+   Marechal
+   Rondon
+
+GO_GOIANIA_SR_088_SGB   Alto   Inundação   Rua Anicuns -   3   12
+   Vila Fernandes
+
+GO_GOIANIA_SR_089_SGB   Alto   Inundação   Rua Anicuns   9   36
+   (Antiga rua Vera
+   Cruz) – Vila Vera
+   Cruz
+
+GO_GOIANIA_SR_090_SGB   Alto   Inundação   Alameda   26   104
+   Anicuns - Vila
+   Santa Helena
+
+GO_GOIANIA_SR_091_SGB   Alto   Inundação   Alameda Miró,   39   156
+   Modigliani,
+   Mondrian,
+   Monet - Setor
+   Gentil Meireles
+
+GO_GOIANIA_SR_092_SGB   Médio   Erosão de   Augusto Alves   4   16
+   margem fluvial   França - Setor
+   Criméia Leste
+
+GO_GOIANIA_SR_093_SGB   Alto   Erosão de   Rua Gustavo   7   28
+   margem fluvial   Morais Jardim -
+   Setor Criméia
+   Leste
+
+GO_GOIANIA_SR_094_SGB   Médio   Inundação   Avenida   9   36
+   Perimetral - Vila
+   Monticelli
+
+GO_GOIANIA_SR_095_SGB   Alto   Deslizamento   Rua Austrália e   10   40
+   Rua 1 - Parque
+   Tremendão
+
+GO_GOIANIA_SR_096_SGB   Alto   Erosão de   Rua da   7   28
+   margem fluvial   Esperança -
+   Residencial
+   Tancredo Neves
+
+GO_GOIANIA_SR_097_SGB   Alto   Erosão de   Rua PN-1 -   2   8
+   margem fluvial   Jardim das
+   Hortência
+
+GO_GOIANIA_SR_098_SGB   Alto   Inundação   Rua VF-80 B -   7   28
+   Setor Finsocial
+
+GO_GOIANIA_SR_099_SGB   Médio   Erosão de   Avenida   5   20
+   margem fluvial   Mangalô – Setor
+   Morada do Sol
+
+GO_GOIANIA_SR_100_SGB   Alto   Enxurrada   Avenida   5   20
+   Mangalô e Rua
+   João Vicente do
+   Nascimento -
+
+   28
+
+[pág. 34]
+SERVIÇO GEOLÓGICO DO BRASIL
+   CARTOGRAFIA DE RISCO GEOLÓGICO
+
+   Setor Morada
+   do Sol
+
+GO_GOIANIA_SR_101_SGB   Alto   Inundação   Rua VF-82 -   5   20
+   Setor Finsocial
+
+GO_GOIANIA_SR_102_SGB   Médio   Enxurrada   Rua VF-88 -   7   28
+   Setor Finsocial
+
+GO_GOIANIA_SR_103_SGB   Muito   Inundação   Rua VF-55-A -   13   52
+   alto   Setor Finsocial
+
+GO_GOIANIA_SR_104_SGB   Médio   Erosão de   Rua VF-55-A -   2   8
+   margem fluvial   Setor Finsocial
+
+GO_GOIANIA_SR_105_SGB   Médio   Inundação   Rua Tiradentes -   2   8
+   Setor Capuava
+
+GO_GOIANIA_SR_106_SGB   Médio   Erosão de   Alameda das   17   68
+   margem fluvial   Monções - Setor
+   Capuava
+
+GO_GOIANIA_SR_107_SGB   Médio   Deslizamento   Rua   5   20
+   Mantiqueira -
+   Setor Jardim
+   Petrópolis
+
+GO_GOIANIA_SR_108_SGB   Médio   Erosão de   Avenida José   1   4
+   margem fluvial   Barbosa Reis -
+   Setor Madre
+   Germana III
+
+GO_GOIANIA_SR_109_SGB   Médio   Erosão de   Rua Emílio   14   56
+   margem fluvial   Francisco Póvoa
+   - Setor Criméia
+   Leste
+
+GO_GOIANIA_SR_110_SGB   Alto   Inundação   Rua 3 - Colônia   6   24
+   Santa Marta
+
+GO_GOIANIA_SR_111_SGB   Alto   Inundação   Avenida   1   4
+   Pampulha -
+   Jardim
+   Califórnia
+
+GO_GOIANIA_SR_112_SGB   Alto   Inundação   Estrada A -   1   4
+   Setor Chácaras
+   Santa Bárbara
+   (Antigo Clube
+   Santa Bárbara)
+
+GO_GOIANIA_SR_113_SGB   Médio   Erosão de   Rua São José -   1   4
+   margem fluvial   Jardim Dom
+   Fernando II
+
+GO_GOIANIA_SR_114_SGB   Médio   Erosão de   Alameda Plínio   1   4
+   margem fluvial   Hermano - Vila
+   Jardim Vitória
+
+   29
+
+[pág. 35]
+SERVIÇO GEOLÓGICO DO BRASIL
+   CARTOGRAFIA DE RISCO GEOLÓGICO
+
+   GO_GOIANIA_SR_115_SGB   Muito   Erosão de   Rua 04 - Jardim   15   60
+   alto   margem fluvial   Goiás
+
+   GO_GOIANIA_SR_116_SGB   Alto   Erosão de   Rua Engenheiro   1   4
+   margem fluvial   Correia Lima -
+   Vila Mauá
+
+   GO_GOIANIA_SR_117_SGB   Muito   Erosão de   Alameda   27   108
+   alto   margem fluvial   Alberto
+   nepomuceno -
+   Vila Adélia
+
+   GO_GOIANIA_SR_118_SGB   Alto   Inundação   Rua 4 –   9   36
+   Conjunto
+   Residencial
+   Rodoviário
+
+   GO_GOIANIA_SR_119_SGB   Médio   Inundação   Av. Padre   16   64
+   Wendel - setor
+   São José
+
+   GO_GOIANIA_SR_120_SGB   Alto   Inundação   Rua Che   6   24
+   Guevara -
+   Residencial
+   Serra Azul
+
+ Figura 19 - Distribuição espacial dos setores de risco identificados na zona urbana do município de Goiânia – GO.
+   Fonte: Elaborado pelos autores.
+
+A análise dos dados levantados sugere que a distribuição das tipologias e da severidade dos
+processos instalados no município concentra-se, predominantemente, nos processos de
+inundação, seguidos por erosão de margem fluvial e deslizamentos. De forma subordinada,
+   30
+
+[pág. 36]
+SERVIÇO GEOLÓGICO DO BRASIL
+   CARTOGRAFIA DE RISCO GEOLÓGICO
+
+ocorrem ainda enxurradas, voçorocamento, ravinamentos e alagamentos, com menor
+frequência e/ou gravidade (Figura 20).
+
+Figura 20 – Representação quantitativa e qualitativa das áreas de risco identificadas no município de Goiânia - GO.
+   O tamanho das barras horizontais indicam o número de ocorrências por tipologia de processo e a coloração, a
+classe das áreas de risco: cor amarela - risco médio; cor laranja - risco alto; e cor vermelha - risco muito alto. Fonte:
+   Elaborado pelos autores.
+Quanto ao impacto social, estima-se que, em 2025, aproximadamente 6.464 pessoas estejam
+vivendo em áreas de risco no município de Goiânia – GO. É preciso destacar que há possibilidade
+de sobreposição de processos, ou seja, parte da população pode estar exposta a mais de um tipo
+de risco simultaneamente (Figura 21).
+
+   Figura 21 – Distribuição dos números estimado de pessoas em risco separados por tipologia de processos no
+   município de Goiânia, GO. Fonte: Elaborado pelos autores
+
+   31
+
+[pág. 37]
+SERVIÇO GEOLÓGICO DO BRASIL
+   CARTOGRAFIA DE RISCO GEOLÓGICO
+
+6.1 CARACTERIZAÇÃO DAS ÁREAS DE RISCO GEOLÓGICO ASSOCIADAS A
+PROCESSOS HÍDRICOS
+No município de Goiânia, dentre os processos identificados, os hídricos são os de maior destaque,
+totalizando 54 setores de risco (16 de risco médio, 25 de risco alto e 13 de risco muito alto).
+Dentre as tipologias apontadas estão as inundações, as enxurradas e os alagamentos.
+Como pode-se observar durante a visita ao município, a instalação desses processos tem relação
+direta com a forma que se deu a expansão da ocupação de Goiânia e principalmente com a forma
+de manejo das áreas ribeirinhas. Um dos principais problemas decorrentes da urbanização em
+Goiânia é a elevada impermeabilização do solo que reduz drasticamente a infiltração e amplia o
+escoamento superficial, elevando as vazões máximas dos córregos e intensificando a frequência
+e a gravidade dos processos hidrológicos. Ao concentrar o fluxo de água, aumenta também o
+aporte de sedimentos ao leito dos cursos d’água favorecendo o processo de assoreamento. A
+deposição de sedimentos reduz a capacidade de vazão dos corpos hídricos, tornando-os mais
+suscetíveis ao transbordamento durante eventos de precipitação intensa, o que contribui para a
+maior frequência de inundações em áreas adjacentes. Em alguns locais, marcas nos muros e
+paredes indicam que a lâmina d'água já ultrapassou 2m (Figuras 22 a 25).
+
+ Figura 22 - Marca d'água em evento de inundação do   Figura 23 - Marca d'água da inundação do rio Meia
+   córrego Cascavel. (Local: Rua Dr José Lobo. Santos   Ponte. (Local: Estrada A. Setor Chácaras Santa Bárbara
+  Dumont - SR_037). Fonte: acervo do projeto, 2025.   - SR_112). Fonte: acervo do projeto, 2025.
+
+   32
+
+[pág. 38]
+SERVIÇO GEOLÓGICO DO BRASIL
+   CARTOGRAFIA DE RISCO GEOLÓGICO
+
+ Figura 24 - Marca d'água em evento de inundação do   Figura 25 - Marca d'água das recorrentes inundações
+   ribeirão Anicuns. O evento ocorreu na véspera de   do córrego Fundo. (Local: VF 55A - SR_103). Fonte:
+ nossa visita, ainda sendo possível observar o acúmulo   acervo do projeto, 2025.
+ de sedimentos na rua. (Local: Rua Anicuns - SR_089).
+   Fonte: acervo do projeto, 2025.
+
+Como parte das medidas estruturais adotadas para o controle das cheias que afetam diversas
+áreas da cidade, a partir da década de 90 foram construídos dique marginais de terra compactada
+e bacias de retenção ao longo de trechos estratégicos das principais drenagens, com destaque
+para o rio Meia Ponte, o ribeirão Anicuns e o córrego Cascavel (Figuras 26 a 28).
+Além dessas medidas, intervenções urbanas orientadas pela cultura de engenharia vigente à
+época levaram à canalização de trechos dos córregos Cascavel e Botafogo. No entanto, com o
+passar dos anos, essas intervenções contribuíram para o surgimento de processos erosivos ao
+longo dos canais. Também foram observados episódios recorrentes de inundações em trechos
+que não possuem capacidade hidráulica suficiente para suportar o aumento do volume de águas
+pluviais, especialmente durante eventos de chuva intensa.
+Apesar da implementação de estruturas de drenagem urbana, o município continua registrando
+eventos recorrentes de inundação. A análise em campo sugere que a eficácia desses dispositivos
+tem sido comprometida diante dos atuais índices pluviométricos, indicando limitações em sua
+capacidade de escoamento frente ao aumento da intensidade e frequência das chuvas e
+principalmente pela ausência de manutenção periódica. Em diversos trechos da estrutura, pode-
+se observar processos erosivos ativos e avançados nos diques, falhas de vedação em válvulas de
+retenção e bacias de contenção assoreadas, o que compromete o desempenho funcional do
+sistema.
+Como forma de adaptação, alguns moradores têm adotado soluções individuais, tais como a
+elevação do nível do piso de suas residências e a construção de barreiras físicas, como muretas,
+comportas e anteparos junto às portas de entrada (Figuras 29 a 31).
+
+   33
+
+[pág. 39]
+SERVIÇO GEOLÓGICO DO BRASIL
+   CARTOGRAFIA DE RISCO GEOLÓGICO
+
+ Figura 26 -Dique e bacia de retenção construídos na   Figura 27 - Dique e bacia de retenção bastante
+margem do Ribeirão Anicuns. (Local: Alameda Anicuns.   assoreada construídos na confluência do córrego
+Vila Santa Helena - SR_090). Fonte: acervo do projeto,   Cascavel com o ribeirão Anicuns. (Local: Rua Padre
+   2025.   Antão Jorge. Setor São José - SR_082). Fonte: acervo
+   do projeto, 2025.
+
+Figura 28 - Dique de terra compactada na margem do   Figura 29 - Mureta construída na porta da casa. Para
+   ribeirão Anicuns. (Local: Rua B. Setor São José -   acessar a residência, moradores precisam pular o
+   SR_081). Fonte: acervo do projeto, 2025.   anteparo diariamente. Apesar da falta de praticidade
+   e do desconforto, essa foi a medida mais viável para
+   sanar o problema (Local: João Vicente do Nascimento.
+   Setor Morada do Sol - SR_100). Fonte: acervo do
+   projeto, 2025.
+
+   34
+
+[pág. 40]
+SERVIÇO GEOLÓGICO DO BRASIL
+   CARTOGRAFIA DE RISCO GEOLÓGICO
+
+  Figura 30 - Comporta implantada pelo morador para   Figura 31 - Anteparo implantado pelo morador para
+ contenção das águas em eventos de inundação. (Local:   contenção das águas em eventos de inundação. (Local:
+ Rua Jerusalém. Jardim Mirabel - SR_45). Fonte: acervo   Alameda Monet. Setor Gentil Meireles - SR_91). Fonte:
+   do projeto, 2025.   acervo do projeto, 2025.
+
+Embora os alagamentos urbanos não sejam o foco principal desta pesquisa, eles não podem ser
+desconsiderados, pois provocam sérios transtornos e impactos sociais durante os períodos
+chuvosos. Segundo Luiz e Romão (2019), precipitações com intensidades entre 31,6 mm/h e 76,6
+mm/h, registradas em Goiânia, superaram a capacidade de infiltração do solo, aumentando o
+escoamento superficial e favorecendo a ocorrência de alagamentos e inundações, especialmente
+em áreas com alto índice de impermeabilização.
+A crescente impermeabilização agrava esses eventos em áreas de alta densidade construtiva,
+onde a rápida densificação e verticalização não foi acompanhada por expansão da rede de
+drenagem pluvial, resultando em alagamentos mais frequentes e prejuízos materiais cada vez
+maiores.
+Esse processo foi repetidamente observado em regiões próximas aos diques marginais, a
+exemplo da Vila São José, Vila Roriz e Setor Chácaras Santa Bárbara. Nesses locais, o sistema de
+escoamento mostrou-se insuficiente para dissipar as águas pluviais provenientes da bacia de
+contribuição à montante. Relatam-se frequentes falhas operacionais nas válvulas de vedação,
+que deveriam impedir o refluxo das águas fluviais para a malha urbana. Mesmo quando operam
+corretamente, seu fechamento durante eventos de cheia impedem o escoamento das águas
+pluviais para o canal, intensificando os alagamentos nas imediações dos diques, afetando as
+residências ali construídas (Figuras 32 e 33).
+Situação semelhante à discutida neste tópico refere-se a construções em áreas com lençol
+freático raso ou aflorante, como em áreas do Residencial Recanto do Bosque, onde a presença
+de surgências favorece a condições de alagamentos durante o período chuvoso. A drenagem é
+dificultada devido a suas condições ambientais, resultando em acúmulo de água ao redor das
+construções. Nessas condições, a umidade pode infiltrar nas fundações e danificar materiais,
+especialmente em edificações sem impermeabilização adequada, além de favorecer o
+surgimento de mofo e fungos, com riscos à saúde dos moradores (Figuras 34 e 35).
+
+   35
+
+[pág. 41]
+SERVIÇO GEOLÓGICO DO BRASIL
+   CARTOGRAFIA DE RISCO GEOLÓGICO
+
+   Figura 32 - Marcação do nível atingido pela lâmina   Figura 33 - Água acumulada nas adjacências do dique
+ d'água no dia anterior à visita técnica. O registro indica   marginal do ribeirão Anicuns. Segundo moradores,
+  possível falha no sistema de drenagem, que reteve as   trata-se de água da chuva que não conseguiu escoar
+  águas pluviais e impediu o escoamento adequado em   para o canal (Local: Rua 1. Vila Nossa Senhora
+ direção ao Ribeirão Anicuns. (Local: Rua 1. Vila Nossa   Aparecida - SR_86). Fonte: acervo do projeto, 2025.
+ Senhora Aparecida - SR_86). Fonte: acervo do projeto,
+   2025.
+
+   Figura 34 - Alagamento natural que ocorre no   Figura 35 - Região de nível freático raso com inúmeras
+ loteamento Residencial Recanto do Bosque. Região de   surgências. (Local: Recanto do Bosque - SR_71). Fonte:
+   nível freático raso com inúmeras surgências. (Local:   acervo do projeto, 2025.
+   Rua RB-53-A. Recanto do Bosque - SR_71). Fonte:
+   acervo do projeto, 2025.
+
+Por fim, o último processo hidrológico identificado foi a ocorrência de enxurradas, associadas a
+eventos de precipitação intensa. Em Goiânia, esse fenômeno é agravado por características
+topográficas específicas, como áreas de declividade e zonas rebaixadas em relação ao entorno
+imediato, seja por conformações naturais do relevo ou por modificações decorrentes de
+intervenções antrópicas. A ausência de infraestrutura adequada de drenagem pluvial, como
+bueiros, canaletas e bocas-de-lobo, ou o subdimensionamento desses dispositivos agravam
+significativamente os impactos.
+   36
+
+[pág. 42]
+SERVIÇO GEOLÓGICO DO BRASIL
+   CARTOGRAFIA DE RISCO GEOLÓGICO
+
+Moradores relataram a invasão de água em suas residências, bem como processos erosivos em
+vias perpendiculares às drenagens, que resultaram na remoção de parte do pavimento (Figuras
+36 e 37). Além disso, relatos da imprensa indicam que casos de motociclistas sendo arrastados
+pela força do fluxo resultaram em óbitos em alguns eventos de enxurradas, como noticiado por
+Melo e Patrick (2025).
+
+   Figura 36 - Enxurrada tem causado a remoção do   Figura 37 - Enxurrada tem causado severos danos ao
+   pavimento e entrado nas casas, gerando sérios   pavimento da rua. A energia do escoamento
+  transtornos para os moradores da região (Local: Rua   superficial foi alta o suficiente para mover as
+  Francisco Braga. Vila Adélia - SR_117). Fonte: acervo   estruturas de concreto utilizadas para limitar o acesso
+   do projeto, 2025.   à área. (Local: Rua Miguel Lopez. Vila Adélia - SR_117).
+   Fonte: acervo do projeto, 2025.
+
+6.2 CARACTERIZAÇÃO DAS ÁREAS DE RISCO GEOLÓGICO ASSOCIADAS A EROSÕES
+A cidade de Goiânia tem enfrentado sérios problemas relacionados a processos erosivos. O
+levantamento realizado identificou 45 áreas de risco (18 de risco médio, 17 de risco alto e 10 de
+risco muito alto). Dentre as tipologias apontadas estão ravinas, voçorocas e erosão de margem
+fluvial - sendo esta última a prevalente.
+Durante o trabalho de campo, foi observado que os processos erosivos ocorrem principalmente
+em áreas urbanizadas, onde a intervenção humana alterou significativamente as condições
+naturais do terreno. As mudanças no uso do solo, como a retirada da cobertura vegetal e a
+impermeabilização causada pelo crescimento urbano, aumentaram significativamente o volume
+e a velocidade do escoamento superficial.
+As erosões do tipo ravina e voçoroca em Goiânia manifestam-se sobretudo em áreas com
+ocupação irregular e insuficiência de infraestrutura de drenagem urbana. Nessas regiões, como
+observado no Jardim Novo Mundo II e no Jardim das Aroeiras, processos erosivos antigos, muitas
+vezes agravados pelo aterramento inadequado com resíduos de construção, voltam a se ativar,
+promovendo desbarrancamentos, aprofundamento de voçorocas e formação de sulcos que
+
+   37
+
+[pág. 43]
+SERVIÇO GEOLÓGICO DO BRASIL
+   CARTOGRAFIA DE RISCO GEOLÓGICO
+
+progridem continuamente. A ausência de sistemas eficazes para disciplinar o escoamento das
+águas pluviais e a presença de nascentes ou surgências com vazão mesmo em períodos secos
+contribuem para a instabilidade dos taludes e aterros, comprometendo a segurança das
+construções próximas, que frequentemente apresentam sinais de movimentação do solo, como
+trincas. Em muitos locais visitados, foi notado que as águas pluviais não são adequadamente
+conduzidas por estruturas técnicas, como dissipadores ou bueiros dimensionados, e acabam
+sendo lançadas diretamente nas encostas, provocando a formação de sulcos que, com o tempo,
+evoluem para ravinas e voçorocas (Figuras 38 a 41).
+Em Goiânia, os processos de erosão fluvial vêm se intensificando, especialmente nas margens de
+rios e córregos urbanos, como resultado direto da urbanização acelerada e desordenada. A
+substituição da vegetação ciliar por áreas impermeabilizadas, como ruas e construções, reduz
+significativamente a capacidade de infiltração da água no solo, aumentando o volume e a
+velocidade do escoamento superficial. Durante os períodos chuvosos, essa dinâmica eleva a
+energia do fluxo nos canais, provocando o solapamento das margens e acelerando a degradação
+dos taludes (Figuras 42 a 44).
+Durante a visita ao município, pode-se constatar que a forma de “controle” desses processos
+erosivos (ravinas e voçorocas) consiste em seu aterramento com uso de entulhos, lixo doméstico
+(plástico, vidro, latas, lixo orgânico), poda de árvores, etc, sem nenhum critério geotécnico. O
+acúmulo desses materiais dentro das feições erosivas transformam esses pontos em focos de
+doenças e de contaminação do lençol freático. Nas margens dos córregos, as medidas
+amplamente adotadas são canalização e implantação de gabiões e enrocamentos (Figuras 45 e
+49). Mesmo onde intervenções foram iniciadas, como a instalação de enrocamentos, a eficácia
+das medidas tem sido limitada pela falta de continuidade nas obras e pelo redirecionamento
+inadequado do fluxo hídrico, que acaba intensificando a erosão em outros trechos.
+A ausência de sistemas eficientes de drenagem pluvial, somada ao descarte irregular de lixo e
+esgoto diretamente nos cursos d’água, agrava ainda mais o cenário. Em vários pontos da cidade,
+como nas margens do Córrego Cascavel e nas proximidades do córrego Água Branca, observa-se
+o avanço das erosões em direção às moradias, colocando em risco a integridade das estruturas
+construídas próximas aos canais. Danos como trincas em paredes e rachaduras em fundações já
+são visíveis, sendo agravados pela instabilidade do terreno e pela falta de obras de contenção
+adequadas (Figuras 50 a 53). Em áreas mais críticas, o avanço das margens degradadas já
+compromete portões, muros e outros elementos das residências, expondo a população local a
+riscos crescentes, especialmente aquelas em situação de maior vulnerabilidade social.
+
+   38
+
+[pág. 44]
+SERVIÇO GEOLÓGICO DO BRASIL
+   CARTOGRAFIA DE RISCO GEOLÓGICO
+
+Figura 38 - Ravina formada à jusante de uma moradia.   Figura 39 - Processo erosivo avançando sobre talude
+ No local, não foi observado sistema de drenagem de   adjacente à moradia. Parte da entrada da casa está
+   águas pluviais. A água da chuva escoa pela rua   comprometida. Todo o escoamento superficial que
+chegando ao talude com grande energia contribuindo   passa por essa rua, atinge o talude e contribui para o
+   para o avanço do processo erosivo (Local: Jardim   avanço do processo erosivo. (Local: Jardim Novo
+   Novo Mundo - SR_006). Fonte: acervo do projeto,   Mundo - SR_010). Fonte: acervo do projeto, 2025.
+   2025.
+
+ Figura 40 - Antiga voçoroca que foi aterrada. No local   Figura 41 - Foto do mesmo local da figura anterior,
+observa-se que a tubulação lança efluentes no local, e   mostrando como o lançamento de efluentes já
+está contribuindo para reativação do processo erosivo.   escavou um canal sobre o aterro lançado. (Local:
+ (Local: Jardim Novo Mundo - SR_004). Fonte: acervo   Jardim Novo Mundo - SR_004). Fonte: acervo do
+   do projeto, 2025.   projeto, 2025.
+
+   39
+
+[pág. 45]
+SERVIÇO GEOLÓGICO DO BRASIL
+   CARTOGRAFIA DE RISCO GEOLÓGICO
+
+ Figura 42 - Erosão fluvial ativa na margem direita do   Figura 43- Ocupação indevida de APP na margem do
+córrego. Segundo moradores, no último ano, a erosão   córrego Botafogo. A remoção da mata ciliar é um dos
+   removeu cerca de 8m do lote. (Local: Rua da   fatores que estão permitindo o avanço dos processos
+  Esperança. Residencial Tancredo Neves - SR_096).   erosivos neste trecho do canal (Local: Rua Emílio
+   Fonte: acervo do projeto, 2025.   Francisco Póvoa - SR_109). Fonte: acervo do projeto,
+   2025.
+
+ Figura 44- Ocupação indevida de APP na margem do   Figura 45 - Ocupação indevida de APP na margem do
+córrego Cascavel. A remoção da mata ciliar é um dos   córrego Fundo. A remoção da mata ciliar e o
+fatores que estão permitindo o avanço dos processos   escoamento de águas pluviais vindas da Rua da Gaiola,
+ erosivos neste trecho do canal (Local: Av C-107 com   são fatores que contribuíram para a instalação de
+Rua C-172. Jardim América - SR_44). Fonte: acervo do   erosões fluviais. O processo encontra-se controlado,
+   projeto, 2025.   após a implantação de enrocamentos nas margens do
+   canal. (Local: Rua da Gaiola - SR_99). Fonte: acervo
+   do projeto, 2025.
+
+   40
+
+[pág. 46]
+SERVIÇO GEOLÓGICO DO BRASIL
+   CARTOGRAFIA DE RISCO GEOLÓGICO
+
+   Figura 46- Visando conter o avanço do processo   Figura 47- Gabião instalado na margem do córrego
+  erosivo em direção a moradia, a gestão municipal   afluente do Ribeirão Anicuns visa impedir o avanço
+   implantou enrocamento nas margens do canal   dos processos erosivos. (Local: Alameda das Monções
+   afluente do córrego Botafogo. (Local: Viela A -   - SR_106). Fonte: acervo do projeto, 2025.
+   SR_115). Fonte: acervo do projeto, 2025.
+
+Figura 48 – Trecho do Córrego Cascavel intensamente   Figura 49- Gabião instalado na margem do córrego
+ afetado por erosão marginal. A descontinuidade das   Capim Puba, impedindo o avanço dos processos
+ obras físicas de estabilização compromete a eficácia   erosivos. (Local: Rua dos Ferroviários - SR_039).
+das intervenções. (Local: Av. C-107 – Jardim América –   Fonte: acervo do projeto, 2025.
+   SR_030). Fonte: acervo do projeto, 2025.
+
+   41
+
+[pág. 47]
+SERVIÇO GEOLÓGICO DO BRASIL
+   CARTOGRAFIA DE RISCO GEOLÓGICO
+
+ Figura 50- Vista da erosão marginal que resultou no   Figura 51- Trincas e abatimento no piso da moradia
+descalçamento e dano de parte do muro. (Local: Av. C-   situada na margem do córrego Macambira indicando
+   107. Jardim América - SR_031). Fonte: acervo do   a instabilidade do terreno. A área está isolada pois a
+   projeto, 2025.   erosão removeu parte do solo abaixo do piso,
+   deixando o local instável (Local: Alameda Alberto
+   Nepomuceno. Vila Adélia. - SR_117). Fonte: acervo do
+   projeto, 2025.
+
+  Figura 52- Grande rachadura na parede da moradia   Figura 53- Trincas no piso e nas paredes da residência
+   situada na margem do córrego indicando a   situada na margem do córrego indicando a
+instabilidade do terreno. (Local: Rua 04. Jardim Goiás.   instabilidade do terreno. (Local: Rua 04. Jardim Goiás.
+   - SR_115). Fonte: acervo do projeto, 2025.   - SR_115). Fonte: acervo do projeto, 2025.
+
+   42
+
+[pág. 48]
+SERVIÇO GEOLÓGICO DO BRASIL
+   CARTOGRAFIA DE RISCO GEOLÓGICO
+
+6.3 CARACTERIZAÇÃO DAS ÁREAS DE RISCO GEOLÓGICO ASSOCIADAS A
+MOVIMENTOS GRAVITACIONAIS DE MASSA
+A expansão ocupação urbana do município de Goiânia ocorreu predominantemente sobre
+terrenos de relevo suave a ondulado, com encostas de baixa a moderada declividade. Essas
+feições geomorfológicas apresentam, em geral, baixa propensão a movimentos de massa,
+embora em alguns trechos do território essa propensão seja um pouco mais elevada. Ainda
+assim, a análise dos dados obtidos no presente mapeamento revelou que os deslizamentos estão
+entre os três tipos de processos mais registrados, totalizando 21 setores de risco (10 de risco
+médio, 7 de risco alto e 4 de risco muito alto).
+Em grande parte das áreas onde esse processo está instalado, verificou-se a presença de
+intervenções antrópicas associadas a cortes e aterros, com implantação de edificações no topo
+e/ou na base de encostas, frequentemente sem infraestrutura de estabilização ou controle
+técnico adequado (Figuras 54 e 55). De modo agravante, acrescenta-se ainda a esse contexto o
+lançamento de água servida diretamente sobre as vertentes. Outro cenário recorrente de
+ocorrência do processo corresponde às vertentes adjacentes a vales e canais de drenagem, onde
+o escoamento superficial pluvial proveniente das regiões a montante é direcionado diretamente
+sobre os taludes marginais, intensificando a instabilidade das encostas (Figura 56).
+Em alguns locais os processos já se encontram instalados, com presença de cicatrizes de
+deslizamentos pretéritos, de trincas e subsidência do piso de moradias; já em outros, o risco é
+potencial (Figuras 57 e 61).
+
+ Figura 54 - Residências na crista de um talude de corte   Figura 55 - Residências no topo e na base um talude
+   bastante íngreme, com histórico de deslizamentos e   de corte subvertical, com histórico de deslizamentos e
+   evidências significativas da instabilidade do terreno   evidências da instabilidade do terreno como trincas e
+   como trincas nas paredes e no piso das moradias.   cercas inclinadas na crista do talude. (Local: Rua
+   (Local: Rua 9. Vila Bandeirantes - SR_001). Fonte:   Austrália. Parque Tremendão - SR_095). Fonte: acervo
+   acervo do projeto, 2025.   do projeto, 2025.
+
+   43
+
+[pág. 49]
+SERVIÇO GEOLÓGICO DO BRASIL
+   CARTOGRAFIA DE RISCO GEOLÓGICO
+
+Figura 56 – Residências no topo de talude íngreme na   Figura 57 – Residências na base de talude subvertical
+ margem do Córrego Água Branca, com histórico de   formado por aterro sobre solo residual, com histórico
+  deslizamentos e processos erosivos causados pelo   de deslizamentos. Área de antiga voçoroca aterrada e
+escoamento superficial pluvial proveniente das ruas a   ocupada de forma desordenada. Muro alto
+  montante. (Local: Rua dos Topázios – Jardim Novo   reconstruído sem drenagem adequada; ao fundo,
+  Mundo – SR_064). Fonte: acervo do projeto, 2025.   vestígios de colapso de estrutura anterior. (Local:
+   Jardim Novo Mundo – SR_005). Fonte: acervo do
+   projeto, 2025.
+
+   Figura 58 - Trinca com abertura milimétrica,   Figura 59 - Rachadura com abertura centimétrica no
+ abatimento no piso e na parede da moradia. (Local:   piso e no muro da moradia. (Local: Rua 9. Vila
+  Rua dos Topázios. Jardim Novo Mundo - SR_064).   Bandeirantes - SR_001). Fonte: acervo do projeto,
+   Fonte: acervo do projeto, 2025.   2025.
+
+   44
+
+[pág. 50]
+SERVIÇO GEOLÓGICO DO BRASIL
+   CARTOGRAFIA DE RISCO GEOLÓGICO
+
+ Figura 60- Trincas com abertura milimétrica na parede   Figura 61 - Edificação na crista de talude de corte com
+   e no piso da residência instalada na crista de um   histórico de deslizamento e sinais de movimentação
+  talude de corte com sinais de movimentação de solo.   de solo, como cicatrizes e árvores inclinadas. (Local:
+  (Local: Rua SP 15. Vila Perin - SR_066). Fonte: acervo   Rua Mato Grosso do Sul. Vila Perin - SR_080). Fonte:
+   do projeto, 2025.   acervo do projeto, 2025.
+
+7 SUGESTÕES DE INTERVENÇÕES NÃO ESTRUTURAIS
+
+Neste capítulo são apresentadas sugestões não estruturais, baseadas nas situações verificadas
+durante a realização do presente trabalho.
+É de suma importância esclarecer que as medidas de intervenção apresentadas constituem
+orientações gerais, não mandatórias, que objetivam nortear as administrações municipais a
+respeito de possíveis formas de atuação para mitigar ou erradicar o risco geológico.
+Algumas sugestões apresentadas são mais gerais, visando a gestão do risco geohidrológico
+identificado no município, outras são mais específicas para cada tipologia de processo.
+Recomendações Gerais:
+  ● Formalização definitiva da Defesa Civil Municipal, com a promoção de concurso para a
+   formação de quadro permanente;
+  ● Equipar a Defesa Civil Municipal com instrumentos adequados para o desempenho de suas
+   atividades;
+  ● Incentivar a capacitação continuada dos membros da Defesa Civil Municipal;
+  ● Capacitar equipes da defesa civil e agentes comunitários para resposta a eventos extremos;
+  ● Incluir geólogos, engenheiros e assistentes sociais nas ações comunitárias;
+  ● Elaborar Plano de Contingência, para aumentar a capacidade de resposta a desastres;
+
+   45
+
+[pág. 51]
+SERVIÇO GEOLÓGICO DO BRASIL
+   CARTOGRAFIA DE RISCO GEOLÓGICO
+
+  ● Agir de modo preventivo nos períodos de seca, aproveitando a baixa no número de
+   ocorrências para percorrer e vistoriar todas as áreas de risco conhecidas e adotar as
+   medidas preventivas cabíveis;
+  ● Elaborar planos de contingência e rotas de evacuação em comunidades vulneráveis;
+  ● Instalar sistema de alerta para as áreas de risco, por meio de veiculação pública (mídia,
+   sirenes, celulares), permitindo a remoção eficaz dos moradores em caso de alertas de
+   chuvas intensas ou contínuas;
+  ● Estabelecer sistemas comunitários de alerta para épocas de chuva intensa;
+  ● Mediante alertas de chuvas intensas, avaliar a possibilidade de remover e de realocar
+   temporariamente em locais seguros os moradores que se encontram nas áreas de risco
+   alto ou muito alto;
+  ● Fiscalizar e impedir a construção em áreas protegidas pela legislação vigente;
+  ● Fiscalizar e coibir ocupações em áreas de risco, APPs e encostas;
+  ● Fiscalizar e exigir que novos loteamentos apresentem projetos geotécnicos e urbanísticos,
+   respaldados por profissionais habilitados para tal;
+  ● Aplicar diretrizes do Plano Diretor para controlar a expansão urbana;
+  ● Utilizar instrumentos legais para a proteção de áreas com risco geológico alto;
+  ● Engajar a população residente das áreas de risco a contribuir com as ações de prevenção
+   de riscos;
+  ● Promover programas de educação ambiental voltados para as crianças em idade escolar e
+   para os adultos em seus centros comunitários, ensinando-os a evitar a ocupação de áreas
+   impróprias para construção;
+  ● Incluir nos currículos escolares conteúdos sobre geologia urbana e prevenção de desastres;
+  ● Criar comitês de bacia e conselhos locais com participação popular;
+  ● Integrar políticas de urbanismo, saúde, meio ambiente, habitação e defesa civil;
+  ● Promover a integração entre políticas de habitação, meio ambiente e defesa civil;
+  ● Criar programas de reassentamento para famílias em áreas de alto risco geológico.
+
+Recomendações para áreas de risco a processos hídricos:
+  ● Executar manutenção das drenagens pluviais e dos canais de córregos, a fim de evitar que
+   o acúmulo de resíduos impeça o perfeito escoamento das águas durante a estação
+   chuvosa;
+  ● Promover campanhas educativas sobre o impacto do lixo urbano na drenagem e nas
+   enchentes;
+  ● Incluir conteúdos sobre gestão de águas pluviais nos currículos escolares;
+  ● Elaborar e atualizar planos diretores de drenagem urbana;
+
+   46
+
+[pág. 52]
+SERVIÇO GEOLÓGICO DO BRASIL
+   CARTOGRAFIA DE RISCO GEOLÓGICO
+
+  ● Mapear áreas de inundação com dados pluviométricos, topográficos e hidrológicos;
+  ● Implementar sistemas de alerta precoce para áreas de maior risco;
+  ● Controlar ocupações em áreas alagáveis, várzeas e zonas de amortecimento natural;
+  ● Proteger e recuperar APPs hídricas, garantindo áreas de retenção natural de água;
+  ● Inserir critérios de risco de inundação no licenciamento urbanístico e ambiental;
+  ● Incentivar o uso de soluções baseadas na natureza, como jardins de chuva e pavimentos
+   permeáveis;
+  ● Estimular a adoção de telhados verdes e reservatórios pluviais em edificações urbanas;
+  ● Criar e manter um banco de dados georreferenciado sobre risco hidrológico;
+  ● Envolver comunidades locais em mutirões de limpeza de bueiros, canais e áreas de
+   drenagem;
+  ● Oferecer incentivos para projetos de requalificação urbana com foco em resiliência hídrica.
+
+Recomendações para áreas de risco a processos erosivos:
+  ● Realizar campanhas de conscientização ambiental sobre erosão e ocupação irregular;
+  ● Incluir temas de conservação do solo e uso sustentável no ensino básico e médio;
+  ● Manter atualizado o mapeamento de áreas de risco geotécnico e áreas suscetíveis à erosão
+   utilizando geotecnologias;
+  ● Regulamentar e proteger APPs nas margens de córregos e taludes;
+  ● Estimular a recuperação de áreas degradadas com envolvimento comunitário;
+  ● Conceder incentivos fiscais e subsídios para conservação de vegetação nativa;
+  ●   Implantar sistemas de monitoramento de movimentação de solo e erosão;
+  ● Integrar ações entre secretarias municipais, estaduais e órgãos federais;
+  ● Treinar servidores públicos para diagnóstico, prevenção e resposta a riscos erosivos;
+
+Recomendações para áreas de risco a processos de movimentos de massa:
+  ● Implementar um sistema de monitoramento geotécnico comunitário, com apoio técnico,
+   para observar indícios de movimentações (trincas, árvores inclinadas, som de estalos,
+   surgência de água, etc.);
+  ● Coibir o lançamento de águas servidas sobre o talude, com campanhas educativas e
+   fiscalização;
+  ● Indicar o redirecionamento seguro das águas pluviais longe das bordas de taludes;
+  ● Realizar campanhas educativas sobre riscos de escorregamentos e ocupações em encostas;
+  ● Fiscalizar e impedir ocupações em áreas de declive acentuado e instabilidade geotécnica;
+
+   47
+
+[pág. 53]
+SERVIÇO GEOLÓGICO DO BRASIL
+   CARTOGRAFIA DE RISCO GEOLÓGICO
+
+  ● Garantir que moradores removidos não retornem às áreas de risco, com vigilância e reforço
+   institucional;
+  ● Estabelecer plano de alerta e evacuação em caso de sinais de instabilidade;
+  ● Monitoramento sistemático do setor por vistorias, com verificação de alterações do quadro
+   de risco;
+  ● Fiscalizar e impedir novas construções ou ampliações no topo e base de taludes sem
+   avaliação geotécnica;
+  ● Manter a cobertura vegetal em encostas como forma natural de estabilização do solo;
+  ● Evitar cortes abruptos e aterros em terrenos inclinados sem acompanhamento técnico;
+  ● Capacitar agentes municipais para identificação de sinais de instabilidade em encostas;
+  ● Monitorar encostas com sensores e inspeções periódicas para detectar movimentações do
+   solo;
+  ● Fomentar pesquisas e levantamentos técnicos contínuos sobre áreas de risco em Goiânia.
+
+8 CONCLUSÕES
+
+O mapeamento de áreas de risco geológico realizado no município de Goiânia-GO permitiu a
+identificação de 120 setores com diferentes graus de risco a processos hidrológicos e geológicos,
+sendo 44 classificados como risco médio, 49 como risco alto e 27 como risco muito alto, com
+predominância dos processos de inundação, erosão de margem fluvial e deslizamentos. Os
+resultados evidenciam que a ocupação desordenada do território, aliada à ausência de políticas
+efetivas de ordenamento urbano e à implementação de intervenções inadequadas, têm
+favorecido a intensificação dos processos de instabilidade, principalmente em encostas, margens
+de drenagens e áreas sujeitas a inundações.
+A cidade de Goiânia possui uma malha hidrográfica expressiva, composta por diversos cursos
+d’água que desempenham papel fundamental na dinâmica ambiental e no escoamento pluvial.
+No entanto, a ocupação irregular de planícies aluvionares e áreas com alta suscetibilidade a
+inundações, somada à impermeabilização progressiva do solo urbano e à insuficiência de
+infraestrutura de drenagem, contribui de forma decisiva para a recorrência de eventos como
+inundações, enxurradas e erosões marginais.
+As erosões de margem fluvial destacam-se como um dos processos mais recorrentes e críticos,
+especialmente nas proximidades de córregos urbanos como o Cascavel, o Água Branca e o Meia
+Ponte. A substituição da vegetação ciliar por construções e a presença de intervenções ineficazes
+ou descontinuadas, como enrocamentos mal dimensionados ou bacias de contenção assoreadas,
+têm comprometido a estabilidade das margens, ampliando os danos às edificações e o risco à
+população residente.
+Nesse contexto, a gestão dos riscos geohidrológicos exige uma abordagem integrada e
+multidisciplinar, que envolva ações coordenadas entre o poder público, técnicos especialistas e
+a sociedade civil. É fundamental que sejam adotadas medidas estruturais e não estruturais,
+incluindo a implementação de sistemas de alerta precoce, a fiscalização efetiva do uso e
+
+   48
+
+[pág. 54]
+SERVIÇO GEOLÓGICO DO BRASIL
+   CARTOGRAFIA DE RISCO GEOLÓGICO
+
+ocupação do solo, a manutenção contínua das estruturas de contenção e drenagem, além de
+estratégias de educação ambiental voltadas à conscientização da população residente em áreas
+vulneráveis.
+Para que essas ações tenham continuidade e eficácia ao longo do tempo, é imprescindível a
+estruturação e o fortalecimento permanente dos órgãos de Proteção e Defesa Civil municipais.
+Uma Defesa Civil com quadro técnico capacitado, recursos estáveis e institucionalização sólida é
+essencial para assegurar a gestão adequada dos dados, o acompanhamento técnico dos setores
+mapeados e a preservação do histórico de informações sobre desastres e vulnerabilidades locais.
+A descontinuidade dessas ações, muitas vezes resultante de desestruturações administrativas,
+compromete a capacidade de resposta e a implementação de políticas públicas baseadas em
+evidências.
+O presente estudo oferece subsídios técnicos robustos para a formulação de políticas públicas
+voltadas à mitigação de riscos, ao planejamento urbano sustentável e à proteção da população
+frente a desastres naturais. A continuidade do monitoramento e a atualização periódica das
+informações cartográficas, associadas à atuação de uma Defesa Civil estruturada, são
+indispensáveis para garantir a eficácia das ações de prevenção e para promover a resiliência do
+município diante dos desafios impostos pela dinâmica geohidrológica local.
+
+9 CONTATO MUNICIPAL
+
+Prefeito: Sandro Mabel
+e-mail: gabinete.prefeito@goiania.go.gov.br / gabinete.goiania@gmail.com
+
+Coordenador Municipal de Proteção e Defesa Civil: Robledo Mendonça de Farias
+e-mail: cgpdc@goiania.go.gov.br
+
+   49
+
+[pág. 55]
+SERVIÇO GEOLÓGICO DO BRASIL
+   CARTOGRAFIA DE RISCO GEOLÓGICO
+
+   REFERÊNCIAS
+
+AGÊNCIA MUNICIPAL DO MEIO AMBIENTE – GOIÂNIA (Município). Mananciais. [Goiânia]:
+AMMA, [202-?]. Disponível em:
+https://www.goiania.go.gov.br/shtml/amma/mananciais.shtml. Acesso em: 22 out. 2024.
+AGÊNCIA NACIONAL DE ÁGUAS E SANEAMENTO BÁSICO (Brasil). Projeto Atlas pluviométrico e
+estudos de chuvas intensas. Brasília: ANA, [20--]. Disponível em:
+https://metadados.snirh.gov.br/geonetwork/srv/api/records/e3d79d53-f4ea-4b85-a2fc-
+8e5f578d62a0. Acesso em: 3 jun. 2025.
+ATLAS Digital de Desastres no Brasil: Dashboard. [20--]. Disponível em:
+https://atlasdigital.mdr.gov.br/paginas/graficos.xhtml. Acesso em: 02 jun. 2025.
+BRASIL. Ministério das Cidades. Instituto de Pesquisas Tecnológicas - IPT. Mapeamento de
+riscos em encostas e margem dos rios. Brasília: IPT, 2007. 176 p.
+BRASIL. Ministério das Cidades. Secretaria Nacional de Periferias. Departamento de Mitigação e
+Prevenção de Riscos. Periferia sem risco: guia para planos municipais de redução de riscos.
+Brasília: Ministério das Cidades, 2024, 68p. Disponível em:
+https://www.capacidades.gov.br/capaciteca/periferia-sem-risco-guia-para-planos-municipais-
+de-reducao-de-riscos/. Acesso em: 02 jun. 2025.
+BRASIL Escola. Goiânia. 2024. Disponível em:
+https://brasilescola.uol.com.br/brasil/goiania.htm#Resumo+sobre+Goi%C3%A2nia. Acesso em:
+09 out. 2024.
+BRASIL. Ministério da Integração e do Desenvolvimento Regional. Codificação Brasileira de
+Desastres - COBRADE. 2025. Disponível em: https://www.gov.br/mdr/pt-br/centrais-de-
+conteudo/publicacoes/protecao-e-defesa-civil-sedec/DOCU_cobrade2.pdf. Acesso em: 02 jun.
+2025.
+CNN Brasil. Chuvas fortes causam alagamentos em Goiânia: Defesa Civil aponta sobrecarga dos
+sistemas de drenagem. 28 out. 2024. Disponível em:
+https://www.cnnbrasil.com.br/nacional/forte-chuva-causa-grandes-alagamentos-em-goiania/.
+Acesso em: 28 mai. 2025.
+INSTITUTO BRASILEIRO DE GEOGRAFIA E ESTATÍSTICA - IBGE. Censo demográfico 1991: Goiânia
+(GO). Rio de Janeiro: IBGE, 1993. Disponível em: https://censos.ibge.gov.br/. Acesso em: 28
+maio 2025.
+INSTITUTO BRASILEIRO DE GEOGRAFIA E ESTATÍSTICA. Cidades-Goiás-Goiânia-Panorama. [S.l.]:
+IBGE, 2022. Disponível em: https://cidades.ibge.gov.br/brasil/go/goiania/panorama. Acesso
+em: 22 out. 2024.
+INMET – INSTITUTO NACIONAL DE METEOROLOGIA. Dados históricos – Goiânia (Estação
+83423). Brasília, 2025. Disponível em: https://portal.inmet.gov.br/dadoshistoricos. Acesso em:
+12 jun. 2025.
+LANA, J. C.; JESUS, D. de; ANTONELLI, T. Guia de procedimentos técnicos do Departamento de
+Gestão Territorial: setorização de áreas de risco geológico. Brasília: CPRM, 2021. v. 3.
+Disponível em: https://rigeo.sgb.gov.br/handle/doc/22262. Acesso em: 02 jun. 2025.
+
+   50
+
+[pág. 56]
+SERVIÇO GEOLÓGICO DO BRASIL
+   CARTOGRAFIA DE RISCO GEOLÓGICO
+
+LUIZ, G. C.; ROMÃO, P. A. (2019). Interação solo-atmosfera e processos de inundação e alagamento na
+cidade de Goiânia-GO. Revista Brasileira de Geografia Física, 12(5), 1891–1903.
+https://doi.org/10.26848/rbgf.v12.5.p1891-1903
+
+MACHADO, A. S.; DE PAULA, H. J. M.; RODRIGUES, H. S. M. C.; FARIA, K. M. S. Avaliação dos
+efeitos da impermeabilização do solo urbano na alta bacia do Córrego Cascavel – Goiânia/GO.
+In: ENCONTRO NACIONAL DE GEÓGRAFOS, 17., 2017, Porto Alegre. Anais [...]. Porto Alegre:
+AGB, 2017. Disponível em: https://ocs.ige.unicamp.br/ojs/sbgfa/article/view/2128 . Acesso em:
+28 maio 2025
+MELO, T.; PATRICK, A. Vídeo: motociclista desaparece após ser arrastado por enxurrada: corpo
+de bombeiros, que realiza buscas, informou que homem foi arrastado para o córrego. G1 Goiás,
+Goiânia, 07 jan. 2025. Disponível em:
+https://g1.globo.com/go/goias/noticia/2025/01/07/video-motociclista-desaparece-apos-ser-
+arrastado-por-enxurrada.ghtml. Acesso em: 2 jun. 2025.
+MOREIRA, P. A. G. Determinação de áreas impermeáveis por meio de ferramentas de
+geoprocessamento. 2021. 69 f. Dissertação (Mestrado em Engenharia Ambiental e Sanitária) -
+Universidade Federal de Goiás, Goiânia, 2021. Disponível em:
+http://repositorio.bc.ufg.br/tede/handle/tede/11635. Acesso em: 27 maio 2025.
+NARVÁEZ, L.; LAVELL, A.; ORTEGA, G. P. La gestión del riesgo de desastres: un enfoque basado
+en procesos. Lima: Coumunidad Andina, 2009. 106 p. Proyecto Apoyo a la Prevención de
+Desastres en la Comunidad Andina - Predecan. Disponível em:
+https://www.cac.int/sites/default/files/Comunidad_Andina._Gesti%C3%B3n_del_Riesgo_desas
+tres_un_enfoque_basado_en_procesos._2009.pdf. Acesso em: 02 jun. 2025.
+NASCIMENTO, M. A. L. S. Erosões urbanas em Goiânia. Boletim Goiano de Geografia, v. 14, n.
+1, p. 77-101, jan./dez. 1994.
+NASCIMENTO, D. T. F.; OLIVEIRA, I. J. de. Mapeamento do processo histórico de expansão
+urbana do município de Goiânia-GO. GEOgraphia, v. 17, n. 34, p. 141-167, 16 nov. 2015.
+Disponível em: https://periodicos.uff.br/geographia/article/view/13715/8915. Acesso em: 27
+mai. 2025.
+OLIVEIRA JÚNIOR, G. C. de; BARBOSA, W.; SILVA, M. L. da; CARNEIRO, D. T. S.; PAIVA, J. F.;
+CARDOSO, A. G. D. Observatório do mundo do trabalho: estudo de implantação: versão
+preliminar. Goiânia, IFG, 2013. Disponível em:
+http://www.ifg.edu.br/attachments/article/492/relatorio_implantacao_campus_goiania_oeste.
+pdf. Acesso em: 22 out. 2024.
+PINHO, D.; FERNANDES, R. L. G. Carta de suscetibilidade a movimentos gravitacionais de
+massa e inundação: município de Pouso Alegre, GO. Goiânia: CPRM, 2022. 1 mapa, color.
+Escala 1:70.000. Disponível em: https://rigeo.sgb.gov.br/handle/doc/22761. Acesso em: 22 out.
+2024.
+PREFEITURA MUNICIPAL DE GOIÂNIA. Secretaria Municipal de Infraestrutura Urbana. Plano
+Diretor de Drenagem Urbana de Goiânia – PDDU-GYN. Goiânia: Prefeitura Municipal, 2024.
+Disponível em: https://www.goiania.go.gov.br/arg/audiencias-publicas/audiencia-publica-no-
+04-2024-plano-de-drenagem/. Acesso em: 24 out. 2024.
+ROMERO, V.; FORMIGA, K. T. M.; MARCUZZO, F. F. N. Estudo hidromorfológico de bacia
+hidrográfica urbana em Goiânia/GO. Ciência e Natura, v. 39, n. 2, maio/ago. 2017. Disponível
+em: https://rigeo.sgb.gov.br/handle/doc/17706. Acesso em: 22 out. 2024.
+   51
+
+[pág. 57]
+SERVIÇO GEOLÓGICO DO BRASIL
+   CARTOGRAFIA DE RISCO GEOLÓGICO
+
+SANTOS, C. L.; VITAL, S. R. O.; GIRÃO, O.; SANTOS, J. L. Identificação de áreas susceptíveis a
+erosão na bacia hidrográfica do rio Jaguaribe, município de João Pessoa/PB. In: SIMPÓSIO
+NACIONAL DE GEOMORFOLOGIA, 12., 2018. Crato, CE. Anais [...]. Crato: UGB, 2018. Disponível
+em: https://www.sinageo.org.br/2018/trabalhos/10/10-548-2133.html. Acesso em: 02 jun.
+2025.
+SANTOS, R. M. M. dos. Caracterização geotécnica e análise do processo evolutivo das erosões
+no município de Goiânia. 120 p. Dissertação (Mestrado em Geotecnia) - Faculdade de
+Tecnologia, Universidade de Brasília, Brasília, 1997. Disponível em:
+https://rigeo.sgb.gov.br/handle/doc/15403. Acesso em: 22 out. 2024.
+SILVA, C. A. de O. E. Revitalização e preservação do patrimônio arquitetônico e urbanístico do
+centro de Goiânia. 213p. Dissertação (Mestrado em Ciências Humanas) – Instituto Goiano de
+Pré-História e Antropologia, Pontifícia Universidade Católica de Goiânia, Goiânia, 2006.
+Disponível em: http://tede2.pucgoias.edu.br:8080/handle/tede/2306. Acesso em: 22 out. 2024.
+UNIDET STATES AIR FORCE. Projeto AF 63- 32: fotografia aérea n 3850. [Rio de Janeiro]: DSG,
+1964/1965. Escala. 1:60.000.
+
+   52

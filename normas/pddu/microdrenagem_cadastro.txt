@@ -1,0 +1,1763 @@
+PDDU-GYN, Microdrenagem: cadastro por bacia
+Fonte: DOCUMENTOS FINAIS
+Data: 2024
+SITUAÇÃO: ESTUDO TÉCNICO, NÃO É NORMA. Produto do Convênio nº 001/2023 (SEINFRA/UFG, com FUNAPE, FMSB e AR). Até 24/09/2026
+o Conselho Municipal de Saneamento Básico não havia deliberado e não havia lei que aprovasse o PDDU: [CONFERIR] se mudou.
+Não crie exigência com base nele; a norma vigente é a Lei Municipal nº 9.511/2014 (ver normas/pddu/_indice.txt).
+====================================================================================================
+
+[pág. 1]
+1
+
+   PREFEITURA MUNICIPAL DE GOIÂNIA
+   SECRETARIA MUNICIPAL DE INFRAESTRUTURA URBANA
+   PLANO DIRETOR DE DRENAGEM URBANA DE GOIÂNIA
+
+PLANO DIRETOR DE DRENAGEM URBANA DE GOIÂNIA – PDDU GYN
+
+   MICRODRENAGEM
+
+   GOIÂNIA
+   2024
+
+[pág. 2]
+2
+
+   PLANO DIRETOR DE DRENAGEM URBANA DE GOIÂNIA
+
+PREFEITO DE GOIÂNIA
+Rogerio Oliveira da Cruz
+
+SECRETÁRIO MUNICIPAL DE GOVERNO
+Jovair de Oliveira Arantes
+
+SECRETÁRIO MUNICIPAL DE INFRAESTRUTURA URBANA - SEINFRA
+Denes Pereira Alvez
+
+PRESIDENTE DA AGÊNCIA DE REGULAÇÃO - AR
+Hudson Rodrigues Novais
+
+COORDENAÇÃO - PREFEITURA DE GOIÂNIA
+
+Alexandre Garcês de Araújo
+Secretário Executivo da Secretaria de Infraestrutura Urbana - SEINFRA
+
+Karla Kristina Silva Cavalcante Bernardo
+Diretora da Agência de Regulação de Goiânia - AR
+
+[pág. 3]
+3
+
+CONSELHO MUNICIPAL DE SANEAMENTO BÁSICO - CMSB
+
+Hudson Rodrigues Novais - Titular
+Augusto Fernandes Carvalho - Suplente
+Agência de Regulação de Goiânia - AR
+
+Denes Pereira Alves - Titular
+Saulo Garcês de Araújo - Suplente
+Secretaria Municipal de Infraestrutura Urbana – SEINFRA
+
+Francisco das Chagas Magalhães Sobrinho - Titular
+Patrícia Guimarães de Queiroz - Suplente
+Secretaria Municipal de Planejamento Urbano e Habitação - SEPLANH
+
+Guilherme Martins de Araújo - Titular
+Nadim Neme Neto - Suplente
+Agência Municipal do Meio Ambiente – AMMA
+
+Juliana Brasiel da Silva - Titular
+Camilla Benevides Freitas - Suplente
+Secretaria Municipal de Saúde - SMS
+
+Amanda Rityelly Gomes Arruda Silva - Titular
+Iracema Nogueira de Souza Neta - Suplente
+Secretaria Municipal de Governo
+
+Diogo de Sá Rodrigues - Titular
+Márcia Daniela Alves de Souza Neris - Suplente
+Secretaria Municipal de Finanças - SEFIN
+
+Vereadora Sabrina Garcez Henrique Silva - Titular
+Vereador João Ferreira Guimarães - Suplente
+Poder Legislativo Municipal
+
+Karla Emmanuela Ribeiro Hora - Titular
+Eraldo Henriques de Carvalho - Suplente
+Universidade Federal de Goiás – UFG
+
+Gisele Carneiro da Silva Teixeira - Titular
+Universidade Estadual de Goiás – UEG
+
+Marlon André Capanema - Titular
+Rosana Gonçalves Barros - Suplente
+Instituto Federal de Educação, Ciência e Tecnologia de Goiás – IFG
+
+Áquila Silva Levindo - Titular
+Roberto Viana Filho - Suplente
+Conselho Regional de Engenharia e Agronomia de Goiás – CREA/GO
+
+[pág. 4]
+4
+
+EQUIPE TÉCNICA FUNAPE/UFG
+
+Professores
+Elaine Reis – Aerofotogrametria
+(Instituto Federal de Educação, Ciência e Tecnologia de Goiás – IFG)
+
+Hugo José Ribeiro – Levantamento de campo e processamento de dados
+(Universidade Federal de Goiás – UFG)
+
+João Cortes – Coordenador de topografia
+(Instituto Federal de Educação, Ciência e Tecnologia de Goiás – IFG)
+
+Juliana Dorn Nobrega – Modelagem Hidráulica
+(Universidade Federal de Goiás – UFG)
+
+Jussanã Milograna – Análise da drenagem e medidas compensatórias
+(Instituto Federal de Educação, Ciência e Tecnologia de Goiás – IFG)
+
+Karla Maria – Análises e prognósticos dos processos erosivos
+(Universidade Federal de Goiás – UFG)
+
+Klebber Teodomiro Martins Formiga - Coordenador Geral do PDDU-GYN
+(Universidade Federal de Goiás – UFG)
+
+Lutiana Casaroli – Coordenadora de comunicação e mobilização social
+(Universidade Federal de Goiás – UFG)
+
+Maurício Sales – Análises e prognósticos dos processos erosivos
+(Universidade Federal de Goiás – UFG)
+
+Natã Silva – Designer
+(Universidade Federal de Goiás – UFG)
+
+Noely Ribeiro – Coordenadora de cadastro de microdrenagem
+(Universidade Federal de Goiás – UFG)
+
+Nilson Clementino Ferreira – Coordenador de levantamento de campo e
+processamento de dados
+(Universidade Federal de Goiás – UFG)
+
+Raviel Eurico Basso - Coordenador de modelagem hidrológica e
+hidráulica
+(Universidade Federal de Goiás – UFG)
+
+Thiago Augusto Mendes – Coordenador de meio ambiente, processos
+erosivos e qualidade da água
+(Instituto Federal de Educação, Ciência e Tecnologia de Goiás – IFG)
+
+[pág. 5]
+5
+
+Raviel Eurico Basso – Vice-coordenador de Modelagem Hidrológica e
+Hidráulica
+(Universidade Federal de Goiás – UFG)
+
+Versanna Carvalho – Jornalista
+(Universidade Federal de Goiás – UFG)
+
+Wellington Nunes – Levantamento de campo e processamento de dados
+(Universidade Federal de Goiás – UFG)
+
+Bolsistas
+
+Ana Paula Camargo de Vicente – Análise de Custos
+(Universidade Federal de Goiás – UFG)
+
+Andriane de Melo Rodrigues – Levantamento de campo e processamento
+de dados
+(Universidade Federal de Goiás – UFG)
+
+Caio Rabelo – Relações públicas
+(Universidade Federal de Goiás – UFG)
+
+Elizeo Miguel Hamu Dias – Webdesigner
+(Universidade Federal de Goiás – UFG)
+
+Guilherme da Cruz dos Reis – Batimetria
+(Universidade Federal de Goiás – UFG)
+
+Gustavo Rodrigues de Oliveira Abreu – Alagamento e erosões
+(Universidade Federal de Goiás – UFG)
+
+Kamila Almeida dos Santos – Modelagem hidrológica
+(Universidade Federal de Goiás – UFG)
+
+Pedro Augusto Gonzaga – Impacto nos sistemas de drenagem e
+levantamento/diagnostico dos pontos erosivos
+(Universidade Federal de Goiás – UFG)
+
+Tatiane Souza Rodrigues Pereira – Levantamento de campo e
+processamento de dados
+(Universidade Federal de Goiás – UFG)
+
+Tomás da Rosa Simões – Batimetria
+(Universidade Federal de Goiás – UFG)
+
+Thiago Pires de Carvalho – Análises especiais
+(Universidade Federal de Goiás – UFG)
+
+Estagiários
+
+[pág. 6]
+6
+
+Ana Carolinne Cesário Reis – Levantamento de campo e processamento
+de dados
+(Universidade Federal de Goiás – UFG)
+
+Ana Clara Pereira da Silva – Levantamento de campo e processamento
+de dados
+(Instituto Federal de Educação, Ciência e Tecnologia de Goiás – IFG)
+
+Ana Lívia Gonçalves de Paula Silva – Levantamento de campo e
+processamento de dados
+(Universidade Federal de Goiás – UFG)
+
+Ana Paula Neves Santos – Levantamento de campo e processamento de
+dados
+(Universidade Federal de Goiás – UFG)
+
+Bruna Araújo Cardoso – Levantamento de campo e processamento de
+dados
+(Universidade Federal de Goiás – UFG)
+
+Bruna Ferreira Gomes – Levantamento de campo e processamento de
+dados
+(Universidade Federal de Goiás – UFG
+
+Caio Lopes Rabelo – Levantamento de campo e processamento de dados
+(Universidade Federal de Goiás – UFG)
+
+Cristiana Ribeiro Argenta – Levantamento de campo e processamento de
+dados
+(Universidade Federal de Goiás – UFG)
+
+Dalcino Humberto das Dores Junior Silva – Levantamento de campo e
+processamento de dados
+(Instituto Federal de Educação, Ciência e Tecnologia de Goiás – IFG)
+
+Ezron de Andrade Vieira– Levantamento de campo e processamento de
+dados
+(Instituto Federal de Educação, Ciência e Tecnologia de Goiás – IFG)
+
+Fabiane Rebelo - Comunicação
+(Universidade Federal de Goiás – UFG)
+
+Felipe Queiroz de Mello Andrade – Levantamento de campo e
+processamento de dados
+(Universidade Federal de Goiás – UFG)
+
+Gabriela Alves e Castro – Levantamento de campo e processamento de
+dados
+
+[pág. 7]
+7
+
+(Instituto Federal de Educação, Ciência e Tecnologia de Goiás – IFG)
+
+Gabriela Souza de Oliveira – Relações pública
+(Universidade Federal de Goiás – UFG)
+
+Iara Daniel Matias Damascena   –   Levantamento   de   campo   e
+processamento de dados
+(Universidade Federal de Goiás – UFG)
+
+Isadora de Farias Guimarães – Relações pública
+(Universidade Federal de Goiás – UFG)
+
+Ismael Torres Guedes – Levantamento de campo e processamento de
+dados
+(Universidade Federal de Goiás – UFG)
+
+Iulliane Garcia – Levantamento de campo e processamento de dados
+(Instituto Federal de Educação, Ciência e Tecnologia de Goiás – IFG)
+
+João Pedro Caetano Borges – Levantamento de campo e processamento
+de dados
+(Universidade Federal de Goiás – UFG)
+
+Josael Neves Mariano – Levantamento de campo e processamento de
+dados
+(Instituto Federal de Educação, Ciência e Tecnologia de Goiás – IFG)
+
+Julliana Gomes Martins – Levantamento de campo e processamento de
+dados
+(Universidade Federal de Goiás – UFG)
+
+Kamila Marçal Silva – Relações pública
+(Universidade Federal de Goiás – UFG)
+
+Larissa Rodrigues Pereira – Levantamento de campo e processamento de
+dados
+(Universidade Federal de Goiás – UFG)
+
+Laudier Lopes Abreu – Levantamento de campo e processamento de
+dados
+(Instituto Federal de Educação, Ciência e Tecnologia de Goiás – IFG)
+
+Leonardo Ribeiro Ferreira – Legislação
+(Universidade de Brasília – UNB)
+
+Leticia Longanezi Bento – Levantamento de campo e processamento de
+dados
+(Universidade Federal de Goiás – UFG)
+
+[pág. 8]
+8
+
+Misma Marques Martins – Levantamento de campo e processamento de
+dados
+(Instituto Federal de Educação, Ciência e Tecnologia de Goiás – IFG)
+
+Mel Martins Vaz – Levantamento de campo e processamento de dados
+(Universidade Federal de Goiás – UFG)
+
+Natasha de Lima Dias Conceição – Levantamento de campo e
+processamento de dados
+(Universidade Federal de Goiás – UFG)
+
+Nayza Pereira dos Santos – Levantamento de campo e processamento
+de dados
+(Instituto Federal de Educação, Ciência e Tecnologia de Goiás – IFG)
+
+Nicolle Silva Oliveira – Levantamento de campo e processamento de
+dados
+(Universidade Federal de Goiás – UFG)
+
+Pedro Lucas Cidade de Figueiredo - Comunicação
+(Universidade Federal de Goiás – UFG)
+
+Pollyana Evangelista Silva – Levantamento de campo e processamento
+de dados
+(Universidade Federal de Goiás – UFG)
+
+Rosana Silva de Jesus – Levantamento de campo e processamento de
+dados
+(Instituto Federal de Educação, Ciência e Tecnologia de Goiás – IFG)
+
+Sarah Caetano dos Santos – Levantamento de campo e processamento
+de dados
+(Universidade Federal de Goiás – UFG)
+
+Vitória Soares Pereira – Levantamento de campo e processamento de
+dados
+(Universidade Federal de Goiás – UFG)
+
+Wellington Batista de Abreu – Levantamento de campo e processamento
+de dados
+(Universidade Federal de Goiás – UFG)
+
+Yasmin Cavalcante da Silva – Levantamento de campo e processamento
+de dados
+(Universidade Federal de Goiás – UFG)
+
+   LISTA DE ILUSTRAÇÕES
+
+[pág. 9]
+9
+
+Figura 1 - Posicionamento geográfico do mapa digitalizado da microdrenagem, com a
+referência do MUBDG. ............................................................................................. 15
+Figura 2 – Posicionamento da rede de microdrenagem sobre a ortofoto digital de 2016.
+................................................................................................................................. 16
+Figura 3 - Articulação de mapas de microdrenagem da bacia hidrográfica do Alto
+Anicuns. ................................................................................................................... 18
+Figura 4 - Mapas de microdrenagem geograficamente posicionados na bacia
+hidrográfica do Baixo Anicuns. ................................................................................. 19
+Figura 5- Articulação de mapas de microdrenagem da bacia hidrográfica do Baixo
+Meia Ponte. .............................................................................................................. 20
+Figura 6 - Articulação de mapas de microdrenagem da bacia hidrográfica do córrego
+Barreiro. ................................................................................................................... 21
+Figura 7 - Articulação de mapas de microdrenagem da bacia hidrográfica do ribeirão
+Capivara. ................................................................................................................. 22
+Figura 8 - Mapas de microdrenagem geograficamente posicionados. ...................... 23
+Figura 9 - Articulação de mapas de microdrenagem da bacia hidrográfica do ribeirão
+Caveiras. .................................................................................................................. 24
+Figura 10 - Articulação de mapas de microdrenagem da bacia hidrográfica do ribeirão
+João Leite. ............................................................................................................... 25
+Figura 11- Articulação de mapas de microdrenagem da bacia hidrográfica do córrego
+Lajeado. ................................................................................................................... 26
+Figura 12 - Articulação de mapas de microdrenagem da bacia hidrográfica do córrego
+Macambira. .............................................................................................................. 27
+Figura 13 - Articulação de mapas de microdrenagem da bacia hidrográfica do córrego
+Taquaral. .................................................................................................................. 28
+Figura 14 - Articulação de mapas de microdrenagem da bacia hidrográfica do rio
+Dourados. ................................................................................................................ 29
+Figura 15 - Articulação de mapas de microdrenagem da bacia hidrográfica do córrego
+Samambaia. ............................................................................................................. 30
+Figura 16 - Articulação de mapas de microdrenagem da bacia hidrográfica do rórrego
+São Domingos. ........................................................................................................ 31
+Figura 17 - Porção urbanizada da bacia hidrográfica do Baixo Anicuns. .................. 33
+
+[pág. 10]
+10
+
+Figura 18 - Distribuição espacial dos dutos da rede de microdrenagem e o potencial
+de acumulação hídrica da bacia hidrográfica do Baixo Anicuns. .............................. 34
+Figura 19 - Distribuição espacial dos dutos da rede de microdrenagem e os
+comprimentos de rampa da bacia hidrográfica do Baixo Anicuns............................. 35
+Figura 20 - Distribuição das estruturas de lançamento da bacia hidrográfica do Baixo
+Anicuns. ................................................................................................................... 36
+Figura 21 - Porção urbanizada da bacia hidrográfica do Córrego Cascavel. ............ 37
+Figura 22 - Distribuição espacial dos dutos da rede de microdrenagem e o potencial
+de acumulação hídrica da bacia hidrográfica do Córrego Cascavel. ........................ 38
+Figura 23 - Distribuição espacial dos dutos da rede de microdrenagem e os
+comprimentos de rampa da bacia hidrográfica do Córrego Cascavel. ...................... 39
+Figura 24 - Distribuição das estruturas de lançamento da bacia hidrográfica do
+Córrego Cascavel. ................................................................................................... 40
+Figura 25 - Porção urbanizada da bacia hidrográfica do Médio Anicuns. ................. 41
+Figura 26 - Distribuição espacial dos dutos da rede de microdrenagem e o potencial
+de acumulação hídrica da bacia hidrográfica do Médio Anicuns. ............................. 42
+Figura 27 - Distribuição espacial dos dutos da rede de microdrenagem e os
+comprimentos de rampa da bacia hidrográfica do Médio Anicuns. ........................... 43
+Figura 28 - Distribuição das estruturas de lançamento da bacia hidrográfica do Médio
+Anicuns. ................................................................................................................... 44
+Figura 29 - Porção urbanizada da bacia hidrográfica do Alto Anicuns. ..................... 45
+Figura 30 - Distribuição espacial dos dutos da rede de microdrenagem e o potencial
+de acumulação hídrica da bacia hidrográfica do Alto Anicuns. ................................. 46
+Figura 31 - Distribuição espacial dos dutos da rede de microdrenagem e os
+comprimentos de rampa da bacia hidrográfica do Alto Anicuns. .............................. 47
+Figura 32 - Distribuição das estruturas de lançamento da bacia hidrográfica do Alto
+Anicuns. ................................................................................................................... 48
+Figura 33 - Porção urbanizada da bacia hidrográfica do rio Dourados. .................... 49
+Figura 34 - Distribuição espacial dos dutos da rede de microdrenagem e o potencial
+de acumulação hídrica da bacia hidrográfica do rio Dourados. ................................ 50
+Figura 35 - Distribuição espacial dos dutos da rede de microdrenagem e os
+comprimentos de rampa da bacia hidrográfica do rio Dourados. .............................. 51
+
+[pág. 11]
+11
+
+Figura 36 - Distribuição das estruturas de lançamento da bacia hidrográfica do rio
+Dourados. ................................................................................................................ 52
+Figura 37 - Porção urbanizada da bacia hidrográfica do ribeirão Caveiras............... 53
+Figura 38 - Distribuição espacial dos dutos da rede de microdrenagem e o potencial
+de acumulação hídrica da bacia hidrográfica do ribeirão Caveiras. .......................... 54
+Figura 39 - Distribuição espacial dos dutos da rede de microdrenagem e os
+comprimentos de rampa da bacia hidrográfica do ribeirão Caveiras. ....................... 55
+Figura 40 - Distribuição das estruturas de lançamento da bacia hidrográfica do ribeirão
+Caveiras. .................................................................................................................. 56
+Figura 41 - Porção urbanizada da bacia hidrográfica do córrego São Domingos. .... 57
+Figura 42 - Distribuição espacial dos dutos da rede de microdrenagem e o potencial
+de acumulação hídrica da bacia hidrográfica do córrego São Domingos. ................ 58
+Figura 43 - Distribuição espacial dos dutos da rede de microdrenagem e os
+comprimentos de rampa da bacia hidrográfica do córrego São Domingos. .............. 59
+Figura 44 - Distribuição das estruturas de lançamento da bacia hidrográfica do córrego
+São Domingos. ........................................................................................................ 60
+Figura 45 - Porção urbanizada da bacia hidrográfica do córrego Capivara. ............. 61
+Figura 46 - Distribuição espacial dos dutos da rede de microdrenagem e o potencial
+de acumulação hídrica da bacia hidrográfica do córrego Capivara. ......................... 62
+Figura 47 - Distribuição espacial dos dutos da rede de microdrenagem e os
+comprimentos de rampa da bacia hidrográfica do córrego Capivara. ....................... 63
+Figura 48 - Distribuição das estruturas de lançamento da bacia hidrográfica do córrego
+Capivara. ................................................................................................................. 64
+Figura 49 - Porção urbanizada da bacia hidrográfica do córrego Samambaia. ........ 65
+Figura 50 - Distribuição espacial dos dutos da rede de microdrenagem e o potencial
+de acumulação hídrica da bacia hidrográfica do córrego Samambaia. ..................... 66
+Figura 51 - Distribuição espacial dos dutos da rede de microdrenagem e os
+comprimentos de rampa da bacia hidrográfica do córrego Samambaia. .................. 67
+Figura 52 - Distribuição das estruturas de lançamento da bacia hidrográfica do córrego
+Samambaia. ............................................................................................................. 68
+Figura 53 - Porção urbanizada da bacia hidrográfica do ribeirão João Leite. ........... 69
+Figura 54 - Distribuição espacial dos dutos da rede de microdrenagem e o potencial
+de acumulação hídrica da bacia hidrográfica do ribeirão João Leite. ....................... 70
+
+[pág. 12]
+12
+
+Figura 55 - Distribuição espacial dos dutos da rede de microdrenagem e os
+comprimentos de rampa da bacia hidrográfica do ribeirão João Leite. ..................... 71
+Figura 56 - Distribuição das estruturas de lançamento da bacia hidrográfica do ribeirão
+João Leite. ............................................................................................................... 72
+Figura 57 - Porção urbanizada da bacia hidrográfica do Baixo Meia Ponte.............. 73
+Figura 58 - Distribuição espacial dos dutos da rede de microdrenagem e o potencial
+de acumulação hídrica da bacia hidrográfica do Baixo Meia Ponte. ......................... 74
+Figura 59 - Distribuição espacial dos dutos da rede de microdrenagem e os
+comprimentos de rampa da bacia hidrográfica do Baixo Meia Ponte. ...................... 75
+Figura 60 - Distribuição das estruturas de lançamento da bacia hidrográfica do Baixo
+Meia Ponte. .............................................................................................................. 76
+Figura 61 - Porção urbanizada da bacia hidrográfica do córrego Lajeado. ............... 77
+Figura 62 - Distribuição espacial dos dutos da rede de microdrenagem e o potencial
+de acumulação hídrica da bacia hidrográfica do córrego Lajeado. ........................... 78
+Figura 63 - Distribuição espacial dos dutos da rede de microdrenagem e os
+comprimentos de rampa da bacia hidrográfica do córrego Lajeado. ........................ 79
+Figura 64 - Distribuição das estruturas de lançamento da bacia hidrográfica do córrego
+Lajeado. ................................................................................................................... 80
+Figura 65 - Porção urbanizada da bacia hidrográfica do córrego Barreiro. ............... 81
+Figura 66 - Distribuição espacial dos dutos da rede de microdrenagem e o potencial
+de acumulação hídrica da bacia hidrográfica do córrego Barreiro. ........................... 82
+Figura 67 - Distribuição espacial dos dutos da rede de microdrenagem e os
+comprimentos de rampa da bacia hidrográfica do córrego Barreiro. ........................ 83
+Figura 68 - Distribuição das estruturas de lançamento da bacia hidrográfica do córrego
+Barreiro. ................................................................................................................... 84
+
+[pág. 13]
+13
+
+   SUMÁRIO
+
+1   INTRODUÇÃO ........................................................................................ 14
+2   BASE   METODOLOGICA   DO   CADASTRO   DA   REDE   DE
+   MICRODRENAGEM ................................................................................ 15
+3   MICRODRENAGEM ................................................................................ 32
+3.1   BAIXO ANICUNS (CÓRREGO BOTAFOGO) .......................................... 32
+3.2   CÓRREGO CASCAVEL .......................................................................... 37
+3.3   MÉDIO ANICUNS (CÓRREGOS MACAMBIRA E TAQUARAL) .............. 41
+3.4   ALTO ANICUNS (CÓRREGOS SALINAS, QUEBRA-ANZOL, SAMAMBAIA
+   E CRUZEIRO) ......................................................................................... 45
+3.5   RIO DOURADOS ..................................................................................... 49
+3.6   RIBEIRÃO CAVEIRAS ............................................................................. 53
+3.7   CÓRREGO SÃO DOMINGOS ................................................................. 57
+3.8   CÓRREGO CAPIVARA ........................................................................... 61
+3.9   CÓRREGO SAMAMBAIA ........................................................................ 65
+3.10   RIBEIRÃO JOÃO LEITE .......................................................................... 69
+3.11   BAIXO MEIA PONTE ............................................................................... 73
+3.12   CÓRREGO LAJEADO ............................................................................. 77
+3.13   CÓRREGO BARREIRO ........................................................................... 81
+4   MICRODRENAGEM GEORREFERENCIADA ......................................... 86
+5   CONSIDERAÇÕES FINAIS ..................................................................... 87
+
+[pág. 14]
+14
+
+1   INTRODUÇÃO
+
+   O presente documento é um relatório do levantamento e cadastro da rede de
+microdrenagem do município de Goiânia e atende ao item 8.2 do Termo de
+Referência. Este relatório tem como objetivo principal apresentar a metodologia
+empregada para a digitalização, georreferenciamento e vetorização dos dados da
+rede de microdrenagem, bem como os resultados obtidos, contribuindo para a
+construção de um banco de dados georreferenciado completo e consistente para a
+gestão urbana.
+
+[pág. 15]
+15
+
+2   BASE METODOLOGICA DO CADASTRO DA REDE DE MICRODRENAGEM
+
+   Para o cadastramento da rede de microdrenagem de Goiânia foram utilizados
+os mapas analógicos disponíveis na Secretaria de Infraestrutura da Prefeitura
+Municipal de Goiânia, além de um arquivo digital em formato DWG com parte da rede
+microdrenagem de Goiânia.
+
+   Os mapas analógicos foram digitalizados matricialmente por scanner, a
+imagem de cada um dos mapas foi geograficamente posicionada, utilizando-se como
+referência o Mapeamento Urbano Básico Digital de Goiânia (MUBDG), conforme se
+pode observar na Figura 1.
+
+   Figura 1 - Posicionamento geográfico do mapa digitalizado da microdrenagem, com a
+   referência do MUBDG.
+
+   Para o posicionamento de cada um dos mapas, foi necessária uma média de
+100 pontos de controle, bem distribuídos em cada um dos mapas, haja vista que os
+mapas em papel estavam dobrados, e com várias rupturas no papel dos mesmos, o
+que resultava em imagens geometricamente distorcidas. No entanto, foi possível o
+posicionamento de todos os mapas.
+
+[pág. 16]
+16
+
+   De posse de todos os mapas geograficamente referenciados, deu-se início ao
+processo de vetorização dos elementos que integram a microdrenagem (bocas de
+lobo, poços de visita, dutos e estruturas de lançamento.
+
+   O processo de vetorização foi realizado no programa de informação geográfica
+QGIS, utilizando os mapas digitalizados e georreferenciados. Para a vetorização foi
+utilizada também a ortofoto digital de Goiânia, elaborada em 2016, com resolução
+espacial de 10 cm. A ortofoto foi utilizada principalmente para o posicionamento
+preciso das bocas de lobo, uma vez que esses elementos foram desenhados a mão
+sobre os mapas analógicos, onde não constam o mapeamento de calçadas, guias e
+sarjetas (Figura 2).
+
+   Figura 2 – Posicionamento da rede de microdrenagem sobre a ortofoto digital de 2016.
+
+   Durante a vetorização da rede de microdrenagem são considerados os
+elementos de topologia de redes, então os dutos são vetorizados considerando o
+sentido de fluxo hídrico. Da mesma forma, todas as linhas que representam dos dutos
+são conectadas umas as outras e também são conectadas nas bocas de lobo e poços
+de visita.
+
+   Como atributos, os dutos possuem Material (tipo texto), Diâmetro (tipo número
+real), Profundidade no Início do Duto (tipo número real), e Comprimento em metros
+(tipo número real). Os dados para esses atributos estavam disponíveis nos mapas
+
+[pág. 17]
+17
+
+analógicos e/ou em croquis que acompanham o acervo de mapas da Secretaria de
+Infraestrutura de Goiânia.
+
+   No caso das bocas de lobo, a representação ocorre por feição pontual e os
+atributos são: Quantidade de Bocas de Lobo (tipo número inteiro), Grelha [Sim ou Não]
+(tipo texto), Combinada [Sim ou Não] (tipo texto) e Estado de Conservação (tipo texto).
+
+   No caso dos poços de visita, a representação ocorre por feição pontual e os
+atributos são: Sigla (tipo número inteiro) e Estado de Conservação (tipo texto).
+
+   No caso das estruturas de lançamento, a representação também ocorre por
+feição pontual e os atributos são: Sigla (tipo número inteiro) e Corpo Hídrico (tipo
+texto).
+
+   Todos os elementos da rede de microdrenagem possuem um atributo chamado
+Observações (tipo texto), que é utilizando para inserção de mais informações
+relevantes que não estejam contempladas nos atributos anteriormente descritos.
+
+   Para o cadastramento da rede de microdrenagem da bacia hidrográfica do Alto
+Anicuns, foram utilizados os mapas analógicos disponíveis na Secretaria de
+Infraestrutura da Prefeitura Municipal de Goiânia. A bacia hidrográfica do Alto Anicuns
+é coberta por um conjunto de 13 mapas, conforme se pode observar na Figura 3.
+
+[pág. 18]
+18
+
+ Figura 3 - Articulação de mapas de microdrenagem da bacia hidrográfica do Alto Anicuns.
+
+   Para o cadastramento da rede de microdrenagem da bacia hidrográfica do
+Baixo Anicuns, foram utilizados os mapas analógicos disponíveis na Secretaria de
+Infraestrutura da Prefeitura Municipal de Goiânia. A bacia hidrográfica do Baixo
+Anicuns é coberta por um conjunto de 36 mapas, conforme se pode observar na figura
+4.
+
+[pág. 19]
+19
+
+Figura 4 - Mapas de microdrenagem geograficamente posicionados na bacia hidrográfica do
+   Baixo Anicuns.
+
+   Para o cadastramento da rede de microdrenagem da bacia hidrográfica do
+Baixo Meia Ponte, foram utilizados os mapas analógicos disponíveis na Secretaria de
+Infraestrutura da Prefeitura Municipal de Goiânia. A bacia hidrográfica do Baixo Meia
+Ponte é coberta por um conjunto de 30 mapas, conforme se pode observar na Figura
+5.
+
+[pág. 20]
+20
+
+   Figura 5- Articulação de mapas de microdrenagem da bacia hidrográfica do Baixo Meia
+   Ponte.
+
+   Para o cadastramento da rede de microdrenagem da bacia hidrográfica do
+Córrego Barreiro, foram utilizados os mapas analógicos disponíveis na Secretaria de
+Infraestrutura da Prefeitura Municipal de Goiânia. A bacia hidrográfica do Córrego
+Barreiro é coberta por um conjunto de 19 mapas, conforme se pode observar na Figura
+6.
+
+[pág. 21]
+21
+
+   Figura 6 - Articulação de mapas de microdrenagem da bacia hidrográfica do córrego
+   Barreiro.
+
+   Para o cadastramento da rede de microdrenagem da bacia hidrográfica do
+Ribeirão Capivara, foram utilizados os mapas analógicos disponíveis na Secretaria de
+Infraestrutura da Prefeitura Municipal de Goiânia. A bacia hidrográfica do Ribeirão
+Capivara é coberta por um conjunto de 6 mapas, onde estão as áreas urbanizadas da
+bacia hidrográfica, conforme se pode observar na Figura 7.
+
+[pág. 22]
+22
+
+   Figura 7 - Articulação de mapas de microdrenagem da bacia hidrográfica do ribeirão
+   Capivara.
+
+   Para o cadastramento da rede de microdrenagem da bacia hidrográfica do
+córrego Cascavel, foram utilizados os mapas analógicos disponíveis na Secretaria de
+Infraestrutura da Prefeitura Municipal de Goiânia. A bacia hidrográfica do córrego do
+Cascavel é coberta por um conjunto de 31 mapas, conforme se pode observar na
+Figura 8.
+
+[pág. 23]
+23
+
+   Figura 8 - Mapas de microdrenagem geograficamente posicionados.
+
+   Para o cadastramento da rede de microdrenagem da bacia hidrográfica do
+ribeirão Caveiras, foram utilizados os mapas analógicos disponíveis na Secretaria de
+Infraestrutura da Prefeitura Municipal de Goiânia. A bacia hidrográfica do ribeirão
+Caveira é coberta por um conjunto de 35 mapas, conforme se pode observar na Figura
+9.
+
+[pág. 24]
+24
+
+   Figura 9 - Articulação de mapas de microdrenagem da bacia hidrográfica do ribeirão
+   Caveiras.
+
+   Para o cadastramento da rede de microdrenagem da bacia hidrográfica do
+Ribeirão João Leite, foram utilizados os mapas analógicos disponíveis na Secretaria
+de Infraestrutura da Prefeitura Municipal de Goiânia. A bacia hidrográfica do Ribeirão
+João Leite é coberta por um conjunto de 23 mapas, conforme se pode observar na
+Figura 10.
+
+[pág. 25]
+25
+
+Figura 10 - Articulação de mapas de microdrenagem da bacia hidrográfica do ribeirão João
+   Leite.
+
+   Para o cadastramento da rede de microdrenagem da bacia hidrográfica do
+Córrego Lajeado, foram utilizados os mapas analógicos disponíveis na Secretaria de
+Infraestrutura da Prefeitura Municipal de Goiânia. A bacia hidrográfica do Córrego
+Lajeado é coberta por um conjunto de 6 mapas, conforme se pode observar na Figura
+11.
+
+[pág. 26]
+26
+
+   Figura 11- Articulação de mapas de microdrenagem da bacia hidrográfica do córrego
+   Lajeado.
+
+   Para o cadastramento da rede de microdrenagem da bacia hidrográfica do
+córrego Macambira, foram utilizados os mapas analógicos disponíveis na Secretaria
+de Infraestrutura da Prefeitura Municipal de Goiânia. A bacia hidrográfica do córrego
+do Macambira é coberta por um conjunto de 19 mapas, conforme se pode observar
+na Figura 12.
+
+[pág. 27]
+27
+
+   Figura 12 - Articulação de mapas de microdrenagem da bacia hidrográfica do córrego
+   Macambira.
+
+   Para o cadastramento da rede de microdrenagem da bacia hidrográfica do
+córrego Taquaral, foram utilizados os mapas analógicos disponíveis na Secretaria de
+Infraestrutura da Prefeitura Municipal de Goiânia. A bacia hidrográfica do córrego do
+Taquaral é coberta por um conjunto de 27 mapas, conforme se pode observar na
+Figura 13.
+
+[pág. 28]
+28
+
+   Figura 13 - Articulação de mapas de microdrenagem da bacia hidrográfica do córrego
+   Taquaral.
+
+   Para o cadastramento da rede de microdrenagem da bacia hidrográfica do Rio
+Dourados, foram utilizados os mapas analógicos disponíveis na Secretaria de
+Infraestrutura da Prefeitura Municipal de Goiânia. A bacia hidrográfica do Rio
+Dourados é coberta por um conjunto de 5 mapas, conforme se pode observar na
+Figura 14.
+
+[pág. 29]
+29
+
+Figura 14 - Articulação de mapas de microdrenagem da bacia hidrográfica do rio Dourados.
+
+   Para o cadastramento da rede de microdrenagem da bacia hidrográfica do
+Córrego Samambaia, foram utilizados os mapas analógicos disponíveis na Secretaria
+de Infraestrutura da Prefeitura Municipal de Goiânia. A bacia hidrográfica do Córrego
+Samambaia é coberta por um conjunto de 12 mapas, conforme se pode observar na
+figura 15.
+
+[pág. 30]
+30
+
+   Figura 15 - Articulação de mapas de microdrenagem da bacia hidrográfica do córrego
+   Samambaia.
+
+   Para o cadastramento da rede de microdrenagem da bacia hidrográfica do
+Córrego São Domingos, foram utilizados os mapas analógicos disponíveis na
+Secretaria de Infraestrutura da Prefeitura Municipal de Goiânia. A bacia hidrográfica
+do Córrego São Domingos é coberta por um conjunto de 12 mapas, conforme se pode
+observar na figura 16.
+
+[pág. 31]
+31
+
+Figura 16 - Articulação de mapas de microdrenagem da bacia hidrográfica do rórrego São
+   Domingos.
+
+[pág. 32]
+32
+
+3   MICRODRENAGEM
+
+   As bacias hidrográficas de Goiânia apresentam características distintas em
+relação à sua rede de microdrenagem. Este estudo analisa detalhadamente as bacias
+do Baixo Anicuns (córrego Botafogo), Cascavel, Médio Anicuns (córregos Macambira
+e Taquaral), Alto Anicuns (córregos Salinas, Quebra-Anzol, Samambaia e Cruzeiro),
+Dourados, Caveiras, São Domingos, Capivara, Samambaia, João Leite, Baixo Meia
+Ponte, Lajeado e Barreiro, com o objetivo de fornecer subsídios para o planejamento
+e a gestão da drenagem urbana. A análise abrange a porcentagem de área
+urbanizada, a distribuição espacial dos dutos, o potencial de acumulação hídrica, a
+relação com os comprimentos de rampa e a distribuição das estruturas de lançamento,
+permitindo identificar áreas mais vulneráveis a inundações e subsidiar a tomada de
+decisões para a melhoria da gestão das águas pluviais.
+
+3.1   BAIXO ANICUNS (CÓRREGO BOTAFOGO)
+
+   A bacia hidrográfica do Baixo Anicuns, com uma área total de 43,89 km²,
+apresenta um dos maiores índices de urbanização do município de Goiânia, com
+aproximadamente 89,75% (39,39 km²) de seu território ocupado por áreas
+construídas. A intensa impermeabilização do solo, associada à elevada densidade da
+rede de drenagem e à topografia local, caracterizada por áreas planas e declividades
+acentuadas, contribui para o aumento do escoamento superficial e a redução da
+infiltração das águas pluviais. Consequentemente, a bacia torna-se mais vulnerável a
+eventos extremos, como inundações e enxurradas, demandando a implementação de
+medidas de controle de enchentes e a adoção de práticas de gestão sustentável dos
+recursos hídricos (Figura 17).
+
+[pág. 33]
+33
+
+   Figura 17 - Porção urbanizada da bacia hidrográfica do Baixo Anicuns.
+
+   A bacia hidrográfica do Baixo Anicuns possui um comprimento total de 350,73
+km de dutos de microdrenagem. Esse valor, quando relacionado à área urbanizada
+da bacia, resulta em uma densidade linear de 8,90 km de dutos por km² de área
+urbana. Tal indicador demonstra a significativa extensão e capilaridade da
+infraestrutura de drenagem na região. A rede de microdrenagem possui uma cobertura
+extensa, com 10.629 bocas de lobo e 4.457 poços de visita, correspondendo a
+densidades de 270 bocas de lobo e 113 poços de visita por km², respectivamente.
+Essa infraestrutura, embora significativa, apresenta algumas deficiências em relação
+à capacidade de drenagem em áreas com maior declividade.
+
+[pág. 34]
+34
+
+   A Figura 18 revela uma correlação entre a densidade da rede de dutos e as
+áreas de maior potencial de acumulação hídrica na bacia hidrográfica do Baixo
+Anicuns. Essa relação sugere que a infraestrutura de dutos foi planejada para otimizar
+a   captação   e   distribuição   da   água,   considerando   as   características
+hidrogeomorfológicas da região.
+
+   Figura 18 - Distribuição espacial dos dutos da rede de microdrenagem e o potencial de
+   acumulação hídrica da bacia hidrográfica do Baixo Anicuns.
+
+   A bacia do Baixo Anicuns possui algumas áreas de com potencial médio de
+acumulação hídrica. As áreas com potenciais mais elevados estão nas proximidades
+
+[pág. 35]
+35
+
+da rede de drenagem. É possível observar que as áreas susceptíveis a acumulação
+hídrica possui rede de microdrenagem nas proximidades.
+
+   Considerando as áreas com elevados comprimentos de rampa, onde a
+ocorrência de escoamento superficial é mais provável, a Figura 19 ilustra a distribuição
+espacial dos dutos e a localização das áreas com comprimentos de rampa variando
+de médio a muito alto. Essa distribuição espacial é relevante para a análise da
+eficiência do sistema de drenagem nesses locais.
+
+ Figura 19 - Distribuição espacial dos dutos da rede de microdrenagem e os comprimentos
+   de rampa da bacia hidrográfica do Baixo Anicuns.
+
+[pág. 36]
+36
+
+   Os locais com comprimentos de rampa elevados estão associados
+principalmente com os córregos e ribeirões que integram a bacia hidrográfica e locais
+declivosos, que em sua maioria não estão ocupados pela urbanização.
+
+   Em relação as estruturas de lançamento da rede de microdrenagem na bacia
+do Baixo Anicuns há 216 estruturas de lançamento, o que resulta em uma densidade
+de 5,48 estruturas de lançamento por km² na bacia hidrográfica (Figura 20).
+
+   Figura 20 - Distribuição das estruturas de lançamento da bacia hidrográfica do Baixo
+   Anicuns.
+
+   As estruturas de lançamento, responsáveis pela captação e condução das
+águas pluviais, se encontram distribuídas ao longo dos cursos d'água que compõem
+
+[pág. 37]
+37
+
+a bacia hidrográfica do Baixo Anicuns, dentre os quais se destacam os córregos
+Botafogo e Capim Puba, bem como o ribeirão Anicuns.
+
+   Convém ressaltar que a bacia hidrográfica em questão está situada em uma
+região central de Goiânia, caracterizada por um alto grau de urbanização.
+Consequentemente, a rede de microdrenagem encontra-se amplamente distribuída
+por toda a bacia, com um número expressivo de estruturas de lançamento nos poucos
+corpos hídricos existentes na bacia hidrográfica.
+
+3.2   CÓRREGO CASCAVEL
+
+   A bacia hidrográfica do Córrego Cascavel, com área total de 34,58 km²,
+apresenta um dos mais elevados índices de urbanização entre as bacias da região
+metropolitana de Goiânia, com 92,68% (32,05 km²) de sua área ocupada por
+atividades urbanas (Figura 21). Esse elevado grau de ocupação tem gerado diversos
+impactos ambientais, como a redução da cobertura vegetal, a impermeabilização do
+solo e a contaminação dos recursos hídricos.
+
+   Figura 21 - Porção urbanizada da bacia hidrográfica do Córrego Cascavel.
+
+[pág. 38]
+38
+
+   A bacia hidrográfica do Córrego Cascavel apresenta uma extensa rede de
+microdrenagem, com um comprimento total de dutos de 236,94 km. Essa configuração
+resulta em uma elevada densidade de 7,39 km de dutos por km² de área urbanizada
+da bacia. A rede de microdrenagem em questão apresenta um total de 7.643 bocas
+de lobo e 2.650 poços de visita, resultando em densidades de 238 bocas de lobo e 83
+poços de visita por km², respectivamente.
+
+   A Figura 22 demonstra a relação entre a distribuição dos dutos e o potencial de
+acumulação hídrica na bacia hidrográfica, indicando possíveis áreas de maior
+interesse para captação e armazenamento de água.
+
+  Figura 22 - Distribuição espacial dos dutos da rede de microdrenagem e o potencial de
+   acumulação hídrica da bacia hidrográfica do Córrego Cascavel.
+
+[pág. 39]
+39
+
+   A bacia do Córrego Cascavel possui poucas áreas de com potencial médio de
+acumulação hídrica. As áreas com potenciais mais elevados estão nas proximidades
+da rede de drenagem. É possível observar que as áreas susceptíveis a acumulação
+hídrica possui rede de microdrenagem nas proximidades.
+
+   Considerando as áreas com elevados comprimentos de rampa, onde a
+ocorrência de escoamento superficial é mais provável, a Figura 23 ilustra a distribuição
+espacial dos dutos e a localização das áreas com comprimentos de rampa variando
+de médio a muito alto. Essa distribuição espacial é relevante para a análise da
+eficiência do sistema de drenagem nesses locais.
+
+ Figura 23 - Distribuição espacial dos dutos da rede de microdrenagem e os comprimentos
+   de rampa da bacia hidrográfica do Córrego Cascavel.
+
+[pág. 40]
+40
+
+   Os locais com comprimentos de rampa elevados estão associados
+principalmente com os córregos que integram a bacia hidrográfica e locais declivosos,
+que em alguns estão ocupados pela urbanização.
+
+   Em relação as estruturas de lançamento da rede de microdrenagem na bacia
+do Córrego Cascavel há 146 estruturas de lançamento, o que resulta em uma
+densidade de 4,56 estruturas de lançamento por km² na bacia hidrográfica (Figura 24).
+
+  Figura 24 - Distribuição das estruturas de lançamento da bacia hidrográfica do Córrego
+   Cascavel.
+
+   As estruturas de lançamento, responsáveis pela captação e condução das
+águas pluviais, estão distribuídas nos vários corpos hídricos que compõem a bacia
+
+[pág. 41]
+41
+
+hidrográfica, dentre os quais se destacam os córregos Vaca Brava, Serrinha, Mingau
+e Cascavel.
+
+   Convém ressaltar que a bacia hidrográfica do Córrego Cascavel, localizada na
+região central do município de Goiânia, encontra-se em área de intensa urbanização,
+com reduzida capacidade de infiltração da água no solo devido à impermeabilização.
+A bacia possui uma extensa rede de microdrenagem, mas apresenta heterogeneidade
+em suas características hidrológicas, com a ocorrência tanto de áreas com maior
+capacidade de retenção d'água quanto de áreas suscetíveis a rápidos escoamentos
+superficiais, especialmente nas proximidades dos cursos d'água.
+
+3.3   MÉDIO ANICUNS (CÓRREGOS MACAMBIRA E TAQUARAL)
+
+   A bacia hidrográfica do Médio Anicuns apresenta uma extensão total de 67,33
+km², dos quais 53,59 km² estão ocupados por área urbanizada (Figura 25).
+Considerando esses dados, pode-se concluir que aproximadamente 79,59% da bacia
+encontra-se urbanizada, evidenciando um alto grau de ocupação antrópica e seus
+potenciais impactos ambientais.
+
+   Figura 25 - Porção urbanizada da bacia hidrográfica do Médio Anicuns.
+
+[pág. 42]
+42
+
+   A bacia hidrográfica do Médio Anicuns apresenta um expressivo comprimento
+total de 265,96 km de dutos. Essa extensão, em relação à área urbanizada da bacia,
+resulta em uma densidade de 4,96 km de dutos por km², indicando uma significativa
+infraestrutura de drenagem na região. A rede de microdrenagem possui um total de
+9.342 bocas de lobo e 3.043 poços de visita. Considerando a área da bacia
+hidrográfica, as densidades desses elementos são de 174 bocas de lobo por km² e 57
+poços de visita por km², respectivamente.
+
+   A Figura 26 apresenta uma visualização da distribuição espacial dos dutos na
+bacia, bem como de seu potencial de acumulação hídrica.
+
+  Figura 26 - Distribuição espacial dos dutos da rede de microdrenagem e o potencial de
+   acumulação hídrica da bacia hidrográfica do Médio Anicuns.
+
+[pág. 43]
+43
+
+   A bacia do Médio Anicuns possui poucas áreas de com potencial médio de
+acumulação hídrica. As áreas com potenciais mais elevados estão nas proximidades
+da rede de drenagem. É possível observar que as áreas susceptíveis a acumulação
+hídrica possui rede de microdrenagem nas proximidades.
+
+   Considerando as áreas com elevados comprimentos de rampa, onde a
+ocorrência de escoamento superficial é mais provável, a Figura 27 ilustra a distribuição
+espacial dos dutos e a localização das áreas com comprimentos de rampa variando
+de médio a muito alto. Essa distribuição espacial é relevante para a análise da
+eficiência do sistema de drenagem nesses locais.
+
+ Figura 27 - Distribuição espacial dos dutos da rede de microdrenagem e os comprimentos
+   de rampa da bacia hidrográfica do Médio Anicuns.
+
+[pág. 44]
+44
+
+   Os locais com comprimentos de rampa elevados estão associados
+principalmente com os córregos e ribeirões que integram a bacia hidrográfica.
+
+   Em relação às estruturas de lançamento da rede de microdrenagem, na bacia
+do Médio Anicuns há 183 estruturas de lançamento, o que resulta em uma densidade
+de 3,41 estruturas de lançamento por km² na bacia (Figura 28).
+
+   Figura 28 - Distribuição das estruturas de lançamento da bacia hidrográfica do Médio
+   Anicuns.
+
+   As estruturas de lançamento, responsáveis pela captação e condução das
+águas pluviais, estão distribuídas nos diversos corpos d'água da bacia hidrográfica,
+destacando-se os córregos Pindaíba, Macambira, Taquaral, Café e outros.
+
+[pág. 45]
+45
+
+   Convém ressaltar que a bacia hidrográfica do Médio Anicuns, localizada na
+região central do município de Goiânia, encontra-se submetida a um processo
+acelerado de urbanização. Essa dinâmica tem resultado em uma significativa redução
+da cobertura vegetal e da permeabilidade do solo, além da intensificação do processo
+de impermeabilização, o que contribui para a concentração do escoamento superficial
+e a diminuição da infiltração. A bacia possui uma extensa rede de microdrenagem,
+mas apresenta heterogeneidade em suas características hidrológicas, com a
+ocorrência tanto de áreas com maior capacidade de retenção d'água quanto de áreas
+suscetíveis a rápidos escoamentos superficiais, especialmente nas proximidades dos
+cursos d'água.
+
+3.4   ALTO ANICUNS (CÓRREGOS SALINAS, QUEBRA-ANZOL, SAMAMBAIA E
+   CRUZEIRO)
+
+   A bacia hidrográfica do Alto Anicuns, com uma extensão de 77,61 km²,
+apresenta 29,34 km² de área urbanizada, correspondendo a 37,81% da sua superfície
+total. A urbanização na bacia tem se intensificado nas últimas décadas, impulsionado
+pelo crescimento populacional e pela expansão das atividades urbanas (Figura 29).
+
+   Figura 29 - Porção urbanizada da bacia hidrográfica do Alto Anicuns .
+
+[pág. 46]
+46
+
+   Na bacia hidrográfica do Alto Anicuns os dutos da rede de microdrenagem
+possuem um comprimento total de 63,87 km, o que resulta em uma densidade de
+dutos de 2,18 km de dutos por quilômetro quadrado urbanizado da bacia hidrográfica.
+Essa rede de microdrenagem possui 2.385 bocas de lobo e 780 poços de visita, cujas
+densidades são respectivamente de 81 bocas de lobo e 27 poços de visita por
+quilômetro quadrado. Na Figura 30 é possível observa a distribuição de dutos na bacia
+hidrográfica e o potencial de acumulação hídrica na bacia hidrográfica.
+
+  Figura 30 - Distribuição espacial dos dutos da rede de microdrenagem e o potencial de
+   acumulação hídrica da bacia hidrográfica do Alto Anicuns.
+
+[pág. 47]
+47
+
+   A bacia do Alto Anicuns possui poucas áreas de com potencial médio de
+acumulação hídrica. As áreas com potenciais mais elevados estão nas proximidades
+da rede de drenagem.
+
+   Considerando as áreas com elevados comprimentos de rampa, onde a
+ocorrência de escoamento superficial é mais provável, a Figura 31 ilustra a distribuição
+espacial dos dutos e a localização das áreas com comprimentos de rampa variando
+de médio a muito alto. Essa distribuição espacial é relevante para a análise da
+eficiência do sistema de drenagem nesses locais.
+
+ Figura 31 - Distribuição espacial dos dutos da rede de microdrenagem e os comprimentos
+   de rampa da bacia hidrográfica do Alto Anicuns.
+
+[pág. 48]
+48
+
+   Os locais com comprimentos de rampa elevados estão associados
+principalmente com os córregos e ribeirões que integram a bacia hidrográfica e locais
+declivosos, que em sua maioria não estão ocupados pela urbanização.
+
+   Em relação as estruturas de lançamento da rede de microdrenagem, na bacia
+do Alto Anicuns há 37 estruturas de lançamento, o que resulta em uma densidade de
+1,26 estruturas de lançamento por quilômetro quadrado na bacia hidrográfica (Figura
+32).
+
+Figura 32 - Distribuição das estruturas de lançamento da bacia hidrográfica do Alto Anicuns.
+
+   As estruturas de lançamento, responsáveis pela captação e condução das
+águas pluviais, estão distribuídas nos vários corpos hídricos que compõem a bacia
+
+[pág. 49]
+49
+
+hidrográfica com Alto Anicuns, tais como os córregos Salinas, Quebra Anzol, São José
+e Samambaia, além do ribeirão Anicuns.
+
+   Convém ressaltar que a bacia hidrográfica do Alto Anicuns, localizada em área
+periférica do município de Goiânia, caracteriza-se por um mosaico de usos do solo,
+com expressiva presença de áreas rurais. Embora haja núcleos urbanos em
+desenvolvimento, a ausência de uma rede de microdrenagem nesses locais,
+associada às características geomorfológicas da bacia, resulta em um baixo potencial
+para a ocorrência de acúmulos hídricos significativos ou escoamentos superficiais de
+grande magnitude. Contudo, o crescimento urbano e a crescente impermeabilização
+do solo, decorrentes da ocupação antrópica, podem alterar significativamente o
+regime hidrológico da bacia.
+
+3.5   RIO DOURADOS
+
+   A bacia hidrográfica do rio Dourados, com uma área total de 44,24 km², abriga
+em seu interior uma porção urbanizada de 11,96 km², correspondente a 27,03% de
+sua extensão total (Figura 33).
+
+   Figura 33 - Porção urbanizada da bacia hidrográfica do rio Dourados.
+
+[pág. 50]
+50
+
+   A rede de microdrenagem da bacia hidrográfica do rio Dourados apresenta um
+comprimento total de 44,36 km, o que resulta em uma densidade de 3,71 km de dutos
+por km² de área urbanizada.
+
+   A rede de microdrenagem, composta por 1.687 bocas de lobo e 632 poços de
+visita, apresenta uma elevada densidade de elementos, com 141 bocas de lobo e 53
+poços de visita por km², respectivamente. Essa característica indica uma infraestrutura
+de drenagem relativamente densa na área em estudo. A Figura 34 fornece uma
+visualização da distribuição espacial dos dutos e do potencial de acumulação hídrica
+na bacia hidrográfica.
+
+  Figura 34 - Distribuição espacial dos dutos da rede de microdrenagem e o potencial de
+   acumulação hídrica da bacia hidrográfica do rio Dourados.
+
+[pág. 51]
+51
+
+   A bacia do rio Dourados possui poucas áreas de com potencial médio de
+acumulação hídrica. As áreas com potenciais mais elevados estão nas proximidades
+da rede de drenagem.
+
+   Considerando as áreas com elevados comprimentos de rampa, onde a
+ocorrência de escoamento superficial é mais provável, a Figura 35 ilustra a distribuição
+espacial dos dutos e a localização das áreas com comprimentos de rampa variando
+de médio a muito alto. Essa distribuição espacial é relevante para a análise da
+eficiência do sistema de drenagem nesses locais.
+
+ Figura 35 - Distribuição espacial dos dutos da rede de microdrenagem e os comprimentos
+   de rampa da bacia hidrográfica do rio Dourados.
+
+[pág. 52]
+52
+
+   Os locais com comprimentos de rampa elevados estão associados
+principalmente com os córregos que integram a bacia hidrográfica, que em sua
+maioria não estão ocupados pela urbanização.
+
+   Em relação às estruturas de lançamento da rede de microdrenagem, na bacia
+do rio Dourados há 24 estruturas de lançamento, o que resulta em uma densidade de
+2,01 estruturas de lançamento por quilômetro quadrado na bacia hidrográfica (Figura
+36).
+
+Figura 36 - Distribuição das estruturas de lançamento da bacia hidrográfica do rio Dourados.
+
+[pág. 53]
+53
+
+   As estruturas de lançamento, responsáveis pela captação e condução das
+águas pluviais, estão distribuídas nos corpos hídricos que compõem a bacia
+hidrográfica do rio Dourados.
+
+   Convém ressaltar que a bacia hidrográfica do rio Dourados, embora localizada
+numa região periférica de Goiânia e caracterizada por uma significativa presença de
+áreas rurais, está sujeita a um processo de transformação em decorrência da
+expansão urbana. O aumento da impermeabilização do solo nessa região pode
+acarretar modificações substanciais no regime hidrológico da bacia.
+
+3.6   RIBEIRÃO CAVEIRAS
+
+   A bacia hidrográfica do ribeirão Caveiras, com uma área total de 48,15 km²,
+abriga em seu interior uma porção urbanizada de 35,25 km², correspondente a 73,21%
+de sua extensão total (Figura 37)
+
+   Figura 37 - Porção urbanizada da bacia hidrográfica do ribeirão Caveiras.
+
+[pág. 54]
+54
+
+   A rede de microdrenagem da bacia hidrográfica do ribeirão Caveiras apresenta
+um comprimento total de 166,12 km, o que resulta em uma densidade de dutos de
+4,71 km de dutos por km² de área urbanizada. Essa rede de microdrenagem composta
+por 6.025 bocas de lobo e 2.071 poços de visita, apresenta uma elevada densidade
+de elementos, com 171 bocas de lobo e 59 poços de visita por km². A Figura 38
+fornece uma visualização da distribuição espacial dos dutos e do potencial de
+acumulação hídrica na bacia hidrográfica.
+
+  Figura 38 - Distribuição espacial dos dutos da rede de microdrenagem e o potencial de
+   acumulação hídrica da bacia hidrográfica do ribeirão Caveiras.
+
+[pág. 55]
+55
+
+   A bacia hidrográfica do ribeirão Caveiras possui algumas áreas de com
+potencial médio de acumulação hídrica. As áreas com potenciais mais elevados estão
+nas proximidades da rede de drenagem. É possível observar que as áreas
+susceptíveis a acumulação hídrica possui rede de microdrenagem nas proximidades.
+
+   Considerando as áreas com elevados comprimentos de rampa, onde a
+ocorrência de escoamento superficial é mais provável, a Figura 39 ilustra a distribuição
+espacial dos dutos e a localização das áreas com comprimentos de rampa variando
+de médio a muito alto. Essa distribuição espacial é relevante para a análise da
+eficiência do sistema de drenagem nesses locais.
+
+ Figura 39 - Distribuição espacial dos dutos da rede de microdrenagem e os comprimentos
+   de rampa da bacia hidrográfica do ribeirão Caveiras.
+
+[pág. 56]
+56
+
+   Os locais com comprimentos de rampa elevados estão associados
+principalmente com os córregos que integram a bacia hidrográfica, além de outros
+locais declivosos, que em sua maioria estão ocupados pela urbanização.
+
+   Em relação às estruturas de lançamento da rede de microdrenagem, na bacia
+do ribeirão Caveiras há 78 estruturas de lançamento, o que resulta em uma densidade
+de 2,21 estruturas de lançamento por quilômetro quadrado na bacia hidrográfica
+(Figura 40).
+
+   Figura 40 - Distribuição das estruturas de lançamento da bacia hidrográfica do ribeirão
+   Caveiras.
+
+[pág. 57]
+57
+
+   As estruturas de lançamento, responsáveis pela captação e condução das
+águas pluviais, estão dispersas por toda a bacia hidrográfica, concentrando-se, em
+particular, no córrego Fundo de ribeirão Caveiras.
+
+   Convém ressaltar que a bacia hidrográfica do ribeirão Caveiras, localizada em
+uma região de intensa urbanização próxima a Goiânia, apresenta um mosaico de
+condições hidrológicas. Embora existam áreas com características favoráveis, como
+permeabilidade do solo e eficiente rede de microdrenagem, observam-se também
+locais suscetíveis à concentração de água e ao desenvolvimento de escoamentos
+superficiais, principalmente nas zonas mais próximas à rede hidrográfica. Essa
+heterogeneidade indica a necessidade de um manejo hídrico cuidadoso e integrado
+para minimizar os impactos ambientais e socioeconômicos.
+
+3.7   CÓRREGO SÃO DOMINGOS
+
+   A bacia hidrográfica do córrego São Domingos, com área total de 42,91 km²,
+apresenta um significativo grau de urbanização. A área urbanizada dentro dos limites
+da bacia é de 7,87 km², o que representa 18,33% de sua extensão total (Figura 41).
+
+   Figura 41 - Porção urbanizada da bacia hidrográfica do córrego São Domingos.
+
+[pág. 58]
+58
+
+   A rede de microdrenagem da bacia hidrográfica do córrego São Domingos
+apresenta um comprimento total de 37,27 km, o que resulta em uma densidade de
+dutos de 4,74 km de dutos por km² de área urbanizada. Essa rede de microdrenagem
+composta por 1.029 bocas de lobo e 472 poços de visita, apresenta uma elevada
+densidade de elementos, com 131 bocas de lobo e 60 poços de visita por km². A
+Figura 42 fornece uma visualização da distribuição espacial dos dutos e do potencial
+de acumulação hídrica na bacia hidrográfica.
+
+  Figura 42 - Distribuição espacial dos dutos da rede de microdrenagem e o potencial de
+   acumulação hídrica da bacia hidrográfica do córrego São Domingos.
+
+[pág. 59]
+59
+
+   A bacia hidrográfica do córrego São Domingos possui algumas áreas de com
+potencial médio de acumulação hídrica. As áreas com potenciais mais elevados estão
+nas proximidades da rede de drenagem. É possível observar que as áreas
+susceptíveis a acumulação hídrica possui rede de microdrenagem nas proximidades.
+
+   Considerando as áreas com elevados comprimentos de rampa, onde a
+ocorrência de escoamento superficial é mais provável, a Figura 43 ilustra a distribuição
+espacial dos dutos e a localização das áreas com comprimentos de rampa variando
+de médio a muito alto. Essa distribuição espacial é relevante para a análise da
+eficiência do sistema de drenagem nesses locais.
+
+ Figura 43 - Distribuição espacial dos dutos da rede de microdrenagem e os comprimentos
+   de rampa da bacia hidrográfica do córrego São Domingos.
+
+[pág. 60]
+60
+
+   Os locais com comprimentos de rampa elevados estão associados
+principalmente com os córregos que integram a bacia hidrográfica e outros locais
+declivosos, que em sua maioria não estão ocupados pela urbanização.
+
+   Em relação às estruturas de lançamento da rede de microdrenagem, na bacia
+do córrego São Domingos há 8 estruturas de lançamento, o que resulta em uma
+densidade de 1,02 estruturas de lançamento por km² na bacia hidrográfica (Figura 44).
+
+Figura 44 - Distribuição das estruturas de lançamento da bacia hidrográfica do córrego São
+   Domingos.
+
+[pág. 61]
+61
+
+   As estruturas de microdrenagem, responsáveis pela captação e condução das
+águas pluviais, estão distribuídas estrategicamente ao longo dos diversos cursos
+d'água que compõem a bacia hidrográfica do córrego São Domingos.
+
+   Convém ressaltar que a bacia hidrográfica do córrego São Domingos,
+localizada em área periférica do município de Goiânia, apresenta um mosaico de usos
+do solo, com predomínio de atividades agrícolas e áreas urbanizadas sem
+infraestrutura adequada de microdrenagem. Embora atualmente a bacia apresente
+características   hidrológicas   relativamente   estáveis,   o   crescimento   urbano
+desordenado e a impermeabilização do solo podem desencadear problemas como
+inundações, assoreamento e degradação da qualidade da água. Nesse contexto,
+torna-se fundamental a implementação de um planejamento integrado de recursos
+hídricos, com o objetivo de minimizar os impactos da urbanização e garantir a
+sustentabilidade ambiental da bacia."
+
+3.8   CÓRREGO CAPIVARA
+
+   A bacia hidrográfica do córrego Capivara, abrangendo uma área total de 125,68
+km², apresenta um baixo grau de urbanização, com apenas 5,18 km² ocupados por
+áreas urbanas. Esse valor representa um percentual de 4,12% da área total da bacia,
+como evidenciado na Figura 45.
+
+   Figura 45 - Porção urbanizada da bacia hidrográfica do córrego Capivara.
+
+[pág. 62]
+62
+
+   Na bacia hidrográfica do Córrego Capivara os dutos da rede de microdrenagem
+possuem um comprimento total de 30,10 km, o que resulta em uma densidade de
+dutos de 5,81 km de dutos por quilômetro quadrado urbanizado da bacia hidrográfica.
+
+   A bacia hidrográfica do córrego Capivara possui uma significativa extensão da
+rede de microdrenagem, com um comprimento total de dutos de 30,10 km.
+Considerando a área urbanizada da bacia, observa-se uma densidade de dutos,
+correspondendo a 5,81 km de dutos por km² de área urbanizada. Essa rede de
+microdrenagem composta por 887 bocas de lobo e 372 poços de visita, apresenta
+uma baixa densidade de elementos, com 171 bocas de lobo e 72 poços de visita por
+km². A Figura 46 fornece uma visualização da distribuição espacial dos dutos e do
+potencial de acumulação hídrica na bacia hidrográfica.
+
+  Figura 46 - Distribuição espacial dos dutos da rede de microdrenagem e o potencial de
+   acumulação hídrica da bacia hidrográfica do córrego Capivara.
+
+[pág. 63]
+63
+
+   A bacia hidrográfica do córrego Capivara possui algumas áreas de com
+potencial médio de acumulação hídrica. As áreas com potenciais mais elevados estão
+nas proximidades da rede de drenagem.
+
+   Considerando as áreas com elevados comprimentos de rampa, onde a
+ocorrência de escoamento superficial é mais provável, a Figura 47 ilustra a distribuição
+espacial dos dutos e a localização das áreas com comprimentos de rampa variando
+de médio a muito alto. Essa distribuição espacial é relevante para a análise da
+eficiência do sistema de drenagem nesses locais.
+
+ Figura 47 - Distribuição espacial dos dutos da rede de microdrenagem e os comprimentos
+   de rampa da bacia hidrográfica do córrego Capivara.
+
+[pág. 64]
+64
+
+   Os locais com comprimentos de rampa elevados estão associados
+principalmente com os córregos que integram a bacia hidrográfica, além de outros
+locais declivosos, que em sua maioria não estão ocupados pela urbanização.
+
+   Em relação as estruturas de lançamento da rede de microdrenagem, na bacia
+do córrego Capivara há 4 estruturas de lançamento, o que resulta em uma densidade
+de 0,77 estruturas de lançamento por quilômetro quadrado na bacia (Figura 48).
+
+  Figura 48 - Distribuição das estruturas de lançamento da bacia hidrográfica do córrego
+   Capivara.
+
+[pág. 65]
+65
+
+   As estruturas de lançamento, responsáveis pela captação e condução das
+águas pluviais, estão distribuídas em alguns córregos contribuintes do rio Meia Ponte,
+além do próprio rio Meia Ponte.
+
+   Convém ressaltar que a bacia hidrográfica do córrego Capivara situa-se em
+região periférica do município de Goiânia, caracterizada predominantemente por
+áreas rurais. Nas porções urbanizadas da bacia, observa-se uma razoável distribuição
+da rede de microdrenagem.
+
+3.9   CÓRREGO SAMAMBAIA
+
+   A bacia hidrográfica do córrego Samambaia, abrangendo uma área total de
+46,45 km ², apresenta um grau de urbanização relativamente baixo, com apenas 15,47
+km² ocupados por áreas urbanas. Esse valor representa um percentual de 33,31% da
+área total da bacia, como evidenciado na Figura 49.
+
+   Figura 49 - Porção urbanizada da bacia hidrográfica do córrego Samambaia.
+
+[pág. 66]
+66
+
+   Na bacia hidrográfica do córrego Samambaia os dutos da rede de
+microdrenagem possuem um comprimento total de 61,22 km, concentrados
+predominantemente na margem direita do rio Meia Ponte., o que resulta em uma
+densidade de dutos de 3,96 km de dutos por km² urbanizado da bacia hidrográfica.
+Essa rede de microdrenagem possui um total de 1.915 bocas de lobo e 769 poços de
+visita. Considerando a área da bacia hidrográfica, a densidade desses elementos é
+de 124 bocas de lobo e 50 poços de visita por km², respectivamente. A Figura 50
+fornece uma visualização da distribuição espacial dos dutos e do potencial de
+acumulação hídrica na bacia hidrográfica.
+
+  Figura 50 - Distribuição espacial dos dutos da rede de microdrenagem e o potencial de
+   acumulação hídrica da bacia hidrográfica do córrego Samambaia.
+
+[pág. 67]
+67
+
+   A bacia hidrográfica do córrego Samambaia possui algumas áreas de com
+potencial médio de acumulação hídrica. As áreas com potenciais mais elevados estão
+nas proximidades da rede de drenagem.
+
+   Considerando as áreas com elevados comprimentos de rampa, onde a
+ocorrência de escoamento superficial é mais provável, a Figura 51 ilustra a distribuição
+espacial dos dutos e a localização das áreas com comprimentos de rampa variando
+de médio a muito alto. Essa distribuição espacial é relevante para a análise da
+eficiência do sistema de drenagem nesses locais.
+
+ Figura 51 - Distribuição espacial dos dutos da rede de microdrenagem e os comprimentos
+   de rampa da bacia hidrográfica do córrego Samambaia.
+
+[pág. 68]
+68
+
+   Os locais com comprimentos de rampa elevados estão associados
+principalmente com os córregos e rios maiores que integram a bacia hidrográfica.
+
+   Em relação às estruturas de lançamento da rede de microdrenagem, na bacia
+do Córrego Samambaia há 14 estruturas de lançamento, o que resulta em uma
+densidade de 0,90 estruturas de lançamento por quilômetro quadrado na bacia (Figura
+52).
+
+   Figura 52 - Distribuição das estruturas de lançamento da bacia hidrográfica do córrego
+   Samambaia.
+
+[pág. 69]
+69
+
+   As estruturas de lançamento, responsáveis pela captação e condução das
+águas pluviais, estão distribuídas em alguns córregos contribuintes córrego
+Samambaia.
+
+   Convém ressaltar que a bacia hidrográfica do córrego Samambaia, situada em
+área de expansão urbana de Goiânia, apresenta características predominantemente
+rurais, com a presença de muitas áreas de chácaras. Essa localização estratégica a
+torna sensível aos impactos da urbanização, como a impermeabilização do solo e a
+geração de resíduos, que podem comprometer a qualidade de seus recursos hídricos.
+
+3.10 RIBEIRÃO JOÃO LEITE
+
+   A bacia hidrográfica do ribeirão João Leite, abrangendo uma área total de
+104,38 km ², apresenta um grau de urbanização relativamente baixo, com apenas
+26,29 km² ocupados por áreas urbanas. Esse valor representa um percentual de
+25,18% da área total da bacia, como evidenciado na Figura 53.
+
+   Figura 53 - Porção urbanizada da bacia hidrográfica do ribeirão João Leite.
+
+[pág. 70]
+70
+
+   Na bacia hidrográfica do ribeirão João Leite os dutos da rede de
+microdrenagem possuem um comprimento total de 83,52 km, o que resulta em uma
+densidade de dutos de 3,18 km de dutos por km² urbanizado da bacia hidrográfica.
+Essa rede de microdrenagem possui 2.380 bocas de lobo e 933 poços de visita.
+Considerando a área da bacia hidrográfica, a densidade desses elementos é de 91
+bocas de lobo e 35 poços de visita por km², respectivamente. A Figura 54 fornece uma
+visualização da distribuição espacial dos dutos e do potencial de acumulação hídrica
+na bacia hidrográfica.
+
+  Figura 54 - Distribuição espacial dos dutos da rede de microdrenagem e o potencial de
+   acumulação hídrica da bacia hidrográfica do ribeirão João Leite.
+
+[pág. 71]
+71
+
+   A bacia hidrográfica do Ribeirão João Leite possui algumas áreas de com
+potencial de acumulação hídrica, principalmente nas proximidades do rio Meia Ponte
+e do ribeirão João Leite.
+
+   Considerando as áreas com elevados comprimentos de rampa, onde a
+ocorrência de escoamento superficial é mais provável, a Figura 55 ilustra a distribuição
+espacial dos dutos e a localização das áreas com comprimentos de rampa variando
+de médio a muito alto. Essa distribuição espacial é relevante para a análise da
+eficiência do sistema de drenagem nesses locais.
+
+ Figura 55 - Distribuição espacial dos dutos da rede de microdrenagem e os comprimentos
+   de rampa da bacia hidrográfica do ribeirão João Leite.
+
+[pág. 72]
+72
+
+   Os locais com comprimentos de rampa elevados estão associados
+principalmente com os córregos e ribeirões que integram a bacia hidrográfica e outros
+locais declivosos, que em sua maioria não estão ocupados pela urbanização.
+
+   Em relação as estruturas de lançamento da rede de microdrenagem, na bacia
+do Ribeirão João Leite há 61 estruturas de lançamento, o que resulta em uma
+densidade de 2,32 estruturas de lançamento por quilômetro quadrado na bacia (Figura
+56).
+
+Figura 56 - Distribuição das estruturas de lançamento da bacia hidrográfica do ribeirão João
+   Leite.
+
+[pág. 73]
+73
+
+   As estruturas de lançamento, responsáveis pela captação e condução das
+águas pluviais, estão distribuídas principalmente no ribeirão João Leite e no rio Meia
+Ponte.
+
+   Convém ressaltar que a bacia hidrográfica do ribeirão João Leite, com
+aproximadamente 75% de sua área ocupada por parques e atividades agrícolas e
+pecuárias, localiza-se em região de transição entre o meio rural e urbano, adjacente
+à região metropolitana de Goiânia.
+
+3.11 BAIXO MEIA PONTE
+
+   A bacia hidrográfica do Baixo Meia Ponte, abrangendo uma área total de 56,74
+km ², apresenta um grau de urbanização relativamente alto, com 37,43 km² ocupados
+por áreas urbanas. Esse valor representa um percentual de 65,97% da área total da
+bacia, como evidenciado na Figura 57.
+
+   Figura 57 - Porção urbanizada da bacia hidrográfica do Baixo Meia Ponte.
+
+[pág. 74]
+74
+
+   Na bacia hidrográfica do Baixo Meia Ponte os dutos da rede de microdrenagem
+possuem um comprimento total de 208,14 km, o que resulta em uma densidade de
+dutos de 5,56 km de dutos por km² urbanizado da bacia hidrográfica. Essa rede de
+microdrenagem possui 7.557 bocas de lobo e 2.769 poços de visita. Considerando a
+área da bacia hidrográfica, a densidade desses elementos é de 202 bocas de lobo e
+74 poços de visita por km², respectivamente. A Figura 58 fornece uma visualização da
+distribuição espacial dos dutos e do potencial de acumulação hídrica na bacia
+hidrográfica.
+
+  Figura 58 - Distribuição espacial dos dutos da rede de microdrenagem e o potencial de
+   acumulação hídrica da bacia hidrográfica do Baixo Meia Ponte.
+
+[pág. 75]
+75
+
+   A bacia hidrográfica do Baixo Meia Ponte possui algumas áreas de com alto
+potencial de acumulação hídrica nas proximidades do rio Meia Ponte.
+
+   Considerando as áreas com elevados comprimentos de rampa, onde a
+ocorrência de escoamento superficial é mais provável, a Figura 59 ilustra a distribuição
+espacial dos dutos e a localização das áreas com comprimentos de rampa variando
+de médio a muito alto. Essa distribuição espacial é relevante para a análise da
+eficiência do sistema de drenagem nesses locais.
+
+ Figura 59 - Distribuição espacial dos dutos da rede de microdrenagem e os comprimentos
+   de rampa da bacia hidrográfica do Baixo Meia Ponte.
+
+[pág. 76]
+76
+
+   Os locais com comprimentos de rampa elevados estão associados
+principalmente com os córregos e ribeirões que integram a bacia hidrográfica.
+
+   Os locais com altos comprimentos de rampa, e impermeabilizados são
+susceptíveis a formação de enxurradas. Em relação as estruturas de lançamento da
+rede de microdrenagem, na bacia do Baixo Meia Ponte há 151 estruturas de
+lançamento, o que resulta em uma densidade de 4,03 estruturas de lançamento por
+quilômetro quadrado na bacia (Figura 60).
+
+ Figura 60 - Distribuição das estruturas de lançamento da bacia hidrográfica do Baixo Meia
+   Ponte.
+
+[pág. 77]
+77
+
+   As estruturas de lançamento, responsáveis pela captação e condução das
+águas pluviais, estão distribuídas nos vários corpos hídricos que compõem a bacia
+hidrográfica com Baixo Meia Ponte, tais como os córregos da Onça, Palmito, Jaó, da
+Mina, Buriti, Água Branca, além do rio Meia Ponte.
+
+   Convém ressaltar que a bacia hidrográfica do Baixo Meia Ponte encontra-se
+inserida em um contexto de elevada densidade urbana, caracterizado por
+pronunciados declives e em proximidade com a planície fluvial do rio Meia Ponte.
+
+3.12 CÓRREGO LAJEADO
+
+   A bacia hidrográfica do córrego Lajeado, abrangendo uma área total de 69,92
+km ², apresenta um grau de urbanização baixo, com 2,60 km² ocupados por áreas
+urbanas. Esse valor representa um percentual de 3,72% da área total da bacia, como
+evidenciado na Figura 61.
+
+   Figura 61 - Porção urbanizada da bacia hidrográfica do córrego Lajeado.
+
+[pág. 78]
+78
+
+   Na bacia hidrográfica do Córrego Lajeado os dutos da rede de microdrenagem
+possuem um comprimento total de 13,84 km, o que resulta em uma densidade de
+dutos de 5,32 km de dutos por km² urbanizado da bacia hidrográfica. Considerando a
+área da bacia hidrográfica, a densidade desses elementos é de 503 bocas de lobo e
+164 poços de visita por km², respectivamente. A Figura 62 fornece uma visualização
+da distribuição espacial dos dutos e do potencial de acumulação hídrica na bacia
+hidrográfica.
+
+  Figura 62 - Distribuição espacial dos dutos da rede de microdrenagem e o potencial de
+   acumulação hídrica da bacia hidrográfica do córrego Lajeado.
+
+[pág. 79]
+79
+
+   A bacia hidrográfica do Córrego Lajeado possui poucas áreas de com médio
+potencial de acumulação hídrica. As áreas com potenciais mais elevados estão nas
+proximidades da rede de drenagem.
+
+   Considerando as áreas com elevados comprimentos de rampa, onde a
+ocorrência de escoamento superficial é mais provável, a Figura 63 ilustra a distribuição
+espacial dos dutos e a localização das áreas com comprimentos de rampa variando
+de médio a muito alto. Essa distribuição espacial é relevante para a análise da
+eficiência do sistema de drenagem nesses locais.
+
+ Figura 63 - Distribuição espacial dos dutos da rede de microdrenagem e os comprimentos
+   de rampa da bacia hidrográfica do córrego Lajeado.
+
+[pág. 80]
+80
+
+   Os locais com comprimentos de rampa elevados estão associados
+principalmente com os córregos e ribeirões que integram a bacia hidrográfica e outros
+locais declivosos.
+
+   Em relação às estruturas de lançamento da rede de microdrenagem, na bacia
+do córrego Lajeado há 7 estruturas de lançamento, o que resulta em uma densidade
+de 2,69 estruturas de lançamento por quilômetro quadrado na bacia (Figura 64).
+
+  Figura 64 - Distribuição das estruturas de lançamento da bacia hidrográfica do córrego
+   Lajeado.
+
+[pág. 81]
+81
+
+   As estruturas de lançamento, responsáveis pela captação e condução das
+águas pluviais, estão distribuídas nos corpos hídricos que compõem a bacia
+hidrográfica, principalmente no córrego Lajeado.
+
+   Convém ressaltar que a bacia hidrográfica do córrego Lajeado está inserida em
+área periférica de Goiânia, caracterizada por um predomínio de zonas rurais.
+
+3.13 CÓRREGO BARREIRO
+
+   A bacia hidrográfica do córrego Barreiro, abrangendo uma área total de 65,22
+km², apresenta um grau de urbanização relativamente baixo, com 18,02 km² ocupados
+por áreas urbanas. Esse valor representa um percentual de 27,63% da área total da
+bacia, como evidenciado na Figura 65.
+
+   Figura 65 - Porção urbanizada da bacia hidrográfica do córrego Barreiro.
+
+[pág. 82]
+82
+
+   Na bacia hidrográfica do córrego Barreiro os dutos da rede de microdrenagem
+possuem um comprimento total de 80,73 km, o que resulta em uma densidade de
+dutos de 4,48 km de dutos por km² urbanizado da bacia hidrográfica. Considerando a
+área da bacia hidrográfica, a densidade desses elementos é de 2.801 bocas de lobo
+e 1099 poços de visita, por km², respectivamente. A Figura 66 fornece uma
+visualização da distribuição espacial dos dutos e do potencial de acumulação hídrica
+na bacia hidrográfica.
+
+  Figura 66 - Distribuição espacial dos dutos da rede de microdrenagem e o potencial de
+   acumulação hídrica da bacia hidrográfica do córrego Barreiro.
+
+[pág. 83]
+83
+
+   A bacia do córrego Barreiro possui poucas áreas de com médio potencial de
+acumulação hídrica. As áreas com potenciais mais elevados estão nas proximidades
+da rede de drenagem, principalmente na planície do rio Meia Ponte.
+
+   Considerando as áreas com elevados comprimentos de rampa, onde a
+ocorrência de escoamento superficial é mais provável, a Figura 67 ilustra a distribuição
+espacial dos dutos e a localização das áreas com comprimentos de rampa variando
+de médio a muito alto. Essa distribuição espacial é relevante para a análise da
+eficiência do sistema de drenagem nesses locais.
+
+ Figura 67 - Distribuição espacial dos dutos da rede de microdrenagem e os comprimentos
+   de rampa da bacia hidrográfica do córrego Barreiro.
+
+[pág. 84]
+84
+
+   Os locais com comprimentos de rampa elevados estão associados
+principalmente com os córregos e ribeirões que integram a bacia hidrográfica, além
+de outros locais declivosos, que em sua maioria não estão ocupados pela
+urbanização.
+
+   Em relação as estruturas de lançamento da rede de microdrenagem, na bacia
+do Córrego Barreiro há 50 estruturas de lançamento, o que resulta em uma densidade
+de 2,77 estruturas de lançamento por quilômetro quadrado na bacia (Figura 68).
+
+  Figura 68 - Distribuição das estruturas de lançamento da bacia hidrográfica do córrego
+   Barreiro.
+
+[pág. 85]
+85
+
+   As estruturas de lançamento, responsáveis pela captação e condução das
+águas pluviais, estão distribuídas nos corpos hídricos que compõem a bacia
+hidrográfica, tais como os córregos Buritis, Ruivinho, Vitória e Barreiro.
+
+   Convém ressaltar que a bacia hidrográfica do Córrego Barreiro está situada em
+uma região periférica de Goiânia, caracterizada por extensas áreas rurais.
+Atualmente, a bacia apresenta reduzida capacidade de acumulação hídrica e baixa
+intensidade de escoamentos superficiais. No entanto, o avanço da urbanização e a
+crescente impermeabilização do solo podem alterar significativamente essas
+condições, especialmente nas proximidades do rio Meia Ponte.
+
+[pág. 86]
+86
+
+4   MICRODRENAGEM GEORREFERENCIADA
+
+   A rede de microdrenagem da região metropolitana de Goiânia encontra-se
+detalhadamente mapeada e documentada. Para visualizar a localização precisa de
+bocas de lobo, poços de visita, estruturas de lançamento e dutos de drenagem,
+consulte o link https://qgiscloud.com/PDDUGYN/Drenagem/?l=Bairro%2CBoca%20
+de%20Lobo%2CPo%C3%A7o%20de%20Visita%2CEstrutura%20de%20Lan%C3%
+A7amento%2CDuto&bl=AerialWithLabels&t=Drenagem&e=-5498892%2C-1893015
+%2C-5466380%2C-1877394 ou acesse o QR code:
+
+   Este recurso é de grande valia para profissionais da área de engenharia,
+urbanismo e meio ambiente, além de ser uma ferramenta útil para a população em
+geral.
+
+[pág. 87]
+87
+
+5   CONSIDERAÇÕES FINAIS
+
+   O presente relatório, que compõe o Plano Diretor de Drenagem Urbana de
+Goiânia (PDDU GYN), apresenta um levantamento abrangente e detalhado da rede
+de microdrenagem do município, abrangendo diversas bacias hidrográficas, incluindo
+Baixo Anicuns (córrego Botafogo), Cascavel, Médio Anicuns (córregos Macambira e
+Taquaral), Alto Anicuns (córregos Salinas, Quebra-Anzol, Samambaia e Cruzeiro),
+Dourados, Caveiras, São Domingos, Capivara, Samambaia, João Leite, Baixo Meia
+Ponte, Lajeado e Barreiro. Este trabalho foi realizado com o intuito de fornecer
+subsídios técnicos e científicos que possibilitem um planejamento mais eficaz e uma
+gestão adequada da drenagem urbana.
+
+   Os principais resultados obtidos neste levantamento incluem a digitalização,
+georreferenciamento e vetorização dos dados da rede de microdrenagem, que
+culminaram na construção de um banco de dados georreferenciado completo e
+consistente. Este banco de dados é fundamental para a análise e a tomada de
+decisões relacionadas à infraestrutura de drenagem, permitindo uma melhor
+compreensão das dinâmicas hídricas e dos pontos críticos que necessitam de
+intervenções.
+
+   Adicionalmente, o relatório identificou áreas com maior vulnerabilidade a
+alagamentos e inundações, possibilitando a priorização de ações e investimentos em
+infraestrutura. A metodologia aplicada, que envolveu levantamento de campo e
+processamento de dados, garantiu a precisão e a confiabilidade das informações
+coletadas, refletindo a realidade das condições de drenagem no município.
+
+   Em suma, os resultados deste levantamento não apenas contribuem para a
+melhoria da gestão da drenagem urbana em Goiânia, mas também estabelecem um
+marco para futuras pesquisas e intervenções, visando a sustentabilidade e a
+resiliência da cidade frente aos desafios das mudanças climáticas e do crescimento
+urbano desordenado. A implementação das recomendações aqui apresentadas é
+importante para assegurar um ambiente urbano mais seguro e eficiente, promovendo
+a qualidade de vida dos cidadãos goianienses.

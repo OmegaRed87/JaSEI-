@@ -1,0 +1,3571 @@
+PDDU-GYN, Diagnóstico: relatório geral, metodologia e mobilização social
+Fonte: DOCUMENTOS FINAIS
+Data: 2024
+SITUAÇÃO: ESTUDO TÉCNICO, NÃO É NORMA. Produto do Convênio nº 001/2023 (SEINFRA/UFG, com FUNAPE, FMSB e AR). Até 24/09/2026
+o Conselho Municipal de Saneamento Básico não havia deliberado e não havia lei que aprovasse o PDDU: [CONFERIR] se mudou.
+Não crie exigência com base nele; a norma vigente é a Lei Municipal nº 9.511/2014 (ver normas/pddu/_indice.txt).
+====================================================================================================
+
+[pág. 1]
+1
+
+   PREFEITURA MUNICIPAL DE GOIÂNIA
+   SECRETARIA MUNICIPAL DE INFRAESTRUTURA URBANA
+   PLANO DIRETOR DE DRENAGEM URBANA DE GOIÂNIA
+
+PLANO DIRETOR DE DRENAGEM URBANA DE GOIÂNIA – PDDU GYN
+
+   DIAGNÓSTICO
+
+   RELATÓRIO - METODOLOGIA EMPREGADA
+
+   GOIÂNIA
+   2024
+
+[pág. 2]
+2
+
+   PLANO DIRETOR DE DRENAGEM URBANA DE GOIÂNIA
+
+EQUIPE TÉCNICA FUNAPE/UFG
+
+Professores/servidores
+Elaine Reis – Aerofotogrametria
+(Instituto Federal de Goiás – IFG)
+
+Hugo José Ribeiro – Levantamento de campo e processamento de dados
+(Universidade Federal de Goiás – UFG)
+
+João Batista Ramos Cortes – Coordenador de topografia
+(Instituto Federal de Goiás – IFG)
+
+Juliana Dorn Nobrega – Modelagem Hidráulica
+(Universidade Federal de Goiás – UFG)
+
+Jussanã Milograna – Análise da drenagem e medidas compensatórias
+(Instituto Federal de Goiás – IFG)
+
+Karla Maria de Faria – Análises e prognósticos dos processos erosivos
+(Universidade Federal de Goiás – UFG)
+
+Klebber Teodomiro Martins Formiga - Coordenador Geral
+(Universidade Federal de Goiás – UFG)
+
+Lutiana Casaroli – Coordenadora de comunicação e mobilização social
+(Universidade Federal de Goiás – UFG)
+
+Maurício Martines Sales – Análises e prognósticos dos processos erosivos
+(Universidade Federal de Goiás – UFG)
+
+Natã Silva – Designer
+(Universidade Federal de Goiás – UFG)
+
+Noely Vicente Ribeiro – Coordenadora de cadastro de microdrenagem
+(Universidade Federal de Goiás – UFG)
+
+Nilson Clementino Ferreira – Coordenador de levantamento de campo e
+processamento de dados
+(Universidade Federal de Goiás – UFG)
+
+Thiago Augusto Mendes – Coordenador de Meio Ambiente, processos
+erosivos e qualidade da água
+(Instituto Federal de Goiás – IFG)
+
+Tomás da Rosa Simões – Batimetria
+
+[pág. 3]
+3
+
+(Universidade Federal de Goiás – UFG)
+
+Versanna Carvalho – Jornalista
+(Universidade Federal de Goiás – UFG)
+
+Wellington Nunes de Oliveira – Levantamento de campo e processamento de
+dados
+(Universidade Federal de Goiás – UFG)
+
+Bolsistas
+ Ana Paula Camargo de Vicente – Análise de Custos
+ (Universidade Federal de Goiás – UFG)
+
+ Andriane de Melo Rodrigues – Levantamento de campo e processamento de
+ dados
+ (Universidade Federal de Goiás – UFG)
+
+ Caio Rabelo – Relações públicas
+ (Universidade Federal de Goiás – UFG)
+
+ Elizeo Miguel Hamu Dias – Webdesigner
+ (Universidade Federal de Goiás – UFG)
+
+ Guilherme da Cruz dos Reis – Batimetria
+ (Universidade Federal de Goiás – UFG)
+
+ Gustavo Rodrigues de Oliveira Abreu – Alagamento e erosões
+ (Instituto Federal de Goiás – IFG)
+
+ Kamila Almeida dos Santos – Modelagem hidrológica
+ (Universidade Federal de Goiás – UFG)
+
+ Pedro Augusto Gonzaga – Impacto nos sistemas de drenagem e
+ levantamento/diagnostico dos pontos erosivos
+ (Universidade Federal de Goiás – UFG)
+
+ Tatiane Souza Rodrigues Pereira – Levantamento de campo e
+ processamento de dados
+ (Universidade Federal de Goiás – UFG)
+
+ Thiago Pires de Carvalho – Análises especiais
+ (Universidade Federal de Goiás – UFG)
+
+Estagiários
+
+[pág. 4]
+4
+
+Ana Clara Pereira da Silva – Levantamento de campo e processamento de
+dados
+(Instituto Federal de Goiás – IFG)
+
+Ana Lívia Gonçalves de Paula Silva – Levantamento de campo e
+processamento de dados
+(Universidade Federal de Goiás – UFG)
+
+Ana Paula Neves Santos – Levantamento de campo e processamento de
+dados
+(Universidade Federal de Goiás – UFG)
+
+Bruna Araújo Cardoso – Levantamento de campo e processamento de dados
+(Universidade Federal de Goiás – UFG)
+
+Caio Lopes Rabelo – Levantamento de campo e processamento de dados
+(Universidade Federal de Goiás – UFG)
+
+Cristiana Ribeiro Argenta – Levantamento de campo e processamento de
+dados
+(Universidade Federal de Goiás – UFG)
+
+Dalcino Humberto das Dores Junior Silva – Levantamento de campo e
+processamento de dados
+(Instituto Federal de Goiás – IFG)
+
+Ezron de Andrade Vieira– Levantamento de campo e processamento de
+dados
+(Instituto Federal de Goiás – IFG)
+
+Fabiane Rebelo - Comunicação
+(Universidade Federal de Goiás – UFG)
+
+Felipe Queiroz de Mello Andrade – Levantamento de campo e processamento
+de dados
+(Universidade Federal de Goiás – UFG)
+
+Gabriela Alves e Castro – Levantamento de campo e processamento de dados
+(Instituto Federal de Goiás – IFG)
+
+Gabriela Souza de Oliveira – Relações públicas
+(Universidade Federal de Goiás – UFG)
+
+Iara Daniel Matias Damascena – Levantamento de campo e processamento
+de dados
+(Universidade Federal de Goiás – UFG)
+
+Isadora de Farias Guimarães – Relações públicas
+(Universidade Federal de Goiás – UFG)
+
+[pág. 5]
+5
+
+Ismael Torres Guedes – Levantamento de campo e processamento de dados
+(Universidade Federal de Goiás – UFG)
+
+Iulliane Garcia – Levantamento de campo e processamento de dados
+(Instituto Federal de Goiás – IFG)
+
+João Pedro Caetano Borges – Levantamento de campo e processamento de
+dados
+(Universidade Federal de Goiás – UFG)
+
+Josael Neves Mariano – Levantamento de campo e processamento de dados
+(Instituto Federal de Goiás – IFG)
+
+Julliana Gomes Martins – Levantamento de campo e processamento de dados
+(Universidade Federal de Goiás – UFG)
+
+Kamila Marçal Silva – Relações públicas
+(Universidade Federal de Goiás – UFG)
+
+Larissa Rodrigues Pereira – Levantamento de campo e processamento de
+dados
+(Universidade Federal de Goiás – UFG)
+
+Laudier Lopes Abreu – Levantamento de campo e processamento de dados
+(Instituto Federal de Goiás – IFG)
+
+Leonardo Ribeiro Ferreira – Legislação
+(Universidade de Brasília – UNB)
+
+Leticia Longanezi Bento – Levantamento de campo e processamento de
+dados
+(Universidade Federal de Goiás – UFG)
+
+Misma Marques Martins – Levantamento de campo e processamento de
+dados
+(Instituto Federal de Goiás – IFG)
+
+Mel Martins Vaz – Levantamento de campo e processamento de dados
+(Universidade Federal de Goiás – UFG)
+
+Natasha de Lima Dias Conceição –   Levantamento   de   campo   e
+processamento de dados
+(Universidade Federal de Goiás – UFG)
+
+Nayza Pereira dos Santos – Levantamento de campo e processamento de
+dados
+(Instituto Federal de Goiás – IFG)
+
+Nicolle Silva Oliveira – Levantamento de campo e processamento de dados
+(Universidade Federal de Goiás – UFG)
+
+[pág. 6]
+6
+
+Pedro Lucas Cidade de Figueiredo - Comunicação
+(Universidade Federal de Goiás – UFG)
+
+Pollyana Evangelista Silva – Levantamento de campo e processamento de
+dados
+(Universidade Federal de Goiás – UFG)
+
+Rosana Silva de Jesus – Levantamento de campo e processamento de dados
+(Instituto Federal de Goiás – IFG)
+
+Sarah Caetano dos Santos – Levantamento de campo e processamento de
+dados
+(Universidade Federal de Goiás – UFG)
+
+Vitória Soares Pereira – Levantamento de campo e processamento de dados
+(Universidade Federal de Goiás – UFG)
+
+Wellington Batista de Abreu – Levantamento de campo e processamento de
+dados
+(Universidade Federal de Goiás – UFG)
+
+Yasmin Cavalcante da Silva – Levantamento de campo e processamento de
+dados
+(Universidade Federal de Goiás – UFG)
+
+[pág. 7]
+7
+
+   LISTA DE ILUSTRAÇÕES
+Figura 1- Perímetro urbano de Goiânia.......................................................................................... 12
+Figura 2 – Bacia hidrográfica do ribeirão Anicuns, Goiânia – GO. ........................................................ 35
+Figura 3 – Câmara Zemmuse X5S. ........................................................................................................ 37
+Figura 4 – Matrice 200 V2 equipado com câmara Zemmuse X5S. ........................................................ 38
+Figura 5 – Dimensões de um alvo pré sinalizado no terreno e na fotografia. ...................................... 40
+Figura 6 – Etapas da geração de MDT e ortomosaico. ......................................................................... 43
+Figura 7 – Medições das obras de arte e registro de outras estruturas existentes nas seções. (a)
+passarela sobre rio, (b) bueiro triplo celular de concreto (BTCC), (c) bueiro triplo tubular de concreto
+e (d) galeria de drenagem. ................................................................................................................... 47
+Figura 8 – Levantamento topográfico: (a) base com antena; (b) e (c) Rover........................................ 48
+Figura 9 - Hidrograma Unitário Triangular. .......................................................................................... 56
+Figura 10 - Hidrograma de projeto, resultante da covolução do HUT-SCS. .......................................... 58
+Figura 11 Seção transversal típica de um rio, com identificação das margens, da calha e dos
+coeficientes de rugosidade (η). ............................................................................................................ 69
+Figura 12 Representação de um sistema de drenagem no HEC-RAS. .................................................. 69
+
+[pág. 8]
+8
+
+   LISTA DE TABELAS
+
+Tabela 1 - Divisão das áreas das bacias. ............................................................................................... 13
+Tabela 2 – Cronograma simplificado dos eventos. ....................................................................... 30
+Tabela 3 – Cronograma das ações propostas para o desenvolvimento do Plano de
+Comunicação. .................................................................................................................................... 33
+Tabela 4 - Valores de Coeficiente de Escoamento de acordo com superfícies de revestimento
+(Adaptado de: BROWN ET AL., 2010). .................................................................................................. 53
+Tabela 5 - Planilha de cálculo para a convolução da chuva aplicando o princípio do hidrograma
+unitário................................................................................................................................................. 57
+Tabela 6 - Coeficiente de rugosidade de Manning (BROWN ET AL., 2010)........................................... 61
+Tabela 7 – Leis e normas que apresentam conteúdo sobre a gestão águas. ....................................... 78
+Tabela 8 - Apresenta um resumo das leis estaduais encontradas. ....................................................... 83
+Tabela 9 – Instrumentos legais municipais ........................................................................................... 88
+
+[pág. 9]
+9
+
+   SUMÁRIO
+
+1   INTRODUÇÃO E APRESENTAÇÃO .................................................................................................. 11
+   1.1   ÁREA DE ABRANGÊNCIA ....................................................................................................... 12
+   1.2   MARCO NORMATIVO ........................................................................................................... 13
+2   PLANO DE COMUNICAÇÃO E MOBILIZAÇÃO SOCIAL .................................................................... 15
+   2.1   METOLOGIA .......................................................................................................................... 17
+   2.1.1   Estratégia 1: Identidade visual da marca ...................................................................... 18
+   2.1.2   Estratégia 2: Materiais de comunicação ....................................................................... 20
+   2.1.3   Estratégia 3: Mídias ...................................................................................................... 21
+   2.1.4   Estratégia 4: Assessoria de imprensa e relacionamento com a mídia .......................... 24
+   2.1.5   Estratégia 5: Assessoria de eventos .............................................................................. 28
+   2.2   CRONOGRAMA DAS AÇÕES .................................................................................................. 33
+3   DIAGNOSTICO............................................................................................................................... 34
+   3.1   CARACTERIZAÇÃO FÍSICA ...................................................................................................... 34
+   3.2   LEVANTAMENTOS................................................................................................................. 36
+   3.2.1   Levantamento aerofotogramétrico .............................................................................. 36
+   3.2.2   Microdrenagem ............................................................................................................ 44
+   3.2.3   Travessias ..................................................................................................................... 45
+   3.3   EROSÃO ................................................................................................................................ 49
+   3.4   ALAGAMENTO ...................................................................................................................... 50
+   3.5   MODELO HIDROLÓGICO ....................................................................................................... 50
+   3.5.1   Método da Curva Número SCS ..................................................................................... 52
+   3.5.2   Hidrograma Unitário Triangular .................................................................................... 54
+   3.5.3   Determinação das Vazões de Cheia por Bacia Hidrográfica .......................................... 58
+   3.6   MODELO HIDRÁULICO .......................................................................................................... 63
+   3.6.1   Modelagem do Sistema de Macrodrenagem ................................................................ 66
+   3.6.2   Tipo e regime de escoamento ...................................................................................... 67
+   3.6.3   Discretização espaço-temporal..................................................................................... 67
+   3.6.4   Características hidráulicas das seções .......................................................................... 68
+   3.6.5   Condições de contorno de montante ........................................................................... 70
+   3.6.6   Condições de contorno de jusante ............................................................................... 70
+   3.7   QUALIDADE DA ÁGUA .......................................................................................................... 70
+   3.8   ASPECTOS LEGAIS ................................................................................................................. 71
+
+[pág. 10]
+10
+
+   3.8.1   Leis e Regulamentos no Âmbito Federal ...................................................................... 73
+   3.8.2   Leis e Regulamentos no Âmbito Estadual ..................................................................... 79
+   3.8.3   Leis, Normas e Decretos Municipais ............................................................................. 84
+   3.9   AVALIAÇÃO DA GESTÃO EXISTENTE...................................................................................... 89
+   3.9.1   Secretaria Municipal de Infraestrutura Urbana ............................................................ 89
+   3.9.2   Agência Municipal de Meio Ambiente (AMMA) ........................................................... 90
+   3.9.3   Agência de Regulação de Goiânia ................................................................................. 93
+   3.9.4   Agência Goiana de Infraestrutura e Transportes – GOINFRA ....................................... 94
+   3.9.5   Coordenadoria Municipal de Defesa Civil ..................................................................... 95
+   3.9.6   Companhia de Urbanização de Goiânia – COMURG ..................................................... 97
+4   CONSIDERAÇÕES GERAIS .............................................................................................................. 99
+
+[pág. 11]
+11
+
+1   INTRODUÇÃO E APRESENTAÇÃO
+
+   O Plano Diretor de Drenagem Urbana de Goiânia (PDDU-GYN) é um
+instrumento de planejamento urbano que tem como objetivo prevenir inundações e
+alagamentos, auxiliando na segurança da população e das infraestruturas urbanas,
+além de auxiliar na preservação da qualidade da água da cidade. A necessidade da
+melhoria do planejamento da drenagem em Goiânia vem sendo observa e discutida
+há vários anos, pois tanto a concepção de novas obras para o sistema de drenagem
+quanto à atualização das obras existente precisa considerar o crescimento da cidade
+os aspectos ambientais dos cursos d’água que irão transportar a água. O PDDU-GYN
+está sendo elaborado a partir de um processo participativo, entre sociedade civil,
+órgãos públicos e instituições de ensino e pesquisa, de modo a se ter um documento
+que seja efetivamente empregado por todos como um norteador das ações a serem
+tomadas em relação ao manejo de águas pluviais em Goiânia pelos próximos anos.
+
+   Este Relatório Geral da Metodologia do PDDU-GYN apresenta uma visão geral
+da metodologia empregada para o diagnóstico do município de Goiânia em relação à
+drenagem das águas pluviais, incluindo também, sua localização geográfica, sua
+população, sua economia e sua infraestrutura. Ressalta-se que, até o momento, estão
+sendo realizados os diagnósticos da bacia hidrográfica do ribeirão Anicuns, bem como
+levantamentos em outras regiões da cidade. Cabe ressaltar, ainda, que o processo de
+levantamento de dados para a geração das informações que irão subsidiar o plano é
+uma etapa trabalhosa e que demanda tempo. Isso ocorre porque a qualidade dos
+dados é essencial para gerar produtos de alta qualidade, fator imprescindível para a
+elaboração de um plano eficaz e atual por longo período.
+
+   Assim, este relatório preliminar é um passo importante na elaboração do
+PDDU-GYN. Ele fornece as informações necessárias para a elaboração do
+diagnóstico e das propostas para a melhoria da drenagem urbana na cidade.
+
+[pág. 12]
+12
+
+1.1   ÁREA DE ABRANGÊNCIA
+
+   A área de abrangência definida pelo Termo de Referência para o Plano Diretor
+de Drenagem de Goiânia é ao perímetro urbano de Goiânia, conforme Figura 1.
+
+   Figura 1- Perímetro urbano de Goiânia.
+
+[pág. 13]
+13
+
+   A região foi dividida em 13 sub-bacias: Rio Dourados, Médio Anicuns, Alto
+Anicuns, Cascavel, Baixo Anicuns, Caveiras, São Domingos, Barreiro, Baixo Meia
+Ponte, Lajeado, João Leite, Samambaia e Capivara.
+
+   As áreas totais e as consideradas dentro do perímetro urbano de Goiânia estão
+disponibilizadas na Tabela 1.
+
+   Tabela 1 - Divisão das áreas das bacias.
+
+   Nome da Bacia   Área total (km²)   Área em Goiânia (km²)
+   Alto Anicuns   77.61   75.27
+   Baixo Anicuns   43.89   43.62
+   Baixo Meia Ponte   56.74   56.61
+   Barreiro   65.22   50.60
+   Capivara   125.68   86.40
+   Cascavel   34.58   33.98
+   Caveiras   48.15   48.15
+   João Leite   104.38   99.99
+   Lajeado   69.92   49.81
+   Médio Anicuns   67.33   67.21
+   Rio Dourados   44.24   32.54
+   Samambaia   46.45   46.45
+   São Domingos   42.91   25.66
+   Total   827.10   716.30
+
+1.2   MARCO NORMATIVO
+
+   A drenagem urbana é um tema de grande importância para o município de
+Goiânia, pois é essencial para prevenir inundações, preservar a qualidade da água e
+garantir a segurança da população. O marco normativo da drenagem urbana no
+município é composto por uma série de leis, decretos e portarias que estabelecem os
+princípios, objetivos e diretrizes para o planejamento, execução e manutenção da
+drenagem urbana.
+
+   O marco normativo mais importante é a Lei Complementar nº 349, de 04 de
+março de 2022, que dispõe sobre o Plano Diretor do Município de Goiânia. O Plano
+Diretor estabelece que a drenagem urbana é um serviço público essencial e que deve
+ser planejada, executada e mantida de forma integrada com o desenvolvimento
+urbano.
+
+[pág. 14]
+14
+
+   Outro marco normativo importante é a Lei Federal nº 11.445, de 05 de janeiro
+de 2007, que estabelece diretrizes nacionais para o saneamento básico. A Lei
+determina que a drenagem urbana é um componente do saneamento básico e que
+deve ser planejada, executada e mantida de forma integrada com os demais serviços
+de saneamento.
+
+   O conjunto de leis, decretos e portarias que compõem o marco normativo da
+drenagem urbana no município de Goiânia é importante para garantir que a drenagem
+urbana seja planejada, executada e mantida de forma adequada, atendendo às
+necessidades da população e protegendo o meio ambiente.
+
+   Nos últimos anos, o município de Goiânia tem realizado avanços significativos
+na área da drenagem urbana. Foram realizados investimentos na construção de novos
+sistemas de drenagem, na melhoria da manutenção dos sistemas existentes tentando-
+se melhorar a conscientização da população sobre a importância da drenagem
+urbana.
+
+   Apesar dos avanços, ainda existem desafios a serem superados. Um dos
+principais desafios é a impermeabilização do solo, que é um dos principais fatores que
+contribuem para as inundações. Outro desafio é a falta de planejamento urbano
+integrado, que pode levar à ocupação de áreas de risco de inundação.
+
+   Para superar esses desafios, é necessário que o município de Goiânia continue
+investindo na drenagem urbana, promovendo a conscientização da população e
+adotando medidas de planejamento urbano integrado.
+
+   Pretende-se com o PDDU-GYN dar mais um passo na integralização de
+políticas e projetos voltado ao manejo de águas pluviais na cidade de modo a se
+mitigar o efeito de grandes eventos de precipitação. Por envolver diferentes atores,
+essa integralização de ações é complexa e precisará ser envolvida toda a sociedade.
+
+[pág. 15]
+15
+
+2   PLANO DE COMUNICAÇÃO E MOBILIZAÇÃO SOCIAL
+
+   Este Plano de Comunicação (PC) segue as orientações constantes no termo
+de referência do Plano Diretor de Drenagem Urbana de Goiânia. O PDDU/GYN
+estabelece as diretrizes que orientam a ação do poder público e da iniciativa privada
+na gestão, elaboração de projetos e na execução de obras de drenagem urbana e
+manejo das águas pluviais, bem como na promoção de ações preventivas e corretivas
+sobre causas e os efeitos dos processos erosivos, alagamentos e inundações,
+visando proteger a população e as atividades econômicas contidas na cidade.
+
+   O presente documento constitui o denominado “Plano de Comunicação” (PCS),
+item obrigatório do “Plano de Trabalho”. Há um objetivo geral previsto na elaboração
+do PDDU/GYN, que será norteador no planejamento da comunicação social: o
+estabelecimento de mecanismos e procedimentos que garantam participação da
+sociedade no processo de elaboração, aprovação, execução, avaliação e revisão do
+PDDU/GYN. Tal participação social, deverá assegurar aos cidadãos o direito de
+propor e opinar diretamente sobre os temas em discussão e de se manifestar nos
+processos de decisão. Para promover a presença da comunidade de uma forma mais
+abrangente, um grupo técnico de trabalho, se houver, deverá elaborar uma agenda
+dos eventos para garantir um debate sobre o desenvolvimento do Plano e divulgá-lo,
+sendo esta organizada em locais bem planejados, em Setores de Mobilização,
+abrangendo a metodologia do tópico 10.7.1 do Termo de Referência.
+
+   O Plano deverá abranger, conforme tal definição:
+
+   - Formatação de mecanismos de divulgação e comunicação para disseminação
+e o acesso às informações sobre todas as etapas de produção do Plano Diretor de
+Drenagem Urbana de Goiânia.
+
+   - Estabelecimento de canais para recebimento de críticas e sugestões,
+garantindo-se a avaliação e resposta a todas as propostas apresentadas.
+
+   - Constituição de grupos de trabalho para o desenvolvimento de temas
+específicos do PDDU/GYN quando a realidade complexa indicar ou houver a
+necessidade de atuação articulada de diferentes órgãos e instituições.
+
+[pág. 16]
+16
+
+   - Concepção dos eventos abertos à comunidade local, a exemplo de debates,
+seminários e audiências públicas para discussão e participação popular na formulação
+do PPDU/GYN, incluindo a recepção de dados, se for o caso.
+
+   - Realização de Seminário de Drenagem Urbana, para discussão das propostas
+e instrumentos do Plano, incluindo agenda de eventos e discussões setoriais e
+temáticas preparatórias.
+
+   Portanto, o objetivo do Plano de Comunicação Social é o de promover a
+participação social fornecendo legitimidade ao processo de planejamento com vistas
+a estabelecer o diálogo entre as propostas e o envolvimento da comunidade. Além
+disso, pretende-se estimular a mobilização social de modo efetivo, amplo e plural em
+torno das questões que giram em torno da elaboração do Plano Diretor de Drenagem
+Urbana de Goiânia (PDDU/GYN), de modo a fornecer mecanismos democráticos de
+diálogo entre o Município e a sociedade civil. O plano de comunicação estabelece
+estratégias de participação social com o intuito de garantir aos cidadãos o direito de
+propor e opinar diretamente sobre os temas em discussão e de se manifestar nos
+processos decisórios.
+
+   Para alcançar os objetivos acima mencionados, foi estabelecido um conjunto
+que compreende cinco estratégias comunicacionais de mobilização social, a saber:
+construção da identidade visual da marca; elaboração de materiais de comunicação
+(impressos, orais e audiovisuais); criação e manutenção de mídias digitais (site e
+redes sociais); assessoria de imprensa e relacionamento com a mídia e assessoria a
+eventos. Espera-se, com isso, que a comunicação social seja alcançada de modo
+democrático e que de fato seja capaz de promover a cidadania, assegurando a
+participação da população na elaboração do PDDU/GYN e prevendo o envolvimento
+dos cidadãos durante a aprovação, execução, avaliação e futuras revisões.
+
+[pág. 17]
+17
+
+2.1   METOLOGIA
+
+   A metodologia do presente plano de comunicação tem como princípio norteador
+a questão da comunicação social especialmente em sua vertente que pondera a
+noção de comunicação enquanto instrumento de cidadania e promoção social.
+Assume-se como valor
+
+   fundamental desse plano o fato previsto pelos teóricos da área comunicacional
+de que não existe comunicação pública se não houver participação efetiva do cidadão.
+Desse modo, levando-se em conta tanto o exercício da cidadania quanto o direito ao
+acesso à informação e à liberdade de expressão, o plano de comunicação será
+constituído de forma conjunta com a sociedade e levará em conta seus anseios e
+necessidades, o que lhe dará maior credibilidade e legitimidade perante o corpo social.
+Para além da sociedade civil, a participação de entidades que representam as Áreas
+de Preservação Permanente (APP), as jurisdições de cada órgão da Administração e
+as demais entidades que tenham relação com os serviços de drenagem e manejo de
+águas pluviais urbana, limpeza e fiscalização será de extrema importância. Assim
+sendo, a metodologia do trabalho está ancorada especialmente em cinco estratégias
+que pertencem às grandes áreas de conhecimento em comunicação social (Relações
+Públicas, Publicidade e Propaganda e Jornalismo), a saber:
+
+   Estratégia 1: A construção da identidade visual da marca (desde escolha
+   das cores, tipografia, conceito da marca, manual de marca até o seu
+   posicionamento no mercado).
+
+   Estratégia 2: Elaboração de materiais de comunicação (impressos, orais e
+   audiovisuais).
+
+   Estratégia 3: Criação e manutenção de mídias digitais: redes sociais e site.
+
+   Estratégia 4: Assessoria de imprensa e relacionamento com a mídia.
+
+   Estratégia 5: Assessoria a eventos (reuniões administrativas, audiências
+   públicas e reuniões técnicas - Workshop).
+
+[pág. 18]
+18
+
+   As estratégias seguem cronologicamente um conjunto de etapas básicas a
+serem seguidas, que por sua vez se desdobram em ações específicas:
+
+   Primeira Etapa: Briefing e planejamento das ações
+
+   Segunda Etapa: Execução
+
+   Terceira Etapa: Monitoramento, Mensuração dos resultados e Relatório Para
+   que se efetive a disseminação de informações e a participação cidadã, é
+   necessário que existam instrumentos de comunicação que viabilizem a relação,
+   o encontro entre os sujeitos do processo dialógico. Portanto, a metodologia do
+   PCS tem por finalidade detectar os públicos de interesse, que estão fisicamente
+   dispersos, mapeá-los, estabelecer formas de aproximação e contato, escolher
+   as mensagens e as mídias específicas capazes de mobilizar cada público de
+   modo a persuadi-los a participarem de forma efetiva na proposta aqui prevista.
+   Com isso, espera-se fortalecer os mecanismos democráticos de diálogo entre
+   a sociedade civil e o Município de Goiânia.
+
+2.1.1 Estratégia 1: Identidade visual da marca
+
+   A construção da identidade visual da marca do PDDU/GYN é de suma
+importância para criar o reconhecimento por parte dos públicos. É a partir do
+reconhecimento visual que a interação e a mobilização serão possibilitadas. Tal
+reconhecimento vem por meio da construção da identidade visual, ou seja, da escolha
+de um conjunto de elementos gráficos que particularizam visualmente o PDDU/GYN.
+Assim, será possível conferir valor de marca ao plano. Entende-se aqui por marca o
+conjunto de elementos tangíveis e intangíveis que agregam valor de imagem e
+identidade.
+
+   Desse modo, a escolha das linhas, formas, cores, ângulos, tipografia e demais
+aplicações serão fundamentais para o sucesso dessa estratégia. Tais elementos
+devem ser definidos tanto para as aplicações em materiais impressos, quanto para os
+digitais, seguindo a nova ordem da midiatização social em que a divulgação ganha
+força via redes digitais.
+
+[pág. 19]
+19
+
+Primeira etapa: Briefing e planejamento das ações (início)
+
+Ações:
+
+- Identificar quais seriam as melhores cores, tipologias, tipografias e imagens que
+representariam visualmente o PDDU/GYN;
+
+- Criar a assinatura digital;
+
+- Criar o manual de marca com as devidas aplicações e políticas de uso da identidade
+visual, normatizando seu uso;
+
+- Criar a identidade visual a ser adotada pelas mídias e seus mais diversos materiais
+de divulgação.
+
+Segunda Etapa: Execução do Plano de Mobilização Social (Meio)
+
+Ações:
+
+- Aplicar a identidade visual do PDDU/GYN em todos os materiais de divulgação
+impressos e digitais, de modo a promover a identificação social do mesmo perante a
+sociedade;
+
+- Monitorar o correto uso da identidade visual e fazer as devidas correções em
+possíveis desvios;
+
+- Aplicar a identidade visual do PDDU/GYN em todos os materiais de comunicação
+referentes às audiências públicas, Reuniões técnicas e administrativas desde os
+slides das apresentações, até os materiais que circularão no espaço do evento, tais
+como: lista de presença, ficha de avaliação, ficha de perguntas, ficha do cerimonial,
+banner, faixas, ata, etc.
+
+Terceira Etapa: Avaliação, Mensuração dos resultados e relatório (final)
+
+Ações:
+
+- Elaborar um relatório final demonstrando a proposta da identidade visual, o relatório
+de mídias, o manual de marca e os principais exemplos de suas aplicações nas
+diferentes etapas de modo que se possa inferir se a ação obteve sucesso e promoveu
+efetivamente a identificação do projeto por parte da população.
+
+[pág. 20]
+20
+
+2.1.2 Estratégia 2: Materiais de comunicação
+
+Primeira etapa: Briefing e planejamento das ações (início)
+
+Ações:
+
+- Identificação dos públicos de interesse: com o objetivo de envolver a população de
+forma direta e indireta, considerando a participação de pessoas será preciso criar um
+mailing list que liste principais organizações sociais, organizações econômicas,
+organizações   profissionais,   organizações   políticas,   organizações   culturais,
+organizações educacionais, lideranças comunitárias, movimentos sociais, conselhos
+municipais e estaduais, entre outros públicos de interesse a serem mobilizados.
+Nesse mailing list deve estar descrito o nome da organização, o nome completo da
+pessoa responsável a ser contatada, o cargo ocupado por ela, o número de telefone
+e o e-mail;
+
+- Construção dos materiais de comunicação: Em consonância com a identidade
+visual, da marca, os materiais de comunicação a serem criados podem ser do tipo:
+impressos, digitais e orais.
+
+Impressos:
+
+a) Materiais de papelaria;
+
+b) Convites;
+
+c) Press-Kits;
+
+d) Folder ou cartilha;
+
+e) Cartaz;
+
+f) Banner;
+
+Digitais:
+
+a) Publicações em redes sociais;
+
+b) Convite digital;
+
+[pág. 21]
+21
+
+c) E-mail marketing (mala-direta);
+
+d) Produção de vídeos explicativos
+
+Orais:
+
+a) Visitas direcionadas;
+
+b) Contato telefônico;
+
+c) Carro de som.
+
+Segunda Etapa: Execução do Plano de Mobilização Social (Meio)
+
+Ações:
+
+- Contatar os públicos de interesse e enviar informações relevantes sobre o
+PDDU/GYN;
+
+- Coordenar a distribuição de tais materiais entre os públicos de interesse de modo
+que garanta a ampla circulação e acesso em tempo hábil.
+
+Terceira Etapa: Mensuração dos resultados
+
+Ações:
+
+- Produzir relatório final contendo exemplos de cada material de comunicação
+produzido. Indicar qual público que teve acesso aos materiais e apreciar se a
+quantidade de materiais e o modo como foram distribuídos colaboraram para a
+efetivação da mobilização social do PDDU/GYN.
+
+2.1.3 Estratégia 3: Mídias
+
+   No mundo atual, que segue os preceitos das novas tecnologias da
+comunicação e da informação, noticiar se torna uma das formas mais legítimas de
+existir no mundo e com ele interagir. É nesse sentido que o universo das mídias
+
+[pág. 22]
+22
+
+passou a constituir uma preocupação emergente para aqueles que se preocupam
+com a construção de uma boa imagem e uma identidade inteligível pelo grande
+público.
+
+   Nesse cenário, compreender a importância que as mídias exercem no
+universo institucional para que o relacionamento com os públicos seja efetivado se
+torna fundamental para a sobrevivência de qualquer instituição, empresa,
+organização ou projeto, como o PDDU/GYN. Sendo assim, estar preparado para
+administrar o relacionamento com as mídias se torna fundamental. O espaço de
+divulgação proporcionado pelas mídias ainda é um caminho para construção de sua
+credibilidade perante a sociedade, residindo aí a relevância em compreender o papel
+da mídia e não ignorá-lo no dia a dia. Para além da credibilidade, é por meio da mídia
+que se efetiva o controle social, isto é, a participação do cidadão na fiscalização e
+acompanhamento da gestão pública. As mídias formadas pelo conjunto de canais
+institucionais de comunicação do PDDU/GYN, assim como o conjunto de canais de
+comunicação da sociedade (tais como emissoras de rádio, TV e Jornais impressos
+consagrados e de grande circulação) se configuram como um dos mais vitais
+mecanismos de fortalecimento da cidadania, pois permitem aproximar de fato o
+Município da sociedade civil.
+
+   A participação popular está prevista na Constituição Federal de 1988, seja de
+forma direta, seja através de organizações de caráter representativo. As principais
+formas de participação e controle social pertencem ao eixo de formulação de políticas
+públicas e no controle das ações.
+
+   Os canais midiáticos de comunicação e a atuação dos profissionais de
+comunicação, especialmente os jornalistas, têm exercido um papel fundamental no
+que se refere à transparência das ações públicas e no incentivo ao controle social. A
+atuação do jornalista na sociedade é imprescindível, pois se configura como centro
+difusor de informações, permitindo a construção da opinião pública e, assim, da
+cidadania vinculada ao cidadão informado que se torna um verdadeiro agente social
+capaz de colaborar na tarefa de transformação da sociedade ao seu redor.
+
+   Os canais de comunicação digitais ou ambientes virtuais de participação
+social, por exemplo, têm sido amplamente utilizados pela população que anseia um
+
+[pág. 23]
+23
+
+espaço para publicar e divulgar seus anseios e reivindicações. Eles têm cada vez
+mais se consolidado como canais legítimos de interação e mobilização social e
+cidadã permitindo inclusive o crescimento do fenômeno do ciberativismo.
+
+Primeira etapa: Briefing e planejamento das ações (início)
+
+Ações:
+
+- Identificar quais seriam as principais mídias institucionais que seriam interessantes
+de serem trabalhadas para mobilizar os públicos de interesse. Sugere-se a criação
+de:
+
+a) site institucional:
+
+b) Facebook, Instagram e ou Twitter:
+
+c) Conta de e-mail
+
+d) Youtube
+
+e) Ouvidoria
+
+Segunda Etapa: Execução do Plano de Mobilização Social (Meio)
+
+Ações:
+
+- Criar as mídias institucionais;
+
+- Fazer o planejamento estratégico de cada mídia;
+
+- Criar estratégias de divulgação e alcance para as mídias;
+
+- Alimentar com conteúdos exclusivos produzidos pela própria equipe de
+comunicação, assim como com conteúdos extraídos de outras fontes de notícia
+elencadas no planejamento, ao longo de todo o período de execução do PDDU/GYN;
+
+- Produzir conteúdos específicos acerca das audiências e publicá-las nas mídias
+institucionais;
+
+- Colocar os documentos sob consulta pública por meio das mídias com no mínimo
+30 dias de antecedência;
+
+[pág. 24]
+24
+
+- Transmitir ao vivo as audiências públicas, sempre que possível.
+
+Terceira Etapa: Mensuração dos resultados e produção de relatório
+
+Ações:
+
+- Produzir relatório de mídias detalhado apresentando as principais publicações
+realizadas e os dados quantitativos (tais como acesso, número de seguidores,
+curtidas, compartilhamentos, e-mails recebidos, etc.) apontando a quantidade de
+públicos efetivamente alcançados pelas mídias. Inferir a eficácia do uso das mídias
+na mobilização social efetiva.
+
+2.1.4 Estratégia 4: Assessoria de imprensa e relacionamento com a mídia
+
+   O trabalho previsto no PMS não deve buscar somente a exposição na mídia.
+Deve, sobretudo, primar por um relacionamento eficaz entre os gestores do
+PDDU/GYN e os órgãos de imprensa. Nesse sentido, deve-se conhecer os principais
+veículos de comunicação de Goiânia e do Estado de Goiás, fazendo um
+levantamento preciso sobre os veículos, suas principais editorias e os profissionais
+que estavam à frente de cada uma delas. Do mesmo modo, deve-se capacitar os
+gestores do PDDU/GYN para que estes saibam se posicionar diante dos convites
+das mídias por meio de mídia training. O contato com as mídias alternativas também
+é fundamental para que se garanta a ampla divulgação entre os mais diversos
+públicos, portanto a divulgação por meio das rádios comunitárias deve ser priorizada
+nesse aspecto.
+
+Primeira etapa: Briefing e planejamento das ações (Início)
+
+Ações:
+
+   Para organizar o andamento das ações, subdividimos o trabalho em quatro
+equipes1: atendimento à mídia, produção de pautas, clipping e auditoria de imagem.
+
+   a) Equipe de atendimento à mídia
+
+- Produzir e atualizar o mailing de veículos de comunicação e o Banco de Fontes; -
+
+[pág. 25]
+25
+
+Atender, (via e-mail e telefones) os veículos e as assessorias de comunicação de
+outras instituições, fornecendo dados sobre o PDDU/GYN e indicando para
+entrevistas fontes da coordenação executiva e técnica do Projeto;
+
+1
+   Para organizar o andamento das ações, subdividimos o trabalho em quatro equipes: atendimento à
+mídia, produção de pautas, clipping e auditoria de imagem (Fonte base: Projeto Visibilidade UFG -
+Descritivo. Disponível em: https://www.ascom.ufg.br/up/84/o/Projeto_Visibilidade_descritivo.pdf .
+Acesso em: 08 de maio de 2023).
+
+- Registrar todas as demandas atendidas na Tabela de Demandas do mês (nome
+completo do jornalista, veículo solicitante, contatos, dentre outros);
+
+- Após a indicação de entrevistados, verificar a publicação da notícia e solicitar ao
+jornalista uma cópia do material, para o relatório.
+
+b) Equipe de produção de pautas
+
+- Manter uma listagem atualizada de instituições, grupos de pesquisa e extensão,
+laboratórios, ONGs, ministérios, secretarias de Estado e Município, entre outros que
+trabalham com o tema “drenagem urbana” para produzir pautas;
+
+- Entrar em contato, semanalmente, com esses locais em busca de assuntos para
+divulgação (via e-mail, visitas ou telefone);
+
+- Elaborar, semanalmente, releases para e enviar para os veículos e assessorias de
+comunicação locais, estaduais e nacionais (Jornais impressos e online, Rádios,
+Rádios Comunitárias, TVs, Revistas, Sites, entre outros)
+
+- Reunir materiais de apoio (relacionados à sugestão de pauta) e disponibilizá-los
+aos veículos de comunicação para a elaboração da notícia (vídeos, fotos, links); -
+Acompanhar, junto a equipe do Eixo “Identidade Visual” o desenvolvimento de
+materiais gráficos (Online e impressos) para o relacionamento com a imprensa
+
+[pág. 26]
+26
+
+incluindo pastas, banners, cartazes, outdoors, press Kits, malas diretas e outros; -
+Organizar os arquivos de referência para cada sugestão, dentro de pastas
+específicas contendo: conteúdo completo das sugestões de pauta; fotos; vídeos e
+trechos de entrevista com as fontes;
+
+- Manter uma Tabela Geral de Releases, contendo todos os dados das sugestões já
+encaminhadas para os veículos de comunicação;
+
+c) Equipe de clipping
+
+- Realizar, diariamente, a busca eletrônica (via internet) por notícias sobre o tema as
+ações do PDDU/GYN;
+
+- Arquivar e classificar as notícias encontradas na Tabela de Clipping do mês; -
+Selecionar, durante a clippagem, as publicações que podem gerar novos textos
+jornalísticos (sugestões de pauta para a mídia) e encaminhá-las para o (a)
+coordenador (a) da equipe de releases;
+
+- Selecionar, durante a clippagem, as publicações que podem influenciar
+negativamente a imagem institucional do Projeto e da equipe, encaminhando-as para
+os responsáveis pela Auditoria de Mídia, para providências;
+
+- Publicar, diariamente, no site do Projeto as notícias clippadas no menu “PDDU/GYN
+na mídia”, zelando pela apresentação e respeito aos direitos autorais de cada
+conteúdo.
+
+d) Equipe de Auditoria de Mídia
+
+- Zelar pela organização de todas as tabelas de dados que compõem a área de
+relacionamento com a mídia;
+
+- Monitorar, diariamente, a realização do clipping de notícias;
+
+- Elaborar relatórios mensais e finais de Auditoria de Mídia, a partir dos dados obtidos
+com o atendimento de demandas, clipping de notícias e elaboração de releases; -
+Apresentar os resultados obtidos com as ações;
+
+[pág. 27]
+27
+
+- Convocar reuniões para ajustes e treinamentos referentes às atividades que
+compõem o Eixo “Relacionamento com a mídia”;
+
+- Organizar e elaborar os manuais de clipping, Produção de release e auditoria de
+imagem;
+
+- Sugerir e acompanhar a produção de materiais gráficos (Online e impressos) para
+a divulgação do Projeto, incluindo cartazes, outdoors, banners, press Kits, malas
+diretas e outros.
+
+Segunda Etapa: Execução do Plano de Mobilização Social (Meio)
+
+Ações:
+
+- Executar as ações previstas no planejamento de cada equipe;
+
+- Enviar periodicamente releases para a imprensa com conteúdos relevantes sobre o
+PDDU/GYN. Sugere-se que cada produto entregue do PDDU/GYN gere um release
+específico sobre o mesmo.
+
+- Criar um mapa de mídia contendo os dados: conteúdo trabalhado, veículo a ser
+destinado, profissional responsável pelo recebimento e data de envio.
+
+- Realizar visitas aos veículos de comunicação, especialmente de Goiânia, para
+muni-los com materiais informativos do PDDU/GYN na forma de um Press Kit; - Criar
+um manual de Mídia Training e, a partir dele, oferecer capacitação aos integrantes
+do PDDU/GYN que oferecerão entrevistas aos veículos de comunicação;
+
+- Agendar com os veículos de comunicação entrevistas com os integrantes do
+PDDU/GYN.
+
+- Oferecer outros produtos para a imprensa: Sugestões de pauta, press-release, nota
+oficial ou comunicado à imprensa, possibilidade de entrevistas coletivas e entrevistas
+individuais.
+
+- Solicitar uma coletiva de imprensa no início de cada audiência pública - Visitar os
+veículos de comunicação da cidade que receberá a audiência um dia antes da
+
+[pág. 28]
+28
+
+mesmo para muni-los de informações a respeito do PDDU/GYN. Na ocasião,
+entregar um press kit.
+
+– Inserção em mídias pagas (opcional):
+
+– Publicações no jornal de maior circulação no Estado de Goiás;
+
+– Inserção de VT na rede de televisão de maior visibilidade de Goiás.
+
+Terceira Etapa: Mensuração dos resultados (fim)
+
+- Criar um relatório final denominado Clipping (impresso e/ou digital) contendo as
+principais aparições nas mídias (Rádio, TV e Jornal) de notícias sobre o PDDU/GYN,
+com os seguintes dados: Veículo, Editoria, Jornalista responsável, data, local, página
+(se houver) e avaliação do teor da notícia em positiva, negativa ou neutra. Para além
+do clipping, comprovar que as aparições na mídia resultaram de releases enviados
+pela equipe, incluindo-os no relatório. Anexar, também, o mailing list e os mapas de
+mídia realizados, contendo os seguintes dados: título do release enviado, data,
+veículo receptor e se foi publicado ou não.
+
+2.1.5 Estratégia 5: Assessoria de eventos
+
+   Para além do que está previsto em nossa carta magna, atualmente, outras
+formas de gestão participativa foram adicionadas à constituição, especialmente por
+meio da Lei nº. 8. 243, de 23 de maio de 2014, com o objetivo de prever novas
+estratégias de controle e participação social, tais como: os conselhos de políticas
+públicas, conferências, mesas de diálogo, fóruns de debate, audiências públicas,
+ouvidorias, orçamentos participativos, dentre outros.
+
+   A organização de eventos é uma atividade da área de Relações Públicas e se
+configura como uma das principais estratégias de mobilização social por ser uma
+forma de comunicação que prioriza o contato direto com os públicos de interesse,
+prezando pelo encontro e pela interação por ele propiciada.
+
+   Por serem estratégias de comunicação dirigida, os eventos têm o potencial de
+
+[pág. 29]
+29
+
+promover a interação face a face, ato este que muito contribui com o posicionamento
+de marca do projeto, assim como para a efetiva participação e mobilização dos
+cidadãos acerca do levantamento de dados e sugestões para a constituição do
+PDDU/GYN.
+
+   Em consonância com o objetivo previsto no Termo de Referência do
+PDDU/GYN, durante o período de sua elaboração serão realizados no mínimo duas
+audiências públicas, uma que deverá ser realizada no intuito de apresentar:
+Diagnóstico dos serviços de Drenagem e Manejo de Águas Pluviais, Limpeza e
+Fiscalização; Prognóstico, Alternativas e Metas para o Sistema de Macrodrenagem;
+e Ações para Emergências e Contingências, e outra que deverá ser realizada no
+intuito de apresentar os Programas, Projetos e Ações, Manual de Drenagem do
+Município de Goiânia e Relatório Final do Plano Diretor de Drenagem Urbana. Será
+por meio das audiências públicas que o envolvimento da população será de fato
+proporcionado.
+
+   Além das audiências, durante o período de elaboração do Plano Diretor de
+Drenagem deverão ser realizados no mínimo 03 (três) reuniões técnicas conforme
+descrição abaixo e Tabela 2:
+
+- Uma reunião para 45 (quarenta e cinco) profissionais da Prefeitura de Goiânia;
+
+- Uma reunião para 20 (vinte) membros da comunidade acadêmica do Município;
+
+- Uma reunião para 20 (vinte) profissionais que atuam na área de projeção e
+manutenção de sistemas de drenagem de águas pluviais no município;
+
+- Realização de Seminário de Drenagem Urbana.
+
+[pág. 30]
+30
+
+   Tabela 2 – Cronograma simplificado dos eventos.
+
+  Evento   Descrição Data/Local
+
+   Uma reunião para 45 (quarenta e cinco)
+   profissionais da Prefeitura de Goiânia
+
+   Uma reunião para 20 (vinte) membros da
+   comunidade acadêmica do Município
+   Reuniões
+   Técnicas
+   Uma reunião para 20 (vinte) profissionais que atuam
+   na área de projeção e manutenção de sistemas de
+   drenagem de águas pluviais no município.
+
+   Realização de Seminário de Drenagem Urbana
+
+   Primeira audiência pública
+   Audiências
+   Públicas
+   Segunda audiência pública
+
+Fonte: PDDU/GYN, 2023.
+
+Primeira etapa: Briefing e planejamento das ações (Pré-evento)
+
+Ações comuns para todos os eventos na fase “Pré-evento”:
+
+- Montar o projeto específico de cada evento, contendo: objetivo, metas, data, local,
+horário, públicos, justificativa, estratégias de divulgação, parceiros, cronograma
+executivo;
+
+- Criar o mailing list contendo os principais públicos a serem contatados; - Contatar
+os públicos de interesse (da área urbana, incluindo-se a periferia e as regiões mais
+afastadas do centro, quanto da área rural);
+
+- Expedir os convites;
+
+[pág. 31]
+31
+
+- Divulgar os eventos com materiais de comunicação específicos;
+
+- Divulgar os eventos nas mídias institucionais;
+
+- Organizar a possibilidade de ter coffee break;
+
+- Fazer assessoria de imprensa específica para cada evento.
+
+Segunda Etapa: Execução do Plano de Mobilização Social (Evento
+propriamente dito)
+
+Ações comuns para todos os eventos:
+
+- Operacionalizar o Cerimonial (Mestre de Cerimônias) e Protocolo;
+
+- Colocar banner e faixa de sinalização na entrada do evento;
+
+- Fixar placas de sinalização acerca do auditório, banheiros, saída e coffee break
+sempre que preciso;
+
+- Testar todos os equipamentos;
+
+- Recepcionar os participantes;
+
+- Disponibilizar a lista de presença para que os participantes assinem imediatamente
+após sua chegada;
+
+- Distribuir materiais informativos do PDDU/GYN para os participantes, assim como
+papel e caneta;
+
+- Coordenar a coletiva de imprensa;
+
+- Organizar o coffee break que deve ser oferecido no início ou ao final do evento; -
+Realizar a cobertura fotográfica;
+
+- Coordenar a redação da ata. Sugere-se que a audiência seja gravada em áudio
+para posterior confecção da ata que deve ser disponibilizada no site do PDDU/GYN
+no máximo 30 dias após a realização do evento;
+
+- Aplicar pesquisa de opinião com os participantes com o fim de compreender a
+avaliação deles acerca dos eventos;
+
+[pág. 32]
+32
+
+- Produção de conteúdo para divulgação nos canais digitais de comunicação; -
+Disponibilizar para consulta pública o documento do PDDU/GYN por no mínimo 30
+dias para acolhimento de sugestões.
+
+Terceira Etapa: Avaliação, Mensuração dos resultados e Relatório (Pós-
+evento)
+
+Ações comuns a todos os eventos:
+
+- Confeccionar relatório geral contendo descrição das atividades e discussões, um
+arquivo com os registros fotográficos e as atas resultantes de cada audiência. Incluir
+também lista de presença, número de participantes, síntese dos pontos discutidos,
+materiais gráficos de divulgação, as publicações nas mídias próprias do PDDU/GYN
+e o relatório de assessoria de imprensa que contemple o release enviado e a
+publicação realizada em mídia. Sugere-se que seja aplicada uma pesquisa de opinião
+com os participantes das audiências públicas e que estas constem no relatório, assim
+como uma breve avaliação acerca dos dados obtidos.
+
+   Ao final da realização do Plano de Comunicação, será produzido um relatório
+unificado contendo os principais resultados das cinco estratégias adotadas e
+mobilizadas. Este relatório comprovará que houve a participação social e a
+legitimidade ao processo de planejamento com vistas a estabelecer diálogo entre as
+propostas dos respectivos planos e envolvimento da comunidade.
+
+[pág. 33]
+33
+
+2.2   CRONOGRAMA DAS AÇÕES
+
+   As ações são continuas e ocorrem todos os meses, conforme apresentado no
+cronograma da Tabela 3.
+
+   Tabela 3 – Cronograma das ações propostas para o desenvolvimento do Plano de
+   Comunicação.
+
+   Junho e   Agosto e   Outubro e
+   ATIVIDADE   Dezembro
+   Julho   Setembro   Novembro
+
+   1. Identidade visual do projeto   X   X   X   X
+
+   2. Materiais de comunicação   X   X   X   X
+
+   3. Mídias   X   X   X   X
+
+   4. Assessoria de imprensa e   X   X   X   X
+   relacionamento com a mídia
+
+   5. Assessoria a eventos   X   X   X   X
+Fonte: PDDU/GYN, 2023.
+
+   Ressalta-se que o Relatório das atividades do Plano Diretor de Drenagem
+constam no Apêndice A deste documento.
+
+[pág. 34]
+34
+
+3   DIAGNOSTICO
+
+3.1   CARACTERIZAÇÃO FÍSICA
+
+   A bacia hidrográfica do ribeirão Anicuns possui aproximadamente 223,41 km²
+localiza-se na região centro sul de Goiânia. A bacia está localizada em uma região de
+relevo predominantemente plano, com altitudes variando entre 693 e 904 metros
+acima do nível do mar, clima tropical semiárido, com temperatura média anual de 23
+°C e precipitação média anual de 1.500 mm. A bacia também abriga uma rica
+biodiversidade, com espécies de plantas e animais típicas do Cerrado e é utilizada
+para diversos fins, incluindo agricultura, urbanização e atividades de lazer.
+
+   Para a elaboração do Plano de Diretor de Drenagem Urbana de Goiânia (PDDU-
+GYN), a mesma foi subdividida nas seguintes sub-bacias hidrográficas: Baixo Anicuns
+(córrego Botafogo), Cascavel, Médio Anicuns e Alto Anicuns (Figura 2).
+
+[pág. 35]
+35
+
+   Figura 2 – Bacia hidrográfica do ribeirão Anicuns, Goiânia – GO.
+
+   A margem direita da bacia hidrográfica é composta pelas sub-bacias dos
+córregos Salinas, Cavalo Morto, Taquaral, Macambira, Cascavel e Botafogo,
+correspondendo a quase 80% do total da bacia hidrográfica, enquanto a margem
+esquerda engloba apenas alguns córregos de primeira ordem e pequena extensão
+(Nunes, 2012). Acrescenta-se ainda que o ribeirão Anicuns é tributário do rio Meia
+Ponte e sua bacia hidrográfica é responsável pela drenagem de maior parte da água
+pluvial, fluvial e de esgotamento do município (IBGE, 1999).
+
+   Nunes (2012) aponta ainda que do médio ao baixo curso hídrico, o ribeirão
+Anicuns atravessa áreas intensamente urbanizadas da região de Goiânia, com
+córregos de suas principais sub-bacias canalizados e retificados nas proximidades de
+sua confluência com o rio Meia Ponte.
+
+[pág. 36]
+36
+
+3.2   LEVANTAMENTOS
+
+   Os levantamentos consistiram no processo de coleta de dados sobre a
+microdrenagem existente e das características da superfície terrestre das áreas das
+bacias hidrográficas. Para tanto, foi e ainda está sendo realizado os levantamentos e
+georreferenciamentos das informações da rede de microdrenagem, com cadastro
+disponibilizado em Plataforma Felt.
+
+   Assim, os levantamentos consistiram em levantamento aerofotogramétrico das
+bacias, da rede de macrodrenagem e das travessias.
+
+3.2.1 Levantamento aerofotogramétrico
+
+   O aerolevantamento é a técnica utilizada para obtenção de fotografias aéreas de
+um determinado local ou objeto. Já a Fotogrametria é a ciência, arte e tecnologia de
+extrair informações confiáveis de objeto, meio ambiente ou superfície terrestre a partir
+de fotografias, imagens ou padrão de energia eletromagnética, possibilitando a
+geração de modelo tridimensional e confecção de ortofotografia, tornando possível a
+medição da feição de interesse, sua interpretação e o mapeamento topográfico ou
+cartográfico.
+
+   O modelo digital de terreno (MDT) é o produto cartográfico no qual é possível
+extrair as altitudes do terreno de uma região da superfície terrestre. É utilizado como
+entrada para a geração da ortofotografia, que se trata do resultado do processo de
+ortorretificação de uma fotografia. Neste processo, é realizada a conversão da
+perspectiva central da fotografia para a projeção ortogonal. Ortomosaico é o produto
+resultante da junção ou união de várias ortofotografias.
+
+   As fotografias aéreas foram tomadas com a câmera Zenmuse X5S com sistema
+de lentes DJI MFT 15mm F1.7 ASPH equipada com sensor CMOS 4/3”,
+(17,318x12,977mm ou 5280x3956 pixel), com tamanho do elemento sensor de 3,28
+m e distância focal de 15mm. A Figura 3 ilustra a câmera Zenmuse X5S na vista
+frontal e lateral.
+
+[pág. 37]
+37
+
+   Figura 3 – Câmara Zemmuse X5S.
+
+   O levantamento aerofotogramétrico da bacia do Córrego Cascavel foi realizado
+usando uma Aeronave Remotamente Pilotada (RPA - Remotely Piloted Aircraft) do
+tipo multirotor, conhecido como drone, modelo Matrice 200 V2 RTK, produzido pelo
+DJ, equipado com a câmara Zenmuse X5S. O planejamento dos voos é realizado para
+a obtenção de fotografias com resolução espacial no terreno (GSD - Ground Sample
+Distance) de 3 cm. A posição da câmara é determinada pelo Sistema Global de
+Navegação por Satélite (GNSS – Global Navigation Satellite System) utilizando o
+método de posicionamento em tempo real (RTK – Real Time Kinematic), com as
+constelações GPS, GLONASS, Galileo, Beidou ou Compass. Na Figura 4 observa-se
+a fotografia do Matrice 200 V2 RTK.
+
+[pág. 38]
+38
+
+   Figura 4 – Matrice 200 V2 equipado com câmara Zemmuse X5S.
+
+   O recobrimento aerofotogramétrico não foi realizado sobre subestações de
+energia elétrica, presídio ou similares, áreas militares ou edifícios com mais de 30
+pavimentos (90 metros acima do solo), mesmo que estes locais estejam dentro da
+zona de interesse, por razão de segurança ou proibição legal.
+
+3.2.1.1 Dos parâmetros do aerolevantamento
+
+   O RPA está cadastrado no Sistema Nacional de Aeronaves Não Tripuladas
+(SIANT) e todos os voo são informados no Sistema para Solicitação de Acesso ao
+Espaço Aéreo (SARPAS) vinculado ao Departamento de Controle do Espaço Aéreo
+(DECEA). Os voos são realizados por piloto cadastrado na Agência Nacional de
+Aviação Civil (ANAC).
+
+[pág. 39]
+39
+
+   A equipe de campo é composta ao menos pelo piloto e um observador, pois o
+voo é realizado na linha de visada (Visual Line of Sigh - VLOS), que estabelece que a
+distância máxima entre o observador e o RPA (drone) seja de, no máximo, 500m. Para
+voos de maior extensão, a equipe de campo é aumentada para garantir a visibilidade
+do RPA. Ressalta-se que todo voo abaixo de 120m de altura não precisa de NOTAN
+(Notice to Airmen ou Aviso aos Aeronavegantes), de acordo com a legislação vigente.
+Desta forma, para atender à regulamentação, todos os voos foram realizados com
+altura de 120m acima do solo, no modo VLOS, com distância máxima da estação de
+controle ao RPA de 500m.
+   O planejamento dos voos para a tomada das fotografias foi realizado no
+programa DJI Pilot2, considerado os seguintes parâmetros: altura de voo de 120m e
+superposição longitudinal de 70% e lateral de 40%. Nesta configuração, uma
+fotografia tem largura de 138,55m e comprimento de 103,81m no terreno, recobrindo
+uma área de 14.381,95m2.
+   A posição da câmara durante a tomada das fotografias foi determinada pelo
+método de posicionamento em tempo real (Real Time Kinematic - RTK), sendo a
+coordenada da base (DJI D_RTK) determinada pelo método de posicionamento
+NTRIP-IBGE (Networked Transport of RTCM via Internet Protocol) usando os dados
+da estação Goiânia - Goiás (GOGYN) pertencente à Rede Brasileira de
+Monitoramento Contínuo (RBMC).
+   A coordenada tridimensional do centro da fotografia foi determinada no sistema
+de referência SIRGAS2000, em projeção UTM, Fuso 22S, utilizando as correções
+enviadas pela base DJI D_RTK pelo método de posicionamento RTK.
+   As altitudes elipsoidais ou geométricas foram convertidas para altitudes
+ortométricas utilizando o modelo geoidal determinado pela empresa TopoCart em
+2016.
+   As faixas dos voos foram planejadas de forma que fossem paralelas aos cursos
+d’água. Nos locais onde a via pública ficou a mais de 100m do leito do curso d’água,
+foram realizados voos cruzados.
+
+[pág. 40]
+40
+
+3.2.1.2 Dos Alvos Pré sinalizados
+
+   Antes da realização do levantamento aerofotogramétrico foi realizada a
+implantação e o levantamento dos alvos pré-sinalizados no terreno. Este alvos foram
+utilizados no processamento como pontos de controle ou verificação. O ponto de
+controle é usado para auxiliar na determinação da posição e atitude da câmara no
+momento da tomada da fotografia, e, portanto, entram na aerotriangulação e
+calibração da câmara. Os pontos de verificação são usados para determinar o padrão
+de exatidão cartográfica dos produtos digitais (PEC-PCD) gerados.
+   A confecção do alvo pré-sinalizado baseou-se em uma adaptação do modelo
+surgido pelo Exército (1984) e do modelo sugerido por Wolf (2004). O alvo é composto
+por um círculo com diâmetro 3 vezes maior que o GSD planejado e uma haleta (um
+retângulo) com largura igual ao diâmetro do círculo e comprimento igual a 3 vezes o
+diâmetro do círculo.
+   Desta forma, o alvo no terreno é composto de um círculo com diâmetro de 9cm
+e haleta com dimensões de 9x21cm. A Figura 5 apresenta as dimensões do alvo pré-
+sinalizado no terreno.
+
+   Figura 5 – Dimensões de um alvo pré sinalizado no terreno e na fotografia.
+
+ Dimensões do alvo pré sinalizado no terreno
+
+[pág. 41]
+41
+
+ Dimensões do alvo pré sinalizado na fotografia
+
+   Os alvos pré-sinalizados foram distribuídos nas manchas de inundação
+indicadas pela prefeitura e em até 150m de cada margem dos cursos d’água (offset
+ou buffers). Foram materializados em campo com auxílio de molde e tinta branca PVA,
+sempre próximos ao meio fio, para garantir a segurança da equipe de campo. Quando
+esta configuração não foi possível, os alvos foram implantados no eixo da via ou no
+canteiro central.
+   A distância padrão entre os alvos implantados é de 50m, podendo variar e
+chegar ao valor máximo de 150m dependendo de alguns fatores que possam vir a
+impedir sua perfeita identificação nas fotografias como, por exemplo, a arborização da
+via pública, a rede de iluminação, entre outros. A inexistência de via pública no interior
+das zonas de interesse do mapeamento também pode alterar a distância mínima
+padrão.
+   As coordenadas tridimensionais do alvos pré-sinalizados foram determinadas
+no sistema de referência SIRGAS2000, em projeção UTM, Fuso 22S, utilizando um
+receptor de sinais GNSS (GPS + GLONASS + Galileo + Beidou ou Compass), marca
+CHC modelo I50. Foi utilizado o método de posicionamento em tempo real NTRIP-
+IBGE, pela média de 15 observações armazenadas somente após a resolução da
+ambiguidade. As altitudes elipsoidais ou geométricas foram determinadas com o
+receptor de sinais GNSS e, posteriormente, foram convertidas em altitudes
+ortométricas utilizando o modelo geoidal determinado pela empresa TopoCart em
+2016.
+
+[pág. 42]
+42
+
+3.2.1.3 Do processamento
+
+   Os voos foram processados no programa Agisoft MetaShape PRO V16.1. Os
+alvos pré-sinalizados foram identificados e medidos individualmente, após a
+realização do alinhamento (aerotriangulação) das fotografias. Os alvos pré-
+sinalizados que apresentaram arrastamento nas fotografias ou que foram
+parcialmente encobertos por veículo, pedestre, material de construção, entulho ou lixo
+jogado na via pública foram descartados. Além disto, alvos que foram possíveis de
+identificação somente em uma fotografia foram descartados, visto que o processo
+fotogramétrico exige a visualização dos pontos no terreno em pelo menos duas
+fotografias.
+   A posição da câmara e dos alvos pré-sinalizados foi fixada com desvio padrão
+igual ao determinado no momento da coleta de sua coordenada, acrescido de 2cm
+mais 2ppm (parte por milhão), devido ao método de posicionamento.
+   Em conjunto com a aerotriangulação é realizada a autocalibrarão da câmara.
+Neste procedimento são determinados os parâmetros de orientação interior (POI) do
+sensor, a saber: distância focal, afastamento do ponto principal, distorção radial
+simétrica, distorção descentrada e não afinidade entre os eixos.
+   Em cada bloco fotogramétrico foram utilizados pelo menos 4 alvos pré-
+sinalizados como pontos de controle para o processamento. Os demais pontos são
+utilizados como verificação no processo de controle de qualidade. Os pontos de
+controle são distribuídos de modo a recobrir o bloco em toda sua extensão. Existindo
+necessidade, mais pontos foram acrescidos em locais indicados pelas discrepâncias
+nos pontos de verificação.
+   Após a correção das distorções do sistema de lentes, é realizada uma análise
+preliminar dos resultados da aerotriangulação e da autocalibração. Verifica-se,
+inicialmente, se existe entre os pontos de controle ou verificação algum valor
+discrepante (outliers). Em caso afirmativo, o ponto em questão é conferido, verificando
+eventuais divergências nas coordenadas de referência medidas em campo ou nas
+marcações realizadas nas fotografias. Após a conferência, os processos são
+executados novamente. Esta etapa é, por muitas vezes, constituída de diversas
+
+[pág. 43]
+43
+
+iterações. Caso o erro referente a um ponto específico persista, este é eliminado do
+processo.
+   Os blocos que, inicialmente, foram processados individualmente, são então
+unidos. Após a unificação dos blocos, todos os erros são recalculados, garantindo que
+o processo de união dos trechos foi realizado de acordo com os pré-requisitos de
+qualidade. Desta forma, as etapas subsequentes que envolvem a geração dos
+produtos são realizadas com todos os dados do aerolevantamento, em
+processamento único.
+   Para a geração do modelo digital de terreno e do ortomosaico são realizadas
+as etapas apresentadas na Figura 6.
+
+   Figura 6 – Etapas da geração de MDT e ortomosaico.
+
+[pág. 44]
+44
+
+   Os produtos cartográficos gerados são, por fim, submetidos aos testes de
+qualidade.
+
+3.2.1.4 Da qualidade dos produtos gerados
+
+   A análise da qualidade dos produtos cartográficos digitais gerados baseia-se
+na consolida metodologia proposta por Merchant (1982) e testada e aprovada por
+vários pesquisadores brasileiros como Galo e Camargo (1994), Leal (1998), Nazareno
+et al. (2009), Côrtes (2010) e Alves Júnior et al. (2015a, 2015b, 2018). Esta
+metodologia se utiliza do teste t-Student para verificar a tendenciosidade da amostra
+e o teste qui-quadrado para avaliar a sua precisão.
+   Os testes estatísticos são utilizados para realizar a classificação dos produtos
+em classes de precisão pré-estabelecidas. Tanto o ortomosaico quanto o MDT devem
+ser enquadrados na classe A do PEC-PCD.
+   Para planimetria, os produtos foram testados considerando a escala mínima de
+1:1000. Uma vez que o produto seja enquadrado na classe A do PEC-PCD nesta
+escala, considera-se que 90% dos pontos da amostra terão erro de posicionamento
+igual ou inferior a 28cm com desvio padrão de 17 cm.
+   Para a altimetria, o modelo digital de terreno deve ser enquadrado na Classe A
+do PEC-PCD para equidistância mínima entre curvas de nível de 1m. Neste caso,
+considera-se que90% dos pontos da amostra terão erro altimétrico igual ou inferior à
+27cm com desvio padrão de 17cm.
+
+3.2.2 Microdrenagem
+
+   O cadastramento da rede de microdrenagem das bacias hidrográficas foram
+realizadas em duas etapas: digitalização dos mapas físicos, em que os mapas físicos
+foram digitalizados matricialmente via scanner, gerando arquivos de imagem raster, e
+Geoposicionamento dos mapas digitais, em que os mapas digitais foram
+geograficamente posicionados utilizando-se como referência o Mapeamento Urbano
+
+[pág. 45]
+45
+
+Básico Digital de Goiânia (MUBDG). Para isso, foi utilizado o software ArcGIS, sendo
+necessário identificar uma média de 100 pontos de controle em cada mapa.
+   Após o geoposicionamento, os mapas digitais foram vetorizados, gerando
+arquivos de imagem vetorial. Nos arquivos vetoriais, foram cadastrados os principais
+dados da rede de microdrenagem, como comprimento, diâmetro, tipo de material,
+cotas e outros dados hidráulicos.
+   Os mapas vetorizados foram disponibilizados na plataforma Felt, que é uma
+ferramenta de gestão de informações territoriais.
+   A metodologia utilizada para o cadastramento da rede de microdrenagem das
+bacias hidrográficas foi eficaz e permitiu a obtenção de informações precisas sobre a
+rede.
+   Alguns pontos importantes da metodologia são:
+- A utilização de mapas físicos como base para o cadastramento é uma alternativa
+viável para bacias hidrográficas já urbanizadas, onde os mapas digitais são escassos
+ou desatualizados.
+- A digitalização matricial dos mapas físicos é uma técnica simples e eficiente que
+permite a obtenção de arquivos de imagem raster de alta qualidade.
+- O geoposicionamento dos mapas digitais é uma etapa fundamental para a obtenção
+de informações precisas sobre a localização da rede de microdrenagem.
+- A vetorização dos mapas digitais permite a obtenção de arquivos de imagem vetorial
+que são mais fáceis de manipular e analisar.
+- O uso de uma plataforma de gestão de informações territoriais permite a
+disponibilização das informações de forma organizada e acessível.
+
+3.2.3 Travessias
+
+   O levantamento das travessias foi realizado por meio da medição de suas
+dimensões, catalogação em croquis técnicos dos bueiros e pontes e coleta das
+coordenadas geográficas das travessias.
+
+[pág. 46]
+46
+
+3.2.3.1 Materiais e Métodos
+
+   Os materiais e métodos empregados nos levantamentos de campo variam de
+acordo com a natureza da ponte e bueiro, das condições do local e dos objetivos do
+levantamento (Figura 7 e Figura 8). No entanto, alguns materiais e métodos básicos
+frequentemente utilizados foram:
+
+   Materiais: trena de bolso, trena longa, trena a laser, câmera fotográfica, drone e
+GPS RTK.
+
+   Métodos:
+   - Levantamento das dimensões estruturais e características das obras
+   de arte (Figura 7).
+
+[pág. 47]
+47
+
+Figura 7 – Medições das obras de arte e registro de outras estruturas existentes nas seções.
+ (a) passarela sobre rio, (b) bueiro triplo celular de concreto (BTCC), (c) bueiro triplo tubular
+   de concreto e (d) galeria de drenagem.
+
+   - Levantamento topográfico para determinação da posição e altitude das partes
+estruturais das obras de arte (Figura 8); e
+
+[pág. 48]
+48
+
+   Figura 8 – Levantamento topográfico: (a) base com antena; (b) e (c) Rover.
+
+   A metodologia utilizada no levantamento dos pontos das obras de arte
+contempla o sistema NTRIP (Networked Transport of RTCM via Internet Protocol). O
+NTRIP está estruturado para distribuir dados GNSS continuamente a um receptor
+estático ou móvel via internet. O NTRIP é composto por três componentes: NTRIP
+Server, NTRIP Caster e NTRIP Cliente (DAMMALAGE et al., 2008). O NTRIP Server
+é o aplicativo que cria um canal de transferência de dados entre o receptor GNSS
+instalado em uma estação de referência e o NTRIP Caster. O NTRIP Caster é o
+distribuidor dos dados no formato RTCM (Radio Technical Commission for Maritime
+Services) pela internet para os usuários.
+   No Brasil, os dados utilizados pelo sistema NTRIP são integrados por meio da
+Rede de Monitoramento Contínuo (RBMC), mantida pelo Instituto Brasileiro de
+Geografia e Estatística (IBGE). Esta rede é composta por diversas estações de
+referência que fornecem ao usuário correções instantâneas com precisão planimétrica
+na ordem de um centímetro. Dentre estas estações, uma está situada na cidade de
+Goiânia, com a sigla GOGY, localizada no Instituto Federal de Educação, Ciência e
+Tecnologia de Goiás (IFG), câmpus Goiânia, sendo seus dados utilizados nos
+levantamentos deste trabalho, no que se refere ao cadastro e levantamento das obras
+de arte.
+
+[pág. 49]
+49
+
+3.2.3.1.1 Correção altimetria
+
+   Para a posição espacial de um determinado ponto na superfície da Terra, é
+necessário obter três coordenadas geográficas: latitude, longitude e altitude. Diferente
+dos dados planimétricos (latitude e longitude), é necessário realizar a correção da
+componente vertical (altitude), pois os dados são coletados pelos receptores GNSS
+utilizando a superfície elipsoidal de referência.
+   A altitude ortométrica está relacionada com o geóide, que é a superfície
+equipotencial do campo de gravidade e que coincide com ao nível médios dos mares,
+no Brasil o Datum vertical está presente no marégrafo de Imbituba – estado de Santa
+Catarina - SC.
+   É possível converter a altitude geométrica (h) em altitude ortométrica (H) desde
+que se conheça a ondulação geoidal (N) local. A ondulação geoidal é a diferença
+entra as duas superfícies: seu valor é positivo, quando o geóide está acima do
+elipsóide; e seu valor é negativo, quando o geoide está abaixo do elipsóide.
+   Para os levantamentos realizados, a correção da altimetria está utilizando o
+Mapa Geoidal de Goiânia, cujo levantamento ocorreu no ano de 2016, como
+referência para a conversão de altitude geométrica para ortométrica.
+
+3.3   EROSÃO
+
+   A metodologia empregada para o levantamento de pontos erosivos nas bacias
+hidrográficas, pode ser dividida em três etapas: levantamento, monitoramento e
+análise dos dados.
+   No levantamento foram identificados os pontos erosivos nas bacias. Esse
+levantamento foi e está sendo realizado por meio da combinação de imagens de
+fotografias aéreas e por inspeção visual in loco.
+   O monitoramento dos pontos erosivos identificados no levantamento, afim de
+acompanhar a evolução da erosão ao longo do tempo, está sendo realizado também
+por meio de análise de imagens de satélite, de fotografias aéreas e inspeção visual in
+
+[pág. 50]
+50
+
+loco. Nesse caso, é realizado georreferenciamento e delineamento das erosões, com
+medições das profundidades e larguras das erosões.
+   A análise dos dados é uma etapa que permite identificar as causas das erosões
+e avaliar a suas evoluções, principalmente do ponto de vista de drenagem pluvial.
+   A metodologia empregada para o monitoramento de pontos erosivos nas bacias
+hidrográficas é eficaz para identificar e acompanhar a evolução das erosões. Essa
+metodologia pode ser aplicada em outras bacias hidrográficas para auxiliar na gestão
+dos recursos hídricos e na prevenção de desastres naturais.
+
+3.4   ALAGAMENTO
+
+   Os pontos de alagamento foram tabulados e especializados conforme
+levantamentos prévios realizados pela a Agência Municipal do Meio Ambiente de
+Goiânia (AMMA, 2007) e Defesa Civil.
+   As principais causas dos pontos de alagamentos registrados em Goiânia estão
+relacionadas ao sistema de drenagem antigo, subdimensionado ou inexistente, alta
+impermeabilização do solo e obstrução das bocas de lobo.
+   Para mitigar e prevenir alagamentos em Goiânia, é necessário implementar
+ações que visem a melhoria do sistema de drenagem, a redução da
+impermeabilização do solo e a manutenção adequada das bocas de lobo.
+
+3.5   MODELO HIDROLÓGICO
+
+   O bom entendimento do ciclo hidrológico e os impactos da urbanização no
+mesmo, são essenciais para a determinação e utilização dos modelos hidrológicos
+ideias para cada situação. Assim, é essencial a utilização de modelos que consideram
+os efeitos da urbanização no ciclo hidrológico uma vez que o desenvolvimento urbano
+intensivo tem resultado em uma grande parcela do solo pavimentado ou recoberto
+com superfícies impermeáveis, como ruas, calçadas e passeios públicos. Árvores,
+vegetação e culturas agrícolas, que interceptam a precipitação, são removidas e as
+
+[pág. 51]
+51
+
+depressões naturais, que armazenam água temporariamente, são transformadas em
+uma topografia uniforme, através de obras de terraplenagem. O solo torna-se
+severamente compactado, devido à passagem de veículos pesados, e esse processo
+conduz a um aumento do escoamento superficial durante a ocorrência de eventos de
+chuva, com consequente aumento das inundações. Somam-se a isso, os impactos
+causados pelas superfícies impermeáveis, como telhados, estacionamentos, e outras,
+que impedem a infiltração da água no solo.
+   Estas alterações fazem com que a água da chuva passa a fluir através das
+sarjetas até as bocas de lobo, partindo através das tubulações que alimentam os
+condutos secundários até atingir o fundo dos vales. Aos fundos dos vales chamamos
+de sistema macrodrenagem e ao sistema que conduz água até o sistema de
+macrodrenagem, chamamos de sistema de microdrenagem (NETO, 2010). Estes
+condutos e superfícies de escoamento, normalmente construídos em concreto ou
+materiais similares, aumentam a velocidade de escoamento, já que a água não fica
+mais retida em plantas ou outros obstáculos naturais. Assim, pela falta de
+permeabilidade e a aceleração do escoamento, se observa o aumento da vazão de
+pico e a antecipação da mesma. Desta forma, eventos de chuva que anteriormente
+não produziam escoamento, com o aumento da urbanização, passam a gerar
+escoamentos significativos e até enchentes.
+   Assim, buscando descrever o comportamento hidrológico das bacias
+hidrográficas urbanas de Goiânia, para o sistema de Macrodrenagem será utilizado o
+Método da Curva Número (CN) com o Hidrograma Unitário Triangular. Ambos os
+métodos foram desenvolvidos pelo National Resources Conservatoin Center dos EUA
+(antigo Soil Conservation Service – SCS) dos Estados Unidos.
+   A partir da chuva de projeto, o método da CN estima a precipitação efetiva, ou
+seja, qual é a quantidade de chuva que tem condições de escoar superficialmente.
+Estes volumes são posteriormente propagados ao longo da bacia hidrográfica até o
+exutório pelo método do hidrograma unitário triangular, obtendo-se o hidrograma de
+projeto.
+
+[pág. 52]
+52
+
+3.5.1 Método da Curva Número SCS
+
+   O método da Curva Número recebe este nome em função do seu único
+parâmetro, a Curva Número ou simplesmente CN, que se obtém de tabelas a partir
+do tipo de solo, da condição de precipitação antecedente ou chuva nos dias anteriores
+e do uso do solo.
+   Este modelo separa a precipitação em três componentes: excesso de
+precipitação ou precipitação efetiva, abstração inicial e retenção. A abstração inicial
+reúne a precipitação armazenada na bacia antes que se inicie o escoamento em
+função da interceptação vegetal ou do armazenamento nas depressões. Assim,
+enquanto a precipitação for inferior à abstração inicial, não há escoamento.
+   A componente de retenção diz respeito à água infiltrada e é a porção da
+precipitação que chega ao solo e é “retida” pela bacia ou, em outras palavras, fica
+armazenada no solo até sua capacidade de armazenamento máxima.
+   A aplicação do método começa com a estimativa do parâmetro CN, que como
+já mencionado, se obtém a partir do tipo de solo, a precipitação antecedente e do uso
+da terra. Com o valor do CN é possível estimar a capacidade máxima de
+armazenamento do solo (S) por meio da Equação 1.
+   25400
+   𝑆=   − 254   (1)
+   𝐶𝑁
+
+   Com o valor da capacidade máxima de armazenamento no Solo (S) se estima
+a abstração inicial (Ia) como 20% de S. Quando a precipitação (acumulada desde o
+início do evento chuvoso) supera o valor de Ia, é possível estimar a lâmina de
+escoamento superficial (Q), também chamada precipitação efetiva (Pef), por meio da
+Equação 2.
+
+   (𝑃−𝐼𝑎)2
+   𝑄 = 𝑃+0,8.𝑆   (2)
+
+   sendo: Q o excesso de precipitação ou precipitação efetiva (mm), Ia a
+abstração inicial (0,2*S) e P a precipitação (mm).
+   Para obtenção do parâmetro CN é realizado com base na Tabela 4 com
+informações do tipo de solo, uso do solo (residencial, comercial, cultivo, etc) e as
+
+[pág. 53]
+53
+
+condições de umidade antecedente determinada a partir da precipitação nos dias
+anteriores.
+   O tipo de solo deve ser informado de acordo com a sua classificação em grupos
+hidrológicos (MOCKUS, 1972 apud SARTORI; GENOVEZ; LOMBARDI NETO, 2005).
+Sartori, Genovez e Lombardi (2005), realizaram a classificação dos solos brasileiros
+conforme os grupos hidrológicos abaixo:
+   Grupo Hidrológico A: solos profundos ou muito profundos, com alta taxa de
+infiltração e alto grau de resistência e tolerância à erosão, solos porosos e bem
+drenados;
+   Grupo Hidrológico B: solos profundos, com moderada taxa de infiltração e
+moderado grau de resistência e tolerância à erosão, solos porosos;
+   Grupo Hidrológico C: solos pouco profundos, com baixa taxa de infiltração e
+baixo grau de resistência e tolerância à erosão, solos associados à argila de atividade
+baixa;
+   Grupo Hidrológico D: solos rasos, com taxa de infiltração muito baixa e
+pouquíssima resistência e tolerância à erosão, solos argilosos associados à argila de
+atividade alta, solos orgânicos.
+
+   Tabela 4 - Valores de Coeficiente de Escoamento de acordo com superfícies de
+   revestimento (Adaptado de: BROWN ET AL., 2010).
+
+   UTILIZAÇÃO OU COBERTURA DO SOLO   A   B   C   D
+
+Zonas cultivadas: sem conservação do solo   72   81   88   91
+   com conservação do solo   62   71   78   81
+Pastagens ou terrenos em más condições   68   79   86   89
+Baldios em boas condições   39   61   74   80
+Prado em boas condições   30   58   71   78
+Bosques ou zonas florestais: cobertura ruim   45   66   77   83
+   Cobertura boa   25   55   70   77
+Espaços abertos, relvados, parques, campos de golfe,
+cemitérios,
+com relva ememmais
+   boasde
+   condições:
+   75% da área   39   61   74   80
+com relva de 50 a 75% da área   49   69   79   84
+Zonas comerciais e de escritórios   89   92   94   95
+Zonas industriais   81   88   91   93
+Zonas residenciais
+lotes de (m2)   % média impermeável
+<500   65   77   85   90   92
+1000   38   61   75   83   87
+1300   30   57   72   81   86
+
+[pág. 54]
+54
+
+2000   25   54   70   80   85
+4000   20   51   68   79   84
+Parques de estacionamentos, telhados, viadutos, etc.   98   98   98   98
+Arruamentos e estradas:
+asfaltadas e com drenagem de águas pluviais   98   98   98   98
+paralelepípedos   76   85   89   91
+Terra   72   82   87   89
+
+   Outra questão é o estado de umidade do solo. O SCS estabeleceu que a
+umidade do solo no início da simulação pode-se encontrar em três estágios diferentes
+conforme a precipitação nos cinco dias anteriores ao início da simulação:
+   •   Condição I - seca: precipitação menor a < 13 mm;
+   •   Condição II - normal: precipitação entre 13 e 53 mm;
+   •   Condição III úmida: precipitação superior a 53 mm.
+
+   Na Tabela 3, foi considerada para a condição de umidade antecedente II que
+corresponde à condição utilizada no projeto. Assim para converter os valores das
+tabelas para outras condições podem utilizar-se as seguintes equações (Sobhani,
+1975 apud Asce, 2009):
+   𝐶𝑁(𝐼𝐼)
+   𝐶𝑁(𝐼 ) = 2,334−0,01334.𝐶𝑁(𝐼𝐼) (1)
+   𝐶𝑁(𝐼𝐼)
+   𝐶𝑁(𝐼𝐼𝐼 ) = 0,4036+0059.𝐶𝑁(𝐼𝐼) (2)
+
+   A Tabela 3 apresenta valores de CN em função de características do solo, tais
+como ocupação do solo e tipo de solo, entre outras. Quando, em uma bacia, nota-se
+a presença de heterogeneidade na cobertura ou ocupação do solo deve-se obter um
+CN ponderado (ou seja, proporcional à percentagem de cada tipo de ocupação).
+
+3.5.2 Hidrograma Unitário Triangular
+
+   Segundo Collischonn e Tassi (2008), pode-se imaginar uma bacia hidrográfica
+como um sistema que gera escoamento, ou vazão, a partir da chuva. A responsável
+pelo rápido crescimento da vazão de um rio antes e após um evento pluviométrico é
+a precipitação efetiva.
+
+[pág. 55]
+55
+
+   Anteriormente foi apresentado o método simplificado para estimar a chuva
+efetiva, com base em um parâmetro (CN) que está relacionado às características da
+bacia, como o tipo de solo e o tipo de vegetação ou ocupação humana. Nem toda a
+chuva efetiva gerada numa bacia chega imediatamente ao curso d’água. A partir dos
+locais em que é gerado, o escoamento percorre um caminho, com velocidades
+variadas de acordo com as características físicas como a declividade e o comprimento
+dos trechos percorridos, e a resposta da bacia a uma entrada de chuva depende
+destas características.
+   Em particular, se imaginamos um pulso de chuva (uma chuva num único Δt) de
+curta duração, a bacia hidrográfica transforma uma entrada quase imediata em uma
+saída distribuída ao longo do tempo. Imediatamente após o pulso, a vazão começa a
+aumentar, refletindo a chegada da água que começou a escoar na região mais
+próxima do exutório, e, após algum tempo é atingido o valor máximo e, finalmente,
+inicia uma recessão, quando a água da chuva efetiva gerada na região mais distante
+da bacia atinge o exutório. No final da recessão o escoamento superficial cessa.
+   A resposta de uma bacia a um evento de chuva depende das características
+físicas da bacia e das características do evento chuvoso, como sua duração e
+intensidade. Eventos de mesma intensidade e duração tendem a gerar respostas de
+vazão (hidrogramas) semelhantes. Buscando simplificar a análise e os cálculos, pode-
+se admitir que existe uma relação linear entre a chuva efetiva e a vazão, lembrando
+que a chuva efetiva é a parcela da chuva que gera escoamento superficial.
+   Baseada nesta relação linear entre chuva efetiva e vazão em uma bacia é
+possível aplicar a teoria do Hidrograma Unitário. Conceitualmente o Hidrograma
+Unitário (HU) é o hidrograma do escoamento direto, causado por uma chuva efetiva
+unitária (por exemplo, uma chuva de 1 mm ou 1 cm), por isso o método é chamado
+de Hidrograma Unitário.
+   O hidrograma unitário considera que a precipitação efetiva é unitária e possui
+intensidade constante ao longo de sua duração, distribuindo-se uniformemente sobre
+toda a área de drenagem. Assim, considera-se que a bacia hidrográfica tem um
+comportamento linear. Isso significa que podem ser aplicados os princípios da
+proporcionalidade (por exemplo, se uma chuva efetiva de 1 mm provoca um
+hidrograma com determinadas vazões, uma chuva efetiva de 2 mm, provocará um
+
+[pág. 56]
+56
+
+hidrograma que é o dobro do gerado pela chuva de um milímetro) e da superposição
+(os efeitos causados por cada pulso de chuva podem ser somados). Assim, com a
+teoria do hidrograma unitário é possível calcular a resposta da bacia a eventos de
+chuva diferentes, considerando que a resposta é uma soma das respostas individuais.
+   O Método do Hidrograma Unitário Sintético Triangular (HUT), que foi também
+proposto pelo SCS, permite estabelecer um hidrograma para uma bacia sem dados
+de vazão, com somente a informação do tempo de concentração, residindo na sua
+simplicidade a sua popularidade. Ele se baseia em características da bacia como
+tempo de concentração, tempo de pico, tempo de base e vazão de pico
+(COLLISCHONN; TASSI, 2008):
+   O HUT foi obtido a partir da análise de muitas bacias hidrográficas nos EUA,
+que mostrou que o hidrograma unitário de uma bacia pode se aproximado por um
+hidrograma unitário de forma triangular (Figura 9). Neste hidrograma, o tempo de pico
+do hidrograma (tR) é estimado como 60% do tempo de concentração (tc). Assim, o
+tempo de subida do hidrograma (tp) é estimado como o tempo de pico mais a metade
+da duração do evento de chuva (Δt). Com isso, estima-se o tempo de descida do
+hidrograma como 167% do tempo de subida.
+
+   Figura 9 - Hidrograma Unitário Triangular.
+
+   A vazão de pico do Hidrograma Unitário Triangular (Qp em m³.s-1.mm-1 de
+chuva efetiva) é obtida por.
+
+[pág. 57]
+57
+
+   0,208.𝐴
+   𝑄𝑝 =   (3)
+   𝑡𝑝
+
+   sendo: A a área da bacia (km²) e tp o tempo de subida em horas.
+
+   Frisa-se aqui que a vazão é obtida para cada milímetro de precipitação efetiva.
+Assim, para obter o hidrograma para uma precipitação “x” vezes maior, basta
+multiplicar a vazão de pico por “x”.
+   Para estimar o hidrograma resultante de um evento que possui vários intervalos
+de tempo se utiliza o conceito de convolução. Na convolução, além da
+proporcionalidade exemplificada no parágrafo anterior, se considera que o hidrograma
+resultante do evento, é o hidrograma obtido pela soma dos efeitos em cada pulso ou
+intervalo de tempo, es princípio pode ser observado na Tabela 5.
+
+   Tabela 5 - Planilha de cálculo para a convolução da chuva aplicando o princípio do
+   hidrograma unitário.
+
+ Col. 1   Col. 2   Col. 3   Col. 4   Col. 5   Col. 6   Col. 7
+ Tempo   Tempo
+   HUT – SCS   Pef (mm)   Q1=P1*hu   Q2=P2*hu   Q final
+  (min)   (h)
+   𝑡1   𝑡1 x60   𝐻𝑈1   P1   P1x𝐻𝑈1   P1x𝐻𝑈1
+   𝑡2   𝑡2 x60   𝐻𝑈2   P2   P1x𝐻𝑈2   P2x𝐻𝑈1   P1x𝐻𝑈2 + P2x𝐻𝑈1
+   𝑡3   𝑡3 x60   𝐻𝑈3   P1x𝐻𝑈3   P2x𝐻𝑈2   P1x𝐻𝑈3 + P2x𝐻𝑈2
+   𝑡4   𝑡4 x60   P2x𝐻𝑈3   P2x𝐻𝑈3
+
+sendo:
+Col. 3: valor das ordenadas do HU, obtido conforme:
+   - se t < tp, hu = (Qp / tp) * tempo
+   - se t > tp, hu = [Qp * ( tb – tempo )] / (tp – tb)
+Col. 4: precipitação efetiva;
+Col. 7: somatório das vazões calculadas em cada linha da planilha.
+
+   A Figura 10 ilustra o processo de convolução com o hidrograma resultante
+(Hidrograma de Projeto). Este hidrograma representa o escoamento superficial gerado
+pela precipitação efetiva distribuída em 8 intervalos de tempo, com diferentes
+intensidades. Assim, percebe-se que a vazão de pico é de aproximadamente 110 m³/s
+e ocorre em aproximadamente 10 minutos após o início da Chuva de Projeto. Desta
+
+[pág. 58]
+58
+
+forma, temos a vazão que as estruturas hidráulicas devem ser dimensionadas, ou
+seja, para a vazão de pico do hidrograma de projeto.
+
+   Figura 10 - Hidrograma de projeto, resultante da covolução do HUT-SCS.
+
+3.5.3 Determinação das Vazões de Cheia por Bacia Hidrográfica
+
+   Para a determinação das vazões de cheia será necessário a utilização de
+modelagem Chuva-Vazão. Possibilitando assim, determinar os hidrogramas ou
+vazões de aporte às galerias, condutos ou reservatórios. Simplificadamente, os
+processos hidrológicos que ocorrem na bacia são: precipitação, perdas iniciais,
+infiltração e escoamento superficial. Cada um destes processos pode ser tratado com
+um modelo específico, até a determinação final do escoamento superficial que será
+utilizado para o dimensionamento.
+   O modelo utilizado na bacia deve possuir condições de representar os cenários
+de urbanização (planejamento) além das condições de infiltração, dadas pelo tipo e
+uso do solo. Basicamente o modelo recebe o dado de precipitação e, a partir desse
+valor, é realizada a separação do escoamento e propagação do escoamento
+superficial.
+
+[pág. 59]
+59
+
+   Desta forma, para a obtenção do hidrograma de projeto (vazão de cheia) serão
+seguidos alguns critérios de projeto, conforme apresentado no Termo de Referência.
+Na determinação da das vazões, chuva de projeto será aplicada em um modelo de
+geração de escoamento. Assume-se, para tanto, que o período de retorno de um
+evento de precipitação é igual ao período de retorno do escoamento resultante deste
+evento. Assim, o risco de falha das estruturas de drenagem é considerado o mesmo
+da probabilidade de excedência da precipitação de projeto.
+   Uma chuva de projeto é um evento hipotético considerado para o
+dimensionamento das estruturas hidráulicas com base nas características da chuva
+do local onde será instalada a estrutura, dos riscos assumidos como permissíveis para
+que a estrutura falhe e das características de distribuição temporal e espacial da
+chuva. A partir da chuva de projeto, obtém-se a vazão de pico, que é a máxima vazão
+que será observada quando da ocorrência de um evento igual à chuva de projeto.
+   Assim para a determinação da chuva de projeto serão considerados os tempos
+de retorno/recorrência de 5, 10, 35, 50 e 100 anos. Sendo estes os períodos aplicados
+na Equação IDF (10) mais atual publicada para o município de Goiânia, esta a qual,
+foi determinada pelo Serviço Geológico do Brasil (CPRM) no Atlas pluviométrico do
+Brasil em 2018, o qual indicam a sua validade para períodos de retorno de até 100
+anos e duração de 5 a 1440 minutos.
+   903,0.𝑇𝑅0,1970
+   𝐼 = (𝑡+13,8)0,7682   (3)
+
+   sendo: I a intensidade da chuva (mm/h), t a duração do evento (min), e TR o
+período de retorno (anos).
+   Para a obtenção da intensidade da chuva a partir da IDF, faz necessário saber
+também o tempo de concentração (tc) da bacia hidrográfica, uma vez que, o tc é
+considerado a duração do evento chuvoso. Em termos gerais, o tempo de
+concentração caracteriza a resposta de uma bacia a um evento de precipitação. O
+tempo de concentração é o tempo que a gota de água que precipita na região mais
+remota da bacia demora para atingir o exutório.
+   A maneira correta de determinar o tempo de concentração é a partir da
+observação de hidrogramas e hietogramas. No entanto, são raras as bacias
+hidrográficas que dispõem dessas informações. Assim, surge a necessidade de se
+estimar o tempo de concentração de forma indireta a partir de equações empíricas.
+
+[pág. 60]
+60
+
+   Uma vez que, são muitos os métodos e equações que podem ser utilizados
+para estimar o tempo de concentração. Estes se baseiam em diversos parâmetros e
+possuem diferentes limitações, em função dos dados utilizados para ajuste dos
+modelos. Assim, definiu-se que a equação que melhor estima o tempo de
+concentração para as bacias do urbanas é aquela desenvolvida por Schaake et al.
+(1967) com base em estudos de Silveira (2005).
+   Esta equação é indicada para bacias urbanas. Caso haja a necessidade de se
+projetarem sistemas de drenagem em bacias rurais, será utilizada a equação
+apresentada por Kirpich, conforme mostrado a seguir.
+   O método proposto por Schaake et al. (1967 apud SILVEIRA, 2005) é
+apresentado na Equação 11. Essa equação deve ser utilizada para bacias urbanas
+com área inferior a 0,7 km², comprimento do talvegue inferior a 1,8 km e declividade
+inferior a 7%.
+   𝑡𝑐 = 0,0828. 𝐿0,24 . 𝑆 −0,16. 𝐴−0,26
+   𝑖𝑚𝑝   (4)
+   sendo: tc o tempo de concentração (horas), L o comprimento do talvegue (km),
+S é a declividade média da bacia (m/m) e Aimp é a fração de área impermeável.
+
+   O método apresentado por Kirpich é aquele apresentado na Equação 12
+(SILVEIRA, 2005). Ele foi desenvolvido para bacias rurais com pequenas áreas de
+contribuição, inferiores a 0,45 km². Além disso, o comprimento do talvegue da bacia
+deve ser inferior a 1,2 km e a declividade média deve ser da ordem de 0,3% para que
+o modelo tenha validade. Ou seja, o modelo é aplicável a pequenas bacias rurais e
+planas.
+   𝑡𝑐 = 0,0663. 𝐿0,77 . 𝑆 −0,385   (5)
+   sendo: tc o tempo de concentração (horas), L o comprimento do talvegue (km)
+e S é a declividade média da bacia (m/m).
+
+   Após a determinação do tc inicial, a partir das equações empíricas será
+realizada a análise do escoamento no sistema de macrodrenagem, parta a obtenção
+do tempo de deslocamento da onda no curso d’água, fazendo com que o tc seja
+ajustado para um tempo mais próximo do real, uma vez que, teremos maior precisão
+do escoamento dentro do canal de macrodrenagem.
+
+[pág. 61]
+61
+
+   Além destas questões, para o escoamento em superfícies, muito comum em
+projetos de microdrenagem, o tempo de concentração será estimado dividindo o
+comprimento do trecho onde ocorre o escoamento pela velocidade de escoamento
+calculada por Manning:
+   2   1
+   1
+   𝑉 = 𝜂 . 𝑅ℎ3 . 𝑆 2 (6)
+
+   sendo: V a velocidade de escoamento (m/s), Rh o raio hidráulico (que é a área
+da seção transversal dividida pelo perímetro molhado da seção, em m), η é o
+coeficiente de rugosidade de Manning (Tabela 6) e S é a declividade de fundo (m/m).
+Assim, determinada a velocidade de escoamento, o tempo de concentração será
+obtido por.
+   𝐿
+   𝑡𝑐 = 𝑉 (7)
+
+   sendo: tc o tempo de concentração (s), V a velocidade de escoamento (m/s) e
+L o comprimento do trecho (m). Quando forem analisados vários trechos, o tempo de
+concentração total será a soma dos tempos de concentração de cada trecho.
+
+   Tabela 6 - Coeficiente de rugosidade de Manning (BROWN ET AL., 2010).
+
+ CARACTERÍSTICAS   𝒏
+   Canais revestidos:
+ Canais retilíneos com grama de até 15 cm de altura   0,30 - 0,40
+ Canais retilíneos com capins de até 30 cm de altura   0,30 - 0,60
+   Galerias de concreto:
+ Pré-moldado com bom acabamento   0,011 - 0,014
+ Moldado no local com formas metálicas simples   0,012 - 0,014
+ Moldado no local com formas de madeira   0,015 - 0,020
+   Sarjetas:
+ Asfalto suave   0,013
+ Asfalto rugoso   0,016
+ Concreto suave com pavimento de asfalto   0,014
+ Concreto rugoso com pavimento de asfalto   0,015
+ Pavimento de concreto   0,014 - 0,017
+ Pedras   0,017
+
+   Com o tempo de concentração determinado, inicia-se o processo da definição
+da duração da chuva de projeto e do tempo de cálculo (Δt). Desta forma, o intervalo
+de tempo considerado para a discretização da chuva de projeto deve ser tal que
+permita reproduzir corretamente a ascensão do hidrograma, precisando de pelo
+menos 3 a 5 pontos até a posição do pico. Intervalos de tempo muito grandes não
+
+[pág. 62]
+62
+
+permitem caracterizar corretamente o pico, e se forem muito pequenos afetam o
+tempo de processamento, e, em casos especiais podem introduzir erros de
+arredondamento e truncamento nos cálculos. Assim, será adotado o intervalo menor
+ou igual a um quinto (1/5) do menor tempo de concentração dentre todas as sub-
+bacias, garantindo, assim, que o hidrograma gerado possua informações antes que
+decorra o tempo de concentração na menor das sub-bacias e eventuais subdivisões
+posteriores.
+   Com base na duração do evento, no Δt será realizada a distribuição da
+precipitação no tempo, uma vez que, as curvas ou equações IDF sintetizam, de
+maneira prática, a quantidade de precipitação em uma determinada região que tem
+certa probabilidade de acontecer, no entanto, não indicam como a precipitação se
+distribui no tempo.
+   Neste contexto, será utilizado o Método dos Blocos Alternados (PILGRIM;
+CORDERY, 1975) o qual distribui a precipitação, obtida a partir da equação IDF ao
+longo do tempo de forma a buscar um cenário crítico de precipitação. A metodologia
+será aplicada da seguinte forma:
+   Com as precipitações obtidas pela IDF correspondentes a diversas durações
+para o período de retorno requerido, espaçadas o intervalo de tempo (Δt) adotado, até
+a duração total do evento, sendo essa duração igual (exemplo: 5, 10, 15....1440min).
+A precipitação correspondente a um determinado intervalo de tempo é o produto entre
+a intensidade obtida pela IDF e o intervalo de tempo acumulado utilizado;
+   Com a precipitação acumulada definida, deve-se desagregá-la, visando, após,
+reordenar os blocos de chuva desagregada. A desagregação é feita substituindo os
+valores de dois tempos consecutivos, ou seja:
+   Pdes (t+Δt) = Pacum(t+Δt) – Pacum(t).
+   Com isso, o maior valor ocorrerá no primeiro intervalo de tempo, sendo
+necessário reordenar os valores de forma a proporcionar um cenário mais
+desfavorável para o evento de projeto;
+   Para a reordenação, o valor máximo (correspondente ao primeiro intervalo de
+tempo) deverá ser colocado em 50% da duração do evento, o segundo maior valor
+logo após o primeiro e o terceiro maior logo antes do primeiro (ou seja, alternando os
+valores a esquerda e direita do valor central). A distribuição deverá ser feita dessa
+
+[pág. 63]
+63
+
+forma até que todos os blocos de chuva desagregada sejam realocados. Dessa forma,
+ter-se-á o hietograma de projeto (ou chuva de projeto).
+   Com o hietograma de projeto determinado inicia-se o processo de
+determinação do hidrograma de projeto (vazões de cheias), aplicando o Método da
+Curva Número SCS, o Hidrograma Unitário Triangular e o princípio da Convolução.
+Assim, com todas as etapas determinadas teremos os hidrogramas de projeto.
+Destaca-se aqui, que este processo será realizado para todas as bacias hidrográficas
+urbanas de Goiânia.
+
+3.6   MODELO HIDRÁULICO
+
+   O modelo hidrodinâmico do HEC-RAS (Hydrologic Engineering Centers - River
+Analysis System) (USACE, 2008) é o escolhido para a melhor representação e
+avaliação das condições hidráulicas dos cursos d’água e sistemas de macrodrenagem
+de Goiânia. Uma vez que, trata-se de um programa de uso público e gratuito,
+desenvolvido pelo Corpo de Engenheiros do Exército dos Estados Unidos.
+   O HEC-RAS é um software de sistema integrado, sendo composto por uma
+interface gráfica do usuário (GUI), componentes de análise hidráulica separados,
+armazenamento de dados e recursos de gerenciamento, recursos gráficos e de
+relatórios (USACE, 2016a, 2016b). A atual versão, possibilita diversos cálculos para a
+determinação da superfície da água, tanto para vazão constante (unidimensional)
+quanto para variável (unidimensional e bidimensional), permite modelar sistemas
+hidrodinâmicos combinados 1D e 2D; analisar o transporte de sedimentos e
+determinação de leito móvel; análise de temperatura da água; análises da qualidade
+da água (transporte de nutrientes e disposição); e mapeamento espacial de muitos
+parâmetros determinados como por exemplo, profundidade, elevação da superfície da
+água, velocidade, entre outros.
+   As simulações bidimensionais no HEC-RAS são desenvolvidas por meio da
+adição de elementos de áreas de fluxo 2D na modelagem. Essas áreas são obtidas
+por desenhos de polígonos e criação de um mesh, o qual, é um conjunto de vértices,
+arestas e faces em formatos poliédricos que definem um objeto ou região, nesse caso
+
+[pág. 64]
+64
+
+em mais de uma dimensão. Essa área 2D criada é interligada aos elementos da
+geometria unidimensional ou a outros elementos 2D (USACE, 2016; KUMAR et al.,
+2019; PATEL et al., 2017; QUIROGAA et al., 2016).
+   Para a solução numérica do escoamento entre as células, o HEC-RAS resolve
+a equação de Navier-Stokes, as quais descrevem o movimento de fluidos em três
+dimensões. No contexto da modelagem de canais e inundações, uma maior
+simplificação é imposta. Para solucionar essas equações o HEC-RAS utiliza as
+equações das águas rasas (SW), considerando o fluxo incompressível, densidade
+uniforme e pressão hidrostática. Assumido assim, equações de Reynolds médias de
+modo que o movimento turbulento seja aproximado, usando viscosidade como base.
+Para a completa solução o HEC-RAS utiliza a equação da conservação de massa em
+conjunto com a técnica dos volumes finitos solucionado no centro de cada célula, ou
+seja, o ponto em que os cálculos são feitos está localizado no centro de cada célula
+que forma a malha.
+   Desta forma, a modelagem bidimensional no HEC-RAS, é adequada para
+modelagem das regiões mais complexas (proximidade com centros urbanos), e a
+modelagem unidimensional e sua solução das equações completas de Saint-Venant
+são suficientes para descrever o comportamento hidrodinâmico nos sistemas de
+macrodrenagem. Dentre as principais razões para a utilização desse software na
+calha principal dos cursos d’água urbanos de Goiânia são as seguintes:
+   •   o modelo HEC-RAS tem sido amplamente utilizado na modelagem
+hidráulica de rios e canais sendo, atualmente, o aplicativo preferido pela maioria dos
+engenheiros que trabalha nessa área;
+   •   o módulo hidrodinâmico do programa HEC-RAS resolve as equações
+completas de Saint Venant usando um esquema implícito de quatro pontos de
+Preismann de diferenças finitas (CUNGE et al., 1980), o que confere maior
+credibilidade aos resultados obtidos na simulação;
+   •   é possível uma representação bem detalhada das seções compostas e
+pelas planícies de inundação. O coeficiente de Manning pode apresentar valores
+diferentes na calha e nas planícies ou variar na seção com base na cota;
+   •   permite introduzir obstruções nas seções transversais, como por
+exemplo, prédios sobre as planícies de inundação, favorecendo a correta delimitação
+
+[pág. 65]
+65
+
+das manchas de inundação. As planícies de inundação podem ser representadas por
+dados de levantamento de campo ou por dados extraídos automaticamente dos
+descritores topográficos disponíveis (SRTM, ALOS-Palsar, entre outros);
+   •   permite definir regras de operação complexas em estações de
+bombeamento e outras estruturas especiais. Essas regras incluem a entrada ou saída
+de funcionamento de bombas em função da hora do dia, dos níveis de seções
+localizadas a montante ou jusante da estação de bombeamento, da vazão, etc.;
+   •   permite a representação detalhada de pontes e outras estruturas que
+existem ao longo da calha dos cursos d’água;
+   •   possibilidade de representação de áreas inefetivas. As áreas inefetivas
+são parte das seções transversais onde a água fica praticamente parada, como por
+exemplo, acontece nas cabeceiras das pontes ou quando as planícies de inundação
+apresentam pontos mais baixos que a margem da calha do curso d’água. Assim,
+quando existe extravasamento, a água pode ficar estancada gerando pequenas áreas
+de armazenamento. Nesses casos, o programa HEC-RAS considera que a água na
+parte da seção transversal definida como área inefetiva tem velocidade igual à zero e,
+embora participe no cálculo do armazenamento nos trechos, não é considerada como
+parte da área ativa ao escoamento;
+   •   o HEC-RAS pode gerar seções transversais localizadas entre duas
+seções transversais, através de um processo de interpolação. As seções interpoladas
+podem estar equidistantes ou podem ser definidas em distâncias especificas. Isso
+favorece tanto a representação dos resultados, possibilitando gerar resultados em
+pontos onde não existem seções medidas, com à estabilidade numérica da solução;
+   •   análise de modificações nos canais. Essa ferramenta permite estimar o
+efeito que mudanças nas características das seções transversais podem causar sobre
+as vazões e níveis da água. Isso permite, por exemplo, estimar na situação atual de
+diagnóstico o efeito dos processos de limpeza e extração de sedimentos, favorecendo
+determinação de pontos críticos;
+   •   facilidade de representação visual dos resultados e intercâmbio de
+informação com software GIS, que outros modelos não apresentam;
+   •   permite apresentação de manchas de inundação em 3 dimensões;
+
+[pág. 66]
+66
+
+   •   os resultados do programa HEC-RAS podem ser exportados para os
+sistemas de informação geográfica (ArcGIS, QGIS) permitindo a utilização de todas
+as ferramentas de geoprocessamento e de apresentação gráfica disponíveis nesses
+aplicativos;
+   •   o software ArcGis pode ser utilizado para gerar os dados de entrada ao
+programa HEC-RAS, permitindo a extração automática de informações.
+   Desta forma, podemos afirmar que o modelo HEC-RAS será suficiente para
+descrever as situações hidrodinâmicas que o sistema de macrodrenagem está
+envolvido. Assim o mesmo caracterizará as manchas de inundação e os pontos
+críticos no sistema de drenagem de Goiânia, uma vez que nos informará as cotas de
+cheia, as vazões máximas e mínimas, e possibilitará ainda, identificar os cenários
+críticos envolvidos no diagnóstico do sistema de macrodrenagem, e o efeito das
+técnicas e/ou dispositivos inseridos para a verificação do prognóstico do sistema.
+   O processo de modelagem hidrodinâmica é dividido em algumas etapas,
+conforme descritas a seguir:
+   Inserção de dados de entrada
+   Levantamento topográfico do sistema de macrodrenagem e planícies de
+inundação;
+   Determinação dos Hidrogramas de projeto (9.2.9).
+   Modelagem do sistema
+   Calibração do modelo;
+   Validação dos resultados.
+   Determinação das manchas de inundação
+
+3.6.1 Modelagem do Sistema de Macrodrenagem
+
+   Com o levantamento topográfico de todo o sistema de macrodrenagem, o qual
+será realizado conforme apresentado no item 3.2, destacando ainda que serão
+caracterizadas as planícies dos cursos d’água, possibilitando assim conhecer as
+características do sistema atual. Desta forma, com a identificação do sistema de
+macrodrenagem iniciaremos o processo de simulação hidrodinâmica, o qual
+
+[pág. 67]
+67
+
+possibilitará a caracterização dos efeitos da urbanização no sistema de
+macrodrenagem existentes. Desta forma, será apresentado mapas de cenários de
+diagnóstico, os cenários utilizados são os hidrogramas de projeto para o período de
+recorrência de 2, 10, 25 e 50 anos.
+   Com a avaliação da situação atual do sistema será seguido alguns critérios de
+modelagem. Uma vez que, a modelagem numérica é sempre uma representação
+simplificada da realidade e, em consequência, seu desempenho é influenciado pela
+qualidade das informações de entrada, das informações dos levantamentos
+topográficos e das próprias incertezas do ajuste em função dos processos sendo
+representados.
+   A seguir são discutidos os critérios que serão estabelecidos durante o
+desenvolvimento do modelo hidráulico e da modelagem propriamente dita.
+
+3.6.2 Tipo e regime de escoamento
+
+   Durante a etapa de ajuste do modelo, o escoamento será simulado em regime
+permanente e uniforme, isto é, serão utilizados hidrogramas da série histórica em
+diferentes períodos de tempo (dados obtidos a partir dos hidrogramas de projeto, item
+3.5.3). O ajuste do modelo será realizado por comparação entre a inundação fornecida
+pelo modelo e as informações de inundações obtidas em campo. Quando necessário,
+parâmetros CN e η de Manning eventualmente serão ajustados.
+
+3.6.3 Discretização espaço-temporal
+
+   A discretização espacial que será adotada no modelo, vai variar de 1 a 10 m a
+distância entre as seções transversais. Esse valor se mostra adequado em função das
+características das seções transversais dos canais de drenagem simulados,
+atendendo às condições impostas pela solução numérica das equações de Saint
+Venant.
+
+[pág. 68]
+68
+
+3.6.4 Características hidráulicas das seções
+
+   A rugosidade das seções transversais representa um dos principais parâmetros
+hidráulicos que devem ser definidos na etapa de ajuste do modelo hidrodinâmico.
+   O conhecimento da localização das margens na seção transversal permite
+identificar a calha dos cursos d’água e as suas planícies de inundação. Dessa forma,
+o valor da rugosidade é definido tanto na calha do rio como nas planícies de
+inundação.
+   A Figura 11 apresenta um exemplo de seção transversal obtida por
+levantamento topográfico, acoplada às planícies de inundação definidas a partir das
+informações planialtimétricas. Nessa figura a calha do rio é indicada na cor verde, a
+planície sobre a margem esquerda na cor marrom, enquanto a planície sobre a
+margem direita é representada na cor azul. Um detalhe dessa mesma seção
+transversal representada no programa HEC-RAS, é apresentado na Figura 12, onde
+os limites entre as planícies e calha são identificados na cor vermelha.
+   Em função da inexistência de informações de séries históricas extensas no
+interior da área das bacias hidrográficas urbanas o ajuste dos valores das rugosidades
+será realizado de maneira qualitativa, sendo avaliada a capacidade do modelo de
+representar os pontos críticos previamente identificados em diferentes eventos de
+cheias.
+
+[pág. 69]
+69
+
+Figura 11 Seção transversal típica de um rio, com identificação das margens, da calha e dos
+   coeficientes de rugosidade (η).
+
+   Figura 12 Representação de um sistema de drenagem no HEC-RAS.
+
+[pág. 70]
+70
+
+3.6.5 Condições de contorno de montante
+
+   As condições de contorno de montante do modelo hidráulico dos canais de
+drenagem correspondem aos hidrogramas de projeto gerados nos TR mencionados
+no item 3.5.3, sendo realizada a verificação para eventos extraordinários com TR
+identificados e observados nas bacias hidrográficas de Goiânia.
+
+3.6.6 Condições de contorno de jusante
+
+   As condições de contorno de jusante serão definidas com base nos níveis dos
+cursos d’água de jusante da bacia hidrográfica em estudo, desta forma, será
+necessário o uso de ao menos, duas modelagem para cada TR. Pois na primeira
+modelagem a condição de contorno será caracterizada como saída livre, e a outra
+com a condição de contorno baseada na cota do curso d’água de jusante.
+
+3.7   QUALIDADE DA ÁGUA
+
+   A metodologia empregada para a avaliação da qualidade da água pode ser
+dividida em duas etapas principais: a coleta da água e o preparo das amostras.
+   A primeira etapa consiste na coleta de amostras de água representativas do
+corpo d'água a ser avaliado. As amostras foram coletadas em pontos estratégicos, de
+acordo com a finalidade da avaliação. Após a coleta, as amostras foram preparadas
+para análise. Esse procedimento inclui a filtração das amostras para remoção de
+partículas sólidas, a adição de conservantes para evitar a degradação das substâncias
+a serem analisadas, e o transporte das amostras para o laboratório.
+   Análise das amostras, segunda etapa, consistiu na análise das amostras em
+laboratório. As análises foram realizadas por meio de métodos físico-químicos e
+biológicos.
+   Os métodos físico-químicos são utilizados para avaliar as características físicas
+e químicas da água. Alguns dos parâmetros analisados incluem:
+
+[pág. 71]
+71
+
+   - Cor aparente
+   - Condutividade elétrica
+   - Dureza
+   - Oxigênio dissolvido
+   - pH
+   - Sólidos totais dissolvidos
+   - Temperatura
+   - Turbidez
+   - Demanda Bioquímica de Oxigênio (DBO5)
+   - Demanda Química de Oxigênio (DQO)
+
+   Os métodos biológicos são utilizados para avaliar a presença de organismos
+vivos na água. Alguns dos parâmetros analisados incluem:
+   - Bactérias heterotróficas
+   - Coliformes termotolerantes e totais
+   - Clorofila-a
+
+   Os resultados das análises serão interpretados de acordo com os padrões de
+qualidade da água estabelecidos para o uso pretendido.
+
+3.8   ASPECTOS LEGAIS
+
+   Embora muito se fale sobre a drenagem de águas pluviais nos últimos anos, e
+a sua inclusão entre os sistemas de saneamento básico juntamente com o
+abastecimento de água, a coleta e destinação de esgotos, e a gestão de resíduos
+sólidos, este sistema ainda aparece de maneira bastante difusa e tímida no
+planejamento e na universalização do saneamento básico. A carência de informações
+e a ausência de Planos de Drenagem efetivamente direcionados às necessidades
+municipais podem ser apontados como alguns dos principais entraves para a solução
+dos problemas de drenagem nos municípios brasileiros. A cultura de se executar o
+planejamento como uma forma de “cumprir uma obrigação” determinada por
+
+[pág. 72]
+72
+
+instâncias superiores apresenta um planejamento inadequado que não auxilia e que
+se torna apenas mais um amontoado de papéis ou arquivos que podem, inclusive,
+atrapalhar na hora do planejamento efetivo.
+   Até um passado bem recente, a gestão de águas pluviais não apresentava,
+efetivamente talvez ainda não apresente, na maioria dos municípios brasileiros, uma
+política de repasse de verbas definida. Com a promulgação da Lei n0 11.445, de 05
+de janeiro de 1997, os componentes do saneamento básico não incluíam a drenagem
+e o manejo das águas pluviais urbanas, o que atrasou sobremaneira a atenção
+necessária acerca da importância deste sistema para melhoria das condições do
+saneamento e de saúde pública nas áreas urbanas.
+   O cenário da ocorrência das inundações e alagamentos em todo o Brasil é
+similar ao dos municípios do Estado de Goiás, principalmente naqueles onde a
+densidade populacional é maior. Goiânia não foge à regra. A cada ano o número de
+pontos de alagamento distribuídos no município vêm aumentando sobremaneira, e a
+severidade das inundações fluviais e os alagamentos distribuídos em praticamente
+todas as regiões do município, apresentam intensos danos à infraestrutura de
+atendimento geral e às redes de micro e macrodrenagem do município. Além disso, a
+maneira desorganizada com que vem ocorrendo o processo de urbanização,
+similarmente a outros municípios brasileiros, a ocupação sem critério das zonas de
+amortecimento de cheia, o loteamento e ocupação de regiões de recarga de aquíferos
+ou de áreas características de nascentes são situações preocupantes no município e
+em sua região metropolitana. Alterações nos Planos Diretores de Urbanização, de
+uma maneira geral os municípios de maior porte no Estado de Goiás vêm tentando
+contornar a situação com a execução de obras quase que totalmente sem respaldo
+de normas e legislações direcionadas a um planejamento mais eficiente do sistema.
+Nos municípios de menor porte, existem quase sempre a carência quase total de rede
+de condução das águas de chuva com a ocorrência, também de danos ao meio
+ambiente (erosões, voçorocas, etc.). Os impactos do mal funcionamento da drenagem
+chegam a uma situação crítica em que ocorrem perdas de vidas humanas levadas
+pelas enxurradas e os danos relatados estão longe da realidade.
+   Outro aspecto bastante preocupante diz respeito à fiscalização e aplicação dos
+instrumentos legais existentes.
+
+[pág. 73]
+73
+
+   Para proceder a avaliação institucional envolvida nos serviços relacionados à
+gestão das águas pluviais, primeiramente é necessário identificar rede de sistemas
+que interagem com a drenagem.
+   Apesar do sistema propriamente dito ser de titularidade municipal, partes da
+gestão envolvem o Estado e a Federação quando rios de competência estadual e
+federal estão envolvidos da gestão dos serviços de drenagem.
+   Assim, neste tópico de Avaliação Institucional, serão abordadas as leis e
+normas que norteiam a implementação e a gestão das águas pluviais urbanas, e os
+aspectos ligados à gestão das águas tomando o município como o grande
+responsável pelo sistema.
+
+3.8.1 Leis e Regulamentos no Âmbito Federal
+
+   A gestão das águas pluviais é um tema tratado desde a década de 1930
+podendo ser citado como documento fundamental o Decreto nº 24.643, de 10 de julho
+de 1934, conhecido como Código das Águas. Este Decreto citou de modo claro o
+conceito de águas pluviais, a responsabilidade dos proprietários de imóveis por onde
+as águas de chuva primeiramente escoam, e deixa claro que apenas as águas de
+cursos d’água estão sujeitas a outorga.
+   Até 2007 a drenagem aparecia de maneira tímida nas legislações federal e
+estadual, e o sistema não possuía a mesma atenção que o abastecimento de água, a
+coleta e disposição de esgoto e o manejo de resíduos sólidos urbanos. Em se tratando
+de legislações federais, o sistema de drenagem, antes da promulgação da Lei
+11.445/2007, tratava do saneamento básico em diferentes níveis sem a
+obrigatoriedade de promover as necessidades de implantação e melhorias na rede
+pluvial urbana nos municípios.
+   Ao realizar um apanhado da legislação no tocante ao sistema de drenagem e
+manejo de águas pluviais urbanas percebe-se um descompasso entre a normatização
+e os patamares de atendimento da drenagem em comparação, sobretudo, com o
+abastecimento de água e o esgotamento sanitário.
+
+[pág. 74]
+74
+
+   As legislações com efeito na drenagem eram manifestadas por meio de
+medidas de proteção de mananciais e suas respectivas áreas de preservação, e ao
+impacto das intervenções sobre o meio ambiente e a ocorrência de inundações
+conforme pode ser visto nas diferentes versões do Código Florestal (Lei Federal no
+4771/65, alterado pelas Leis no 7803/89 e 7875/89) e atualizado pela Lei no 12.651,
+de 25/05/2012 (BRASIL, 2012b). Segundo estes instrumentos se atribuiu a
+responsabilidade da criação de políticas para a preservação e restauração da
+vegetação nativa e de suas funções ecológicas nas áreas urbanas, à União, Estados,
+Distrito Federal e Municípios, e o Decreto no 82.587, de 6 de novembro de 1978 define
+como serviços de saneamento, no âmbito do PLANASA, os sistemas de esgotos,
+definidos como o conjunto de obras, instalações e equipamentos, que têm por
+finalidade coletar, transportar e dar destino final adequado às águas residuárias ou
+servidas, ficando bastante claro que não faz parte dos serviços de saneamento, o
+sistema de drenagem das águas pluviais.
+   A Lei no 5318, de 26 de setembro de 1967 instituiu a Política Nacional de
+Saneamento e indicava, de forma explícita, em seu artigo 2o letra”b”, a abrangência
+dos “esgotos pluviais e drenagem”, e a Lei Federal no 6766, de 19 de dezembro de
+1979 que já atribuía aos municípios o poder de disciplinamento sobre o parcelamento
+do uso do solo urbano. Assim, a drenagem ficava a cargo do município, e o estado e
+a união se eximiam de qualquer ônus sobre o sistema.
+   Em 1988, a Constituição Federal Brasileira, dispôs que compete à União
+planejar e promover a defesa permanente contra calamidades públicas, em especial
+as secas e inundações, e ainda a competência privativa dos municípios sobre o
+serviço de drenagem urbana. No momento de sua promulgação, entendia-se como
+saneamento básico os eixos abastecimento de água e esgotamento sanitário, e
+confirmando a atribuição do município em planejar a drenagem.
+   A Lei nº 9.433, de 08 de janeiro 1997 instituiu a Política Nacional de Recursos
+Hídricos e criou o Sistema Nacional de Gerenciamento de Recursos Hídricos, além
+de regulamentar o inciso XIX do artigo 21 da Constituição Federal de 1988. Na
+implementação do Plano Nacional, a referida lei dispõe que os Poderes Executivos
+dos Estados, Distrito Federal e Municípios, serão responsáveis pela integração das
+políticas locais de saneamento básico, de uso, ocupação e conservação do solo.
+
+[pág. 75]
+75
+
+Estes elementos exercem forte influência no sistema de drenagem no âmbito
+municipal, e devem ser compatíveis com as políticas federais e estaduais de recursos
+hídricos (artigo 31). Além disso a referida lei deixa claro que somente águas existentes
+em um corpo d´água estão sujeitas a outorga, abrindo espaço para a possibilidade de
+se outorgar os efluentes da drenagem urbana por meio da vazão de diluição no corpo
+receptor.
+   A Lei nº 10.257, de 10 de julho de 2001, denominada de Estatuto da Cidade,
+trata da política urbana com o objetivo de ordenar o desenvolvimento das funções
+sociais da cidade e da propriedade urbana, mediante o ordenamento e o controle do
+uso do solo, conforme ressaltado no parágrafo anterior. Essa mesma lei, em seu Art.
+3º atribui à União, juntamente com os demais entes federativos, promover programas
+de saneamento básico (ainda excluindo a drenagem) e instituir diretrizes para sua
+execução. A Lei nº 10.257, em seu Art. 41. obriga a elaboração do plano diretor para
+cidades incluídas no cadastro nacional de Municípios com áreas suscetíveis à
+ocorrência de deslizamentos de grande impacto, inundações bruscas ou processos
+geológicos ou hidrológicos correlatos, e a recomendação de constar em seu conteúdo:
+o mapeamento de áreas suscetíveis à ocorrência de deslizamentos de grande
+impacto; inundações bruscas ou processos geológicos ou hidrológicos correlatos; o
+planejamento de ações de intervenção preventiva e realocação da população em
+áreas de risco de desastre; medidas de drenagem urbana necessárias à prevenção e
+à mitigação de impactos de desastres; e a elaboração de diretrizes para a preservação
+e ocupação das áreas verdes municipais com vistas à redução da impermeabilização
+das cidades.
+   Em 2007 foi promulgada a Lei nº 11.445, de 05 de janeiro de 2007, também
+conhecida como “Lei do Saneamento”. Essa lei vem fortalecer a Lei 9433/97 e definir
+as questões relacionadas ao saneamento básico no âmbito rural e urbano, inserindo
+a drenagem urbana e a gestão de águas pluviais como um dos eixos do saneamento
+básico. Este componente ganha força de lei para o seu planejamento e preparação
+no atendimento da universalização do acesso e reforça a necessidade da
+disponibilidade, em todas as áreas urbanas, de serviços de drenagem e manejo das
+águas pluviais, limpeza e fiscalização preventiva, adequados à saúde pública e à
+segurança da vida e do patrimônio público e privado. Em seu Art. 4º a lei dispõe dentre
+
+[pág. 76]
+76
+
+os usos sujeitos a outorga, a disposição ou diluição de esgotos e outros resíduos nos
+corpos d’água, e o Cap. VI Art. 29 dispõe sobre a possibilidade da cobrança dos
+serviços de manejo de águas pluviais urbanas na forma de tributos e taxas para
+assegurar sua sustentabilidade econômico-financeira. Nesse sentido, fica claro que a
+cobrança pela prestação do serviço público de drenagem e manejo de águas pluviais
+urbanas deve levar em conta suas especificidades, e na medida do possível, inserir o
+uso de dispositivos de amortecimento ou de retenção da água de chuva.
+   O Decreto nº 7.217, de 21 de junho de 2010 vem regulamentar a Lei
+11.445/2007, estabelecendo normas para execução a outorga de uso dos mananciais
+receptores dos efluentes, incluindo o da drenagem urbana. Em sua Seção V Art. 15 o
+decreto expande o conceito da drenagem e os serviços públicos de manejo das águas
+pluviais urbanas como sendo “os constituídos por uma ou mais das seguintes
+atividades: I - drenagem urbana; II - transporte de águas pluviais urbanas; III -
+detenção ou retenção de águas pluviais urbanas para amortecimento de vazões de
+cheia; e IV - tratamento e disposição final de águas pluviais urbanas”. Ainda, no que
+tange à regulação, o Cap. III Art. 27 determina como: I - estabelecer padrões e normas
+para a adequada prestação dos serviços e para a satisfação dos usuários; II - garantir
+o cumprimento das condições e metas estabelecidas; e IV - definir tarifas e outros
+preços públicos.
+   Lei nº 12.608, de 10 de abril de 2012 instituiu a Política Nacional de Proteção e
+Defesa Civil -PNPDEC, que dispõe sobre o Sistema Nacional de Proteção e Defesa
+Civil – SINPDEC, e o Conselho Nacional de Proteção e Defesa Civil – CONPDEC.
+Deve ser destacada a importância da Defesa Civil nos momentos críticos da
+ocorrência de desastres naturais. A mobilização dos componentes deste órgão é
+praticamente imediata e atua juntamente com os demais departamentos do estado e
+município, no socorro às vítimas e restabelecimento da ordem. Esta lei autoriza a
+criação de um sistema de informações e monitoramento de desastres, e altera as Leis
+nos 12.340, de 1o de dezembro de 2010, 10.257, de 10 de julho de 2001, 6.766, de
+19 de dezembro de 1979, 8.239, de 4 de outubro de 1991, e 9.394, de 20 de dezembro
+de 1996, e dá outras providências. (BRASIL, 2012a)
+   Ainda em 2012 é promulgada a Lei no 12.251, de 25 de maio de 2012 (BRASIL,
+2012c), o novo Código Florestal Brasileiro, estabelece normas sobre Áreas de
+
+[pág. 77]
+77
+
+Preservação Nativa (Áreas de Preservação Permanente, de Reserva Legal e de Uso
+Restrito). O texto prevê, ainda, o controle florestal e sobre a matéria prima de origem
+florestal, o controle e a prevenção de incêndios florestais, e a previsão de instrumentos
+econômicos e financeiros para a sua execução. No caso de áreas urbanas, sua
+aplicação está inserida entre os instrumentos de disciplinamento do uso da terra e a
+conservação dos recursos naturais. A Lei traz, ainda, a criação do Cadastro Ambiental
+Rural (CAR) e a previsão de implantação do Programa de Regularização Ambiental
+(PRA) nos Estados e no Distrito Federal, o outro ponto interessante é o
+reconhecimento da existência de áreas rurais consolidadas - área de imóvel rural com
+ocupação antrópica preexistente a 22 de julho de 2008 - em Áreas de Preservação
+Permanente, de Reserva Legal ou de Uso. (BRASIL, 2012c; EMBRAPA, 2023)
+   A fim de avaliar os efeitos da Lei no 11.445/2007, O PLANSAB – Panorama do
+Saneamento Básico no Brasil – estudo desenvolvido por profissionais de diferentes
+áreas do saneamento básico (técnicos e docentes) de diferentes instituições, sob a
+responsabilidade da Secretaria Nacional de Saneamento Ambiental (SNSA) do
+Ministério das Cidades (MCIDADES). Dentre as estimativas destacadas pelo
+PLANSAB estava os investimentos necessários para alcançar as metas da Le no
+11.445/2007. Para o sistema de drenagem e gestão de águas pluviais urbanas não
+foram encontrados indicadores concretos que pudessem embasar valores reais. Não
+foram encontrados dados deste sistema que permitissem avaliar e mensurar de
+maneira palpável o que seria necessário para alcançar cada horizonte de projeto.
+   O Marco Legal do Saneamento, Lei no 14.026 de 15 de julho de 2020 trouxe
+consigo uma série de alterações em diferentes documentos legais na área do
+saneamento básico com a premissa de alcançar a universalização deste. Dentre as
+principais alterações da leis estão: altera a lei de criação da Agência Nacional de
+Águas (ANA), Lei nº 9.984, 17/07/2000, que passa a ter, além dos requisitos já
+definidos na lei acima citada, a responsabilidade pela instituição de normas de
+referência para a regulação dos serviços públicos de saneamento básico; alterou a
+Lei nº 11.107, de 06/04/2005, que trata sobre normas gerais de contratação de
+consórcios públicos; a lei mais alterada foi a 11.445 de 05/01/2007 no que tange à
+universalização e prestação dos serviços de saneamento, articulação com demais
+políticas públicas; seleção competitiva do prestador dos serviços; prevê o sistema de
+
+[pág. 78]
+78
+
+saneamento com prestação de serviço regionalizada. Outras alterações alteram de
+forma significativa o setor de resíduos sólidos e a prestação de serviços de água e
+esgoto. (AGÊNCIA BRASIL, 2020)
+   Em relação ao CONAMA (Conselho Nacional de Meio ambiente) a situação é
+similar às legislações nacionais e estaduais onde pouco se aplica à drenagem e
+manejo de águas pluviais urbanas. As exceções são: a Resolução nº 369 de 28 de
+março de 2006 que dispõe sobre a excepcionalidade de intervenção ou supressão de
+vegetação em APPs à observância de alguns aspectos, podendo ser destacados: a
+inexistência de riscos de agravamento de processos como as enchentes, erosões e
+movimentos acidentais de massa rochosa; e a Resolução CONAMA 430 de 13 de
+maio de 2011, que altera parcialmente e complementa a Resolução no 357, de 17 de
+março de 2005 que em seu Art. 3o dispõe que os efluentes de qualquer fonte poluidora
+somente poderão ser lançados diretamente nos corpos receptores após o devido
+tratamento e desde que obedeçam às condições, padrões e exigências dispostos
+nesta Resolução e em outras normas aplicáveis. (CONAMA, 2005 e 2011)
+   A única norma da Associação Brasileira de Normas Técnicas (ABNT) aplicável
+à drenagem é a NBR 15645:2008, que trata da execução de obras de esgoto sanitário
+e drenagem de águas pluviais utilizando-se tubos e aduelas de concreto.
+   A Tabela 7 apresenta um das leis e normas encontradas sobre a gestão das
+águas.
+
+   Tabela 7 – Leis e normas que apresentam conteúdo sobre a gestão águas.
+
+   Lei e ano de publicação   Ementa
+
+ Lei nº 9.433 de 08 de   Institui a Política Nacional de Recursos Hídricos e cria o Sistema
+ janeiro de 1997   Nacional de Recursos Hídricos
+
+   Regulamenta os arts. 182 e 183 da Constituição Federal,
+ Lei nº 10.257, de 10 de julho de
+   estabelece diretrizes gerais da política urbana e dá outras
+ 2001
+   providências
+
+   Estabelece diretrizes nacionais para o saneamento básico; altera
+   as Leis nosº 6.766, de 19 de dezembro de 1979, 8.036, de 11 de
+ Lei nº 11.445 de 05 de janeiro
+   maio de 1990, 8.666, de 21 de junho de 1993, 8.987, de 13 de
+ de 2007
+   fevereiro de 1995; revoga a Lei nº 6.528, de 11 de maio de 1978;
+   e dá outras providências
+
+[pág. 79]
+79
+
+   Regulamenta a Lei nº 11.445, de 5 de janeiro de 2007, que
+Decreto nº 7.217 de 21 de
+   estabelece diretrizes nacionais para o saneamento básico, e dá
+junho de 2010
+   outras providências.
+
+   Institui a Política Nacional de Proteção e Defesa Civil - PNPDEC;
+   dispõe sobre o Sistema Nacional de Proteção e Defesa Civil -
+   SINPDEC e o Conselho Nacional de Proteção e Defesa Civil -
+Lei nº 12.608, de 10 de abril de   CONPDEC; autoriza a criação de sistema de informações e
+2012   monitoramento de desastres; altera as Leis nºs 12.340, de 1º de
+   dezembro de 2010, 10.257, de 10 de julho de 2001, 6.766, de 19
+   de dezembro de 1979, 8.239, de 4 de outubro de 1991, e 9.394,
+   de 20 de dezembro de 1996; e dá outras providências.
+
+   Dispõe sobre a proteção da vegetação nativa; altera as Leis nºs
+   6.938, de 31 de agosto de 1981, 9.393, de 19 de dezembro de
+Lei no 12.251, de 25 de maio de   1996, e 11.428, de 22 de dezembro de 2006; revoga as Leis nºs
+2012   4.771, de 15 de setembro de 1965, e 7.754, de 14 de abril de
+   1989, e a Medida Provisória nº 2.166-67, de 24 de agosto de
+   2001; e dá outras providências
+
+   Atualiza o marco legal do saneamento básico e altera a Lei nº
+   9.984, de 17 de julho de 2000, para atribuir à Agência Nacional
+   de Águas e Saneamento Básico (ANA) competência para editar
+   normas de referência sobre o serviço de saneamento, a Lei nº
+   10.768, de 19 de novembro de 2003, para alterar o nome e as
+   atribuições do cargo de Especialista em Recursos Hídricos, a Lei
+   nº 11.107, de 6 de abril de 2005, para vedar a prestação por
+   contrato de programa dos serviços públicos de que trata o art.
+Lei no 14.026 de 15 de julho de   175 da Constituição Federal, a Lei nº 11.445, de 5 de janeiro de
+2020   2007, para aprimorar as condições estruturais do saneamento
+   básico no País, a Lei nº 12.305, de 2 de agosto de 2010, para
+   tratar dos prazos para a disposição final ambientalmente
+   adequada dos rejeitos, a Lei nº 13.089, de 12 de janeiro de 2015
+   (Estatuto da Metrópole), para estender seu âmbito de aplicação
+   às microrregiões, e a Lei nº 13.529, de 4 de dezembro de 2017,
+   para autorizar a União a participar de fundo com a finalidade
+   exclusiva de financiar serviços técnicos especializados.
+   Veto Parcial
+
+3.8.2 Leis e Regulamentos no Âmbito Estadual
+
+   O Estado, a partir da Lei n° 12.090, de 15 de setembro de 1993, em seu Art.
+7°. dispõe que os recursos do fundo, em consonância com as diretrizes e normas do
+Conselho Estadual do Bem-Estar Social serão aplicados, entre outros, aos projetos
+de saneamento básico e em complementação da infraestrutura em loteamentos
+
+[pág. 80]
+80
+
+deficientes desta. Há que se observar que naquele momento o componente drenagem
+urbana não estaria contemplado pelo saneamento e sim pela infraestrutura.
+   O Decreto n° 5.882, de 23 de dezembro de 2003 estabelece que compete à
+Superintendência de Saneamento planejar e fomentar ações em macro e
+microdrenagem de áreas urbanas e adjacentes nos Municípios do Estado. Quase dois
+anos após a publicação do Decreto citado anteriormente a Resolução n° 09, de 04 de
+maio de 2005 afirma que no âmbito do Estado, também estão sujeitos a outorga todos
+os usos que apresentem risco de contaminação aos cursos d’água reafirmando a
+necessidade de avaliação da qualidade de efluentes da drenagem pluvial urbana e a
+possibilidade de tratamento desses efluentes antes do seu lançamento nos corpos
+d’água.
+
+[pág. 81]
+81
+
+   A lei nº 19.453, de 16 de setembro de 2016, a exemplo da Lei nº 11.445/2007,
+afirma que o saneamento básico é composto pelo conjunto de serviços, infraestruturas
+e instalações operacionais de: d) drenagem e manejo das águas pluviais urbanas:
+conjunto de atividades, infraestruturas e instalações operacionais de drenagem
+urbana de águas pluviais, de transporte, detenção ou retenção para o amortecimento
+de vazões de cheias, tratamento e disposição final das águas pluviais drenadas nas
+áreas urbanas.
+   Em relação às legislações municipais, são encontradas iniciativas isoladas de
+municípios com problemas crônicos de drenagem. As iniciativas, o leque de normas e
+procedimentos para a solução das questões pontuais, mas em municípios sem
+histórico de problemas relacionados às inundações urbanas são, na maior parte das
+vezes, incipiente. As legislações de uso e ocupação do solo, mesmo anteriormente à
+publicação do Estatuto da Cidade, já incluía no seu escopo, a definição de limitações
+à ocupação máxima da área do lote. Nesse sentido a Lei nº 10.257 teve importância
+fundamental no processo de regulamentação de parte dos elementos urbanísticos
+com foco na drenagem urbana, e a lei nº 19.453 que vai ao encontro da Lei nº 11.445
+no sentido de regulamentar a inserção do eixo da drenagem no saneamento básico e
+a elaboração dos Planos Municipais e Estadual de saneamento básico.
+   Lei nº 13.123, de 16 de julho de 1997, cria o sistema integrado de
+gerenciamento de recursos hídricos e dá outras providências. Estabelece normas de
+orientação à política estadual de recursos hídricos, bem como ao sistema integrado
+de gerenciamento de recursos hídricos e dá outras providências. Esta lei tem como
+objetivo assegurar água em quantidade e em padrões de qualidade para toda a
+extensão do Estado de Goiás, tendo como instrumento norteador a Lei da Águas, Lei
+no 9433/97. Em seu Art. 9º item II preconiza que o Estado juntamente com a União,
+terão como responsabilidade o controle de cheias, a prevenção de inundações, a
+drenagem e a correta utilização das várzeas. Já nesse documento, já são citados
+alguns instrumentos de gestão, tais como a cobrança pelo uso da água para diluição
+de efluentes. (GOIÁS, 1997)
+   Já a Resolução n° 09, de 04 de maio de 2005 do Conselho Estadual de
+Recursos Hídricos, estabelece o regulamento do sistema de outorga das águas de
+domínio do Estado de Goiás, no Art. 3o em seu item III o lançamento de esgotos e
+
+[pág. 82]
+82
+
+demais resíduos líquidos ou gasosos, tratados ou não, com o fim de sua diluição,
+transporte ou disposição final nos corpos d’água, e no item V os usos que alterem ou
+o regime, a quantidade ou a qualidade dos corpos d’água.
+   Lei nº 19.453, de 16 de setembro de 2016, institui a Política Estadual de
+Saneamento Básico, dispondo sobre seus princípios, objetivos e instrumentos. Tal
+qual a Política Nacional de Recursos Hídricos, define a drenagem urbana em suas
+diferentes modalidades como um dos eixos do saneamento básico, e prevê a criação
+do Sistema Estadual de Gestão do Saneamento Básico. Prevê, ainda, a
+compatibilização do Plano Estadual de Saneamento Básico com os demais planos
+que interagem com este, e os órgãos e entidades que formarão o Sistema Estadual
+de Gestão do Saneamento Básico. No entanto, O Plano Diretor de Saneamento
+Básico do Estado de Goiás ainda não foi elaborado, tendo extrapolado os limites
+previstos pela Lei no 11.445/2007.
+   Como pode ser observado nos parágrafos anteriores e também na Tabela 2,
+no Âmbito da Agência de Regulação do Estado de Goiás não há nenhuma resolução
+com foco no sistema de drenagem (micro e macrodrenagem).
+   Outra questão que gera preocupação nesse momento é que mesmo tendo sido
+estipulado um prazo de dez anos para a implementação dos Planos de Saneamento
+definidos pela Lei no 11.445/2007, o Estado de Goiás ainda não se mobilizou para a
+elaboração do seu plano. A ausência de planos de saneamento dificulta a identificação
+de deficiências em cada um dos eixos do saneamento básico dos municípios. Na
+drenagem urbana esse problema se torna ainda mais grave, uma vez que a
+quantidade e a qualidade de dados são paupérrimos. Mesmo onde estes existem, tais
+como no SNIS (Sistema Nacional de Informações sobre Saneamento), os dados são
+informados pelos prestadores de serviço dos municípios que muitas vezes possuem
+equipe técnica com formação limitada e não conseguem fornecer dados confiáveis.
+
+[pág. 83]
+83
+
+   Tabela 2 – Resumo de Leis e Normas Estaduais
+   Tabela 8 - Apresenta um resumo das leis estaduais encontradas.
+
+   Lei   Assunto
+
+  Resolução n° 09, de
+  04 de maio de 2005   Estabelece o Regulamento do Sistema de outorga das águas de
+ do Conselho Estadual   domínio do Estado de Goiás e dá outras providências.
+ de Recursos Hídricos
+
+ Decreto no 5.580, de   Dispõe sobre a organização do Comitê da Bacia Hidrográfica do Rio
+  09 de abril de 2002   Meia Ponte - COBAMP e dá outras providências.
+
+ Decreto no 5.826, de
+   Institui o Comitê da Bacia Hidrográfica dos Rios Turvo e dos Bois -
+  11 de setembro de
+   COBRIB, dispõe sobre a sua organização e dá outras providências.
+   2003
+
+ Decreto nº 7.337, de   Institui o Comitê da Bacia Hidrográfica do Rio Vermelho – CBH Rio
+ 13 de maio de 2011   Vermelho -, dispõe sobre sua organização e dá outras providências.
+
+ Decreto nº 7.535, de   Institui o Comitê das Bacias Hidrográficas dos Afluentes Goianos do
+ 29 de dezembro de   Baixo Paranaíba, dispõe sobre sua organização e dá outras
+   2011   providências
+
+ Decreto nº 7.536, de   Institui o Comitê das Bacias Hidrográficas dos Rios Corumbá,
+ 29 de dezembro de   Veríssimo e da porção goiana do Rio São Marcos, dispõe sobre sua
+   2011   organização e dá outras providências.
+
+ Resolução n° 09, de   Estabelece o Regulamento do Sistema de outorga das águas de
+ 04 de maio de 2005.   domínio do Estado de Goiás e dá outras providências
+
+ Lei nº 19.453, de 16   institui a Política Estadual de Saneamento Básico, dispondo sobre
+ de setembro de 2016   seus princípios, objetivos e instrumentos
+
+  Lei no 13.569, de 27   Dispõe sobre a Agência Goiana de Regulação, Controle e
+ de dezembro de 1999.   Fiscalização de Serviços Públicos e dá outras providências
+
+   Regulamenta a Lei no 14.939, de 15 de setembro de 2004, que
+  Decreto nº 6.276, de   dispõe sobre a criação do Marco Regulatório da Prestação de
+ 17 de outubro de 2005   Serviços de Abastecimento de Água e Esgotamento Sanitário e cria o
+   Conselho Estadual de Saneamento - CESAN
+
+  Lei nº 20.096, de 23   Aprova o Plano Estadual de Recursos Hídricos (PERH) para o triênio
+   de maio de 2018   2017-2020
+
+   Ainda no âmbito estadual, recentemente foram elaborados os Planos de
+Recursos Hídricos das quatro Unidades de Planejamento e Gestão de Recursos
+Hídricos (UPGRH) dos afluentes do Rio Paranaíba no Estado de Goiás. São estas: a
+UPGRH do Rio Meia Ponte; A UPGRH do Corumbá, Veríssimo e Porção Goiana do
+Rio São Marcos; A UPGRH do Rio dos Bois; a UPGRH dos Afluentes Goianos do
+Baixo Paranaíba. Nestes, além da análise quantitativa para avaliação de outorga de
+uso, foi feita uma proposta de enquadramento, discutida e aprovada pela SEMAD
+
+[pág. 84]
+84
+
+(Secretaria de Estado de Meio Ambiente e Desenvolvimento Sustentável) e com o
+Comitê de Bacia. Em cada trecho foi feita uma análise num horizonte de projeto de
+vinte anos de tal forma que, na pior hipótese, será garantida a Classe 3 da Resolução
+CONAMA no 357, de 17 de março de 2005.
+A Lei nº 20.096, de 23 de maio de 2018, o Plano de Recursos Hídricos do Estado de
+Goiás, a principal causa de enchentes no estado é a obstrução de bueiros e bocas de
+lobo.
+
+3.8.3 Leis, Normas e Decretos Municipais
+
+   Os serviços de manejo de águas pluviais urbanas, sobretudo a microdrenagem,
+em todas as normas legais, é de competência do município. Grandes canais
+necessários para a condução de águas pluviais também são de responsabilidade
+municipal, assim como se apresentam os rios e córregos presente, em sua totalidade
+no interior dos limites do município. Mesmo havendo certo impasse, trecho de rios de
+domínio do estado e da união acabam por, também, se tornar responsabilidade dos
+municípios.
+   Dentre as leis existentes que têm ação sobre o município de Goiânia e podem
+ter qualquer interferência na elaboração deste Plano Diretor de Drenagem Urbana
+está a Lei Complementar nº 349, de 04 de março de 2022, a mais recente versão do
+Plano Diretor do Município de Goiânia. Em sua Subseção III Art. 16 e Subprograma
+III – Dedicado à Drenagem Urbana, estão previstos: a elaboração deste Plano; o
+cadastramento de todas as vias do município (públicas e privadas) para fins de
+controle e posterior possibilidade de inserção de dispositivos de controle de
+escoamento pluvial; criação do cadastro digital de todo o sistema de drenagem;
+implantação de um sistema de conservação e manutenção de galerias pluviais; utilizar
+áreas abertas disponíveis para a colocação de elementos permeáveis; e promover o
+aumento da permeabilidade da malha urbana. Na subseção IV, subprograma I está
+prevista a delimitação das várzeas de inundação da macrozona construída visando a
+proteção de cursos d’água, a estabilidade de encostas, a ocupação de áreas de risco
+geológico e a prevenção de desastres.
+
+[pág. 85]
+85
+
+   No Art. 124 da Lei mencionada no parágrafo anterior, fica destacada a
+necessidade de implantação da infraestrutura básica nos novos loteamentos, dentre
+estes a rede de drenagem. No parágrafo único do Art. 146, a intervenção viária poderá
+suprimir áreas verdes desde que adotadas medidas de compensação do impacto no
+ambiente ou no sistema de drenagem.
+   Em decorrência da Lei no 349/2022, vale destacar a Lei complementar nº 363,
+de 12 de janeiro de 2023, que dispõe sobre o parcelamento do solo para fins urbanos,
+suas modificações e a unificação de imóveis, situados na Macrozona Construída do
+Município de Goiânia. Esta lei é decorrente de alterações no Plano Diretor de
+Urbanização, e o primeiro instrumento da política urbana que tem foco como medida
+não estrutural na drenagem urbana, uma vez que o disciplinamento do uso do solo
+impacta diretamente o destino das águas pluviais.
+   O Plano de Saneamento Básico de Goiânia (PSBG), finalizado em 2019,
+identifica a SEINFRA como órgão responsável pelo manejo de águas pluviais e
+drenagem urbana do município. Uma análise deste eixo do saneamento básico no
+PSBG, alguns problemas técnicos e financeiros foram identificados. Foram
+identificados ausentes micro e canais de macrodrenagem, e subdimensionamento de
+redes. A política de manutenção do sistema adotada pelo município não inclui a
+cobrança pelos serviços. Foi identificado um desequilíbrio financeiro cuja solução não
+pode ser garantida pela cobrança do cidadão. O Plano traz ainda a descrição da macro
+e da microdrenagem e a identificação dos pontos críticos de alagamentos distribuídos
+na cidade, indica métodos para a recuperação de dispositivos de drenagem e canais
+de macrodrenagem. Dentro desse contexto é feita uma caracterização e avaliação das
+áreas de risco de processos erosivos. (GOIÂNIA, 2019)
+   Em 2008, já no início da ocorrência de problemas mais sérios relacionados à
+drenagem urbana foi elaborado um Plano Diretor de Drenagem de Goiânia – PDDGO,
+pelo então DERMU – Departamento de Estradas de Rodagem do Município de
+Goiânia. Este documento buscou a criação e a implantação de um instrumento de
+planejamento para o Sistema de Drenagem Pluvial do Município de Goiânia, tendo
+como foco a revitalização dos fundos de vale e das sub-bacias dos Ribeirões
+Macambira e Anicuns, ambos afluentes do Rio Meia Ponte. O projeto envolveu, além
+dos sistemas de drenagem, os demais sistemas urbanos que interagem com a
+
+[pág. 86]
+86
+
+drenagem pluvial a saber: sistema viário, de esgotamento e tratamento de efluentes
+sanitários, de coleta e disposição final de resíduos sólidos, de controle de erosão do
+solo, de saúde pública, de ocupação e uso do solo, e de controle de poluição dos
+recursos hídricos. Em relação à microdrenagem, as bacias do Macambira Anicuns
+atendem cerca de 60%, e até certo ponto, sua implantação segue a pavimentação. A
+implantação de galerias se deu no início da urbanização de maneira relativamente
+aleatória, não tendo obedecido ao projeto original. (GOIÂNIA, 2008)
+   Segundo o documento, no ano de 2000, o DERMU executou o cadastramento
+das redes coletoras da bacia do Córrego Botafogo e procedeu a sua digitalização.
+Durante o levantamento de campo foi constatado que na bacia do Córrego Botafogo
+e seus afluentes existem aproximadamente 150 mil bocas de lobo, e dentre as vias
+asfaltadas, 650km de galerias assentadas com diâmetros variando de 300 a 2000mm.
+(GOIÂNIA, 2008)
+   A contratada constatou que o cadastro existente no DERMU deixa a desejar,
+mas por outro lado, naquele momento, o processo de manutenção preventiva do
+sistema de galerias era adequado, executado no período de estiagem. (GOIÂNIA,
+2008)
+   Na época de execução do PDDGO os problemas de inundação eram remotos
+e os danos de pequena monta. Os rios e ribeirões que cortavam a cidade eram
+suficientemente capazes de conduzir os volumes escoados, sendo raros os eventos
+de inundação e restritos os locais onde se encontrava a ocupação de margens.
+(GOIÂNIA, 2008)
+   Já para a bacia do Ribeirão Anicuns a situação se mostrou bastante complexa.
+Alta incidência de ruas sem pavimentação e sem sistema de drenagem, inúmeros
+pontos de lançamento de esgoto sanitário não tratado nos cursos d’água, acúmulo de
+resíduos sólidos devido à ausência de coleta de lixo e varrição, incidência de focos
+erosivos na calha dos cursos d`água, alta incidência de transporte de sedimentos,
+eliminação da mata ciliar, instabilidade de margens, acessibilidade viária
+comprometida, desrespeito à faixa de preservação permanente, ocorrência de
+inundações no Ribeirão Anicuns nos trechos próximos a transposições viárias, enfim,
+as impressões e campo sugerem ausência de dispositivos coletores de águas pluviais
+e dissipadores de energia. (GOIÂNIA, 2008)
+
+[pág. 87]
+87
+
+   O documento apresenta a descrição completa da situação de cada um dos
+afluentes e dos próprios rios Macambira e Anicuns. Para a execução da modelagem
+matemática foram determinadas o tipo e a locação das singularidades, os pontos de
+extravasamento, e estes foram utilizados na modelagem hidrológica com o modelo
+HEC-HMS (Hydrologic Engeneering Center – Hydrologic Modeling System), e na
+modelagem hidráulica dos canais com HEC-RAS (Hydrologic Engeneering Center –
+River Analysis System). (GOIÂNIA, 2008)
+   Após a simulação das bacias do Macambira e Anicuns foram definidas
+diretrizes fundamentais para estas:
+   - preservação dos fundos de vale;
+   - intervenções em caráter prioritário no Macambira e Anicuns com controle de
+ocupação irregulares ao longo das faixas marginais de inundação e a proteção de
+margens, evitando desapropriação e reassentamento da população;
+   - recuperação e revitalização ambiental de toda a bacia do Macambira-Anicuns;
+   - despoluição do Rio Meia Ponte, do Anicuns e demais afluentes, além do
+controle de processos antrópicos nas bacias.
+   O PDDGO sugeriu, ainda, alternativas de controle, estruturais e não estruturais,
+nos pontos críticos de alagamentos e inundações para as simulações do escoamento
+para períodos de retorno (TR) de 5, 10,25,50 e 100 anos, conforme a necessidade
+(micro ou macrodrenagem). (GOIÂNIA, 2008). Assim, em decorrência desse estudo
+foram publicadas a Lei nº 9123, de 28 de dezembro de 2011 que cria os parques
+integrantes do Programa Urbano Ambiental Macambira Anicuns – PUAMA, e o
+Decreto nº 1.392, de 26 de abril de 2011, Institui a Área de Programa Especial
+referente ao Programa Urbano Ambiental Macambira Anicuns.
+   Este material do PDDGO foi bastante divulgado na época mais pelo impacto
+que se esperava para a revitalização e melhoria das condições das margens dos Rios
+Macambira e Anicuns. O projeto não chegou a ser totalmente concluído, mas uma boa
+parte da região onde as melhorias foram executadas hoje conta com espaços de
+convivência agradáveis, e a melhoria do valor econômico das construções. Parte do
+parque linear também foi executado, mas infelizmente, mais próximo às regiões
+centrais das bacias pouco mudou.
+
+[pág. 88]
+88
+
+   A Lei no 9.511, de 15 de dezembro de 2014 foi promulgada com a finalidade
+de incentivar o uso de técnicas de detenção/retenção e infiltração para compensar os
+efeitos da impermeabilização do solo no município. Para tanto a referida lei traz um
+glossário dos termos técnicos utilizados na gestão de águas pluviais urbanas,
+recomendações e limitações impostas ao uso dos dispositivos de controle de
+escoamento. Adicionalmente, esta lei traz ainda elementos de referência para
+elaboração de projetos de drenagem, tais como períodos de retorno a depender do
+tipo de estrutura, coeficiente runoff, curva Intensidade Duração e Frequência (I.D.F).
+A referida lei limita, também, as condições de rebaixamento do lençol, e a criação de
+um Comitê de Drenagem Urbana. (GOIÂNIA, 2014)
+
+   Tabela 9 – Instrumentos legais municipais
+
+   Leis   Objetivos
+ Lei Complementar nº
+   Dispõe sobre o Plano Diretor do Município de Goiânia e dá outras
+ 349, de 04 de março
+   providências
+   de 2022
+   Autoriza o Poder Executivo Municipal a estabelecer com o Governo do
+   Estado de Goiás gestão associada para a prestação, planejamento,
+   regulação e fiscalização dos serviços de saneamento básico, integrado
+  Lei no 9.787, de 08   pelas infraestruturas, instalações operacionais e serviços de
+   de abril de 2016   abastecimento de água e de esgotamento sanitário, no Município de
+   Goiânia, e dá outras providências.
+   Cria o Conselho de Saneamento de Goiânia
+  Decreto n° 756, de
+   Constitui a Comissão Especial de Trabalho de elaboração do Plano
+   20 de março de
+   Municipal de Saneamento Básico de Goiânia e dá outras providências
+   2014
+ Lei complementar nº   Dispõe sobre o parcelamento do solo para fins urbanos, suas
+   363, de 12 de   modificações e a unificação de imóveis, situados na Macrozona
+   janeiro de 2023   Construída do Município de Goiânia.
+  Lei nº 9.511, de 15
+   Estabelece regras de Controle de Águas Pluviais e Drenagem Urbana
+   de dezembro de
+   e dá outras providências.
+   2014
+   Cria os parques integrantes do Programa Urbano Ambiental
+   Macambira Anicuns - PUAMA; disciplina o regime urbanístico especial
+   para a área de programa especial de interesse ambiental Macambira
+  Lei Nº 9123, de 28
+   Anicuns; regulamenta a aplicação de instrumentos de política urbana,
+   de dezembro de
+   nos termos dos artigos 130, alíneas "b" e "c"; 132; 133; 134; 140 e 145
+   2011
+   da lei complementar N º 171, de 29 de maio de 2007 que aprovou o
+   plano diretor do Município de Goiânia; cria o bônus moradia e dá
+   outras providências
+ Decreto nº 1.392, de   Institui a Área de Programa Especial referente ao Programa Urbano
+ 26 de abril de 2011   Ambiental Macambira Anicuns, nos termos dos artigos 14 e 133, da Lei
+
+[pág. 89]
+89
+
+   Complementar nº 171, de 29 de maio de 2007, que aprovou o Plano
+   Diretor de Goiânia e dá outras providências.
+
+3.9   AVALIAÇÃO DA GESTÃO EXISTENTE
+
+   A gestão das águas pluviais no contexto urbano é nominalmente municipal. Em
+momentos de crise, quando eventos críticos ocorrem, órgãos estaduais e federais são
+acionados tanto para auxiliar nos momentos de emergência quanto para facilitar a
+movimentação documental em caso de declaração de situação de emergência ou
+calamidade pública.
+
+3.9.1 Secretaria Municipal de Infraestrutura Urbana
+
+   No contexto de planejamento para situações normais, no município de Goiânia,
+a gestão das águas pluviais é feita pela SEINFRA – Secretaria Municipal de
+Infraestrutura Urbana.
+   A SEINFRA é um órgão da administração direta como parte do Sistema
+Administrativo do município. Este órgão foi criado pela Lei complementar nº 276, de
+03 de junho de 2015 que Dispõe sobre a organização administrativa do Poder
+Executivo Municipal, estabelece um novo modelo de gestão para este. Estão sob sua
+responsabilidade a execução da política municipal de obras e demais serviço afins,
+incluindo nesse rol, as obras de drenagem de maneira geral. Conforme O Art. 11 Item
+Iida referida Lei cabe à SEINFRA:
+
+   Seção VIII Da Secretaria Municipal de Infraestrutura e Serviços Públicos Art.
+   27. À Secretaria Municipal de Infraestrutura e Serviços Públicos compete,
+   dentre outras atribuições regimentais:
+   I - o planejamento, a coordenação, a supervisão e a execução das obras
+   viárias, de edificações, por administração direta, indireta ou contratada,
+   mediante elaboração de projetos, construção, reforma, recuperação ou
+   conservação de rodovias e vias urbanas;
+   II - a supervisão, a execução e a fiscalização das atividades de construção,
+   instalação, montagem, manutenção ou conservação de pontes, galerias
+
+[pág. 90]
+90
+
+   pluviais, bueiros, guias, sarjetas e pavimentação asfáltica nas vias urbanas e
+   rurais do Município;
+   III - a elaboração de projetos de obras públicas, definindo os respectivos
+   orçamentos e indicando os recursos financeiros necessários para realização
+   das despesas, bem como a verificação da viabilidade técnica para a
+   execução de obras e a análise da conveniência e oportunidade para o
+   interesse público e do impacto no meio ambiente;
+   IV - a fiscalização, o acompanhamento e a execução de obras públicas e
+   serviços de engenharia contratados por órgãos e entidades da Prefeitura
+   Municipal e a execução, direta ou indireta, de obras de prevenção, controle
+   ou recuperação de erosões;
+   V - o levantamento e o cadastramento topográfico, a elaboração de projetos
+   técnicos indispensáveis às obras e aos serviços de engenharia a serem
+   realizados pela Prefeitura Municipal e a manutenção do arquivo técnico
+   desses projetos e das obras realizadas ou programadas;
+   VI - a operação, reparação e manutenção de máquinas e equipamentos da
+   área de obras e de manutenção e conservação de rodovias e vias urbanas;
+   VII - a manutenção da planta cadastral do Município, para efeito de
+   disciplinamento da expansão urbana, e do licenciamento de obras e
+   edificações particulares, em apoio às atividades de tributação e fiscalização
+   de bens imóveis localizados no Município;
+   VIII - a emissão de laudos de vistoria de conclusão de obras e serviços de
+   engenharia realizados por terceiros contratados pela Prefeitura Municipal ou
+   por suas entidades de Administração Indireta;
+   IX - a recomposição ou a reposição de pavimentação asfáltica de vias
+   públicas danificadas em decorrência de obras realizadas por terceiros, para
+   instrução de processos de ressarcimento ao Tesouro Municipal;
+   X - o planejamento do ordenamento urbano e a execução do plano de
+   paisagismo e arborização dos logradouros públicos municipais, em atuação
+   conjunta com a Secretaria Municipal de Planejamento Urbano e Habitação;
+   XI - a elaboração e execução de projetos para instituição e implantação de
+   monumentos e obras especiais e de urbanismo, em atuação conjunta com a
+   Secretaria Municipal de Planejamento Urbano e Habitação;
+   XII - o planejamento, a elaboração e a execução de projetos de
+   administração, manutenção e obras de conservação e preservação dos
+   espaços públicos, como praças, jardins, parques, áreas verdes, calçadas e
+   outros bens pertencentes ao Município, em articulação com a Companhia
+   Municipal de Urbanização de Goiânia - COMURG e outros órgãos afins.(
+   DECRETO Nº 306, DE 19 DE JANEIRO DE 2021).
+
+3.9.2 Agência Municipal de Meio Ambiente (AMMA)
+
+   A Agência Municipal de Meio Ambiente (AMMA) desempenha um papel
+interessante e bastante direto no que diz respeito a ações de fiscalização e de
+licenciamento, sobretudo, no que diz respeito à proteção de margens, respeito ao
+zoneamento definido na Lei de Uso e Ocupação do Solo Urbano (Lei complementar
+nº 363, de 12 de janeiro de 2023) e às diretrizes impostas pelo Código Florestal (Lei
+no 12.251, de 25 de maio de 2012). Além de atuar consubstanciada por essas leis,
+
+[pág. 91]
+91
+
+atualmente, em relação ao lançamento de efluentes, além das Resoluções CONAMA
+357/2005 e 430/2011, existe o amparo do Enquadramento das UPGRHs dos Afluentes
+do Rio Paranaíba no Estado de Goiás.
+   Dentre as competências da AMMA ligadas, sobretudo às atividades de à gestão
+das águas pluviais e drenagem urbana, estão:
+   I – supervisionar a elaboração do Plano de Ação do Governo Municipal e dos
+   Programas Gerais e Setoriais, em consonância com as políticas e diretrizes
+   governamentais;
+   II – a proposição da política de proteção do meio ambiente, compatibilizando-
+   a com os padrões de proteção estabelecidos nas esferas federal e estadual,
+   para garantir a preservação e a conservação dos recursos naturais, a
+   qualidade de vida e a participação da comunidade na sua execução;
+   III – a promoção da integração técnica com as demais Secretarias Municipais
+   e a articulação com entidades e organizações que atuam em atividades que
+   interferem no equilíbrio do meio ambiente, visando à elaboração e à
+   implementação de um Plano de Gestão Ambiental para assegurar o uso
+   sustentável dos recursos naturais;
+   IV – o acompanhamento dos assuntos de interesse do Município relativos às
+   atividades de preservação do meio ambiente, assim como da infraestrutura
+   afim, junto a órgãos e entidades públicos ou privados, da esfera estadual,
+   nacional ou internacional;
+   V – a conscientização pública para a conservação do meio ambiente e a
+   promoção da educação ambiental e sua realização em todos os níveis de
+   ensino;
+   VI – o licenciamento, controle e monitoramento de todas as atividades,
+   empreendimentos e processos considerados, efetiva ou potencialmente
+   poluidores, bem como daqueles capazes de causar degradação ou alteração
+   significativa do meio ambiente, nos termos das normas ambientais vigentes;
+   VII – a implantação, administração, manutenção, preservação, recuperação,
+   supervisão e fiscalização da arborização urbana, unidades de conservação,
+   áreas verdes e demais recursos naturais;
+   VIII – a proposição de normas, critérios e padrões municipais relativos ao
+   controle, ao monitoramento, à preservação e melhoria da qualidade do meio
+   ambiente;
+   IX – o desenvolvimento e execução de projetos e atividades de proteção
+   ambiental, relativas às áreas de preservação, conservação e recuperação
+   dos recursos naturais;
+   X – a realização de estudos e pesquisas e avaliação dos impactos ambientais
+   promovidos por quaisquer atividades potencialmente poluidoras ou de
+   degradação ambiental;
+   XI – o desenvolvimento de ações que visem a adequada destinação dos
+   resíduos sólidos gerados no território do Município;
+   XII – o desenvolvimento direto ou conjuntamente com instituições
+   especializadas, pesquisas, estudos, sistemas, monitoramentos e outras
+   ações voltadas para o desenvolvimento do conhecimento científico e
+   tecnológico na área do meio ambiente;
+   XIII – o planejamento, a execução da política de gestão de resíduos sólidos
+   em articulação com os demais órgãos do Município;
+   XIV – a gestão de áreas verdes e parques e jardins da cidade;
+   XV – a fiscalização das diversas formas de poluição ambiental que afetam a
+   água, o solo, a atmosfera, o sossego público, a higiene pública, a paisagem
+   urbana e os demais componentes do patrimônio ambiental do Município;
+   [...]
+   XVII – a fiscalização do uso e a exploração de recursos naturais;
+
+[pág. 92]
+92
+
+   XVIII – a realização de vistorias fiscais, visando a instrução e pareceres em
+   processos de denúncias ou de requerimentos relativos a cadastro,
+   licenciamento, autorização, revisão, monitoramento, auditoria de atividades
+   efetiva ou potencialmente poluidoras e de outros termos que necessitem de
+   subsídios da área de fiscalização ambiental;
+   XXII – a aplicação de penalidades aos infratores da legislação ambiental
+   vigente, inclusive definindo medidas compensatórias, bem como exigindo
+   medidas mitigadoras, de acordo com a legislação ambiental vigente;
+   [...]
+   XXVI – a determinação do nível diário de concentração de poluentes, de
+   acordo com os padrões de qualidade do ar fixados pela Resolução nº 491, de
+   19 de novembro de 2018, expedida pelo Conselho Nacional do Meio
+   Ambiente – CONAMA;
+   XXVII – a elaboração e divulgação de Relatório Mensal de Avaliação da
+   Qualidade do Ar, mediante a implantação de uma Estação de Monitoramento
+   Permanente da Qualidade do Ar, no setor Goiânia 2, no Município de Goiânia;
+   (GOIÂNIA, 2021).
+
+   As Diretoria de Gestão Ambiental e a Diretoria de Áreas Verdes e Unidades de
+Preservação e Conservação Ambiental estão mais ligadas à gestão de recursos
+hídricos.
+   Na Diretoria de Gestão Ambiental são desenvolvidas as seguintes atividades:
+   I – implementar, coordenar, controlar e avaliar as ações e projetos dos
+   Subprogramas de Gerenciamento e Proteção Ambiental, de Recursos
+   Hídricos, de Saneamento, de Drenagem Urbana, de Coleta e Destinação de
+   Resíduos Sólidos do Município, nos aspectos de gestão ambiental;
+   II – avaliar, nos aspectos de gestão ambiental, a elaboração e implantação
+   dos programas e subprogramas previstos no Plano Diretor de Goiânia;
+   III – elaborar e acompanhar a implementação do Plano de Gestão Integrada
+   dos Resíduos Sólidos, Plano Municipal de Gerenciamento de Resíduos da
+   Construção Civil, Plano Municipal de Coleta Seletiva e do Plano Municipal de
+   Educação Ambiental;
+   IV – desenvolver e executar, direta ou indiretamente, ações que forem
+   necessárias à implantação dos mecanismos de desenvolvimento limpo, com
+   vistas a diminuir a emissão de carbono, bem como de outros aspectos
+   negativos do processo produtivo;
+   V – promover a elaboração de planos e programas de coleta seletiva e de
+   reciclagem de resíduos urbanos, monitorando e avaliando a sua execução;
+   VI – fomentar a participação social na elaboração e avaliação das políticas
+   públicas ambientais, com a formulação de indicadores ambientais,
+   gerenciamento de informações e desenvolvimento de projetos e pesquisas;
+   VII – gerenciar ações que objetivem a execução da Lei da Política Nacional
+   do Meio Ambiente e que estimulem a utilização racional dos recursos
+   ambientais do Município;
+   VIII – elaborar diretrizes técnicas ambientais para implantação dos programas
+   de gestão ambiental;
+   IX – coordenar, orientar e acompanhar pesquisas, projetos e políticas
+   públicas relativas à gestão ambiental nas diversas áreas técnicas da Agência;
+   X – desenvolver mecanismos de transparência, informação, interação e
+   controle das pesquisas, projetos e políticas públicas ambientais;
+   XI – exercer outras atividades correlatas às suas competências e que lhe
+   forem determinadas pelo Presidente ou pelo Secretário Executivo desta
+   Agência.(GOIÂNIA, 2021).
+
+[pág. 93]
+93
+
+   Na descrição de todos os processos envolvendo o PDDU-GYN, quando se fala
+nesse sistema estão incluídas juntamente as atividades ligadas aos resíduos sólidos
+urbanos. Isso se dá devido à estreita interface existente entre os dois subsistemas
+urbanos.   Resíduos   sólidos   provenientes   do   descarte   inadequado   do   lixo
+comprometem diretamente tanto a micro quanto a macrodrenagem. Sedimentos
+carreados pelas chuvas em margens de rios e córregos com margens desprotegidas
+de vegetação nativa, são sedimentos que ficam depositados no leito dos rios e/ou
+provenientes de processos erosivos ocorridos. Daí a importância da Gerência de
+Contenção de Erosões e Afins e a Gerência de Políticas de Manejo de Resíduos
+Sólidos. As demais gerências da Diretoria de Gestão Ambiental são complementares
+a estas.
+   A Diretoria de Áreas Verdes e Unidades de Preservação e Conservação
+Ambiental complementa as anteriores ao proteger, não apenas a vegetação urbana,
+mas também a vegetação ciliar.
+
+3.9.3 Agência de Regulação de Goiânia
+
+   A Agência de Regulação de Goiânia (ARG) foi criada Lei Nº 9.753, de 12 de
+fevereiro de 2016 e alterada pela Lei N° 10.297, de 27 de dezembro de 2018 com a
+finalidade de regular, fiscalizar e controlar os serviços públicos concedidos, permitidos
+ou autorizados no âmbito do Município de Goiânia (GOIÂNIA, 2018a). Dessa maneira,
+a ARG disciplina a forma de prestação dos serviços, controla e fiscaliza todos os
+serviços de saneamento básico no município de Goiânia: drenagem urbana, limpeza
+urbana, manejo de resíduos sólidos, abastecimento de água, coleta e tratamento de
+esgoto sanitário.
+   A ARG, na sua estrutura organizacional, possui um Conselho de Gestão e
+Regulação e um Conselho Municipal de Saneamento Básico. Cabe ao Conselho de
+Gestão e Regulação:
+   I – apreciar e deliberar sobre as normas de funcionamento da ARG;
+   II – apreciar e aprovar os planos de trabalho e as propostas orçamentárias da
+   ARG;
+
+[pág. 94]
+94
+
+   III – analisar, aprovar e encaminhar ao Poder Executivo propostas de normas,
+   regulamentos gerais e específicos para a regulação, controle e fiscalização
+   da prestação de serviços, inclusive a fixação das penalidades e valores das
+   multas;
+   IV – acompanhar a evolução dos padrões de serviços e custos, determinando
+   a análise e esclarecimentos nas situações de anormalidade;
+   V – analisar e decidir sobre os recursos das decisões do Presidente da ARG
+   interpostos pelos prestadores dos serviços e usuários;
+   VI – analisar e opinar sobre as políticas públicas relativas aos serviços
+   concedidos, permitidos ou autorizados;
+   VII – analisar, aprovar e propor ao Chefe do Executivo os reajustes tarifários
+   dos serviços públicos concedidos, permitidos ou autorizados;
+   VIII – deliberar sobre todas e quaisquer questões afetas às atividades de
+   regulação, controle e fiscalização dos serviços públicos regulados
+   controlados e fiscalizados, apresentadas pelo Presidente da ARG.
+
+   Ao Conselho Municipal de Saneamento Básico confere:
+
+   I – acompanhar a implementação do Plano Municipal de Saneamento Básico
+   de Goiânia;
+   II – realizar as Conferências Municipais de Saneamento Básico;
+   III – deliberar sobre a aplicação de recursos em obras de saneamento básico
+   e quanto ao seu planejamento estratégico, na forma das normas de regulação
+   e da lei;
+   IV – receber, sistematizar e encaminhar propostas de revisão do Plano
+   Municipal de Saneamento Básico de Goiânia;
+   V – aprovar o Plano Anual de Aplicação dos Recursos do Fundo Municipal de
+   Saneamento Básico de Goiânia (FMSB), elaborado, anualmente, pelos
+   órgãos relacionados no art. 4º, da Lei nº 10.507/2020;
+   VI – supervisionar e fiscalizar o Fundo Municipal de Saneamento Básico –
+   FMSB, na forma da legislação própria e, em especial, por meio de relatórios
+   sistemáticos, balanços e informações que permitam o acompanhamento de
+   suas atividades, da execução do orçamento anual e do plano de aplicação,
+   conforme o art. 5º da Lei nº 10.507/2020.
+   Parágrafo único. O Plano Anual de Aplicação dos Recursos do Fundo
+   Municipal de Saneamento Básico – FMSB de que trata o inciso IV deste
+   artigo, deverá ser objeto de apreciação e deliberação do CMSB de Goiânia,
+   no prazo de 30 (trinta) dias, de seu recebimento. (DECRETO Nº 246, DE 15
+   DE JANEIRO DE 2021).
+
+3.9.4 Agência Goiana de Infraestrutura e Transportes – GOINFRA
+
+   A Agência Goiana de Infraestrutura e Transportes – GOINFRA (antiga
+AGETOP) - é uma autarquia do Poder Público Estadual, que atua juntamente com o
+município em casos específicos em que as ações não se restringem apenas ao
+município. Sua criação foi aprovada pelo Decreto no 10.213, de 07 de fevereiro de
+2023. (GOIÁS, 2023a)
+
+[pág. 95]
+95
+
+   Mais especificamente um exemplo de caso onde a GOINFRA pode atuar
+juntamente com a SEINFRA, seria na recuperação de margens e do leito do Rio Meia
+ponte, que é um rio que ultrapassa os limites municipais, e portanto, de competência
+estadual. Nesses casos, obras civis e de transportes, podem envolver ambas as
+agências.
+   Quanto às competências da GOINFRA, dentro dos limites que interessam ser
+conhecidos para este Plano, estão:
+
+   Art.57. À GOINFRA compete:
+   I – a execução da política estadual de transporte e obras públicas, com a
+   realização de obras civis e de infraestrutura;
+   II – a administração de aeródromos e vias públicas sob sua jurisdição ou sua
+   responsabilidade, inclusive a permissão ou a concessão do uso das faixas de
+   domínio e dos sítios aeroportuários;
+   [...]; e
+   IV – quanto às vias públicas sob sua administração:
+   a) a execução e a fiscalização de trânsito, a autuação, a aplicação de
+   penalidades e outras medidas administrativas cabíveis, com a notificação dos
+   infratores e a arrecadação das multas que aplicar;
+   [...]
+   d) execução das sinalizações turísticas, observado o mapeamento,
+   planejamento e padronização realizado pela GOIÁS TURISMO.
+   V – regular, normatizar, controlar e fiscalizar, nos limites da lei, os serviços
+   públicos prestados diretamente pelo Estado de Goiás ou prestados
+   indiretamente por meio de delegação à iniciativa privada por meio de
+   concessão, permissão ou autorização referentes a transporte ferroviário de
+   bens e passageiros, bem como suas respectivas tarifas.
+   - Acrescido pela Lei nº 21.882, de 24-04-2023.
+
+   A GOINFRA possui um programa chamado Goiás em Movimento - Eixo
+Municípios, que tem como objetivo a “celebração de convênios com as gestões das
+cidades goianas para a realização de serviços de conservação asfáltica, drenagem e
+sinalização horizontal de malha viária urbana em pontos definidos por cada prefeitura”
+(GOINFRA, 2023).
+
+3.9.5 Coordenadoria Municipal de Defesa Civil
+
+   Atualmente, melhor estruturada que anos atrás, a Defesa Civil do Estado de
+Goiás atua em conjunto com o Corpo de Bombeiros, dividida em Regionais de Defesa
+Civil REDECs. As unidades regionais da corporação foram formalizadas por meio da
+
+[pág. 96]
+96
+
+Portaria nº 180, de 05 de abril de 2023 (GOIÁS, 2023b). Segundo esta Portaria são
+48 regionais, e estas executam um trabalho crucial nos momentos de crise, quando
+da ocorrência de chuvas e outros eventos com consequências desastrosas. Além
+disso, as CODECs são responsáveis a todo instante por planejar todo o processo de
+contingenciamento e acolhimento da população atingida pelos eventos naturais.
+   As ações de contingenciamento incluem o mapeamento de áreas de risco, as
+áreas de escape e de acesso, os locais de acolhimento em caso de desastre natural
+e cuidar do aprovisionamento das pessoas acolhidas.
+   As competências das Regionais de Proteção e Defesa Civil são:
+
+   I — executar a Política Nacional de Proteção e Defesa Civil - PNPDEC na
+   respectiva área de atuação;
+   II — articular, coordenar e gerenciar as ações de proteção e defesa civil na
+   respectiva área de atuação;
+   III — identificar e mapear as áreas de risco e realizar estudos de identificação
+   de ameaças, suscetibilidades e vulnerabilidades, em articulação com o
+   Comando de Operações de Defesa Civil - CODEC e os municípios;
+   IV — acompanhar o monitoramento meteorológico, hidrológico e geológico
+   das áreas de risco, em articulação com o CODEC e os municípios;
+   V — capacitar pessoal para as ações de proteção e defesa civil sob
+   orientação do CODEC;
+   VI — manter o CODEC informado sobre as ocorrências de desastres e
+   atividades de proteção e defesa civil;
+   VII — apoiar, sempre que necessário, os municípios no levantamento das
+   áreas de risco, na elaboração dos Planos de Contingência de Defesa Civil e
+   na divulgação de protocolos de prevenção e alertas de ações emergenciais;
+   VIII — apoiar os municípios atingidos por desastres nos quais já tenham sido
+   declarada situação de emergência ou estado de calamidade pública e nos
+   processos de solicitação de recursos junto ao Ministério da Integração
+   Nacional;
+   IX — apoiar nas ações de ajuda humanitária necessárias à população
+   atingida por desastres;
+   X — estimular a criação e apoiar, quando solicitado, a implementação e
+   funcionamento das Coordenadorias Municipais de Proteção e Defesa Civil —
+   COMPDEC ou órgãos correspondentes;
+   XI — promover nos municípios, em articulação com as COMPDECs ou
+   órgãos
+   correspondentes, a organização e implementação de comandos operacionais
+   a serem utilizados como ferramenta gerencial para comandar, controlar e
+   coordenar as ações de resposta aos desastres;
+   XII — intervir preventivamente em situações emergenciais acionando o órgão
+   competente
+   ou recomendar o isolamento e apoiar na evacuação da população de áreas
+   ou edificações vulneráveis; e
+   XIII — priorizar o apoio às ações preventivas e de mitigação e as relacionadas
+   com minimização de desastres. (GOIÁS, 2023b).
+
+[pág. 97]
+97
+
+3.9.6 Companhia de Urbanização de Goiânia – COMURG
+
+   Dos outros sistemas públicos que interagem com a drenagem o mais
+importante é o setor responsável pela limpeza pública. O lixo depositado em ruas e
+avenidas, depositado inadequadamente, lançado de forma irresponsável pela
+população na vias e principalmente, nos cursos d`’agua que cortam as cidades são os
+grandes vilões das inundações e alagamentos. Eles obstruem bocas de lobo
+impedindo que elas absorvam a água das chuvas e as conduzam pelas galerias, ficam
+depositados nas galerias pluviais servindo de obstáculos ao escoamento, nos rios e
+córregos urbanos, servem de obstrução ao escoamento nos locais onde há obras de
+arte especiais e no próprio leito do rio, além de deteriorar a qualidade das águas e
+servir de pontos propícios à proliferação de animais disseminadores de doenças de
+veiculação hídrica nas inundações.
+   Em Goiânia a companhia responsável por este setor é a COMURG, Companhia
+de Urbanização de Goiânia, uma empresa de economia mista com capital majoritário
+da Prefeitura de Goiânia. Cabe à COMURG a coleta do lixo, a jardinagem, a limpeza,
+a construção e manutenção de praças e logradouros públicos.
+   Nesse momento a companhia está passando por uma nova reestruturação e
+algumas de suas funções deixarão de existir, provavelmente sendo absorvida por
+outro órgão da administração pública. Na atual titulação da COMURG, ela tem as
+seguintes atribuições:
+
+   Art. 2º – A Companhia tem como objetivo:
+   I – Administrar o Fundo de Urbanização de Goiânia, instituído pela Lei
+   Municipal nº 4.914, de 21de outubro de 1974, podendo, à conta desses
+   recursos, realizar investimentos nos programas de equipamentos urbanos e
+   de infraestrutura, estudos e projetos vinculados aos referidos programas, e
+   bem aplicar seus próprios recursos nas mesmas finalidades ou em atividades
+   relacionadas com o desenvolvimento urbano da cidade de Goiânia;
+   II – Incumbir-se da execução de obras e serviços públicos de caráter rentável
+   e/ou autofinanciáveis, quando tais obras e serviços lhe forem cometidos;
+   III – Explorar serviços públicos municipais nos termos de contrato de
+   concessão a serem firmados com o Poder Executivo, podendo, para tanto,
+   criar subsidiárias;
+   IV – Urbanizar terrenos oriundos de desapropriações realizadas pela
+   municipalidade, desde que tenha convênio celebrado com o Município para
+   esse fim, ou adquiridos pela própria Companhia;
+
+[pág. 98]
+98
+
+V – Proceder ao remanejamento de áreas urbanas deterioradas,
+pertencentes ao patrimônio da COMURG, negociando-as na forma legal;
+VI – Proceder ao remanejamento de áreas deterioradas, com prévio
+consentimento de seus proprietários, ressarcindo-se das despesas,
+acrescidas de remuneração pelos serviços prestados;
+VII – Celebrar, sempre que atendam aos interesses da COMURG, convênios
+ou contratos com entidades concessionárias de serviços públicos
+responsáveis por obras de infraestrutura, em áreas a serem utilizadas;
+VIII – Promover convênios com órgãos públicos que contribuam ou possam
+contribuir direta ou indiretamente para estudo, financiamento e realização de
+obras de urbanização;
+IX – Promover permuta, alienação e arrendamento de imóveis que lhe sejam
+destinados nos termos da lei;
+X – Realizar financiamento e outras operações de crédito, observando-se a
+legislação pertinente
+para execução de programas e planos relacionados com sua área de
+atuação.
+Art. 3º – A Companhia, na qualidade de administradora do Fundo de
+Urbanização de Goiânia, agirá como concessionária de serviços públicos, nos
+termos da concessão firmada com o Poder Executivo Municipal;
+Art. 4º – Os recursos da COMURG poderão ser aplicados em garantia de
+empréstimos e financiamentos, contraídos especificamente para a realização
+dos objetivos do artigo 2º deste Estatuto. (GOIÂNIA, 1974)
+
+[pág. 99]
+99
+
+4   CONSIDERAÇÕES GERAIS
+
+   As considerações finais do "Relatório Geral Preliminar Metodológico do Plano
+Diretor de Drenagem Urbana de Goiânia" destacam a importância da drenagem
+urbana para garantir a qualidade de vida da população e a proteção do meio ambiente.
+   O relatório apresenta avanços significativos na área da drenagem urbana em
+Goiânia, como a construção de novos sistemas de drenagem, a melhoria da
+manutenção dos sistemas existentes e a conscientização da população sobre a
+importância da drenagem urbana. No entanto, o relatório também destaca desafios a
+serem superados, como a impermeabilização do solo e a falta de planejamento urbano
+integrado, que podem levar à ocupação de áreas de risco de inundação. Para superar
+esses desafios, é necessário que o município de Goiânia continue investindo na
+drenagem urbana, promovendo a conscientização da população e adotando medidas
+de planejamento urbano integrado.
+   A modelagem hidrológica e hidráulica é uma ferramenta essencial para o
+planejamento e gestão eficazes da drenagem urbana, permitindo a caracterização dos
+efeitos da urbanização no sistema existente e a identificação de pontos críticos no
+sistema de drenagem de Goiânia. O relatório destaca a utilização do software HEC-
+RAS para a modelagem hidráulica do sistema de macrodrenagem, possibilitando a
+apresentação de manchas de inundação em 3 dimensões e uma visualização mais
+precisa dos impactos das inundações. Além disso, o relatório ressalta a importância
+da qualidade dos dados de entrada para a modelagem hidrológica e hidráulica,
+enfatizando a necessidade de informações precisas para garantir a eficácia das
+simulações.
+   A utilização de tecnologias como drones, GPS RTK, drones e câmeras
+fotográficas para o levantamento da superfície do terreno das bacias e registro das
+características das obras de arte e outras estruturas existentes nas seções, evidencia
+a importância da inovação tecnológica e precisão dos dados no contexto do
+planejamento urbano e da gestão de recursos hídricos.
+   Por fim, destaca-se a importância da colaboração entre os diversos atores
+envolvidos   no   processo   de   planejamento   e   implementação   de   medidas
+compensatórias, enfatizando a necessidade de uma abordagem integrada e
+
+[pág. 100]
+100
+
+sustentável para lidar com os desafios relacionados à infraestrutura urbana e aos
+recursos hídricos. O sucesso do Plano Diretor de Drenagem Urbana de Goiânia
+depende da adoção de medidas eficazes e da colaboração de todos os envolvidos.
+
+[pág. 101]
+101
+
+   REFERÊNCIAS
+
+ABNT. NBR 15645:2008. Trata da execução de obras de esgoto sanitário e drenagem de
+águas pluviais utilizando-se tubos e aduelas de concreto. 2008
+AGÊNCIA BRASIL. Por Andreia Verdélio – Repórter da Agência Brasil. – Brasília. Disponível
+em:   https://agenciabrasil.ebc.com.br/saude/noticia/2020-07/veja-principais-mudancas-no-
+novo-marco-legal-do-saneamento. - consulta em 22/08/2023. 2020
+AMMA. AGÊNCIA MUNICIPAL DO MEIO AMBIENTE DE GOIÂNIA. Levantamento e
+diagnóstico de pontos erosivos no município de Goiânia, Goiás. Prefeitura de Goiânia, 2007.
+BRASIL. Decreto Lei nº 24.643, de 10 de julho de 1934. Código das Águas. 1934
+BRASIL. Lei no 5318, de 26 de setembro de 1967. Instituiu a Política Nacional de
+Saneamento.1967
+BRASIL. Decreto Lei no 82.587, de 6 de novembro de 1978. Define serviços de
+saneamento, no âmbito do PLANASA. 1978
+BRASIL. Lei no 6766, de 19 de dezembro de 1979. Atribuía aos municípios o poder de
+disciplinamento sobre o parcelamento do uso do solo urbano. 1979
+BRASIL. Constituição da República Federativa do Brasil de 1988. Promulgada em 5 de
+outubro de 1988. 1988
+BRASIL. Lei nº 9.433, de 08 de janeiro 1997. Lei das Águas. Instituiu a Política Nacional de
+Recursos Hídricos. 1997
+BRASIL. Lei nº 10.257, de 10 de julho de 2001. Estatuto da Cidade. 2001
+BRASIL. Lei n0 11.445, de 05 de janeiro de 2007. Lei do Saneamento. 2007
+BRASIL. Decreto Lei nº 7.217, de 21 de junho de 2010. 2010
+BRASIL. Lei no 12.251, de 25 de maio de 2012. O novo Código Florestal Brasileiro. 2012c
+BRASIL. Lei nº 12.608, de 10 de abril de 2012. Instituiu a Política Nacional de Proteção e
+Defesa Civil. 2012a
+BRASIL. Lei no 12.651, de 25 de maio de 2012. atribuiu a responsabilidade da criação de
+políticas para a preservação e restauração da vegetação nativa e de suas funções ecológicas
+nas áreas urbanas, à União, Estados, Distrito Federal e Municípios. 2012b
+BRASIL. Lei no 14.026, de 15 de julho de 2020. Marco Legal do Saneamento. 2020
+CONAMA. Resolução no 357, de 17 de março de 2005. Dispõe sobre o lançamento de
+efluentes de qualquer espécie nos corpos receptores. 2005
+CONAMA. Resolução nº 369, de 28 de março de 2006. Dispõe sobre a excepcionalidade de
+intervenção ou supressão de vegetação em APPs. 2006
+CONAMA. Resolução no 430, de 13 de maio de 2011. Altera parcialmente e complementa a
+Resolução no 357, de 17 de março de 2005. 2011
+EMBRAPA. Entenda a Lei 12.651 de 25 de maio de 2012. Disponível em:
+https://www.embrapa.br/codigo-florestal/entenda-o-codigo-florestal. Consulta em 11/10/2023.
+2012
+GOIÁS. Lei n° 12.090, de 15 de setembro de 1993. 1993
+
+[pág. 102]
+102
+
+GOIÁS. Lei nº 13.123, de 16 de julho de 1997. Cria o sistema integrado de gerenciamento
+de recursos hídricos e dá outras providências. 1997
+GOIÁS. Decreto Lei n° 5.882, de 23 de dezembro de 2003. Estabelece que compete à
+Superintendência de Saneamento planejar e fomentar ações em macro e microdrenagem de
+áreas urbanas e adjacentes. 2003
+GOIÁS. Resolução n° 09, de 04 de maio de 2005 do Conselho Estadual de Recursos
+Hídricos. Estabelece o regulamento do sistema de outorga das águas de domínio do Estado
+de Goiás. 2005
+GOIÁS. Lei nº 19.453, de 16 de setembro de 2016. Institui a Política Estadual de
+Saneamento Básico. 2016
+GOIÁS. Lei nº 20.096, de 23 de maio de 2018. Plano de Recursos Hídricos do Estado de
+Goiás. 2018
+GOIÁS. Decreto Lei no 10.213, de 07 de fevereiro de 2023. Decreto de criação da Agência
+Goiana de Infraestrutura e Transportes – GOINFRA. 2023a
+GOIÁS. Portaria Nº 180, de 05 de abril de 2023. Atualiza as Regionais de Proteção e Defesa
+Civil da Corporação. 2023b
+GOIÂNIA, Lei Municipal nº 4.915, de 21 de outubro de 1974. Lei de criação da Companhia
+de Urbanização de Goiânia – COMURG. 1974
+GOIÂNIA. Plano Diretor de Drenagem Urbana de Goiânia – PDDGO. 2008
+GOIÂNIA. Lei no 9.511, de 15 de dezembro de 2014. 2014
+GOIÂNIA. Lei Complementar nº 276, de 03 de junho de 2015. Dispõe sobre a organização
+administrativa do Poder Executivo Municipal e um novo modelo de gestão. 2015
+GOIÂNIA. Lei Nº 9.753, de 12 de fevereiro de 2016. Lei de criação da Agência de Regulação
+de Goiânia. 2016
+GOIÂNIA. Lei N° 10.297, de 27 de dezembro de 2018. Alteração da Lei Nº 9.753, de 12 de
+fevereiro de 2016. 2018
+GOIÂNIA. Plano Municipal de Saneamento Básico – PMSB. 2019.
+GOIÂNIA. Decreto Lei n0 359, de 20 de janeiro 2021. Aprova o Regimento Interno da
+Agência Municipal do Meio Ambiente – AMMA. 2021
+GOIÂNIA. Lei Complementar nº 349, de 04 de março de 2022. Plano Diretor do Município
+de Goiânia. 2022
+GOIÂNIA. Lei Complementar nº 363, de 12 de janeiro de 2023.Dispõe sobre o parcelamento
+do solo para fins urbanos. 2023
