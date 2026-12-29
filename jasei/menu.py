@@ -776,7 +776,9 @@ def _responder_pergunta(texto):
     elif acao == "correcao":
         AN.salvar_correcao(extra, texto)
     elif acao == "erro":
-        AN.perguntar_alcance(extra, texto)
+        digitos, _, caixa = extra.partition(":")
+        with sei_unidades.usar(caixa):
+            AN.perguntar_alcance(digitos, texto)
     elif acao == "senha_assinatura":
         msg_senha = getattr(N.ATUAL, "msg_id", None)
         if msg_senha:                            # apaga a mensagem com a senha na hora

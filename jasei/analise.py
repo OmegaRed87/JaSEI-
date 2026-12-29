@@ -4438,6 +4438,14 @@ def acrescentar_aprendizado(linha):
             _gravar_aprendizados("".join(antigas[:2] + antigas[2:][-199:] + [linha]), arq)
 
 
+def _nunca_vira_regra(pasta, digitos):
+    """Restrito agora ou em qualquer coleta anterior, de qualquer caixa (ou sem como confirmar): a correção fica no processo."""
+    try:
+        return _pasta_avulsa_restrita(pasta) or so_digitos(digitos) in inspecionar_coletas(set(), digitos)[0]
+    except (OSError, ValueError):
+        return True
+
+
 ERROS_APONTADOS = {}                             # id → (dígitos, texto, unidade): espera a escolha do alcance
 
 
@@ -4449,7 +4457,7 @@ def perguntar_alcance(digitos, texto):
         return
     ficha = uuid.uuid4().hex[:12]
     ERROS_APONTADOS[ficha] = (digitos, texto, sei_unidades.ativa())
-    regra = [] if _pasta_avulsa_restrita(pasta) else [[N.b("📌 Vira regra para casos parecidos", f"erx:{ficha}:regra")]]
+    regra = [] if _nunca_vira_regra(pasta, digitos) else [[N.b("📌 Vira regra para casos parecidos", f"erx:{ficha}:regra")]]
     N.enviar(f"❌ <b>Correção</b>\n\n{N.identificacao_processo(N.modulo_resumo().formatar_numero(digitos))}\n\n"
              f"<i>{N.h_(texto)}</i>\n\nEla vale só para este processo ou vira regra?\nNos dois casos, refaço a análise."
              + ("" if regra else "\n\n🔒 Processo restrito: a correção fica só nele."), html=True,
@@ -4472,12 +4480,18 @@ def aplicar_erro(resto, msg_id):
         if not pasta or not _gravar_correcao_do_processo(pasta, texto, US.nome_de(N.chat_atual())):
             N.editar(msg_id, "⚠️ Não consegui guardar a correção. Tente de novo.")
             return
-        regra = alcance == "regra" and not _pasta_avulsa_restrita(pasta)
+        regra, falhou = alcance == "regra" and not _nunca_vira_regra(pasta, digitos), False
         if regra:
-            acrescentar_aprendizado(f"- {datetime.now():%d/%m/%Y} · {unidade} · {numero} · REGRA DO DONO, vale para casos "
-                                    f"parecidos → {' '.join(texto.split())}\n")
-        N.registrar("correção", f"{numero} ({'regra' if regra else 'processo'}): {texto[:100]}")
-        N.editar(msg_id, ("📌 Guardei como regra para casos parecidos." if regra else "✅ Guardei a correção neste processo.")
+            try:
+                acrescentar_aprendizado(f"- {datetime.now():%d/%m/%Y} · {unidade} · {numero} · REGRA DO DONO, vale para casos "
+                                        f"parecidos → {' '.join(texto.split())}\n")
+            except OSError as e:
+                falhou = True
+                N.evento("erro", onde="guardar regra", erro=repr(e)[:200])
+        N.registrar("correção", f"{numero} ({'regra' if regra else 'processo'})")      # sem o texto: pode ser de processo restrito
+        N.editar(msg_id, ("⚠️ Guardei neste processo, mas não consegui guardar a regra em todas as caixas. Aponte o erro de novo mais tarde."
+                          if falhou else "📌 Guardei como regra para casos parecidos." if regra
+                          else "✅ Guardei a correção neste processo.")
                  + " Vou refazer a análise.")
         cmd_analisar(f"/analisar {numero}")
 

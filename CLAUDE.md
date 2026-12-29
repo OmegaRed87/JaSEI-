@@ -28,8 +28,8 @@
 
 ## Vale para todas as caixas (dono, 29/12/2026)
 
-- A SEINFRA é órgão **executor**. Pode dar suporte ao planejamento, mas essa etapa não é responsabilidade dela: não responda por decisão de planejar, priorizar ou implantar obra. Diga com o que ela pode ajudar (projeto, análise técnica, execução).
-- Resposta **simples e sucinta**. Não responda nada fora do que foi perguntado.
+- A SEINFRA é órgão **executor**. Pode dar suporte ao planejamento, mas essa etapa não é responsabilidade dela: não responda pelo planejamento da cidade nem pela decisão de priorizar ou implantar obra. Diga com o que ela pode ajudar (projeto, análise técnica, execução). Em documento, não escreva que o planejamento de obras está fora da competência legal da SEINFRA: o art. 4º, I, do Regimento o inclui. Escreva o que cabe a ela no caso.
+- Resposta **simples e sucinta**. Não responda nada fora do que foi perguntado, mas responda todos os itens perguntados.
 - O que a unidade faz e não faz está em "Fazemos / não fazemos" do perfil. Para mandar a outra unidade, veja a tabela "Para quem mandar" em `.claude/regras/papel_da_unidade.md`.
 
 ## Roteiro de cada análise

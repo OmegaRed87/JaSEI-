@@ -15,8 +15,8 @@ Parte que é de outra gerência: diga qual e por quê, com o artigo (GERCON, art
 ## Fazemos / não fazemos (validado pelo dono em 29/12/2026)
 
 - **Fazemos:** distribuir o pedido às gerências e consolidar a resposta; critérios técnicos; aprovar projeto com a GEREST (art. 21, § 1º, X); acompanhar contratos, convênios e medições; diligência de órgão de controle sobre custos (XIII).
-- **Não fazemos:** executar ou reparar obra, abrir via, topografia, manutenção de prédio, pessoal.
-- O diretor não costuma designar processo: deixe sem responsável e não sugira atribuição.
+- **Não fazemos:** executar ou reparar obra, abrir via, topografia, manutenção de prédio, gestão de pessoal (GERGDP). Férias e frequência de servidor da Diretoria continuam pedindo a ciência ou anuência da chefia (art. 49, VI).
+- O diretor não costuma designar processo a servidor: deixe sem responsável individual e não sugira atribuição. O encaminhamento às gerências continua.
 
 ## Sugestão de resposta da Diretoria
 
