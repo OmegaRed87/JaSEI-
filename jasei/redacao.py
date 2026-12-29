@@ -663,16 +663,14 @@ def responder_depois_de_redigir(mid):
     if not m.get("tipo_ok"):
         falta.append(f"o tipo \"{m.get('tipo_sei')}\", que não está na lista do SEI (em 📝 Revisar o texto, peça outro tipo)")
     ressalvas = ""
-    if m.get("automatica") and m.get("modelo_id") in MODELOS_DESPACHO_SAIDA.values():
-        # 2026-12-29.7 (dono): no despacho de saída a ressalva avisa, não segura; o texto é o modelo fixo.
-        if MI.nao_conforme(m):
-            falta.append("os itens não conformes com a normativa da SEINFRA (📝 Revisar o texto)")
-        elif not MI.conforme(m):
-            ressalvas = "\n\n⚠️ <b>Há ressalvas no cartão acima. Confira antes de assinar.</b>"
-        if m.get("numero_sei_peca") and m["numero_sei_peca"] not in str(m.get("texto")):
-            falta.append(f"o número SEI da peça encaminhada ({m['numero_sei_peca']}), que não está no texto")
+    if m.get("automatica") and m.get("modelo_id") == MODELOS_DESPACHO_SAIDA["at_correcoes"] and MI.so_ressalvas(m):
+        # 2026-12-29.7 (dono): no despacho da reprovação a ressalva avisa, não segura; o texto é o modelo fixo.
+        ressalvas = "\n\n⚠️ <b>Há ressalvas no cartão acima. Confira antes de assinar.</b>"
     elif not MI.conforme(m):
         falta.append("a avaliação da normativa da SEINFRA para esta versão (📝 Revisar o texto)")
+    peca = m.get("numero_sei_peca")
+    if peca and not re.search(rf"(?<!\d){re.escape(peca)}(?!\d)", str(m.get("texto"))):
+        falta.append(f"o número SEI da peça encaminhada ({peca}), que não está no texto")
     if falta:
         N.enviar("ℹ️ Não criei sozinho porque vale conferir: " + "; ".join(falta) + ". Se preferir revisar no SEI, toque em 📤 Criar no SEI.")
         return

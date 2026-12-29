@@ -2,14 +2,16 @@
 
 SITUAÇÃO (até 24/09/2026): estudo técnico em consolidação, NÃO é norma. O Conselho Municipal de Saneamento Básico ainda não
 havia deliberado (convenio_001_2023.txt, justificativa de 18/09/2026) e a lei de drenagem que acompanha o PDDU era só minuta.
-O próprio Manual manda apresentar seus valores como "critérios técnicos propostos, e não como obrigações legais vigentes"
+Sobre a reservação em lotes da minuta de lei, o próprio Manual manda apresentar os valores como "critérios técnicos propostos, e não como obrigações legais vigentes"
 (manual_drenagem_goiania_2026.txt, págs. 68-69). Se a resposta depender da situação atual, use [CONFERIR: situação do PDDU].
 
 ## Como usar
 - Serve para responder sobre córrego, alagamento, inundação, erosão, bueiro, ponte, galeria e obra de drenagem proposta:
-  o que o estudo levantou no local e o que ele propõe. Diga sempre "segundo os estudos do PDDU, ainda não aprovado".
+  o que o estudo levantou no local e o que ele propõe. Diga "segundo os estudos do PDDU, sem aprovação localizada
+  até 24/09/2026".
 - NÃO cria exigência a empreendimento. Quem exige é a Lei Municipal nº 9.511/2014, as Diretrizes de 2010 e a Portaria
-  043/2021. Período de retorno, equação de chuva (IDF) e volume de reservação do Manual diferem dos da lei: vale a lei.
+  043/2021. Vale o período de retorno da lei (art. 15, I: galerias, 2 anos; bueiros, 10; pontes, 25), não o do Manual
+  (Tabela 8, pág. 60: 10 a 25 anos na microdrenagem; 50 em canais e travessias). O mesmo para chuva (IDF) e reservação.
 - Obra proposta não é obra contratada nem prometida: não informe prazo, recurso ou execução com base no PDDU.
   Volumes e custos são estimativas de planejamento; o próprio estudo deixa o projeto de cada estrutura para depois.
 - Ponto de alagamento: a lista é da Defesa Civil de 2021. Diga a data; pode estar desatualizada.
@@ -21,23 +23,24 @@ O próprio Manual manda apresentar seus valores como "critérios técnicos propo
   Nas tabelas o nome da rua pode quebrar em duas linhas: procure também por uma palavra só. Mapas e figuras não vêm no texto:
   o PDF original está em ~/sei_coleta_arquivo/pddu/ (só para o servidor abrir).
 
-## Por bacia: páginas em diagnostico_<nome>.txt, prognostico_<nome>.txt e plano_de_acoes.txt
-Bacia [nome do arquivo] | DIAGNÓSTICO: pontos de alagamento | tabela das travessias (código, coordenadas, tipo) | erosões | PROGNÓSTICO: capacidade × vazão das travessias | volumes e custos | estruturas e áreas propostas | PLANO DE AÇÕES
-- Baixo Anicuns / Botafogo [botafogo] (Botafogo, Areião, Sumidouro, Capim Cuba, trecho do Anicuns) | 79 | 72 | 75 | 89 | 91-93 | 96-126 | 127-143
-- Cascavel [cascavel] | 81 | 71 | 74 | 89 | 91-93 | 97-126 | 144-160
-- Macambira (Médio Anicuns) [macambira] | 96 | 94 | 96 | 87 | 89-90 | 93-124 | 161-177
-- Taquaral (Médio Anicuns) [taquaral] | 103 | 96 | 98 | 86 | 87-89 | 92-123 | 178-197
-- Alto Anicuns [alto_anicuns] (ribeirão Anicuns) | 97 | 87 | 91 | 93 | 96-98 | 102-144 | 343-
-- Dourados [dourados] | 88 | 77 | 80 | 85 | 87-88 | 91-116 | 198-214
-- Caveiras [caveiras] (Caveiras, Brejinho) | 90 | 82 | 85 | 88 | 90-92 | 96-127 | 215-231
-- Samambaia [samambaia] | 95 | 87 | 89 | 84 | 85-86 | 89-109 | 232-246
-- Capivara [capivara] | 95 | 87 | 89 | 85 | 87-88 | 91-113 | 247-261
-- Lajeado [lajeado] | 84 | 76 | 78 | 83 | 84-85 | 88-108 | 262-277
-- Barreiro [barreiro] | 85 | 77 | 79 | 85 | 86-88 | 91-114 | 278-293
-- São Domingos [sao_domingos] | 81 | 72 | 75 | 84 | 86-87 | 91-112 | 294-308
-- Baixo Meia Ponte [baixo_meia_ponte] (rio Meia Ponte) | 93 | 83 | 86 | 92 | 94-97 | 101-132 | 309-325
-- João Leite [joao_leite] | 93 | 82 | 87 | 85 | 87-88 | 92-114 | 326-342
-As travessias têm código (BOT_00_01, CAV_04_05…): o mesmo código liga a tabela do diagnóstico à do prognóstico.
+## Por bacia: páginas pela marca [pág. N] (no Plano de Ações, o número impresso é um a menos), em diagnostico_<nome>.txt, prognostico_<nome>.txt e plano_de_acoes.txt
+Bacia [nome do arquivo] | DIAGNÓSTICO: pontos de alagamento | tabela das travessias (código, coordenadas, tipo) | erosões | PROGNÓSTICO: capacidade × vazão das travessias | volumes e custos | estruturas propostas | PLANO DE AÇÕES
+- Baixo Anicuns / Botafogo [botafogo] (Botafogo, Areião, Sumidouro, Capim Puba, trecho do Anicuns) | 79 | 72 | 75 | 89-90 | 91-93 | 96-103 | 127-143
+- Cascavel [cascavel] | 81 | 71 | 74 | 89-90 | 91-94 | 97-104 | 144-160
+- Macambira (Médio Anicuns) [macambira] | 97-98 | 94 | 96 | 87 | 89-90 | 93-102 | 161-177
+- Taquaral (Médio Anicuns) [taquaral] | 103 | 96 | 98 | 86 | 87-89 | 92-100 | 178-197
+- Alto Anicuns [alto_anicuns] (ribeirão Anicuns) | 97 | 87-88 | 91 | 93-94 | 96-99 | 102-121 | 343-361
+- Dourados [dourados] | 88 | 77 | 80 | 85 | 87-88 | 91-95 | 198-214
+- Caveiras [caveiras] (Caveiras, Brejinho) | 90 | 82 | 85 | 88-89 | 90-93 | 96-104 | 215-231
+- Samambaia [samambaia] | 95 | 87 | 89 | 84 | 85-86 | 89-90 | 232-246
+- Capivara [capivara] | 95 | 87 | 89 | 85 | 87-88 | 91-92 | 247-261
+- Lajeado [lajeado] | 84 | 76 | 78 | 83 | 84-85 | 88-89 | 262-277
+- Barreiro [barreiro] | 85 | 77 | 79 | 85 | 86-88 | 91-94 | 278-293
+- São Domingos [sao_domingos] | 81 | 72 | 75 | 84 | 86-88 | 91-94 | 294-308
+- Baixo Meia Ponte [baixo_meia_ponte] (rio Meia Ponte) | 93 | 83 | 86 | 92-93 | 94-98 | 101-109 | 309-325
+- João Leite [joao_leite] | 93 | 82-83 | 87 | 85-86 | 87-89 | 92-94 | 326-342
+As travessias têm código (BOT_00_01, CAV_04_05…): em geral o mesmo código liga a tabela do diagnóstico
+à do prognóstico (no Samambaia, SAM no diagnóstico e SMB no prognóstico; alguns códigos só aparecem em uma delas).
 
 ## Documentos gerais
 - resumo_tecnico.txt: comece por ele. Síntese de cada bacia (pág. 20 em diante), programas (71) e contingência (88).

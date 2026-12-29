@@ -108,11 +108,14 @@ def conforme(m):
                     and bool(str(i.get("criterio") or "").strip()) for i in itens))
 
 
-def nao_conforme(m):
+def so_ressalvas(m):
+    """Avaliação completa, sem nenhum "não conforme", com ao menos uma ressalva."""
     c = parecer(m)
-    itens = c.get("itens") if isinstance(c.get("itens"), list) else []
-    return any(str(x.get("situacao", "")).strip().lower() in ("não conforme", "nao conforme")
-               for x in [c, *itens] if isinstance(x, dict))
+    itens = c.get("itens")
+    if not isinstance(itens, list) or not itens or not all(isinstance(i, dict) and i.get("criterio") for i in itens):
+        return False
+    situacoes = [str(x.get("situacao", "")).strip().lower() for x in [c, *itens]]
+    return "com ressalvas" in situacoes and set(situacoes) <= {"conforme", "ok", "com ressalvas"}
 
 
 def coerencia(m):

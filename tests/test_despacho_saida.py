@@ -102,6 +102,14 @@ class TestDespachoSaida(unittest.TestCase):
                 self.chamadas.em_thread.assert_called_once_with(
                     SC.RT.depois_da_tarefa, RD.abrir_despacho_de_saida, self.digitos, self.mid_origem)
 
+    def test_reprovacao_abre_despacho_quando_a_releitura_quebra(self):
+        self.criar_origem("at_correcoes")
+        self.coletar.side_effect = RuntimeError("SEI fora")
+        with self.assertRaises(RuntimeError):
+            self.reler_processo()
+        self.chamadas.em_thread.assert_called_once_with(
+            SC.RT.depois_da_tarefa, RD.abrir_despacho_de_saida, self.digitos, self.mid_origem)
+
     def test_ressalva_avisa_e_nao_conforme_ou_numero_errado_seguram(self):
         self.criar_origem("at_correcoes", numero_peca="124/2026")
         m = self.abrir_despacho()
@@ -110,7 +118,8 @@ class TestDespachoSaida(unittest.TestCase):
         tipos.write_text('{"tipos": ["Despacho"]}', encoding="utf-8")
         for situacao, texto, cria in (("com ressalvas", "AT 124/2026 (12345843)", True),
                                       ("não conforme", "AT 124/2026 (12345843)", False),
-                                      ("com ressalvas", "AT 124/2026 (999)", False)):
+                                      ("sem avaliar", "AT 124/2026 (12345843)", False),
+                                      ("com ressalvas", "AT 124/2026 (123458430)", False)):
             with self.subTest(situacao=situacao, texto=texto), patch.object(RD, "mostrar_minuta"), \
                     patch.object(RD.AN, "pasta_do_processo", return_value=self.pasta), \
                     patch.object(RD, "ARQ_TIPOS_DOCUMENTO", tipos):

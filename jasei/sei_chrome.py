@@ -483,6 +483,9 @@ def depois_de_criar(digitos, mid):
         painel.concluir("Li o processo de novo: o documento novo já aparece aqui." if codigo == 0 else
                         "A leitura do processo terminou com problema; confira o documento no SEI.",
                         "✅" if codigo == 0 else "⚠️")
+    except Exception:
+        _despacho_da_reprovacao(digitos, mid, m)
+        raise
     finally:
         N.tarefa.liberar()
     if codigo != 0:
