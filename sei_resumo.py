@@ -171,13 +171,13 @@ def _ultimas_pastas(numeros):
     return achadas
 
 
-def _pasta_do_estado(estado, campo, numero):
+def _pasta_do_estado(estado, campo, numero, raiz_caixa=None):
     caminho = estado.get(campo)
     if not isinstance(caminho, str) or not caminho:
         return None
     p = Path(caminho)
     if (so_digitos(p.name) == so_digitos(numero) and (p / "dados.json").is_file()
-            and (p / "dados.json").resolve().is_relative_to(caixa_dir().resolve())):
+            and (p / "dados.json").resolve().is_relative_to(raiz_caixa or caixa_dir().resolve())):
         return p
     return None
 
@@ -185,6 +185,8 @@ def _pasta_do_estado(estado, campo, numero):
 def _pasta_conteudo(pasta, dados, estado):
     # Uma falha ao abrir preserva a leitura anterior. Um processo não recebido ou com acesso
     # restrito fica na própria listagem, sem importar documentos de uma passagem anterior.
+    if estado.get("pasta") == str(pasta):
+        return pasta
     if "andamentos" not in dados and not (dados.get("nao_visualizado") or dados.get("acesso_restrito")):
         return _pasta_do_estado(estado, "pasta", dados.get("numero") or pasta.name) or pasta
     return pasta
@@ -2746,6 +2748,7 @@ def pastas_da_caixa(incluir_saidos=False, *, ao_erro=None):
     2) processos da última varredura completa que ainda não têm estado/ (versões antigas
        não registravam os não visualizados)."""
     pastas, vistos = [], set()
+    raiz_caixa = caixa_dir().resolve()
     for arq in sorted(estado_dir().glob("*.json")) if estado_dir().exists() else []:
         if arq.name.startswith("_"):
             continue
@@ -2757,7 +2760,7 @@ def pastas_da_caixa(incluir_saidos=False, *, ao_erro=None):
         if e.get("em_caixa") is False and not incluir_saidos:
             continue
         for chave in ("pasta", "pasta_lista"):
-            pasta = _pasta_do_estado(e, chave, d)
+            pasta = _pasta_do_estado(e, chave, d, raiz_caixa)
             if pasta:
                 pastas.append(pasta)
                 break
@@ -2778,7 +2781,7 @@ def pastas_da_caixa(incluir_saidos=False, *, ao_erro=None):
 
 # Arquivos de controle que o robô regrava o tempo todo em estado/ e que não entram na lista da caixa. Contá-los anulava
 # o cache da GEREST a cada poucos segundos (29/12/2026).
-ESTADO_FORA_DA_CAIXA = {"_execucao.json", "_chrome_teto.json", "_progresso_fixado.json", "_visibilidade_registros.json",
+ESTADO_FORA_DA_CAIXA = {"_minha_fila.json", "_execucao.json", "_chrome_teto.json", "_progresso_fixado.json", "_visibilidade_registros.json",
                         "_relacionados_caixas.json", "_rotina.json", "_uso_noite_resumo.json", "_cotas"}
 VALIDADE_RAPIDA = 900                  # s: a tela usa a lista guardada por até este tempo enquanto a nova é montada
 
@@ -2880,6 +2883,11 @@ def _processos_na_caixa(indice_pronto=False):
         v["_coletado"] = reg.get("coletado_em", "")
         v["_assinar"] = assinatura_pendente(reg)
         v["_prazo"] = prazo_de(pasta.name, prazos)
+        # 29/12/2026 (dono): a coluna de exibição pode trazer a atribuição histórica.
+        v["_atribuido_a"] = (reg.get("atribuido_a") or "").strip()
+        v["_prioridade_motivo"] = texto(a.get("prioridade_motivo")).lower()
+        pe = a.get("prazo_externo")
+        v["_prazo_externo"] = _parse_data_ext(pe.get("prazo")) if isinstance(pe, dict) else None
         gs = gestao_de(pasta.name, reg, a, gestao)
         v["_etapa"], v["_etapa_auto"], v["_etapa_desde"], v["_resp"] = gs["etapa"], gs["auto"], gs["desde"], gs["responsavel"]
         # Uma escolha na gestão é independente da atribuição no SEI, inclusive a remoção manual.

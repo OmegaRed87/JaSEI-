@@ -8,7 +8,7 @@ import sei_bot
 import sei_unidades as U
 
 ADMIN_VARIAS = ["📥 Caixa", "🔄 Atualizar", "⏳ Situação", "📰 Diário", "🔎 Buscar", "💬 Pergunte ao Já SEI!",
-                "📍 Caixas", "🆕 Novo", "🔒 Admin"]   # 29/11: Meus/Pendências/Novidades dentro da 📥 Caixa
+                "📍 Caixas", "🆕 Novo", "🔒 Admin", "▶️ Minha fila"]   # 29/11: Meus/Pendências/Novidades dentro da 📥 Caixa
 ANTIGOS = {"📥 Caixa": "aj:caixa", "👤 Meus": "go:meus", "🗂️ Pendências": "go:painel", "🔄 Atualizar e analisar": "aj:acoes", "⏳ Status": "go:status",
            "📰 Diário Oficial": "/dom", "📊 Desempenho": "aj:estatisticas", "📍 Trocar caixa": "sx:?",
            "🆕 Novo processo": "np:inicio", "🔒 Administração": "aj:admin", "ℹ️ Ajuda": "aj:ajuda"}
@@ -48,7 +48,7 @@ class InicioTests(unittest.TestCase):
     def test_admin_com_varias_caixas_tem_linhas_de_3(self):
         t = self.teclado(333)
         self.assertEqual([[x["text"] for x in l] for l in t],
-                         [ADMIN_VARIAS[0:3], ADMIN_VARIAS[3:6], ADMIN_VARIAS[6:9]])
+                         [ADMIN_VARIAS[0:3], ADMIN_VARIAS[3:6], ADMIN_VARIAS[6:9], ADMIN_VARIAS[9:]])
         # 2026-12-06.1: sem lugar no teclado 3×3, a Ajuda do administrador fica em 🔒 Sistema
         self.assertIn([sei_bot.N.b("ℹ️ Ajuda", "aj:sistema:ajuda")], sei_bot.MN.MENUS["sistema"][1])
         self.em(333, sei_bot.MN.mostrar_menu, "sistema:ajuda", 55)

@@ -258,7 +258,8 @@ class LotacaoPorBotoesTests(unittest.TestCase):
         self.assertIn("aj:estatisticas", datas)
         self.assertIn("aj:ajuda", datas)
         self.assertNotIn("aj:estatisticas", admin)          # o administrador vê a comparação no 🔒 Admin
-        self.assertEqual(len(admin), 9)
+        self.assertIn("mf2:", admin)
+        self.assertEqual(len(admin), 10)
 
     def test_ut_troca_lotacao_e_tira_dos_extras(self):
         env, _ = self._botao("ut", "222:GERAAM")
