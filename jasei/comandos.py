@@ -279,6 +279,8 @@ def botoes_processo(digitos, tem_analise, desenhos=0, profundidade="", tem_revis
     botoes = [N.b("📎 Documentos", f"docs:{digitos}"), N.b("📅 Prazo", f"pz:{digitos}"), analise]
     botoes += [N.b("🔄 Atualizar do SEI", f"var:{digitos}"), N.b("📝 Produzir documento", f"px:{digitos}"),
                N.b("💬 Pensar junto", f"pj:{digitos}")]
+    if tem_analise:                                    # 29/12/2026 (dono): só o administrador vê
+        botoes.append(N.b("❌ Está errado", f"er:{digitos}"))
     mid = minuta_com_justificativas(digitos)           # 2026-11-12.6: o material do analista, direto do cartão
     if mid:
         botoes.append(N.b("⚖️ Justificativas", f"mf:{mid}"))

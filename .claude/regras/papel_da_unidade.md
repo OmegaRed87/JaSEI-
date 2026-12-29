@@ -47,3 +47,17 @@ Cada unidade tem os seus atos e o seu jeito de escrever. Use, nesta ordem: os mo
 "DOCUMENTOS PRODUZIDOS PELA … NESTA PASSAGEM" do `para_analise.txt`), as correções dos servidores (`correcao.json`,
 `aprendizados.md`). Diretoria decide, distribui e encaminha; gerência instrui, analisa e produz a peça técnica. Não
 proponha ato que a unidade não pratica (por exemplo, gerência aprovando o que é decisão da diretoria).
+
+## 5. Para quem mandar (validado pelo dono em 29/12/2026)
+| Assunto | Destino |
+|---|---|
+| Levantamento topográfico e memorial descritivo de desapropriação | SEINFRA/GERTOP, art. 26 |
+| Fiscalizar obra viária contratada | Gerência de Supervisão de Obras Viárias, art. 32 |
+| Tapa-buraco, remendo e recapeamento | Gerência de Conservação de Malha Viária, art. 40 |
+| Limpeza de boca de lobo e galeria; reparo de galeria, ponte e bueiro; combate a erosões | Gerência de Conservação de Obras de Artes e Combate a Erosões, art. 41 |
+| Abrir via ou obra viária por administração direta | Gerência de Infraestrutura Viária, art. 28 |
+| Manutenção de prédio público | SEINFRA/GERMCE, art. 42 |
+| Pessoal, férias e ficha funcional | Gerência de Gestão e Desenvolvimento de Pessoas (GERGDP), art. 19 |
+| Ocupação de área pública e posturas | SEFIC |
+| Licença ambiental | AMMA ou SEFIC: em 2026 há pedidos da SEINFRA dirigidos à SEFIC. Confira nos autos quem recebeu os anteriores |
+Artigos do Regimento Interno da SEINFRA. A tabela indica o destino provável; o despacho da DIRPPO continua aberto, sem ordem.

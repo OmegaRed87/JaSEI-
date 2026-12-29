@@ -319,6 +319,8 @@ PERGUNTAS = {
     "orgao": "📍 Qual é o seu <b>órgão no SEI</b>, o mesmo da tela de login? (ex.: SEINFRA, SME, SMS)",
     "msg_usuario": "💬 Mande a mensagem para essa pessoa.",
     "aviso_todos": "💬 Mande o aviso para <b>todos</b> os usuários ativos.",
+    "erro": "❌ O que está errado? Escreva em uma ou duas frases, como explicaria a um colega "
+            "(ex.: \"isso não cabe à GERAAM\" ou \"já respondemos no Despacho 200/2026\").",
     "correcao": "📝 O que está errado na análise? Escreva a correção como explicaria a um colega "
                 "(ex.: \"a competência é da GERSOV, art. 32\" ou \"o pedido é a revisão do quantitativo de BGS\").",
     "acompanhar": "📌 Mande o <b>número do processo</b> a acompanhar (pode ser mais de um e, depois, uma nota curta).",
@@ -476,7 +478,7 @@ def perguntar(acao, extra=""):
     chat = N.chat_atual()
     espera = {"acao": acao, "extra": extra, "ate": time.time() + 600}
     if acao in ("buscar", "varrer", "analisar", "doc", "acompanhar", "desacompanhar", "marcar",
-                "correcao", "ajuste_minuta", "tipo_minuta", "texto_minuta", "senha_assinatura", "destino",
+                "correcao", "erro", "ajuste_minuta", "tipo_minuta", "texto_minuta", "senha_assinatura", "destino",
                 "ajuste_ponto", "motivo_ponto"):
         espera["unidade"] = sei_unidades.ativa()
     N.ESPERAS[chat] = espera
@@ -773,6 +775,8 @@ def _responder_pergunta(texto):
                 N.enviar("❔ Valor não reconhecido; nada mudou. Toque no campo de novo e mande outro valor.")
     elif acao == "correcao":
         AN.salvar_correcao(extra, texto)
+    elif acao == "erro":
+        AN.perguntar_alcance(extra, texto)
     elif acao == "senha_assinatura":
         msg_senha = getattr(N.ATUAL, "msg_id", None)
         if msg_senha:                            # apaga a mensagem com a senha na hora

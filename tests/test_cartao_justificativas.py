@@ -28,7 +28,7 @@ class CartaoJustificativasTests(unittest.TestCase):
                               "111_10": {"justificativas": []},
                               "222_1": {"justificativas": [{"exigencia": "outro processo"}]}})
         self.assertEqual([["docs:111", "pz:111"], ["am:111", "var:111"], ["px:111", "pj:111"],
-                          ["mf:111_2", "pm:111"], ["go:caixa", "aj:inicio"]], linhas)
+                          ["er:111", "mf:111_2"], ["pm:111"], ["go:caixa", "aj:inicio"]], linhas)
 
     def test_cartao_sem_justificativas(self):
         linhas = self.botoes({"111_1": {"texto": "sem o campo"}, "222_1": {"justificativas": [{"exigencia": "x"}]}})

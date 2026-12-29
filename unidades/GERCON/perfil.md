@@ -27,6 +27,11 @@ Tudo o que a gerência produz é regido pela Lei 14.133/2021 e, quando cabível,
 
 Parte que é de outra gerência: diga qual e por quê, com o artigo (GEREST, art. 23: projeto, análise e aprovação de projeto; GERAAM, art. 24: medições, apostilamento e realinhamento de preços, cadastro técnico e apoio à desapropriação; DIRPPO, art. 21: decisão da diretoria).
 
+## Fazemos / não fazemos (validado pelo dono em 29/12/2026)
+
+- **Fazemos:** orçamento e preços; TR, ETP e Projeto Básico; contratos, convênios e repasses; tabelas de custos; diligência de custo da CGM e do TCM (art. 22, XIII).
+- **Não fazemos:** medição de obra (só tramita o boletim do repasse); projeto; condução da licitação (SEMAD); apostilamento e realinhamento de preços, que são da GERAAM (art. 24, § 1º, IX).
+
 ## Prioridade
 
 Siga a regra de prioridade do `CLAUDE.md`: além de MP, órgão de controle ou decisão judicial com prazo e multa diária, também têm prioridade **alta** cobrança/reiteração, licitação com sessão marcada, esclarecimento/impugnação ou proposta em julgamento (`licitacao_prazo`), e prazo vencido ou vencendo em até 5 dias úteis (órgão externo sem prazo ou 500+ dias na unidade ficam em **média**; demais, **baixa**). Nos processos de licitação da GERCON, preencha `prazo_externo` com a data e o documento do prazo e continue registrando a fase do certame em `fase_licitacao`.

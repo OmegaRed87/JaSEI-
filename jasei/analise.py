@@ -4417,20 +4417,69 @@ TRAVA_APRENDIZADOS = threading.Lock()
 TRAVA_CORRECOES = threading.Lock()
 
 
-def _gravar_aprendizados(texto):
-    tmp = ARQ_APRENDIZADOS.with_name(f".aprendizados-{uuid.uuid4().hex}.tmp")   # tmp + replace: o Claude nunca lê pela metade
+def _gravar_aprendizados(texto, arq=None):
+    arq = arq or ARQ_APRENDIZADOS
+    tmp = arq.with_name(f".aprendizados-{uuid.uuid4().hex}.tmp")   # tmp + replace: o Claude nunca lê pela metade
     try:
         tmp.write_text(texto, encoding="utf-8")
-        os.replace(tmp, ARQ_APRENDIZADOS)
+        os.replace(tmp, arq)
     finally:
         tmp.unlink(missing_ok=True)
 
 
 def acrescentar_aprendizado(linha):
+    # 29/12/2026: a DIRPPO tem arquivo próprio (não é atalho) e não recebia as correções feitas aqui.
+    proprios = [a for s in sei_unidades.perfis() if s != sei_unidades.PADRAO
+                and (a := ARQ_APRENDIZADOS.parent / "unidades" / s / "aprendizados.md").is_file() and not a.is_symlink()]
     with TRAVA_APRENDIZADOS:
-        antigas = ARQ_APRENDIZADOS.read_text(encoding="utf-8").splitlines(keepends=True) if ARQ_APRENDIZADOS.exists() else \
-            ["# Correções feitas pelos servidores (o Claude Code lê antes de analisar)\n\n"]
-        _gravar_aprendizados("".join(antigas[:2] + antigas[2:][-199:] + [linha]))
+        for arq in [ARQ_APRENDIZADOS, *proprios]:
+            antigas = arq.read_text(encoding="utf-8").splitlines(keepends=True) if arq.exists() else \
+                ["# Correções feitas pelos servidores (o Claude Code lê antes de analisar)\n\n"]
+            _gravar_aprendizados("".join(antigas[:2] + antigas[2:][-199:] + [linha]), arq)
+
+
+ERROS_APONTADOS = {}                             # id → (dígitos, texto, unidade): espera a escolha do alcance
+
+
+def perguntar_alcance(digitos, texto):
+    """❌ Está errado (29/12/2026, dono): o administrador diz se a correção vale só no processo ou vira regra."""
+    pasta, texto = pasta_do_processo(digitos), texto.strip()[:1500]
+    if not pasta or not texto:
+        N.enviar("Não achei esse processo nas leituras do SEI, ou a correção veio vazia. Nada foi guardado.")
+        return
+    ficha = uuid.uuid4().hex[:12]
+    ERROS_APONTADOS[ficha] = (digitos, texto, sei_unidades.ativa())
+    regra = [] if _pasta_avulsa_restrita(pasta) else [[N.b("📌 Vira regra para casos parecidos", f"erx:{ficha}:regra")]]
+    N.enviar(f"❌ <b>Correção</b>\n\n{N.identificacao_processo(N.modulo_resumo().formatar_numero(digitos))}\n\n"
+             f"<i>{N.h_(texto)}</i>\n\nEla vale só para este processo ou vira regra?\nNos dois casos, refaço a análise."
+             + ("" if regra else "\n\n🔒 Processo restrito: a correção fica só nele."), html=True,
+             botoes={"inline_keyboard": [[N.b("🗂️ Só neste processo", f"erx:{ficha}:processo")], *regra,
+                                         [N.b("✖️ Cancelar", f"erx:{ficha}:cancelar")]]})
+
+
+def aplicar_erro(resto, msg_id):
+    ficha, _, alcance = resto.partition(":")
+    achado = ERROS_APONTADOS.pop(ficha, None)
+    if not achado:
+        N.editar(msg_id, "Essa correção já foi tratada ou expirou. Toque em ❌ Está errado de novo, se precisar.")
+        return
+    if alcance not in ("processo", "regra"):
+        N.editar(msg_id, "✖️ Correção cancelada. Nada foi guardado.")
+        return
+    digitos, texto, unidade = achado
+    with sei_unidades.usar(unidade):
+        numero, pasta = N.modulo_resumo().formatar_numero(digitos), pasta_do_processo(digitos)
+        if not pasta or not _gravar_correcao_do_processo(pasta, texto, US.nome_de(N.chat_atual())):
+            N.editar(msg_id, "⚠️ Não consegui guardar a correção. Tente de novo.")
+            return
+        regra = alcance == "regra" and not _pasta_avulsa_restrita(pasta)
+        if regra:
+            acrescentar_aprendizado(f"- {datetime.now():%d/%m/%Y} · {unidade} · {numero} · REGRA DO DONO, vale para casos "
+                                    f"parecidos → {' '.join(texto.split())}\n")
+        N.registrar("correção", f"{numero} ({'regra' if regra else 'processo'}): {texto[:100]}")
+        N.editar(msg_id, ("📌 Guardei como regra para casos parecidos." if regra else "✅ Guardei a correção neste processo.")
+                 + " Vou refazer a análise.")
+        cmd_analisar(f"/analisar {numero}")
 
 
 def confianca_antes_da_correcao(pasta):

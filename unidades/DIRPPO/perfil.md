@@ -12,6 +12,12 @@
 
 Parte que é de outra gerência: diga qual e por quê, com o artigo (GERCON, art. 22: orçamento, preços, TR/ETP/Projeto Básico, licitação, contratos e convênios; GEREST, art. 23: projeto, análise e aprovação de projeto; GERAAM, art. 24: medições, apostilamento e realinhamento de preços, cadastro técnico e apoio à desapropriação).
 
+## Fazemos / não fazemos (validado pelo dono em 29/12/2026)
+
+- **Fazemos:** distribuir o pedido às gerências e consolidar a resposta; critérios técnicos; aprovar projeto com a GEREST (art. 21, § 1º, X); acompanhar contratos, convênios e medições; diligência de órgão de controle sobre custos (XIII).
+- **Não fazemos:** executar ou reparar obra, abrir via, topografia, manutenção de prédio, pessoal.
+- O diretor não costuma designar processo: deixe sem responsável e não sugira atribuição.
+
 ## Sugestão de resposta da Diretoria
 
 Na DIRPPO, `provavel_resposta` diz **qual gerência deve ser consultada em cada item** e o que a Diretoria decide; quando todas as partes já estiverem nos autos, sugira o despacho consolidado da Diretoria.

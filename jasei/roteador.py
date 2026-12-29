@@ -607,6 +607,10 @@ def tratar_botao(cq):
         CM.cmd_meu_desempenho(int(resto) if resto in ("7", "30", "90") else 30, msg_id)
     elif acao == "du":                          # 🏢 estatísticas da caixa (somadas, sem comparar pessoas)
         CM.cmd_estatisticas_unidade(int(resto) if resto in ("7", "30", "90") else 30, msg_id)
+    elif acao == "er":
+        MN.perguntar("erro", resto)
+    elif acao == "erx":
+        AN.aplicar_erro(resto, msg_id)
     elif acao == "ca":
         MN.perguntar("correcao", resto)
     elif acao == "pj":

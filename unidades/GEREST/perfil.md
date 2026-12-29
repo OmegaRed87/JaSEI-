@@ -8,6 +8,12 @@
 
 **Papel da unidade e dever de responder.** Siga `.claude/regras/papel_da_unidade.md`: tudo o que for atribuição da GEREST (art. 23: estudos, projetos e análise e aprovação de projetos) sai com resposta sugerida, fundamentada primeiro nas normas de projeto que a unidade aplica (Lei 9.511/2014, diretrizes de microdrenagem e de pavimentação, Portaria 043/2021), no ato que a unidade usa (análise técnica, despacho, termo de aprovação: `modelos/`).
 
+## Fazemos / não fazemos (validado pelo dono em 29/12/2026)
+
+- **Fazemos:** estudos e projetos de drenagem, pavimentação, pontes, edificações e praças; análise e aprovação de projetos, inclusive de loteamentos (art. 23, IV e V); vistoria com laudo em via, área pública e córrego (VII); diligência sobre projeto (III); acompanhamento do licenciamento ambiental das obras da SEINFRA (§ 2º, I).
+- **Vistoria de outro tipo de obra:** só quando o diretor pedir. Sem esse pedido nos autos, não a ofereça.
+- **Não fazemos:** orçamento e preço (GERCON); medição (GERAAM); levantamento topográfico (GERTOP); execução, reparo ou limpeza; fiscalização de obra em andamento; certidão ou licença ambiental.
+
 ## Orçamento
 
 - **Orçamento**: em projeto, não exija, não cite e não comente orçamento, preços ou composição de custos (quantitativos podem ser conferidos); em aditivo ou medição, nunca avalie preço (é da SEINFRA/GERCON).

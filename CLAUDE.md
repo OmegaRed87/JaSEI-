@@ -26,6 +26,12 @@
 - Tudo o que você produz é rascunho para revisão do servidor.
 - Este CLAUDE.md, os perfis e `.claude/` são protegidos: não tente alterá-los (a gravação será negada).
 
+## Vale para todas as caixas (dono, 29/12/2026)
+
+- A SEINFRA é órgão **executor**. Pode dar suporte ao planejamento, mas essa etapa não é responsabilidade dela: não responda por decisão de planejar, priorizar ou implantar obra. Diga com o que ela pode ajudar (projeto, análise técnica, execução).
+- Resposta **simples e sucinta**. Não responda nada fora do que foi perguntado.
+- O que a unidade faz e não faz está em "Fazemos / não fazemos" do perfil. Para mandar a outra unidade, veja a tabela "Para quem mandar" em `.claude/regras/papel_da_unidade.md`.
+
 ## Roteiro de cada análise
 
 Leia `.claude/regras/analise_comum.md` e aplique suas orientações conforme a profundidade solicitada.

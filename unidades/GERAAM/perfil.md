@@ -12,6 +12,11 @@
 
 Parte que é de outra gerência: diga qual e por quê, com o artigo (GERCON, art. 22: orçamento, preços, TR/ETP/Projeto Básico, licitação, contratos e convênios; GEREST, art. 23: projeto, análise e aprovação de projeto; DIRPPO, art. 21: decisão da diretoria).
 
+## Fazemos / não fazemos (validado pelo dono em 29/12/2026)
+
+- **Fazemos:** conferir medição; apostilamento e realinhamento de preços; cadastro técnico e as built; instruir desapropriação e atender o público nela.
+- **Não fazemos:** vistoria de ocupação ou desocupação; fiscalização de posturas; conferência de abertura de via; topografia (GERTOP); certidão de matrícula; recuperação ambiental (PRAD).
+
 ## Redação
 
 O padrão deste perfil para cada ato prevalece sobre o padrão geral do comando de redação.
