@@ -2,6 +2,7 @@
 from collections import Counter, defaultdict
 from dataclasses import dataclass, field, replace
 from datetime import datetime
+import fcntl
 import json
 from math import log, sqrt
 from pathlib import Path
@@ -48,6 +49,7 @@ class Revisao:
     carga: Counter | None = None
     aprendida: "BaseAprendida | None" = None
     pulados: set = field(default_factory=set)
+    sugestoes: dict = field(default_factory=dict)
 
     def base_aprendida(self):
         if self.aprendida is None and self.unidade in _UNIDADES_APRENDIDAS:
@@ -236,22 +238,48 @@ def _alvo_do_exemplo(processo, unidade, atribuidores):
     return feitas[-1] if feitas else ""
 
 
+def _arquivo_decisoes(unidade):
+    return sei_unidades.estado("_distribuicao_aprendida.json", unidade)
+
+
+def _guardar_decisoes(unidade, novas):
+    arq = _arquivo_decisoes(unidade)
+    arq.parent.mkdir(parents=True, exist_ok=True)
+    with arq.with_suffix(".lock").open("a") as trava:
+        fcntl.flock(trava, fcntl.LOCK_EX)
+        anteriores = R.ler_json_estrito(arq) if arq.exists() else []
+        if not isinstance(anteriores, list):
+            raise ValueError("Histórico de distribuição inválido")
+        N._gravar_json_atomico(arq, (anteriores + novas)[-2000:], modo=0o600)
+
+
 class BaseAprendida:
     def __init__(self, unidade, equipe, processos):
         # 11/12 (dono): aprende com quem faz as atribuições, não com as que o robô gravou (erro 45% → 31%).
         atribuidores = {m for m, p in equipe.items() if p.get("atribui") is True}
         equipe = equipe_sei(equipe)
         processos = list(processos)
-        alvos = {p.numero: _alvo_do_exemplo(p, unidade, atribuidores) for p in processos}
+        self.responsaveis = {p.numero: p.responsavel for p in processos if p.responsavel in equipe}
+        historico = R.ler_json(_arquivo_decisoes(unidade))
+        self.decisoes = historico if isinstance(historico, list) else []
+        # 29/12/2026 (dono): a última escolha do administrador ensina mesmo sem atribuição do Paulo.
+        decisoes = {d["numero"]: d for d in self.decisoes}
+        self.corrigidas = {n for n, d in decisoes.items() if d["origem"] == "corrigido"}
+        alvos = {p.numero: decisoes[p.numero]["escolhido"] if p.numero in decisoes
+                 else _alvo_do_exemplo(p, unidade, atribuidores) for p in processos}
         exemplos = {p.numero: replace(p, responsavel=alvos[p.numero]) for p in processos
                     if alvos[p.numero] in equipe and equipe[alvos[p.numero]].get("especialidade")}
         self.numeros = sorted(exemplos)
+        self.fontes = sorted(exemplos.keys() | self.responsaveis.keys())
         self.especialidades = {n: _perfil(equipe, exemplos[n].responsavel) for n in self.numeros}
         # A ordem dos números desempata vizinhos com a mesma similaridade.
         if unidade == "GEREST":
             termos = {n: _termos(exemplos[n]) for n in self.numeros}
             frequencias = Counter(palavra for contagem in termos.values() for palavra in contagem)
             self.pesos = {palavra: log(len(termos) / frequencia) for palavra, frequencia in frequencias.items()}
+            # Com um único pedido aprendido, todos os termos teriam peso zero.
+            if decisoes.keys() & exemplos.keys() and not any(self.pesos.values()):
+                self.pesos = dict.fromkeys(frequencias, 1)
             self.vetores = {n: _vetor(contagem, self.pesos) for n, contagem in termos.items()}
         else:
             self.marcadores = defaultdict(list)
@@ -274,7 +302,7 @@ class BaseAprendida:
         vizinhos = vizinhos[:5]
         votos = Counter()
         for numero, peso in vizinhos:
-            votos[self.especialidades[numero]] += peso
+            votos[self.especialidades[numero]] += peso * (2 if numero in self.corrigidas else 1)
         if votos:
             especialidade, peso = votos.most_common(1)[0]
             if peso >= 0.8 * sum(votos.values()):
@@ -283,7 +311,10 @@ class BaseAprendida:
 
     def maioria(self, indice, chave, numero):
         if chave:
-            votos = Counter(self.especialidades[n] for n in indice.get(chave, ()) if n != numero)
+            votos = Counter()
+            for n in indice.get(chave, ()):
+                if n != numero:
+                    votos[self.especialidades[n]] += 2 if n in self.corrigidas else 1
             (especialidade, primeiro), (_, segundo) = (votos.most_common(2) + [("", 0)] * 2)[:2]
             if primeiro >= 2 and primeiro >= 2 * segundo:
                 return especialidade
@@ -299,6 +330,8 @@ def destinos(equipe, assuntos, processo, marcador="", *, unidade=None, aprendida
 
 
 def _destinos_com_motivo(equipe, assuntos, processo, marcador, unidade, aprendida, *, pode_citar=None):
+    if unidade == "DIRPPO":
+        return [], ""
     equipe = equipe_sei(equipe)
     if unidade in _UNIDADES_APRENDIDAS:
         pedido = _texto_pedido(processo)
@@ -311,22 +344,39 @@ def _destinos_com_motivo(equipe, assuntos, processo, marcador, unidade, aprendid
         # Só sem responsável: o histórico de andamentos do disco pode ser mais velho que a atribuição atual.
         if anteriores and not processo.responsavel:
             return [anteriores[-1]], f"já esteve com {equipe[anteriores[-1]]['nome'].split()[0]}"
+
+        def mesmo_caso(permitidos):
+            if aprendida and aprendida.responsaveis and not processo.responsavel and not anteriores:
+                with sei_unidades.usar(unidade):
+                    relacionados = R.relacionados_auto(processo.numero)
+                for r in relacionados:
+                    n = r["processo"]
+                    m = aprendida.responsaveis.get(n)
+                    if r.get("tipo") == "mesmo caso" and n != processo.numero and m in permitidos:
+                        origem = f" do {n}" if pode_citar is None or pode_citar(n) else ""
+                        return [m], f"mesmo caso{origem}, com {equipe[m]['nome'].split()[0]}"
+
         resumo = _normalizar(processo.pedido)   # bombeiros: pelo pedido resumido (o completo cita incêndio em laudos)
         if unidade == "GEREST" and not pessoal and _tem(resumo, _BOMBEIROS) and not resumo.startswith("ciencia"):
             arquitetas = [m for m in _ARQUITETAS_BOMBEIROS if m in equipe]
             if arquitetas:
-                return arquitetas, "projeto ligado a bombeiros: arquitetas"
+                return mesmo_caso(arquitetas) or (arquitetas, "projeto ligado a bombeiros: arquitetas")
         if unidade == "GEREST":
             # Regra do dono (11/12/2026, perfil da GEREST): projetista só recebe pedido de projeto, na especialidade
             # que o aprendido com o Paulo Everardo indicar; o resto vai para os analistas e pessoal para o administrativo.
             if pessoal:
-                return [m for m, p in equipe.items() if p.get("area") == "Administrativo"], "assunto de pessoal"
+                administrativo = [m for m, p in equipe.items() if p.get("area") == "Administrativo"]
+                return mesmo_caso(administrativo) or (administrativo, "assunto de pessoal")
             if processo.classificacao != _PEDE_PROJETO:
-                return ([m for m, p in equipe.items() if p.get("especialidade", "").startswith("Analista")],
-                        f"não pede projeto ({processo.classificacao or 'sem classificação'}): analistas")
+                analistas = [m for m, p in equipe.items() if p.get("especialidade", "").startswith("Analista")]
+                motivo = f"não pede projeto ({processo.classificacao or 'sem classificação'}): analistas"
+                return mesmo_caso(analistas) or (analistas, motivo)
             if _tem(pedido, _FUNDACAO):
                 return [], ""
             if aprendida:
+                projetistas = [m for m, p in equipe.items() if p.get("especialidade", "").startswith("Projetista")]
+                if caso := mesmo_caso(projetistas):
+                    return caso
                 especialidade, exemplos = aprendida.parecidos(processo)
                 if especialidade.startswith("Projetista"):
                     citados = [n for n in exemplos if pode_citar is None or pode_citar(n)][:2]
@@ -334,7 +384,7 @@ def _destinos_com_motivo(equipe, assuntos, processo, marcador, unidade, aprendid
                     motivo = f"{motivo} ({especialidade})"
                     return _por_especialidade(equipe, especialidade), motivo
             return [], ""
-        return _destinos_gercon(equipe, processo, pedido, nomes, marcadores, pessoal, aprendida)
+        return _destinos_gercon(equipe, processo, pedido, nomes, marcadores, pessoal, aprendida, mesmo_caso)
     for nome in (*processo.marcadores, marcador or processo.sugestao):
         candidatos = assuntos.get(nome)
         if isinstance(candidatos, list):
@@ -359,24 +409,28 @@ def _por_especialidade(equipe, especialidade):
     return titulares or [m for m, p in equipe.items() if especialidade in (p.get("reserva") or [])]
 
 
-def _destinos_gercon(equipe, processo, pedido, nomes, marcadores, pessoal, aprendida):
+def _destinos_gercon(equipe, processo, pedido, nomes, marcadores, pessoal, aprendida, mesmo_caso):
     finalidades = [_normalizar(t.strip()) for t in (processo.pedido, processo.pedido_completo)]
     disciplinas = _disciplinas(_ORCAMENTOS, pedido)
     orcamento_tecnico = disciplinas and any(re.match(_ORCAMENTO_PEDIDO, t) for t in finalidades)
     if pessoal or (not orcamento_tecnico and (_tem(marcadores, r"licitac\w*|administrativ\w*")
                                               or any(re.match(_ADMINISTRATIVO, t) for t in finalidades))):
         motivo = "assunto de pessoal" if pessoal else "licitação ou expediente administrativo"
-        return [m for m, p in equipe.items() if p.get("area") == "Gerência"], motivo
+        gerencia = [m for m, p in equipe.items() if p.get("area") == "Gerência"]
+        return mesmo_caso(gerencia) or (gerencia, motivo)
+    objeto = disciplinas or _disciplinas(_ORCAMENTOS_GENERICOS, pedido)
+    tecnicos = [m for m, p in equipe.items() if _normalizar(p.get("area", "")) in objeto
+                and _normalizar(p.get("especialidade", "")).startswith("orcamentista")]
+    if caso := mesmo_caso(tecnicos if objeto else equipe):
+        return caso
     if aprendida:
         chave = tuple(sorted(nomes))
         if especialidade := aprendida.maioria(aprendida.marcadores, chave, processo.numero):
             return _por_especialidade(equipe, especialidade), f"marcador {', '.join(chave)}"
         if especialidade := aprendida.maioria(aprendida.disciplinas, tuple(disciplinas), processo.numero):
             return _por_especialidade(equipe, especialidade), _motivo_orcamento(disciplinas)
-    disciplinas = disciplinas or _disciplinas(_ORCAMENTOS_GENERICOS, pedido)
-    if len(disciplinas) == 1:
-        return [m for m, p in equipe.items() if _normalizar(p.get("area", "")) == disciplinas[0]
-                and _normalizar(p.get("especialidade", "")).startswith("orcamentista")], _motivo_orcamento(disciplinas)
+    if len(objeto) == 1:
+        return tecnicos, _motivo_orcamento(objeto)
     return [], ""
 
 
@@ -400,6 +454,11 @@ def _chave_rodizio(candidatos):
     return ",".join(sorted(candidatos))
 
 
+def _sugestao(revisao, processo, marcador=""):
+    return _destinos_com_motivo(revisao.equipe, revisao.assuntos, processo, marcador, revisao.unidade,
+                                revisao.base_aprendida(), pode_citar=lambda n: US.pode_ver_processo(N.chat_atual(), n))
+
+
 def sugerir_plano(revisao, rodizio):
     ultimos = rodizio.copy()
     aprendida = revisao.base_aprendida()
@@ -420,8 +479,8 @@ def sugerir_plano(revisao, rodizio):
         escolhas = {}
         if not processo.marcadores and processo.sugestao:
             escolhas["marcador"] = processo.sugestao
-        if not processo.responsavel and (candidatos := destinos(
-                revisao.equipe, revisao.assuntos, processo, unidade=revisao.unidade, aprendida=aprendida)):
+        candidatos, motivo = ([], "") if processo.responsavel else _sugestao(revisao, processo)
+        if candidatos:
             chave = _chave_rodizio(candidatos)
             ultimo = ultimos.get(chave)
             i = (candidatos.index(ultimo) + 1) % len(candidatos) if ultimo in candidatos else 0
@@ -431,13 +490,14 @@ def sugerir_plano(revisao, rodizio):
                 escolhido = min(preferencia, key=lambda m: carga[m])
                 carga[escolhido] += 1
             escolhas["matricula"] = escolhido
+            revisao.sugestoes[processo.numero] = escolhido, motivo
             if len(candidatos) > 1:
                 ultimos[chave] = escolhido
         if item := montar_item(processo, escolhas, revisao.equipe):
             base = _base_sugestao(processo)
             if aprendida is not None and "matricula" in item:
                 # A validação relê estes exemplos, sem incorporar processos que chegaram depois.
-                base["processos_aprendizado"] = aprendida.numeros
+                base["processos_aprendizado"] = aprendida.fontes
             plano.append({**item, "base_sugestao": base})
     return plano
 
@@ -453,6 +513,8 @@ def _responder(msg_id, texto, linhas=()):
 def abrir(msg_id=None):
     chat = N.chat_atual()
     unidade = sei_unidades.ativa()
+    if unidade == "DIRPPO":
+        return _responder(msg_id, "ℹ️ Na DIRPPO os processos ficam sem responsável: o diretor não os designa. Marcador e nota continuam no cartão de cada processo.")
     if not US.pode_distribuir(chat, unidade):
         return _responder(msg_id, "🔒 Distribuição disponível para a chefia desta unidade.")
     equipe, assuntos = sei_unidades.equipe(unidade)
@@ -489,7 +551,7 @@ def mostrar(revisao, msg_id):
     responsavel = escolhas.get("matricula") or processo.responsavel
     nome = revisao.equipe.get(responsavel, {}).get("nome", responsavel)
     texto = (f"🗂️ <b>Distribuir processos · {revisao.unidade}</b> · {revisao.pagina + 1}/{len(revisao.processos)}\n"
-             f"<b>{processo.numero}</b>\n{N.h_(processo.pedido or 'Pedido não informado')}\n"
+             f"{N.identificacao_processo(processo.numero)}\n{N.h_(processo.pedido or 'Pedido não informado')}\n"
              f"Marcador: {N.h_(marcador)}\nResponsável: {N.h_(nome or 'Sem responsável')}")
     if processo.numero in revisao.pulados:
         texto += "\n⏭ Pulado. As sugestões não incluirão este processo."
@@ -504,16 +566,18 @@ def mostrar(revisao, msg_id):
                 prefixo = "✓ " if escolhas.get("marcador") == m else "⭐ " if m == processo.sugestao else ""
                 linhas.append([botao(prefixo + m, f"m:{i}")])
         if not processo.responsavel:
-            sugeridos, motivo = _destinos_com_motivo(revisao.equipe, revisao.assuntos, processo,
-                                                    escolhas.get("marcador", ""), revisao.unidade,
-                                                    revisao.base_aprendida(),
-                                                    pode_citar=lambda n: US.pode_ver_processo(chat, n))
+            sugeridos, motivo = _sugestao(revisao, processo, escolhas.get("marcador", ""))
             if revisao.carga is not None and revisao.unidade in _UNIDADES_APRENDIDAS:
                 sugeridos.sort(key=lambda m: revisao.carga[m])
             equipe = list(equipe_sei(revisao.equipe).items())
             grupos = defaultdict(list)
             if sugeridos:
-                texto += f"\nSugestão: {N.h_(motivo)}"
+                if not responsavel:
+                    sugerido, _ = revisao.sugestoes.setdefault(processo.numero, (sugeridos[0], motivo))
+                    if sugerido in sugeridos:
+                        sugeridos.insert(0, sugeridos.pop(sugeridos.index(sugerido)))
+                primeiro = revisao.equipe[sugeridos[0]]["nome"].split()[0]
+                texto += f"\nSugestão: {N.h_(primeiro)} · {N.h_(motivo)}"
                 indices = {m: i for i, (m, _) in enumerate(equipe)}
                 grupos["Sugestões de responsável"] = [botao(("✓ " if m == responsavel else "⭐ ") + revisao.equipe[m]["nome"],
                                                            f"s:{indices[m]}") for m in sugeridos]
@@ -561,15 +625,26 @@ def resumir(revisao, msg_id, pagina=0):
                       f"{quantidades['anotacao']} notas")
     if len("\n".join(linhas)) > 1000:
         linhas = linhas[:2]
+    if chat == N.CHAT_ID and revisao.base_aprendida():
+        decisoes = revisao.aprendida.decisoes
+        corrigidas = sum(d["origem"] == "corrigido" for d in decisoes)
+        total = N.plural(len(decisoes), "decisão sua", "decisões suas")
+        linhas.append(f"Aprendi com {total} ({N.plural(corrigidas, 'corrigida')}).")
     linhas.append(f"Primeiro processo: {plano[0]['numero']} · pulados: {len(revisao.pulados)}")
     paginas = [[]]
     tamanho = 0
     for indice, item in enumerate(plano, 1):
         origem = "Sugestão" if "base_sugestao" in item else "Manual"
-        detalhes = [f"\n{indice}. <b>{item['numero']}</b> · {origem}"]
+        detalhes = [f"\n{indice}. {N.identificacao_processo(item['numero'])} · {origem}"]
         if "matricula" in item:
             m = item["matricula"]
             detalhes.append(f"Responsável: {N.h_(revisao.equipe[m]['nome'])} ({N.h_(m)})")
+            numero = item["numero"]
+            if numero in revisao.sugestoes:
+                sugerido, _ = revisao.sugestoes[numero]
+                candidatos, motivo = _sugestao(revisao, processos[numero], item.get("marcador", ""))
+                if sugerido in candidatos:
+                    detalhes.append(f"Sugestão para {N.h_(revisao.equipe[sugerido]['nome'])}: {N.h_(motivo)}")
         if "marcador" in item:
             detalhes.append("Marcador: " + N.h_(item["marcador"]))
         if "anotacao" in item:
@@ -599,10 +674,10 @@ def resumir(revisao, msg_id, pagina=0):
 def tratar_botao(dado, msg_id):
     chat = N.chat_atual()
     unidade = sei_unidades.ativa()
-    if not US.pode_distribuir(chat, unidade):
-        return
     if dado == "abrir":
         return abrir(msg_id)
+    if not US.pode_distribuir(chat, unidade):
+        return
     token, _, acao = dado.partition(":")
     versao, _, acao = acao.partition(":")
     revisao = _SESSOES.get(chat)
@@ -632,6 +707,8 @@ def tratar_botao(dado, msg_id):
             chave = "marcador" if campo == "m" else "matricula"
             revisao.pulados.discard(processo.numero)
             escolhas = revisao.escolhas.setdefault(processo.numero, {})
+            if campo == "m" and not escolhas.get("matricula"):
+                revisao.sugestoes.pop(processo.numero, None)
             valor = catalogo[int(indice)]
             if escolhas.get(chave) == valor:
                 escolhas.pop(chave)
@@ -704,6 +781,7 @@ def registrar_resultado(plano, atuais, resultado, chat, revisao):
     em = datetime.now().isoformat(timespec="seconds")
     rodizio = revisao.rodizio.copy() if revisao.rodizio is not None else None
     falhas = []
+    decisoes = []
     for feito in resultado.get("itens") or []:
         numero = feito.get("numero")
         if numero not in itens:
@@ -721,11 +799,23 @@ def registrar_resultado(plano, atuais, resultado, chat, revisao):
         except (OSError, ValueError) as erro:
             N.evento("erro", onde="registro da distribuição", processo=numero, erro=str(erro)[:200])
             falhas.append(numero)
+        if chat == N.CHAT_ID and "atribuicao_aplicada" in registros:
+            escolhido = item["matricula"]
+            sugerido, motivo = revisao.sugestoes.get(numero, ("", ""))
+            origem = "corrigido" if sugerido and sugerido != escolhido else "aprovado"
+            decisoes.append(dict(numero=numero, sugerido=sugerido, escolhido=escolhido, quando=em,
+                                 motivo_sugestao=motivo, origem=origem))
         if rodizio is not None and "base_sugestao" in item and "atribuicao_aplicada" in registros:
             candidatos = destinos(revisao.equipe, revisao.assuntos, atuais[numero], item.get("marcador", ""),
                                   unidade=revisao.unidade, aprendida=revisao.aprendida)
             if len(candidatos) > 1:
                 rodizio[_chave_rodizio(candidatos)] = item["matricula"]
+    if decisoes:
+        try:
+            _guardar_decisoes(revisao.unidade, decisoes)
+        except (OSError, ValueError) as erro:
+            N.evento("erro", onde="aprendizado da distribuição", erro=str(erro)[:200])
+            falhas.extend(d["numero"] for d in decisoes if d["numero"] not in falhas)
     if rodizio is not None and rodizio != revisao.rodizio:
         N._gravar_json_atomico(_rodizio(), rodizio, modo=0o600)
     return falhas
@@ -757,7 +847,7 @@ def executar(revisao, plano, painel):
             return painel.concluir("A caixa, o acesso ou a fila do rodízio mudou. Abra a distribuição e revise o plano atualizado.", "⚠️")
         aprendida = None
         if revisao.aprendida is not None:
-            aprendida = _base_dos_exemplos(revisao.unidade, revisao.equipe, atuais, revisao.aprendida.numeros)
+            aprendida = _base_dos_exemplos(revisao.unidade, revisao.equipe, atuais, revisao.aprendida.fontes)
         aptos = [item for item in plano if _item_vigente(atuais.get(item["numero"]), item, revisao.equipe,
                                                        revisao.assuntos, revisao.unidade, aprendida)]
         descartados = len(plano) - len(aptos)

@@ -137,6 +137,108 @@ class DistribuicaoTests(TestCase):
         self.assertEqual(plano[2]["responsavel_nota"], MONICA)
         self.assertEqual(D.sugerir_plano(revisao, {D._chave_rodizio([MONICA, JOAO]): MONICA})[0]["matricula"], JOAO)
 
+    def test_so_aprende_atribuicoes_confirmadas_do_administrador(self):
+        self.processo()
+        self.processo(N2)
+        revisao = self.revisao()
+        plano = D.sugerir_plano(revisao, {})
+        atuais = {p.numero: p for p in revisao.processos}
+        arq = U.estado("_distribuicao_aprendida.json")
+        resultado = {"ok": False, "itens": [{"numero": N1, "atribuir": f"atribuído a {MONICA}"},
+                                           {"numero": N2, "atribuir": "ERRO", "anotacao": "anotação gravada"}]}
+        self.assertFalse(arq.exists())
+        D.registrar_resultado(plano, atuais, resultado, 98, revisao)
+        self.assertFalse(arq.exists())
+        D.registrar_resultado(plano, atuais, resultado, 99, revisao)
+        decisao, = sei_resumo.ler_json(arq)
+        self.assertTrue(datetime.fromisoformat(decisao.pop("quando")))
+        self.assertEqual(decisao, dict(numero=N1, sugerido=MONICA, escolhido=MONICA, origem="aprovado",
+                                      motivo_sugestao="civil no pedido"))
+        self.assertFalse(U.estado(arq.name, "GEREST").exists())
+        D._guardar_decisoes("GERCON", [dict(decisao, numero=N2)] * 2000)
+        salvas = sei_resumo.ler_json(arq)
+        self.assertEqual(len(salvas), 2000)
+        self.assertEqual(salvas[0]["numero"], N2)
+
+    def test_correcao_pesa_dois_e_muda_proxima_sugestao(self):
+        self.processo(marcadores=[MARC])
+        revisao = self.revisao()
+        revisao.plano = D.sugerir_plano(revisao, {})
+        self.assertEqual(revisao.plano[0]["matricula"], MONICA)
+        gerente = "m939021"
+        D._SESSOES[99] = revisao
+        with patch.object(D, "_responder") as responder:
+            for acao in ("voltar", f"s:{list(self.equipe).index(gerente)}", "revisar"):
+                D.tratar_botao(f"{revisao.token}:{revisao.versao}:{acao}", 123)
+            self.assertIn("civil no pedido", responder.call_args.args[1])
+        D.registrar_resultado(revisao.plano, {N1: revisao.processos[0]},
+                              {"itens": [{"numero": N1, "atribuir": f"atribuído a {gerente}"}]}, 99, revisao)
+        proximo = self.processo(N2, marcadores=[MARC])
+        gravar(proximo / "analise.json", {"pedido_curto": "Prorrogar a devolução"})
+        self.processo(N3, marcadores=[MARC], atribuido_a=JOAO)
+        nova = self.revisao()
+        nova.plano = D.sugerir_plano(nova, {})
+        self.assertEqual(nova.plano[0]["matricula"], gerente)
+        self.assertTrue(D.sugestao_vigente_no_disco(nova.plano[0]))
+        with patch.object(D, "_responder") as responder:
+            D.resumir(nova, 123)
+        self.assertIn("Aprendi com 1 decisão sua (1 corrigida)", responder.call_args.args[1])
+        self.assertIn("marcador " + MARC, responder.call_args.args[1])
+
+    def test_mesmo_caso_revalida_responsavel_sem_atribuicao_do_paulo(self):
+        with U.usar("GEREST"):
+            equipe, assuntos = U.equipe("GEREST")
+            pasta = self.processo()
+            gravar(pasta / "analise.json", {"pedido_curto": "Projetar galeria", "classificacao": D._PEDE_PROJETO})
+            outro = self.processo(N2, atribuido_a="m1526200")
+            rel = [{"tipo": "mesmo caso", "processo": N3}, {"tipo": "mesmo caso", "processo": N2}]
+            with patch.object(sei_resumo, "relacionados_auto", return_value=rel), patch.object(D, "mostrar"):
+                D.abrir()
+                revisao = D._SESSOES[99]
+                item, = D.sugerir_plano(revisao, {})
+                self.assertEqual(item["matricula"], "m1526200")
+                self.assertTrue(D.sugestao_vigente_no_disco(item))
+                self.assertIn(f"mesmo caso do {N2}, com ", revisao.sugestoes[N1][1])
+                alvo = revisao.processos[0]
+                _, motivo = D._destinos_com_motivo(equipe, assuntos, alvo, "", "GEREST", revisao.aprendida,
+                                                    pode_citar=lambda _: False)
+                self.assertNotIn(N2, motivo)
+                for pedido in ("Vistoriar galeria", "Férias", "Projeto de incêndio"):
+                    p = replace(alvo, pedido=pedido, classificacao="Manifestação técnica")
+                    self.assertEqual(D.destinos(equipe, assuntos, p, aprendida=revisao.aprendida),
+                                     D.destinos(equipe, assuntos, p))
+                dados = sei_resumo.ler_json(outro / "dados.json")
+                gravar(outro / "dados.json", {**dados, "atribuido_a": "m1219766"})
+                self.assertFalse(D.sugestao_vigente_no_disco(item))
+            for origem in ("aprovado", "corrigido"):
+                gravar(U.estado("_distribuicao_aprendida.json"),
+                       [dict(numero=N2, escolhido="m1526200", origem=origem)])
+                exemplo = replace(alvo, numero=N2)
+                base = D.BaseAprendida("GEREST", equipe, [exemplo])
+                self.assertEqual(base.parecidos(alvo), ("Projetista · Drenagem", [N2]))
+
+    def test_mesmo_caso_respeita_disciplina_gercon(self):
+        self.processo()
+        self.processo(N2, atribuido_a=JOAO)
+        revisao = self.revisao()
+        alvo = revisao.processos[0]
+        base = revisao.base_aprendida()
+        with patch.object(sei_resumo, "relacionados_auto", return_value=[{"tipo": "mesmo caso", "processo": N2}]):
+            self.assertEqual(D.destinos(self.equipe, self.assuntos, alvo, aprendida=base), [JOAO])
+            infra = replace(alvo, pedido="Orçamento para ponte")
+            self.assertEqual(D.destinos(self.equipe, self.assuntos, infra, aprendida=base), ["m1526111", "m1526731"])
+
+    def test_dirppo_nao_sugere_responsavel(self):
+        self.processo()
+        revisao = self.revisao()
+        revisao.unidade = "DIRPPO"
+        with U.usar("DIRPPO"), patch.object(D, "_responder") as responder:
+            D.tratar_botao("abrir", 123)
+            self.assertIn("diretor não os designa", responder.call_args.args[1])
+            item, = D.sugerir_plano(revisao, {})
+            self.assertNotIn("matricula", item)
+            self.assertEqual(item["marcador"], MARC)
+
     def test_destinos_por_objeto_e_classificacao(self):
         base = D.Processo(N1, self.base, "", (), "", "", False, True)
         gerest, assuntos = U.equipe("GEREST")
