@@ -936,7 +936,8 @@ def _redigir_avulsa(anterior, painel, *, interativo=True, caso=None):
     if caso is not None:
         insumos["caso.json"] = {k: v for k, v in caso.items() if k != "analise"}
         orientacao += (" Leia a história e eventuais apontamentos em caso.json. Confira nos documentos do processo o que citar. "
-                       "Escreva de forma simples e sucinta. Responda todos os itens e só o que foi perguntado.")
+                       "Escreva de forma simples e sucinta, em até 200 palavras, salvo se os itens perguntados exigirem mais. "
+                       "Responda todos os itens e só o que foi perguntado.")
     with AN.admitir_ia("redacao", interativo=interativo, pasta=pasta, item=numero) as d:
         instr = AN.instrucao_de("redigir-documento.md", f"{numero} minuta.json", pasta, recorte=True, decisao_piloto=d)
         arquivos = AN.executar_arquivos_avulsos(numero, instr, "redacao", entradas, ("resultado.json",),

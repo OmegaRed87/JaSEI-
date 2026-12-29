@@ -213,7 +213,8 @@ class Guardadas(BaseF4):
         AN.entradas_processo_avulso.return_value = [(self.pasta / "dados.json", MG.RD.Path("processo/dados.json"))]
         MG.responder(DIG)
         redigir, conferir = self.executar.call_args_list
-        self.assertIn("processo/dados.json", [str(e[1]) for e in redigir.args[3]])
+        for chamada in (redigir, conferir):
+            self.assertIn("processo/dados.json", [str(e[1]) for e in chamada.args[3]])
         for chamada in (redigir, conferir):
             self.assertEqual(chamada.kwargs["insumos_json"]["caso.json"]["historia"], "História pública")
 

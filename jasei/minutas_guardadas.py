@@ -137,9 +137,10 @@ def _historia(numero):
     return para_ia(numero)
 
 
-_CONFERIR = """Confira a minuta em caso.json à luz da análise, da história e de Fazemos / não fazemos de perfil.md.
+_CONFERIR = """Confira a minuta em caso.json à luz dos documentos em processo/, da análise, da história e de Fazemos / não fazemos de perfil.md.
 Verifique se a resposta cabe à unidade, se já houve resposta (indique onde), se responde a todos os itens
-e somente ao perguntado, com simplicidade, concisão e sem inventar fatos. Aponte problemas concretos.
+e somente ao perguntado, com simplicidade, concisão e sem inventar fatos. Confira no documento antes de dizer que falta prova.
+Em problemas, ponha só o que tornaria a resposta errada, incompleta ou indevida. Preferência de redação não é problema: lista vazia.
 Grave em resultado.json somente {"cabe_a_unidade":true,"motivo":"","ja_respondido":false,"onde":"","problemas":[]}.
 Use booleanos, motivo e onde em texto e uma lista de textos em problemas."""
 
@@ -157,7 +158,8 @@ def _conferir(m, caso, pasta, painel):
                 return resultado
             resultado.update(conta_ia=d["conta"], modelo_ia=d["id_cli"])
             dados = {**caso, "minuta": m["texto"], "tipo": m["tipo"], "destinatario": m.get("destinatario", "")}
-            arquivos = AN.executar_arquivos_avulsos(numero, _CONFERIR, "redacao", [], ("resultado.json",),
+            arquivos = AN.executar_arquivos_avulsos(numero, _CONFERIR, "redacao",
+                                                    AN.entradas_processo_avulso(numero, pasta), ("resultado.json",),
                                                     painel=painel, insumos_json={"caso.json": dados},
                                                     **AN.opcoes_ia_avulsa(d))
             c = json.loads(arquivos["resultado.json"])

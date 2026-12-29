@@ -11,7 +11,7 @@
 ## Fazemos / não fazemos (validado pelo dono em 29/12/2026)
 
 - **Fazemos:** estudos e projetos de drenagem, pavimentação, pontes, edificações e praças; análise e aprovação de projetos, inclusive de loteamentos (art. 23, IV e V); vistoria com laudo em via, área pública e córrego (VII); diligência sobre projeto (III); acompanhamento do licenciamento ambiental das obras da SEINFRA (§ 2º, I).
-- **Vistoria de outro tipo de obra:** só quando o diretor pedir. Sem esse pedido nos autos, não a ofereça.
+- **Vistoria de outro tipo de obra** (prédio, escola): fazemos quando a DIRPPO pede. Despacho da DIRPPO vale como pedido do diretor, seja quem for que o assine: não devolva para confirmar. Sem pedido da DIRPPO nos autos, não a ofereça.
 - **Não fazemos:** orçamento e preço (GERCON); medição (GERAAM); levantamento topográfico (GERTOP); execução, reparo ou limpeza; fiscalização de obra em andamento; certidão ou licença ambiental.
 
 ## Orçamento
