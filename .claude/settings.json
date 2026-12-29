@@ -44,6 +44,7 @@
    "Edit(//home/gustavo/sei_coleta/painel/**)",
    "Edit(//home/gustavo/sei_coleta/palavras_monitoradas.txt)",
    "Edit(//home/gustavo/sei_coleta/unidades/*/perfil.md)",
+   "Edit(//home/gustavo/sei_coleta/caixa/**/arquivos_servidor/**)",
    "Edit(//home/gustavo/sei_coleta/caixa/**/documentos/**)",
    "Edit(//home/gustavo/sei_coleta/caixa/**/dados.json)",
    "Edit(//home/gustavo/sei_coleta/caixa/**/para_analise.txt)",
