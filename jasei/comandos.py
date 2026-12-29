@@ -262,7 +262,7 @@ def _filtrar(teclado):
     return {"inline_keyboard": [l for l in linhas if l]}
 
 
-def botoes_processo(digitos, tem_analise, desenhos=0, profundidade="", tem_revisao=False):
+def botoes_processo(digitos, tem_analise, desenhos=0, profundidade="", tem_revisao=False, pede_arquivo=False):
     """Botões principais do cartão. A ação de análise depende do que já foi feito:
     sem análise → 🧠 Analisar · análise comum → 🔬 Análise profunda · profunda → 🔬 Refazer profunda.
     (Com movimentação nova, a análise é atualizada sozinha.) O resto fica em ▶️ Mais ações."""
@@ -279,6 +279,9 @@ def botoes_processo(digitos, tem_analise, desenhos=0, profundidade="", tem_revis
     botoes = [N.b("📎 Documentos", f"docs:{digitos}"), N.b("📅 Prazo", f"pz:{digitos}"), analise]
     botoes += [N.b("🔄 Atualizar do SEI", f"var:{digitos}"), N.b("📝 Produzir documento", f"px:{digitos}"),
                N.b("💬 Pensar junto", f"pj:{digitos}")]
+    botoes.append(N.b("🕰️ História do caso", f"hc:{digitos}"))
+    if pede_arquivo:
+        botoes.append(N.b("📎 Mandar o arquivo", f"ha:{digitos}"))
     if tem_analise:                                    # 29/12/2026 (dono): só o administrador vê
         botoes.append(N.b("❌ Está errado", f"er:{digitos}:{sei_unidades.ativa()}"))
     mid = minuta_com_justificativas(digitos)           # 2026-11-12.6: o material do analista, direto do cartão
@@ -462,7 +465,7 @@ def menu_do_cartao(digitos, msg_id, mais):
                                                 c.get("tem_revisao", False)))
     else:
         trocar_botoes(msg_id, botoes_processo(c["digitos"], c["tem_analise"], c.get("desenhos", 0),
-                                              c.get("profundidade", ""), c.get("tem_revisao", False)))
+                                              c.get("profundidade", ""), c.get("tem_revisao", False), c.get("pede_arquivo", False)))
 
 
 def enviar_cartao(numero, aviso="", buscar_no_sei=True, *, cancelar=None):
@@ -486,7 +489,7 @@ def enviar_cartao(numero, aviso="", buscar_no_sei=True, *, cancelar=None):
         acompanhado = c["achou"] and US.nivel_de(chat) == "admin" and R.acompanhado(c["digitos"])
         selo = "\n📌 Acompanhado" if acompanhado else ""
         for _ in range(3):                  # o envio acrescenta o assunto aos números citados: se passar, o cartão
-            sobra = len(N.com_assunto(c["texto"] + selo, True)) - 3950          # é remontado menor (numa mensagem só)
+            sobra = len(N.com_assunto(c["texto"] + selo, True)) - 3800          # é remontado menor (numa mensagem só)
             if sobra <= 0:
                 break
             c = N.modulo_resumo().cartao_processo(numero, limite=len(c["texto"]) - sobra - 100, **opcoes)
@@ -511,7 +514,7 @@ def enviar_cartao(numero, aviso="", buscar_no_sei=True, *, cancelar=None):
         return
     if c["achou"]:
         botoes = botoes_processo(c["digitos"], c["tem_analise"], c.get("desenhos", 0), c.get("profundidade", ""),
-                                 c.get("tem_revisao", False))
+                                 c.get("tem_revisao", False), c.get("pede_arquivo", False))
         if c.get("nao_visualizado") and US.permitido(US.nivel_de(N.chat_atual()), botao="nv:"):
             botoes["inline_keyboard"].insert(0, [N.b("🆕 Abrir e analisar", f"nv:{c['digitos']}")])
     else:                                     # não coletado ou não é da GEREST: oferecer procurar no SEI

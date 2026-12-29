@@ -1536,6 +1536,10 @@ def cartao_processo(numero, limite=LIMITE_TELEGRAM, *, pode_ver=None, mostrar_mo
     fora_comp = fora_da_competencia(a) if passou is not False else None
     saiu = not reg.get("em_caixa", True)
     linhas = [identificacao_processo(v["Processo"], dados=reg, analise=a, com_origem=True, espacado=True)]
+    from sei_historia import pedidos_arquivos, avisos_arquivos
+    pedidos = pedidos_arquivos(a, pode_ver)
+    if pedidos:
+        linhas.append(avisos_arquivos(pedidos))
     if saiu and passou is not False:
         linhas.insert(0, "📤 <b>Saída da unidade</b>")
     if not a and passou is not False and not saiu:
@@ -1785,7 +1789,7 @@ def cartao_processo(numero, limite=LIMITE_TELEGRAM, *, pode_ver=None, mostrar_mo
                  "Toque em 📋 Completo para ver tudo.</i>")
         linhas = [linha for linha in linhas if not linha.startswith("<i>Parte dos detalhes")]
         texto_final = limitar_itens(linhas[0], linhas[1:], limite - len(aviso) - 1) + "\n" + aviso
-    return {"achou": True, "digitos": so_digitos(v["Processo"]), "tem_analise": bool(a), "passou": passou,
+    return {"achou": True, "pede_arquivo": bool(pedidos), "digitos": so_digitos(v["Processo"]), "tem_analise": bool(a), "passou": passou,
             "nao_visualizado": bool(reg.get("nao_visualizado")) and not reg.get("andamentos"),
             "texto": texto_final, "desenhos": dwg + pranchas, "profundidade": profundidade_de(a),
             "anterior": bool(a and a.get("_anterior")),

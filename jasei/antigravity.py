@@ -20,6 +20,7 @@ from zoneinfo import ZoneInfo
 
 import sei_unidades
 from sei_texto import so_digitos
+from sei_visibilidade import filtro_restritos, NUMERO_SEI
 from jasei import nucleo as N
 from jasei.validacao_analise import validar_analise
 
@@ -421,7 +422,8 @@ def preparar_area(numero, pasta, comando, sigla):
             complemento.parent.mkdir(parents=True, exist_ok=True)
             copiar(Path(__file__).resolve().parents[1] / ".claude/agy/complemento.md", complemento)
         shutil.copytree(pasta, area / nome, copy_function=copiar_arvore, ignore=lambda p, ns: _ignorar(
-            p, ns, lambda n: Path(p) == pasta and (n in SAIDAS or n.startswith("revisao"))))
+            p, ns, lambda n: Path(p) == pasta and (n in SAIDAS or n.startswith("revisao")
+                                               or (comando == "triar-processo.md" and n == "arquivos_servidor"))))
         anterior = pasta / "analise.json"
         if not anterior.is_file():
             anterior = pasta / "analise_anterior.json"
@@ -435,10 +437,18 @@ def preparar_area(numero, pasta, comando, sigla):
             with sei_unidades.usar(sigla):
                 resumo = N.modulo_resumo()
                 origem = resumo.caixa_dir().resolve()
-                _copiar(resumo.gerar_mapa(), caixa / "_mapa.tsv", copiar)
+                pode_ver = filtro_restritos(numero)
+                mapa = resumo.gerar_mapa()
+                if mapa.is_file() and not mapa.is_symlink():
+                    destino = caixa / "_mapa.tsv"
+                    with mapa.open(encoding="utf-8") as linhas, destino.open("w", encoding="utf-8") as saida:
+                        saida.writelines(linha for linha in linhas if all(map(pode_ver, NUMERO_SEI.findall(linha))))
+                    total["arquivos"] += 1
+                    total["bytes"] += destino.stat().st_size
                 for coleta in resumo.pastas_da_caixa(incluir_saidos=True):
                     coleta = coleta.resolve()
-                    if not coleta.is_relative_to(origem) or so_digitos(coleta.name) == so_digitos(nome):
+                    if (not coleta.is_relative_to(origem) or so_digitos(coleta.name) == so_digitos(nome)
+                            or not pode_ver(coleta.name)):
                         continue
                     for arquivo in LEVE:
                         _copiar(coleta / arquivo, caixa / coleta.relative_to(origem) / arquivo, copiar_outro)

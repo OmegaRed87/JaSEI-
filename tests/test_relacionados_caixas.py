@@ -155,11 +155,11 @@ class TestAvisoEAnalise(Base):
                 patch.object(R, "pistas_cruzadas", return_value=[]):
             self.assertEqual(AN.instrucao_relacionados(A), "")
 
-    def test_restrito_da_propria_caixa_so_leva_o_que_ja_levava(self):
+    def test_restrito_da_propria_caixa_tambem_fica_fora(self):
         self.onde[X] = [("GEREST", "Caio Dias", "assunto sigiloso")]
         with patch.object(R, "relacionados_auto", return_value=[{"processo": X, "situacao": "na caixa", "motivo": "cita"}]):
             t = AN.instrucao_relacionados(A)
-        self.assertIn(X, t)
+        self.assertNotIn(X, t)
         self.assertNotIn("sigiloso", t)
 
     def test_cartao_mostra_pista_do_cruzamento(self):
