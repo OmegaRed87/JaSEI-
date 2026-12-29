@@ -932,8 +932,11 @@ def _trabalhar_fila(f):
         u = f["fila"].get()
         f["ocupada"] = True
         inicio, fim = time.time(), threading.Event()
-        threading.Thread(target=_digitando, args=(u, fim), daemon=True).start()
         try:
+            try:
+                threading.Thread(target=_digitando, args=(u, fim), daemon=True).start()
+            except RuntimeError:                     # sem thread livre: atende sem o aviso
+                pass
             atender_update(u)
         finally:
             fim.set()

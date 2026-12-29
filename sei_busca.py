@@ -175,11 +175,15 @@ def _ler_item_indice(chave):
         return None
 
 
-def atualizar_indice(so_pastas=None):
-    """Refaz só os processos que mudaram (ou todos, se a lista monitorada mudou)."""
+def atualizar_indice(so_pastas=None, esperar=True):
+    """Refaz só os processos que mudaram (ou todos, se a lista monitorada mudou). esperar=False (telas): se outro
+    processo já está refazendo, usa o índice como está."""
     pasta_indice().mkdir(parents=True, exist_ok=True)
     with (pasta_indice() / ".indice.lock").open("a") as trava:
-        fcntl.flock(trava, fcntl.LOCK_EX)
+        try:
+            fcntl.flock(trava, fcntl.LOCK_EX | (0 if esperar else fcntl.LOCK_NB))
+        except BlockingIOError:
+            return carregar_indice()
         return _atualizar_indice(so_pastas)
 
 
@@ -250,7 +254,7 @@ def palavras_chave(pasta, a=None):
         a, _ = r.analise_de(pasta, r.ler_json(pasta / "dados.json"))
     item = carregar_indice().get("processos", {}).get(pasta.name)
     if not item or item.get("assinatura") != assinatura_pasta(pasta):
-        item = atualizar_indice([pasta]).get("processos", {}).get(pasta.name, {})
+        item = atualizar_indice([pasta], esperar=False).get("processos", {}).get(pasta.name, {})
     return juntar_chaves(a, item)
 
 
@@ -323,14 +327,14 @@ def buscar(consulta, limite=MAX_RESULTADOS):
         return {"termos": [], "resultados": [], "total": 0, "incompletos": 0}
     lista = ler_lista()
     grupos = [alternativas(t, lista) for t in termos]
-    indice = atualizar_indice()
+    indice = atualizar_indice(esperar=False)
     resultados, incompletos = [], 0
     for chave, item in indice.get("processos", {}).items():
         norm = _ler_item_indice(chave)
         if norm is None and item.get("assinatura") and item.get("pasta"):
             pasta = Path(item["pasta"])
             if pasta.is_dir():
-                atualizar_indice([pasta])
+                atualizar_indice([pasta], esperar=False)
                 norm = _ler_item_indice(chave)
         if norm is None:
             incompletos += 1

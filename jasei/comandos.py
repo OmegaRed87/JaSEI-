@@ -116,7 +116,7 @@ def laco_caixas():
     time.sleep(20)
     while True:
         for sigla in sei_unidades.perfis():
-            if RT.ROTINA.get("em_curso"):                  # a leitura da noite muda tudo: prepara quando ela acabar
+            if RT.ROTINA.get("em_curso") or N.reinicio_pedido():      # a leitura da noite muda tudo: prepara quando acabar
                 break
             try:
                 with sei_unidades.usar(sigla):
@@ -126,13 +126,13 @@ def laco_caixas():
                         continue
                     if prontas.get(sigla) == ass:
                         if time.time() - montada[sigla] > 600:     # análise nova não muda o estado: relê antes de vencer
-                            resumo.processos_na_caixa()
+                            resumo.montar_caixa()
                             montada[sigla] = time.time()
                         continue
                     resumo.processos_na_caixa(rapido=True)
                     subprocess.run(["nice", "-n", "19", N.PY, "sei_busca.py", "--atualizar"], cwd=N.BASE, timeout=1800,
                                    env={**os.environ, "SEI_UNIDADE": sigla}, stdout=subprocess.DEVNULL, check=True)
-                    resumo.processos_na_caixa()
+                    resumo.montar_caixa()
                     prontas[sigla], montada[sigla] = ass, time.time()
             except Exception as e:
                 print(f"(preparo da caixa {sigla}: {e})", flush=True)
@@ -1586,6 +1586,19 @@ def linhas_contas():
     return linhas
 
 
+CONFERINDO_SESSAO = threading.Lock()
+
+
+def conferir_sessao():
+    if not CONFERINDO_SESSAO.acquire(blocking=False):      # já há uma conferência em curso
+        return
+    try:
+        codigo = N.verificar_sessao()
+        SC.SESSAO["ultima"], SC.SESSAO["codigo"], SC.SESSAO["ts"] = datetime.now().strftime("%d/%m %H:%M"), codigo, time.time()
+    finally:
+        CONFERINDO_SESSAO.release()
+
+
 def cmd_status(_="", msg_id=None):
     nivel = US.nivel_de(N.chat_atual())
     admin = nivel == "admin"
@@ -1655,14 +1668,17 @@ def cmd_status(_="", msg_id=None):
     elif N.tarefa.ocupada():
         linhas.append("• Login no SEI: em uso pela tarefa em andamento")
     elif completo:
-        # 29/12/2026: o login ativo vale pela última conferência automática; conferir de novo abre o navegador e fazia esperar.
-        validade = 2 * N.MANTER_SESSAO_MIN * 60 if SC.SESSAO.get("codigo") == 0 else 300
-        recente = SC.SESSAO.get("codigo") is not None and time.time() - SC.SESSAO.get("ts", 0) < validade
-        codigo_s = SC.SESSAO["codigo"] if recente else N.verificar_sessao()
-        if not recente:
-            SC.SESSAO["ultima"], SC.SESSAO["codigo"], SC.SESSAO["ts"] = datetime.now().strftime("%d/%m %H:%M"), codigo_s, time.time()
-        linhas.append(f"• Login no SEI: {DESCR_SESSAO_STATUS.get(codigo_s, 'situação desconhecida')}"
-                      + (f" · conferido em {SC.SESSAO['ultima']}" if SC.SESSAO["ultima"] else ""))
+        # 29/12/2026 (dono): conferir o login abre o navegador e leva até 2 min. A tela mostra a última conferência; vencida,
+        # confere outra vez em segundo plano.
+        codigo_s = SC.SESSAO.get("codigo")
+        if codigo_s is None or time.time() - SC.SESSAO.get("ts", 0) > (2 * N.MANTER_SESSAO_MIN * 60 if codigo_s == 0 else 300):
+            N.em_thread(conferir_sessao)
+            linhas.append("• Login no SEI: conferindo agora; toque em 🔄 Atualizar em instantes"
+                          + (f" · em {SC.SESSAO['ultima']}: {DESCR_SESSAO_STATUS.get(codigo_s, 'situação desconhecida')}"
+                             if codigo_s is not None and SC.SESSAO["ultima"] else ""))
+        else:
+            linhas.append(f"• Login no SEI: {DESCR_SESSAO_STATUS.get(codigo_s, 'situação desconhecida')}"
+                          + (f" · conferido em {SC.SESSAO['ultima']}" if SC.SESSAO["ultima"] else ""))
     from jasei.varreduras import resumo as resumo_varredura
     linhas.append(f"• {N.h_(sei_unidades.ativa())} · {resumo_varredura(sei_unidades.raiz() / 'estado')}")
     if admin and sei_unidades.ativa() == "GERCON" and US.tem_ferramenta("orcamento"):

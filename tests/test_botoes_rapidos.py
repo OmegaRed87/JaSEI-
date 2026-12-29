@@ -76,6 +76,42 @@ class TestCaixaRapida(unittest.TestCase):
         self.assertEqual(self.ver(rapido=True), "3")
 
 
+    def test_montagem_antiga_nao_apaga_a_mais_nova(self):
+        def lenta(indice_pronto=False):
+            with patch.object(R, "_processos_na_caixa", lambda indice_pronto=False: [{"Processo": "nova"}]):
+                self.relogio += 5
+                R.montar_caixa()
+            return [{"Processo": "velha"}]
+        with patch.object(R, "_processos_na_caixa", lenta):
+            R.montar_caixa()
+        self.assertEqual(self.ver(), "nova")
+
+
+class TestIndiceOcupado(unittest.TestCase):
+    def test_tela_nao_espera_quem_esta_refazendo_o_indice(self):
+        import fcntl
+        import sei_busca as B
+        with tempfile.TemporaryDirectory() as tmp, patch.object(B, "pasta_indice", lambda: Path(tmp)), \
+                patch.object(B, "carregar_indice", lambda: {"processos": {"x": 1}}), \
+                (Path(tmp) / ".indice.lock").open("a") as trava:
+            fcntl.flock(trava, fcntl.LOCK_EX)
+            self.assertEqual(B.atualizar_indice(["p"], esperar=False), {"processos": {"x": 1}})
+
+
+class TestSessaoNaSituacao(unittest.TestCase):
+    def test_uma_conferencia_por_vez(self):
+        vezes = []
+
+        def ping():
+            vezes.append(1)
+            CM.conferir_sessao()                       # segundo toque durante a conferência
+            return 0
+        with patch.object(N, "verificar_sessao", ping), patch.dict(CM.SC.SESSAO):
+            CM.conferir_sessao()
+            self.assertEqual(CM.SC.SESSAO["codigo"], 0)
+        self.assertEqual(len(vezes), 1)
+
+
 class TestDigitando(unittest.TestCase):
     def test_so_avisa_quando_demora_e_para_no_fim(self):
         avisos, fim = [], threading.Event()
@@ -104,7 +140,8 @@ class TestPreparo(unittest.TestCase):
                 raise SystemExit
         with patch.object(CM.time, "sleep", dormir), patch.object(U, "perfis", lambda: {"GERCON": {}}), \
                 patch.object(N, "modulo_resumo", lambda: R), patch.object(R, "_assinatura_caixa", lambda: (("e", 1), (2, 3))), \
-                patch.object(R, "processos_na_caixa", lambda rapido=False: []), patch.dict(CM.RT.ROTINA, {"em_curso": False}), \
+                patch.object(R, "processos_na_caixa", lambda rapido=False: []), \
+                patch.object(R, "montar_caixa", lambda: []), patch.dict(CM.RT.ROTINA, {"em_curso": False}), \
                 patch.object(CM.subprocess, "run", lambda *a, **k: rodadas.append(k["env"]["SEI_UNIDADE"])):
             self.assertRaises(SystemExit, CM.laco_caixas)
         self.assertEqual(rodadas, ["GERCON"])

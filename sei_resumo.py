@@ -2815,9 +2815,17 @@ def processos_na_caixa(rapido=False):
         if rapido and ent[0][0] == ass[0] and idade < VALIDADE_RAPIDA:
             _montar_depois(chave)
             return copy.deepcopy(ent[2])
-    linhas = _processos_na_caixa(indice_pronto=rapido)
-    cache[chave] = (ass, time.time(), linhas)
-    return copy.deepcopy(linhas)
+    return copy.deepcopy(montar_caixa(indice_pronto=rapido))
+
+
+def montar_caixa(indice_pronto=False):
+    """Monta a lista e a guarda, salvo se outra montagem começada depois já guardou a dela."""
+    cache = sei_unidades.__dict__.setdefault("_CACHE_CAIXA", {})
+    chave, ass, inicio = str(estado_dir()), _assinatura_caixa(), time.time()
+    linhas = _processos_na_caixa(indice_pronto=indice_pronto)
+    if chave not in cache or cache[chave][1] <= inicio:
+        cache[chave] = (ass, inicio, linhas)           # vale desde o começo: o que mudou no meio pede outra montagem
+    return linhas
 
 
 def _montar_depois(chave):
@@ -2831,14 +2839,15 @@ def _montar_depois(chave):
     def montar():
         try:
             with sei_unidades.usar(sigla):
-                ass = _assinatura_caixa()
-                linhas = _processos_na_caixa(indice_pronto=True)
-                sei_unidades._CACHE_CAIXA[chave] = (ass, time.time(), linhas)
+                montar_caixa(indice_pronto=True)
         except Exception as e:
             print(f"(caixa em segundo plano: {e})", file=sys.stderr, flush=True)
         finally:
             montando.discard(chave)
-    threading.Thread(target=montar, daemon=True).start()
+    try:
+        threading.Thread(target=montar, daemon=True).start()
+    except RuntimeError:                                 # sem thread livre: a próxima tela tenta de novo
+        montando.discard(chave)
 
 
 def _processos_na_caixa(indice_pronto=False):
