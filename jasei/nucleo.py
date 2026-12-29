@@ -264,7 +264,8 @@ DOMINIOS_WEB = ["*.gov.br", "*.leg.br", "*.jus.br", "*.mp.br", "*.edu.br", "*.de
 # 2026-11-02.1: também sem superpowers, ponytail e obsidian (instalados na conta em 02/11). Os ganchos de início de
 # sessão deles injetariam instruções próprias em toda análise (estilo e cota); continuam ligados no terminal.
 PLUGINS_FORA_DO_ROBO = ["claude-mem@thedotmack", "superpowers@claude-plugins-official",
-                        "ponytail@ponytail", "obsidian@obsidian-skills"]
+                        "ponytail@ponytail", "obsidian@obsidian-skills",
+                        "mattpocock-skills@claude-plugins-official"]   # 29/12/2026: atualiza sozinho e pode ganhar ganchos
 # 2026-12-01.3: sem o CLAUDE.md pessoal das contas (~/.claude*/CLAUDE.md, regra de "supervisor" das sessões do dono);
 # o CLAUDE.md do projeto continua. Testado com claude -p: excluído não entra no contexto, o do projeto entra.
 CLAUDE_MD_PESSOAIS = sorted(str(p) for p in Path.home().glob(".claude*/CLAUDE.md")) or [str(Path.home() / ".claude/CLAUDE.md")]
