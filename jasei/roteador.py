@@ -3,6 +3,8 @@ O que ainda mora no sei_bot.py é chamado por B.nome; o de outros módulos, pelo
 import functools
 import hashlib
 import sei_unidades
+import sei_historia
+import jasei.arquivos_servidor as AS
 from sei_texto import so_digitos  # noqa: E402
 import json
 import os
@@ -161,6 +163,14 @@ def tratar(msg):
         if nivel == "observador" or not US.permitido(nivel, botao=f"op:ok:{digitos}"):
             return US.avisar_bloqueio("op:")
         N.em_thread(G.abrir_previa, digitos)
+        return
+    if espera and espera["acao"] == "ha" and (msg.get("document") or msg.get("photo")):
+        N.ESPERAS.pop(chat, None)
+        if nivel != "admin" or time.time() > espera["ate"]:
+            N.enviar("Não guardei o arquivo. Abra o cartão e toque em Mandar o arquivo de novo.")
+            return
+        with sei_unidades.usar(espera["unidade"]):
+            N.em_thread(AS.receber, msg, espera["extra"])
         return
     dig_projeto = G.projeto_para_orcar(msg) if US.tem_ferramenta("orcamento") and nivel != "observador" else None
     if dig_projeto and not G._montagem().papel_do_nome((msg.get("document") or {}).get("file_name", "")):
@@ -695,7 +705,17 @@ def tratar_botao(cq):
             DC.baixar_documento(digitos, ordem)
         else:
             DC.analisar_documento(digitos, ordem)
+    elif acao in ("hc", "ha") and re.fullmatch(r"[0-9]{13,17}", resto):
+        if acao == "ha":
+            AS.pedir(resto)
+            return
+        texto, pede_arquivo = sei_historia.tela(resto, pode_ver=US.filtro_processos(chat))
+        botoes = [N.b("📎 Mandar o arquivo", f"ha:{resto}")] if pede_arquivo else []
+        voltar = [N.b("↩️ Voltar ao cartão", f"pc:{resto}")]
+        N.enviar(texto, html=True, enriquecer=False,
+                 botoes={"inline_keyboard": MN.montar_teclado(botoes, rodape=voltar)})
     elif acao == "pc":
+        MN.cancelar_espera("ha", resto)
         conversa = PJ.em_conversa(chat)
         if conversa is not None and conversa != so_digitos(resto):
             PJ.sair(chat)

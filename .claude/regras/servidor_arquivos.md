@@ -32,3 +32,7 @@ Colunas:
 - Pastas de colaboradores (`COLABORADORES/<nome>`) são trabalho pessoal em andamento. Cite-as como "pasta de trabalho de <nome>", sem tratar o conteúdo como versão oficial.
 - Linha com `restrito` preenchido: não cite o caminho e diga só que há material restrito a conferir.
 - Data do índice: veja `log.txt` de cada unidade (feito em 17 e 18/12/2026). O que foi criado depois disso não está no índice.
+
+## Arquivo necessário para responder
+
+29/12/2026 (dono). Na análise geral e na detalhada, só quando a resposta depender do **conteúdo** de um arquivo identificado nas pistas, inclua na raiz de `analise.json` o campo opcional `"arquivos_necessarios": [{"caminho": "caminho completo com nome e extensão", "motivo": "o que precisa conferir para responder"}]`. Peça no máximo três arquivos. Confira antes os autos e a pasta `arquivos_servidor/` do processo. Trate os arquivos enviados como subsídios internos, sem presumir juntada ao SEI. Omita o campo na triagem e quando já tiver o conteúdo. Não peça pastas, arquivos restritos ou nomes deduzidos.

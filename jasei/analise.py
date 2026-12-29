@@ -7,6 +7,8 @@ import hashlib
 from copy import deepcopy
 from inspect import signature
 import sei_unidades
+import sei_historia
+import jasei.arquivos_servidor as AS
 from sei_resumo import eh_judicial, ler_json_objeto, preservar_distribuicao, somente_registros_distribuicao, tem_analise
 from sei_texto import documento_editavel, so_digitos  # noqa: E402
 from sei_arquivo import gravar_atomico
@@ -14,7 +16,7 @@ from sei_resumo import (REFERENCIA_CONTEXTO_RELACIONADOS, RE_LEITURA_FALTOU, ach
                         _extrair_dias, _parse_data_ext, _prazo_eh_urgente, cobertura_com_lacunas, ler_json, sem_acento_txt)
 from sei_visibilidade import _unidades_do_tramite
 from sei_visibilidade import (CAMPO_SERVIDORES_DONO, CAMPOS_SERVIDORES, filtro_restritos, inspecionar_coletas,
-                              ocorrencias_servidores, sem_referencias)
+                              ocorrencias_servidores)
 import fcntl
 import json
 import os
@@ -87,7 +89,7 @@ def _regras_bloqueio(home, base, consulta=False):
     regras += [f"Edit({c})" for c in protegidos]
     # 2026-10-24.4: a coleta, as correções e o estado são do robô; o Claude Code só lê (CLAUDE.md, regras invioláveis)
     so_leitura = [f"//{base.lstrip('/')}/{x}" for x in (
-        "caixa/**/documentos/**", "caixa/**/dados.json", "caixa/**/para_analise.txt", "caixa/**/processo_completo.txt",
+        "caixa/**/arquivos_servidor/**", "caixa/**/documentos/**", "caixa/**/dados.json", "caixa/**/para_analise.txt", "caixa/**/processo_completo.txt",
         "caixa/**/andamentos.txt", "caixa/**/resumo.txt", "caixa/**/correcao.json", "caixa/**/analise_anterior.json",
         "caixa/*/_novidades.txt", "caixa/*/_indice.tsv", "caixa/*/_sem_analise.txt", "caixa/_mapa.tsv",
         "aprendizados.md", "estado/**", "medicoes/**")]          # medicoes/: o robô grava, o Claude só lê
@@ -702,7 +704,7 @@ def instrucao_resposta():
             + ("Modelos da unidade: " + "; ".join(mods) + "." if mods else "A unidade não tem modelos: use só tipo_sei."))
 
 
-def instrucao_relacionados(numero):
+def instrucao_relacionados(numero, historia=""):
     """28/12/2026 (dono): possíveis relacionados das quatro caixas e pistas exatas do servidor, na geral e na detalhada."""
     r = N.modulo_resumo()
     saida = ""
@@ -712,16 +714,18 @@ def instrucao_relacionados(numero):
         if not cands and not pistas:
             return ""
         pode_ver = filtro_restritos(numero)
-        # Restrito de outra caixa ("na caixa da X", "saiu da X") não vai à análise, que outra caixa reaproveita e a minuta lê:
-        # aparece só no cartão, que confere o acesso na hora.
-        cands = [c for c in cands if pode_ver(c["processo"]) or " da " not in c["situacao"]][:5]
+        # 29/12/2026 (dono): até o restrito da própria caixa fica fora da análise de outro processo.
+        cands = [c for c in cands if pode_ver(c["processo"])
+                 and sei_historia.visivel(c["situacao"] + " " + c["motivo"], pode_ver)][:5]
         onde_todos = r.onde_estao([c["processo"] for c in cands])
         for c in cands:
-            onde = onde_todos[r.so_digitos(c["processo"])] if pode_ver(c["processo"]) else []     # restrito da própria caixa: só o que já ia
+            onde = onde_todos[r.so_digitos(c["processo"])]
+            pedido = onde[0][2] if onde else ""
             linhas.append(f"- {c['processo']} ({c['situacao']}"
-                          + "".join(f"; na {s} com {r.nome_curto(quem) or 'ninguém atribuído'}" for s, quem, _ in onde)
-                          + f"). Ligação: {r.curto(sem_referencias(c['motivo'], pode_ver), 200)}"
-                          + (f" Pedido dele: {sem_referencias(onde[0][2], pode_ver)}" if onde and onde[0][2] else ""))
+                          + "".join(f"; na {s} com {r.nome_curto(quem) or 'ninguém atribuído'}" for s, quem, _ in onde
+                                    if f"{r.nome_curto(quem)} ({s} · {c['processo']})" not in historia)
+                          + f"). Ligação: {r.curto(c['motivo'], 200)}"
+                          + (f" Pedido dele: {pedido}" if pedido and sei_historia.visivel(pedido, pode_ver) else ""))
         if linhas:
             saida += ("\nPOSSÍVEIS PROCESSOS RELACIONADOS (achados pelo robô nas caixas da Diretoria; são pistas, não fatos):\n"
                       + "\n".join(linhas)
@@ -731,7 +735,7 @@ def instrucao_relacionados(numero):
                       "\"Para o servidor: alinhar com NOME (CAIXA), que cuida de possível mesmo caso, antes de responder\", "
                       "sem o número do outro processo (o cartão o mostra a quem pode ver). Essa orientação é interna: "
                       "não a escreva em \"provavel_resposta\" nem em minuta.")
-        pistas = [p for p in pistas if r._pista_visivel(p, pode_ver)]
+        pistas = [p for p in pistas if not p.get("restrito") and r._pista_visivel(p, pode_ver) and p["caminho"] not in historia]
         if pistas:
             saida += ("\nOUTRAS PISTAS NO SERVIDOR DE ARQUIVOS (o nome traz o número deste processo; o conteúdo não foi lido; "
                       "siga .claude/regras/servidor_arquivos.md):\n"
@@ -787,7 +791,19 @@ def instrucao_de(arquivo_comando, argumento, pasta=None, *, recorte=False, decis
     if arquivo_comando == "triar-processo.md":
         onde += "\nUse somente os autos deste processo. Deixe a busca de relacionados para a análise posterior."
     elif pede_resposta(arquivo_comando) and pasta:
-        onde += instrucao_relacionados(argumento)
+        historia = ""
+        try:
+            historia = sei_historia.para_ia(argumento)
+        except Exception as erro:
+            print(f"(história de {argumento}: {erro})", flush=True)
+        onde += instrucao_relacionados(argumento, historia)
+        if historia:
+            onde += "\n" + historia
+        try:
+            if AS.preparar(pasta):
+                onde += "\nLeia também arquivos_servidor/ na pasta do processo. São subsídios internos, fora dos autos."
+        except (OSError, ValueError) as erro:              # arquivo enviado nunca impede a análise
+            print(f"(arquivos do servidor de {argumento}: {erro})", flush=True)
     if arquivo_comando == "analisar-minucioso.md" and pasta:
         reg_p, ids = RT._documentos_da_pasta(pasta)
         continuacao = not por_etapas and RT.estado_parcial(argumento, ids) in ("continuar", "esgotada")
@@ -1431,7 +1447,8 @@ def entradas_processo_avulso(numero, pasta):
         raise ValueError(US.NEGADO_RESTRITO)
     if not pasta:
         return []
-    nomes = ("dados.json", "para_analise.txt", "processo_completo.txt", "andamentos.txt", "documentos",
+    AS.preparar(pasta)
+    nomes = ("arquivos_servidor", "dados.json", "para_analise.txt", "processo_completo.txt", "andamentos.txt", "documentos",
              "analise.json", "analise_anterior.json", "conferencia_calculos.json", "revisao_pendencias.json")
     return [(pasta / nome, Path("processo") / nome) for nome in nomes if (pasta / nome).exists()]
 
@@ -2215,6 +2232,7 @@ def _versao_da_coleta(pasta):
                                           "resumo.txt", "para_analise.txt", "processo_completo.txt",
                                           "relacionados_contexto.md", "andamentos.txt")]
     arquivos.extend(sorted((pasta / "documentos").rglob("*")))
+    arquivos.extend(sorted((pasta / "arquivos_servidor").glob("*")))
     versoes = []
     for arquivo in arquivos:
         try:

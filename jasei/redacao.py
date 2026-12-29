@@ -22,6 +22,7 @@ import uuid
 from datetime import date, datetime, timedelta
 from pathlib import Path
 
+import jasei.arquivos_servidor as ARQ
 import jasei.assinaturas as AS
 import jasei.minutas as MI
 from jasei.validacao_analise import validar_analise
@@ -810,6 +811,9 @@ def _versao_evidencias(pasta):
         return ""
     reg = _evidencias_documentos(pasta)
     arquivos = {}
+    for nome, arq in ARQ.arquivos(pasta).items():
+        with arq.open("rb") as fonte:
+            arquivos["arquivos_servidor/" + nome] = hashlib.file_digest(fonte, "sha256").hexdigest()
     for nome in ("analise.json", "analise_anterior.json", "correcao.json", "revisao_pendencias.json"):
         arq = pasta / nome
         if arq.is_symlink():
@@ -906,6 +910,9 @@ def _redigir_avulsa(anterior, painel):
         insumos["novo.json"] = insumo_novo
 
     orientacao = "Em resultado.json devolva somente o texto e os campos de redação do item 4."
+    if any(str(e[1]) == "processo/arquivos_servidor" for e in entradas):
+        orientacao += (" Consulte processo/arquivos_servidor/ como subsídio interno fora dos autos. "
+                       "Não cite caminhos internos em minuta para fora da SEINFRA.")
     if revisoes:
         orientacao += " Leia as correções do servidor e a revisão vigente fornecidas em " + ", ".join(revisoes) + "."
     if anterior.get("escolher_tipo"):

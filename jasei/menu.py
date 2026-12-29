@@ -568,6 +568,11 @@ def _responder_pergunta(texto):
     if acao in ("ajuste_ponto", "motivo_ponto"):
         PZ.validar("a" if acao == "ajuste_ponto" else "n", extra, espera["mensagem_relatorio"], texto)
         return True
+    if acao == "ha":
+        N.ESPERAS[N.chat_atual()] = espera
+        N.enviar("📎 Anexe o arquivo aqui ou volte ao cartão para cancelar.",
+                 botoes={"inline_keyboard": [[N.b("↩️ Voltar ao cartão", f"pc:{extra}")]]})
+        return True
     if acao == "decisao_ponto":
         N.ESPERAS[N.chat_atual()] = espera
         N.enviar("Toque em Sim ou Não na pergunta sobre a mudança na análise.")
