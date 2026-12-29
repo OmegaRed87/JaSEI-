@@ -1,6 +1,7 @@
 import json
 import sys
 import time
+from datetime import date, timedelta
 from types import SimpleNamespace
 from unittest.mock import patch
 
@@ -42,6 +43,7 @@ class Guardadas(BaseF4):
         self.mock(AN, "instrucao_de", return_value="Redija")
         self.mock(AN.piloto, "_ler_depois")
         self.mock(MG, "_ADIADAS", new={})
+        self.mock(MG, "_FILA", new={"ate": 0.0, "itens": []})
         self.mock(MG.catalogo, "ler_piloto", return_value={"contas": {"codex": {}, "codex2": {}}})
         self.enterContext(patch.dict(sys.modules, sei_historia=SimpleNamespace(para_ia=lambda n: "História pública")))
         self.mock(RD, "ARQ_TIPOS_DOCUMENTO", new=self.gravar("tipos.json", {"tipos": ["Despacho"]}))
@@ -101,12 +103,16 @@ class Guardadas(BaseF4):
         self.assertIsNone(MG._alvo())
 
     def test_ordem(self):
+        def dia(n):
+            return (date.today() + timedelta(days=n)).isoformat()
+
         def chave(sigla, pessoa="", prioridade="baixa", prazo=""):
             with U.usar(sigla):
                 return MG._ordem(dict(self.reg, atribuido_a=pessoa), dict(self.a, prioridade=prioridade, prazo=prazo),
                                  {"nome": "Maria Silva"}, {})
-        ordem = [chave("GERAAM", "Maria da Silva"), chave("DIRPPO", prazo="2026-12-30"),
-                 chave("DIRPPO", prazo="2026-12-31"), chave("DIRPPO", prioridade="alta"),
+        ordem = [chave("GERAAM", "Maria da Silva"), chave("DIRPPO", prazo=dia(1)),
+                 chave("DIRPPO", prazo=dia(2)), chave("DIRPPO", prazo=dia(-1)), chave("DIRPPO", prazo=dia(-900)),
+                 chave("DIRPPO", prioridade="alta"),
                  chave("DIRPPO", prioridade="média"), chave("DIRPPO"), chave("GEREST"), chave("GERCON"), chave("GERAAM")]
         self.assertEqual(ordem, sorted(set(ordem)))
 

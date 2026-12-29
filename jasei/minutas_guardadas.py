@@ -14,6 +14,7 @@ from jasei.ia import catalogo
 
 CAIXAS = ("DIRPPO", "GEREST", "GERCON", "GERAAM")
 _ADIADAS = {}
+_FILA = {"ate": 0.0, "itens": []}          # montar a fila relê as quatro caixas: uma vez por hora basta
 _TRAVA = threading.Lock()
 
 
@@ -79,10 +80,20 @@ def _ordem(reg, a, eu, prazos):
     manual = r.prazo_de(reg["numero"], prazos)
     prazo = min(manual["_data"] if manual else date.max, AN.chave_fila(a, reg)[1])
     prioridade = r._normalizar_prio(a.get("prioridade")) or r.prioridade_de(a, reg)
+    # Mesma ordem da Minha fila: a vencer, do mais próximo; depois os vencidos, do mais recente; por fim sem prazo.
+    falta = (prazo - date.today()).days if prazo != date.max else None
+    prazo = (2, 0) if falta is None else (0, falta) if falta >= 0 else (1, -falta)
     return grupo, prazo, {"alta": 0, "média": 1, "baixa": 2}.get(prioridade, 3)
 
 
 def _alvo():
+    """Próximo da fila: (caixa, número), ou None quando a fila recém-montada está vazia."""
+    if not _FILA["itens"] or time.time() > _FILA["ate"]:
+        _FILA.update(itens=_montar_fila(), ate=time.time() + 3600)
+    return _FILA["itens"].pop(0) if _FILA["itens"] else None
+
+
+def _montar_fila():
     r = N.modulo_resumo()
     eu = US.quem_sou(N.CHAT_ID)
     fila = []
@@ -90,6 +101,7 @@ def _alvo():
         with sei_unidades.usar(sigla):
             prazos = r.ler_prazos()
             for pasta in r.pastas_da_caixa():
+                time.sleep(0.01)                     # cede a vez aos botões
                 try:
                     reg = ler_json_objeto(pasta / "dados.json")
                     numero = reg["numero"]
@@ -101,8 +113,7 @@ def _alvo():
                         fila.append((_ordem(reg, a, eu, prazos), sigla, numero))
                 except (KeyError, ValueError, OSError, TypeError, AttributeError):
                     continue
-    if fila:
-        return min(fila)[1:]
+    return [alvo[1:] for alvo in sorted(fila)]
 
 
 def _historia(numero):
@@ -230,7 +241,7 @@ def _uma_minuta():
         try:
             pasta = AN.pasta_em_caixa(numero)
             if not pasta or not elegivel(pasta, RD._evidencias_documentos(pasta), AN._ler_analise_da_pasta(pasta)):
-                return 60
+                return 1
             m = _redigir(numero, pasta)
             with _TRAVA:
                 if _pausada() or AN.pasta_em_caixa(numero) != pasta or _tem_minuta(RD._evidencias_documentos(pasta)):
@@ -243,8 +254,10 @@ def _uma_minuta():
             if c.get("sem_capacidade"):
                 return 600
         except (AN.EsperaIA, AN.AG.SlotIndisponivel):
+            _FILA["itens"].insert(0, alvo)           # sem capacidade agora: continua o próximo da vez
             return 600
         except InterruptedError:
+            _FILA["itens"].insert(0, alvo)
             return 60
         except Exception as erro:
             if not N.tarefa_interrompida():
