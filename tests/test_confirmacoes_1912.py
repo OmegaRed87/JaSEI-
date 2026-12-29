@@ -219,7 +219,7 @@ class Distribuicao(unittest.TestCase):
         r.pagina = 1
         with (patch.dict(D._SESSOES, {33: r}), U.usar(r.unidade), patch.object(N, "chat_atual", return_value=33),
               patch.object(US, "pode_ver_processo", return_value=True), patch.object(US, "pode_distribuir", return_value=True),
-              patch.object(D, "destinos", return_value=["m1"]), patch.object(D, "mostrar"),
+              patch.object(D, "_destinos_com_motivo", return_value=(["m1"], "motivo")), patch.object(D, "mostrar"),
               patch.object(D, "_responder") as responder):
             D.tratar_botao(f"{r.token}:0:pular", 5)
             r.plano = D.sugerir_plano(r, {})
