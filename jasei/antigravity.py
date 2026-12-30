@@ -129,7 +129,7 @@ def interpretar_uso_codex(rate_limits, timestamp, agora):
         return None
 
 
-def _uso_codex(conta, agora, sessoes=None):
+def _uso_codex(conta, agora, sessoes=None):          # sessoes: só as do robô, sem as pessoais da mesma conta
     estado = CONTAS[conta]["estado_cli"]
     ultimo = None
     try:
@@ -193,7 +193,7 @@ def _tokens_codex(conta, area, iniciado, sessoes=None):
 
 def _cota_acabou(conta, area, iniciado, avulsa, agora):
     """Segundos até a volta, se a própria sessão que falhou terminou com a cota no fim; senão 0."""
-    uso = _uso_codex(conta, _hora_local(datetime.now(FUSO)), area.parent / "sessions" if avulsa else None) or {}
+    uso = _uso_codex(conta, _hora_local(datetime.now(FUSO)), area.parent / "sessions" if avulsa else sessoes_codex(conta)) or {}
     try:
         if datetime.fromisoformat(uso["lido_em"]).timestamp() < int(iniciado):
             return 0
@@ -1204,7 +1204,9 @@ def rodar(numero, pasta, roteiro, *, conta="agy", painel=None, modelo_pedido=Non
                     if falta := _cota_acabou(conta, area, inicio_real, avulsa, agora):
                         classe, detalhe = "cota", falta
                     else:
-                        fim_saida = next((l.strip()[:200] for l in reversed(saida.splitlines()) if l.strip()), "")
+                        # Só a linha de erro do programa: o resto do registro traz trechos de documentos.
+                        fim_saida = next((l.strip()[:160] for l in reversed(saida.splitlines()[-20:])
+                                          if re.match(r"\s*(?:ERROR|Error|stream error)\b", l)), "")
                 if classe == "modelo":
                     try:
                         catalogo.suspender_oferta(conta, escolhido, agora)

@@ -21,6 +21,9 @@ _TRAVA = threading.Lock()
 
 class SemResposta(ValueError):
     """A IA leu o processo e concluiu que não há resposta a redigir agora (ex.: pedido vetado ou já atendido)."""
+    def __init__(self, motivo, versao):
+        super().__init__(motivo)
+        self.versao = versao                     # evidências lidas: se mudarem antes de gravar, o motivo não vale
 
 
 def _arquivo(digitos):
@@ -30,7 +33,7 @@ def _arquivo(digitos):
 
 def _restritos_citados(m):
     pode_ver = filtro_restritos(m["numero"])
-    return sorted({so_digitos(x[0]) for x in NUMERO_SEI.finditer(m.get("texto") or "") if not pode_ver(x[0])})
+    return sorted({so_digitos(x[0]) for x in NUMERO_SEI.finditer((m.get("texto") or "") + " " + (m.get("sem_resposta") or "")) if not pode_ver(x[0])})
 
 
 def _guardada(digitos, pasta):
@@ -237,7 +240,7 @@ def _redigir(numero, pasta, painel=None):
         m = RD._redigir_avulsa(base, painel, interativo=painel is not None, caso=caso)
         motivo = " ".join(x.strip() for x in m.get("alertas") or [] if x.strip())
         if not m["texto"].strip() and motivo and m["versao_evidencias"] == versao:
-            raise SemResposta(motivo[:1500])
+            raise SemResposta(motivo[:1500], versao)
         if not m["texto"].strip() or m["versao_evidencias"] != versao:
             raise ValueError("A minuta está vazia ou o processo mudou.")
         m.pop("automatica", None)
@@ -256,9 +259,10 @@ def _redigir(numero, pasta, painel=None):
     return m
 
 
-def _guardar_motivo(numero, pasta, motivo):
+def _guardar_motivo(numero, sem):
     """Vale como a minuta guardada: a fila só volta ao processo quando ele mudar."""
-    m = {"numero": numero, "guardada": True, "texto": "", "sem_resposta": motivo, "versao_evidencias": RD._versao_evidencias(pasta)}
+    m = {"numero": numero, "guardada": True, "texto": "", "sem_resposta": str(sem), "versao_evidencias": sem.versao}
+    m["restritos_citados"] = _restritos_citados(m)
     with _TRAVA:
         _arquivo(so_digitos(numero)).parent.mkdir(parents=True, exist_ok=True)
         N._gravar_json_atomico(_arquivo(so_digitos(numero)), m, indent=1)
@@ -313,7 +317,7 @@ def _uma_minuta():
             if c.get("sem_capacidade"):
                 return 600
         except SemResposta as sem:
-            _guardar_motivo(numero, pasta, str(sem))
+            _guardar_motivo(numero, sem)
         except (AN.EsperaIA, AN.AG.SlotIndisponivel):
             _FILA["itens"].insert(0, alvo)           # sem capacidade agora: continua o próximo da vez
             return 600
@@ -393,7 +397,7 @@ def _pedir(digitos):
                 with _TRAVA:
                     _abrir(m)
         except SemResposta as sem:
-            _guardar_motivo(numero, pasta, str(sem))
+            _guardar_motivo(numero, sem)
             painel.concluir("Não há resposta a redigir agora.", "ℹ️")
             _mostrar_motivo(digitos, str(sem))
             return

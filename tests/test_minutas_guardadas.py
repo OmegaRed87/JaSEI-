@@ -235,10 +235,22 @@ class Guardadas(BaseF4):
         self.assertTrue(MG._guardada(DIG, self.pasta)["sem_resposta"])
 
     def test_texto_vazio_sem_motivo_continua_erro(self):
-        self.executar.side_effect = lambda *a, **k: {"resultado.json": json.dumps({"texto": "", "alertas": []})}
-        MG._uma_minuta()
-        self.assertTrue(MG._ADIADAS)
-        self.assertFalse(MG._arquivo(DIG).exists())
+        for extra in ({}, {"html": "<p>outro</p>"}):
+            MG._ADIADAS.clear()
+            MG._FILA["itens"] = []
+            self.executar.side_effect = lambda *a, **k: {"resultado.json": json.dumps({"texto": "", "alertas": [], **extra})}
+            MG._uma_minuta()
+            self.assertTrue(MG._ADIADAS)
+            self.assertFalse(MG._arquivo(DIG).exists())
+
+    def test_motivo_que_cita_processo_agora_restrito_ou_de_evidencia_antiga_nao_vale(self):
+        outro = "26.18.000000777-7"
+        MG._guardar_motivo(NUMERO, MG.SemResposta(f"Atendido no {outro}.", RD._versao_evidencias(self.pasta)))
+        self.assertIn("Atendido", MG.linha_sem_resposta(DIG))
+        with patch.object(MG, "filtro_restritos", side_effect=lambda n: filtro_sem({so_digitos(outro)})):
+            self.assertEqual(MG.linha_sem_resposta(DIG), "")
+        MG._guardar_motivo(NUMERO, MG.SemResposta("Vetado.", "versão de antes"))
+        self.assertEqual(MG.linha_sem_resposta(DIG), "")
 
     def test_redige_com_os_documentos_e_a_historia(self):
         AN.entradas_processo_avulso.return_value = [(self.pasta / "dados.json", MG.RD.Path("processo/dados.json"))]

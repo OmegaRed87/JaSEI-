@@ -1055,7 +1055,8 @@ class EtapasMinuciosa:
         if (executou if executou is not None else registro.get("iniciada")):
             antes = registro.get("sem_avanco", 0)
             if avancou or (mesma_coleta and self.manifesto().get("sem_avanco", 0) <= antes):
-                self.registrar(avancou, motivo=motivo or "rodada interrompida")
+                # Cota que acabou no meio não é falta de avanço: a análise continua em outra conta.
+                self.registrar(avancou or (None if motivo == "limite" else False), motivo=motivo or "rodada interrompida")
         shutil.rmtree(self.rodada)
         return avancou
 

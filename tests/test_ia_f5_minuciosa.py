@@ -309,6 +309,13 @@ class MinuciosaF5(unittest.TestCase):
         self.assertFalse(self.opcoes)
         AN.instrucao_de.assert_not_called()
 
+    def test_cota_no_meio_nao_conta_como_falta_de_avanco(self):
+        for motivo, total in (("erro", 1), ("limite", 1), ("erro", 2)):
+            trabalho = RT.EtapasMinuciosa(NUMERO, self.pasta)
+            trabalho.iniciar(trabalho.preparar_rodada(dict(conta="codex7", id_cli="gpt")))
+            self.assertFalse(trabalho.recolher(motivo=motivo))
+            self.assertEqual(trabalho.manifesto()["sem_avanco"], total)
+
     def test_documento_novo_poe_so_ele_na_fila(self):
         trabalho = RT.EtapasMinuciosa(NUMERO, self.pasta)
         registro = trabalho.preparar_rodada(dict(conta="conta2", id_cli="opus"))

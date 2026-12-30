@@ -984,7 +984,8 @@ def _redigir_avulsa(anterior, painel, *, interativo=True, caso=None):
         resultado["versao_evidencias"] = versao_evidencias
         if not MI.html_compativel(resultado["texto"], resultado.get("html")):
             resultado.pop("html", None)
-            resultado.setdefault("alertas", []).append("A formatação divergiu do texto. Confira a versão em texto.")
+            if resultado["texto"].strip():       # sem texto, o alerta diria à fila que a IA deu um motivo para não responder
+                resultado.setdefault("alertas", []).append("A formatação divergiu do texto. Confira a versão em texto.")
             resultado.pop("conformidade_seinfra", None)
         if anterior.get("automatica"):
             ajustar_minuta_automatica(resultado)
