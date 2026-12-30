@@ -69,6 +69,7 @@ def _semear(d):
                 d["historico"].append({"em": m["criado_em"], "numero": m["numero"], "pontos": c["problemas"]})
         except (KeyError, ValueError, OSError):
             continue
+    d["historico"].sort(key=lambda x: x["em"])
     d["novas"] = sum(bool(x["pontos"]) for x in d["historico"])
 
 
