@@ -6,6 +6,8 @@ Sobre a reservação em lotes da minuta de lei, o próprio Manual manda apresent
 (manual_drenagem_goiania_2026.txt, págs. 68-69). Se a resposta depender da situação atual, use [CONFERIR: situação do PDDU].
 
 ## Como usar
+- Só para consulta e resposta a processos relacionados, quando necessário (dono, 30/12/2026). Na análise de projeto de
+  empreendimento use apenas a normativa vigente: não cite o PDDU em pendência, recomendação, cálculo ou conferência.
 - Serve para responder sobre córrego, alagamento, inundação, erosão, bueiro, ponte, galeria e obra de drenagem proposta:
   o que o estudo levantou no local e o que ele propõe. Diga "segundo os estudos do PDDU, sem aprovação localizada
   até 24/09/2026".
