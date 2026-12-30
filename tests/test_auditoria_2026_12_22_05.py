@@ -111,14 +111,14 @@ class AuditoriaLote05Tests(unittest.TestCase):
         )
         return L.dados_da_semana(HOJE - timedelta(days=6), HOJE)["aprovacoes"][0]
 
-    def test_05_01_restrito_saido_no_estado_nega_posse_antiga(self):
+    def test_05_01_restrito_que_saiu_continua_visivel_a_caixa(self):
         with U.usar("GERCON"):
             self.coleta(restrito=True, andamentos=[], esp="Assunto reservado")
             self.assertTrue(B.US.pode_ver_processo(222, P))
             C.marcar_estado(P, em_caixa=False, saida={"acao": "Saiu da caixa"})
-            self.assertFalse(B.US.pode_ver_processo(222, P))
+            self.assertTrue(B.US.pode_ver_processo(222, P))        # 30/12/2026 (dono): a saída não tira o acesso
 
-    def test_05_01_saida_no_estado_nao_abre_a_outras_unidades(self):
+    def test_05_01_restrito_abre_so_as_unidades_do_tramite(self):
         with U.usar("GERCON"):
             self.coleta(restrito=True, andamentos=[])
             pasta = R.achar_pasta(P)
@@ -127,7 +127,7 @@ class AuditoriaLote05Tests(unittest.TestCase):
             C.marcar_estado(P, em_caixa=False, saida={"acao": "Saiu da caixa"})
         permitidos = VIS._ler_coletas(VIS.raizes_das_caixas(), None, admin=False)[1]
         chave = R.so_digitos(P)
-        self.assertEqual({u for u, ns in permitidos.items() if chave in ns}, {dona})
+        self.assertEqual({u for u, ns in permitidos.items() if chave in ns}, {dona, "SEINFRA/GEREST"})
 
     def test_05_02_cartao_publico_oculta_pista_servidor_de_restrito(self):
         with U.usar("GERCON"):

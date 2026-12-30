@@ -47,18 +47,25 @@ def ocorrencias_servidores(itens):
 NUMERO_SEI = re.compile(r"(?<![0-9])(?:[0-9]{2}[._][0-9]{1,2}[._][0-9]{9}[-_][0-9]|[0-9]{13,17})(?![0-9])")
 
 
-def _unidades_do_tramite(pasta, reg):
-    if reg.get("em_caixa") is not False and reg.get("unidade"):
-        unidade = reg["unidade"]
-        return {unidade} if isinstance(unidade, str) else set()
+def _unidades_dos_andamentos(pasta):
     arq = pasta / "andamentos.txt"
     try:
         if arq.is_symlink():
             return set()
         with arq.open(encoding="utf-8") as linhas:
-            return {campos[1].strip() for linha in linhas if len(campos := linha.split("|", 2)) > 1}
+            return {campos[1].strip() for linha in linhas if len(campos := linha.split("|", 2)) > 1} - {""}
     except (OSError, UnicodeError):
         return set()
+
+
+def _posse(reg):
+    unidade = reg.get("unidade")
+    return {unidade} if reg.get("em_caixa") is not False and unidade and isinstance(unidade, str) else set()
+
+
+def _unidades_do_tramite(pasta, reg):
+    """Caixas por onde o processo passou: a atual e as dos andamentos (30/12/2026, dono: sair da caixa não tira o acesso)."""
+    return _posse(reg) | _unidades_dos_andamentos(pasta)
 
 
 def raizes_das_caixas():
@@ -308,9 +315,9 @@ def _ler_registro(arq, registros):
 def _ler_coletas(raizes, numero, *, admin, registros=None, estado_em_recuperacao=None):
     restritos, ilegiveis, estados_ilegiveis = set(), set(), set()
     permitidos, conhecidos, pastas = defaultdict(set), defaultdict(set), defaultdict(dict)
+    tramites = defaultdict(list)
     alvo = so_digitos(numero) if numero is not None else None
     for sigla, raiz in raizes.items():
-        saidos_estado = set()
         estado = raiz / "estado"
         if _pasta_local(estado):
             for arq in estado.iterdir():
@@ -330,14 +337,10 @@ def _ler_coletas(raizes, numero, *, admin, registros=None, estado_em_recuperacao
                     restritos.add(chave)
                 if prova in ("publico", "restrito") and so_digitos(str(dados.get("numero") or "")) == chave:
                     conhecidos[sigla].add(chave)
-                if dados.get("em_caixa") is False:
-                    saidos_estado.add(chave)
         caixa = raiz / "caixa"
         if not _pasta_local(caixa):
             continue
         recentes, completos = set(), set()
-        melhores, restritos_na_caixa, sem_prova_publica = {}, set(), set()
-        posse_restrita = set()
         destino = pastas[sigla]
         dias = (p for p in caixa.iterdir() if _DIA.fullmatch(p.name))
         for dia in sorted(dias, reverse=True):
@@ -354,45 +357,30 @@ def _ler_coletas(raizes, numero, *, admin, registros=None, estado_em_recuperacao
                 if not isinstance(reg, dict) or not reg or (reg.get("numero") and so_digitos(str(reg["numero"])) != chave):
                     if chave not in recentes:
                         ilegiveis.add(chave)
-                        sem_prova_publica.add(chave)
                     continue
                 if "acesso_restrito" in reg and reg["acesso_restrito"] is None and chave not in recentes:
                     ilegiveis.add(chave)
-                    sem_prova_publica.add(chave)
-                # 2026-12-22 (auditoria): saída registrada no estado tira a posse gravada na coleta; não abre a mais ninguém.
-                dona = reg.get("unidade") if chave in saidos_estado and reg.get("em_caixa") is not False else None
-                if dona:
-                    reg = {**reg, "em_caixa": False}
                 recente = chave not in recentes
                 completa = "andamentos" in reg and not reg.get("nao_visualizado")
-                melhor = recente or (completa and chave not in completos)
                 recentes.add(chave)
+                tramites[chave].append((sigla, pasta, reg))
+                if recente or (completa and chave not in completos):
+                    destino[chave] = pasta
                 if completa:
                     completos.add(chave)
-                if melhor:
-                    destino[chave] = pasta
-                    if not admin:
-                        melhores[chave] = pasta, reg, dona
                 if not admin and (reg.get("acesso_restrito") or reg.get("restrito")):
                     restritos.add(chave)
-                    restritos_na_caixa.add(chave)
-                    if recente:
-                        sem_prova_publica.add(chave)
-                        if dona or (reg.get("em_caixa") is not False and reg.get("unidade")):
-                            posse_restrita.add(chave)
-                    if melhor and (recente or chave not in posse_restrita):
-                        for unidade in _unidades_do_tramite(pasta, reg):
-                            if dona in (None, unidade):
-                                permitidos[unidade].add(chave)
-        # A restrição histórica protege as cópias de outras caixas. Nesta caixa,
-        # a melhor coleta disponível determina o trâmite que autoriza o acesso.
-        for chave in restritos_na_caixa - sem_prova_publica:
-            pasta, reg, dona = melhores[chave]
-            if (reg.get("acesso_restrito", False) is not None
-                    and not (reg.get("acesso_restrito") or reg.get("restrito"))):
-                for unidade in _unidades_do_tramite(pasta, reg):
-                    if dona in (None, unidade):
-                        permitidos[unidade].add(chave)
+    # 30/12/2026 (dono): restrito ou sigiloso, tem acesso toda caixa por onde o processo tramitou, mesmo depois da saída.
+    if not admin:
+        for chave in restritos | ilegiveis:
+            lidas = set()
+            for sigla, pasta, reg in tramites.get(chave, ()):         # da coleta mais nova para a mais antiga
+                unidades = _posse(reg)
+                if sigla not in lidas and (andamentos := _unidades_dos_andamentos(pasta)):
+                    lidas.add(sigla)                                  # os andamentos acumulam: basta a última lista lida
+                    unidades |= andamentos
+                for unidade in unidades:
+                    permitidos[unidade].add(chave)
     for numeros in permitidos.values():
         numeros.difference_update(estados_ilegiveis)
     return set() if admin else restritos | ilegiveis | estados_ilegiveis, permitidos, conhecidos, pastas

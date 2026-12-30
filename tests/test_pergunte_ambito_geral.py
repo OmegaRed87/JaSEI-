@@ -108,7 +108,7 @@ class PergunteAmbitoGeral(unittest.TestCase):
     def test_historico_restrito_e_indices_reais_mesmo_com_varredura_parcial(self):
         self.processo("DIRPPO", FECHADO, "2026-11-22", restrito=True, em_caixa=False, assunto="SEGREDO")
         self.processo("DIRPPO", FECHADO, "2026-11-24", em_caixa=False, assunto="COPIA-PUBLICA")
-        self.processo("GERCON", FECHADO, "2026-11-24", assunto="COPIA-EM-OUTRA-CAIXA")
+        self.processo("GERCON", FECHADO, "2026-11-24", em_caixa=False, assunto="COPIA-EM-OUTRA-CAIXA")
         self.processo("DIRPPO", ABERTO, "2026-11-24", assunto="VISIVEL")
         self.processo("DIRPPO", MAIS_NOVO, "2026-11-26")
         caixa = U.raiz("DIRPPO") / "caixa"
@@ -157,8 +157,9 @@ class PergunteAmbitoGeral(unittest.TestCase):
                         arquivo.write_text(json.dumps(reg))
                     if not recente:
                         (pasta / "andamentos.txt").write_text("24/11 | SEINFRA/GEREST | u | Recebido\n")
-                self.processo("GEREST", numero, assunto="Cópia pública de outra caixa")
-                for chat, permitido in ((123, True), (125, False)):
+                self.processo("GERAAM", numero, em_caixa=False, assunto="Cópia pública sem trâmite na caixa")
+                # 30/12/2026 (dono): GERCON tem o processo; GEREST o teve (andamento); GERAAM só leu a cópia.
+                for chat, permitido in ((123, True), (125, True), (124, False)):
                     self.assertEqual(US.pode_ver_processo(chat, numero), permitido)
                     self.assertEqual(US.filtro_exportacao(chat)(numero), permitido)
 
@@ -171,11 +172,22 @@ class PergunteAmbitoGeral(unittest.TestCase):
         self.assertTrue(US.pode_ver_processo(124, FECHADO))
         self.assertFalse(US.pode_ver_processo(125, FECHADO))
 
+    def test_caixa_mantem_o_acesso_depois_que_o_processo_sai_e_vira_restrito(self):
+        """30/12/2026 (dono): entrou na GERCON, foi para a GEREST e lá ficou restrito. A GERCON continua com acesso."""
+        self.processo("GERCON", FECHADO, "2026-11-23")
+        saiu = self.processo("GERCON", FECHADO, em_caixa=False)
+        self.processo("GEREST", FECHADO, "2026-11-26", restrito=True)
+        for andamentos in ("", "24/11 | SEINFRA/GEREST | u | Processo recebido na unidade\n"
+                               "23/11 | SEINFRA/GERCON | u | Processo recebido na unidade\n"):
+            (saiu / "andamentos.txt").write_text(andamentos, encoding="utf-8")
+            with self.subTest(andamentos=bool(andamentos)):
+                self.assertEqual([US.pode_ver_processo(c, FECHADO) for c in (123, 125, 124)], [True, True, False])
+
     def test_processo_restrito_de_outra_caixa_nega_cartao_e_busca_no_sei(self):
         self.processo("GERAAM", FECHADO, restrito=True, assunto="SEGREDO")
         with U.usar("GERCON"):
             self.assertFalse(US.pode_ver_processo(123, FECHADO))
-            self.processo("GERCON", FECHADO, assunto="Cópia pública")
+            self.processo("GERCON", FECHADO, em_caixa=False, assunto="Cópia pública")
             self.assertFalse(US.pode_ver_processo(123, FECHADO))
             with patch.object(N, "enviar") as enviar, patch.object(sei_bot.CM.SC, "procurar_no_sei") as procurar:
                 sei_bot.CM.enviar_cartao(FECHADO)
@@ -376,7 +388,7 @@ class PergunteAmbitoGeral(unittest.TestCase):
         import sei_planilha
 
         self.processo("GERCON", ABERTO).parent.joinpath("_indice.tsv").touch()
-        self.processo("GERCON", FECHADO)
+        self.processo("GERCON", FECHADO, em_caixa=False)
         gerar = sei_planilha.main
         for mudanca in ("visibilidade", "lotacao"):
             with self.subTest(mudanca=mudanca):
@@ -670,7 +682,7 @@ class PergunteAmbitoGeral(unittest.TestCase):
         self.assertFalse(US.filtro_exportacao(123)(FECHADO))
 
     def test_caixa_novidades_e_planilha_nao_expoem_restrito_historico(self):
-        caixa = self.processo("GEREST", FECHADO, "2026-11-26", assunto="SIGILO-FORA-DA-CAIXA").parent
+        caixa = self.processo("GEREST", FECHADO, "2026-11-26", em_caixa=False, assunto="SIGILO-FORA-DA-CAIXA").parent
         self.processo("GERCON", FECHADO, "2026-11-22", restrito=True)
         aberto = self.processo("GEREST", ABERTO, "2026-11-26", assunto="PUBLICO")
         (caixa / "_indice.tsv").touch()
@@ -797,7 +809,7 @@ class PergunteAmbitoGeral(unittest.TestCase):
         if not all(shutil.which(p) for p in ("pdflatex", "pdftotext")):
             self.skipTest("requer LaTeX e pdftotext")
         for numero, assunto in ((ABERTO, "OBRAVISIVEL"), (FECHADO, "OBRAOCULTA")):
-            pasta = self.processo("GERCON", numero, "2026-11-26", assunto=assunto)
+            pasta = self.processo("GERCON", numero, "2026-11-26", em_caixa=numero == ABERTO, assunto=assunto)
             registro = pasta / "dados.json"
             dados = json.loads(registro.read_text())
             dados["data_chegada"] = "25/11/2026"
