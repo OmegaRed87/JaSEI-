@@ -183,6 +183,15 @@ class PergunteAmbitoGeral(unittest.TestCase):
             with self.subTest(andamentos=bool(andamentos)):
                 self.assertEqual([US.pode_ver_processo(c, FECHADO) for c in (123, 125, 124)], [True, True, False])
 
+    def test_analise_da_caixa_que_ja_teve_o_restrito_nao_e_barrada(self):
+        """A última coleta restrita não traz a passagem; uma anterior prova. Sem prova, segue barrado."""
+        self.processo("GERCON", FECHADO, "2026-11-23")
+        self.processo("GERCON", FECHADO, restrito=True, em_caixa=False)
+        self.processo("GERCON", OUTRA_CAIXA, restrito=True, em_caixa=False)
+        with U.usar("GERCON"), patch.dict(vars(N.ATUAL), chat=999):
+            self.assertTrue(sei_bot.AN.acesso_processo_avulso(FECHADO))
+            self.assertFalse(sei_bot.AN.acesso_processo_avulso(OUTRA_CAIXA))
+
     def test_processo_restrito_de_outra_caixa_nega_cartao_e_busca_no_sei(self):
         self.processo("GERAAM", FECHADO, restrito=True, assunto="SEGREDO")
         with U.usar("GERCON"):

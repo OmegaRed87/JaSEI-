@@ -7,6 +7,7 @@ import hashlib
 from copy import deepcopy
 from inspect import signature
 import sei_unidades
+import sei_visibilidade
 import sei_historia
 import jasei.arquivos_servidor as AS
 from sei_resumo import eh_judicial, ler_json_objeto, preservar_distribuicao, somente_registros_distribuicao, tem_analise
@@ -1417,16 +1418,18 @@ def _unidade_sei_ativa():
 
 
 def _restrito_da_unidade_ativa(numero, pasta):
-    """2026-12-11 (dono): restrito só vai a uma IA com prova, na própria pasta, de trâmite pela caixa ativa."""
+    """Restrito só vai a uma IA com prova de trâmite pela caixa ativa, em qualquer coleta (30/12/2026, dono)."""
     unidade = _unidade_sei_ativa()
     if not (unidade and numero and pasta):
         return False
     try:
         dados = ler_json(AG.arquivo_da_pasta(Path(pasta), "dados.json"))
+        if not isinstance(dados, dict) or so_digitos(str(dados.get("numero") or "")) != so_digitos(numero):
+            return False
+        return (unidade in _unidades_do_tramite(Path(pasta), dados)
+                or so_digitos(numero) in sei_visibilidade.com_tramite(unidade, numero))
     except (OSError, ValueError):
         return False
-    return (isinstance(dados, dict) and so_digitos(str(dados.get("numero") or "")) == so_digitos(numero)
-            and unidade in _unidades_do_tramite(Path(pasta), dados))
 
 
 def acesso_processo_avulso(numero):

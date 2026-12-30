@@ -60,7 +60,7 @@ def _unidades_dos_andamentos(pasta):
 
 def _posse(reg):
     unidade = reg.get("unidade")
-    return {unidade} if reg.get("em_caixa") is not False and unidade and isinstance(unidade, str) else set()
+    return {unidade} if reg.get("em_caixa") is True and unidade and isinstance(unidade, str) else set()
 
 
 def _unidades_do_tramite(pasta, reg):
@@ -271,6 +271,12 @@ def inspecionar_coletas(minhas, numero=None, atuais=None, caixa_alvo=None, *, ad
         for sigla, destino in atuais.items():
             destino.update(acervo[3].get(sigla, {}))
     return _recortar(acervo, minhas, caixa_alvo)
+
+
+def com_tramite(unidade, numero):
+    """O processo restrito, se alguma coleta prova que ele passou pela unidade."""
+    ocultaveis, permitidos, _, _ = _ler_coletas(raizes_das_caixas(), numero, admin=False)
+    return ocultaveis & permitidos.get(unidade, set())
 
 
 def _recortar(acervo, minhas, caixa_alvo):

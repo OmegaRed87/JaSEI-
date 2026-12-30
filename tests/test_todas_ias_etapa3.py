@@ -131,7 +131,7 @@ class ServicosAvulsos(unittest.TestCase):
         # 2026-12-11 (dono): restrito que tramitou pela caixa ativa vai a qualquer IA.
         unidade = AN.sei_unidades.perfis()[AN.sei_unidades.ativa()]["sei"]
         self.gravar(self.pasta / "dados.json", {"numero": NUMERO, "acesso_restrito": "Acesso Restrito",
-                                                "unidade": unidade})
+                                                "unidade": unidade, "em_caixa": True})
         self.assertTrue(AN.acesso_processo_avulso(NUMERO))
         self.assertEqual(AN.inspecionar_coletas.call_args.args[0], {unidade})
         self.redigir()
