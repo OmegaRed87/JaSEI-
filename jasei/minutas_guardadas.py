@@ -19,6 +19,10 @@ _FILA = {"ate": 0.0, "itens": []}          # montar a fila relê as quatro caixa
 _TRAVA = threading.Lock()
 
 
+class SemResposta(ValueError):
+    """A IA leu o processo e concluiu que não há resposta a redigir agora (ex.: pedido vetado ou já atendido)."""
+
+
 def _arquivo(digitos):
     # Fora dos rascunhos, inclusive das contagens recursivas do painel.
     return RD.pasta_minutas() / ".guardadas" / f"{digitos}.json"
@@ -231,6 +235,9 @@ def _redigir(numero, pasta, painel=None):
     for tentativa in range(2):
         etapa("✍️ Refazendo a minuta…" if tentativa else "✍️ Redigindo a minuta…")
         m = RD._redigir_avulsa(base, painel, interativo=painel is not None, caso=caso)
+        motivo = " ".join(x.strip() for x in m.get("alertas") or [] if x.strip())
+        if not m["texto"].strip() and motivo and m["versao_evidencias"] == versao:
+            raise SemResposta(motivo[:1500])
         if not m["texto"].strip() or m["versao_evidencias"] != versao:
             raise ValueError("A minuta está vazia ou o processo mudou.")
         m.pop("automatica", None)
@@ -247,6 +254,32 @@ def _redigir(numero, pasta, painel=None):
         raise InterruptedError
     RD._conferir_evidencias(m)
     return m
+
+
+def _guardar_motivo(numero, pasta, motivo):
+    """Vale como a minuta guardada: a fila só volta ao processo quando ele mudar."""
+    m = {"numero": numero, "guardada": True, "texto": "", "sem_resposta": motivo, "versao_evidencias": RD._versao_evidencias(pasta)}
+    with _TRAVA:
+        _arquivo(so_digitos(numero)).parent.mkdir(parents=True, exist_ok=True)
+        N._gravar_json_atomico(_arquivo(so_digitos(numero)), m, indent=1)
+    N.evento("minuta_guardada", processo=numero, resultado="sem resposta a dar")
+
+
+def linha_sem_resposta(digitos):
+    """Para o cartão do administrador."""
+    pasta = AN.pasta_do_processo(digitos)
+    try:
+        with _TRAVA:
+            m = _guardada(digitos, pasta) or {}
+    except (OSError, ValueError):
+        return ""
+    motivo = m.get("sem_resposta") or ""
+    return f"\n\nℹ️ <b>Sem resposta a redigir agora:</b> {N.esc(motivo[:400])}" if motivo else ""
+
+
+def _mostrar_motivo(digitos, motivo):
+    N.enviar(f"ℹ️ <b>Não há resposta a redigir agora</b>\n\n{N.esc(motivo)}\n\nSe o processo mudar, eu preparo a resposta.",
+             html=True, botoes={"inline_keyboard": [[N.b("📝 Produzir documento", f"px:{digitos}"), N.b("🗂️ Cartão", f"pc:{digitos}")]]})
 
 
 def _uma_minuta():
@@ -279,6 +312,8 @@ def _uma_minuta():
             N.evento("minuta_guardada", processo=numero, resultado="guardada", conferida=c["conferida"])
             if c.get("sem_capacidade"):
                 return 600
+        except SemResposta as sem:
+            _guardar_motivo(numero, pasta, str(sem))
         except (AN.EsperaIA, AN.AG.SlotIndisponivel):
             _FILA["itens"].insert(0, alvo)           # sem capacidade agora: continua o próximo da vez
             return 600
@@ -331,8 +366,10 @@ def responder(digitos, msg_id=None):
     with _TRAVA:
         existia = _arquivo(digitos).exists()
         m = _guardada(digitos, pasta)
-        if m:
+        if m and not m.get("sem_resposta"):
             _abrir(m)
+    if m and m.get("sem_resposta"):
+        return _mostrar_motivo(digitos, m["sem_resposta"])
     if m:
         return RD.mostrar_minuta(m["id"], msg_id)
     if existia:
@@ -355,6 +392,11 @@ def _pedir(digitos):
                 m = _redigir(numero, pasta, painel)
                 with _TRAVA:
                     _abrir(m)
+        except SemResposta as sem:
+            _guardar_motivo(numero, pasta, str(sem))
+            painel.concluir("Não há resposta a redigir agora.", "ℹ️")
+            _mostrar_motivo(digitos, str(sem))
+            return
         except AN.EsperaIA as espera:
             painel.concluir(str(espera), "⏳")
             return

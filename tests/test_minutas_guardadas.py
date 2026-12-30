@@ -209,6 +209,37 @@ class Guardadas(BaseF4):
             m = MG._redigir(NUMERO, self.pasta, self.painel)
             self.assertEqual(MG.linha_conferencia(m), "🔎 Não conferida")
 
+    def sem_objeto(self, *args, **kw):
+        AN.USO_MODELO.conta, AN.USO_MODELO.nome = "codex", "gpt"
+        return {"resultado.json": json.dumps({"texto": "", "alertas": ["O Prefeito vetou <o projeto>."]})}
+
+    def test_sem_objeto_guarda_o_motivo_e_so_volta_se_o_processo_mudar(self):
+        self.executar.side_effect = self.sem_objeto
+        self.assertEqual(MG._uma_minuta(), 5)
+        self.assertFalse(MG._ADIADAS)
+        self.assertFalse(MG.elegivel(self.pasta, self.reg, self.a))
+        self.enviar.assert_not_called()
+        self.assertIn("vetou &lt;o projeto&gt;", MG.linha_sem_resposta(DIG))
+        MG.responder(DIG)
+        self.assertEqual(self.executar.call_count, 1)                 # mostra o motivo sem gastar outra chamada
+        self.assertIn("vetou", self.enviar.call_args.args[0])
+        self.assertEqual(list(RD.pasta_minutas().glob("*.json")), [])
+        self.gravar("correcao.json", [{"texto": "Novo dado"}])
+        self.assertTrue(MG.elegivel(self.pasta, self.reg, self.a))
+        self.assertEqual(MG.linha_sem_resposta(DIG), "")
+
+    def test_sem_objeto_no_pedido_da_pessoa(self):
+        self.executar.side_effect = self.sem_objeto
+        MG.responder(DIG)
+        self.assertIn("vetou", self.enviar.call_args.args[0])
+        self.assertTrue(MG._guardada(DIG, self.pasta)["sem_resposta"])
+
+    def test_texto_vazio_sem_motivo_continua_erro(self):
+        self.executar.side_effect = lambda *a, **k: {"resultado.json": json.dumps({"texto": "", "alertas": []})}
+        MG._uma_minuta()
+        self.assertTrue(MG._ADIADAS)
+        self.assertFalse(MG._arquivo(DIG).exists())
+
     def test_redige_com_os_documentos_e_a_historia(self):
         AN.entradas_processo_avulso.return_value = [(self.pasta / "dados.json", MG.RD.Path("processo/dados.json"))]
         MG.responder(DIG)

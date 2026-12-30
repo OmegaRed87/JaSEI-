@@ -6,6 +6,16 @@ def _texto(valor):
     return isinstance(valor, str) and bool(valor.strip())
 
 
+def ajustar_lacunas(analise):
+    """30/12/2026: a lacuna já identificada, mas fora do formato, não vale outra análise inteira. Não inventa nem esconde item."""
+    cobertura = analise.get("cobertura") if isinstance(analise, dict) else None
+    if isinstance(cobertura, dict) and isinstance(cobertura.get("nao_lidos"), list):
+        lacunas = [{"documento": x} if isinstance(x, str) else x for x in cobertura["nao_lidos"]]
+        cobertura["nao_lidos"] = [{**x, "motivo": "motivo não informado"} if isinstance(x, dict) and _texto(x.get("documento"))
+                                  and not _texto(x.get("motivo")) else x for x in lacunas]
+    return analise
+
+
 def _validar_cobertura(cobertura):
     if not isinstance(cobertura, dict) or not isinstance(cobertura.get("nao_lidos"), list):
         raise ValueError("Cobertura sem lista de itens não lidos.")
@@ -18,7 +28,7 @@ def _validar_cobertura(cobertura):
     lacunas = cobertura["nao_lidos"]
     if len(lacunas) < faltantes or any(not isinstance(item, dict) or not _texto(item.get("documento"))
                                        or not _texto(item.get("motivo")) for item in lacunas):
-        raise ValueError("A cobertura não identifica as lacunas.")
+        raise ValueError(f"A cobertura não identifica as lacunas ({faltantes} por ler, {len(lacunas)} na lista).")
 
 
 def validar_analise(analise, *, tarefa="analise", numero=None, unidade=None, legado=False, dados=None):

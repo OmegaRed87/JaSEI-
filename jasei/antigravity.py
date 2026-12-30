@@ -22,7 +22,7 @@ import sei_unidades
 from sei_texto import so_digitos
 from sei_visibilidade import filtro_restritos, NUMERO_SEI
 from jasei import nucleo as N
-from jasei.validacao_analise import validar_analise
+from jasei.validacao_analise import ajustar_lacunas, validar_analise
 
 FUSO = ZoneInfo("America/Sao_Paulo")
 HOME = Path.home()
@@ -129,11 +129,12 @@ def interpretar_uso_codex(rate_limits, timestamp, agora):
         return None
 
 
-def _uso_codex(conta, agora):
+def _uso_codex(conta, agora, sessoes=None):
     estado = CONTAS[conta]["estado_cli"]
     ultimo = None
     try:
-        arquivos = [*(estado / "sessions").glob("*/*/*/*.jsonl"), *sessoes_codex(conta).glob("*/*/*/*.jsonl")]
+        pastas = [sessoes] if sessoes else [estado / "sessions", sessoes_codex(conta)]
+        arquivos = [arq for pasta in pastas for arq in pasta.glob("*/*/*/*.jsonl")]
         arq = max(arquivos, key=lambda p: p.stat().st_mtime, default=None)
         if arq is None:
             return None
@@ -188,6 +189,19 @@ def _tokens_codex(conta, area, iniciado, sessoes=None):
     except (OSError, ValueError, AttributeError):
         pass
     return {}
+
+
+def _cota_acabou(conta, area, iniciado, avulsa, agora):
+    """Segundos até a volta, se a própria sessão que falhou terminou com a cota no fim; senão 0."""
+    uso = _uso_codex(conta, _hora_local(datetime.now(FUSO)), area.parent / "sessions" if avulsa else None) or {}
+    try:
+        if datetime.fromisoformat(uso["lido_em"]).timestamp() < int(iniciado):
+            return 0
+        voltas = [datetime.fromisoformat(uso[f"{p}_reinicia"]).timestamp() for p in ("sessao", "semana")
+                  if uso[f"{p}_pct"] >= 0.99]
+    except (KeyError, TypeError, ValueError):
+        return 0
+    return max(0, int(max(voltas, default=0) - agora.timestamp()))
 
 
 def ler_uso(conta, grupo=None, *, forcar=False):
@@ -989,7 +1003,7 @@ def rodar(numero, pasta, roteiro, *, conta="agy", painel=None, modelo_pedido=Non
         return tarefa.parar or N.KILL["ativo"] or (parar_extra is not None and parar_extra()) or time.time() >= prazo
 
     area = None
-    inicio, inicio_real, motivo, resultado = None, None, "", "erro"
+    inicio, inicio_real, motivo, resultado, fim_saida = None, None, "", "erro", ""
     escolhido = decisao_piloto["id_cli"]
     finalidade = roteiro if avulsa else "triagem" if roteiro == "triar-processo.md" else "analise"
     tipo_uso = "minuciosa" if roteiro == "analisar-minucioso.md" else finalidade
@@ -1004,7 +1018,8 @@ def rodar(numero, pasta, roteiro, *, conta="agy", painel=None, modelo_pedido=Non
                      finalidade=finalidade, chat=chat, modelo=escolhido,
                      analise=profundidade,
                      resultado="ok" if resultado == "ok" else "erro", motivo=motivo,
-                     limite=motivo == "limite do plano", segundos=round(time.monotonic() - inicio), **tokens)
+                     limite=motivo == "limite do plano", segundos=round(time.monotonic() - inicio), **tokens,
+                     **({"fim_saida": fim_saida} if fim_saida else {}))
             try:
                 if resultado == "ok":
                     piloto.ler_depois_do_ok(decisao_piloto)   # 12/12: sem leitura nova o cartão dizia "sem dado"
@@ -1174,7 +1189,8 @@ def rodar(numero, pasta, roteiro, *, conta="agy", painel=None, modelo_pedido=Non
                     if len(bruto) > LIMITE_SAIDA and avulsa[2] and not eh_codex(conta):
                         raise ValueError("Resposta grande demais.")
                     resposta = saida = bruto.decode("utf-8", errors="replace")
-                    diagnostico.seek(0)
+                    # O aviso de limite vem no fim: numa análise longa, o começo do registro sozinho passava do teto de leitura.
+                    diagnostico.seek(max(0, diagnostico.seek(0, os.SEEK_END) - LIMITE_SAIDA))
                     saida += "\n" + diagnostico.read(LIMITE_SAIDA).decode("utf-8", errors="replace")
                 else:
                     N._gravar_texto_atomico(area / "agy.saida", saida)
@@ -1184,6 +1200,11 @@ def rodar(numero, pasta, roteiro, *, conta="agy", painel=None, modelo_pedido=Non
                     return (-3 if parar() else 1), mensagem or "Análise interrompida.", area
                 agora = datetime.now()
                 classe, detalhe = classificar(proc.returncode, saida, conta, agora)
+                if classe == "erro" and cli == "Codex":
+                    if falta := _cota_acabou(conta, area, inicio_real, avulsa, agora):
+                        classe, detalhe = "cota", falta
+                    else:
+                        fim_saida = next((l.strip()[:200] for l in reversed(saida.splitlines()) if l.strip()), "")
                 if classe == "modelo":
                     try:
                         catalogo.suspender_oferta(conta, escolhido, agora)
@@ -1296,6 +1317,8 @@ def ler_analise(area, numero, *, minuciosa=False, triagem=False, unidade=None, a
     tarefa = "minuciosa" if minuciosa else "triagem" if triagem else "analise"
     if ajustar_pranchas and isinstance(a, dict):
         pranchas_sem_imagem(a, area, numero)
+    if not minuciosa:
+        ajustar_lacunas(a)
     return validar_analise(a, tarefa=tarefa, numero=numero, unidade=unidade or sei_unidades.ativa())
 
 

@@ -9,7 +9,7 @@ import sei_resumo
 import sei_unidades
 from dados_analise import cartao
 from jasei import analise as AN, antigravity as AG, nucleo as N, relatorio_sistema as RS, rotinas as RT
-from jasei.validacao_analise import validar_analise
+from jasei.validacao_analise import ajustar_lacunas, validar_analise
 from test_ia_f4_fluxos import BaseF4, NUMERO, RECUSA, oferta
 
 
@@ -246,6 +246,19 @@ class Publicacao(BaseF4):
                 validar_analise(item)
         with self.assertRaises(ValueError):
             validar_analise(cartao(profundidade="minuciosa"), tarefa="minuciosa")
+
+    def test_lacuna_identificada_fora_do_formato_e_aceita_e_a_escondida_nao(self):
+        def cob(lidos, itens):
+            return cartao(cobertura=dict(documentos_total=3, documentos_lidos=lidos, pranchas_total=0,
+                                         pranchas_conferidas=0, nao_lidos=itens))
+        a = validar_analise(ajustar_lacunas(cob(1, ["Memorial 1", {"documento": "Planta 2"}])))
+        self.assertEqual(a["cobertura"]["nao_lidos"], [{"documento": "Memorial 1", "motivo": "motivo não informado"},
+                                                       {"documento": "Planta 2", "motivo": "motivo não informado"}])
+        for itens in ([], ["Memorial 1"], ["Memorial 1", ""], ["Memorial 1", {"motivo": "não abriu"}], ["Memorial 1", 7]):
+            with self.assertRaisesRegex(ValueError, "2 por ler"):
+                validar_analise(ajustar_lacunas(cob(1, itens)))
+        for vazio in (None, {}, {"cobertura": None}, {"cobertura": {"nao_lidos": "x"}}):
+            self.assertEqual(ajustar_lacunas(vazio), vazio)
 
     def test_roteiro_de_revisao_tem_um_unico_destino(self):
         raiz = Path(AN.__file__).resolve().parents[1]

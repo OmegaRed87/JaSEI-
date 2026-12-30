@@ -490,6 +490,8 @@ def enviar_cartao(numero, aviso="", buscar_no_sei=True, *, cancelar=None):
         # 2026-12-06.3 (dono): mantém a indicação de acompanhamento ao remontar o cartão.
         acompanhado = c["achou"] and US.nivel_de(chat) == "admin" and R.acompanhado(c["digitos"])
         selo = "\n📌 Acompanhado" if acompanhado else ""
+        if c["achou"] and US.nivel_de(chat) == "admin":
+            selo += RD.MG.linha_sem_resposta(c["digitos"])
         for _ in range(3):                  # o envio acrescenta o assunto aos números citados: se passar, o cartão
             sobra = len(N.com_assunto(c["texto"] + selo, True)) - 3800          # é remontado menor (numa mensagem só)
             if sobra <= 0:

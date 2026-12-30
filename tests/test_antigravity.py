@@ -2,6 +2,7 @@ import base64
 import json
 import os
 import subprocess
+import sys
 import tempfile
 import unittest
 from contextlib import nullcontext
@@ -651,6 +652,49 @@ class AreaTests(unittest.TestCase):
                 AG.rodar(NUMERO, self.pasta, ROTEIRO, conta="agy", fundo=True,
                                     decisao_piloto=dict(conta='agy', id_cli=AG.CONTAS['agy']["modelo"], _simulada=True))
                 self.assertIn(comando.call_args.args[3], (4499, 4500))
+
+    def _codex_avulso(self, programa, pct=None):
+        """Roda um processo de verdade no lugar do Codex; a sessão dele, se pedida, termina com `pct` da janela."""
+        self.base.mkdir(parents=True, exist_ok=True)
+        rodada = Path(tempfile.mkdtemp(dir=self.base))
+        area = rodada / "area"
+        area.mkdir()
+        volta = datetime.now() + timedelta(hours=2)
+        if pct is not None:
+            dia = rodada / "sessions/2026/12/28"
+            dia.mkdir(parents=True)
+            uso = lambda p, m, v: dict(used_percent=p, window_minutes=m, resets_at=int(v.timestamp()))
+            (dia / "s.jsonl").write_text("\n".join(map(json.dumps, (
+                dict(type="session_meta", payload={"cwd": str(area)}),
+                dict(type="event_msg", timestamp=(datetime.now().astimezone() + timedelta(seconds=2)).isoformat(), payload=dict(
+                    type="token_count", rate_limits=dict(primary=uso(pct, 300, volta),
+                                                         secondary=uso(16, 10080, volta + timedelta(days=5)))))))))
+        decisao = dict(conta="codex", id_cli="gpt", _simulada=True)
+        with (N.usar_tarefa(N.Tarefa()), patch.object(N, "BASE", self.base), patch.object(N, "enviar"),
+              patch.object(saude, "registrar_chamada"),
+              patch.object(N, "evento") as evento, patch.object(AG, "disponivel", return_value=True),
+              patch.object(AG, "_preparar_estado_avulso"),
+              patch.object(AG, "_comando_avulso", return_value=[sys.executable, "-c", programa]),
+              patch.object(N, "vez_do_claude", return_value=nullcontext(True))):
+            codigo, _, _ = AG.rodar(NUMERO, area, "minuciosa", conta="codex", avulsa=("p", [], False),
+                                    troca_so_antes=True, decisao_piloto=decisao)
+        self.assertEqual(codigo, 1)
+        return decisao, next(c.kwargs for c in evento.call_args_list if c.args[0] == "chamada_ia")
+
+    def test_limite_do_codex_no_fim_de_um_registro_longo(self):
+        decisao, evento = self._codex_avulso("import sys; sys.stderr.write('passo\\n' * 500000 + "
+                                             "\"You've hit your usage limit.\"); sys.exit(1)")
+        self.assertEqual((decisao["resultado"], evento["limite"]), ("limite", True))
+
+    def test_cota_no_fim_da_sessao_vale_como_limite_mesmo_sem_aviso(self):
+        falha = "import sys; print('stream error', file=sys.stderr); sys.exit(1)"
+        decisao, evento = self._codex_avulso(falha, pct=99)
+        self.assertEqual((decisao["resultado"], evento["limite"]), ("limite", True))
+        self.assertAlmostEqual((decisao["bloqueado_ate"] - datetime.now()).total_seconds(), 7200, delta=30)
+        for pct in (60, None):
+            decisao, evento = self._codex_avulso(falha, pct=pct)
+            self.assertEqual(decisao["resultado"], "erro")
+            self.assertEqual((evento["limite"], evento["fim_saida"]), (False, "stream error"))
 
     def test_prazo_esgotado_aparece_no_evento(self):
         area = self.areas / NOME
