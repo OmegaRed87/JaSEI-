@@ -24,6 +24,7 @@ from pathlib import Path
 
 import jasei.arquivos_servidor as ARQ
 import jasei.assinaturas as AS
+import jasei.licoes as LI
 import jasei.minutas as MI
 from jasei.validacao_analise import validar_analise
 import jasei.fila_pedidos as FP
@@ -940,6 +941,7 @@ def _redigir_avulsa(anterior, painel, *, interativo=True, caso=None):
         orientacao += " Leia as correções do servidor e a revisão vigente fornecidas em " + ", ".join(revisoes) + "."
     if anterior.get("escolher_tipo"):
         orientacao += " Inclua também tipo, tipo_sei e modelo_id, conforme a escolha do item 1."
+    orientacao += LI.para_redigir()
     if caso is not None:
         insumos["caso.json"] = {k: v for k, v in caso.items() if k != "analise"}
         orientacao += (" Leia a história e eventuais apontamentos em caso.json. Confira nos documentos do processo o que citar. "

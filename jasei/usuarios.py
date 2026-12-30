@@ -540,6 +540,7 @@ def descrever_acao(dado):
             "rr": lambda: f"viu a revisão processual do processo {_proc(d)}",
             "var": lambda: f"pediu a atualização do processo {_proc(d)}",
             "rg": lambda: f"pediu a minuta de resposta do processo {_proc(d)}",
+            "li": lambda: "tirou uma lição das conferências",
             "er": lambda: f"apontou erro na análise do processo {_proc(resto.partition(':')[0])}",
             "erx": lambda: "escolheu o alcance da correção",
             "ca": lambda: f"abriu a correção da análise do processo {_proc(d)}",

@@ -10,7 +10,7 @@ from sei_resumo import ler_json_objeto
 from sei_texto import so_digitos
 from sei_visibilidade import NUMERO_SEI, filtro_restritos, limpar_dados
 from jasei import analise as AN, comandos as CM, cota_claude as Q, fila_pedidos as FP, nucleo as N
-from jasei import redacao as RD, rotinas as RT, usuarios as US
+from jasei import licoes as LI, redacao as RD, rotinas as RT, usuarios as US
 from jasei.ia import catalogo
 
 CAIXAS = ("DIRPPO", "GEREST", "GERCON", "GERAAM")
@@ -227,6 +227,7 @@ def _redigir(numero, pasta, painel=None):
             painel.atualizar(None, etapa=texto, forcar=True)
 
     # 29/12/2026 (dono): uma única correção antes de apresentar os pontos que restarem.
+    regras = len(LI.vigentes())
     for tentativa in range(2):
         etapa("✍️ Refazendo a minuta…" if tentativa else "✍️ Redigindo a minuta…")
         m = RD._redigir_avulsa(base, painel, interativo=painel is not None, caso=caso)
@@ -236,7 +237,10 @@ def _redigir(numero, pasta, painel=None):
         etapa("🔎 Conferindo a resposta…")
         c = _conferir(m, caso, pasta, painel)
         m["conferencia_guardada"] = dict(c, versao=RD.MI.versao(m))
-        if not (pontos := _problemas(c)):
+        pontos = _problemas(c)
+        if not tentativa and c["conferida"]:
+            LI.registrar(numero, pontos, regras)
+        if not pontos:
             break
         caso = {**caso, "minuta_anterior": m["texto"], "apontamentos_para_corrigir": pontos}
     if N.tarefa_interrompida():
@@ -250,6 +254,8 @@ def _uma_minuta():
     inicio_noite = Q.proxima(N.ROTINA_HORA, datetime.now())
     if _pausada() or vaga.ocupada() or (inicio_noite - datetime.now()).total_seconds() < 1800:    # não atravessa as 20h
         return 60
+    if (espera := LI.aprender(CAIXAS)) is not None:
+        return espera
     if not (alvo := _alvo()):
         return 900                               # procurar relê as quatro caixas: nada a fazer, volta em 15 min
     sigla, numero = alvo

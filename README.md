@@ -177,7 +177,7 @@ Nada disso vai para o git (ver "Versionamento").
 | `~/.config/sei_coleta/` | Fora do repositório: credencial do SEI, token do Telegram e pasta privada (`atividade.jsonl`). Permissão só do usuário. |
 
 `CLAUDE.md` e `siglas.md` são as instruções e a tabela de siglas usadas nas análises;
-`aprendizados.md` guarda as correções dos servidores; `palavras_monitoradas.txt` é a lista de termos da busca.
+`aprendizados.md` guarda as correções dos servidores; `minutas/.licoes/` (por caixa), os erros que se repetem nas conferências das minutas (`jasei/licoes.py`); `palavras_monitoradas.txt` é a lista de termos da busca.
 
 ### Versionamento
 
