@@ -19,6 +19,7 @@ import subprocess
 import sys
 import threading
 import time
+import traceback
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -1769,6 +1770,12 @@ def queima_diurna(contas):
             vaga.liberar()
 
 
+def _local_do_erro(erro):
+    """Tipo do erro e últimas linhas do código por onde passou. Sem a mensagem, que pode trazer texto de processo."""
+    passos = traceback.extract_tb(erro.__traceback__)[-4:]
+    return f"{type(erro).__name__}: " + " > ".join(f"{Path(p.filename).name}:{p.lineno}" for p in passos)
+
+
 def laco_fundo():
     """Thread: a cada 5 min, se a cota de fundo e o plano permitem e o robô está livre, faz uma minuciosa."""
     time.sleep(180)
@@ -1792,8 +1799,8 @@ def laco_fundo():
                 prazo = (_hora_espera(espera) - datetime.now()).total_seconds() if espera else 300
                 time.sleep(max(20, min(300, prazo)))
                 continue
-        except Exception:
-            N.evento("erro", onde="laco_fundo", erro="falha_minuciosa")
+        except Exception as e:
+            N.evento("erro", onde="laco_fundo", erro="falha_minuciosa", local=_local_do_erro(e))
         time.sleep(300)
 
 
@@ -2230,7 +2237,7 @@ def _minuciosa_continua():
                 vazias = 0
             MINUC["atual"] = ""
     except Exception as e:
-        N.evento("erro", onde="minuciosa_continua", erro="falha_minuciosa")
+        N.evento("erro", onde="minuciosa_continua", erro="falha_minuciosa", local=_local_do_erro(e))
         N.enviar(f"⚠️ As análises detalhadas em sequência pararam por erro. Peça de novo com /profunda.\n{e}", chat=N.CHAT_ID)
     finally:
         with FUNDO_ESTADO:
