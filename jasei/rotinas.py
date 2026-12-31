@@ -988,18 +988,27 @@ class EtapasMinuciosa:
                              ref=f"{self.registros.name}/{arq.name}", conta=conta, modelo=modelo)
 
     def _valido(self, chave, dado, *, registro_local=False):
+        return not self._recusa(chave, dado, registro_local=registro_local)
+
+    def _recusa(self, chave, dado, *, registro_local=False):
+        """Por que a saída da IA não comprova a leitura do item; vazio quando comprova."""
         def texto(valor):
             return isinstance(valor, str) and bool(valor.strip())
 
-        if dado.get("chave") != chave or not texto(dado.get("achado")):
-            return False
+        if not dado:
+            return "sem saída legível"
+        if dado.get("chave") != chave:
+            return "chave diferente"
+        if not texto(dado.get("achado")):
+            return "sem achado"
         if "reaproveitado" in dado:
             # 21/12/2026 (dono): a saída da IA nunca pode confirmar item por reaproveitamento.
             esperado = self._reaproveitaveis.get(chave)
-            return (registro_local and esperado is not None and "indisponivel" not in dado
-                    and all(dado.get(k) == v for k, v in esperado.items()))
+            confere = (registro_local and esperado is not None and "indisponivel" not in dado
+                       and all(dado.get(k) == v for k, v in esperado.items()))
+            return "" if confere else "reaproveitamento sem comprovação"
         if "indisponivel" in dado and not texto(dado["indisponivel"]):
-            return False
+            return "indisponível sem causa"
         item = self.itens[chave]
         prancha = dado.get("prancha")
         evidencia = dado.get("evidencia")
@@ -1008,25 +1017,46 @@ class EtapasMinuciosa:
             fontes = {f"processo/documentos/{f}" for f, versao in item["versoes"].items() if versao}
             if not fontes or dado.get("indisponivel"):
                 fontes.add("processo/dados.json")
-            return (prancha is None and isinstance(evidencia, dict) and texto(evidencia.get("fonte"))
-                    and evidencia["fonte"] in fontes and texto(evidencia.get("localizacao"))
-                    and dado["achado"].strip().casefold().rstrip(".") not in {
-                        "conferido", "lido", "ok", "conferência registrada na análise parcial anterior"})
+            # 31/12/2026: a "prancha" que a IA junta a um desenho sem folha no inventário não invalida a leitura.
+            if not isinstance(evidencia, dict) or not texto(evidencia.get("localizacao")):
+                return "evidência sem fonte e localização"
+            if not texto(evidencia.get("fonte")) or evidencia["fonte"] not in fontes:
+                return "fonte fora do item"
+            if dado["achado"].strip().casefold().rstrip(".") in {
+                    "conferido", "lido", "ok", "conferência registrada na análise parcial anterior"}:
+                return "achado genérico"
+            return ""
         if not texto(evidencia):
-            return False
+            return "folha sem evidência em texto"
         if dado.get("indisponivel") and prancha is None:
-            return True
-        if not isinstance(prancha, dict) or not all(
-                texto(prancha.get(k)) for k in ("documento", "folha", "titulo", "conferido")):
-            return False
-        # 21/12/2026: a IA às vezes completa o nome da folha ("Prancha (layout com as folhas 01/05 a 05/05)").
-        folhas = (prancha["folha"], re.sub(r"\s*\([^()]*\)\s*$", "", prancha["folha"]))
-        if chave_item_minuciosa(f"{item['documento']}, folha {item['folha']}") not in {
-                chave_item_minuciosa(f"{prancha['documento']}, folha {folha}") for folha in folhas}:
-            return False
-        return (prancha.get("resultado") == "não verificada" if dado.get("indisponivel")
-                else prancha.get("resultado") in ("confere", "atenção", "não confere")
-                and not CM.modulo_conferencia().pranchas_a_reabrir(self.pasta, {"pranchas": [prancha]}))
+            return ""
+        if not isinstance(prancha, dict):
+            return "folha sem prancha"
+        if vazios := [k for k in ("documento", "folha", "titulo", "conferido") if not texto(prancha.get(k))]:
+            return "prancha sem " + ", ".join(vazios)
+        def chave_folha(documento, folha):
+            return chave_item_minuciosa(f"{documento}, folha {folha}")
+
+        # 31/12/2026: o nome escrito tem de ser o do item. Sem o complemento entre parênteses, sem o prefixo "folha" ou com
+        # "página" por extenso também vale, desde que nenhuma dessas formas seja o nome de outra folha do inventário.
+        escrita = prancha["folha"].strip()
+        solta = re.sub(r"^página\s+(?=\d+$)", "pág. ", re.sub(r"^folha:?\s+", "", escrita, flags=re.I), flags=re.I)
+        esperada = chave_folha(item["documento"], item["folha"])
+        literal, *outras_formas = (chave_folha(prancha["documento"], f)
+                                   for f in (escrita, re.sub(r"\s*\([^()]*\)\s*$", "", escrita), solta))
+        if literal != esperada:
+            outras = {chave_folha(i["documento"], i["folha"]) for i in self.itens.values() if "folha" in i} - {esperada}
+            if esperada not in outras_formas or outras & {literal, *outras_formas}:
+                return "outra folha"
+        paginas = {int(n) for n in re.findall(r"\bp[áa]g(?:ina)?s?\.?\s*(?:n[º°o]\.?\s*)?(\d+)", escrita, re.I)}
+        if (pagina := re.fullmatch(r"pág\. (\d+)", item["folha"])) and paginas - {int(pagina[1])}:
+            return "outra folha"                       # "página 1 (pág. 2)" não comprova nenhuma das duas
+        if prancha.get("resultado") not in (("não verificada",) if dado.get("indisponivel")
+                                            else ("confere", "atenção", "não confere")):
+            return "resultado da prancha inválido"
+        if not dado.get("indisponivel") and CM.modulo_conferencia().pranchas_a_reabrir(self.pasta, {"pranchas": [prancha]}):
+            return "prancha com trecho ilegível"
+        return ""
 
     def recolher(self, *, executou=None, motivo=""):
         # Na volta de uma queda, sobra o inventário da rodada. Aceita somente os arquivos completos dessa versão.
@@ -1036,6 +1066,7 @@ class EtapasMinuciosa:
         pedidos = registro.get("itens")
         if not isinstance(pedidos, dict):
             pedidos = {}
+        recusas = {}
         if not self.area.is_symlink():
             for chave in self.faltam():
                 if chave not in pedidos:
@@ -1044,8 +1075,24 @@ class EtapasMinuciosa:
                 if pedidos[chave] != item and pedidos[chave] != _digest_insumos(item):
                     continue
                 dado = _ler_objeto(self.area / "itens" / self.nome_item(chave))
-                if self._valido(chave, dado):
-                    self._confirmar(chave, dado, registro.get("conta"), registro.get("modelo"))
+                if motivo_recusa := self._recusa(chave, dado):
+                    prancha = dado.get("prancha")
+                    escrita = {k: str(prancha.get(k))[:200].encode("utf-8", "replace").decode()
+                               for k in ("documento", "folha")} if isinstance(prancha, dict) else {}
+                    recusas[chave] = {"motivo": motivo_recusa, **escrita}
+                    continue
+                if "folha" not in item:
+                    dado.pop("prancha", None)
+                self._confirmar(chave, dado, registro.get("conta"), registro.get("modelo"))
+        if recusas and registro.get("iniciada"):
+            # 31/12/2026: a rodada é apagada logo abaixo; sem isto não se sabia por que o item continuava pendente.
+            # O texto escrito pela IA fica só na área do processo; o log geral recebe as contagens.
+            arq = self.registros / "recusas.json"
+            quem = {"em": datetime.now().isoformat(timespec="seconds"), "conta": registro.get("conta"),
+                    "modelo": registro.get("modelo")}
+            N._gravar_json_atomico(arq, {**_ler_objeto(arq), **{k: {**r, **quem} for k, r in recusas.items()}})
+            N.evento("itens_recusados", processo=self.numero, conta=registro.get("conta"), modelo=registro.get("modelo"),
+                     total=len(recusas), motivos=dict(Counter(r["motivo"] for r in recusas.values())))
         faltam = set(self.faltam())
         avancou = bool((pedidos.keys() & self.itens.keys()) - faltam)
         mesma_coleta = registro.get("assinatura") in (self.assinatura, self.itens)

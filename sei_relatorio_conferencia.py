@@ -180,7 +180,8 @@ def pranchas_faltando(pasta, a=None, *, conferir_fonte=False, detalhar=False, co
                             if l.startswith("Imagens:")), "")
             folhas = len(re.findall(r"folha[^;]*? inteira", legenda)) or 1
             if detalhar:
-                fontes = {f"folha {m[2].removesuffix(' (prancha ativa)').strip()}": f"{txt.stem}_{m[1]}.png"
+                # 31/12/2026: folha do DWG sem nome precisa de um; em branco, a leitura dela nunca era aceita
+                fontes = {f"folha {m[2].removesuffix(' (prancha ativa)').strip() or 'sem nome ' + m[1]}": f"{txt.stem}_{m[1]}.png"
                           for m in re.finditer(r"\b(p\d+) (?:folha:?)?([^;,]*?) inteira", legenda)}
         else:
             imagens = set() if detalhar else None

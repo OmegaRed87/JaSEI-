@@ -411,6 +411,88 @@ class MinuciosaF5(unittest.TestCase):
                 trabalho.recolher(executou=True)
                 self.assertIn(chave, trabalho.faltam())
 
+    def recolher_item(self, trabalho, chave, dado):
+        trabalho.preparar_rodada(dict(conta="conta2", id_cli="opus"))
+        trabalho.iniciar(self.ler(trabalho.rodada / "tentativa.json"))
+        if dado is not None:
+            (trabalho.area / "itens" / trabalho.nome_item(chave)).write_text(json.dumps({"chave": chave, **dado}))
+        (trabalho.registros / "recusas.json").unlink(missing_ok=True)
+        N.evento.reset_mock()
+        trabalho.recolher()
+        recusas = RT._ler_objeto(trabalho.registros / "recusas.json")
+        eventos = [c.kwargs for c in N.evento.call_args_list if c.args == ("itens_recusados",)]
+        self.assertEqual(sum(e["total"] for e in eventos), len(recusas))
+        self.assertEqual(sum((RT.Counter(e["motivos"]) for e in eventos), RT.Counter()),
+                         RT.Counter(r["motivo"] for r in recusas.values()))
+        self.assertNotIn("Desenho (1234567)", str(eventos))       # o texto da IA não vai ao log geral
+        return recusas.get(chave, {}).get("motivo")
+
+    def test_documento_com_prancha_junto_e_aceito_sem_guardar_a_prancha(self):
+        trabalho = RT.EtapasMinuciosa(NUMERO, self.pasta)
+        chave = self.chaves[0]
+        dado = {"achado": "Implantação do prédio", "prancha": {"documento": "Desenho (1234567)", "resultado": "confere"},
+                "evidencia": {"fonte": "processo/documentos/001_img_p1.png", "localizacao": "página 1"}}
+        self.assertIsNone(self.recolher_item(trabalho, chave, dado))
+        self.assertNotIn(chave, trabalho.faltam())
+        self.assertNotIn("prancha", trabalho.confirmados()[chave])
+
+    def test_folha_escrita_de_outro_jeito_confirma_e_a_errada_diz_o_motivo(self):
+        prancha = {"documento": "Desenho (1234567)", "titulo": "Perfil", "conferido": "Cotas", "resultado": "confere"}
+        trabalho = RT.EtapasMinuciosa(NUMERO, self.pasta)
+        chave = self.chaves[1]
+        base = {"achado": "Perfil da rede", "evidencia": "001_img_p1.png, carimbo"}
+        self.assertEqual(self.recolher_item(trabalho, chave, None), "sem saída legível")
+        for folha in ("pág. 2", "folha página 2", "página 1 (pág. 2)", "página 1 (página 2)", "\ud800", "Layout1"):
+            with self.subTest(folha=folha):
+                self.assertEqual(self.recolher_item(trabalho, chave, {**base, "prancha": {**prancha, "folha": folha}}),
+                                 "outra folha")
+        self.assertEqual(RT._ler_objeto(trabalho.registros / "recusas.json")[chave]["folha"], "Layout1")
+        self.assertEqual(self.recolher_item(trabalho, chave, {**base, "prancha": {**prancha, "folha": " "}}),
+                         "prancha sem folha")
+        for folha in ("página 1 (pág. 2)", "página nº 1 (pág. 2)"):
+            with self.subTest(folha=folha):
+                self.assertEqual(self.recolher_item(trabalho, self.chaves[2], {
+                    **base, "prancha": {**prancha, "folha": folha}}), "outra folha")
+        self.assertIn(chave, trabalho.faltam())
+        self.assertIsNone(self.recolher_item(trabalho, self.chaves[2], {
+            **base, "prancha": {**prancha, "folha": "pág. 2 (folha 02/02)"}}))
+        self.assertIsNone(self.recolher_item(trabalho, chave, {**base, "prancha": {**prancha, "folha": "folha página 1"}}))
+        self.assertNotIn(chave, trabalho.faltam())
+
+    def test_folha_do_dwg_sem_nome_pode_ser_confirmada(self):
+        self.documentos[:] = [{"nome": "Anexo 019 (7654321)", "ordem": 2, "desenho": True, "formato": "dwg",
+                               "arquivo": "002.txt", "id": "2", "imagens": []}]
+        self.gravar_coleta()
+        docs = self.pasta / "documentos"
+        (docs / "002.txt").write_text("desenho")
+        (docs / "002_dwg.txt").write_text("Imagens: p1 folha  (prancha ativa) inteira, com o modelo nas viewports; "
+                                          "p2 folha:Layout1 inteira; p3 folha:Folha Layout1 inteira; "
+                                          "p4 folha:Layout1 (Norte) inteira; p5 modelo, visão geral.")
+        for n in (1, 2, 3, 4):
+            (docs / f"002_dwg_p{n}.png").write_bytes(b"imagem")
+        trabalho = RT.EtapasMinuciosa(NUMERO, self.pasta)
+        chaves = {i["folha"]: k for k, i in trabalho.itens.items() if "folha" in i}
+        self.assertEqual({f: trabalho.itens[k]["fonte"] for f, k in chaves.items()}, {
+            "sem nome p1": "002_dwg_p1.png", "Layout1": "002_dwg_p2.png", "Folha Layout1": "002_dwg_p3.png",
+            "Layout1 (Norte)": "002_dwg_p4.png"})
+
+        def ler_folha(folha, escrita):
+            return self.recolher_item(trabalho, chaves[folha], {
+                "achado": "Planta da ponte", "evidencia": "carimbo", "prancha": {
+                    "documento": "Anexo 019 (7654321)", "folha": escrita, "titulo": "Planta",
+                    "conferido": "Cotas", "resultado": "confere"}})
+        self.assertEqual(ler_folha("Layout1", "Folha Layout1"), "outra folha")
+        self.assertEqual(ler_folha("Layout1", "folha Layout1 (Norte)"), "outra folha")
+        self.assertEqual(ler_folha("Layout1", "Layout1 (Norte)"), "outra folha")
+        self.assertIsNone(ler_folha("Layout1", "Layout1"))
+        self.assertIsNone(ler_folha("Layout1 (Norte)", "Layout1 (Norte)"))
+        self.assertIsNone(ler_folha("Folha Layout1", "Folha Layout1 (planta geral)"))
+        self.assertIsNone(ler_folha("sem nome p1", "folha sem nome p1"))
+        self.assertIsNone(self.recolher_item(trabalho, "doc/2", {
+            "achado": "Ponte sobre o córrego", "evidencia": {"fonte": "processo/documentos/002.txt", "localizacao": "página 1"}}))
+        atual = trabalho.consolidar({"pedido": "Conferir a ponte", "profundidade": "minuciosa"})
+        self.assertEqual((atual["cobertura"]["pranchas_total"], atual["cobertura"]["pranchas_conferidas"]), (4, 4))
+
     def test_retomada_publica_sintese_e_calculos_sem_outro_cli(self):
         trabalho = RT.EtapasMinuciosa(NUMERO, self.pasta)
         trabalho.iniciar(trabalho.preparar_rodada(dict(conta="conta2", id_cli="opus")))
