@@ -183,7 +183,7 @@ class Guardadas(BaseF4):
         self.assertEqual(m["conferencia_guardada"]["conta_ia"], "codex2")
         self.assertIsNone(MG._alvo())
         self.assertTrue(all(not c.kwargs["interativo"] for c in self.decidir.call_args_list))
-        self.assertEqual(self.decidir.call_args.kwargs["restricoes"], {"contas": ["codex2"]})
+        self.assertEqual(self.decidir.call_args.kwargs["restricoes"], {"contas": ["codex2"], "camada": "ponta"})
         self.enviar.assert_not_called()
         self.editar.assert_not_called()
         RD.cmd_minutas()

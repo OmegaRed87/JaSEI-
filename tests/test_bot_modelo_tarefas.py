@@ -79,6 +79,10 @@ class ModeloTests(unittest.TestCase):
             ({"classificacao": "Outros", "prioridade_motivo": "decisao_prazo"}, todos),
             ({"classificacao": "Outros", "prioridade_motivo": "externo_sem_prazo"}, todos),
             ({"classificacao": "Outros", "prioridade_motivo": "cobranca"}, ()),
+            ({"classificacao": "Outros", "profundidade": "minuciosa"}, ("redacao",)),
+            ({"classificacao": "Outros", "profundidade": "minuciosa parcial"}, ("redacao",)),
+            ({"classificacao": "Análise/aprovação de projeto", "profundidade": "minuciosa"}, ("analise", "redacao")),
+            ({"classificacao": "Outros", "profundidade": "completa"}, ()),
         ):
             with self.subTest(analise=analise):
                 arquivo.write_text(json.dumps(analise))

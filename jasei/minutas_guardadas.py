@@ -168,7 +168,7 @@ def _conferir(m, caso, pasta, painel):
         if not outras:
             return {**resultado, "sem_capacidade": True}
         with AN.admitir_ia("redacao", interativo=painel is not None, pasta=pasta, item=numero,
-                           restricoes={"contas": outras}) as d:
+                           restricoes={"contas": outras, "camada": "ponta"}) as d:   # 31/12/2026 (dono)
             if d["conta"] not in outras:
                 return resultado
             resultado.update(conta_ia=d["conta"], modelo_ia=d["id_cli"])

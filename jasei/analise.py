@@ -1593,7 +1593,9 @@ def camada_por_processo(tarefa, pasta):
     analise = _referencia_da_analise(pasta, _ler_analise_da_pasta(pasta))
     classe = analise.get("classificacao")
     if (judicial_ou_controle(analise, _ler_dados_da_pasta(pasta)) or classe == "Medição: análise e aferição"
-            or (tarefa == "analise" and classe == "Análise/aprovação de projeto")):
+            or (tarefa == "analise" and classe == "Análise/aprovação de projeto")
+            # 31/12/2026 (dono): quem teve a detalhada pela ponta também tem a resposta escrita pela ponta.
+            or (tarefa == "redacao" and str(analise.get("profundidade") or "").lower().startswith("minuc"))):
         return "ponta"
     return None
 
