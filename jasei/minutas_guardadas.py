@@ -201,7 +201,8 @@ def _conferir_com_espera(m, caso, pasta, painel):
         while True:
             if N.tarefa_interrompida():
                 raise InterruptedError
-            if _pausada():
+            # Pedido de pessoa não encerra a espera: a minuta já está escrita e a vaga é só dela.
+            if N.reinicio_pedido() or RT.ROTINA.get("em_curso") or time.time() < CM.fundo_pausado_ate():
                 return c
             falta = proxima - time.monotonic()
             if falta <= 0:

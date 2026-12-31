@@ -213,7 +213,7 @@ class Guardadas(BaseF4):
         self.saidas = [AN.EsperaIA({"motivo": "Conta em uso"})]
         relogio = self.relogio_simulado()
         with (patch.object(MG, "time", relogio),
-              patch.object(MG, "_pausada", side_effect=lambda: relogio.monotonic() >= 10)):
+              patch.object(CM, "fundo_pausado_ate", side_effect=lambda: float("inf") if relogio.monotonic() >= 10 else 0)):
             self.assertEqual(MG._uma_minuta(), 600)
         self.assertAlmostEqual(relogio.monotonic(), 10, delta=0.1)
         self.assertEqual(self.executar.call_count, 2)
@@ -402,6 +402,15 @@ class Guardadas(BaseF4):
             m = MG._redigir(NUMERO, self.pasta, self.painel)
         self.assertEqual(relogio.monotonic(), 0)
         self.assertEqual(MG.linha_conferencia(m), "🔎 Não conferida")
+
+    def test_pedido_de_pessoa_nao_encerra_a_espera_da_conferencia(self):
+        relogio = self.relogio_simulado()
+        respostas = [{"conferida": False, "sem_capacidade": True}] * 3 + [{"conferida": True}]
+        with (patch.object(MG, "time", relogio), N.usar_tarefa(N.minutas_extras[0]),
+              patch.object(N.tarefa, "ocupada", return_value=True), patch.object(MG, "_conferir", side_effect=respostas)):
+            self.assertTrue(MG._pausada())
+            self.assertTrue(MG._conferir_com_espera({}, {}, self.pasta, None)["conferida"])
+        self.assertEqual(relogio.monotonic(), 90)
 
     def test_trava_ou_pedido_adia_processo_e_deixa_o_proximo_na_vez(self):
         outro = NUMERO[:-1] + str((int(NUMERO[-1]) + 1) % 10)

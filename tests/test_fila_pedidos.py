@@ -252,6 +252,23 @@ class FilaPedidosTests(unittest.TestCase):
         self.assertEqual(executar.call_count, 3)
         self.assertTrue(N.tarefa.ocupada())
 
+    def test_coleta_reconhece_verificacao_e_varias_caixas(self):
+        with patch.object(B.CM, "varredura_rodando", return_value=True):
+            for nome, mesma, outra in (("[GERCON] varredura da caixa", True, False),
+                                       ("[GERCON] varredura das caixas", True, True),
+                                       ("[GERCON] verificação de movimentações na caixa", True, True),
+                                       ("[GERCON] redigindo o documento", False, False)):
+                with self.subTest(nome=nome), patch.object(N.tarefa, "_nome", nome):
+                    self.assertEqual((FP._em_coleta("GERCON"), FP._em_coleta("DIRPPO")), (mesma, outra))
+
+    def test_reinicio_pedido_nao_prende_pedido_paralelo(self):
+        self.memoria.return_value = 5000
+        self.assertTrue(N.tarefa.ocupar("rotina da noite"))
+        executar = Mock()
+        with patch.object(N, "reinicio_pedido", return_value=True):
+            self.pedir(1, "pergunta", executar, paralelo=True)
+        executar.assert_called_once()
+
     def test_automatica_recusa_processo_de_pedido_reservado_ativo_ou_pendente(self):
         pedido = FP.Pedido(1, "GERCON", "pedido", Mock(), ("pedido",), (PROCESSO,), None, "servidor")
         chave = "GERCON", PROCESSO

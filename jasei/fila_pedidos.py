@@ -187,11 +187,12 @@ def tem_pedido_no_processo(chave):
                          *(vaga.pedido for vaga in N.pedidos_extras), *pendentes))
 
 
-def _unidade_em_varredura():
+def _em_coleta(unidade):
+    """A varredura diz a caixa no nome; a que passa por várias caixas segura todas."""
     from jasei import comandos as CM
 
-    varrendo = re.match(r"\[([^\]]+)\] varredura", N.tarefa.nome)
-    return varrendo[1] if varrendo and CM.varredura_rodando() else ""
+    m = re.match(r"(?:\[([^\]]+)\] )?(varredura|verificação de movimentações)( das caixas)?", N.tarefa.nome)
+    return bool(m and (m[1] in (None, unidade) or m[3] or m[2] != "varredura") and CM.varredura_rodando())
 
 
 def _conflito_a_frente(pedido):
@@ -206,8 +207,8 @@ def _conflito_a_frente(pedido):
 
 
 def _vaga_extra(pedido, memoria):
-    if (not pedido.paralelo or memoria < N.ANALISES_EXTRAS_MEMORIA_MB or N.reinicio_pedido()
-            or (pedido.processos and pedido.unidade == _unidade_em_varredura())
+    if (not pedido.paralelo or memoria < N.ANALISES_EXTRAS_MEMORIA_MB
+            or (pedido.processos and _em_coleta(pedido.unidade))
             or _mesmo_processo(pedido, (N.tarefa, N.analise_da_fila, *N.pedidos_extras))
             or _conflito_a_frente(pedido)):
         return None

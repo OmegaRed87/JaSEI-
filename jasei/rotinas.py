@@ -1947,7 +1947,8 @@ def _alvo_extra():
     O terceiro campo é a inscrição da geral, a tupla da saída ou None na detalhada."""
     with _ALVO_EXTRA_TRAVA:
         agora = time.time()
-        varrendo = FP._unidade_em_varredura()
+        varrendo = re.match(r"\[([^\]]+)\] varredura", N.tarefa.nome)
+        varrendo = varrendo[1] if varrendo and CM.varredura_rodando() else ""
         # 25/12/2026: com um desenho em preparo, outra detalhada só ficaria na espera dele; a geral não usa desenho
         if ROTINA.get("em_curso") and AN.PREPARO_PARALELO.locked() and (geral := _geral_para_extra(varrendo, agora)):
             return geral
