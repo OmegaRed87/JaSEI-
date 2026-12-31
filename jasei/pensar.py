@@ -750,7 +750,7 @@ def _responder_turno(chat, digitos, mensagem, unidade, numero, pasta, espera, *,
             return False
     finally:
         with PG.TRAVA_BASE:
-            PG.BASES["em_uso"].discard(cwd)
+            PG._soltar_base(cwd)
             PG.BASES["perguntas"] -= 1
 
     interrupcao = resultado.get("interrupcao")

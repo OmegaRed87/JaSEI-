@@ -462,6 +462,11 @@ def _fmt_tokens(n):
 
 
 def _contexto_chamada(tipo, quem):
+    vaga = N.tarefa_atual()
+    if vaga in N.pedidos_extras:
+        return f"PEDIDO DE {(US.nome_de(quem) or 'USUÁRIO').upper()}"
+    if vaga in N.minutas_extras or vaga is N.analise_de_fundo and vaga.grupo == "fundo":
+        return "AUTOMÁTICA"
     if tipo == "dom":
         return "DIÁRIO OFICIAL"
     if tipo == "melhoria":
@@ -470,7 +475,7 @@ def _contexto_chamada(tipo, quem):
         return "APROFUNDAR TODAS"
     if (getattr(RT, "ROTINA", None) or {}).get("em_curso") and quem == N.CHAT_ID:
         return "ROTINA NOTURNA"
-    if N.em_paralelo():                       # 24/12/2026: a análise de fundo saía como "pedido de administrador"
+    if vaga in N.vagas_automaticas():
         return "AUTOMÁTICA"
     fundo = getattr(RT, "FUNDO", None) or {}
     tarefa_nome = (getattr(N.tarefa, "nome", "") or "").lower()

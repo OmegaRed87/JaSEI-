@@ -173,6 +173,8 @@ CLASSES_PROFUNDA_AUTO = (
     "Diligência de órgão de controle", "Órgão de controle (TCU, CGM, CGU, TCM-GO, Câmara)", "Aditivo / reprogramação contratual",
     *CLASSES_GERCON_ORCAMENTO, "Elaboração de estudo, projeto ou termo de referência",
 )
+PEDIDOS_PARALELOS = 2
+MINUTAS_PARALELAS = 3
 # 24/12/2026 (dono): análises a mais, ao mesmo tempo que a principal, de noite e de dia, cada uma em outra conta.
 # Medido em 24/12: 200 a 675 MB por análise e 3,9 GB livres no pior momento da varredura. 0 desliga.
 ANALISES_EXTRAS = 4                    # 24/12/2026 (dono): até 5 contas ao mesmo tempo; com a principal, à noite
@@ -412,7 +414,7 @@ def em_thread(funcao, *args, _entregar_tarefa=False, **kwargs):
         ATUAL.pedido_admin = admin
         FP.entrada.set(permissao)
         try:
-            with sei_unidades.usar(unidade):
+            with sei_unidades.usar(unidade), usar_tarefa(atual if _entregar_tarefa else tarefa):
                 funcao(*args, **kwargs)
         except Exception as e:                   # antes, a thread morria só com traceback no stderr
             evento("erro", onde=getattr(funcao, "__name__", "thread"), erro=repr(e)[:300])
@@ -1131,10 +1133,10 @@ class Tarefa:
         self.parar = self.parada_local = False   # interrupção durante um trabalho feito em etapas
         self.painel = None                      # barra de progresso da tarefa (mensagem editada)
         self.chrome = False                     # a tarefa atual usa o Chrome (coleta, preparar, assinar)?
-        self.trava = threading.Lock()
+        self.trava = threading.RLock()           # permite interromper sem soltar a vaga
         self.vez_ia = threading.Lock()
         self.prazo_claude = None
-        self.dono = self.grupo = None
+        self.dono = self.grupo = self.pedido = None
 
     @property
     def nome(self):
@@ -1142,6 +1144,13 @@ class Tarefa:
 
     @nome.setter
     def nome(self, valor):
+        nome, chave = self._identificar(valor)
+        with self.trava:
+            self.chave_analise = self._chave_analise_explicita or chave
+            self._nome = nome
+
+    @staticmethod
+    def _identificar(valor):
         # com mais de uma caixa, o nome diz de qual ("[GERCON] varredura da caixa"); um só ponto para os ~45 usos
         unidade = sei_unidades.ativa()
         prefixo = re.match(r"^\[([^\]]+)\] ", valor)
@@ -1152,8 +1161,7 @@ class Tarefa:
             valor = f"[{unidade}] {valor}"
         analise = re.fullmatch(r"análise de ([\d./-]+)", nome)
         numero = so_digitos(analise[1]) if analise else ""
-        self.chave_analise = self._chave_analise_explicita or ((unidade, numero) if numero else None)
-        self._nome = valor
+        return valor, (unidade, numero) if numero else None
 
     def ocupada(self):
         return self._nome != ""
@@ -1161,18 +1169,27 @@ class Tarefa:
     def ocupar(self, nome, painel=None, chrome=False, *, chave_analise=None):
         """"Se livre, ocupa" atômico para quem roda inline ou em thread própria (sem rodar_em_segundo_plano)."""
         with FP.trava, self.trava:
-            if self.ocupada() or FP.tem_preferencia():
+            if self.ocupada() or FP.tem_preferencia(self):
+                return False
+            nome, chave = self._identificar(nome)
+            chave = chave_analise or chave
+            if chave and self in vagas_automaticas() and FP.tem_pedido_no_processo(chave):
+                return False
+            pedido = FP.pedido_da_vaga(self)
+            if pedido is not None and KILL["ativo"]:
                 return False
             self.dono = threading.current_thread()
+            self.pedido = pedido
             self.parada_local = False
             self._chave_analise_explicita = chave_analise
-            self.nome, self.inicio, self.painel, self.chrome, self.parar = nome, time.time(), painel, chrome, False
+            self.chave_analise = chave
+            self._nome, self.inicio, self.painel, self.chrome, self.parar = nome, time.time(), painel, chrome, False
             return True
 
     def liberar(self):
         """Solta a vaga no fim da tarefa (um só ponto: eram 19 cópias da mesma linha)."""
         with FP.trava, self.trava:
-            self.dono = self.grupo = None
+            self.dono = self.grupo = self.pedido = None
             self.chrome = False
             self._chave_analise_explicita = None
             self.proc, self.nome, self.progresso, self.painel = None, "", "", None
@@ -1219,6 +1236,8 @@ tarefa = Tarefa()
 analise_da_fila = Tarefa()
 analise_de_fundo = Tarefa()
 analises_extras = tuple(Tarefa() for _ in range(ANALISES_EXTRAS))
+pedidos_extras = tuple(Tarefa() for _ in range(PEDIDOS_PARALELOS))
+minutas_extras = tuple(Tarefa() for _ in range(MINUTAS_PARALELAS - 1))
 _TAREFA_LOCAL = threading.local()
 TRAVA_CLAUDE = threading.Lock()
 
@@ -1234,9 +1253,12 @@ def tarefa_atual():
     return getattr(_TAREFA_LOCAL, "tarefa", tarefa)
 
 
+def vagas_automaticas():
+    return (analise_de_fundo, *analises_extras, *minutas_extras)
+
+
 def em_paralelo():
-    """24/12/2026 (dono): análise de fundo ou extra, que roda junto com os pedidos das pessoas, em outra conta."""
-    return tarefa_atual() in (analise_de_fundo, *analises_extras)
+    return tarefa_atual() in (*vagas_automaticas(), *pedidos_extras)
 
 
 @contextmanager
@@ -1286,10 +1308,14 @@ def consumir_reinicio():
 @contextmanager
 def vez_do_claude(parar, *, aguardar=True):
     atual = tarefa_atual()
-    automatica = em_paralelo() or atual is analise_da_fila or atual.grupo is not None   # pedido de pessoa não espera
+    automatica = atual not in pedidos_extras and (
+        atual in vagas_automaticas() or atual is analise_da_fila or atual.grupo is not None)
+    # Minutas e lições em curso terminam antes do reinício.
+    terminando_minuta = atual.ocupada() and (
+        atual in minutas_extras or atual is analise_de_fundo and atual.grupo == "fundo")
     trava = atual.vez_ia if em_paralelo() else TRAVA_CLAUDE   # a paralela não disputa a vez da principal
     while not parar() and not KILL["ativo"]:
-        if automatica and reinicio_pedido():
+        if automatica and not terminando_minuta and reinicio_pedido():
             if not aguardar:
                 break
             time.sleep(0.5)

@@ -116,7 +116,8 @@ class Auditoria10(unittest.TestCase):
         ia.poll.return_value = 0
         ia.communicate.side_effect = lambda **kw: (D.CM.cmd_parar(""), None)
         N.tarefa.ocupar("conferência", chrome=True)
-        with patch.object(subprocess, "Popen", return_value=ia):
+        with (patch.object(subprocess, "Popen", return_value=ia),
+              patch.object(D.CM, "ARQ_FUNDO_PAUSA", self.base / "estado" / "_fundo_pausa.json")):
             self.executar_ia()
         self.assertIs(N.tarefa.proc, coleta)
         coleta.send_signal.assert_called_once()

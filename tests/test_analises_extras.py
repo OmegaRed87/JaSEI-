@@ -1,10 +1,14 @@
 """Análises ao mesmo tempo que a principal, na rotina da noite, e nome das contas nas telas (24/12/2026, dono)."""
+import fcntl
+import json
+import os
+import signal
 import tempfile
 import threading
 import unittest
 from datetime import datetime, timedelta
 from pathlib import Path
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 import sei_bot  # noqa: F401
 import sei_tokens
@@ -54,6 +58,61 @@ class AnalisesExtrasTests(unittest.TestCase):
         self.trocar(AN, "dentro_da_rotina", return_value=True)
         self.trocar(AN, "fim_da_noite", return_value=datetime.now() + timedelta(hours=5))
         self.analisar = self.trocar(AN, "analisar_processo_agora", return_value=(True, ""))
+
+    def test_manutencao_e_retrato_com_as_vagas_novas(self):
+        self.rotina["em_curso"] = False
+        estado = N.BASE / "estado"
+        estado.mkdir()
+        caminho = estado / "_manutencao.lock"
+        caminho.write_text(f"{os.getpid()} teste")
+        pedido, minuta = N.pedidos_extras[0], N.minutas_extras[0]
+        try:
+            with caminho.open() as arq:
+                fcntl.flock(arq, fcntl.LOCK_EX)
+                for vaga, campo in ((pedido, "pedidos"), (minuta, "minutas")):
+                    vaga._nome = "em andamento"
+                    RT.gravar_execucao()
+                    self.assertTrue(json.loads(RT.arq_execucao().read_text())[campo])
+                    RT._reservar_manutencao(estado)
+                    self.assertEqual(json.loads((estado / "_manutencao.json").read_text()),
+                                     {"senha": "teste", "livre": False})
+                    vaga.liberar()
+        finally:
+            pedido.liberar()
+            minuta.liberar()
+
+    def test_reinicio_espera_minuta_entre_chamadas_e_aceita_retrato_antigo(self):
+        from ferramentas import reiniciar
+
+        retrato = N.BASE / "execucao.json"
+        estados = [{"minutas": True}, {"minutas": True}, {}, {}, {}]
+        vistos = []
+
+        def dormir(_):
+            estado = estados[len(vistos)]
+            vistos.append(estado)
+            retrato.write_text(json.dumps({"pedidos": False, "chamadas_ia": 0, **estado}))
+            os.utime(retrato, ns=(len(vistos), len(vistos)))
+
+        self.assertTrue(reiniciar.esperar(retrato, 10, dormir=dormir, agora=lambda: len(vistos)))
+        self.assertEqual(vistos, estados)
+
+    def test_situacao_e_parar_incluem_as_vagas_novas(self):
+        self.rotina["em_curso"] = False
+        vagas = (*N.pedidos_extras, *N.minutas_extras)
+        for i, vaga in enumerate(vagas):
+            vaga._nome = f"trabalho {i}"
+            vaga.proc = Mock()
+            self.addCleanup(vaga.liberar)
+        with (patch.object(RT.CM, "pausar_fundo"), patch.object(RT, "parar_recuperacao"),
+              patch.object(RT, "parar_rotina"), patch.object(RT, "interromper_fundo"),
+              patch.object(N, "enviar")):
+            self.assertEqual({detalhe for _, detalhe, _ in RT.CM.trabalhos_ativos().values()},
+                             {vaga.nome for vaga in vagas})
+            RT.CM.cmd_parar("")
+        for vaga in vagas:
+            self.assertTrue(vaga.parar)
+            vaga.proc.send_signal.assert_called_once_with(signal.SIGINT)
 
     def test_de_dia_deixa_uma_vaga_para_as_pessoas(self):
         self.rotina["em_curso"] = False
@@ -440,6 +499,18 @@ class AnalisesExtrasTests(unittest.TestCase):
             with N.vez_do_claude(lambda: False, aguardar=False) as repetida:
                 self.assertFalse(repetida)
 
+    def test_reinicio_acaba_a_minuta_e_o_pedido_que_ja_comecaram(self):
+        minuta, pedido = N.minutas_extras[0], N.pedidos_extras[0]
+        for vaga in (minuta, pedido):
+            vaga._nome = "em andamento"
+            self.addCleanup(vaga.liberar)
+        with patch.object(N, "reinicio_pedido", return_value=True):
+            for vaga in (minuta, pedido):
+                with N.usar_tarefa(vaga), N.vez_do_claude(lambda: False, aguardar=False) as livre:
+                    self.assertTrue(livre)
+            with N.usar_tarefa(N.analises_extras[0]), N.vez_do_claude(lambda: False, aguardar=False) as livre:
+                self.assertFalse(livre)
+
     def test_extra_nao_divide_conta_nem_usa_gemini(self):
         cfg = catalogo.PADRAO
         ofertas = [("conta1", "opus"), ("conta2", "opus"), ("agy", "hydrogen")]
@@ -455,9 +526,12 @@ class AnalisesExtrasTests(unittest.TestCase):
             return [c for c, _, _ in piloto._ofertas_candidatas(cfg, "minuciosa", {}, None, datetime.now(), grupo,
                                                                 {"conta1", "conta2", "agy"})]
         self.assertEqual(["conta1", "conta2", "agy"], contas())
-        with N.usar_tarefa(N.analises_extras[0]):
-            self.assertEqual(["conta2"], contas())
-            self.assertEqual([], contas(("x", "conta1", None)))   # ao repetir, a conta já é de outra análise
+        for vaga in (N.analises_extras[0], N.minutas_extras[0]):
+            with N.usar_tarefa(vaga):
+                self.assertEqual(["conta2"], contas())
+                self.assertEqual([], contas(("x", "conta1", None)))
+        with N.usar_tarefa(N.pedidos_extras[0]), patch.dict(piloto._POR_IDENT, g={"conta": "agy"}):
+            self.assertEqual(["conta1", "conta2"], contas())
 
     def test_pedido_da_pessoa_vai_para_outra_conta_e_so_divide_sem_opcao(self):
         self.trocar(piloto, "_POR_IDENT", {"i": {"conta": "conta1", "chave_cota": ("claude", "conta1", None),
@@ -485,8 +559,11 @@ class RotuloAutomaticoTests(unittest.TestCase):
         from jasei import cota_claude as Q
         with patch.dict(RT.ROTINA, em_curso=False), patch.object(Q.US, "nome_de", return_value="administrador"):
             self.assertEqual("PEDIDO DE ADMINISTRADOR", Q._contexto_chamada("minuciosa", N.CHAT_ID))
-            with N.usar_tarefa(N.analises_extras[0]):
-                self.assertEqual("AUTOMÁTICA", Q._contexto_chamada("minuciosa", N.CHAT_ID))
+            for vaga in (N.analises_extras[0], N.minutas_extras[0]):
+                with N.usar_tarefa(vaga):
+                    self.assertEqual("AUTOMÁTICA", Q._contexto_chamada("redacao", N.CHAT_ID))
+            with N.usar_tarefa(N.pedidos_extras[0]), patch.dict(RT.ROTINA, em_curso=True):
+                self.assertEqual("PEDIDO DE ADMINISTRADOR", Q._contexto_chamada("redacao", N.CHAT_ID))
 
 
 class NomeDasContasTests(unittest.TestCase):

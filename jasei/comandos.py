@@ -1492,7 +1492,9 @@ def linhas_atividades(agora):
         registradas = list(N.ATIVIDADES.values())
     for rotulo, ini in registradas:
         linhas.append(f"{rotulo} · há {N.duracao(time.time() - ini)}")
-    conhecidos = {getattr(p, "pid", None) for p in (N.tarefa.proc, N.analise_da_fila.proc, *(v.proc for v in N.analises_extras), RT.FUNDO.get("proc"), RT.MINUC.get("proc"), D.DOM.get("proc")) if p}
+    vagas = (N.tarefa, N.analise_da_fila, *N.vagas_automaticas(), *N.pedidos_extras)
+    conhecidos = {getattr(p, "pid", None) for p in (
+        *(v.proc for v in vagas), RT.FUNDO.get("proc"), RT.MINUC.get("proc"), D.DOM.get("proc")) if p}
     for pid, rotulo, seg in processos_do_robo():
         if pid not in conhecidos:
             linhas.append(f"{rotulo} · há {N.duracao(seg)}")
@@ -1510,7 +1512,9 @@ def trabalhos_ativos():
     contas = {id(item.get("vaga")): AN.CC.nome(item["conta"]) for item in list(AN.piloto._POR_IDENT.values())}
     for chave, rotulo, tarefa in (("t", "Tarefa", N.tarefa), ("f", "Anál. fila", N.analise_da_fila),
                                   ("a", "Anál. fundo", N.analise_de_fundo),
-                                  *((f"x{i}", f"Análise {i}", v) for i, v in enumerate(N.analises_extras, 1))):
+                                  *((f"x{i}", f"Análise {i}", v) for i, v in enumerate(N.analises_extras, 1)),
+                                  *((f"m{i}", f"Minuta {i}", v) for i, v in enumerate(N.minutas_extras, 1)),
+                                  *((f"p{i}", f"Pedido {i}", v) for i, v in enumerate(N.pedidos_extras, 1))):
         if tarefa is not N.tarefa:
             rotulo = contas.get(id(tarefa), rotulo)   # 24/12/2026 (dono): a conta que trabalha dá nome à análise
         with tarefa.trava:
@@ -1522,7 +1526,8 @@ def trabalhos_ativos():
             if painel and N.PAINEIS.get(painel.id) is not painel:
                 painel = None
             identificador = painel.id if painel else f"{chave}{inicio!r}"
-            trabalhos[identificador] = (rotulo, tarefa.nome,
+            detalhe = tarefa.pedido.rotulo if tarefa in N.pedidos_extras and tarefa.pedido else tarefa.nome
+            trabalhos[identificador] = (rotulo, detalhe,
                                         functools.partial(tarefa.interromper, local=True, painel=painel, inicio=inicio))
     with RT.FUNDO_ESTADO:
         if (numero := RT.FUNDO.get("atual")) and not RT.FUNDO.get("parado"):
@@ -1780,7 +1785,7 @@ def cmd_parar(_):
     parados = ["a recuperação da noite"] if RT.parar_recuperacao() else []
     if RT.parar_rotina():
         parados.append("a rotina da noite")
-    for tarefa in (N.tarefa, N.analise_da_fila, N.analise_de_fundo, *N.analises_extras):
+    for tarefa in (N.tarefa, N.analise_da_fila, *N.vagas_automaticas(), *N.pedidos_extras):
         if nome := tarefa.interromper():
             parados.append(f"a tarefa “{nome}”")
     if RT.MINUC["ativa"]:
@@ -1912,10 +1917,7 @@ def finalizar_tudo():
     for menu in (RT.RETOMADA, RT.RECUPERACAO):
         if menu.get("msg"):
             trocar_botoes(menu["msg"], {"inline_keyboard": []})
-    N.tarefa.interromper(signal.SIGKILL)
-    N.analise_da_fila.interromper(signal.SIGKILL)
-    N.analise_de_fundo.interromper(signal.SIGKILL)
-    for vaga in N.analises_extras:
+    for vaga in (N.tarefa, N.analise_da_fila, *N.vagas_automaticas(), *N.pedidos_extras):
         vaga.interromper(signal.SIGKILL)
     RT.MINUC["parar"] = True
     D.DOM["parar"] = True

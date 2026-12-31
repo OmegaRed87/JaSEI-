@@ -126,7 +126,7 @@ def _conferir(digitos, numero, pasta, pontos):
             return conclusao
     finally:
         with PG.TRAVA_BASE:
-            PG.BASES["em_uso"].discard(cwd)
+            PG._soltar_base(cwd)
             PG.BASES["perguntas"] -= 1
 
 

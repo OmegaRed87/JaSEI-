@@ -451,7 +451,7 @@ def _redigir_peca_pacote(digitos, pac, em_redacao):
     RD.processar_minuta(m["id"], f"Peça {ordem} de {total}: {rotulo_peca(peca)[:40]}", depois=depois)
 
 
-@FP.pesado("pré-parecer", processo=lambda digitos, modalidade="": digitos, botao="lq:")
+@FP.pesado("pré-parecer", processo=lambda digitos, modalidade="": digitos, botao="lq:", paralelo=True)
 def pre_parecer(digitos, modalidade=""):
     """🔎 Confere a instrução (e as minutas do pacote, se houver) contra o checklist da modalidade e o banco de
     exigências (.claude/commands/pre-parecer.md) e mostra o que falta."""
@@ -483,9 +483,9 @@ def pre_parecer(digitos, modalidade=""):
             painel.concluir("Pré-parecer pronto: o resultado está na mensagem abaixo.")
             N.enviar(mensagem, html=True)
         finally:
-            N.tarefa.liberar()
+            N.tarefa_atual().liberar()
 
-    if not N.tarefa.ocupar("pré-parecer", painel):
+    if not N.tarefa_atual().ocupar("pré-parecer", painel):
         return
     N.em_thread(alvo, _entregar_tarefa=True)
 

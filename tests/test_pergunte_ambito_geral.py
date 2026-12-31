@@ -7,6 +7,7 @@ from contextlib import ExitStack
 from pathlib import Path
 from unittest.mock import patch
 
+import sei_afastamentos
 import sei_bot
 import sei_unidades as U
 
@@ -33,6 +34,8 @@ class PergunteAmbitoGeral(unittest.TestCase):
                          "127": {"nivel": "observador"}}
         self.gravar_usuarios()
         for ajuste in (patch.object(U, "BASE", self.base), patch.object(N, "BASE", self.base),
+                       patch.object(sei_afastamentos, "ARQ", self.base / "estado" / "_afastamentos.json"),
+                       patch.object(N, "api", side_effect=AssertionError("Telegram em teste")),
                        patch.object(US, "ARQ_USUARIOS", self.cadastro), patch.object(N, "CHAT_ID", 999),
                        patch.dict(vars(N.ATUAL), chat=123)):
             contexto.enter_context(ajuste)
@@ -551,6 +554,7 @@ class PergunteAmbitoGeral(unittest.TestCase):
 
         fila = sei_bot.FP
         with (patch.object(N, "tarefa", N.Tarefa()), patch.dict(N.KILL, ativo=False),
+              patch.object(sei_bot.RT, "_memoria_livre_mb", return_value=0),
               patch.object(PG, "_pergunta_bloqueada", return_value=False),
               patch.object(PG.AN, "achar_claude", return_value="claude"),
               patch.object(PG, "_responder_ja_sei", side_effect=responder),

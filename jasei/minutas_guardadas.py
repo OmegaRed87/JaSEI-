@@ -17,6 +17,8 @@ CAIXAS = ("DIRPPO", "GEREST", "GERCON", "GERAAM")
 _ADIADAS = {}
 _FILA = {"ate": 0.0, "itens": []}          # montar a fila relê as quatro caixas: uma vez por hora basta
 _TRAVA = threading.Lock()
+_TRAVA_FILA = threading.Lock()
+_EM_CURSO = set()
 
 
 class SemResposta(ValueError):
@@ -108,9 +110,15 @@ def _ordem(reg, a, eu, prazos):
 
 def _alvo():
     """Próximo da fila: (caixa, número), ou None quando a fila recém-montada está vazia."""
-    if not _FILA["itens"] or time.time() > _FILA["ate"]:
-        _FILA.update(itens=_montar_fila(), ate=time.time() + 3600)
-    return _FILA["itens"].pop(0) if _FILA["itens"] else None
+    with _TRAVA_FILA:
+        if not _FILA["itens"] or time.time() > _FILA["ate"]:
+            _FILA.update(itens=_montar_fila(), ate=time.time() + 3600)
+        while _FILA["itens"]:
+            alvo = _FILA["itens"].pop(0)
+            digitos = so_digitos(alvo[1])
+            if digitos not in _EM_CURSO and _ADIADAS.get(alvo, 0) <= time.time():
+                _EM_CURSO.add(digitos)
+                return alvo
 
 
 def _montar_fila():
@@ -127,7 +135,7 @@ def _montar_fila():
                     numero = reg["numero"]
                     pasta = AN.pasta_em_caixa(numero) or pasta        # a mesma que a redação vai ler
                     a = r.ler_analise_publica(pasta / "analise.json")
-                    if _ADIADAS.get((sigla, numero), 0) > time.time():
+                    if so_digitos(numero) in _EM_CURSO or _ADIADAS.get((sigla, numero), 0) > time.time():
                         continue
                     if elegivel(pasta, reg, a):
                         fila.append((_ordem(reg, a, eu, prazos), sigla, numero))
@@ -181,6 +189,28 @@ def _conferir(m, caso, pasta, painel):
     except Exception as erro:
         N.evento("minuta_guardada", processo=numero, resultado="não conferida", erro=type(erro).__name__)
     return resultado
+
+
+def _conferir_com_espera(m, caso, pasta, painel):
+    c = _conferir(m, caso, pasta, painel)
+    if not c.get("sem_capacidade") or painel is not None or N.tarefa_atual() not in (N.analise_de_fundo, *N.minutas_extras):
+        return c
+    limite = time.monotonic() + 20 * 60
+    while c.get("sem_capacidade") and time.monotonic() < limite:
+        proxima = min(time.monotonic() + 30, limite)
+        while True:
+            if N.tarefa_interrompida():
+                raise InterruptedError
+            if _pausada():
+                return c
+            falta = proxima - time.monotonic()
+            if falta <= 0:
+                break
+            time.sleep(min(falta, 1))
+        if time.monotonic() > limite:
+            break
+        c = _conferir(m, caso, pasta, painel)
+    return c
 
 
 def _problemas(c):
@@ -245,7 +275,7 @@ def _redigir(numero, pasta, painel=None):
             raise ValueError("A minuta está vazia ou o processo mudou.")
         m.pop("automatica", None)
         etapa("🔎 Conferindo a resposta…")
-        c = _conferir(m, caso, pasta, painel)
+        c = _conferir_com_espera(m, caso, pasta, painel)
         m["conferencia_guardada"] = dict(c, versao=RD.MI.versao(m))
         pontos = _problemas(c)
         if not tentativa and c["conferida"]:
@@ -286,61 +316,90 @@ def _mostrar_motivo(digitos, motivo):
              html=True, botoes={"inline_keyboard": [[N.b("📝 Produzir documento", f"px:{digitos}"), N.b("🗂️ Cartão", f"pc:{digitos}")]]})
 
 
-def _uma_minuta():
-    vaga = N.analise_de_fundo
+def _uma_minuta(vaga=None):
+    if vaga is None:
+        vaga = N.analise_de_fundo
     inicio_noite = Q.proxima(N.ROTINA_HORA, datetime.now())
-    if _pausada() or vaga.ocupada() or (inicio_noite - datetime.now()).total_seconds() < 1800:    # não atravessa as 20h
+    if _pausada() or vaga.ocupada() or (inicio_noite - datetime.now()).total_seconds() < 1800:
         return 60
-    if (espera := LI.aprender(CAIXAS)) is not None:
+    if vaga in N.minutas_extras and RT._memoria_livre_mb() < N.ANALISES_EXTRAS_MEMORIA_MB:
+        return 60
+    if vaga is N.analise_de_fundo and (espera := LI.aprender(CAIXAS)) is not None:
         return espera
     if not (alvo := _alvo()):
-        return 900                               # procurar relê as quatro caixas: nada a fazer, volta em 15 min
-    sigla, numero = alvo
-    digitos = so_digitos(numero)
-    with sei_unidades.usar(sigla), N.usar_tarefa(vaga):
-        if _pausada() or not vaga.ocupar(f"minuta de {numero}", chave_analise=(sigla, digitos)):
-            return 60
-        vaga.grupo, prazo_anterior, vaga.prazo_claude = "fundo", vaga.prazo_claude, inicio_noite.timestamp()
-        try:
-            pasta = AN.pasta_em_caixa(numero)
-            if not pasta or not elegivel(pasta, RD._evidencias_documentos(pasta), AN._ler_analise_da_pasta(pasta)):
-                return 1
-            m = _redigir(numero, pasta)
-            with _TRAVA:
-                if AN.pasta_em_caixa(numero) != pasta or _tem_minuta(RD._evidencias_documentos(pasta)):
+        return 900
+    repor, adiar = False, 0
+    try:
+        sigla, numero = alvo
+        digitos = so_digitos(numero)
+        with sei_unidades.usar(sigla), N.usar_tarefa(vaga):
+            chave = sigla, digitos
+            with FP.trava:
+                if _pausada() or not vaga.ocupar(f"minuta de {numero}", chave_analise=chave):
+                    if FP.tem_pedido_no_processo(chave):
+                        adiar = 600
+                        return 1
+                    repor = True
                     return 60
-                RD._conferir_evidencias(m)
-                m.update(guardada=True, restritos_citados=_restritos_citados(m))
-                N._gravar_json_atomico(_arquivo(digitos), m, indent=1)
-            c = m["conferencia_guardada"]
-            N.evento("minuta_guardada", processo=numero, resultado="guardada", conferida=c["conferida"])
-            if c.get("sem_capacidade"):
+            vaga.grupo, prazo_anterior, vaga.prazo_claude = "fundo", vaga.prazo_claude, inicio_noite.timestamp()
+            trava = RT.trava_processo(numero)
+            travou = trava.acquire(blocking=False)
+            try:
+                if not travou:
+                    adiar = 600
+                    return 1
+                if N.tarefa_interrompida() or N.reinicio_pedido():
+                    repor = True
+                    return 60
+                pasta = AN.pasta_em_caixa(numero)
+                if not pasta or not elegivel(pasta, RD._evidencias_documentos(pasta), AN._ler_analise_da_pasta(pasta)):
+                    return 1
+                m = _redigir(numero, pasta)
+                with _TRAVA:
+                    if AN.pasta_em_caixa(numero) != pasta or _tem_minuta(RD._evidencias_documentos(pasta)):
+                        return 60
+                    RD._conferir_evidencias(m)
+                    m.update(guardada=True, restritos_citados=_restritos_citados(m))
+                    N._gravar_json_atomico(_arquivo(digitos), m, indent=1)
+                c = m["conferencia_guardada"]
+                N.evento("minuta_guardada", processo=numero, resultado="guardada", conferida=c["conferida"])
+                if c.get("sem_capacidade"):
+                    return 600
+            except SemResposta as sem:
+                _guardar_motivo(numero, sem)
+            except (AN.EsperaIA, AN.AG.SlotIndisponivel):
+                repor = True
                 return 600
-        except SemResposta as sem:
-            _guardar_motivo(numero, sem)
-        except (AN.EsperaIA, AN.AG.SlotIndisponivel):
-            _FILA["itens"].insert(0, alvo)           # sem capacidade agora: continua o próximo da vez
-            return 600
-        except InterruptedError:
-            _FILA["itens"].insert(0, alvo)
-            return 60
-        except Exception as erro:
-            if not N.tarefa_interrompida():
-                _ADIADAS[alvo] = time.time() + 12 * 3600
-                N.evento("minuta_guardada", processo=numero, resultado="erro", erro=type(erro).__name__)
-        finally:
-            vaga.prazo_claude = prazo_anterior
-            vaga.liberar()
-    return 5
+            except InterruptedError:
+                repor = True
+                return 60
+            except Exception as erro:
+                if N.tarefa_interrompida():
+                    repor = True
+                else:
+                    adiar = 12 * 3600
+                    N.evento("minuta_guardada", processo=numero, resultado="erro", erro=type(erro).__name__)
+            finally:
+                if travou:
+                    trava.release()
+                vaga.prazo_claude = prazo_anterior
+                vaga.liberar()
+        return 5
+    finally:
+        with _TRAVA_FILA:
+            if repor:
+                _FILA["itens"].insert(0, alvo)
+            if adiar:
+                _ADIADAS[alvo] = time.time() + adiar
+            _EM_CURSO.discard(so_digitos(alvo[1]))
 
 
-def laco_minutas():
+def laco_minutas(vaga, espera=60):
     N.ATUAL.chat = N.CHAT_ID
-    espera = 60
     while True:
         time.sleep(espera)
         try:
-            espera = _uma_minuta()
+            espera = _uma_minuta(vaga)
         except Exception as erro:
             N.evento("erro", onde="laco_minutas", erro=repr(erro)[:300])
             espera = 60
@@ -381,7 +440,7 @@ def responder(digitos, msg_id=None):
     _pedir(digitos)
 
 
-@FP.pesado("redação e conferência", processo=lambda digitos: digitos, admin=True)
+@FP.pesado("redação e conferência", processo=lambda digitos: digitos, admin=True, paralelo=True)
 def _pedir(digitos):
     numero = N.modulo_resumo().formatar_numero(digitos)
     painel = N.Painel("Responder", "✍️")
@@ -409,12 +468,12 @@ def _pedir(digitos):
             painel.concluir("Não consegui preparar a resposta. Tente novamente.", "⚠️")
             return
         finally:
-            N.tarefa.liberar()
+            N.tarefa_atual().liberar()
         painel.concluir("Texto pronto. Confira abaixo.")
         RD.mostrar_minuta(m["id"])
 
     painel.atualizar(None, etapa="Lendo a análise…", forcar=True)
-    if not N.tarefa.ocupar(f"resposta de {numero}", painel):
+    if not N.tarefa_atual().ocupar(f"resposta de {numero}", painel):
         painel.concluir(N.msg_ocupado(), "⏳")
         return
     N.em_thread(alvo, _entregar_tarefa=True)

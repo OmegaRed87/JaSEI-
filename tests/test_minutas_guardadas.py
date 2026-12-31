@@ -1,5 +1,6 @@
 import json
 import sys
+import threading
 import time
 from datetime import date, datetime, timedelta
 from types import SimpleNamespace
@@ -24,6 +25,9 @@ class Guardadas(BaseF4):
         self.mock(U, "BASE", new=self.base)
         self.mock(N, "ANALISE_ATIVA", new=True)
         self.mock(N, "analise_de_fundo", new=N.Tarefa())
+        self.mock(N, "minutas_extras", new=tuple(N.Tarefa() for _ in range(2)))
+        self.mock(RT, "_memoria_livre_mb", return_value=5000)
+        self.mock(MG, "_EM_CURSO", new=set())
         self.mock(N, "chat_atual", return_value=N.CHAT_ID)
         self.mock(N, "identificacao_processo", side_effect=str)
         self.mock(N, "especificacao_processo", return_value="")
@@ -99,9 +103,63 @@ class Guardadas(BaseF4):
         m.update(status="no_sei", criado_em="2026-12-19T13:00")
         RD.gravar_minuta(m)
         self.assertTrue(MG._alvo())
+        MG._EM_CURSO.remove(DIG)
         m["criado_em"] = "2026-12-21T13:00"
         RD.gravar_minuta(m)
         self.assertIsNone(MG._alvo())
+
+    def test_tres_minutas_em_vagas_e_processos_distintos(self):
+        numeros = [NUMERO[:-1] + str((int(NUMERO[-1]) + i) % 10) for i in range(3)]
+        MG._FILA.update(ate=time.time() + 3600, itens=[("GEREST", numero) for numero in numeros])
+        vagas = (N.analise_de_fundo, *N.minutas_extras)
+        em_redacao = threading.Barrier(3, timeout=3)
+        vistos, esperas = [], []
+
+        def redigir(numero, pasta):
+            vaga = N.tarefa_atual()
+            vistos.append((numero, vaga, vaga.grupo, vaga.prazo_claude is not None))
+            em_redacao.wait()
+            return {"numero": numero, "texto": "", "conferencia_guardada": {"conferida": True}}
+
+        with (patch.object(MG.LI, "aprender", return_value=None) as aprender,
+              patch.object(MG, "_redigir", side_effect=redigir),
+              patch.object(AN, "pasta_em_caixa", return_value=self.pasta),
+              patch.object(MG, "elegivel", return_value=True),
+              patch.object(RD, "_conferir_evidencias")):
+            threads = [threading.Thread(target=lambda v=v: esperas.append(MG._uma_minuta(v))) for v in vagas]
+            for thread in threads:
+                thread.start()
+            for thread in threads:
+                thread.join(5)
+                self.assertFalse(thread.is_alive())
+        aprender.assert_called_once_with(MG.CAIXAS)
+        self.assertCountEqual([v[0] for v in vistos], numeros)
+        self.assertCountEqual([v[1:] for v in vistos], [(vaga, "fundo", True) for vaga in vagas])
+        self.assertEqual(esperas, [5, 5, 5])
+        self.assertFalse(MG._EM_CURSO)
+        self.assertTrue(all(not vaga.ocupada() for vaga in vagas))
+
+    def test_remontagem_nao_reinscreve_processo_em_curso(self):
+        self.assertEqual(MG._alvo(), ("GEREST", NUMERO))
+        self.assertIn(DIG, MG._EM_CURSO)
+        self.assertIsNone(MG._alvo())
+        MG._EM_CURSO.remove(DIG)
+        self.assertEqual(MG._alvo(), ("GEREST", NUMERO))
+
+    def test_extra_espera_conta_e_tenta_conferir_de_novo(self):
+        self.saidas = [AN.EsperaIA({"motivo": "Conta em uso"}), OK]
+        vaga = N.minutas_extras[0]
+        relogio = self.relogio_simulado()
+        with patch.object(MG, "time", relogio):
+            self.assertEqual(MG._uma_minuta(vaga), 5)
+        self.assertEqual(self.executar.call_count, 3)
+        self.assertTrue(MG._guardada(DIG, self.pasta)["conferencia_guardada"]["conferida"])
+        self.assertAlmostEqual(relogio.monotonic(), 30, delta=0.1)
+
+    def test_extra_nao_comeca_com_pouca_memoria(self):
+        RT._memoria_livre_mb.return_value = N.ANALISES_EXTRAS_MEMORIA_MB - 1
+        self.assertEqual(MG._uma_minuta(N.minutas_extras[0]), 60)
+        self.executar.assert_not_called()
 
     def test_ordem(self):
         def dia(n):
@@ -152,8 +210,13 @@ class Guardadas(BaseF4):
             self.assertIsNone(MG._guardada(DIG, self.pasta))
 
     def test_pausa_no_meio_nao_joga_fora_a_redacao(self):
-        with patch.object(MG, "_pausada", side_effect=[False, False] + [True] * 9):
-            self.assertEqual(MG._uma_minuta(), 5)
+        self.saidas = [AN.EsperaIA({"motivo": "Conta em uso"})]
+        relogio = self.relogio_simulado()
+        with (patch.object(MG, "time", relogio),
+              patch.object(MG, "_pausada", side_effect=lambda: relogio.monotonic() >= 10)):
+            self.assertEqual(MG._uma_minuta(), 600)
+        self.assertAlmostEqual(relogio.monotonic(), 10, delta=0.1)
+        self.assertEqual(self.executar.call_count, 2)
         self.assertTrue(MG._arquivo(DIG).exists())
 
     def test_nao_comeca_perto_da_rotina_e_devolve_o_prazo(self):
@@ -303,11 +366,67 @@ class Guardadas(BaseF4):
             self.assertEqual(MG._uma_minuta(), 60)
         self.executar.assert_not_called()
 
-    def test_sem_outra_conta(self):
+    def relogio_simulado(self):
+        segundos = 0
+        inicio = time.time()
+
+        def avancar(espera):
+            nonlocal segundos
+            segundos += espera
+
+        return SimpleNamespace(monotonic=lambda: segundos, time=lambda: inicio + segundos, sleep=avancar)
+
+    def test_falta_persistente_espera_vinte_minutos_nas_tres_vagas(self):
         MG.catalogo.ler_piloto.return_value = {"contas": {"codex": {}}}
-        self.assertEqual(MG._uma_minuta(), 600)
-        self.assertEqual(MG.linha_conferencia(MG._guardada(DIG, self.pasta)), "🔎 Não conferida")
-        self.assertEqual(self.executar.call_count, 1)
+        conferir = MG._conferir
+        arq = MG._arquivo(DIG)
+        for vaga in (N.analise_de_fundo, *N.minutas_extras):
+            with self.subTest(vaga=vaga):
+                relogio = self.relogio_simulado()
+                tentativas = []
+                MG._FILA.update(ate=relogio.time() + 3600, itens=[("GEREST", NUMERO)])
+
+                def registrar(*args):
+                    self.assertFalse(arq.exists())
+                    tentativas.append(relogio.monotonic())
+                    return conferir(*args)
+
+                with patch.object(MG, "time", relogio), patch.object(MG, "_conferir", side_effect=registrar):
+                    self.assertEqual(MG._uma_minuta(vaga), 600)
+                self.assertEqual(tentativas, list(range(0, 1201, 30)))
+                self.assertEqual(MG.linha_conferencia(MG._guardada(DIG, self.pasta)), "🔎 Não conferida")
+                arq.unlink()
+        self.assertEqual(self.executar.call_count, 3)
+        relogio = self.relogio_simulado()
+        with patch.object(MG, "time", relogio), N.usar_tarefa(N.pedidos_extras[0]):
+            m = MG._redigir(NUMERO, self.pasta, self.painel)
+        self.assertEqual(relogio.monotonic(), 0)
+        self.assertEqual(MG.linha_conferencia(m), "🔎 Não conferida")
+
+    def test_trava_ou_pedido_adia_processo_e_deixa_o_proximo_na_vez(self):
+        outro = NUMERO[:-1] + str((int(NUMERO[-1]) + 1) % 10)
+        alvos = [("GEREST", NUMERO), ("GEREST", outro)]
+        vaga = N.minutas_extras[0]
+        pedido = MG.FP.Pedido(1, "GEREST", "pedido", None, ("pedido",), (DIG,), None, "servidor")
+        for motivo in ("trava", "pedido"):
+            with self.subTest(motivo=motivo):
+                MG._FILA.update(ate=time.time() + 3600, itens=alvos[:])
+                relogio = self.relogio_simulado()
+                if motivo == "trava":
+                    contexto = RT.trava_processo(NUMERO)
+                else:
+                    contexto = patch.dict(MG.FP.reservas_extras, {N.pedidos_extras[0]: pedido})
+                with contexto, patch.object(MG, "time", relogio):
+                    self.assertEqual(MG._uma_minuta(vaga), 1)
+                    self.assertEqual(MG._ADIADAS.pop(alvos[0]), relogio.time() + 600)
+                self.assertFalse(vaga.ocupada())
+                with (patch.object(AN, "pasta_em_caixa", return_value=self.pasta),
+                      patch.object(MG, "elegivel", return_value=True),
+                      patch.object(MG, "_redigir", side_effect=InterruptedError) as redigir):
+                    self.assertEqual(MG._uma_minuta(vaga), 60)
+                    redigir.assert_called_once_with(outro, self.pasta)
+                self.assertFalse(MG._EM_CURSO)
+        self.executar.assert_not_called()
 
     def test_executor_recebe_perfil_e_usa_vaga_de_fundo(self):
         chamadas = []

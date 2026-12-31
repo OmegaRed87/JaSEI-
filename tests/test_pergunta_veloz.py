@@ -53,6 +53,18 @@ class PerguntaVeloz(unittest.TestCase):
         regras = cmd[cmd.index("--disallowedTools") + 1]
         self.assertIn(str(cwd1).lstrip("/"), regras)            # a pasta antiga (se sobrou) fica bloqueada
 
+    def test_base_compartilhada_fica_em_uso_ate_a_ultima_pergunta(self):
+        self.processo("GEREST", ABERTO)
+        with patch.dict(PG.BASES, em_uso={}):
+            *_, base1 = self.preparar()
+            *_, base2 = self.preparar()
+            self.assertEqual(base1, base2)
+            with PG.TRAVA_BASE:
+                PG._soltar_base(base1)
+                self.assertIn(base2, PG.BASES["em_uso"])
+                PG._soltar_base(base2)
+                self.assertNotIn(base2, PG.BASES["em_uso"])
+
     def test_perfis_diferentes_nao_dividem_pasta(self):
         self.processo("GEREST", ABERTO)
         *_, gerest = self.preparar(chat=125)

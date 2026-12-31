@@ -258,7 +258,7 @@ def _documento_avulso(pasta, numero, ordem, painel, *, decisao):
     N._gravar_json_atomico(arq, analise)
 
 
-@FP.pesado("análise de documento", processo=lambda digitos, ordem: digitos, botao="da:")
+@FP.pesado("análise de documento", processo=lambda digitos, ordem: digitos, botao="da:", paralelo=True)
 def analisar_documento(digitos, ordem):
     """Analisa o documento da ordem solicitada e atualiza o cartão."""
     if not US.pode_ver_processo(N.chat_atual(), digitos):
@@ -291,9 +291,9 @@ def analisar_documento(digitos, ordem):
                 detalhe = "Não consegui analisar o documento. Atualize o processo no SEI e tente de novo."
             painel.concluir(detalhe, "⚠️")
         finally:
-            N.tarefa.liberar()
+            N.tarefa_atual().liberar()
 
-    if not N.tarefa.ocupar(f"análise do documento {ordem}", painel):
+    if not N.tarefa_atual().ocupar(f"análise do documento {ordem}", painel):
         # 2026-12-05.10 (dono): encerra o painel sem vaga.
         painel.concluir(N.msg_ocupado(), "⏳")
         return

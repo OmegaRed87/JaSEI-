@@ -4077,7 +4077,11 @@ def _executar_lote(tipo, argumento, alvos, painel, pode_continuar, *, somente_gr
                 if coleta.exists() and tem_analise(pasta) and analise.stat().st_mtime_ns >= coleta.stat().st_mtime_ns:
                     continue
             if N.em_paralelo():
-                tarefa.chave_analise = RT._chave_processo(numero)
+                chave = RT._chave_processo(numero)
+                with FP.trava, tarefa.trava:
+                    if tarefa in N.vagas_automaticas() and FP.tem_pedido_no_processo(chave):
+                        continue
+                    tarefa.chave_analise = chave
             if tipo == "triagem":
                 with RT.trava_processo(numero):
                     if tem_analise(pasta) or not _pode_analisar_automaticamente(numero, pasta):

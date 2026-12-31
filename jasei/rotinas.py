@@ -1451,7 +1451,8 @@ def minuciosa_de_fundo(numero, origem="fundo"):
     precisa dela. Devolve "ok", "limite", "pulado" ou "erro"."""
     vaga = N.analise_de_fundo
     if not FP.aguardar_vaga(vaga, "análise detalhada automática",
-                            lambda: N.KILL["ativo"] or (origem == "continua" and MINUC["parar"])):
+                            lambda: N.KILL["ativo"] or (origem == "continua" and MINUC["parar"]),
+                            chave_analise=_chave_processo(numero)):
         return "parado"
     try:
         if origem == "fundo":
@@ -1482,7 +1483,9 @@ def _minuciosa_de_fundo_com_vaga(numero, origem):
         if (estado == "esgotada" or not atual
                 or (profundidade == "minuciosa" and not (estado or reapresentado))):
             return "pulado"                       # já feita (por outra via) ou sem análise base
-        FUNDO["chave"] = _chave_processo(numero)
+        vaga = N.tarefa_atual()
+        with vaga.trava:
+            FUNDO["chave"] = _chave_processo(numero)
         try:
             while True:
                 res = _minuciosa_de_fundo(r, numero, origem, pasta)
@@ -1494,7 +1497,8 @@ def _minuciosa_de_fundo_com_vaga(numero, origem):
                         return "pulado"
                     return "parado"               # a queda conta como parada, não como falha
         finally:
-            FUNDO["chave"] = None
+            with vaga.trava:
+                FUNDO["chave"] = None
 
 
 def _minuciosa_de_fundo(_r, numero, origem, pasta):
@@ -1943,8 +1947,7 @@ def _alvo_extra():
     O terceiro campo é a inscrição da geral, a tupla da saída ou None na detalhada."""
     with _ALVO_EXTRA_TRAVA:
         agora = time.time()
-        varrendo = re.match(r"\[([^\]]+)\] varredura", N.tarefa.nome)
-        varrendo = varrendo[1] if varrendo and CM.varredura_rodando() else ""
+        varrendo = FP._unidade_em_varredura()
         # 25/12/2026: com um desenho em preparo, outra detalhada só ficaria na espera dele; a geral não usa desenho
         if ROTINA.get("em_curso") and AN.PREPARO_PARALELO.locked() and (geral := _geral_para_extra(varrendo, agora)):
             return geral
@@ -3958,7 +3961,11 @@ def gravar_execucao():
             "rotina": ROTINA.get("etapa", "") if ROTINA.get("em_curso") else "",
             "recuperacao": ROTINA.get("recuperacao_em_curso", ""),
             "chamadas_ia": len(N.CHAMADAS_IA),
-            "pedidos": bool(AN.AS.RECEBENDO or FP.pendentes or FP.reserva or (N.tarefa.ocupada() and N.tarefa.grupo is None)),
+            "pedidos": bool(AN.AS.RECEBENDO or FP.pendentes or FP.reserva or FP.reservas_extras
+                            or any(vaga.ocupada() for vaga in N.pedidos_extras)
+                            or (N.tarefa.ocupada() and N.tarefa.grupo is None)),
+            "minutas": any(vaga.ocupada() for vaga in N.minutas_extras)
+            or (N.analise_de_fundo.ocupada() and N.analise_de_fundo.grupo == "fundo"),
             "continua": bool(MINUC.get("ativa")) and not MINUC.get("parar")})
     except Exception:
         pass
@@ -3978,7 +3985,9 @@ def _reservar_manutencao(estado):
         if len(partes) != 2 or partes[0] != str(os.getpid()):
             return
         with FP.trava, N.tarefa.trava, N.analise_da_fila.trava, N.analise_de_fundo.trava:
-            livre = (FP._livre() and not any(vaga.ocupada() for vaga in (N.analise_de_fundo, *N.analises_extras)) and not FP.pendentes and not ROTINA.get("em_curso")
+            livre = (FP._livre() and not FP.reservas_extras and not FP.pendentes
+                     and not any(vaga.ocupada() for vaga in (*N.vagas_automaticas(), *N.pedidos_extras))
+                     and not ROTINA.get("em_curso")
                      and not ROTINA.get("recuperacao_em_curso") and not MINUC.get("ativa"))
             N._gravar_json_atomico(estado / "_manutencao.json", {"senha": partes[1], "livre": livre})
             if livre:

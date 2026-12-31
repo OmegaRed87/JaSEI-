@@ -17,7 +17,7 @@ LIVRES = 3                               # retratos seguidos sem trabalho: dá t
 
 
 def esperar(retrato, limite, dormir=time.sleep, agora=time.time):
-    """True quando LIVRES retratos novos seguidos não têm chamada de IA nem pedido de pessoa."""
+    """True quando LIVRES retratos novos seguidos não têm chamada de IA, minuta nem pedido de pessoa."""
     livres, visto, mostrado = 0, retrato.stat().st_mtime_ns if retrato.exists() else None, None
     while agora() < limite:
         dormir(2)
@@ -34,7 +34,7 @@ def esperar(retrato, limite, dormir=time.sleep, agora=time.time):
             mostrado = chamadas, pedidos
             print(f"{time.strftime('%H:%M:%S')} análises terminando: {chamadas}; pedido de pessoa: {'sim' if pedidos else 'não'}",
                   flush=True)
-        livres = 0 if chamadas or pedidos else livres + 1
+        livres = 0 if chamadas or pedidos or dados.get("minutas") else livres + 1
         if livres >= LIVRES:
             return True
     return False

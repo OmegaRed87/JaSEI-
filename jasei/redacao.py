@@ -390,7 +390,7 @@ def redacao_em_andamento(mid):
 
 
 @FP.pesado("redação de minuta", identidade=lambda mid, *args, **kwargs: mid,
-           processo=lambda mid, *args, **kwargs: (ler_minuta(mid) or {}).get("numero", ""), botao="px:")
+           processo=lambda mid, *args, **kwargs: (ler_minuta(mid) or {}).get("numero", ""), botao="px:", paralelo=True)
 def processar_minuta(mid, titulo, depois=None):
     """Usa a IA disponível para redigir, revisar ou ajustar a minuta. depois(mid): o que fazer com o texto
     pronto (padrão: mostrar a minuta)."""
@@ -420,6 +420,7 @@ def processar_minuta(mid, titulo, depois=None):
                 self.arq.unlink(missing_ok=True)
 
     def alvo():
+        vaga = N.tarefa_atual()
         try:
             with RT.trava_processo(m["numero"]), _SaidaMinuta(arq_minuta) as vigente:
                 anterior = ler_minuta(mid)
@@ -467,9 +468,9 @@ def processar_minuta(mid, titulo, depois=None):
                 enviar_justificativas(mid)
         finally:
             _REDACOES_AGENDADAS.discard(arq_minuta)
-            N.tarefa.liberar()
+            vaga.liberar()
 
-    if not N.tarefa.ocupar(titulo.lower(), painel):
+    if not N.tarefa_atual().ocupar(titulo.lower(), painel):
         # 2026-12-05.11 (dono): fecha a barra que já foi enviada.
         if painel.msg:
             painel.concluir(N.msg_ocupado(), "⏳")

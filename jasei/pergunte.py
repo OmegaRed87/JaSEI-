@@ -117,11 +117,11 @@ def _pergunta_bloqueada():
 
 
 @FP.pesado("pergunta ao Já SEI!", identidade=lambda pergunta: " ".join(pergunta.split()),
-           processo=lambda pergunta: pergunta, comando="/pergunta")
+           processo=lambda pergunta: pergunta, comando="/pergunta", paralelo=True)
 def responder_ja_sei(pergunta):
     if _pergunta_bloqueada() or US.nivel_de(N.chat_atual()) in (None, "suspenso"):
         return
-    if not N.tarefa.ocupar("pergunta ao Já SEI!"):
+    if not N.tarefa_atual().ocupar("pergunta ao Já SEI!"):
         return
 
     def alvo():
@@ -131,7 +131,7 @@ def responder_ja_sei(pergunta):
             N.evento("erro", onde="pergunta", erro=repr(erro)[:300])
             N.enviar("⚠️ Não consegui responder. Faça a pergunta de novo.")
         finally:
-            N.tarefa.liberar()
+            N.tarefa_atual().liberar()
 
     N.em_thread(alvo, _entregar_tarefa=True)
 
@@ -251,7 +251,7 @@ def _preparar_caixa(destino, atuais, ocultos, *, incluir_analises=True):
 
 
 BASE_VALIDADE_S = 45 * 60     # pasta pré-montada: no máximo 45 min (análises novas entram na próxima; o aquecimento refaz)
-BASES = {"em_uso": set(), "perguntas": 0}      # perguntas em andamento: o aquecimento não monta nada no meio
+BASES = {"em_uso": {}, "perguntas": 0}      # perguntas em andamento: o aquecimento não monta nada no meio
 TRAVA_BASE = threading.Lock()
 
 
@@ -304,9 +304,18 @@ def _base_pronta(chat, raiz_consulta, usar=True, *, selecionar=None, incluir_ana
                 shutil.rmtree(obra, ignore_errors=True)
                 raise
         if usar:                                 # marcada sob a trava: a limpeza do aquecimento nunca a apaga
-            BASES["em_uso"].add(base)
+            BASES["em_uso"][base] = BASES["em_uso"].get(base, 0) + 1
         _limpar_bases(raiz_consulta, manter=base)
     return base, {sigla: base / sigla for sigla in siglas}, atuais, ocultos
+
+
+def _soltar_base(base):
+    """Cada consulta solta só o seu uso, com TRAVA_BASE."""
+    usos = BASES["em_uso"].get(base, 0)
+    if usos > 1:
+        BASES["em_uso"][base] = usos - 1
+    else:
+        BASES["em_uso"].pop(base, None)
 
 
 def _limpar_bases(raiz_consulta, manter):
@@ -568,7 +577,8 @@ def rodar_leitura(cmd: list[str], cwd: Path, msg, cabecalho: str, ocultos: set[s
             parciais = _suporta_parciais()
             if parciais:
                 cmd.append("--include-partial-messages")
-            with N.tarefa.trava:
+            vaga = N.tarefa_atual()
+            with vaga.trava:
                 if N.tarefa_interrompida():
                     resultado["interrupcao"] = "antes_de_rodar"
                     return resultado
@@ -576,7 +586,7 @@ def rodar_leitura(cmd: list[str], cwd: Path, msg, cabecalho: str, ocultos: set[s
                     resultado["acesso_revogado"] = True
                     return resultado
                 piloto.preparar_tentativa(decisao_piloto)
-                proc = N.tarefa.proc = subprocess.Popen(
+                proc = vaga.proc = subprocess.Popen(
                     cmd, cwd=cwd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
                     env=AN.ambiente_claude(), start_new_session=True)
             piloto.iniciar(decisao_piloto)
@@ -739,7 +749,7 @@ def _responder_ja_sei(pergunta):
         resultado = {"resposta": "", "codigo": None, "bruto": repr(e), "custo": None}
     finally:
         with TRAVA_BASE:
-            BASES["em_uso"].discard(pasta_pergunta)
+            _soltar_base(pasta_pergunta)
             BASES["perguntas"] -= 1
         if temporaria is not None:
             temporaria.cleanup()

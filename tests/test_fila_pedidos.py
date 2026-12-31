@@ -1,4 +1,5 @@
 import json
+import signal
 import tempfile
 import threading
 import unittest
@@ -20,6 +21,9 @@ class FilaPedidosTests(unittest.TestCase):
         self.enterContext(patch.object(N, "tarefa", N.Tarefa()))
         self.enterContext(patch.object(N, "analise_da_fila", N.Tarefa()))
         self.enterContext(patch.object(N, "analise_de_fundo", N.Tarefa()))
+        self.enterContext(patch.object(N, "pedidos_extras", tuple(N.Tarefa() for _ in range(2))))
+        self.enterContext(patch.object(N, "minutas_extras", tuple(N.Tarefa() for _ in range(2))))
+        self.memoria = self.enterContext(patch.object(B.RT, "_memoria_livre_mb", return_value=0))
         self.enterContext(patch.object(N, "ATUAL", threading.local()))
         self.enterContext(patch.object(N, "CHAT_ID", 900))
         self.enterContext(patch.dict(N.KILL, ativo=False))
@@ -123,6 +127,245 @@ class FilaPedidosTests(unittest.TestCase):
         self.assertIn("📋 Você já tem 3 pedidos na fila. Aguarde ou cancele um deles.", self.mensagens(1))
         self.assertIn("📋 Pedido já na fila · 2º lugar\nanálise 1\nAviso quando começar.", self.mensagens(1))
 
+    def test_admin_ve_andamento_e_fila_com_html_e_botoes(self):
+        N.tarefa.ocupar("processo <reservado>")
+        US.nome_de.side_effect = lambda chat: f"Pessoa <{chat}>"
+        self.pedir(1, f"leitura & {PROCESSO}", Mock())
+        self.pedir(2, "outra leitura", Mock())
+        self.pedir(900, "meu <pedido>", Mock())
+        self.assertEqual(len(self.mensagens(900)), 3)
+        primeiro = self.mensagens(900)[0]
+        self.assertIn(f"1º · leitura &amp; {PROCESSO} · Pessoa &lt;1&gt;", primeiro)
+        aviso = self.mensagens(900)[-1]
+        self.assertTrue(aviso.startswith("📋 Pedido na fila"))
+        self.assertIn("processo &lt;reservado&gt;", aviso)
+        self.assertIn("meu &lt;pedido&gt;", aviso)
+        self.assertLess(aviso.index("1º · leitura"), aviso.index("2º · outra"))
+        self.assertLess(aviso.index("2º · outra"), aviso.index("3º · meu"))
+        opcoes = self.enviar.call_args.kwargs
+        self.assertTrue(opcoes["html"])
+        self.assertEqual(opcoes["botoes"]["inline_keyboard"],
+                         [[N.b("✖️ Cancelar", f"fp:{p.id}")] for p in FP.pendentes])
+
+        self.assertEqual(self.mensagens(2), ["📋 Pedido na fila · 2º lugar\noutra leitura\nAviso quando começar."])
+        self.assertNotIn("outra leitura", self.mensagens(1)[0])
+        self.assertNotIn("reservado", self.mensagens(1)[0])
+
+    def test_falha_no_aviso_do_admin_nao_impede_o_pedido(self):
+        def enviar(_, *, chat, **opcoes):
+            if chat == N.CHAT_ID:
+                raise OSError("falha simulada")
+            return 1
+
+        self.enviar.side_effect = enviar
+        N.tarefa.ocupar("rotina")
+        executar = Mock()
+        self.pedir(1, "análise", executar)
+        N.tarefa.liberar()
+        self.esperar_fila()
+        executar.assert_called_once()
+
+    def test_duas_vagas_e_terceiro_passa_pedido_que_espera_a_principal(self):
+        self.memoria.return_value = 5000
+        N.tarefa.ocupar("rotina")
+        comecar = threading.Barrier(3, timeout=3)
+        encerrar = [threading.Event(), threading.Event()]
+        vagas = []
+        seguintes = [Mock(), Mock()]
+        threads = []
+
+        def executar(i):
+            vaga = N.tarefa_atual()
+            self.assertTrue(vaga.ocupar(f"pedido {i}"))
+            vagas.append(vaga)
+            comecar.wait()
+            encerrar[i].wait(5)
+
+        try:
+            for i in range(2):
+                thread = threading.Thread(target=self.pedir, args=(i + 1, f"paralelo {i}", lambda i=i: executar(i)),
+                                          kwargs={"paralelo": True})
+                thread.start()
+                threads.append(thread)
+            comecar.wait()
+            self.assertCountEqual(vagas, N.pedidos_extras)
+            self.assertEqual(self.mensagens(), [])
+            self.pedir(1, "espera a principal", seguintes[0])
+            self.pedir(3, "terceiro", seguintes[1], paralelo=True,
+                       ao_sair_da_fila=(acabou := threading.Event()).set)
+            self.assertEqual([p.rotulo for p in FP.pendentes], ["espera a principal", "terceiro"])
+            encerrar[0].set()
+            self.assertTrue(acabou.wait(3))
+            seguintes[1].assert_called_once()
+            seguintes[0].assert_not_called()
+        finally:
+            for evento in encerrar:
+                evento.set()
+            for thread in threads:
+                thread.join(5)
+        N.tarefa.liberar()
+        self.esperar_fila()
+        seguintes[0].assert_called_once()
+
+    def test_mesmo_processo_espera_pedido_ativo_ou_pendente(self):
+        N.tarefa.ocupar("rotina")
+        primeiro, segundo = Mock(), Mock()
+        self.pedir(1, "primeiro", primeiro, processos=(PROCESSO,))
+        self.memoria.return_value = 5000
+        self.pedir(2, "mesmo processo", segundo, paralelo=True, processos=(PROCESSO,))
+        segundo.assert_not_called()
+        self.assertEqual(len(FP.pendentes), 2)
+        N.tarefa.liberar()
+        self.esperar_fila()
+        primeiro.assert_called_once()
+        segundo.assert_called_once()
+
+        N.tarefa.ocupar("rotina")
+        rodou = threading.Event()
+
+        def paralelo():
+            self.assertTrue(N.tarefa_atual().ocupar("paralelo sem número no nome"))
+            self.pedir(2, "mesmo processo da vaga extra", rodou.set, paralelo=True, processos=(PROCESSO,))
+            self.assertFalse(rodou.is_set())
+
+        self.pedir(1, "em andamento", paralelo, paralelo=True, processos=(PROCESSO,))
+        # O pedido também pode começar na outra extra, depois de liberado o processo.
+        self.assertTrue(rodou.wait(3))
+        self.esperar_fila()
+
+    def test_varredura_so_bloqueia_pedido_com_processo_da_mesma_unidade(self):
+        self.memoria.return_value = 5000
+        self.assertTrue(N.tarefa.ocupar("[GERCON] varredura completa da caixa"))
+        executar = Mock()
+        with patch.object(B.CM, "varredura_rodando", return_value=True) as varrendo:
+            self.pedir(1, "mesma unidade", executar, paralelo=True, processos=(PROCESSO,))
+            executar.assert_not_called()
+            self.assertEqual(len(FP.pendentes), 1)
+            self.pedir(2, "sem processo", executar, paralelo=True)
+            self.pedir(3, "outra unidade", executar, unidade="DIRPPO", paralelo=True,
+                       processos=("26180000000022",))
+            self.assertEqual(executar.call_count, 2)
+            varrendo.return_value = False
+            with FP.trava:
+                FP.trava.notify_all()
+            self.esperar_fila()
+        self.assertEqual(executar.call_count, 3)
+        self.assertTrue(N.tarefa.ocupada())
+
+    def test_automatica_recusa_processo_de_pedido_reservado_ativo_ou_pendente(self):
+        pedido = FP.Pedido(1, "GERCON", "pedido", Mock(), ("pedido",), (PROCESSO,), None, "servidor")
+        chave = "GERCON", PROCESSO
+
+        def conferir():
+            for vaga in N.vagas_automaticas():
+                self.assertFalse(vaga.ocupar("minuta", chave_analise=chave))
+                self.assertFalse(vaga.ocupar(f"análise de {PROCESSO}"))
+                self.assertFalse(vaga.ocupada())
+                self.assertTrue(vaga.ocupar("outro processo", chave_analise=("GERCON", "26180000000022")))
+                vaga.liberar()
+
+        with U.usar("GERCON"), FP.trava, patch.object(FP.local, "reserva", pedido, create=True):
+            for vaga in (N.tarefa, *N.pedidos_extras):
+                with self.subTest(vaga=vaga):
+                    FP._reservar(pedido, vaga)
+                    try:
+                        conferir()
+                        self.assertTrue(vaga.ocupar("pedido"))
+                    finally:
+                        FP._soltar(vaga)
+                    conferir()
+                    vaga.liberar()
+            with patch.object(FP, "pendentes", [pedido]), patch.object(FP, "tem_preferencia", return_value=False):
+                conferir()
+            self.assertTrue(N.analise_de_fundo.ocupar("minuta", chave_analise=chave))
+            N.analise_de_fundo.liberar()
+
+    def test_extra_so_considera_conflitos_a_frente(self):
+        N.tarefa.ocupar("rotina")
+        for processos in ((), (PROCESSO,)):
+            with self.subTest(processos=processos), FP.trava:
+                pedidos = [FP.Pedido(1, "GERCON", "pedido", Mock(), ("pedido",), processos,
+                                     None, "servidor", confirmado=True, paralelo=True) for _ in range(3)]
+                primeiro, segundo, novo = pedidos
+                with patch.object(FP, "pendentes", [primeiro, segundo]):
+                    self.assertEqual(FP._proximo(5000), (0, N.pedidos_extras[0]))
+                    self.assertIsNone(FP._vaga_extra(segundo, 5000))
+                    self.assertIsNone(FP._vaga_extra(novo, 5000))
+
+    def test_abrir_caminho_nao_interrompe_trabalho_seguinte(self):
+        vaga = N.minutas_extras[0]
+        anterior, seguinte = Mock(), Mock()
+        interromper = vaga.interromper
+
+        def trocar():
+            with FP.trava:
+                if vaga.trava.acquire(blocking=False):
+                    vaga.trava.release()
+                    vaga.liberar()
+                    vaga.ocupar("seguinte", chave_analise=("GERCON", "26180000000022"))
+                    vaga.proc = seguinte
+
+        def interromper_durante_troca(**opcoes):
+            thread = threading.Thread(target=trocar)
+            thread.start()
+            thread.join(3)
+            self.assertFalse(thread.is_alive())
+            return interromper(**opcoes)
+
+        with U.usar("GERCON"), patch.object(N.time, "time", return_value=100):
+            vaga.ocupar("anterior", chave_analise=("GERCON", PROCESSO))
+            vaga.proc = anterior
+            with patch.object(vaga, "interromper", side_effect=interromper_durante_troca):
+                FP._abrir_caminho((PROCESSO,))
+            trocar()
+        anterior.send_signal.assert_called_once_with(signal.SIGINT)
+        seguinte.send_signal.assert_not_called()
+        self.assertEqual(vaga.nome.rsplit(" ", 1)[-1], "seguinte")
+        self.assertFalse(vaga.parar)
+
+    def test_thread_nova_usa_e_libera_so_a_vaga_do_pedido(self):
+        self.memoria.return_value = 5000
+        N.tarefa.ocupar("rotina")
+        dados = []
+
+        def responder(_):
+            vaga = N.tarefa_atual()
+            dados.append((vaga, N.tarefa_atual(), N.chat_atual(), U.ativa(), vaga.dono))
+            thread_pronta.set()
+
+        thread_pronta = threading.Event()
+        with patch.object(B.PG, "_responder_ja_sei", side_effect=responder):
+            N.ATUAL.chat = 2
+            with U.usar("GERCON"):
+                B.PG.responder_ja_sei("Uma pergunta sem processo")
+            self.assertTrue(thread_pronta.wait(3))
+        vaga, atual, chat, unidade, thread = dados[0]
+        thread.join(3)
+        self.assertIs(vaga, atual)
+        self.assertIn(vaga, N.pedidos_extras)
+        self.assertEqual((chat, unidade), (2, "GERCON"))
+        self.assertFalse(vaga.ocupada())
+        self.assertTrue(N.tarefa.ocupada())
+
+    def test_pedido_de_navegador_depois_da_ia_usa_a_fila_principal(self):
+        self.memoria.return_value = 5000
+        N.tarefa.ocupar("coleta", chrome=True)
+        vagas = []
+
+        def abrir():
+            vagas.append(N.tarefa_atual())
+
+        def redigir():
+            self.assertIn(N.tarefa_atual(), N.pedidos_extras)
+            FP.pedir("criar no SEI", abrir, processos=(PROCESSO,))
+
+        self.pedir(900, "redação", redigir, processos=(PROCESSO,), paralelo=True)
+        self.assertEqual([p.rotulo for p in FP.pendentes], ["criar no SEI"])
+        self.assertEqual(vagas, [])
+        N.tarefa.liberar()
+        self.esperar_fila()
+        self.assertEqual(vagas, [N.tarefa])
+
     def test_falha_nao_trava(self):
         N.tarefa.ocupar("rotina")
         executar = Mock()
@@ -142,6 +385,10 @@ class FilaPedidosTests(unittest.TestCase):
         executar = Mock()
         self.pedir(1, "análise", executar)
         self.pedir(2, "leitura", executar)
+        novas = (*N.pedidos_extras, *N.minutas_extras)
+        for vaga in novas:
+            vaga._nome = "trabalho"
+            vaga.proc = Mock()
         with (patch.object(B.CM, "gravar_kill"), patch.object(B.CM, "matar_filhos", return_value=True),
               patch.object(B.RT, "parar_recuperacao"), patch.object(B.RT, "resolver_queda"),
               patch.dict(B.RT.ROTINA, em_curso=False), patch.dict(B.RT.RETOMADA, msg=None),
@@ -149,6 +396,9 @@ class FilaPedidosTests(unittest.TestCase):
               patch.dict(B.D.DOM), patch.dict(B.RT.FUNDO)):
             N.ATUAL.chat = 900
             B.CM.finalizar_tudo()
+        for vaga in novas:
+            self.assertTrue(vaga.parar)
+            vaga.proc.send_signal.assert_called_once_with(signal.SIGKILL)
         self.assertEqual(FP.pendentes, [])
         self.assertIn("🛑 Pedido cancelado (análise).", self.mensagens(1))
         self.assertIn("🛑 Pedido cancelado (leitura).", self.mensagens(2))

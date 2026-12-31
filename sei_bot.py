@@ -303,7 +303,8 @@ def main():
     threading.Thread(target=RT.laco_execucao, daemon=True).start()
     AN.proteger_claude()
     threading.Thread(target=RT.relogio_da_rotina, daemon=True).start()
-    threading.Thread(target=RD.MG.laco_minutas, daemon=True).start()
+    for i, vaga in enumerate((N.analise_de_fundo, *N.minutas_extras)):
+        threading.Thread(target=RD.MG.laco_minutas, args=(vaga, 60 + 45 * i), daemon=True).start()
     threading.Thread(target=RT.laco_fundo, daemon=True).start()
     threading.Thread(target=RT.laco_escaneados, daemon=True).start()   # 24/12/2026: páginas escaneadas, de dia
     for vaga in N.analises_extras:               # 24/12/2026: análises ao mesmo tempo que a principal

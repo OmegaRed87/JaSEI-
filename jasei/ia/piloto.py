@@ -191,7 +191,10 @@ def _ofertas_candidatas(cfg, tarefa, inventario, restricoes, agora, grupo_exigid
         com_login = contas_com_login(cfg)
     contas_ok = set(restricoes["contas"]) if restricoes and restricoes.get("contas") is not None else None
     modelos_ok = set(restricoes["modelos"]) if restricoes and restricoes.get("modelos") is not None else None
-    extra = N.tarefa_atual() in N.analises_extras
+    vaga = N.tarefa_atual()
+    automatica = vaga in N.vagas_automaticas()
+    sem_gemini = (vaga in (*N.analises_extras, *N.minutas_extras)
+                  or (vaga is N.analise_de_fundo and vaga.grupo == "fundo" and vaga.chave_analise is not None))
     em_uso = _contas_em_uso()
     candidatas = []
     for camada in catalogo.camadas_da_tarefa(cfg, tarefa):
@@ -207,7 +210,7 @@ def _ofertas_candidatas(cfg, tarefa, inventario, restricoes, agora, grupo_exigid
             # shortcut: dois agy no mesmo perfil não foram testados; liberar o Gemini depois de um ensaio.
             gemini = cfg["contas"][conta]["fabricante"] == "gemini"
             # A repetição (grupo_exigido) já devolveu a própria reserva: a conta em uso ali é de outra análise.
-            if conta in em_uso and (gemini or N.em_paralelo()) or extra and gemini:
+            if conta in em_uso and (gemini or automatica) or sem_gemini and gemini:
                 continue
             chave_g = cotas.chave_grupo(cfg, conta, modelo)
             if grupo_exigido is None or chave_g == grupo_exigido:

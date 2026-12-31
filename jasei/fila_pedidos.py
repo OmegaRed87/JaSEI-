@@ -25,6 +25,7 @@ class Pedido:
     nivel: str
     id: str = field(default_factory=lambda: uuid4().hex)
     confirmado: bool = False
+    paralelo: bool = False
     solicitado: float = field(default_factory=time.monotonic, init=False)
     ao_sair_da_fila: object = None
     ainda_vale: object = None
@@ -36,6 +37,8 @@ pendentes = []
 avisos_reinicio = []
 local = threading.local()
 reserva = None
+reservas_extras = {}
+_despachados = set()
 worker = None
 ENFILEIRADO = object()
 entrada = ContextVar("permissao_do_pedido", default=None)
@@ -116,8 +119,16 @@ def _repetir_avisos_reinicio():
         _enviar_avisos_reinicio()
 
 
-def tem_preferencia():
+def pedido_da_vaga(vaga):
+    atual = getattr(local, "reserva", None)
+    reservado = reserva if vaga is N.tarefa else reservas_extras.get(vaga)
+    return atual if atual is reservado and isinstance(atual, Pedido) else None
+
+
+def tem_preferencia(vaga=None):
     """Chamado com a trava da fila, inclusive ao ocupar uma tarefa."""
+    if vaga in N.pedidos_extras:
+        return pedido_da_vaga(vaga) is None
     if reserva is not None:
         return getattr(local, "reserva", None) is not reserva
     return bool(pendentes)
@@ -133,17 +144,83 @@ def _abrir_caminho(processos):
     """O pedido da pessoa passa à frente da análise paralela do mesmo processo; o que ela já leu fica salvo."""
     from jasei import rotinas as RT
 
-    for vaga in (N.analise_de_fundo, *N.analises_extras):
-        chave = (RT.FUNDO["chave"] if vaga is N.analise_de_fundo else None) or vaga.chave_analise
-        if chave and chave[1] in processos and chave[0] == sei_unidades.ativa():
-            vaga.interromper(local=True, inicio=vaga.inicio)
+    for vaga in N.vagas_automaticas():
+        with vaga.trava:
+            chave = (RT.FUNDO["chave"] if vaga is N.analise_de_fundo else None) or vaga.chave_analise
+            if chave and chave[1] in processos and chave[0] == sei_unidades.ativa():
+                vaga.interromper(local=True, inicio=vaga.inicio)
 
 
-def _soltar():
+def _reservar(pedido, vaga):
+    global reserva
+    if vaga is N.tarefa:
+        reserva = pedido
+    else:
+        reservas_extras[vaga] = pedido
+
+
+def _soltar(vaga):
     global reserva
     with trava:
-        reserva = local.reserva = None
+        if vaga is N.tarefa:
+            reserva = None
+        else:
+            del reservas_extras[vaga]
         trava.notify_all()
+
+
+def _mesmo_processo(pedido, vagas):
+    alvos = set(pedido.processos)
+    for vaga in vagas:
+        atual = (reserva if vaga is N.tarefa else reservas_extras.get(vaga))
+        if (any(isinstance(p, Pedido) and alvos.intersection(p.processos) for p in (atual, vaga.pedido))
+                or (vaga.chave_analise and vaga.chave_analise[1] in alvos)):
+            return True
+    return False
+
+
+def tem_pedido_no_processo(chave):
+    """Chamado com a trava da fila."""
+    unidade, numero = chave
+    return any(isinstance(p, Pedido) and p.unidade == unidade and numero in p.processos
+               for p in (reserva, *reservas_extras.values(), N.tarefa.pedido,
+                         *(vaga.pedido for vaga in N.pedidos_extras), *pendentes))
+
+
+def _unidade_em_varredura():
+    from jasei import comandos as CM
+
+    varrendo = re.match(r"\[([^\]]+)\] varredura", N.tarefa.nome)
+    return varrendo[1] if varrendo and CM.varredura_rodando() else ""
+
+
+def _conflito_a_frente(pedido):
+    alvos = set(pedido.processos)
+    for p in pendentes:
+        if p is pedido:
+            break
+        if (alvos.intersection(p.processos)
+                or (p.chat, p.unidade, p.chave) == (pedido.chat, pedido.unidade, pedido.chave)):
+            return True
+    return False
+
+
+def _vaga_extra(pedido, memoria):
+    if (not pedido.paralelo or memoria < N.ANALISES_EXTRAS_MEMORIA_MB or N.reinicio_pedido()
+            or (pedido.processos and pedido.unidade == _unidade_em_varredura())
+            or _mesmo_processo(pedido, (N.tarefa, N.analise_da_fila, *N.pedidos_extras))
+            or _conflito_a_frente(pedido)):
+        return None
+    return next((v for v in N.pedidos_extras if not v.ocupada() and v not in reservas_extras), None)
+
+
+def _memoria():
+    from jasei import rotinas as RT
+
+    try:
+        return RT._memoria_livre_mb()
+    except (OSError, ValueError, StopIteration):
+        return 0
 
 
 def _autorizado(p):
@@ -161,49 +238,96 @@ def _medir_espera(pedido, enfileirado):
              espera_s=round(max(0, time.monotonic() - pedido.solicitado), 3))
 
 
-def _trabalhar():
-    global reserva, worker
-    while True:
-        with trava:
-            while pendentes and not N.KILL["ativo"] and not (_livre() and pendentes[0].confirmado):
-                trava.wait()
-            if not pendentes or N.KILL["ativo"]:
-                worker = None
-                return
-            pedido = pendentes.pop(0)
-            reserva = local.reserva = pedido
-            _gravar()
-        N.ATUAL.chat = pedido.chat
-        N.ATUAL.pedido_admin = pedido.admin
-        anterior = entrada.set(pedido.permissao)
-        try:
-            with sei_unidades.usar(pedido.unidade):
+def _executar(pedido, vaga, *, enfileirado):
+    anterior = getattr(local, "reserva", None)
+    local.reserva = pedido
+    try:
+        with N.usar_tarefa(vaga):
+            if enfileirado or vaga is not N.tarefa:
                 if pedido.ainda_vale is not None and not pedido.ainda_vale():
-                    continue
+                    return
                 if not _autorizado(pedido):
                     _avisar(pedido.chat, "🔒 Seu acesso mudou. Fale com o administrador se precisar refazer o pedido.")
-                elif N.KILL["ativo"]:
+                    return
+            if N.KILL["ativo"]:
+                if enfileirado:
                     _avisar(pedido.chat, f"🛑 Pedido cancelado ({pedido.rotulo}).")
-                else:
-                    _medir_espera(pedido, True)
-                    _avisar(pedido.chat, f"▶️ Começando seu pedido: {pedido.rotulo}.")
-                    if not N.KILL["ativo"]:
-                        _abrir_caminho(pedido.processos)
-                        pedido.executar()
-        except Exception as erro:
-            if N.tarefa.dono is threading.current_thread():
-                N.tarefa.liberar()
-            N.evento("erro", onde="fila de pedidos", pedido=pedido.rotulo, erro=repr(erro)[:300])
-            _avisar(pedido.chat, f"⚠️ Não consegui concluir seu pedido ({pedido.rotulo}). Faça o pedido de novo.")
-        finally:
-            N.ATUAL.pedido_admin = False
-            entrada.reset(anterior)
-            _soltar()
+                return
+            _medir_espera(pedido, enfileirado)
+            if enfileirado:
+                _avisar(pedido.chat, f"▶️ Começando seu pedido: {pedido.rotulo}.")
+            if not N.KILL["ativo"]:
+                _abrir_caminho(pedido.processos)
+                return pedido.executar()
+    except BaseException:
+        if vaga is N.tarefa and enfileirado and vaga.dono is threading.current_thread():
+            vaga.liberar()
+        raise
+    finally:
+        if vaga is not N.tarefa and vaga.dono is threading.current_thread():
+            vaga.liberar()
+        local.reserva = anterior
+        _soltar(vaga)
+
+
+def _despachar(pedido, vaga):
+    N.ATUAL.chat = pedido.chat
+    N.ATUAL.pedido_admin = pedido.admin
+    anterior = entrada.set(pedido.permissao)
+    try:
+        with sei_unidades.usar(pedido.unidade):
+            _executar(pedido, vaga, enfileirado=True)
+    except Exception as erro:
+        N.evento("erro", onde="fila de pedidos", pedido=pedido.rotulo, erro=repr(erro)[:300])
+        _avisar(pedido.chat, f"⚠️ Não consegui concluir seu pedido ({pedido.rotulo}). Faça o pedido de novo.")
+    finally:
+        N.ATUAL.pedido_admin = False
+        entrada.reset(anterior)
+        try:
             _concluir_na_fila(pedido)
+        finally:
+            with trava:
+                _despachados.remove(pedido.id)
+                trava.notify_all()
+
+
+def _proximo(memoria):
+    primeiro = pendentes[0]
+    if primeiro.confirmado and _livre() and not _mesmo_processo(primeiro, N.pedidos_extras):
+        return 0, N.tarefa
+    for i, pedido in enumerate(pendentes):
+        if pedido.confirmado and (vaga := _vaga_extra(pedido, memoria)):
+            return i, vaga
+    return None
+
+
+def _trabalhar():
+    global worker
+    while True:
+        with trava:
+            tem_paralelo = any(p.paralelo for p in pendentes)
+        memoria = _memoria() if tem_paralelo else 0
+        with trava:
+            if N.KILL["ativo"] or not (pendentes or _despachados):
+                worker = None
+                return
+            if pendentes and (escolha := _proximo(memoria)):
+                i, vaga = escolha
+                pedido = pendentes.pop(i)
+                _reservar(pedido, vaga)
+                _despachados.add(pedido.id)
+                _gravar()
+            else:
+                trava.wait(timeout=5 if any(p.paralelo for p in pendentes) else None)
+                continue
+        try:
+            threading.Thread(target=_despachar, args=(pedido, vaga), daemon=True).start()
+        except RuntimeError:
+            _despachar(pedido, vaga)
 
 
 def pedir(rotulo, funcao, *args, processos=(), chave=None, permissao=None, ao_sair_da_fila=None,
-          ainda_vale=None, **kwargs):
+          ainda_vale=None, paralelo=False, **kwargs):
     """Executa na vaga livre ou registra a chamada em memória.
 
     Com ao_sair_da_fila, devolve ENFILEIRADO se aceito para depois. O callback
@@ -211,8 +335,8 @@ def pedir(rotulo, funcao, *args, processos=(), chave=None, permissao=None, ao_sa
     """
     from jasei import usuarios as US
 
-    global reserva, worker
-    if getattr(local, "reserva", None) is not None:
+    global worker
+    if reserva is not None and getattr(local, "reserva", None) is reserva and N.tarefa_atual() is N.tarefa:
         if not N.KILL["ativo"]:
             return funcao(*args, **kwargs)
         return
@@ -228,14 +352,18 @@ def pedir(rotulo, funcao, *args, processos=(), chave=None, permissao=None, ao_sa
             return origem(atual) and (propria is None or propria(atual))
     pedido = Pedido(chat, unidade, rotulo, functools.partial(funcao, *args, **kwargs),
                     (funcao, processos or chave), processos, permissao, nivel,
-                    ao_sair_da_fila=ao_sair_da_fila, ainda_vale=ainda_vale, admin=N.pedido_do_admin())
+                    ao_sair_da_fila=ao_sair_da_fila, ainda_vale=ainda_vale, admin=N.pedido_do_admin(), paralelo=paralelo)
     novo = False
-    botoes = None
+    botoes = informe = botoes_admin = None
+    memoria = _memoria() if paralelo else 0
     with trava:
         if N.KILL["ativo"]:
             aviso = N.MSG_TRAVADO
-        elif not pendentes and _livre():
-            reserva = local.reserva = pedido
+        elif not pendentes and _livre() and not _mesmo_processo(pedido, N.pedidos_extras):
+            vaga, aviso = N.tarefa, None
+            _reservar(pedido, vaga)
+        elif vaga := _vaga_extra(pedido, memoria):
+            _reservar(pedido, vaga)
             aviso = None
         else:
             existente = next(((i, p) for i, p in enumerate(pendentes, 1)
@@ -251,19 +379,20 @@ def pedir(rotulo, funcao, *args, processos=(), chave=None, permissao=None, ao_sa
                 aviso = f"📋 Pedido na fila · {pos}º lugar\n{rotulo}\nAviso quando começar."
                 _gravar()
                 novo = True
+                informe = linhas(N.CHAT_ID, True)
+                botoes_admin = {"inline_keyboard": [[N.b("✖️ Cancelar", f"fp:{p.id}")] for p in pendentes]}
             if existente or novo:
                 botoes = {"inline_keyboard": [[N.b("✖️ Cancelar", f"fp:{atual.id}")]]}
     if aviso is None:
-        try:
-            if not N.KILL["ativo"]:
-                _medir_espera(pedido, False)
-                _abrir_caminho(processos)
-                return pedido.executar()
-        finally:
-            _soltar()
+        return _executar(pedido, vaga, enfileirado=False)
     else:
         try:
-            _avisar(chat, aviso, botoes=botoes)
+            if novo:
+                informe = "\n".join([*linhas_em_andamento(), "", *informe])
+            if novo and nivel == "admin":
+                _avisar(chat, f"{N.h_(aviso)}\n\n{informe}", html=True, botoes=botoes_admin)
+            else:
+                _avisar(chat, aviso, botoes=botoes)
         finally:
             if novo:
                 with trava:
@@ -272,6 +401,8 @@ def pedir(rotulo, funcao, *args, processos=(), chave=None, permissao=None, ao_sa
                         worker = threading.Thread(target=_trabalhar, name="fila-pedidos", daemon=True)
                         worker.start()
                     trava.notify_all()
+        if novo and nivel != "admin":
+            _avisar(N.CHAT_ID, informe, html=True, botoes=botoes_admin)
         if novo and ao_sair_da_fila:
             return ENFILEIRADO
 
@@ -307,6 +438,15 @@ def esvaziar():
         _concluir_na_fila(pedido)
 
 
+def linhas_em_andamento():
+    from jasei import comandos as CM
+
+    trabalhos = CM.trabalhos_ativos()
+    return ["⏳ <b>Em andamento</b>"] + (
+        [f"• {N.h_(detalhe or rotulo)}" for rotulo, detalhe, _ in trabalhos.values()]
+        or ["• Nenhuma tarefa em andamento."])
+
+
 def linhas(chat, admin):
     from jasei import usuarios as US
 
@@ -324,8 +464,8 @@ def numeros(texto):
 
 
 def pesado(rotulo, *, processo=None, identidade=None, comando=None, botao=None, admin=False,
-           ao_sair_da_fila=None, ainda_vale=None):
-    """Marca a entrada de um pedido e dá à chamada a vaga até ela assumir N.tarefa."""
+           ao_sair_da_fila=None, ainda_vale=None, paralelo=False):
+    """Marca a entrada de um pedido e reserva a vaga até a chamada assumir a tarefa."""
     def decorar(funcao):
         @functools.wraps(funcao)
         def chamar(*args, **kwargs):
@@ -349,7 +489,7 @@ def pesado(rotulo, *, processo=None, identidade=None, comando=None, botao=None, 
                 opcoes["ainda_vale"] = functools.partial(ainda_vale, *args, **kwargs)
             return pedir(nome, funcao, *args, processos=alvos,
                          chave=identidade(*args, **kwargs) if identidade else None, permissao=permissao,
-                         **opcoes, **kwargs)
+                         paralelo=paralelo, **opcoes, **kwargs)
         return chamar
     return decorar
 
@@ -368,13 +508,14 @@ def rodar_automatico(funcao, *args, aguardar=True):
     try:
         return funcao(*args)
     finally:
-        _soltar()
+        local.reserva = None
+        _soltar(N.tarefa)
 
 
-def aguardar_vaga(tarefa, nome, parar, painel=None, chrome=False):
+def aguardar_vaga(tarefa, nome, parar, painel=None, chrome=False, *, chave_analise=None):
     with trava:
         while not parar():
-            if tarefa.ocupar(nome, painel, chrome):
+            if tarefa.ocupar(nome, painel, chrome, chave_analise=chave_analise):
                 return True
             trava.wait(timeout=0.2)
     return False
@@ -392,7 +533,8 @@ def ceder(tarefa, parar):
         tarefa.liberar()
         # O chamador ainda fará a limpeza da sua vaga, inclusive após uma parada.
         aguardar_vaga(tarefa, nome, lambda: False, painel, chrome)
-        tarefa.inicio, tarefa.prazo_claude, tarefa.grupo = inicio, prazo, grupo
+        with tarefa.trava:
+            tarefa.inicio, tarefa.prazo_claude, tarefa.grupo = inicio, prazo, grupo
         tarefa.parar = tarefa.parar or parar()
         return not tarefa.parar
 
