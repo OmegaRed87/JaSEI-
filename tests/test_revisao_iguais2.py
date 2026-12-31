@@ -307,6 +307,7 @@ class RevisaoIguais2(TestCase):
         FP = PG.FP
         with (patch.object(AN, "achar_claude", return_value="claude"),
               patch.object(PG, "_responder_ja_sei") as responder,
+              patch.object(FP, "_memoria", return_value=0),  # sem memória para a vaga paralela: a pergunta vai para a fila
               patch.object(N, "em_thread", side_effect=lambda alvo, _entregar_tarefa=False: alvo()),
               patch.object(N.ATUAL, "chat", N.CHAT_ID, create=True)):
             try:

@@ -41,6 +41,7 @@ class Revisao(unittest.TestCase):
               patch.object(N, "evento"), patch.object(N, "api"),
               patch.object(N, "enviar", side_effect=lambda texto, **kw: mensagens.append(
                   (kw.get("chat", N.chat_atual()), texto))),
+              patch.object(P.FP, "_memoria", return_value=0),  # sem memória para a vaga paralela: a pergunta vai para a fila
               patch.object(P, "_responder_ja_sei") as responder):
             N.tarefa.ocupar("rotina")
             P.responder_ja_sei("segunda")

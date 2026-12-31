@@ -38,7 +38,7 @@ class ServicosAvulsos(unittest.TestCase):
         self.mock(AN.sei_unidades, "BASE", self.raiz)
         self.mock(RD.PN, "PASTA_MODELOS", self.raiz / "modelos")
         self.mock(AN.N, "CHAT_ID", AN.N.chat_atual())
-        self.mock(AN.FP, "pedir", side_effect=lambda _, f, *a, processos, chave, permissao, **k: f(*a, **k))
+        self.mock(AN.FP, "pedir", side_effect=lambda _, f, *a, processos, chave, permissao, paralelo=False, **k: f(*a, **k))
         self.mock(AN.sei_unidades, "raiz", return_value=self.raiz)
         self.mock(AN.N, "tarefa", Mock(parar=False, ocupada=Mock(return_value=False)))
         self.mock(AN.N, "tarefa_interrompida", return_value=False)

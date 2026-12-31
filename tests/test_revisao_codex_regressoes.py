@@ -204,6 +204,7 @@ class RevisaoCodexTests(unittest.TestCase):
 
         N, fila = pergunte.N, pergunte.FP
         with (patch.object(N, "tarefa", N.Tarefa()), patch.dict(N.KILL, ativo=False),
+              patch.object(fila, "_memoria", return_value=0),  # sem memória para a vaga paralela: a pergunta vai para a fila
               patch.dict(vars(N.ATUAL), chat=98), patch.object(N, "api"),
               patch.object(pergunte, "_pergunta_bloqueada", return_value=False),
               patch.object(pergunte.AN, "achar_claude", return_value=True),

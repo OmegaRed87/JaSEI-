@@ -34,7 +34,7 @@ class PensarTurno(unittest.TestCase):
         self.enterContext(patch.dict(PJ._temporizadores, clear=True))
         self.enterContext(patch.multiple(FP, pendentes=[], reserva=None, worker=None))
         self.enterContext(patch.object(FP, "_gravar"))
-        self.enterContext(patch.object(FP, "_livre", return_value=True))
+        self.enterContext(patch.object(FP, "_livre", side_effect=lambda: FP.reserva is None))
         self.enterContext(patch.object(PJ, "arquivo", return_value=raiz / "historico.json"))
         self.enterContext(patch.object(AN, "pasta_do_processo", return_value=self.pasta))
         self.enterContext(patch.object(AN, "pasta_consulta", return_value=self.base.parent))
