@@ -96,7 +96,63 @@ class PensarRoteamento(unittest.TestCase):
     def test_receber_renova_a_espera(self):
         with patch.object(PJ.time, "time", return_value=N.ESPERAS[CHAT]["ate"] - 1) as agora:
             PJ.receber("e o prazo?")
-            self.assertEqual(N.ESPERAS[CHAT]["ate"], agora.return_value + 1800)
+            self.assertEqual(N.ESPERAS[CHAT]["ate"], agora.return_value + 300)
+
+    def test_parada_ha_5_min_fecha_com_aviso_e_botao(self):
+        PJ.fechar_paradas()
+        self.assertEqual(PJ.em_conversa(CHAT), D)
+        ate = N.ESPERAS[CHAT]["ate"]
+        self.enviar.side_effect = lambda *_, **k: self.assertEqual(N.chat_atual(), k["chat"])
+        with patch.dict(vars(N.ATUAL), chat=999), patch.object(PJ.time, "time", return_value=ate + 1):
+            PJ.fechar_paradas()
+            PJ.fechar_paradas()
+            self.assertEqual(N.chat_atual(), 999)
+        self.assertNotIn(CHAT, N.ESPERAS)
+        self.enviar.assert_called_once()
+        self.assertIn("5 minutos", self.enviar.call_args.args[0])
+        self.assertIn(f"pj:{D}:GERCON", str(self.enviar.call_args.kwargs["botoes"]))
+
+    def test_quem_perdeu_acesso_nao_recebe_o_aviso(self):
+        N.ESPERAS[CHAT]["ate"] = 0
+        self.acesso.return_value = False
+        PJ.fechar_paradas()
+        self.assertNotIn(CHAT, N.ESPERAS)
+        self.enviar.assert_not_called()
+
+    def test_mensagem_logo_apos_o_prazo_nao_se_perde(self):
+        N.ESPERAS[CHAT]["ate"] = PJ.time.time() - 2
+        with patch.object(N, "registrar"), patch.object(MN, "texto_livre") as livre, \
+                patch.object(MN, "responder_pergunta") as tardia:
+            RO.tratar({"chat": {"id": CHAT}, "text": "e o prazo?"})
+        tardia.assert_not_called()
+        livre.assert_called_once()
+
+    def test_voltar_de_outra_caixa_abre_o_cartao_na_caixa_da_conversa(self):
+        for caixa, outra in (("GERCON", False), ("GEREST", True)):
+            with self.subTest(caixa=caixa), patch.object(N, "api"), patch.object(N, "registrar"), \
+                    patch.object(US, "unidades_do_chat", return_value=["GERCON", "GEREST"]), \
+                    patch.object(MN, "trabalhar_como") as cartao, patch.object(PJ, "abrir") as abrir:
+                RO.tratar_botao({"id": "1", "data": f"pj:{D}:{caixa}", "message": {"chat": {"id": CHAT}, "message_id": 7}})
+                self.assertEqual((cartao.called, abrir.called), (outra, not outra))
+
+    def test_outra_pergunta_em_aberto_nao_e_fechada(self):
+        N.ESPERAS[CHAT] = {"acao": "prazo", "extra": D, "ate": 0}
+        PJ.fechar_paradas()
+        self.assertIn(CHAT, N.ESPERAS)
+        self.enviar.assert_not_called()
+
+    def test_prazo_nao_corre_durante_a_resposta(self):
+        fim = PJ.time.time() + 3600
+        def responder(*_):
+            with patch.object(PJ.time, "time", return_value=fim):
+                PJ.fechar_paradas()
+                self.assertEqual(PJ.em_conversa(CHAT), D)
+                PJ.abrir(D)                      # reabrir o cartão no meio também não liga o prazo
+                self.assertEqual(N.ESPERAS[CHAT]["ate"], float("inf"))
+        with patch.object(PJ, "turno", side_effect=responder):
+            PJ.receber("e o prazo?")
+            self.disparar_timer()
+        self.assertAlmostEqual(N.ESPERAS[CHAT]["ate"], PJ.time.time() + 300, delta=5)
 
     def test_timer_cancelado_nao_dispara_a_nova_conversa(self):
         with patch.object(PJ, "turno") as turno:

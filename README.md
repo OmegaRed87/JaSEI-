@@ -24,7 +24,7 @@ Textos para o usuário (mensagens, botões, PDFs e planilhas) seguem a convenç�
 
 No cartão do processo, toque em **🤔 Pensar junto** e escreva sua dúvida. As próximas mensagens continuam
 a conversa sobre aquele processo. Toque em **🚪 Sair** para voltar ao fluxo normal. A conversa se encerra
-após 30 minutos sem mensagens, e o histórico fica guardado por até 7 dias. O botão está disponível para
+após 5 minutos sem mensagens, e o histórico fica guardado por até 7 dias. O botão está disponível para
 administradores, diretores, gerentes e servidores.
 
 ## Arquitetura

@@ -312,6 +312,7 @@ def main():
     threading.Thread(target=D.relogio_dom, daemon=True).start()
     threading.Thread(target=PG.laco_aquecimento, daemon=True).start()   # 30/11: pergunta pronta para começar logo
     threading.Thread(target=PJ.laco_pendentes, daemon=True).start()
+    threading.Thread(target=PJ.laco_fechar, daemon=True).start()
     threading.Thread(target=CM.laco_caixas, daemon=True).start()       # 29/12/2026: caixas prontas antes do toque
     CC.ler(criar=True)                           # registro dos perfis Claude
     try:                                         # 2026-12-08 (dono): aplica perfis dinâmicos de IA cadastrados

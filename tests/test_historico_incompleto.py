@@ -57,6 +57,17 @@ class HistoricoQueOSeiNaoEntrega(unittest.TestCase):
         self.assertTrue(estado["historico_incompleto"])
 
 
+class ChegadaSemHistorico(unittest.TestCase):
+    def test_historico_nao_lido_nao_vira_processo_gerado_na_unidade(self):
+        # 01/01/2027: 6 processos da GERAAM sem andamento lido saíam como "gerado ou iniciado na unidade"
+        for andamentos, incompleto in (([], True), ([], False), ([andamento(5, "x")], True)):
+            with self.subTest(andamentos=andamentos, incompleto=incompleto):
+                obs = c.calcular_datas(andamentos, "U", incompleto)["obs_datas"]
+                self.assertIn("não confirmada", obs)
+                self.assertNotIn("gerado", obs)
+        self.assertIn("gerado", c.calcular_datas([andamento(5, "x")], "U")["obs_datas"])
+
+
 class DepoisDaLeitura(Base):
     def test_historico_que_volta_a_abrir_e_lido(self):
         arq = preparar_coleta(self, ANDAM)

@@ -2479,7 +2479,7 @@ def ler_data(s):
     return None
 
 
-def calcular_datas(andamentos, unidade):
+def calcular_datas(andamentos, unidade, incompleto=False):
     """Autuação = andamento mais antigo. Chegada = última remessa de outra unidade para a nossa."""
     hoje = datetime.now()
     datas = [d for d in (ler_data(a["data"]) for a in andamentos) if d]
@@ -2511,7 +2511,9 @@ def calcular_datas(andamentos, unidade):
         nossas = [d for d in (ler_data(a["data"]) for a in andamentos if a["unidade"] == unidade) if d]
         if nossas:
             chegada = min(nossas)
-        r["obs_datas"] = "Sem remessa registrada: processo gerado ou iniciado na unidade."
+        r["obs_datas"] = ("Histórico não lido por inteiro no SEI: data de chegada à unidade não confirmada."
+                          if incompleto or not andamentos else
+                          "Sem remessa registrada: processo gerado ou iniciado na unidade.")
     if chegada:
         r["data_chegada"] = chegada.strftime("%d/%m/%Y %H:%M")
         r["dias_na_unidade"] = (hoje.date() - chegada.date()).days
@@ -4647,7 +4649,7 @@ async def coletar_processo(page, reg, estado, pasta_proc, usar_pdf, *, leve=Fals
         # 2026-11-15 (revisão 2): todo processo tem andamento; vazio é falha ao abrir o histórico. Vira erro deste
         # processo (o laço mantém o estado e a coleta anterior) em vez de "sem andamento" com as chaves apagadas.
         raise RuntimeError("histórico não carregou")
-    reg.update(calcular_datas(reg["andamentos"], reg["unidade"]))
+    reg.update(calcular_datas(reg["andamentos"], reg["unidade"], bool(reg.get("historico_incompleto"))))
     print(f"      {len(reg['andamentos'])} andamentos, {len(docs)} documentos")
     chaves = chaves_andamentos(reg["andamentos"])
     if (anterior and prev_dados.get("andamentos") and historico_cortado(prev_dados)

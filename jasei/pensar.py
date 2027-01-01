@@ -19,7 +19,7 @@ PASTA = "estado/pensar"
 ARQ_PENDENTES = f"{PASTA}/_pendentes.json"
 HIST_MAX = 12000
 GUARDA_S = 7 * 86400
-ESPERA_S = 1800
+ESPERA_S = 300                   # 01/01/2027 (dono): a conversa fecha após 5 min sem mensagens
 JUNTAR_S = 20
 MARCA = "PONTO_CONTESTADO:"
 ACESSO_CAIXA_MUDOU = "🔒 O acesso à caixa deste processo mudou. Abra o cartão com o acesso atual."
@@ -221,7 +221,8 @@ def _abrir(digitos: str, msg_id=None, *, recomecar=False) -> None:
     turnos = carregar(chat, digitos)["turnos"]
     numero = N.modulo_resumo().formatar_numero(digitos)
     texto = (f"💬 <b>Pensar junto</b> · {N.identificacao_processo(numero)}\n"
-             "Escreva sua dúvida sobre este processo. Enquanto a conversa estiver aberta, suas mensagens vêm para cá.")
+             "Escreva sua dúvida sobre este processo. Enquanto a conversa estiver aberta, suas mensagens vêm para cá. "
+             f"Ela fecha sozinha após {ESPERA_S // 60} minutos sem mensagens.")
     linhas = [[N.b("✖️ Sair", f"pjs:{digitos}")]]
     if turnos:
         data = datetime.fromisoformat(turnos[0]["em"]).strftime("%d/%m")
@@ -234,7 +235,7 @@ def _abrir(digitos: str, msg_id=None, *, recomecar=False) -> None:
         if recomecar or em_conversa(chat) != digitos or espera.get("unidade") != unidade:
             _limpar_buffer(chat)
             espera = {"acao": "pensar", "extra": digitos, "unidade": unidade}
-        espera["ate"] = time.time() + ESPERA_S
+        espera["ate"] = _prazo(chat)
         N.ESPERAS[chat] = espera
     botoes = {"inline_keyboard": linhas}
     if msg_id:
@@ -251,6 +252,48 @@ def sair(chat: int, aviso: str | None = None) -> None:
         _limpar_buffer(chat)
     if aviso:
         N.enviar(aviso, chat=chat)
+
+
+def _prazo(chat: int) -> float:
+    """O prazo não corre enquanto o robô responde: a pergunta na fila seria descartada."""
+    return float("inf") if RODANDO.get(chat) else time.time() + ESPERA_S
+
+
+def fechar_paradas() -> None:
+    fechadas = []
+    with _trava_buffer:
+        for chat, espera in list(N.ESPERAS.items()):
+            if espera.get("acao") == "pensar" and time.time() > espera["ate"]:
+                _limpar_buffer(chat)
+                if N.ESPERAS.get(chat) is espera:        # outra pergunta pode ter entrado no lugar
+                    N.ESPERAS.pop(chat, None)
+                    fechadas.append((chat, espera))
+    chat_anterior = getattr(N.ATUAL, "chat", None)
+    for chat, espera in fechadas:
+        digitos = espera["extra"]
+        N.ATUAL.chat = chat                  # a pessoa está usando o robô: o aviso não espera o bom dia
+        try:
+            with sei_unidades.usar(espera["unidade"]):
+                if not _tem_acesso(chat, digitos, espera["unidade"]):
+                    continue
+                N.enviar(f"💬 Fechei a conversa sobre {N.modulo_resumo().formatar_numero(digitos)} após "
+                         f"{ESPERA_S // 60} minutos sem mensagens. O histórico fica guardado por até 7 dias.",
+                         chat=chat, botoes=_botao_voltar(digitos))
+        finally:
+            N.ATUAL.chat = chat_anterior
+
+
+def _botao_voltar(digitos: str) -> dict:
+    return {"inline_keyboard": [[N.b("💬 Voltar à conversa", f"pj:{digitos}:{sei_unidades.ativa()}")]]}
+
+
+def laco_fechar() -> None:
+    while True:
+        try:
+            fechar_paradas()
+        except Exception as erro:
+            N.evento("erro", onde="fechar Pensar junto", erro=repr(erro)[:300])
+        time.sleep(15)
 
 
 def _limpar_buffer(chat: int) -> None:
@@ -272,7 +315,7 @@ def receber(texto: str) -> None:
     with _trava_buffer:
         if em_conversa(chat) is None:
             return
-        N.ESPERAS[chat]["ate"] = time.time() + ESPERA_S
+        N.ESPERAS[chat]["ate"] = _prazo(chat)
         if chat in BUFFER:
             BUFFER[chat].append(texto)
             return
@@ -297,6 +340,7 @@ def _disparar(chat: int, temporizador=None) -> None:
             return
         espera = N.ESPERAS[chat]
         RODANDO[chat] = True
+        espera["ate"] = _prazo(chat)
 
     chat_anterior = getattr(N.ATUAL, "chat", None)
     admin_anterior = N.pedido_do_admin()
@@ -323,6 +367,9 @@ def _disparar(chat: int, temporizador=None) -> None:
 def _fim_do_turno(chat: int) -> None:
     with _trava_buffer:
         RODANDO.pop(chat, None)
+        espera = N.ESPERAS.get(chat) or {}
+        if espera.get("acao") == "pensar" and espera["ate"] == float("inf"):
+            espera["ate"] = _prazo(chat)     # os 5 min contam a partir da resposta
     _disparar(chat)
 
 
@@ -535,6 +582,8 @@ def _retomar_pendentes(agora: datetime) -> None:
                             continue                                  # o admin sem vez não segura a fila dos outros
                         pode_retomar = cabe
                         if pode_retomar:
+                            if espera:
+                                espera["ate"] = _prazo(chat)
                             resultado = _enviar_turno_pendente(pendente, espera)
                             if resultado is FP.ENFILEIRADO:
                                 return
@@ -634,7 +683,8 @@ def _executar_turno(chat: int, digitos: str, mensagem: str, concluir, pendente, 
         return
     try:
         if pendente:
-            N.enviar(f"▶️ Voltando à sua conversa sobre {numero}", chat=chat)
+            N.enviar(f"▶️ Voltando à sua conversa sobre {numero}", chat=chat,
+                     botoes=None if em_conversa(chat) == digitos else _botao_voltar(digitos))
         concluido = _responder_turno(chat, digitos, mensagem, unidade, numero, pasta, espera,
                                     pendente=pendente)
         if concluido is False:

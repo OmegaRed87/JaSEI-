@@ -48,11 +48,12 @@ class PensarBotao(unittest.TestCase):
                 patch.object(PJ.PG.subprocess, "Popen") as executar:
             PJ.abrir(D)
         executar.assert_not_called()
-        self.assertEqual(N.ESPERAS[125], {"acao": "pensar", "extra": D, "unidade": "GERCON", "ate": 1900})
+        self.assertEqual(N.ESPERAS[125], {"acao": "pensar", "extra": D, "unidade": "GERCON", "ate": 400})
         N.identificacao_processo.assert_called_once_with(NUMERO)
         self.enviar.assert_called_once_with(
             f"💬 <b>Pensar junto</b> · {NUMERO}\n"
-            "Escreva sua dúvida sobre este processo. Enquanto a conversa estiver aberta, suas mensagens vêm para cá.",
+            "Escreva sua dúvida sobre este processo. Enquanto a conversa estiver aberta, suas mensagens vêm para cá. "
+            "Ela fecha sozinha após 5 minutos sem mensagens.",
             html=True, botoes={"inline_keyboard": [[N.b("✖️ Sair", f"pjs:{D}")],
                                                     [N.b("◀️ Cartão", f"pc:{D}"), N.b("🏠 Início", "aj:inicio")]]},
         )

@@ -135,7 +135,7 @@ def tratar(msg):
         return
     # 2026-12-05.11 (dono): trata a resposta tardia antes das rotas de texto livre.
     espera = N.ESPERAS.get(chat)
-    if texto and not comando.startswith("/") and espera and 0 < time.time() - espera["ate"] <= MN.ESPERA_VENCIDA_AVISO_S:
+    if texto and not comando.startswith("/") and espera and espera["acao"] != "pensar" and 0 < time.time() - espera["ate"] <= MN.ESPERA_VENCIDA_AVISO_S:
         MN.responder_pergunta(texto)
         return
     if not US.permitido(nivel, comando, texto):
@@ -641,7 +641,11 @@ def tratar_botao(cq):
     elif acao == "ca":
         MN.perguntar("correcao", resto)
     elif acao == "pj":
-        PJ.abrir(resto, msg_id)
+        digitos, _, caixa = resto.partition(":")
+        if caixa and caixa != sei_unidades.ativa():       # a conversa é de outra caixa da pessoa: abre o cartão nela
+            MN.trabalhar_como(caixa, digitos)
+        else:
+            PJ.abrir(digitos, msg_id)
     elif acao == "pjs":
         espera = N.ESPERAS.get(chat) or {}
         if espera.get("extra") == resto and espera.get("unidade") == sei_unidades.ativa():
