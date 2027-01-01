@@ -282,6 +282,35 @@ def _alternar_modelo_na_camada(camada: str, h_modelo: str, msg_id, *, voltar_par
             _tela_modelos_camada(camada, msg_id)
 
 
+def _ligar_conta(conta: str, ligar: bool, msg_id) -> None:
+    """2027-01-01 (dono): desativa do carrossel, pelo aviso de problema, a conta que não vai voltar."""
+    # Direto do arquivo: ler() devolve o padrão se ele estiver ilegível, e gravá-lo apagaria as escolhas do dono.
+    try:
+        cfg = catalogo._mesclar_declarado(catalogo._ler_declarado())
+    except FileNotFoundError:
+        cfg = deepcopy(catalogo.PADRAO)
+    except (OSError, ValueError):
+        cfg = {"contas": {}}
+    if conta not in cfg["contas"]:
+        _mostrar(msg_id, "⚠️ Não consegui ler essa conta na configuração. Nada foi alterado.",
+                 [[N.b("🎠 Gestão das IAs", "gia:ver")]])
+        return
+    cfg["contas"][conta]["ligada"] = ligar
+    if not _gravar_ou_avisar(cfg, msg_id):
+        return
+    nome = N.esc(sei_tokens.nome_conta(conta))
+    if ligar:
+        texto = f"▶️ Conta de IA <b>{nome}</b> de volta ao carrossel."
+        if conta in saude.problemas():
+            texto += "\nEla ainda consta com problema: só recebe trabalho depois que um teste der certo."
+        botao = N.b("⏸️ Desativar do carrossel", f"gia:des:{conta}")
+    else:
+        texto = (f"⏸️ Conta de IA <b>{nome}</b> desativada do carrossel.\n"
+                 "Ela não recebe trabalho novo. O que já estiver rodando nela termina.")
+        botao = N.b("▶️ Reativar", f"gia:lig:{conta}")
+    _mostrar(msg_id, texto, [[botao], [N.b("🎠 Gestão das IAs", "gia:ver")]])
+
+
 def _ler_uso_agora(msg_id) -> None:
     if not _LENDO.acquire(blocking=False):
         N.enviar("⏳ Já estou lendo o uso das contas.")
@@ -357,6 +386,9 @@ def tratar_botao(resto: str, msg_id) -> None:
     if acao == "mc":
         h_modelo, _, camada = valor.partition(":")
         _alternar_modelo_na_camada(camada, h_modelo, msg_id, voltar_para="mod")
+        return
+    if acao in ("des", "lig"):
+        _ligar_conta(valor, acao == "lig", msg_id)
         return
     if acao == "ler":
         _ler_uso_agora(msg_id)

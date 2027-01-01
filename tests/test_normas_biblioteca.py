@@ -4,17 +4,9 @@ Um catálogo que aponta para arquivo inexistente falha silenciosamente no robô 
 simplesmente não aparece no Completo), por isso o teste cobre a cadeia inteira:
 padrão → nome oficial → arquivo → texto do artigo.
 """
-import importlib.util
-import sys
 import unittest
-from pathlib import Path
 
-BASE = Path(__file__).parents[1]
-
-_spec = importlib.util.spec_from_file_location("sei_normas", BASE / "sei_normas.py")
-sei_normas = importlib.util.module_from_spec(_spec)
-sys.modules["sei_normas"] = sei_normas
-_spec.loader.exec_module(sei_normas)
+import sei_normas
 
 # Normas incorporadas da pasta "Enviar ao PI": citação como aparece numa análise → trecho
 # que tem de estar no texto do artigo devolvido.

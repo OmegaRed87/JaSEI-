@@ -10,7 +10,7 @@ from unittest.mock import MagicMock, patch
 
 import sei_bot  # noqa: F401
 from jasei import menu as MN, nucleo as N, roteador as RO, usuarios as US
-from jasei.ia import admin, catalogo, cotas, descoberta
+from jasei.ia import admin, catalogo, cotas, descoberta, saude
 
 
 AGORA = datetime(2026, 12, 8, 14, 0)
@@ -33,6 +33,33 @@ class AdminIATests(unittest.TestCase):
         ):
             p.start()
             self.addCleanup(p.stop)
+
+    def test_aviso_de_problema_desativa_e_reativa_a_conta(self):
+        catalogo.gravar(catalogo.ler())
+        with patch.object(US, "nivel_de", return_value="admin"), patch.object(catalogo, "migrar_desligamentos", return_value=False):
+            with patch.object(catalogo, "conta_ligada", return_value=True):
+                saude._avisar("codex", {"motivo": "identidade da conta mudou"})
+            botao = N.enviar.call_args.kwargs["botoes"]["inline_keyboard"][0][0]
+            self.assertEqual("gia:des:codex", botao["callback_data"])
+            antes = catalogo.ler()["contas"]
+            admin.tratar_botao("des:codex", 50)
+            depois = catalogo.ler()["contas"]
+            self.assertFalse(depois["codex"]["ligada"])
+            self.assertEqual({**antes, "codex": depois["codex"]}, depois)
+            self.assertEqual("gia:lig:codex", N.editar.call_args.kwargs["botoes"]["inline_keyboard"][0][0]["callback_data"])
+            saude._avisar("codex", {"motivo": "identidade da conta mudou"})     # já desativada: sem botão
+            self.assertIsNone(N.enviar.call_args.kwargs["botoes"])
+            admin.tratar_botao("lig:codex", 50)
+            self.assertTrue(catalogo.ler()["contas"]["codex"]["ligada"])
+            saude._avisar("codex", None)                                        # recuperada: sem botão
+            self.assertIsNone(N.enviar.call_args.kwargs["botoes"])
+
+    def test_desativar_nao_grava_por_cima_de_configuracao_ilegivel(self):
+        arq = self.base / "estado" / "gestao_ia.json"
+        arq.write_text("{quebrado", encoding="utf-8")
+        with patch.object(US, "nivel_de", return_value="admin"):
+            admin.tratar_botao("des:codex", 50)
+        self.assertEqual("{quebrado", arq.read_text(encoding="utf-8"))
 
     def test_ia_e_callback_gia_negados_a_nao_admin(self):
         self.assertFalse(US.permitido("servidor", comando="/ia"))

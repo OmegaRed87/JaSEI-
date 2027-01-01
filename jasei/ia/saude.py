@@ -47,7 +47,12 @@ def _gravar(nome, dados):
 def _avisar(conta, problema):
     texto = (f"⚠️ Conta de IA <b>{N.esc(sei_tokens.nome_conta(conta))}</b> com problema: {N.esc(problema['motivo'])}."
              if problema else f"✅ Conta de IA <b>{N.esc(sei_tokens.nome_conta(conta))}</b> recuperada.")
-    return N.enviar(texto, html=True, chat=N.CHAT_ID)
+    botoes = None
+    if problema and catalogo.conta_ligada(catalogo.ler_piloto(), conta):
+        texto += "\nEnquanto durar, ela não recebe trabalho, mas continuo testando. Se não for voltar, desative."
+        botoes = {"inline_keyboard": [[N.b("⏸️ Desativar do carrossel", f"gia:des:{conta}")],
+                                      [N.b("🎠 Gestão das IAs", "gia:ver")]]}
+    return N.enviar(texto, html=True, chat=N.CHAT_ID, botoes=botoes)
 
 
 def _enviar_pendentes(avisos, conta):
